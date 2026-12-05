@@ -16,15 +16,19 @@ import { cn } from "@/lib/utils";
 export type Filter = { name: string; label: string; value: string; options: { id: string; label: string }[]; removeHref: string; multi?: boolean };
 
 /** The phone's one-row filters; `base` are the address parameters to keep, `clearHref` the address with no filter. */
-export function PhoneFilters({ filters, base, clearHref }: { filters: Filter[]; base: Record<string, string>; clearHref: string }) {
+export function PhoneFilters({ filters, base, clearHref, children }: { filters: Filter[]; base: Record<string, string>; clearHref: string; children?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const active = filters.filter((f) => f.value);
   const chip = (f: Filter) => `${f.label}: ${f.multi ? f.value.split(",").map((v) => f.options.find((o) => o.id === v)?.label ?? v).join(", ") : (f.options.find((o) => o.id === f.value)?.label ?? f.value)}`;
   return (
     <div className="space-y-2 md:hidden">
-      <Button type="button" variant="outline" className="h-11" onClick={() => setOpen(true)}>
-        {active.length ? `Filters · ${active.length}` : "Filters"}
-      </Button>
+      {/* The one control row: what the page passes (the quarter) on the left, the Filters button on the right. */}
+      <div className="flex items-center justify-between gap-1">
+        <div className="flex min-w-0 items-center">{children}</div>
+        <Button type="button" variant="ghost" className="h-11 shrink-0 px-2" onClick={() => setOpen(true)}>
+          {active.length ? `Filters · ${active.length}` : "Filters"}
+        </Button>
+      </div>
       {active.length > 0 && (
         <ul aria-label="Active filters" className="flex flex-wrap gap-1.5">
           {active.map((f) => (

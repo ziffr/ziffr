@@ -154,7 +154,7 @@ From a line here your form opens for the newest period you were asked for that s
 
 ### Quarters
 
-The Schedule shows one calendar quarter at a time, starting today in the current one: move with **Previous quarter** and **Next quarter**, and **Today** (or **Jump to** on a phone) comes back. There is no week or month calendar; the quarter's lines are grouped by day, and a stretch with nothing says "Nothing until 14 Dec". Something **Overdue** is pinned above today under **Late**, whichever quarter you look at. Tasks without a due date and Questions stay pinned there too. Your Calendar Link is how you see these dates next to your meetings.
+The Schedule shows one calendar quarter at a time, starting today in the current one: move with **Previous quarter** and **Next quarter**, and **Today** (on a phone, the quarter name opens a list of quarters with Today) comes back. There is no week or month calendar; the quarter's lines are grouped by day, and a stretch with nothing says "Nothing until 14 Dec". Something **Overdue** is pinned above today under **Late**, whichever quarter you look at. Tasks without a due date and Questions stay pinned there too. Your Calendar Link is how you see these dates next to your meetings.
 
 Your assistant can read the same list: ask it "What do I have to do in Ziffr this week?" (see [Working with an assistant](#working-with-an-assistant)).
 

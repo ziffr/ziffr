@@ -1,6 +1,6 @@
 // The Schedule's one timeline (GLOSSARY: Schedule, Action, Period Timeline): lines grouped by day, earliest first, under
 // sticky day headings; late ones are drawn apart by the page. The core decides what this viewer may see and where a
-// line opens; this only draws it. A whole line is the link (44 px tall on a phone) with a chevron; a line without a path
+// line opens; this only draws it. Flat on a thin line with dots, no card. A whole line is the link (44 px tall) with a faint chevron; a line without a path
 // is plain text. Each line has an id so a page it opened can lead back to it. Neutral dots; a line that needs attention or
 // is finished also says so in words and a mark, never by colour alone.
 import Link from "next/link";
@@ -50,43 +50,44 @@ function Body({ r, people }: { r: TimelineRow; people: Record<string, Profile | 
   );
 }
 
-/** One line: a link when it has a path (with the way back to this timeline), else plain text. `address` is the timeline's own address. */
+/** One line on the thin vertical line: a link when it has a path (with the way back to this timeline), else plain text. `address` is the timeline's own address. */
 function Row({ r, people, address }: { r: TimelineRow; people: Record<string, Profile | undefined>; address: string }) {
   return (
-    <li id={`row-${r.id}`} className="scroll-mt-24 border-b border-border last:border-0">
+    <li id={`row-${r.id}`} className="relative scroll-mt-24 pl-4">
+      <span aria-hidden className={cn("absolute top-[1.1rem] left-0 size-[7px] rounded-full border bg-background", r.tone === "attention" ? "border-foreground bg-foreground" : "border-[var(--border)]")} />
       {r.path ? (
-        <Link href={withBack(r.path, address, r.id)} className="relative flex min-h-11 items-center gap-3 px-4 py-3 hover:bg-[var(--muted)]">
+        <Link href={withBack(r.path, address, r.id)} className="relative flex min-h-11 items-center gap-3 py-2.5 hover:bg-[var(--muted)]">
           <Body r={r} people={people} />
-          <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground/40" />
           <LinkPressed />
         </Link>
       ) : (
-        <div className="flex min-h-11 items-center gap-3 px-4 py-3"><Body r={r} people={people} /></div>
+        <div className="flex min-h-11 items-center gap-3 py-2.5"><Body r={r} people={people} /></div>
       )}
       {/* An Escalation says a value is missing: its Metric's owner may enter it for the submitter from the Period Record, where the core shows the button only if filling in is open (spec 0046). */}
-      {r.fillIn && <Link href={`${periodRecordUrl(r.fillIn.slug, r.fillIn.period)}#fill-in`} className="mb-3 ml-4 inline-block text-xs underline max-sm:flex max-sm:min-h-11 max-sm:items-center">Fill in the value…</Link>}
+      {r.fillIn && <Link href={`${periodRecordUrl(r.fillIn.slug, r.fillIn.period)}#fill-in`} className="mb-2 inline-block text-xs underline max-sm:flex max-sm:min-h-11 max-sm:items-center">Fill in the value…</Link>}
     </li>
   );
 }
 
-/** A card of lines. */
+/** Flat lines on one thin vertical line, no card. */
 export function Rows({ rows, people, address }: { rows: TimelineRow[]; people: Record<string, Profile | undefined>; address: string }) {
-  return <ul className="overflow-hidden stock rounded-[var(--radius-card)]">{rows.map((r) => <Row key={r.id} r={r} people={people} address={address} />)}</ul>;
+  return <ul className="relative before:absolute before:top-4 before:bottom-4 before:left-[3px] before:w-px before:bg-[var(--border)]">{rows.map((r) => <Row key={r.id} r={r} people={people} address={address} />)}</ul>;
 }
 
 /** The days: a sticky heading per day with its lines, and one line where a stretch of days has nothing ("Nothing until 14 Dec"). Days with nothing are not drawn. */
 export function Days({ rows, from, today, people, address }: { rows: TimelineRow[]; from: string; today: string; people: Record<string, Profile | undefined>; address: string }) {
   const days = byDay(rows);
-  if (!days.length) return <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 text-sm text-muted-foreground">Nothing in the rest of this quarter.</p>;
-  const nothingUntil = (next: string) => <p key={`gap-${next}`} className="px-1 text-sm text-muted-foreground">Nothing until {format(parseISO(next), "d MMM")}</p>;
+  if (!days.length) return <p className="py-2 text-sm text-muted-foreground">Nothing in the rest of this quarter.</p>;
+  const nothingUntil = (next: string) => <p key={`gap-${next}`} className="py-1 pl-4 text-xs text-muted-foreground">Nothing until {format(parseISO(next), "d MMM")}</p>;
   const dayAfter = (d: string) => format(addDays(parseISO(d), 1), "yyyy-MM-dd");
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
       {days[0].day > from && nothingUntil(days[0].day)}
       {days.map((d, i) => (
-        <div key={d.day} className="space-y-4">
+        <div key={d.day} className="space-y-2">
           <section aria-label={dayName(d.day)}>
-            <h3 className="sticky top-0 z-10 -mx-1 bg-background px-1 py-2 text-sm font-semibold">{d.day === today ? `Today, ${dayName(d.day)}` : dayName(d.day)}</h3>
+            <h3 className="sticky top-0 z-10 bg-background py-1.5 text-xs font-medium text-muted-foreground">{d.day === today ? `Today, ${dayName(d.day)}` : dayName(d.day)}</h3>
             <Rows rows={d.rows} people={people} address={address} />
           </section>
           {days[i + 1] && days[i + 1].day > dayAfter(d.day) && nothingUntil(days[i + 1].day)}

@@ -8,7 +8,7 @@
 // Share Proposals waiting for confirmation and the Calendar Link (ticket #243).
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { parseQuarter, quarterName, scheduleTimeline, shiftQuarter, TIMELINE_GROUPS, type TimelineGroup } from "@ziffr/core/schedule-timeline";
 import { workspaceQuickAdd } from "@ziffr/core/workspace-settings";
 import { myCalendarLink } from "@ziffr/core/calendar-links";
@@ -81,17 +81,15 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader title="Schedule" sub="What is coming, what you asked of others, and what happened">
-        {quickAdd && <Link href="/send" className={cn(buttonVariants({ variant: "outline" }), "max-md:h-11")}>Send a value</Link>}
+        {quickAdd && (
+          <>
+            <Link href="/send" aria-label="Send a value" className={cn(buttonVariants({ variant: "outline", size: "icon" }), "size-11 md:hidden")}><Plus aria-hidden className="size-5" /></Link>
+            <Link href="/send" className={cn(buttonVariants({ variant: "outline" }), "max-md:hidden")}>Send a value</Link>
+          </>
+        )}
       </PageHeader>
-      <div className="space-y-6">
-        {/* From md up: the quarter's header row and the inline filters. On a phone: Jump to and the one Filters button. */}
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href={goTo(prev)} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-md:hidden")}><ChevronLeft aria-hidden className="size-4" />Previous quarter</Link>
-          <h2 className="text-base font-semibold" aria-live="polite">{quarterName(tl.quarter)}</h2>
-          <Link href={goTo(next)} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-md:hidden")}>Next quarter<ChevronRight aria-hidden className="size-4" /></Link>
-          {!(current && !earlier) && <Link href={href(sp, { q: "", earlier: "" })} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-md:hidden")}>Today</Link>}
-          <div className="max-md:ml-auto"><JumpSheet quarters={quarters} todayHref={href(sp, { q: "", earlier: "" })} /></div>
-        </div>
+      <div className="max-w-3xl space-y-4">
+        {/* One control row. Phone: the quarter (its name opens Jump to) with light arrows, and Filters. From md up: the quarter's arrows and Today, with Show, Workflow and Metric inline. */}
         <PhoneFilters
           base={filterBase}
           clearHref={href(filterBase, {})}
@@ -100,16 +98,24 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
             { name: "workflow", label: "Workflow", value: sp.workflow ?? "", options: workflows, removeHref: href(sp, { workflow: "" }) },
             { name: "metric", label: "Metric", value: sp.metric ?? "", options: metrics, removeHref: href(sp, { metric: "" }) },
           ]}
-        />
-        <div className="space-y-2 max-md:hidden">
-          <ShowToggles options={TIMELINE_GROUPS} chosen={show.length ? show : GROUP_IDS} make={(next2) => href(sp, { show: next2.length === GROUP_IDS.length || !next2.length ? "" : GROUP_IDS.filter((g) => next2.includes(g)).join(",") })} />
+        >
+          <Link href={goTo(prev)} aria-label="Previous quarter" className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "size-11")}><ChevronLeft aria-hidden className="size-5" /></Link>
+          <JumpSheet label={quarterName(tl.quarter)} quarters={quarters} todayHref={href(sp, { q: "", earlier: "" })} />
+          <Link href={goTo(next)} aria-label="Next quarter" className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "size-11")}><ChevronRight aria-hidden className="size-5" /></Link>
+        </PhoneFilters>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 max-md:hidden">
+          <div className="flex items-center gap-1">
+            <Link href={goTo(prev)} aria-label="Previous quarter" className={buttonVariants({ variant: "ghost", size: "icon" })}><ChevronLeft aria-hidden className="size-4" /></Link>
+            <h2 className="text-base font-semibold" aria-live="polite">{quarterName(tl.quarter)}</h2>
+            <Link href={goTo(next)} aria-label="Next quarter" className={buttonVariants({ variant: "ghost", size: "icon" })}><ChevronRight aria-hidden className="size-4" /></Link>
+            {!(current && !earlier) && <Link href={href(sp, { q: "", earlier: "" })} className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "ml-1")}>Today</Link>}
+          </div>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <ShowToggles options={TIMELINE_GROUPS} chosen={show.length ? show : GROUP_IDS} make={(next2) => href(sp, { show: next2.length === GROUP_IDS.length || !next2.length ? "" : GROUP_IDS.filter((g) => next2.includes(g)).join(",") })} />
             <Pick name="workflow" label="Workflow" value={sp.workflow ?? ""} options={workflows} sp={sp} />
             <Pick name="metric" label="Metric" value={sp.metric ?? ""} options={metrics} sp={sp} />
           </div>
         </div>
-
-        <Link href={goTo(prev)} className={cn(buttonVariants({ variant: "outline" }), "h-11 w-full md:hidden")}><ChevronLeft aria-hidden className="size-4" />Previous quarter</Link>
 
         {showNeeds && proposals.length > 0 && (
           <section aria-label="Share Proposals">
@@ -132,17 +138,17 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
 
         {tl.pinned.length > 0 && (
           <section aria-label="Late">
-            <h2 className="mb-2 text-sm font-semibold">Late <span className="font-normal text-muted-foreground">{tl.pinned.length}</span></h2>
+            <h2 className="mb-1 text-xs font-medium text-muted-foreground">Late · {tl.pinned.length}</h2>
             <Rows rows={tl.pinned} people={people} address={address} />
           </section>
         )}
 
-        {tl.hasEarlier && <Link href={href(sp, { earlier: "1" })} className={cn(buttonVariants({ variant: "outline" }), "max-md:h-11 max-md:w-full")}>Earlier this quarter</Link>}
+        {tl.hasEarlier && <Link href={href(sp, { earlier: "1" })} className="-mb-3 inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground hover:underline">Earlier this quarter</Link>}
 
         {nothingAtAll && <p className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-4 text-sm text-muted-foreground">{earlier || !current ? "Nothing in this quarter." : "Nothing in the rest of this quarter."}</p>}
         {!nothingAtAll && <Days rows={tl.rows} from={tl.from} today={tl.today} people={people} address={address} />}
 
-        <Link href={goTo(next)} className={cn(buttonVariants({ variant: "outline" }), "max-md:h-11 max-md:w-full")}>Next quarter<ChevronRight aria-hidden className="size-4" /></Link>
+        <Link href={goTo(next)} className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground hover:underline">Next quarter<ChevronRight aria-hidden className="size-4" /></Link>
         <CalendarLink link={link} demo={demo} />
       </div>
     </>
