@@ -236,18 +236,18 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                       <div className="max-sm:hidden"><Suspense fallback={null}><RowMarks marks={marks} id={m.id} today={today} /></Suspense></div>
                       <TagChips names={sight.namesByMetric.get(m.id) ?? []} className="mt-1 max-sm:hidden" />
                     </TableCell>
-                    <TableCell className="px-4 py-3 text-right max-sm:order-2 max-sm:min-w-0 max-sm:p-0 max-sm:text-left">
+                    <TableCell className={cn("px-4 py-3 text-right max-sm:order-2 max-sm:min-w-0 max-sm:p-0 max-sm:text-left", !last && "max-sm:hidden")}>
                       <div className="fig whitespace-nowrap max-sm:text-2xl max-sm:font-semibold max-sm:leading-tight">{last ? formatValue(m, last.value, numberStyle) : "–"}</div>
                       <div className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1 text-xs text-muted-foreground max-sm:hidden">
                         <TargetChip numberStyle={numberStyle} metric={against} value={last?.value} />
                         <span className={last ? "whitespace-nowrap" : undefined}>{last ? periodLabel(last.period, m.period, yearStart, true) : noValuesWords(m)}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="px-4 py-3 text-right text-xs text-[var(--foreground)] max-sm:order-3 max-sm:p-0 max-sm:text-sm"><Change numberStyle={numberStyle} pct={change} /></TableCell>
+                    <TableCell className={cn("px-4 py-3 text-right text-xs text-[var(--foreground)] max-sm:order-3 max-sm:p-0 max-sm:text-sm", !last && "max-sm:hidden")}><Change numberStyle={numberStyle} pct={change} /></TableCell>
                     {/* The phone's period, small beside the value; its word is the period only, the channels are on the Metric's page. */}
                     <TableCell className="hidden max-sm:order-4 max-sm:block max-sm:p-0 max-sm:text-sm max-sm:text-muted-foreground">{last ? `${periodLabel(last.period, m.period, yearStart, true)} · ${PERIOD_LABEL[m.period].toLowerCase()}` : noValuesWords(m)}</TableCell>
                     {/* Only what is off: a value off target, a value due or late. Nothing for the normal case. */}
-                    <TableCell className="hidden max-sm:order-5 max-sm:flex max-sm:w-full max-sm:flex-wrap max-sm:items-center max-sm:gap-x-2 max-sm:gap-y-1 max-sm:p-0 max-sm:empty:hidden">
+                    <TableCell className="hidden max-sm:order-5 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-2 max-sm:gap-y-1 max-sm:p-0 max-sm:empty:hidden">
                       <TargetChip numberStyle={numberStyle} metric={against} value={last?.value} onlyOff />
                       <Suspense fallback={null}><RowMarks marks={marks} id={m.id} today={today} inline /></Suspense>
                     </TableCell>

@@ -81,32 +81,38 @@ export function MetricExportBar({ max, list, canDelete }: { max: number; list: s
   const { count, note } = words(picked, derived, max);
   return (
     <>
-    <form id={FORM} method="get" action="/metric-values" className={picked === 0 ? "sr-only" : "stock sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[var(--radius-card)] p-3 text-sm shadow-lg md:bottom-3"}>
-      <span role="status" className="min-w-0">
+    <form id={FORM} method="get" action="/metric-values" className={picked === 0 ? "sr-only" : "stock z-30 rounded-[var(--radius-card)] p-3 text-sm shadow-lg max-md:fixed max-md:inset-x-3 max-md:bottom-[calc(3.25rem+1px+env(safe-area-inset-bottom)+0.5rem)] max-md:grid max-md:grid-cols-2 max-md:items-center max-md:gap-2 md:sticky md:bottom-3 md:mt-3 md:flex md:flex-wrap md:items-center md:gap-x-3 md:gap-y-1"}>
+      <span role="status" className="min-w-0 max-md:order-1">
         <span className="font-medium">{count}</span>
         {note && <span className="block text-muted-foreground">{note}</span>}
       </span>
-      <span className="ml-auto flex flex-wrap items-center justify-end gap-x-3">
+      {/* On a phone the bar is a card fixed above the tab bar: the count and Clear on one row, then equal 44 px actions in two
+            columns (Download values on a row of its own, as the main action); the group is `contents` there, so they are the card's grid cells. */}
+      <span className="ml-auto flex flex-wrap items-center justify-end gap-x-3 max-md:contents">
         {/* Nothing out of sight can be reached by keyboard: these two exist only while the bar shows, and the button
             below is disabled until then. On a phone the table head, and its "Select all" box, are not shown. */}
-        {picked > 0 && picked < shown && <Button type="button" variant="ghost" className="min-h-11 sm:hidden" onClick={() => tickAll(true)}>Select all</Button>}
-        {picked > 0 && <Button type="button" variant="ghost" className="min-h-11 min-w-11 sm:min-h-9" onClick={() => { tickAll(false); boxes()[0]?.focus(); }}>Clear</Button>}
+        <span className="max-md:order-2 max-md:flex max-md:justify-end md:contents">
+          {picked > 0 && picked < shown && <Button type="button" variant="ghost" className="min-h-11 sm:hidden" onClick={() => tickAll(true)}>Select all</Button>}
+          {picked > 0 && <Button type="button" variant="ghost" className="min-h-11 min-w-11 sm:min-h-9" onClick={() => { tickAll(false); boxes()[0]?.focus(); }}>Clear</Button>}
+        </span>
         {picked > 0 && canDelete && (
-          <Button type="button" variant="outline" className="min-h-11 sm:min-h-9" disabled={picked > ASK_NOTE_MANY} onClick={() => setAsking(ids)}>
+          <Button type="button" variant="outline" className="min-h-11 max-md:order-4 sm:min-h-9" disabled={picked > ASK_NOTE_MANY} onClick={() => setAsking(ids)}>
             <MessageSquarePlus aria-hidden /> Ask for a note…
           </Button>
         )}
         {picked > 0 && canDelete && (
-          <Button type="button" variant="outline" className="min-h-11 sm:min-h-9" disabled={picked > max} onClick={() => setDeleting(ids)}>
+          <Button type="button" variant="outline" className="min-h-11 max-md:order-5 sm:min-h-9" disabled={picked > max} onClick={() => setDeleting(ids)}>
             <Trash2 aria-hidden /> Delete…
           </Button>
         )}
         {/* Always the form's button, also while disabled: Enter on a checkbox never sends an empty or too long list. */}
-        <Button type="submit" className="min-h-11 sm:min-h-9" disabled={picked === 0 || picked > max}>
+        <Button type="submit" className="min-h-11 max-md:order-3 max-md:col-span-2 sm:min-h-9" disabled={picked === 0 || picked > max}>
           <Download aria-hidden /> Download values
         </Button>
       </span>
     </form>
+    {/* The phone's bar is fixed over the page: room under the last card, so it does not cover it. */}
+    {picked > 0 && <div aria-hidden className="h-52 md:hidden" />}
     {/* Outside the form: its fields and its Enter are not the download's. */}
     <AskNoteMetrics ids={asking} onClose={() => setAsking(null)} />
     <DeleteMetrics ids={deleting ?? []} open={deleting !== null} onOpenChange={(o) => { if (!o) setDeleting(null); }} onDeleted={() => tickAll(false)} />
