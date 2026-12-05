@@ -126,7 +126,7 @@ const REFUSED: Record<string, string> = {
  * shortened get their own end date back as far as it allows. An ended trial is not reopened. The Workspace's Audit Log
  * and the Installation's audit record it. Answers the new end. */
 export async function extendTrial(actor: InstallationActor, workspaceId: string, days: unknown): Promise<{ endsAt: string }> {
-  const me = await actingAdmin(actor);
+  const me = await actingAdmin(actor, { fresh: true });
   if (typeof workspaceId !== "string" || !UUID.test(workspaceId) || workspaceId === DEMO_WORKSPACE_ID) throw new Forbidden();
   const n = typeof days === "number" ? days : typeof days === "string" && /^\d{1,3}$/.test(days.trim()) ? Number(days) : NaN;
   if (!Number.isInteger(n) || n < 1 || n > TRIAL_EXTEND_MAX_DAYS) throw new Error(REFUSED.days);

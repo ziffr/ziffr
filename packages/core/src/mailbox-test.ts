@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import PostalMime from "postal-mime";
 import { authResults } from "./inbound-email";
 import { MAILBOX_AUTHSERV_FOR_SETTING, MAILBOX_AUTHSERV_SETTING } from "./installation-catalogue";
-import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
+import { assertFreshInstallationAdmin, assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { claimMailTest, noteMailTest, TEST_EMAIL_ERRORS, testEmailError } from "./installation-settings";
 import { composed, mailEnabled, smtpTransportWith, type MailTransport } from "./mail";
 import { checkedMailHost } from "./mail-hosts";
@@ -136,7 +136,7 @@ export async function receiveTestEmail(actor: InstallationActor, deps: ReceiveTe
 
 /** Confirms, as the name for the mailbox's sender check, the mail server name the latest successful Receive a test email found. For an Installation Admin only. `shown` is the name the page showed: it is only a guard against a newer test having found another name, never the value stored; what is stored is read here from the test's record, so a browser cannot choose a name. Refuses where the environment sets it, where no test found a name, and where the name shown is no longer the one found. */
 export async function confirmMailServerName(actor: InstallationActor, shown: string): Promise<{ name: string }> {
-  await assertInstallationAdmin(actor);
+  await assertFreshInstallationAdmin(actor);
   if ((await settingSources())[MAILBOX_AUTHSERV_SETTING] === "server") throw new Error("The mail server's name is set on the server; change it there.");
   const settings = await settingsInEffect();
   const box = mailboxFrom(settings);

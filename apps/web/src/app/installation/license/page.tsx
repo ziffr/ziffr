@@ -5,6 +5,7 @@ import { LICENSE_REFUSALS } from "@ziffr/core/license-format";
 import { licenseStatus } from "@ziffr/core/license";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { STALE_CODE_WORDS } from "@ziffr/core/installation-admins";
 import { panelPageActor } from "@/lib/installation";
 import { PanelShell } from "../panel-nav";
 import { uploadLicense } from "../../installation-license-actions";
@@ -15,6 +16,7 @@ const OUTCOMES: Record<string, string> = {
   unchanged: "That is the License this Ziffr already has. Nothing changed.",
   empty: "Choose a License file or paste its text first.",
   failed: "That did not work. Try again.",
+  stale: STALE_CODE_WORDS,
 };
 const show = (v: boolean | number) => (typeof v === "boolean" ? (v ? "On" : "Off") : v === -1 ? "No limit" : v.toLocaleString("en-US"));
 const date = (iso: string | null) => (iso ? iso.slice(0, 10) : "");

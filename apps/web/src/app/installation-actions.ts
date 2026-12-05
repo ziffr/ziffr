@@ -139,6 +139,7 @@ async function secretOnce(make: (a: admins.InstallationActor) => Promise<{ secre
     revalidatePath("/installation", "layout");
     return r;
   } catch (e) {
+    if (e instanceof admins.StaleSecondFactor) return { error: e.message };
     if (e instanceof Forbidden) return { error: "Not found." };
     return { error: forPeople(e) ?? unforeseen(e) };
   }

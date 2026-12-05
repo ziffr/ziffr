@@ -5,7 +5,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { Forbidden } from "./actor";
 import { db } from "./db";
-import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
+import { assertFreshInstallationAdmin, assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { settingsInEffect } from "./settings-in-effect";
 
 /** The fewest Workspaces a figure that names a group may rest on, and the fewest an Installation needs for any split
@@ -61,9 +61,9 @@ export async function usageKeyInfo(actor: InstallationActor): Promise<UsageKeyIn
 }
 
 /** Makes a Usage Key, replacing the live one (which stops working at once), and returns the secret this once. Only its
- * hash is stored. Installation Admins only; the Installation's audit says it was made, never the secret. */
+ * hash is stored. Installation Admins only, with a fresh second-factor code where one is required; the Installation's audit says it was made, never the secret. */
 export async function makeUsageKey(actor: InstallationActor): Promise<{ secret: string }> {
-  await assertInstallationAdmin(actor);
+  await assertFreshInstallationAdmin(actor);
   const prefix = randomBytes(3).toString("hex");
   const secret = `zu_${prefix}_${randomBytes(32).toString("base64url")}`;
   // One live key at a time: the database revokes the old one and inserts the new one together, under a lock.
@@ -75,7 +75,7 @@ export async function makeUsageKey(actor: InstallationActor): Promise<{ secret: 
 
 /** Revokes the live Usage Key. Installation Admins only. */
 export async function revokeUsageKey(actor: InstallationActor): Promise<void> {
-  await assertInstallationAdmin(actor);
+  await assertFreshInstallationAdmin(actor);
   const { data, error } = await db().from("usage_keys").update({ revoked_at: new Date().toISOString() }).is("revoked_at", null).select("id");
   if (error) throw new Error("The Usage Key could not be revoked. Try again.");
   if (data?.length) await recordInstallationEvent(actor.personId, "usage_key.revoked", null);
