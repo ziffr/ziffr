@@ -16,6 +16,7 @@ import { MetricTabs } from "./metric-tabs";
 import { LatestNote, metricNotes } from "./metric-notes";
 import { HistoryTab } from "./history-tab";
 import { ArchivedNote } from "./archived-note";
+import { SettingsDanger } from "./settings-danger";
 import { RetentionBox } from "./retention-box";
 import { canArchiveMetric } from "@ziffr/core/archived-metrics";
 import { NoOwnTargets, NoValues, TargetsExplained, aboutKind } from "./about-total";
@@ -353,6 +354,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
                   <Row k={ASK_NOTE_SETTING}>{ASK_NOTE_LABEL[metric.ask_note ?? ASK_NOTE_DEFAULT]}</Row>
                 </SettingsGroup>
               )}
+              <SettingsDanger metricId={metric.id} name={metric.name} archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at) }} canDelete={isOwner && !demo} />
             </div>
           </PageCard>
           {showOffers && <OffersSection metricId={metric.id} metricName={metric.name} offers={offerList} targets={offerTargets} canMake={offersOn} canSwitch={offersOn && (isOwner || actor.role === "owner")} />}
