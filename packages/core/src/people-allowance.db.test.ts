@@ -6,7 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
-import { setCloudFeatureOrganisation } from "./feature-access";
+import { eachOrganisationOnSize, setCloudFeatureOrganisation, setCloudFeatureSize } from "./feature-access";
 import { acceptInvitation, createInviteLink, decideJoinRequest, inviteByEmail, setRole } from "./invitations";
 import { assertPeopleRoom, PEOPLE_ALLOWANCE_CODE, PeopleAllowanceReached, refreshPeopleAllowance } from "./people-allowance";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -154,6 +154,38 @@ describe("the People Allowance", () => {
     const ownerEmail = `${randomUUID()}@owner.test`;
     await db().from("profiles").update({ email: ownerEmail }).eq("id", s.owner);
     await inviteByEmail(s.w.actor(s.owner), { email: ownerEmail, role: "member" }, undefined, false);
+  });
+
+  it("the early refusal does not tell whether an address is in a Workspace the inviter cannot see", async () => {
+    const s = await setup();
+    const unseen = await s.addWorkspace();
+    const email = `${randomUUID()}@unseen.test`;
+    await s.join(unseen, await s.profile(email), "member");
+    await push(s.org, 2);
+    const refusal = async (e: string) => inviteByEmail(s.w.actor(s.owner), { email: e, role: "member" }, undefined, false).then(() => "sent", (x: Error) => x.message);
+    const stranger = await refusal(`${randomUUID()}@stranger.test`);
+    expect(stranger).toBe("No room for another person (2 of 2).");
+    expect(await refusal(email)).toBe(stranger);
+    // A colleague of a Workspace the inviter is in is still let through.
+    const shared = await s.addWorkspace();
+    const colleague = `${randomUUID()}@shared.test`;
+    await s.join(shared, await s.profile(colleague), "member");
+    await s.join(shared, s.owner, "member");
+    expect(await refusal(colleague)).toBe("sent");
+  });
+
+  it("a Size push reaches every Organisation on it, page by page, and rewrites only what changed", async () => {
+    const s = await setup();
+    const size = `sz${randomUUID().slice(0, 8)}`;
+    process.env.ZIFFR_CLOUD_KEY = KEY;
+    await setCloudFeatureSize({ cloud: true } as never, { size, values: { people: 3 } });
+    await setCloudFeatureOrganisation({ cloud: true } as never, s.org, { size, overrides: [] });
+    expect(await stored(s.org)).toBe(3);
+    await setCloudFeatureSize({ cloud: true } as never, { size, values: { people: 7 } });
+    expect(await stored(s.org)).toBe(7);
+    const seen: string[] = [];
+    await eachOrganisationOnSize(size, async (id) => { seen.push(id); }, 1);
+    expect(seen).toEqual([s.org]);
   });
 
   it("lowering below the count removes nobody; only adding waits, and an already counted person may still move", async () => {

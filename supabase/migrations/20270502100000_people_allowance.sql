@@ -52,15 +52,17 @@ language sql volatile security definer set search_path = public as $$
 $$;
 
 -- The same by the address an invitation is for (no person yet): an account with that address already counted in the Organisation.
-create function organisation_email_counted(p_org uuid, p_email text) returns boolean
+-- With p_inviter, only people sharing a Workspace with the inviter count: the answer never tells about Workspaces the inviter cannot see.
+create function organisation_email_counted(p_org uuid, p_email text, p_inviter text default null) returns boolean
 language sql volatile security definer set search_path = public as $$
   select exists (
     select 1 from memberships m join workspaces w on w.id = m.workspace_id join profiles p on p.id = m.user_id
-    where w.organisation_id = p_org and lower(p.email) = lower(p_email) and m.role in ('owner', 'admin', 'member') and people_workspace_org(w.id) is not null)
+    where w.organisation_id = p_org and lower(p.email) = lower(p_email) and m.role in ('owner', 'admin', 'member') and people_workspace_org(w.id) is not null
+      and (p_inviter is null or exists (select 1 from memberships i where i.workspace_id = m.workspace_id and i.user_id = p_inviter)))
 $$;
 
-revoke execute on function people_workspace_org(uuid), organisation_people_count(uuid), organisation_person_counted(uuid, text, uuid), organisation_email_counted(uuid, text) from public, anon, authenticated;
-grant execute on function people_workspace_org(uuid), organisation_people_count(uuid), organisation_person_counted(uuid, text, uuid), organisation_email_counted(uuid, text) to service_role;
+revoke execute on function people_workspace_org(uuid), organisation_people_count(uuid), organisation_person_counted(uuid, text, uuid), organisation_email_counted(uuid, text, text) from public, anon, authenticated;
+grant execute on function people_workspace_org(uuid), organisation_people_count(uuid), organisation_person_counted(uuid, text, uuid), organisation_email_counted(uuid, text, text) to service_role;
 
 -- The guard (A4): a person who becomes an Owner, Admin or Member of a counted Workspace (a membership is inserted, or a Guest's role
 -- changes) is refused with ZF453 when the Organisation already holds its allowance and the person is new to it. Read without a lock

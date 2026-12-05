@@ -26,10 +26,13 @@ export const noRoomToInviteWords = (count: number, allowance: number): string =>
 
 /** Thrown when an Organisation holds its People Allowance: a Refused with the words above, which every screen already shows. */
 export class PeopleAllowanceReached extends Refused {
-  constructor(public count: number, public allowance: number, early = false) {
-    super(early ? noRoomToInviteWords(count, allowance) : peopleAllowanceRefusal(count, allowance));
+  constructor(public count: number, public allowance: number, early = false, plain = false) {
+    super(plain ? "No room for another person here. Ask whoever invited you." : early ? noRoomToInviteWords(count, allowance) : peopleAllowanceRefusal(count, allowance));
     this.name = "PeopleAllowanceReached";
   }
+
+  /** The same refusal for someone who is not a member (yet): no headcount, so a stranger holding a link learns nothing about the size. */
+  asPlain(): PeopleAllowanceReached { return new PeopleAllowanceReached(this.count, this.allowance, false, true); }
 }
 
 /** Whether a role is one that counts: Owner, Admin or Member. A Guest never does. */
@@ -44,6 +47,10 @@ export async function resolvePeopleAllowance(organisationId: string, now = new D
 }
 
 async function store(organisationId: string, allowance: number | null): Promise<void> {
+  // Written only when it differs, so a refresh before every check does not rewrite the row each time.
+  const { data, error: readError } = await db().from("organisations").select("people_allowance").eq("id", organisationId).maybeSingle();
+  if (readError) throw new Error("The People Allowance could not be saved.");
+  if (data && (data.people_allowance as number | null) === allowance) return;
   const { error } = await db().from("organisations").update({ people_allowance: allowance }).eq("id", organisationId);
   if (error) throw new Error("The People Allowance could not be saved.");
 }
@@ -60,7 +67,7 @@ export async function refreshPeopleAllowance(organisationId: string): Promise<nu
 }
 
 /** Who is about to be added: a person known by id, or an address an invitation is for (no person yet). */
-export type PersonToAdd = { personId: string } | { email: string } | null;
+export type PersonToAdd = { personId: string } | { email: string; inviterId: string } | null;
 
 async function counted(organisationId: string): Promise<number> {
   const { data, error } = await db().rpc("organisation_people_count", { p_org: organisationId });
@@ -77,7 +84,7 @@ export async function assertPeopleRoom(organisationId: string, who: PersonToAdd 
     const { data } = await db().rpc("organisation_person_counted", { p_org: organisationId, p_person: who.personId });
     if (data === true) return;
   } else if (who && "email" in who) {
-    const { data } = await db().rpc("organisation_email_counted", { p_org: organisationId, p_email: who.email });
+    const { data } = await db().rpc("organisation_email_counted", { p_org: organisationId, p_email: who.email, p_inviter: who.inviterId });
     if (data === true) return;
   }
   const count = await counted(organisationId);
@@ -99,8 +106,10 @@ export async function assertPeopleRoomInWorkspace(workspaceId: string, who: Pers
 }
 
 /** Before an invitation or an invite link is made: refuses early, so the Owner is told before sending. The accept checks again. */
-export async function assertRoomToInvite(workspaceId: string, role: string, email: string | null): Promise<void> {
-  await assertPeopleRoomInWorkspace(workspaceId, email ? { email } : null, role, true);
+export async function assertRoomToInvite(workspaceId: string, role: string, email: string | null, inviterId: string): Promise<void> {
+  // The address only earns the "already counted" exemption when the inviter shares a Workspace with that person: otherwise the
+  // answer would tell whether an address is a member of a Workspace the inviter cannot see. The accept step exempts by person id.
+  await assertPeopleRoomInWorkspace(workspaceId, email ? { email, inviterId } : null, role, true);
 }
 
 /** Runs one write that makes `personId` an Owner, Admin or Member of a Workspace (a PostgREST or rpc call returning `{ error }`)

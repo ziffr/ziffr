@@ -2,7 +2,10 @@
 // Admins invite and change roles; only Owners make or remove Owners, an Owner can transfer ownership, and a workspace
 // never loses its last Owner.
 // Joining by domain is off until an Owner sets the domain, and every request is approved by an Owner or Admin.
-import { assertRoomToInvite, assertPeopleRoomInWorkspace, withPeopleRoom } from "./people-allowance";
+import { assertRoomToInvite, assertPeopleRoomInWorkspace, PeopleAllowanceReached, withPeopleRoom } from "./people-allowance";
+
+/** withPeopleRoom for someone who is not a member yet (accepting): a refusal carries no headcount. */
+const acceptRoom: typeof withPeopleRoom = async (...a) => { try { return await withPeopleRoom(...a); } catch (e) { throw e instanceof PeopleAllowanceReached ? e.asPlain() : e; } };
 import { track } from "./analytics";
 import { randomBytes } from "node:crypto";
 import { db } from "./db";
@@ -148,7 +151,7 @@ export async function inviteByEmail(actor: Actor, input: { email: string; role: 
   // The same check as sending, so an invitation is never made for an address mail cannot go to.
   if (!isAddress(email)) throw new Error("Enter a valid email address.");
   // The People Allowance (spec 0087 D9): told before anything is sent. The accept checks again.
-  await assertRoomToInvite(actor.workspaceId, input.role, email);
+  await assertRoomToInvite(actor.workspaceId, input.role, email, actor.personId);
   if (input.contactPersonId) {
     const { data } = await db().from("contacts").select("person_id").eq("workspace_id", actor.workspaceId).eq("person_id", input.contactPersonId).maybeSingle();
     if (!data) throw new Forbidden();
@@ -223,7 +226,7 @@ export async function createInviteLink(actor: Actor, role: "member" | "guest"): 
   await assertMayLeave(actor.workspaceId, "invitation");
   if (role !== "member" && role !== "guest") throw new Forbidden("Links invite Members or Guests.");
   assertMayGrant(actor, role);
-  await assertRoomToInvite(actor.workspaceId, role, null);
+  await assertRoomToInvite(actor.workspaceId, role, null, actor.personId);
   const t = token();
   const { data: made, error } = await db().from("invitations").insert({ workspace_id: actor.workspaceId, token: t, role, created_by: actor.personId, expires_at: new Date(Date.now() + 7 * DAY).toISOString() }).select("id").single();
   if (error || !made) throw new Error("The link could not be made.");
@@ -302,7 +305,7 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
     existing = ex;
     // A person who is not a member yet takes a place under the People Allowance (the database refuses too, in the same step).
     const joinAs = existing ? "guest" : (inv.role as string);
-    const { data: result, error } = await withPeopleRoom(inv.workspace_id as string, who.personId, joinAs, () => db().rpc("accept_email_invitation", { p_invitation: inv.id, p_person: who.personId }));
+    const { data: result, error } = await acceptRoom(inv.workspace_id as string, who.personId, joinAs, () => db().rpc("accept_email_invitation", { p_invitation: inv.id, p_person: who.personId }));
     if (error) throw new Error("Joining did not work. Try again.");
     if (result === "full") throw new Error("This trial already holds as many people as it may. Ask whoever invited you.");
     if (result !== "ok") throw new Error("This invitation does not work any more. Ask for a new one.");
@@ -310,7 +313,7 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
     const { data: ex } = await db().from("memberships").select("role").eq("workspace_id", inv.workspace_id).eq("user_id", who.personId).maybeSingle();
     existing = ex;
     if (!existing) {
-      const { error } = await withPeopleRoom(inv.workspace_id as string, who.personId, inv.role as string, () => db().from("memberships").insert({ workspace_id: inv.workspace_id, user_id: who.personId, role: inv.role }));
+      const { error } = await acceptRoom(inv.workspace_id as string, who.personId, inv.role as string, () => db().from("memberships").insert({ workspace_id: inv.workspace_id, user_id: who.personId, role: inv.role }));
       if (error) throw new Error("Joining did not work. Try again.");
     }
   }

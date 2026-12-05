@@ -292,16 +292,20 @@ export async function setCloudFeatureSize(_caller: CloudCaller, input: CloudFeat
   await (await import("./people-allowance")).refreshPeopleAllowanceForSize(size);
 }
 
-/** Calls `each` for every Organisation on a Size, a page of 200 at a time (keyset by id), so a Size with very many Organisations is neither
+/** Calls `each` for every Organisation on a Size, a page of 200 (or `pageSize`) at a time (keyset by id), so a Size with very many Organisations is neither
  * cut off at the database's row limit nor read in one go. Still one request walks them all: a Size with thousands of Organisations
  * needs a job that does it in the background (a follow-up, not built; spec 0087 ticket 9's reconcile is the natural home). */
-export async function eachOrganisationOnSize(size: string, each: (organisationId: string) => Promise<void>): Promise<void> {
-  let after = "";
+export async function eachOrganisationOnSize(size: string, each: (organisationId: string) => Promise<void>, pageSize = 200): Promise<void> {
+  let after: string | null = null;
   for (;;) {
-    const { data, error } = await db().from("feature_access_organisations").select("organisation_id").eq("size", size).gt("organisation_id", after).order("organisation_id").limit(200);
+    // The first page has no lower bound: organisation_id is a uuid, so comparing it with "" is an error, not "everything".
+    let q = db().from("feature_access_organisations").select("organisation_id").eq("size", size).order("organisation_id").limit(pageSize);
+    if (after !== null) q = q.gt("organisation_id", after);
+    const { data, error } = await q;
     if (error) throw new Error("The Organisations could not be read.");
     if (!data?.length) return;
     for (const r of data) await each(r.organisation_id as string);
+    if (data.length < pageSize) return;
     after = data[data.length - 1].organisation_id as string;
   }
 }
