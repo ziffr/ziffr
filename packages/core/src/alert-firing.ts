@@ -399,8 +399,17 @@ function offeredView(o: OfferedMetric): View | null {
   return { period: found.latest.period, value: found.latest.value, previous: found.previous?.period === before ? found.previous.value : null, pending: false, target: { min: o.target_min, max: o.target_max, value: null } };
 }
 
+/** The view of the offered Metric at one given period (the one an Alert fired for), or null when that period has no final value now. */
+export function offeredViewAt(o: OfferedMetric, period: string): View | null {
+  const points = o.series.map((p) => ({ period: p.period, value: plain(p.value) }));
+  const at = points.find((p) => p.period === period);
+  if (!at || at.value === null) return null;
+  const before = shiftPeriod(period, o.period, -1);
+  return { period, value: at.value, previous: points.find((p) => p.period === before)?.value ?? null, pending: false, target: { min: o.target_min, max: o.target_max, value: null } };
+}
+
 /** What alertText needs of an offered Metric: its words and how to write its numbers, nothing else. */
-const wordsOf = (o: OfferedMetric) => ({ name: o.name, period: o.period, format: o.format, decimals: o.decimals, unit: o.unit, unit_position: o.unit_position, polarity: o.polarity, attainment_method: null }) as Pick<Metric, "name" | "period" | "format" | "decimals" | "unit" | "unit_position" | "polarity" | "attainment_method">;
+export const wordsOf = (o: OfferedMetric) => ({ name: o.name, period: o.period, format: o.format, decimals: o.decimals, unit: o.unit, unit_position: o.unit_position, polarity: o.polarity, attainment_method: null }) as Pick<Metric, "name" | "period" | "format" | "decimals" | "unit" | "unit_position" | "polarity" | "attainment_method">;
 
 /** One Alert on an Offered Metric against its Metric's latest final value, with the same rules and claim as handle(). */
 async function handleOffered(ctx: OfferedCtx, a: OfferedRow, imported: boolean): Promise<void> {
@@ -427,6 +436,9 @@ async function handleOffered(ctx: OfferedCtx, a: OfferedRow, imported: boolean):
 async function sendOffered(ctx: OfferedCtx, a: OfferedRow, c: AlertCondition, view: View): Promise<void> {
   const o = await readForAlert(ctx, a);
   if (!o) return;
+  // The person's own Personal Webhooks named on the Alert (spec 0088 ticket 11): queued here, judged at the send, which asks the
+  // Offer's beyond-members switch again and says in the Webhook's log when it is off. The row holds ids only.
+  if (a.webhook_ids?.length) await queueAlertFiredToPersonal(ctx.ws, { id: a.id, personId: a.person_id, webhookIds: a.webhook_ids, metricId: o.id, period: view.period });
   const claim = await claimAlertMessage(ctx.ws, a.person_id);
   if (claim !== "send" && claim !== "note") return;
   const text = claim === "note" ? ALERT_LIMIT_NOTE : alertText(wordsOf(o), c, view, ctx, await yearStartFor(ctx.ws, o.period));
