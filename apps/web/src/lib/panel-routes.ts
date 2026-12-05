@@ -5,7 +5,7 @@
 import { installationHref } from "@ziffr/core/admin-address";
 
 /** The pages of the panel. */
-export type PanelPageId = "overview" | "users" | "workspaces" | "trials" | "usage" | "connections" | "messaging-limits" | "announcements" | "feature-access" | "administrators" | "second-factor" | "practice" | "keys" | "audit" | "health" | "feedback";
+export type PanelPageId = "overview" | "users" | "workspaces" | "deletions" | "trials" | "usage" | "connections" | "messaging-limits" | "announcements" | "feature-access" | "administrators" | "second-factor" | "practice" | "keys" | "audit" | "health" | "feedback";
 
 /** A page: its address under the panel, its words in the navigation and the group it sits in. */
 export type PanelPage = { id: PanelPageId; path: string; label: string; group: string | null };
@@ -15,6 +15,7 @@ export const PANEL_PAGES: readonly PanelPage[] = [
   { id: "overview", path: "/installation", label: "Overview", group: null },
   { id: "users", path: "/installation/users", label: "Users", group: "People" },
   { id: "workspaces", path: "/installation/workspaces", label: "Workspaces", group: "People" },
+  { id: "deletions", path: "/installation/deletions", label: "Deletions", group: "People" },
   { id: "trials", path: "/installation/trials", label: "Trials and limits", group: "Money" },
   { id: "usage", path: "/installation/usage", label: "Usage", group: "Money" },
   { id: "connections", path: "/installation/connections", label: "Connections", group: "Configure" },

@@ -1,0 +1,43 @@
+// The Deletions page's core (spec 0084 B16), against the real database: only an Installation Admin lists or cancels, a request
+// is cleared with an audit line, and a request the job has started cannot be cancelled.
+import { afterEach, describe, expect, it } from "vitest";
+import { db } from "./db";
+import { cancelWaitingDeletion, waitingDeletions } from "./installation-deletions";
+import { installationAdmin, workspace } from "./test/db-fixtures";
+import { requestWorkspaceDeletionAsAdmin } from "./workspace-deletion-request";
+
+const cleanups: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+
+describe("waiting deletions", () => {
+  it("lists a Workspace request and cancels it, with an audit line", async () => {
+    const admin = await installationAdmin(); cleanups.push(admin.cleanup);
+    const w = await workspace("Deletions Ltd"); cleanups.push(w.cleanup);
+    const owner = await w.person("owner");
+    await requestWorkspaceDeletionAsAdmin(admin.actor, w.id, "Deletions Ltd");
+    const rows = await waitingDeletions(admin.actor);
+    expect(rows.find((r) => r.id === w.id)).toMatchObject({ kind: "workspace", label: "Deletions Ltd", askedBy: "an Installation Admin", status: "waiting" });
+    await expect(waitingDeletions(w.actor(owner) as never)).rejects.toThrow();
+    await expect(cancelWaitingDeletion(w.actor(owner) as never, "workspace", w.id)).rejects.toThrow();
+    await cancelWaitingDeletion(admin.actor, "workspace", w.id);
+    expect((await db().from("workspace_deletions").select("workspace_id").eq("workspace_id", w.id)).data).toEqual([]);
+    const { data } = await db().from("installation_audit_events").select("kind").eq("subject", w.id).eq("kind", "workspace.deletion_cancelled_admin");
+    expect(data?.length).toBe(1);
+    await expect(cancelWaitingDeletion(admin.actor, "workspace", w.id)).rejects.toThrow(/gone/);
+  });
+
+  it("cancels a person's request and refuses a started run", async () => {
+    const admin = await installationAdmin(); cleanups.push(admin.cleanup);
+    const w = await workspace("Person Ltd"); cleanups.push(w.cleanup);
+    const pid = await w.person("member");
+    const future = new Date(Date.now() + 7 * 86_400_000).toISOString();
+    await db().from("account_deletions").insert({ person_id: pid, asked_at: new Date().toISOString(), codes_sent: 0, codes_since: new Date().toISOString(), code_hash: "x", code_expires_at: new Date().toISOString(), tries: 0, path: "later", confirmed_at: new Date().toISOString(), run_at: future, run_started_at: new Date().toISOString() }).throwOnError();
+    cleanups.push(async () => { await db().from("account_deletions").delete().eq("person_id", pid); });
+    expect((await waitingDeletions(admin.actor)).find((r) => r.id === pid)).toMatchObject({ kind: "person", askedBy: "themselves", status: "running" });
+    await expect(cancelWaitingDeletion(admin.actor, "person", pid)).rejects.toThrow(/already started/);
+    await db().from("account_deletions").update({ run_started_at: null }).eq("person_id", pid).throwOnError();
+    await cancelWaitingDeletion(admin.actor, "person", pid);
+    expect((await db().from("account_deletions").select("confirmed_at").eq("person_id", pid).single()).data?.confirmed_at).toBeNull();
+    await expect(cancelWaitingDeletion(admin.actor, "nonsense", pid)).rejects.toThrow(/no such/);
+  });
+});

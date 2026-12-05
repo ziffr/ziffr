@@ -18,6 +18,7 @@ import * as users from "@ziffr/core/installation-users";
 import { signOutEverywhere as endAllOwnSessions } from "@ziffr/core/admin-session";
 import * as workspaces from "@ziffr/core/installation-workspaces";
 import * as accountDeletion from "@ziffr/core/installation-account-deletion";
+import * as deletions from "@ziffr/core/installation-deletions";
 import * as closing from "@ziffr/core/installation-workspace-closing";
 import { atAdminAddress, installationActor, signedInActor } from "@/lib/installation";
 import { SITE_URL } from "@/lib/sign-in";
@@ -280,6 +281,11 @@ export async function closeWorkspace(workspaceId: string, contact: string): Prom
 /** Deletes a User's account after their typed address matches; refused while they belong to a Workspace. */
 export async function deleteUserAccount(userId: string, typedAddress: string): Promise<Result> {
   return run(async (a) => { await accountDeletion.deleteUserAccount(a, String(userId ?? ""), String(typedAddress ?? "")); return "The account is deleted."; });
+}
+
+/** Cancels one waiting deletion request (of a person's account or of a Workspace); the core checks the Installation Admin. */
+export async function cancelWaitingDeletion(kind: string, id: string): Promise<Result> {
+  return run(async (a) => { await deletions.cancelWaitingDeletion(a, String(kind ?? ""), String(id ?? "")); return "The request is cancelled. Nothing will be deleted."; });
 }
 
 /** Opens a closed Workspace again. */

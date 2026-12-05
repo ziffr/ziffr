@@ -12,7 +12,7 @@ An **Installation** is one running Ziffr, with all its Workspaces. Its **Install
 A list on the left of every page, in groups, leads to the others. On a phone it is one **Installation** menu above the page. The old single Settings page is split into short pages, and its sections below keep their names:
 
 - **Overview** (`/installation`): **Needs you**, a list of what wants attention (mail not working, messages late or failed, background jobs that failed, trials ending within 7 days, people who signed up over a day ago and never signed in, and account deletions waiting or failed, which open the matching filter of Workspaces or Users), each item opening the exact field or page, then headline numbers (Users, Workspaces, active Workspaces, trials running, values of the day) with a small trend each, from the [Usage](#usage) totals and a line on [Health](#health).
-- People: [**Users**](#users), everyone who signed up, and [**Workspaces**](#workspaces), with giving a trial more days.
+- People: [**Users**](#users), everyone who signed up, [**Workspaces**](#workspaces), with giving a trial more days, and [**Deletions**](#deletions).
 - Money: **Trials and limits** (Trial Limits, [Trials](#trials) and [Workspace Limits](#workspace-limits)) and [**Usage**](#usage).
 - Configure: **Connections** ([Mail](#mail), [Replies by email](#replies-by-email), the [Mailbox](#mailbox-for-replies), [Telegram](#telegram), [Slack](#slack), [Teams](#microsoft-teams)), **Messaging limits** ([Sending limits](#sending-limits) and [how long logs are kept](#how-long-logs-are-kept)), [**Announcements**](#announcements) and [**Feature access**](#feature-access), which also holds the small switches: the [Slide editor](#slide-editor), the [Marketplace](#marketplace), [Check against bots](#check-against-bots), the [Demo](#demo) and the Feedback prompt.
 - Security: **Administrators** ([Other Installation Admins](#other-installation-admins)), **Second factor** ([Second factor](#second-factor)), **Encryption and keys** ([Encryption](#encryption)) and the [**Practice Workspace**](#practice-workspace).
@@ -78,6 +78,10 @@ What belongs to a Workspace carries on while someone is blocked: their Workspace
 - **Give more days** adds days to a running trial. A trial can end at most 30 days from today. Its reminders are sent again before the new end, and the Access Keys and View Links the trial had shortened get their own end date back, as far as the new end allows. Invitations that are still open keep their own last day. A trial that has ended cannot be given days: closing it already revoked its keys and connections. The Workspace's **Audit Log** records the extension.
 
 **Close** stops a Workspace without deleting it. You write whom its members should ask. Nobody can sign in to it, its links, mail, Feeds and Webhooks stop, its Workflows, Prompts and Retention do not run, and everything in it is kept. Its members read "This Workspace is closed. Ask" and that contact. A closed Workspace is not deleted for being unused. **Reopen** brings everything back as it was. You never see what a Workspace holds, only its facts. A Workspace cannot be deleted from this page.
+
+## Deletions
+
+**Deletions** (`/installation/deletions`) lists the accounts and Workspaces that wait to be deleted, soonest day first: what it is, its name, the day it will be deleted, who asked (the person, an Owner or an Installation Admin) and whether it is waiting or **Running now**. Every request waits seven days and nothing shortens that. **Cancel** ends a request so that nothing is deleted; it is not offered once the job has started. Cancelling is written to the Audit by id. The page shows names and days only, never an email or what a Workspace holds.
 
 ## Mailbox for replies
 
