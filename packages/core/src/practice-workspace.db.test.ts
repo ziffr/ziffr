@@ -36,9 +36,14 @@ async function person(admin = true) {
 }
 
 /** How much the demo holds of each kind, to see that nothing changed it. */
-async function demoCounts() {
+async function demoCounts(): Promise<Record<string, number>> {
   const tables = ["metrics", "observations", "dashboards", "widgets", "decks", "workflows", "shares", "memberships", "groups", "themes", "deliveries", "versions", "audit_events", "tokens", "dashboard_snapshots"];
-  return Object.fromEntries(await Promise.all(tables.map(async (t) => [t, await count(t, DEMO_WORKSPACE_ID)] as const)));
+  const counts: Record<string, number> = Object.fromEntries(await Promise.all(tables.map(async (t) => [t, await count(t, DEMO_WORKSPACE_ID)] as const)));
+  // The file the copy goes through cannot carry a formula with change() or prev() (Revenue growth), so the copy leaves
+  // such a Metric out: it is not a Metric the copy is expected to hold.
+  const { data: formulas } = await db().from("metrics").select("formula").eq("workspace_id", DEMO_WORKSPACE_ID).not("formula", "is", null);
+  const uncarried = (formulas ?? []).filter((m) => /\b(?:change|prev)\s*\(/.test(String(m.formula))).length;
+  return { ...counts, metrics: counts.metrics - uncarried };
 }
 const count = async (table: string, ws: string) => (await db().from(table).select("*", { count: "exact", head: true }).eq("workspace_id", ws)).count ?? 0;
 
