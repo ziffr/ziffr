@@ -2,8 +2,8 @@
 // one list of what people made in the Workspace. Owners and Admins see what they may see and, per owner, how many items they
 // may not ("Private items of Ben: 3": a number, never a name); a Member's page is "My content", their own things; a Guest has
 // none. Only `listContent` reads: it sends what this viewer may see and nothing more, so nothing is filtered again here. Flat
-// rows on a thin line, a whole row is the link (44 px), one control row, the filters in a sheet. Listing only: tidying
-// (revoke, archive, hand over, delete) comes with tickets C3 to C5.
+// rows on a thin line, a whole row is the link (44 px), one control row, the filters in a sheet. Owners and Admins
+// tick View Links to revoke them together (ticket C3); archive, hand over and delete come with C4 and C5.
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronRight } from "lucide-react";
@@ -15,6 +15,7 @@ import { LinkPressed } from "@/components/link-pressed";
 import { currentActor } from "@/lib/viewer";
 import { getProfiles } from "@/lib/data";
 import { cn } from "@/lib/utils";
+import { ContentBulkBar, ContentTick } from "./bulk-bar";
 import { ContentControls, type Chip } from "./controls";
 import { DAYS_CHOICES, KIND_LABELS, KIND_ONE, href, readParams } from "./params";
 
@@ -97,8 +98,11 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
             <p className="text-xs text-muted-foreground" aria-live="polite">{list.total} {list.total === 1 ? "item" : "items"}</p>
             <ul className="border-t border-[var(--border)]">
               {list.items.map((i) => (
-                <li key={`${i.kind}:${i.id}`} className="border-b border-[var(--border)]">
-                  <Link href={pathOf(i)} className="relative flex min-h-11 items-center gap-3 py-2.5 hover:bg-[var(--muted)]">
+                <li key={`${i.kind}:${i.id}`} className="flex items-center border-b border-[var(--border)]">
+                  {/* Owners and Admins tick View Links to revoke them together; the core checks every id again. */}
+                  {wide && i.kind === "view_link" && !i.link?.revoked && <ContentTick id={i.id} name={i.name || KIND_ONE[i.kind]} />}
+                  {wide && !(i.kind === "view_link" && !i.link?.revoked) && <span aria-hidden className="size-11 shrink-0" />}
+                  <Link href={pathOf(i)} className="relative flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2.5 hover:bg-[var(--muted)]">
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium [overflow-wrap:anywhere]">{i.name || KIND_ONE[i.kind]}</span>
                       <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">
@@ -111,6 +115,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
                 </li>
               ))}
             </ul>
+            {wide && <ContentBulkBar list={`${page}:${list.items.length}`} />}
           </>
         )}
 
