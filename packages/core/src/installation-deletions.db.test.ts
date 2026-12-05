@@ -1,11 +1,17 @@
 // The Deletions page's core (spec 0084 B16), against the real database: only an Installation Admin lists or cancels, a request
 // is cleared with an audit line, and a request the job has started cannot be cancelled.
 import { randomUUID } from "node:crypto";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { cancelWaitingDeletion, waitingDeletions } from "./installation-deletions";
 import { installationAdmin, workspace } from "./test/db-fixtures";
 import { requestWorkspaceDeletionAsAdmin } from "./workspace-deletion-request";
+
+// Email on for the mail test, with a fake transport: CI has no mail settings, so set them here and restore them after.
+const SETTINGS = { ZIFFR_SMTP_URL: "smtp://127.0.0.1:1", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" };
+const saved: Record<string, string | undefined> = {};
+beforeAll(() => { for (const [k, v] of Object.entries(SETTINGS)) { saved[k] = process.env[k]; process.env[k] = v; } });
+afterAll(() => { for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v; });
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -50,11 +56,11 @@ describe("waiting deletions", () => {
   it("mails the person when their request is cancelled, and a failing mail does not undo it", async () => {
     const admin = await installationAdmin(); cleanups.push(admin.cleanup);
     const w = await workspace("Mail Ltd"); cleanups.push(w.cleanup);
-    const pid = await w.person("member", { id: randomUUID() });
+    const pid = await w.person("member", { id: randomUUID(), email: `mail-${randomUUID().slice(0, 8)}@example.test` });
     cleanups.push(async () => { await db().from("account_deletions").delete().eq("person_id", pid); });
     await waiting(pid);
     const sent: { to: string; text: string }[] = [];
-    // Needs email set up in the settings in effect (local Mailpit); without it nothing goes and `emailed` is false.
+    // The person needs an address and email needs settings (set above); without either nothing goes and `emailed` is false.
     const res = await cancelWaitingDeletion(admin.actor, "person", pid, async (m) => { sent.push({ to: m.to, text: m.text }); return { messageId: "x" }; });
     expect(res.emailed).toBe(true);
     expect(sent).toHaveLength(1);
