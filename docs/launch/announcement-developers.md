@@ -37,7 +37,7 @@ Or try it first: [demo.ziffr.net](https://demo.ziffr.net) needs no account. [Des
 
 ## The license, plainly
 
-Ziffr is source-available under the Business Source License 1.1. It is not open source. Each version turns AGPL after three years. The client libraries and kits (SDK, MCP, Feed kit, Pack kit) are MIT. You can run it in production for your own organisation, and for a client's own internal use. You may not offer it to third parties as a hosted or managed service. The reasoning is in `docs/adr/0002-source-available-license.md`.
+Ziffr is source-available under the Business Source License 1.1. It is not open source. Each version turns AGPL after three years. The client libraries and kits (SDK, MCP, Feed kit, Pack kit) are MIT. You can run it in production, also commercially, inside your own organisation. Consultants may set it up and support it for a client, but not run it for them. You may not offer it to third parties as a hosted or managed service. The reasoning is in `docs/adr/0002-source-available-license.md`.
 
 ## Pull requests are welcome
 
