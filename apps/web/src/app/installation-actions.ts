@@ -285,7 +285,7 @@ export async function deleteUserAccount(userId: string, typedAddress: string): P
 
 /** Cancels one waiting deletion request (of a person's account or of a Workspace); the core checks the Installation Admin. */
 export async function cancelWaitingDeletion(kind: string, id: string): Promise<Result> {
-  return run(async (a) => { await deletions.cancelWaitingDeletion(a, String(kind ?? ""), String(id ?? "")); return "The request is cancelled. Nothing will be deleted."; });
+  return run(async (a) => { const { emailed } = await deletions.cancelWaitingDeletion(a, String(kind ?? ""), String(id ?? "")); return emailed === false ? "The request is cancelled. Nothing will be deleted. The person could not be emailed about it." : "The request is cancelled. Nothing will be deleted."; });
 }
 
 /** Opens a closed Workspace again. */

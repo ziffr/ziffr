@@ -54,6 +54,23 @@ export async function mailDeletionConfirmed(personId: string, runAt: string, pat
   }
 }
 
+/** Tells the person an Installation Admin cancelled their request to delete the account: it stays, and they may ask again.
+ * No name of the admin and no link that acts (the one to the profile page only opens it). True when it went; never throws. */
+export async function mailDeletionCancelledByAdmin(personId: string, transport?: MailTransport): Promise<boolean> {
+  try {
+    const to = await addressOf(personId);
+    if (!to || !(await mailOn())) return false;
+    await send(to, "Your Ziffr account will not be deleted", [
+      "An Installation Admin cancelled your request to delete your Ziffr account. Your account stays and nothing was deleted.",
+      "You can ask again at any time on your profile page.",
+    ], { label: "Open your profile", url: `${await site()}/settings/profile` }, transport);
+    return true;
+  } catch {
+    console.error("Account deletion: the cancellation email was not sent"); // never the error text: it may hold the address
+    return false;
+  }
+}
+
 /** Sends the reminder a day before to every confirmed deletion that is a day or less away and has none yet. The claim is
  * made in the update itself, so two runs never send two; a failed send is released and tried by the next run. */
 export async function sendDeletionReminders(transport?: MailTransport): Promise<number> {

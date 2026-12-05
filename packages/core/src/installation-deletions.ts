@@ -5,6 +5,8 @@
 // job holds no lease), with an audit line by id.
 // Security: Installation Admin only (the page's list or the server's); ids are validated; a run that has started cannot be cancelled.
 import { Refused } from "./actor";
+import { mailDeletionCancelledByAdmin } from "./account-deletion-mail";
+import type { MailTransport } from "./mail";
 import { db } from "./db";
 import { actingAdmin, recordInstallationEventStrict, type InstallationActor } from "./installation-admins";
 import { ServerFault } from "./server-fault";
@@ -53,11 +55,13 @@ export async function waitingDeletions(actor: InstallationActor): Promise<Waitin
 }
 
 /** Cancels one waiting request, by an Installation Admin. Nothing deleted yet is left as it was; a request the job has
- * started cannot be cancelled. Audited by id. A request already gone is refused plainly. */
-export async function cancelWaitingDeletion(actor: InstallationActor, kind: unknown, id: unknown): Promise<void> {
+ * started cannot be cancelled. Audited by id. A request already gone is refused plainly. A person's request also sends the
+ * person an email that it was cancelled; `emailed` says whether it went (a failed email never undoes the cancel). A Workspace
+ * request sends none: who is told there is not decided yet. */
+export async function cancelWaitingDeletion(actor: InstallationActor, kind: unknown, id: unknown, transport?: MailTransport): Promise<{ emailed: boolean | null }> {
   await actingAdmin(actor);
   if (kind !== "person" && kind !== "workspace") throw new Refused("There is no such request any more.");
-  if (typeof id !== "string" || id.length > 64 || (kind === "workspace" && !UUID.test(id))) throw new Refused("There is no such request any more.");
+  if (typeof id !== "string" || id.length > 64 || !UUID.test(id)) throw new Refused("There is no such request any more.");
   const lapsed = new Date(Date.now() - RUN_LEASE_MINUTES * 60_000).toISOString();
   let cancelled: boolean;
   if (kind === "person") {
@@ -73,4 +77,6 @@ export async function cancelWaitingDeletion(actor: InstallationActor, kind: unkn
   }
   if (!cancelled) throw new Refused("That request is gone or the job has already started it, so it cannot be cancelled.");
   await recordInstallationEventStrict(actor.personId, kind === "person" ? "account_deletion.admin_cancelled" : "workspace.deletion_cancelled_admin", id).catch(() => { throw new ServerFault("The request was cancelled but the audit line could not be written."); });
+  // Only the person is told (owner decision); the Workspace's Owners are not yet, so no mail there.
+  return { emailed: kind === "person" ? await mailDeletionCancelledByAdmin(id, transport) : null };
 }

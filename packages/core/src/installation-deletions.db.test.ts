@@ -40,4 +40,34 @@ describe("waiting deletions", () => {
     expect((await db().from("account_deletions").select("confirmed_at").eq("person_id", pid).single()).data?.confirmed_at).toBeNull();
     await expect(cancelWaitingDeletion(admin.actor, "nonsense", pid)).rejects.toThrow(/no such/);
   });
+
+  const waiting = async (pid: string) => {
+    const future = new Date(Date.now() + 7 * 86_400_000).toISOString();
+    await db().from("account_deletions").upsert({ person_id: pid, asked_at: new Date().toISOString(), codes_sent: 0, codes_since: new Date().toISOString(), code_hash: "x", code_expires_at: new Date().toISOString(), tries: 0, path: "later", confirmed_at: new Date().toISOString(), run_at: future, run_started_at: null }).throwOnError();
+  };
+
+  it("mails the person when their request is cancelled, and a failing mail does not undo it", async () => {
+    const admin = await installationAdmin(); cleanups.push(admin.cleanup);
+    const w = await workspace("Mail Ltd"); cleanups.push(w.cleanup);
+    const pid = await w.person("member");
+    cleanups.push(async () => { await db().from("account_deletions").delete().eq("person_id", pid); });
+    await waiting(pid);
+    const sent: { to: string; text: string }[] = [];
+    // Needs email set up in the settings in effect (local Mailpit); without it nothing goes and `emailed` is false.
+    const res = await cancelWaitingDeletion(admin.actor, "person", pid, async (m) => { sent.push({ to: m.to, text: m.text }); return { messageId: "x" }; });
+    expect(res.emailed).toBe(true);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].text).toMatch(/Installation Admin cancelled/);
+    expect(sent[0].text).toMatch(/ask again/);
+
+    await waiting(pid);
+    const failed = await cancelWaitingDeletion(admin.actor, "person", pid, async () => { throw new Error("smtp down"); });
+    expect(failed.emailed).toBe(false);
+    expect((await db().from("account_deletions").select("confirmed_at").eq("person_id", pid).single()).data?.confirmed_at).toBeNull();
+  });
+
+  it("refuses a person id that is not a UUID plainly", async () => {
+    const admin = await installationAdmin(); cleanups.push(admin.cleanup);
+    await expect(cancelWaitingDeletion(admin.actor, "person", "not-a-uuid")).rejects.toThrow(/no such request/);
+  });
 });
