@@ -9,6 +9,7 @@ const IGNORED_PATH = [
   /^[^/]+\.md$/,
   /\.test\.(ts|tsx|mjs|js)$/,
   /(^|\/)(test|tests|__tests__|e2e|__fixtures__|fixtures)\//,
+  /^apps\/web\/phone\/.*\.spec\.ts$/,
 ];
 
 /** True when a file needs no release note by its path alone: tests, fixtures, docs, specs, CI, agent settings. */
