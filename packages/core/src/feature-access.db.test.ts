@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CloudNotFound } from "./cloud-api";
 import { db } from "./db";
-import { accountFeatureAccess, assertFeature, cloudFeatureAccess, FeatureUnavailable, featureAccess, featureAccessOverview, featureAccessStatus, FREE_CATALOGUE_VERSION, InvalidFeatureInput, payerOf, setCloudFeatureAccount, setCloudFeatureSize } from "./feature-access";
+import { accountFeatureAccess, assertFeature, cloudFeatureAccess, FeatureUnavailable, featureAccess, featureAccessOverview, featureAccessStatus, FREE_CATALOGUE_VERSION, InvalidFeatureInput, UnknownFeatureKey, payerOf, setCloudFeatureAccount, setCloudFeatureSize } from "./feature-access";
 import { Forbidden } from "./actor";
 import { AAL2, workspace } from "./test/db-fixtures";
 
@@ -107,7 +107,7 @@ describe("feature access", () => {
     await setCloudFeatureAccount(caller, { account: owner, size, catalogue: 41, overrides: [{ key: "release_lists", value: true, reason: "Pilot", endsAt: "2999-01-01T00:00:00Z" }] });
     await expect(setCloudFeatureSize(caller, { size, catalogue: 0, values: {} })).rejects.toBeInstanceOf(InvalidFeatureInput);
     await expect(setCloudFeatureSize(caller, { size, catalogue: 1.5, values: {} })).rejects.toBeInstanceOf(InvalidFeatureInput);
-    await expect(setCloudFeatureSize(caller, { size, catalogue: 2, values: { seats: 1 } })).rejects.toBeInstanceOf(InvalidFeatureInput);
+    await expect(setCloudFeatureSize(caller, { size, catalogue: 2, values: { seats: 1 } })).rejects.toBeInstanceOf(UnknownFeatureKey);
     const status = await featureAccessStatus({ personId: admin, assurance: AAL2 });
     expect(status.freeCatalogueVersion).toBe(FREE_CATALOGUE_VERSION);
     expect(status.appliedCatalogueVersion).toBeGreaterThanOrEqual(41);

@@ -74,12 +74,12 @@ describe("/api/cloud/v2/organisations", () => {
     expect(all.items.find((i: { organisation: string }) => i.organisation === org)).toMatchObject({ catalogue: 12 });
     // A caller that sends no version still works; the version is then not given. A bad version and an unknown key are 400 and change nothing.
     expect((await putAccess(signed("PUT", path, JSON.stringify({ size: null, overrides: [] })), ctx(org))).status).toBe(200);
-    expect(await (await readAccess(signed("GET", path), ctx(org))).json()).toMatchObject({ catalogue: null, overrides: [] });
+    expect(await (await readAccess(signed("GET", `${path}?again=1`), ctx(org))).json()).toMatchObject({ catalogue: null, overrides: [] });
     for (const bad of [{ catalogue: 0 }, { catalogue: 1.5 }, { catalogue: "3" }, { catalogue: 2_000_000_000 }]) {
       expect((await putAccess(signed("PUT", path, JSON.stringify({ size: null, overrides: [], ...bad })), ctx(org))).status).toBe(400);
     }
     expect((await putAccess(signed("PUT", path, JSON.stringify({ size: null, catalogue: 3, overrides: [{ key: "seats", value: 1, reason: "x", endsAt: null }] })), ctx(org))).status).toBe(400);
-    expect(await (await readAccess(signed("GET", path), ctx(org))).json()).toMatchObject({ catalogue: null });
+    expect(await (await readAccess(signed("GET", `${path}?again=2`), ctx(org))).json()).toMatchObject({ catalogue: null });
   });
 
   it("sets, reads and reconciles an Organisation's Feature Access, and writes nothing for an unknown one", async () => {
@@ -92,7 +92,7 @@ describe("/api/cloud/v2/organisations", () => {
     const put = await putAccess(signed("PUT", path, body), ctx(org));
     expect(put.status).toBe(200);
     expect(await put.json()).toMatchObject({ organisation: org, set: true, overrides: [{ key: "release_lists", value: true }] });
-    const all = await reconcile(signed("GET", "/api/cloud/v2/feature-access?limit=100"), noParams);
+    const all = await reconcile(signed("GET", "/api/cloud/v2/feature-access?limit=99"), noParams);
     expect((await all.json()).items.find((i: { organisation: string }) => i.organisation === org)).toBeTruthy();
     // Unknown Organisation: 404 and nothing written. Bad body, unknown fields, markup and a bad key: 400.
     const none = randomUUID();
