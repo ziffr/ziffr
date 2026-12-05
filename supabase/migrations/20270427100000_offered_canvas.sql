@@ -37,6 +37,8 @@ on conflict (table_name) do nothing;
 insert into person_references (table_name, column_name, treatment, erasing) values
   ('offered_canvas', 'user_id', 'erased', 'row')
 on conflict (table_name, column_name) do nothing;
+-- The demo guard refuses every write in the demo Workspace; offered_canvas_guard below also refuses it with its own words.
+select attach_demo_guard('offered_canvas');
 
 create function offered_canvas_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
