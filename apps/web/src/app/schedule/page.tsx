@@ -27,6 +27,7 @@ import { ProposalFacts, proposalTitle } from "@/components/share-proposal-summar
 import { AskedView } from "./asked-view";
 import { TimelineList } from "./timeline-view";
 import { Choices, Pick, href, type Params } from "./choices";
+import { PhoneFilters } from "./filters-sheet";
 import { periodRecordUrl } from "@/lib/period-record-url";
 
 /** How many days ahead the page shows, today included. */
@@ -102,7 +103,13 @@ async function Days({ sp }: { sp: Params }) {
   return (
     <>
       <div className="space-y-6">
-        <Choices label="Kind" current={kind ?? ""} options={KINDS} make={(id) => href(sp, { kind: id })} />
+        {/* On a phone the kinds are one Filters button and a sheet; from md up they stay the row of links. */}
+        <div className="max-md:hidden"><Choices label="Kind" current={kind ?? ""} options={KINDS} make={(id) => href(sp, { kind: id })} /></div>
+        <PhoneFilters
+          base={{ ...sp, kind: "" }}
+          clearHref={href(sp, { kind: "" })}
+          filters={[{ name: "kind", label: "Kind", value: kind ?? "", options: KINDS.filter((k) => k.id), removeHref: href(sp, { kind: "" }) }]}
+        />
         {proposals.length > 0 && (
           <section aria-label="Share Proposals">
             <h2 className="mb-2 text-sm font-semibold">Waiting for your confirmation <span className="font-normal text-muted-foreground">{proposals.length}</span></h2>
@@ -172,7 +179,16 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
           const base = { ...sp, view: "timeline" };
           return (
             <>
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+              <PhoneFilters
+                base={base}
+                clearHref={href(base, { workflow: "", metric: "", period: "" })}
+                filters={[
+                  { name: "workflow", label: "Workflow", value: sp.workflow ?? "", options: timeline.workflows.map((w) => ({ id: String(w.id), label: w.name })), removeHref: href(base, { workflow: "" }) },
+                  { name: "metric", label: "Metric", value: sp.metric ?? "", options: timeline.metrics.map((m) => ({ id: String(m.id), label: m.name })), removeHref: href(base, { metric: "" }) },
+                  { name: "period", label: "Period", value: day ?? "", options: timeline.periods.map((p) => ({ id: p.start, label: p.label })), removeHref: href(base, { period: "" }) },
+                ]}
+              />
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 max-md:hidden">
                 <Pick name="workflow" label="Workflow" value={sp.workflow ?? ""} options={timeline.workflows.map((w) => ({ id: String(w.id), label: w.name }))} sp={base} />
                 <Pick name="metric" label="Metric" value={sp.metric ?? ""} options={timeline.metrics.map((m) => ({ id: String(m.id), label: m.name }))} sp={base} />
                 <Pick name="period" label="Period" value={day ?? ""} options={timeline.periods.map((p) => ({ id: p.start, label: p.label }))} sp={base} />
