@@ -3,3 +3,9 @@ Ziffr Business License (placeholder)
 Everything under ee/ is licensed under the Ziffr Business License, not under the Business Source License of the rest
 of this repository (ADR 0002). The text of that license is to be added by the licensor before the first release that
 contains this folder; until then no right to use the code in this folder is granted beyond reading it.
+
+[Placeholder for the licensor's lawyer (spec 0087, "Making a bypass not trivial" (g) and "Detection later", 3e): a short clause
+that (1) patching out, bypassing or disabling a License check, or using a feature a License does not grant, is a breach of these
+terms, and (2) the licensee will, on reasonable written request and not more than once a year, confirm in writing which
+Installations run under a License and what each License grants. The wording is the lawyer's and must be settled before the
+first License is issued.]

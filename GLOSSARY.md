@@ -630,11 +630,11 @@ One thing in the Catalogue: a code, a name, who it is for (a hosted Organisation
 _Avoid_: Plan, package, edition, bundle
 
 **License**:
-A signed file that tells one Installation which Catalogue Entries it has and until when. Spelled "license", US. It carries Feature Access values and an end date, never a price or a person.
+A signed file that tells one Installation which Catalogue Entries it has and until when. Spelled "license", US. It carries Feature Access values and an end date, never a price or a person. An operator License is one Ziffr gives its own hosted Installations: pushed Feature Access values from Ziffr Cloud count only while one is live. A License that ended still counts for 14 days. Installation Admins read it, and upload a new one, on the License page.
 _Avoid_: Subscription, key, serial
 
 **Installation ID**:
-A random identifier an Installation makes once, so a License can name it. It names no person, company or address.
+A random identifier an Installation makes once, so a License can name it. It names no person, company or address. It lives in the database, so a restore keeps it, and only Installation Admins are shown it.
 _Avoid_: Customer ID, license key
 
 **Workspace Allowance**:
