@@ -14,6 +14,7 @@ import { Forbidden, Refused, type Actor } from "./actor";
 import { audit, auditOrRefuse } from "./audit-log";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
+import { ownersAmong } from "./content-handover";
 import { deleteDeck } from "./decks";
 import { MADE_DECKS_ON } from "./made-decks-on";
 import { recordDownloaded, RECORD_HOURS } from "./metric-record";
@@ -71,6 +72,12 @@ async function facts(actor: Actor, wanted: { kind: string; id: number }[]): Prom
   const ws = actor.workspaceId;
   const manager = actor.role === "owner" || actor.role === "admin";
   const rows: Facts["rows"] = new Map();
+  // As hand-over (content-handover.ts): only an Owner deletes an Owner's things. A lookup that fails throws, so it fails closed.
+  const mayTake = async (ownerIds: string[]): Promise<(o: string) => boolean> => {
+    if (actor.role !== "admin") return () => true;
+    const owners = await ownersAmong(ws, [...new Set(ownerIds)]);
+    return (o) => o === actor.personId || !owners.has(o);
+  };
   const deckIds = wanted.filter((w) => w.kind === "deck").map((w) => w.id);
   const tplIds = wanted.filter((w) => w.kind === "deck_template").map((w) => w.id);
   if (deckIds.length) {
@@ -78,17 +85,21 @@ async function facts(actor: Actor, wanted: { kind: string; id: number }[]): Prom
     const seen = new Map((await visibleDecks(ws, actor.personId, undefined, true)).map((d) => [d.id, d]));
     const { data, error } = await db().from("decks").select("id, name, owner_id, document").eq("workspace_id", ws).in("id", deckIds);
     if (error) throw new ServerFault(UNREAD);
+    const may = await mayTake((data ?? []).map((d) => d.owner_id as string));
     for (const d of data ?? []) {
       const s = seen.get(d.id as number);
-      if (s && (d.owner_id === actor.personId || manager)) rows.set(`deck:${d.id}`, { kind: "deck", id: d.id as number, name: String(d.name), document: d.document });
+      if (s && may(d.owner_id as string) && (d.owner_id === actor.personId || manager)) rows.set(`deck:${d.id}`, { kind: "deck", id: d.id as number, name: String(d.name), document: d.document });
     }
   }
   if (tplIds.length) {
     const { data, error } = await db().from("team_templates").select("id, name, owner_id, body, slots, kind").eq("workspace_id", ws).eq("kind", "deck").in("id", tplIds);
     if (error) throw new ServerFault(UNREAD);
     // Deck templates are open to every member, as the list shows them; a made one is left out while made decks are off.
-    for (const t of (data ?? []) as { id: number; name: string; owner_id: string; body: { made?: unknown } | null; slots: unknown }[]) {
+    const tpls = (data ?? []) as { id: number; name: string; owner_id: string; body: { made?: unknown } | null; slots: unknown }[];
+    const may = await mayTake(tpls.map((t) => t.owner_id));
+    for (const t of tpls) {
       if (!MADE_DECKS_ON && t.body?.made) continue;
+      if (!may(t.owner_id)) continue;
       if (t.owner_id === actor.personId || manager) rows.set(`deck_template:${t.id}`, { kind: "deck_template", id: t.id, name: String(t.name), document: { body: t.body, slots: t.slots } });
     }
   }

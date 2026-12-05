@@ -112,4 +112,33 @@ describe("deleteContent", () => {
     await exportContentRecord(a, items);
     await expect(deleteContent(a, { items, confirm: plan.confirm, seen: "0".repeat(64) })).rejects.toThrow(/Look again/);
   });
+
+  it("lets an Admin delete their own and a Member's, never an Owner's, deck or deck template; an Owner may", async () => {
+    const w = await ws();
+    const sara = await w.person("owner"); const adam = await w.person("admin");
+    const sd = await createDeck(w.actor(sara, "owner"), "Sara shared deck");
+    const ad = await createDeck(w.actor(adam, "admin"), "Adam deck");
+    await insertRow("shares", { workspace_id: w.id, object_type: "deck", object_id: sd, user_id: adam, role: "viewer" });
+    const tpl = async (owner: string) => (await insertRow("team_templates", { workspace_id: w.id, owner_id: owner, kind: "deck", name: "T", view: "deck", slots: [], body: {}, w: 0, h: 0 })).id;
+    const st = await tpl(sara); const at = await tpl(adam);
+    const goneT = async (id: number) => !(await db().from("team_templates").select("id").eq("id", id).maybeSingle()).data;
+    const admin = w.actor(adam, "admin");
+    const items = [{ kind: "deck", id: sd }, { kind: "deck_template", id: st }, { kind: "deck", id: ad }, { kind: "deck_template", id: at }];
+    const plan = await previewContentDelete(admin, items);
+    expect(plan.items.map((i) => i.deletable)).toEqual([false, false, true, true]);
+    expect(plan.items.slice(0, 2).map((i) => [i.name, i.reasons[0]])).toEqual([["", NOT_YOURS], ["", NOT_YOURS]]);
+    await exportContentRecord(admin, items);
+    const r = await deleteContent(admin, { items, confirm: plan.confirm, seen: plan.seen });
+    expect(r.deleted.length).toBe(2);
+    expect(await gone(sd)).toBe(false); expect(await goneT(st)).toBe(false);
+    expect(await gone(ad)).toBe(true); expect(await goneT(at)).toBe(true);
+    // The Owner still may.
+    const owner = w.actor(sara, "owner");
+    const mine = [{ kind: "deck", id: sd }, { kind: "deck_template", id: st }];
+    const p2 = await previewContentDelete(owner, mine);
+    expect(p2.set.length).toBe(2);
+    await exportContentRecord(owner, mine);
+    await deleteContent(owner, { items: mine, confirm: p2.confirm, seen: p2.seen });
+    expect(await gone(sd)).toBe(true); expect(await goneT(st)).toBe(true);
+  });
 });
