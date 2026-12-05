@@ -72,8 +72,10 @@ describe("handOverContent", () => {
     const lines = await auditRowsOf(t.w.id, "content.handed_over");
     expect(lines.length).toBe(3);
     expect(JSON.stringify(lines)).not.toMatch(/Ben secret|Ben deck|Ben shared/);
-    const { data: versions } = await db().from("versions").select("*").eq("object_type", "dashboard").eq("object_id", t.secret);
+    // The Version's own snapshot holds the item's name by design; only the message the hand-over writes must not.
+    const { data: versions } = await db().from("versions").select("message").eq("object_type", "dashboard").eq("object_id", t.secret);
     expect(JSON.stringify(versions)).not.toMatch(/Ben secret/);
+    expect(JSON.stringify(versions)).toMatch(/Handed over from/);
   });
 
   it("pages internally for a person with more than 50 items", async () => {
@@ -104,6 +106,8 @@ describe("handOverContent", () => {
     expect(await ownerOf("dashboards", ownerItem)).toBe(t.kim);
     // An Admin may hand over a Member's and another Admin's.
     const abeBoard = await createDashboard(t.w.actor(abe, "admin"), "Abe board");
+    // Ticked items must be ones the Admin may see: Abe shares the board with Amy first (a private one is only handed over by person).
+    await insertRow("shares", { workspace_id: t.w.id, object_type: "dashboard", object_id: abeBoard, user_id: amy, role: "viewer" });
     const m = await handOverContent(admin, { items: [{ kind: "dashboard", id: abeBoard }], toPersonId: t.kim });
     expect(m).toMatchObject({ done: 1, failed: 0 });
     const p = await handOverContent(admin, { fromPersonId: t.ben, toPersonId: t.kim });
