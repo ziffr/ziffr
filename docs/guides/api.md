@@ -294,6 +294,8 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF490` | An Offer stays inside one Organisation; The demo takes no part in an Offer; This Workspace does not accept Offers |
 | `ZF491` | The Metric is not the source Workspace's |
 | `ZF492` | A withdrawn Offer does not change; An Offer is never moved to another Metric or Workspace; An Offer keeps the person who made it, or none |
+| `ZF493` | No live Offer of this Metric to this Workspace |
+| `ZF494` | An Alert on an Offered Metric is never moved; An Alert on an Offered Metric starts running; An Alert whose Offer ended stays stopped |
 | `ZF4A1` | installation_announcements_cap |
 | `ZF4A2` | workspace_announcements_cap |
 | `ZF4A3` | workspace_announcements_move |

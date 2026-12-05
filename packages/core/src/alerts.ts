@@ -221,7 +221,8 @@ export async function listMyAlerts(actor: Actor, metricId?: number, opts: { offe
   // An Alert on an Offered Metric (only where asked for: a key never lists one) shows the offered name when it is still served
   // to this person now, "An offered Metric" otherwise; never a slug or anything of the source.
   const offeredIds = opts.offered ? [...new Set(opened.filter((r) => r.source_workspace_id).map((r) => Number(r.metric_id)))] : [];
-  const offered: Record<number, { name: string } | null> = offeredIds.length ? await readOfferedMetrics(actor, offeredIds, "member") : {};
+  // With the Installation switch off no offered name is read at all: the same neutral words as a lost Offer.
+  const offered: Record<number, { name: string } | null> = offeredIds.length && (await offersAreOn()) ? await readOfferedMetrics(actor, offeredIds, "member") : {};
   for (const r of opened) {
     if (r.source_workspace_id) {
       const c = join(r.kind, r.level);

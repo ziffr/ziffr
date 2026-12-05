@@ -37,7 +37,7 @@ const ALLOWED: Record<string, [places: number, why: string]> = {
   "apps/web/src/components/widget-frame.tsx": [1, "The earliest Due Date the field offers; no Period is chosen by it."],
   "apps/web/src/views/design-cumulative.tsx": [1, "As in display-periods.ts: only when no day comes with the data."],
   "packages/core/src/access-keys.ts": [2, "The last day a key, link or token works: an expiry, not a day of a Period."],
-  "packages/core/src/alert-firing.ts": [1, "The day a sending limit counts in: the same for every Workspace, not a day of a Period."],
+  "packages/core/src/alert-message-claim.ts": [1, "The day a sending limit counts in: the same for every Workspace, not a day of a Period."],
   "packages/core/src/api-view-links.ts": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/assistant-connections.ts": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/audit-log.ts": [1, "A date in a file name."],

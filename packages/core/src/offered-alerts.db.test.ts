@@ -11,6 +11,8 @@ import { AlertRefused, createAlert, createOfferedAlert, listMyAlerts, refreshAle
 import { db } from "./db";
 import { archivedMetricHolds } from "./internal/delivery-send";
 import { OFFER_ENDED_NOTICE } from "./offered-alert-stop";
+import { createPersonalWebhook, setPersonalWebhooksAllowed } from "./personal-webhooks";
+import * as offeredMetrics from "./offered-metrics";
 import { setMyQuietHours } from "./quiet-hours";
 import { opened, organisationIdOf, workspace } from "./test/db-fixtures";
 import { forgetWorkspaceKey } from "./workspace-keys";
@@ -25,11 +27,13 @@ const SETTINGS = { ZIFFR_SMTP_URL: process.env.TEST_SMTP_URL ?? "smtp://127.0.0.
 const savedSettings: Record<string, string | undefined> = {};
 beforeEach(async () => { for (const [k, v] of Object.entries(SETTINGS)) { savedSettings[k] = process.env[k]; process.env[k] = v; } });
 afterEach(() => { for (const [k, v] of Object.entries(savedSettings)) if (v === undefined) delete process.env[k]; else process.env[k] = v; });
-beforeEach(async () => { process.env.ZIFFR_SECRETS_KEY = saved ?? Buffer.alloc(32, 95).toString("base64"); await gate(true); });
+const savedHosts = process.env.ZIFFR_WEBHOOK_PRIVATE_HOSTS;
+beforeEach(async () => { process.env.ZIFFR_SECRETS_KEY = saved ?? Buffer.alloc(32, 95).toString("base64"); process.env.ZIFFR_WEBHOOK_PRIVATE_HOSTS = "localhost"; await gate(true); });
 afterEach(async () => {
   await gate(false);
   for (const c of cleanups.splice(0).reverse()) await c();
   if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved;
+  if (savedHosts === undefined) delete process.env.ZIFFR_WEBHOOK_PRIVATE_HOSTS; else process.env.ZIFFR_WEBHOOK_PRIVATE_HOSTS = savedHosts;
 });
 
 const SECRET_DESCRIPTION = "Inside words about the zebra herd";
@@ -146,7 +150,22 @@ describe("the database guard", () => {
   it("refuses a Webhook on an offered row, moving an offered row, and bringing a stopped one back", async () => {
     const s = await setup(); await s.offer();
     const id = await s.make(s.mine);
-    expect((await db().from("alerts").update({ webhook_ids: ["1"] }).eq("id", id)).error).not.toBeNull();
+    // A real Personal Webhook of the person (never an invalid id, which would fail for any reason).
+    const owner = await s.person("owner");
+    await setPersonalWebhooksAllowed(s.actor(owner, "owner"), true);
+    const hook = await createPersonalWebhook(s.actor(s.member), { name: "Mine", url: "https://localhost:1/mine", events: ["alert.fired"] });
+    expect((await db().from("alerts").update({ webhook_ids: [hook.id] }).eq("id", id)).error?.message).toContain("alerts_offered_no_webhook");
+    expect((await db().from("alerts").update({ webhook_ids: [hook.id], source_workspace_id: s.src.id }).eq("id", id)).error?.message).toContain("alerts_offered_no_webhook");
+    // Inserting an offered row with a Webhook is refused too, and the same row without one goes in.
+    const row = { workspace_id: s.target, person_id: s.member, metric_id: s.metric.id, kind: "at_or_above", level: "99", delivery: "usual", source_workspace_id: s.src.id };
+    expect((await db().from("alerts").insert({ ...row, webhook_ids: [hook.id] })).error?.message).toContain("alerts_offered_no_webhook");
+    expect((await db().from("alerts").insert(row)).error).toBeNull();
+    // An own Alert with a Webhook still works (in the source Workspace, whose owner has one).
+    await setPersonalWebhooksAllowed(s.src.actor(s.owner, "owner"), true);
+    const ownHook = await createPersonalWebhook(s.src.actor(s.owner, "owner"), { name: "Own", url: "https://localhost:1/own", events: ["alert.fired"] });
+    const ownMetric = await s.src.metric(s.owner, { name: "Own two" });
+    const ownId = await createAlert(s.src.actor(s.owner, "owner"), { metricId: ownMetric.id, condition: s.above("1"), webhookIds: [ownHook.id] });
+    expect((await db().from("alerts").select("webhook_ids").eq("id", ownId).single()).data?.webhook_ids).toEqual([ownHook.id]);
     expect((await db().from("alerts").update({ source_workspace_id: null }).eq("id", id)).error).not.toBeNull();
     expect((await db().from("alerts").update({ metric_id: (await s.src.metric(s.owner, { name: "Else" })).id }).eq("id", id)).error).not.toBeNull();
     await s.patchOffer({ withdrawn_at: new Date().toISOString() });
@@ -238,6 +257,16 @@ describe("firing", () => {
     expect(await s.messages()).toHaveLength(0);
   });
 
+  it("with the gate off the list shows the neutral name, with it on the offered name", async () => {
+    const s = await setup(); await s.offer();
+    await s.make(s.mine, "15");
+    expect((await listMyAlerts(s.mine, undefined, { offered: true }))[0].metric.name).toBe("Pipeline");
+    await gate(false);
+    const off = await listMyAlerts(s.mine, undefined, { offered: true });
+    expect(off).toHaveLength(1);
+    expect(off[0].metric.name).toBe("An offered Metric");
+  });
+
   it("leaves own Alerts as they were: the own list never shows an offered one", async () => {
     const s = await setup(); await s.offer();
     await s.make(s.mine, "15");
@@ -252,9 +281,7 @@ describe("firing", () => {
 describe("when it stops", () => {
   const ENDINGS: [string, (s: S & { maker?: string }) => Promise<void>][] = [
     ["the Offer is withdrawn", (s) => s.patchOffer({ withdrawn_at: new Date().toISOString() })],
-    ["the maker lost the right to offer", async (s) => { await must(db().from("memberships").update({ role: "member" }).eq("workspace_id", s.src.id).eq("user_id", s.maker)); }],
     ["the target stopped accepting", (s) => s.patchTarget({ accepts_offers: false })],
-    ["the Metric is archived in the source", (s) => s.src.patchMetric(s.metric.id, { archived_at: new Date().toISOString() })],
   ];
   for (const [name, end] of ENDINGS) {
     it(`when ${name}: nothing fires, it is paused with a notice, and a new Offer does not revive it`, async () => {
@@ -263,12 +290,11 @@ describe("when it stops", () => {
       await s.offer({ created_by: maker }); s.maker = maker;
       const id = await s.make(s.mine, "15");
       await end(s);
-      await s.fire(); await refreshAlertSight(s.target); // a value for an archived Metric never comes: the sweep tells then
+      await s.fire(); await refreshAlertSight(s.target);
       expect(await s.messages()).toEqual([expect.objectContaining({ body: expect.stringContaining(OFFER_ENDED_NOTICE), alert_id: null })]);
       expect(await s.alertRow(id)).toMatchObject({ paused: "offer_ended" });
       // Everything in place again, with a new Offer: still stopped, still quiet, and no second notice.
       await must(db().from("memberships").update({ role: "owner" }).eq("workspace_id", s.src.id).eq("user_id", maker));
-      await s.src.patchMetric(s.metric.id, { archived_at: null });
       await s.patchTarget({ accepts_offers: true });
       await db().from("offers").update({ withdrawn_at: new Date().toISOString() }).eq("metric_id", s.metric.id).is("withdrawn_at", null);
       await s.offer({ created_by: s.owner });
@@ -276,6 +302,29 @@ describe("when it stops", () => {
       expect(await s.messages()).toHaveLength(1);
       expect((await s.alertRow(id)).paused).toBe("offer_ended");
       expect(await listMyAlerts(s.mine, undefined, { offered: true })).toEqual([expect.objectContaining({ paused: "offer_ended" })]);
+    });
+  }
+
+  // Refusals that may pass only skip the fire: nothing is sent, nothing is marked ended, and it fires again when the cause passes.
+  const PASSING: [string, (s: S & { maker?: string }) => Promise<void>, (s: S & { maker?: string }) => Promise<void>][] = [
+    ["the Metric is archived in the source", (s) => s.src.patchMetric(s.metric.id, { archived_at: new Date().toISOString() }), (s) => s.src.patchMetric(s.metric.id, { archived_at: null })],
+    ["the maker lost the right to offer", async (s) => { await must(db().from("memberships").update({ role: "member" }).eq("workspace_id", s.src.id).eq("user_id", s.maker)); }, async (s) => { await must(db().from("memberships").update({ role: "owner" }).eq("workspace_id", s.src.id).eq("user_id", s.maker)); }],
+    ["the maker briefly loses sight of the Metric", (s) => s.src.unshare(s.metric.id, s.maker!), (s) => s.src.share(s.metric.id, s.maker!)],
+  ];
+  for (const [name, start, pass] of PASSING) {
+    it(`when ${name}: that fire is skipped without a message or a stop, and it fires once the cause passes`, async () => {
+      const s: S & { maker?: string } = await setup(); const maker = await s.person("owner", s.src.id);
+      await s.src.share(s.metric.id, maker);
+      await s.offer({ created_by: maker }); s.maker = maker;
+      const id = await s.make(s.mine, "15");
+      await start(s);
+      await s.fire(); await refreshAlertSight(s.target);
+      expect(await s.messages()).toEqual([]);
+      expect(await s.alertRow(id)).toMatchObject({ paused: null, state: "armed" });
+      await pass(s);
+      await s.fire();
+      expect(await s.messages()).toHaveLength(1);
+      expect(await s.alertRow(id)).toMatchObject({ paused: null, state: "fired" });
     });
   }
 
@@ -315,5 +364,43 @@ describe("when it stops", () => {
     expect((await s.alertRow(id)).paused_by_person).toBe(true);
     await deleteAlert(s.mine, id);
     expect(await must(db().from("alerts").select("id").eq("id", id))).toEqual([]);
+  });
+});
+
+describe("the fan-out from a value", () => {
+  it("fires only the Alerts on the Metric the value reaches, once each, and reads each offered Metric once per target Workspace", async () => {
+    const s = await setup(); await s.offer();
+    const other = await s.src.metric(s.owner, { name: "Churn", formula: null });
+    await s.src.value(other.id, "2026-01-01", 10); await s.src.value(other.id, "2026-02-01", 20);
+    await must(db().from("offers").insert({ source_workspace_id: s.src.id, target_workspace_id: s.target, metric_id: other.id, created_by: s.owner }));
+    // A second target Workspace of the same Organisation, with its own Alerts on both Metrics.
+    const target2 = randomUUID();
+    await must(db().from("workspaces").insert({ id: target2, name: "Company two", organisation_id: await organisationIdOf(s.src.id), accepts_offers: true }));
+    cleanups.push(async () => { forgetWorkspaceKey(target2); await db().from("workspaces").delete().eq("id", target2); });
+    const people = [s.member, await s.person("member"), await s.person("member")];
+    const people2: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      const id = `t-${randomUUID()}`; people2.push(id);
+      await must(db().from("profiles").insert({ id, name: `p2 ${i}`, role: "", color: "#000" }));
+      await must(db().from("memberships").insert({ workspace_id: target2, user_id: id, role: "member" }));
+      cleanups.push(async () => { await db().from("profiles").delete().eq("id", id); });
+    }
+    await must(db().from("offers").insert([{ source_workspace_id: s.src.id, target_workspace_id: target2, metric_id: s.metric.id, created_by: s.owner }, { source_workspace_id: s.src.id, target_workspace_id: target2, metric_id: other.id, created_by: s.owner }]));
+    const ids: Record<string, number[]> = { pipeline: [], churn: [] };
+    for (const p of people) { ids.pipeline.push(await createOfferedAlert(s.actor(p), { metricId: s.metric.id, condition: s.above("15") })); ids.churn.push(await createOfferedAlert(s.actor(p), { metricId: other.id, condition: s.above("15") })); }
+    for (const p of people2) { ids.pipeline.push(await createOfferedAlert({ personId: p, workspaceId: target2, role: "member" }, { metricId: s.metric.id, condition: s.above("15") })); ids.churn.push(await createOfferedAlert({ personId: p, workspaceId: target2, role: "member" }, { metricId: other.id, condition: s.above("15") })); }
+    // Count the reads of the offered Metric from here on: the fan-out must read once per (target, Metric), not once per Alert.
+    const spy = vi.spyOn(offeredMetrics, "readOfferedMetrics");
+    await s.fire();
+    const reads = spy.mock.calls.length;
+    spy.mockRestore();
+    expect(reads).toBeLessThanOrEqual(2); // two targets, one reached Metric
+    const state = async (list: number[]) => (await must(db().from("alerts").select("id, state").in("id", list))) as { id: number; state: string }[];
+    expect((await state(ids.pipeline)).every((a) => a.state === "fired")).toBe(true);
+    expect((await state(ids.churn)).every((a) => a.state === "armed")).toBe(true);
+    const sent = async (ws: string) => (await must(db().from("deliveries").select("alert_id").eq("workspace_id", ws).eq("kind", "alert"))) as { alert_id: number }[];
+    const got = [...(await sent(s.target)), ...(await sent(target2))].map((d) => d.alert_id);
+    expect(got.filter((a) => ids.pipeline.includes(a)).sort()).toEqual([...ids.pipeline].sort());
+    expect(got.filter((a) => ids.churn.includes(a))).toEqual([]);
   });
 });

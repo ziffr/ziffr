@@ -13,6 +13,8 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import type { Actor } from "./actor";
 import { fakeSlack } from "./test/fake-slack";
 import { workspace } from "./test/db-fixtures";
+import { offeredAlertIn } from "./test/offered-alert-fixture";
+import { deliverAlert } from "./deliveries";
 
 let slack: Awaited<ReturnType<typeof fakeSlack>>;
 beforeAll(async () => { slack = await fakeSlack(); });
@@ -159,5 +161,20 @@ describe("sending by Slack", () => {
     expect(await latest(w.id, ann)).toMatchObject({ mail_state: "failed", last_error: "Slack is not connected any more." });
     expect(await slackBot(w.id)).toBeNull();
     expect(await slackSends(w.id)).toBe(false);
+  });
+
+  it("sends an Alert on an Offered Metric while its Offer stands and refuses a message when it does not (spec 0088 ticket 8)", async () => {
+    const { w, ann } = await setup();
+    const o = await offeredAlertIn(w, ann, "slack"); cleanups.push(o.done);
+    await o.fire();
+    const fired = await latest(w.id, ann);
+    expect(fired).toMatchObject({ kind: "alert", alert_id: o.alertId, alert_metric_id: o.metricId });
+    await sendSlackDelivery(fired.id);
+    expect((await db().from("deliveries").select("connector, mail_state, last_error").eq("id", fired.id).single()).data).toMatchObject({ mail_state: "sent", last_error: null });
+    // The Offer ends before the next message of the same Alert leaves: refused at the send, whatever was queued.
+    await o.withdraw();
+    const id = (await deliverAlert(w.id, { recipientId: ann, subject: "Alert: Pipeline", text: "Pipeline is at 20", link: "/settings/alerts", via: "slack", metricId: o.metricId, alertId: o.alertId }))!;
+    await sendSlackDelivery(id);
+    expect((await db().from("deliveries").select("mail_state, last_error").eq("id", id).single()).data).toEqual({ mail_state: "failed", last_error: "Not sent." });
   });
 });
