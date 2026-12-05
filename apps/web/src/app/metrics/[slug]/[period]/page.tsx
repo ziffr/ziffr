@@ -1,5 +1,6 @@
 // A Period Record (GLOSSARY: Period Record): one Metric's value for one period, every step it went through, and its
 // Threads. The core decides what this person may see; this page only shows it.
+import { BackLink, safeBack } from "@/components/back-link";
 import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -44,8 +45,9 @@ function StepLine({ s, text }: { s: PeriodStep; text: (v: number | null) => stri
 }
 
 /** One Metric's page for one period; `period` is its first day (YYYY-MM-DD), or YYYY-MM for a month. */
-export default async function PeriodRecordPage({ params }: { params: Promise<{ slug: string; period: string }> }) {
+export default async function PeriodRecordPage({ params, searchParams }: { params: Promise<{ slug: string; period: string }>; searchParams: Promise<{ back?: string | string[] }> }) {
   const { slug, period: asked } = await params;
+  const { back } = await searchParams;
   // A month may be written as 2026-03: the same page as 2026-03-01.
   if (/^\d{4}-\d{2}$/.test(asked)) redirect(periodRecordUrl(slug, `${asked}-01`));
   const actor = await currentActor();
@@ -58,7 +60,7 @@ export default async function PeriodRecordPage({ params }: { params: Promise<{ s
   const write = (v: number | null) => formatValue(m, v, numberStyle);
   return (
     <div className="mx-auto max-w-3xl">
-      <Link href={`/metrics/${m.slug}?tab=history`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11"><ArrowLeft className="size-4" /> {m.name}</Link>
+      {safeBack(back) ? <BackLink back={back} /> : <Link href={`/metrics/${m.slug}?tab=history`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11"><ArrowLeft className="size-4" /> {m.name}</Link>}
       <section className="stock rounded-[var(--radius-card)] p-5">
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <Link href={`/metrics/${m.slug}`} className="font-medium text-foreground hover:underline max-md:-my-3 max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center">{m.name}</Link>

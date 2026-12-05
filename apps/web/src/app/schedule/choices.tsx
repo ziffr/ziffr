@@ -1,12 +1,11 @@
-// Choices above the Schedule's views (GLOSSARY: Schedule): links and plain forms, so a view can be linked and nothing
-// needs a script. The chosen one is marked with `aria-current` and bold, never by colour alone.
+// Choices on the Schedule (GLOSSARY: Schedule): links and plain forms, so a quarter and its filters can be linked and
+// nothing needs a script. The chosen one is marked with `aria-current` and bold, never by colour alone.
 import Link from "next/link";
 import { buttonVariants, Button } from "@/components/ui/button";
 import { PickSelect } from "./pick-select";
-import { cn } from "@/lib/utils";
 
-/** What the address of the Schedule may carry. */
-export type Params = { view?: string; kind?: string; ahead?: string; workflow?: string; metric?: string; period?: string };
+/** What the address of the Schedule may carry: the quarter ("2026-Q4"), "1" for the earlier days of the current quarter, the groups shown (comma-separated) and the Workflow and Metric. */
+export type Params = { q?: string; earlier?: string; show?: string; workflow?: string; metric?: string };
 
 /** The address of the Schedule with some choices changed; empty ones are left out. */
 export function href(sp: Params, change: Params): string {
@@ -16,13 +15,15 @@ export function href(sp: Params, change: Params): string {
   return s ? `/schedule?${s}` : "/schedule";
 }
 
-/** A row of choices as links, in a row that wraps, so no choice is cut off on a phone. */
-export function Choices({ label, options, current, make }: { label: string; options: { id: string; label: string }[]; current: string; make: (id: string) => string }) {
+/** Which groups to show, as links that switch each one on or off (all on is the normal). `chosen` are the groups on now. */
+export function ShowToggles({ options, chosen, make }: { options: { id: string; label: string }[]; chosen: string[]; make: (next: string[]) => string }) {
   return (
-    <nav aria-label={label} className="flex flex-wrap items-center gap-1.5 pb-1 text-sm">
-      {options.map((o) => (
-        <Link key={o.id} href={make(o.id)} aria-current={o.id === current ? "true" : undefined} className={cn(buttonVariants({ variant: o.id === current ? "default" : "outline", size: "sm" }), "max-md:h-11 max-md:min-w-11")}>{o.label}</Link>
-      ))}
+    <nav aria-label="Show" className="flex flex-wrap items-center gap-1.5 text-sm">
+      <span className="text-muted-foreground">Show</span>
+      {options.map((o) => {
+        const on = chosen.includes(o.id);
+        return <Link key={o.id} href={make(on ? chosen.filter((c) => c !== o.id) : [...chosen, o.id])} aria-current={on ? "true" : undefined} className={buttonVariants({ variant: on ? "default" : "outline", size: "sm" })}>{o.label}</Link>;
+      })}
     </nav>
   );
 }
@@ -41,3 +42,4 @@ export function Pick({ name, label, value, options, sp }: { name: keyof Params; 
     </form>
   );
 }
+

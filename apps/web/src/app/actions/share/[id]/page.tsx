@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { safeBack } from "@/components/back-link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { currentActor } from "@/lib/viewer";
@@ -14,9 +15,10 @@ import { ProposalFacts, proposalTitle } from "@/components/share-proposal-summar
 export const dynamic = "force-dynamic";
 
 /** Where a person looks at what an assistant prepared to share, and confirms or declines it (GLOSSARY: Share Proposal). */
-export default async function ShareProposalPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ShareProposalPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ back?: string | string[] }> }) {
   const actor = await currentActor();
   const id = Number((await params).id);
+  const { back } = await searchParams;
   // Only the person it was prepared for; anyone else, and anything missing, is the same "not found".
   const p = await getShareProposal(actor, id);
   if (!p) notFound();
@@ -25,7 +27,7 @@ export default async function ShareProposalPage({ params }: { params: Promise<{ 
   const deleted = preview && p.snapshot ? await deletedInLink(actor, p.dashboard.id, p.snapshot.id).catch(() => []) : [];
   return (
     <div className="mx-auto max-w-3xl">
-      <Link href="/schedule" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Schedule</Link>
+      <Link href={safeBack(back) ?? "/schedule"} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Schedule</Link>
       <PageHeader title={proposalTitle(p)} keepOnPhone sub="An assistant or program prepared this. Nothing is shared and nothing is sent until you confirm here." />
       <div className="stock space-y-4 rounded-[var(--radius-card)] p-5">
         <ProposalFacts p={p} />

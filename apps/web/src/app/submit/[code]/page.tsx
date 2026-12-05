@@ -2,6 +2,7 @@
 // signing in. The code in the address is the credential; no words from the address are ever shown (ticket 183). While
 // a request for an earlier period waits, the form starts at that period. On a phone it is the short Record a value flow
 // (spec 0055): the same page, narrowed by CSS.
+import { BackLink } from "@/components/back-link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -38,7 +39,7 @@ async function ownExtras(code: string, period: unknown) {
  * holder for. From its query string it takes only a period's first day, and only for the signed-in person whose link it
  * is, when they may record that period; the words shown for it are Ziffr's own. The result of a
  * submission comes back from the server action into the form (ticket 183), so no link can put its own words here. */
-export default async function SubmitPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams?: Promise<{ period?: string | string[] }> }) {
+export default async function SubmitPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams?: Promise<{ period?: string | string[]; back?: string | string[] }> }) {
   const { code } = await params;
   // The code is the credential; a stand-in's form works only while they are the stand-in (GLOSSARY: Stand-in).
   // A form of the demo Workspace opens only with a demo visit's cookie (spec 0051): a link a visitor made is no page for anyone else.
@@ -63,6 +64,8 @@ export default async function SubmitPage({ params, searchParams }: { params: Pro
   return (
     <LookScope look={look} className="mx-auto max-w-md rounded-2xl p-2 sm:p-6">
     <div>
+      {/* Opened from the Schedule: a way back to it, only for an address inside the Schedule. */}
+      <BackLink back={(await searchParams)?.back} />
       <div className="rounded-2xl border bg-background p-4 shadow-sm sm:p-6">
         <BrandBar look={look} plain className="mb-4" />
         <SubmitForm
