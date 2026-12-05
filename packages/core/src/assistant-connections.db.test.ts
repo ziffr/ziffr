@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { actorForSecret, listAccessKeys, revokeAccessKey } from "./access-keys";
 import {
-  actorForAssistantToken, assistantDoor, resolveConnectionWorkspace, writableWorkspaces, addWorkspaceToConnection, approveConnection, disconnectEverywhere, MAX_CONNECTION_WORKSPACES, setConnectionDefault, setConnectionWorkspaceScopes, upgradeLegacyConnection, checkAuthorizationRequest, disconnectMine, listMyConnections, mcpResource, OAuthError, registerClient,
+  actorForAssistantToken, assistantDoor, resolveConnectionWorkspace, writableWorkspaces, addWorkspaceToConnection, approveConnection, disconnectEverywhere, MAX_CONNECTION_WORKSPACES, setConnectionDefault, setConnectionWorkspaceScopes, upgradeLegacyConnection, checkAuthorizationRequest, disconnectMine, listMyAssistantCards, listMyConnections, mcpResource, OAuthError, registerClient,
   REGISTRATIONS_PER_NETWORK, revokeToken, tokenRequest, type TokenAnswer,
 } from "./assistant-connections";
 import { removeMember } from "./handover";
@@ -417,6 +417,29 @@ describe("one connection for several Workspaces", () => {
     await disconnectEverywhere(s.actor, made.connectionId);
     for (const w of [s.w.id, w2.id]) expect((await db().from("audit_events").select("kind").eq("workspace_id", w).eq("kind", "assistant.disconnected")).data).toHaveLength(1);
     expect((await db().from("access_keys").select("revoked_at").eq("connection_id", made.connectionId)).data!.every((k) => k.revoked_at)).toBe(true);
+  });
+  it("lists the person's assistants as cards: one row per Workspace, the default first, a legacy key as a one-row card, never another person's", async () => {
+    const { s, w2 } = await two("owner");
+    const made = await both(s, w2);
+    // A key made before connections has no parent; this one is cut loose from its own (no tokens were issued).
+    const legacy = await consent(s);
+    await db().from("access_keys").update({ connection_id: null }).eq("id", legacy.keyId);
+    const cards = await listMyAssistantCards(s.actor);
+    const multi = cards.find((c) => c.connectionId === made.connectionId)!;
+    expect(multi.rows.map((r) => r.workspaceId)).toEqual([s.w.id, w2.id].sort((a, b) => (a === s.w.id ? -1 : b === s.w.id ? 1 : 0)));
+    expect(multi.rows[0].isDefault).toBe(true);
+    expect(multi.rows.every((r) => r.ended === null)).toBe(true);
+    const old = cards.find((c) => c.connectionId === null && c.rows[0].keyId === legacy.keyId);
+    expect(old?.rows).toHaveLength(1);
+    // Nothing of the person's is shown to someone else, and a key cannot ask.
+    const other = await setup("member");
+    expect((await listMyAssistantCards(other.actor)).some((c) => c.connectionId === made.connectionId)).toBe(false);
+    await expect(listMyAssistantCards({ ...s.actor, key: { id: 1, scopes: ["metrics:read"] } } as never)).rejects.toThrow();
+    // Removing one Workspace leaves the other; an ended connection says why.
+    await disconnectMine(s.actor, made.keyIds[w2.id]);
+    expect((await listMyAssistantCards(s.actor)).find((c) => c.connectionId === made.connectionId)!.rows.map((r) => r.workspaceId)).toEqual([s.w.id]);
+    await db().from("access_keys").update({ expires_on: "2020-01-01" }).eq("id", made.keyIds[s.w.id]);
+    expect((await listMyAssistantCards(s.actor)).find((c) => c.connectionId === made.connectionId)!.rows[0].ended).toMatch(/end date/);
   });
   it("wraps a key made before connections in one, keeping its tokens working", async () => {
     const s = await setup("owner");

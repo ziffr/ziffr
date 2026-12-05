@@ -1,15 +1,55 @@
 "use server";
-// Connected assistants (spec 0023, GLOSSARY: Access Key): thin calls into the core (@ziffr/core/assistant-connections).
+// Connected assistants (spec 0023 and 0089, GLOSSARY: Access Key, Assistant Connection): thin calls into the core
+// (@ziffr/core/assistant-connections). Every action is the signed-in person's own: the core refuses any Actor that holds a
+// key and checks again that each key, connection and Workspace is theirs, so an assistant has no route to widen a grant
+// or add a Workspace. What comes from the browser is only an id or a list of scope names, checked in the core.
 import { revalidatePath } from "next/cache";
-import { disconnectMine } from "@ziffr/core/assistant-connections";
+import { addWorkspaceToConnection, disconnectEverywhere, disconnectMine, setConnectionDefault, setConnectionWorkspaceScopes } from "@ziffr/core/assistant-connections";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 
-/** Disconnects one of the person's own assistants, in whichever of their workspaces it is. */
+const refresh = () => { revalidatePath("/settings/assistants"); revalidatePath("/settings/keys"); };
+/** A list of at most 25 scope names from the browser; the core checks which are allowed. */
+const names = (scopes: unknown): string[] => (Array.isArray(scopes) ? scopes.slice(0, 25).map(String) : []);
+
+/** Takes one workspace away from an assistant, or disconnects a one-workspace one: its key ends there only. */
 export async function disconnectAssistant(id: number) {
   return attempt(async () => {
     await disconnectMine(await currentActor(), Number(id));
-    revalidatePath("/settings/assistants");
-    revalidatePath("/settings/keys");
+    refresh();
+  });
+}
+
+/** Disconnects an assistant everywhere: every workspace, every token. */
+export async function disconnectAssistantEverywhere(connectionId: string) {
+  return attempt(async () => {
+    await disconnectEverywhere(await currentActor(), String(connectionId));
+    refresh();
+  });
+}
+
+/** Changes what an assistant may do in one workspace of the person's own. */
+export async function setAssistantScopes(keyId: number, scopes: string[]) {
+  return attempt(async () => {
+    await setConnectionWorkspaceScopes(await currentActor(), Number(keyId), names(scopes));
+    refresh();
+  });
+}
+
+/** Makes one workspace the one an assistant reads from when it names none. */
+export async function makeAssistantDefault(connectionId: string, workspaceId: string) {
+  return attempt(async () => {
+    await setConnectionDefault(await currentActor(), String(connectionId), String(workspaceId));
+    refresh();
+  });
+}
+
+/** Adds one of the person's workspaces to an assistant: `to` is its connection, or the key of one made before
+ * connections had several workspaces, which the core wraps in one first. */
+export async function addAssistantWorkspace(to: { connectionId: string } | { keyId: number }, workspaceId: string, scopes: string[]) {
+  return attempt(async () => {
+    const target = "connectionId" in to ? { connectionId: String(to.connectionId) } : { keyId: Number(to.keyId) };
+    await addWorkspaceToConnection(await currentActor(), target, String(workspaceId), names(scopes));
+    refresh();
   });
 }

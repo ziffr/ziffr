@@ -1,48 +1,175 @@
 "use client";
-// The list under Connected assistants (spec 0023, GLOSSARY: Access Key): one row per assistant the person connected,
-// with its Workspace, what it may do, when it was made, last used and ends, and Disconnect.
-import { useTransition } from "react";
+// The list under Connected assistants (spec 0023 and 0089, GLOSSARY: Assistant Connection, Access Key): one card per
+// assistant the person connected, one row per Workspace with what it may do there and which one is its default, a sheet
+// to change a row or take it away, Add a Workspace and a confirmed Disconnect everywhere. Only the person, signed in,
+// may widen what an assistant may do: the actions only call the core, which checks every id again.
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { disconnectAssistant } from "@/app/assistant-actions";
-import type { MyConnection } from "@ziffr/core/assistant-connections";
-import type { Scope } from "@ziffr/core/actor";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useConfirm } from "@/components/confirm-dialog";
+import { addAssistantWorkspace, disconnectAssistant, disconnectAssistantEverywhere, makeAssistantDefault, setAssistantScopes } from "@/app/assistant-actions";
+import { SCOPE_HINT, SCOPE_LABEL, summary } from "@/lib/assistant-scopes";
+import type { AssistantCard, AssistantRow } from "@ziffr/core/assistant-connections";
+import { ASSISTANT_SCOPES, CREATING_SCOPES, type Scope } from "@ziffr/core/actor";
 import { formatDate } from "@ziffr/core/format";
 
-const SCOPE_LABEL: Record<Scope, string> = { "metrics:read": "Read metrics", "values:submit": "Submit values", "metrics:write": "Create metrics", "metrics:edit": "Change metrics", "dashboards:read": "Read dashboards", "dashboards:write": "Build dashboards", "alerts:write": "Manage alerts", "actions:read": "Read questions and tasks", "actions:write": "Answer questions and tasks", "values:approve": "Approve values", "view-links:write": "Manage View Links", "usage:read": "Read usage figures", "workflows:write": "Build workflows", "workflows:people": "Name who approves and who is told", "shares:write": "Share and answer access requests", "groups:write": "Manage groups", "people:write": "Invite and remove people", "shares:propose": "Propose sharing", "tags:write": "Rename and merge Tags", "feeds:write": "Create, rename and delete Feeds", "workflows:run": "Run Workflows now" };
+/** A workspace the person belongs to; a guest there cannot let an assistant create anything. */
+export type MyWorkspace = { id: string; name: string; canCreate: boolean };
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+const keyOf = (c: AssistantCard) => c.connectionId ?? `key:${c.rows[0]?.keyId}`;
 
-/** The person's connections; the core checks each Disconnect again. */
-export function Connections({ connections, address }: { connections: MyConnection[]; address: string | null }) {
+/** The scope boxes of one workspace, with a line saying what the choice allows. */
+function ScopeBoxes({ scopes, onChange, canCreate }: { scopes: Scope[]; onChange: (s: Scope[]) => void; canCreate: boolean }) {
+  const shownScopes = ASSISTANT_SCOPES.filter((s) => canCreate || !CREATING_SCOPES.includes(s));
+  return (
+    <div className="space-y-1.5">
+      <p className="text-sm font-medium">{summary(scopes)}</p>
+      {shownScopes.map((s) => (
+        <label key={s} className="flex items-start gap-2 py-1 text-sm max-md:min-h-11">
+          <NativeCheckbox checked={scopes.includes(s)} onChange={(e) => onChange(e.target.checked ? [...scopes, s] : scopes.filter((x) => x !== s))} className="mt-0.5" />
+          <span>
+            {SCOPE_LABEL[s]}
+            {SCOPE_HINT[s] && <span className="block text-xs text-muted-foreground">{SCOPE_HINT[s]}</span>}
+          </span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/** Change what the assistant may do in one workspace, or take that workspace away from it. */
+function RowSheet({ card, row, canCreate, onClose }: { card: AssistantCard; row: AssistantRow; canCreate: boolean; onClose: () => void }) {
+  const [scopes, setScopes] = useState<Scope[]>(row.scopes as Scope[]);
   const [pending, start] = useTransition();
-  const disconnect = (c: MyConnection) => start(async () => {
-    try { unwrap(await disconnectAssistant(c.id)); toast.success(`${c.name} disconnected`); } catch (e) { toast.error("Not done", { description: shown(e) }); }
+  const run = (work: () => Promise<unknown>, done: string) => start(async () => {
+    try { unwrap(await work()); toast.success(done); onClose(); } catch (e) { toast.error("Not done", { description: shown(e) }); }
   });
+  return (
+    <Sheet open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <SheetContent short className="overflow-y-auto">
+        <SheetHeader>
+          <SheetTitle className="break-words">{row.workspaceName}</SheetTitle>
+          <SheetDescription>What {card.name} may do here.</SheetDescription>
+        </SheetHeader>
+        <div className="space-y-4 p-4 pt-0">
+          <ScopeBoxes scopes={scopes} onChange={setScopes} canCreate={canCreate} />
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" disabled={pending || !scopes.length} onClick={() => run(() => setAssistantScopes(row.keyId, scopes), "Saved")}>Save</Button>
+            {card.rows.length > 1 && <Button type="button" variant="outline" disabled={pending} onClick={() => run(() => disconnectAssistant(row.keyId), "Removed from this assistant")}>Remove from this assistant</Button>}
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/** Add one of the person's other workspaces to the assistant, with what it may do there (reading to begin with). */
+function AddSheet({ card, choices, onClose }: { card: AssistantCard; choices: MyWorkspace[]; onClose: () => void }) {
+  const [id, setId] = useState(choices[0]?.id ?? "");
+  const [scopes, setScopes] = useState<Scope[]>(["metrics:read"]);
+  const [pending, start] = useTransition();
+  const chosen = choices.find((w) => w.id === id);
+  const add = () => start(async () => {
+    try {
+      unwrap(await addAssistantWorkspace(card.connectionId ? { connectionId: card.connectionId } : { keyId: card.rows[0].keyId }, id, scopes));
+      toast.success(`${chosen?.name ?? "The workspace"} added`); onClose();
+    } catch (e) { toast.error("Not done", { description: shown(e) }); }
+  });
+  return (
+    <Sheet open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <SheetContent short className="overflow-y-auto">
+        <SheetHeader>
+          <SheetTitle>Add a workspace</SheetTitle>
+          <SheetDescription>{card.name} can then work there too, as far as you allow.</SheetDescription>
+        </SheetHeader>
+        <div className="space-y-4 p-4 pt-0">
+          <RadioGroup value={id} onValueChange={(v) => { const w = choices.find((c) => c.id === String(v)); setId(String(v)); if (w && !w.canCreate) setScopes((s) => s.filter((x) => !CREATING_SCOPES.includes(x))); }} aria-label="Workspace" className="gap-1">
+            {choices.map((w) => (
+              <label key={w.id} className="flex min-h-11 items-center gap-2 text-sm">
+                <RadioGroupItem value={w.id} />
+                <span className="min-w-0 break-words">{w.name}</span>
+              </label>
+            ))}
+          </RadioGroup>
+          <ScopeBoxes scopes={scopes} onChange={setScopes} canCreate={chosen?.canCreate ?? false} />
+          <Button type="button" disabled={pending || !id || !scopes.length} onClick={add}>Add workspace</Button>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/** The person's assistants; the core checks each change again. */
+export function Connections({ cards, workspaces, address }: { cards: AssistantCard[]; workspaces: MyWorkspace[]; address: string | null }) {
+  const [pending, start] = useTransition();
+  const [editing, setEditing] = useState<{ card: AssistantCard; row: AssistantRow } | null>(null);
+  const [adding, setAdding] = useState<AssistantCard | null>(null);
+  const { confirm, dialog } = useConfirm();
+  const run = (work: () => Promise<unknown>, done: string) => start(async () => {
+    try { unwrap(await work()); toast.success(done); } catch (e) { toast.error("Not done", { description: shown(e) }); }
+  });
+  const everywhere = async (c: AssistantCard) => {
+    const one = c.rows.length === 1;
+    if (!(await confirm({ title: `Disconnect ${c.name}${one ? "" : " everywhere"}?`, description: one ? "It stops working at once. You can connect it again from the assistant." : "It stops working in all its workspaces at once. You can connect it again from the assistant.", confirmLabel: one ? "Disconnect" : "Disconnect everywhere" }))) return;
+    run(() => (c.connectionId ? disconnectAssistantEverywhere(c.connectionId) : disconnectAssistant(c.rows[0].keyId)), `${c.name} disconnected`);
+  };
   return (
     <section className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        Assistants such as Claude.ai that you connected to Ziffr by its address. Each works in one workspace, does only what you allowed, and stops when you disconnect it, when it ends, or when you leave the workspace.
+        Assistants such as Claude.ai that you connected to Ziffr by its address. Each works only in the workspaces you chose, does only what you allowed there, and stops when you disconnect it or when it ends.
         {address ? <> To connect one, add <span className="font-mono text-foreground">{address}</span> as a connector in the assistant.</> : " This Ziffr does not offer connections to assistants."}
       </p>
-      {connections.length === 0 ? (
+      {cards.length === 0 ? (
         <p className="text-sm text-muted-foreground">No assistant is connected.</p>
       ) : (
-        <ul className="divide-y divide-border rounded-[var(--radius-card)] border border-border text-sm">
-          {connections.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2">
-              {/* The name is what the assistant called itself when it registered. */}
-              <span className="font-medium break-words">{c.name}</span>
-              <span className="text-muted-foreground">{c.workspaceName}</span>
-              <span className="text-muted-foreground">{c.scopes.map((s) => SCOPE_LABEL[s as Scope] ?? s).join(", ")}</span>
-              <span className="text-muted-foreground">connected {formatDate(c.createdAt.slice(0, 10))}</span>
-              <span className="text-muted-foreground">{c.lastUsedAt ? `last used ${when(c.lastUsedAt)}` : "not used yet"}</span>
-              <span className="text-muted-foreground">until {formatDate(c.expiresOn)}</span>
-              <Button type="button" variant="outline" size="sm" className="ml-auto" disabled={pending} onClick={() => disconnect(c)} aria-label={`Disconnect ${c.name}`}>Disconnect</Button>
-            </li>
-          ))}
+        <ul className="space-y-4">
+          {cards.map((c) => {
+            const addable = workspaces.filter((w) => !c.rows.some((r) => r.workspaceId === w.id));
+            return (
+              <li key={keyOf(c)} className="min-w-0 rounded-[var(--radius-card)] border border-border p-3 text-sm">
+                {/* The name is what the assistant called itself when it registered. */}
+                <h2 className="text-[length:var(--text-base)] font-medium break-words">{c.name}</h2>
+                <p className="text-muted-foreground">Works until {formatDate(c.expiresOn)}. {c.lastUsedAt ? `Last used ${when(c.lastUsedAt)}.` : "Not used yet."}</p>
+                <ul className="mt-2 divide-y divide-border">
+                  {c.rows.map((r) => {
+                    return (
+                      <li key={r.keyId} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                        <div className="min-w-0 flex-1 basis-40">
+                          <p className="font-medium break-words">{r.workspaceName}</p>
+                          <p className="text-muted-foreground">{r.ended ?? summary(r.scopes as Scope[])}</p>
+                          {!r.ended && <p className="text-xs text-muted-foreground">{r.lastUsedAt ? `Last used ${when(r.lastUsedAt)}` : "Not used here yet"}</p>}
+                        </div>
+                        {r.ended ? (
+                          <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => run(() => disconnectAssistant(r.keyId), "Removed")} aria-label={`Remove ${c.name} from ${r.workspaceName}`}>Remove</Button>
+                        ) : (
+                          <>
+                            {c.rows.length > 1 && (r.isDefault
+                              ? <Badge variant="secondary">Default</Badge>
+                              : c.connectionId && <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => run(() => makeAssistantDefault(c.connectionId!, r.workspaceId), `${r.workspaceName} is now the default`)} aria-label={`Make ${r.workspaceName} the default`}>Make default</Button>)}
+                            <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => setEditing({ card: c, row: r })} aria-label={`Change what ${c.name} may do in ${r.workspaceName}`}>Change</Button>
+                          </>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {addable.length > 0 && <Button type="button" variant="outline" disabled={pending} onClick={() => setAdding(c)}>Add a workspace</Button>}
+                  <Button type="button" variant="outline" disabled={pending} onClick={() => everywhere(c)} aria-label={`Disconnect ${c.name}${c.rows.length > 1 ? " everywhere" : ""}`}>{c.rows.length > 1 ? "Disconnect everywhere" : "Disconnect"}</Button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
+      {editing && <RowSheet key={editing.row.keyId} card={editing.card} row={editing.row} canCreate={workspaces.find((w) => w.id === editing.row.workspaceId)?.canCreate ?? false} onClose={() => setEditing(null)} />}
+      {adding && <AddSheet card={adding} choices={workspaces.filter((w) => !adding.rows.some((r) => r.workspaceId === w.id))} onClose={() => setAdding(null)} />}
+      {dialog}
     </section>
   );
 }

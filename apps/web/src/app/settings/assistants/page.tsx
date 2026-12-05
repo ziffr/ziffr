@@ -1,9 +1,9 @@
 // Connected assistants in a person's own settings (spec 0023, GLOSSARY: Access Key, MCP Server): every assistant
 // they connected by its address, such as Claude.ai, in all their workspaces, with Disconnect. Owners also see and end
 // the workspace's connections on its Access Keys page.
-import { listMyConnections } from "@ziffr/core/assistant-connections";
+import { listMyAssistantCards } from "@ziffr/core/assistant-connections";
 import { isDemo } from "@/lib/auth";
-import { currentActor } from "@/lib/viewer";
+import { currentActor, myWorkspaces, viewerId } from "@/lib/viewer";
 import { mcpUrl, remoteMcpEnabled } from "@/lib/remote-mcp";
 import { PageHeader } from "@/components/page-header";
 import { Connections } from "./connections";
@@ -19,11 +19,11 @@ export default async function AssistantsPage() {
       </>
     );
   }
-  const connections = await listMyConnections(await currentActor());
+  const [cards, mine] = await Promise.all([currentActor().then(listMyAssistantCards), viewerId().then(myWorkspaces)]);
   return (
     <>
       <PageHeader title="Connected assistants" />
-      <Connections connections={connections} address={remoteMcpEnabled() ? mcpUrl() : null} />
+      <Connections cards={cards} workspaces={mine.map((w) => ({ id: w.id, name: w.name, canCreate: w.role !== "guest" }))} address={remoteMcpEnabled() ? mcpUrl() : null} />
       <McpPanel siteUrl={SITE_URL} remote={remoteMcpEnabled() ? mcpUrl() : null} />
     </>
   );
