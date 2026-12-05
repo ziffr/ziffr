@@ -1,0 +1,43 @@
+# The images the self-hosting compose file pulls from other registries (Supabase's from public.ecr.aws, Caddy), kept in the
+# Actions cache. public.ecr.aws refuses anonymous pulls from a busy runner address ("Rate exceeded") and failed releases
+# several times even with retries; with the images in the cache a run needs no registry at all, and only a cold cache
+# (the compose file changed, or nobody used it for 7 days) pulls, with retries, and then fills the cache. Free on the
+# Actions free plan: a few hundred MB of the 10 GB cache.
+name: Stack images from cache
+description: Load the compose file's third-party images from the Actions cache, or pull them once and cache them.
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+      with:
+        path: ${{ runner.temp }}/stack-images.tar
+        key: stack-images-${{ runner.arch }}-${{ hashFiles('docker/compose.yml') }}
+    - name: Load the cached images
+      if: steps.cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: docker load -i "$RUNNER_TEMP/stack-images.tar"
+    - name: Pull the images (cold cache), asking again when the registry says too many
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: docker
+      env:
+        ZIFFR_IMAGE: ziffr:candidate
+      run: |
+        images=$(docker compose config --images | grep -v '^ghcr.io/ziffr/' | grep -v '^ziffr:' | sort -u)
+        for image in $images; do
+          for attempt in 1 2 3 4 5 6 7 8; do
+            docker pull "$image" && continue 2
+            echo "Pull of $image failed (try $attempt of 8); waiting."
+            sleep $((attempt * 30))
+          done
+          exit 1
+        done
+        # shellcheck disable=SC2086
+        docker save $images -o "$RUNNER_TEMP/stack-images.tar"
+    - name: Keep them for the next run
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+      with:
+        path: ${{ runner.temp }}/stack-images.tar
+        key: stack-images-${{ runner.arch }}-${{ hashFiles('docker/compose.yml') }}

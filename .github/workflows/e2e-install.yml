@@ -46,6 +46,7 @@ jobs:
           tags: ziffr:candidate
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - uses: ./.github/actions/stack-images
       - name: Start it with the compose file and check it from outside
         working-directory: docker
         env:
