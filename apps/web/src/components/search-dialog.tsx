@@ -163,7 +163,8 @@ export function SearchDialog({ className, hideButton, account, toggleSidebar }: 
   // What is listed: while typing, the browser's own commands that fit and then the server's answer; empty, the recent
   // items and the commands. Grouped in the order of GROUPS.
   const wanted: Item[] = typed
-    ? [...matchEntries(here.map((c) => c.entry), typed, 3).map(withRun), ...(status === "done" ? rows : [])]
+    // Every command that fits is filtered here at once, letter by letter; the server's answer adds pages and what it finds.
+    ? [...matchEntries([...(start?.commands ?? []), ...here.map((c) => c.entry)], typed, 50).map(withRun), ...(status === "done" ? rows.filter((r) => !r.key.startsWith("command-")) : [])]
     : [...recent, ...(start?.commands ?? []).map(withRun), ...here.map((c) => withRun(c.entry))];
   // On a phone with the block on, a result or command that leads to a Desktop-first page is not offered (spec 0055).
   const items = GROUPS.flatMap((g) => wanted.filter((i) => i.group === g && !(i.href && phone.hides(i.href))));
