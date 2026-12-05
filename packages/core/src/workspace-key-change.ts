@@ -6,7 +6,7 @@
 import { Forbidden, Refused } from "./actor";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
-import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
+import { assertFreshInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { secretsKey } from "./secrets";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { addWorkspaceKeyVersion } from "./workspace-keys";
@@ -18,7 +18,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * by the Workspace's id. Refused with a plain sentence when the Installation has no ZIFFR_SECRETS_KEY or the
  * Workspace has no key yet. */
 export async function changeWorkspaceKey(actor: InstallationActor, workspaceId: string): Promise<{ version: number }> {
-  await assertInstallationAdmin(actor);
+  await assertFreshInstallationAdmin(actor);
   // From a browser: an id of a real Workspace, never the demo.
   if (typeof workspaceId !== "string" || !UUID.test(workspaceId) || workspaceId.toLowerCase() === DEMO_WORKSPACE_ID) throw new Forbidden();
   const id = workspaceId.toLowerCase();

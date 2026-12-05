@@ -5,7 +5,7 @@
 // their own limit; Ziffr Cloud sets one through its own API (ticket 4), writing the same row.
 import { Forbidden } from "./actor";
 import { hostedByCloud } from "./installation-days";
-import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
+import { assertFreshInstallationAdmin, assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { db } from "./db";
 import { recordAudit } from "./audit-log";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -50,7 +50,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * the Installation's default. Installation Admins only, never for the demo. The Workspace's Audit Log and the
  * Installation's audit record it. The last write wins, whether it was an Installation Admin's or Ziffr Cloud's. */
 export async function setWorkspaceLimit(actor: InstallationActor, workspaceId: string, input: { metrics: unknown; label: unknown } | null): Promise<void> {
-  await assertInstallationAdmin(actor);
+  await assertFreshInstallationAdmin(actor);
   // On a Ziffr Cloud deployment the Workspace Limits are Ziffr Cloud's alone (ticket #517), set through its API.
   if (hostedByCloud(process.env)) throw new Error("Workspace Limits are set by Ziffr Cloud on this Installation.");
   // From a browser: an id of a real Workspace, never the demo; the values checked before anything is written.

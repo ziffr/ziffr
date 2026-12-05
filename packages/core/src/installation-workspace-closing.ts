@@ -25,7 +25,7 @@ function contactOf(raw: unknown): string {
 }
 
 async function change(actor: InstallationActor, workspaceId: unknown, args: { op: "close"; contact: unknown } | { op: "reopen" }): Promise<void> {
-  const me = await actingAdmin(actor);
+  const me = await actingAdmin(actor, { fresh: true });
   if (typeof workspaceId !== "string" || !UUID.test(workspaceId) || workspaceId === DEMO_WORKSPACE_ID) throw new Forbidden();
   const base = { p_actor: actor.personId, p_actor_on_server: me.onServer, p_actor_name: me.name, p_workspace: workspaceId, p_limit: ADMIN_ACTIONS_PER_HOUR };
   // Decided and done in one database step under a lock: it checks again that the actor still is an Installation Admin.

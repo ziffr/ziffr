@@ -35,6 +35,19 @@ export function secondFactorState(assurance: Assurance | null | undefined, setti
   return assurance?.hasFactor ? "code" : "enrol";
 }
 
+/** Minutes a verified code counts as fresh for a destructive action (spec 0084 decision 16). */
+export const FRESH_CODE_MINUTES = 10;
+
+/** Whether a code was verified within `FRESH_CODE_MINUTES`. Where the Second Factor is `off` there is nothing to be fresh; where
+ * it is required, a missing, unreadable or future time is not fresh (closed, never open). */
+export function codeIsFresh(assurance: Assurance | null | undefined, setting: AdminMfaSetting, now: number = Date.now()): boolean {
+  if (setting === "off") return true;
+  if (assurance?.level !== "aal2" || !assurance.lastVerifiedAt) return false;
+  const at = Date.parse(assurance.lastVerifiedAt);
+  // A little slack for clocks that differ by seconds; a time far ahead is not trusted.
+  return Number.isFinite(at) && at <= now + 60_000 && now - at <= FRESH_CODE_MINUTES * 60_000;
+}
+
 /** A code as people type it: six digits, spaces allowed between them; null for anything else. */
 export function codeShape(raw: unknown): string | null {
   if (typeof raw !== "string" || raw.length > 20) return null;

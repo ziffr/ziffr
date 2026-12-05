@@ -4,7 +4,11 @@ import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
-import { assertInstallationAdmin, recordInstallationEvent, installationEvents } from "./installation-admins";
+import { assertFreshInstallationAdmin, assertInstallationAdmin, recordInstallationEvent, installationEvents, StaleSecondFactor, type InstallationActor } from "./installation-admins";
+import { extendTrial } from "./installation-workspaces";
+import { makeUsageKey, revokeUsageKey } from "./installation-usage";
+import { confirmMailServerName } from "./mailbox-test";
+import { blockUser, unblockUser, endBlockedAccessAgain } from "./installation-users";
 import { beginSecondFactorAttempt, clearOldAuditAddresses, secondFactorStatus } from "./admin-second-factor";
 
 let before: { person_id: string; added_by: string | null; added_at: string }[] = [];
@@ -38,6 +42,53 @@ async function admin() {
   expect((await db().from("installation_admins").insert({ person_id: id })).error).toBeNull();
   return id;
 }
+
+describe("assertFreshInstallationAdmin (spec 0084 B5)", () => {
+  const old = { level: "aal2" as const, hasFactor: true, lastVerifiedAt: new Date(Date.now() - 11 * 60_000).toISOString() };
+  it("refuses a code older than 10 minutes and one never given, and takes a new one", async () => {
+    const a = await admin();
+    await expect(assertFreshInstallationAdmin({ personId: a, assurance: old })).rejects.toBeInstanceOf(StaleSecondFactor);
+    await expect(assertFreshInstallationAdmin({ personId: a, assurance: { ...old, lastVerifiedAt: null } })).rejects.toBeInstanceOf(StaleSecondFactor);
+    await expect(assertFreshInstallationAdmin({ personId: a, assurance: aal1 })).rejects.toBeInstanceOf(Forbidden);
+    await expect(assertFreshInstallationAdmin({ personId: `t-${randomUUID()}`, assurance: aal2 })).rejects.toBeInstanceOf(Forbidden);
+    await expect(assertFreshInstallationAdmin({ personId: a, assurance: aal2 })).resolves.toBeUndefined();
+  });
+  it("asks for nothing more where the second factor is off", async () => {
+    const a = await admin();
+    process.env.ZIFFR_ADMIN_MFA = "off";
+    await expect(assertFreshInstallationAdmin({ personId: a })).resolves.toBeUndefined();
+  });
+});
+
+describe("destructive operations ask for a fresh code inside the core (spec 0084 B5)", () => {
+  const old = { level: "aal2" as const, hasFactor: true, lastVerifiedAt: new Date(Date.now() - 11 * 60_000).toISOString() };
+  const nobody = "00000000-0000-4000-8000-000000000000";
+  // Each runs with the actor and arguments that make it refuse for its own reasons once the code is accepted.
+  const ops: [string, (actor: InstallationActor) => Promise<unknown>][] = [
+    ["extendTrial", (a) => extendTrial(a, nobody, 1)],
+    ["makeUsageKey", (a) => makeUsageKey(a)],
+    ["revokeUsageKey", (a) => revokeUsageKey(a)],
+    ["confirmMailServerName", (a) => confirmMailServerName(a, "x")],
+    ["unblockUser", (a) => unblockUser(a, nobody)],
+    ["blockUser", (a) => blockUser(a, nobody)],
+    ["endBlockedAccessAgain", (a) => endBlockedAccessAgain(a, nobody)],
+  ];
+  const outcome = (f: () => Promise<unknown>) => f().then(() => null, (e: unknown) => e);
+  it.each(ops)("%s refuses a code older than 10 minutes with StaleSecondFactor", async (_n, run) => {
+    const a = await admin();
+    expect(await outcome(() => run({ personId: a, assurance: old }))).toBeInstanceOf(StaleSecondFactor);
+    expect(await outcome(() => run({ personId: a, assurance: { ...old, lastVerifiedAt: null } }))).toBeInstanceOf(StaleSecondFactor);
+  });
+  it.each(ops)("%s does not ask for a code again when it is fresh, or where the second factor is off", async (_n, run) => {
+    const a = await admin();
+    expect(await outcome(() => run({ personId: a, assurance: aal2 }))).not.toBeInstanceOf(StaleSecondFactor);
+    process.env.ZIFFR_ADMIN_MFA = "off";
+    expect(await outcome(() => run({ personId: a }))).not.toBeInstanceOf(StaleSecondFactor);
+  });
+  it("still gives a person who is no Installation Admin nothing, not even the words about a code", async () => {
+    for (const [, run] of ops) expect(await outcome(() => run({ personId: `t-${randomUUID()}`, assurance: old }))).toBeInstanceOf(Forbidden);
+  });
+});
 
 describe("assertInstallationAdmin with a second factor required", () => {
   it("gives nothing to a non-admin, a session without a factor, or one at aal1", async () => {

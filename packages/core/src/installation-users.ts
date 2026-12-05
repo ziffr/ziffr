@@ -129,7 +129,7 @@ const REFUSED: Record<string, string> = {
 };
 
 async function userAction(actor: InstallationActor, userId: string, action: "block" | "unblock" | "sign_out"): Promise<void> {
-  const me = await actingAdmin(actor);
+  const me = await actingAdmin(actor, { fresh: action !== "sign_out" });
   if (typeof userId !== "string" || !UUID.test(userId)) throw new Error(REFUSED.gone);
   // Decided and done in one database step under a lock, with its line in the Installation's audit: the database checks
   // again that the actor is still an Installation Admin and that the User is none.
@@ -161,7 +161,7 @@ async function sweepOf(actor: InstallationActor, userId: string): Promise<void> 
 /** For a User blocked already: ends what they made once more, to finish a sweep that failed halfway. Nothing is ended twice,
  * and it never blocks anyone: a User who is not blocked is refused. */
 export async function endBlockedAccessAgain(actor: InstallationActor, userId: string): Promise<void> {
-  await actingAdmin(actor);
+  await actingAdmin(actor, { fresh: true });
   if (typeof userId !== "string" || !UUID.test(userId)) throw new Error(REFUSED.gone);
   const { data: person, error } = await db().from("profiles").select("id").eq("auth_user_id", userId).is("contact_workspace", null).maybeSingle();
   if (error) throw new Error("That did not work. Try again.");

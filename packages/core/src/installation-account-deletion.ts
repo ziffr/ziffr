@@ -18,7 +18,7 @@ export const ACCOUNT_DELETIONS_PER_HOUR = 10;
  * yourself (use your own account page), for a blocked-out Installation Admin, and while the person belongs to a Workspace:
  * where they are the only Owner, the words say to transfer ownership first or close the Workspace. Audited. */
 export async function deleteUserAccount(actor: InstallationActor, userId: unknown, typedAddress: unknown): Promise<void> {
-  const me = await actingAdmin(actor);
+  const me = await actingAdmin(actor, { fresh: true });
   if (typeof userId !== "string" || !UUID.test(userId)) throw new Refused("There is no such User any more.");
   const { data: person, error } = await db().from("profiles").select("id, email, contact_workspace").eq("auth_user_id", userId).maybeSingle();
   if (error) throw new Error("That did not work. Try again.");

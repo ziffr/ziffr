@@ -4,7 +4,7 @@
 // because it reaches people who are not signed in. Changes are written to the Installation's audit, by who and what.
 import { Forbidden, Refused } from "./actor";
 import { db } from "./db";
-import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
+import { assertFreshInstallationAdmin, assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import {
   announcementId, announcementState, keepingSwitch, installationAnnouncementFields, orderAnnouncements,
   INSTALLATION_ANNOUNCEMENTS_ACTIVE_MAX, type AnnouncementAudience, type AnnouncementFields, type AnnouncementLevel,
@@ -68,7 +68,7 @@ export async function installationAnnouncements(actor: InstallationActor): Promi
 
 /** Makes an Announcement; returns its id. Refused over 20 that are on and not over. Only an Installation Admin. */
 export async function createInstallationAnnouncement(actor: InstallationActor, input: unknown): Promise<string> {
-  await assertInstallationAdmin(actor);
+  await assertFreshInstallationAdmin(actor);
   const f = installationAnnouncementFields(input);
   const { data, error } = await db().from("installation_announcements").insert({ ...stored(f), created_by: actor.personId, updated_by: actor.personId }).select("id").single();
   if (error || !data) fail(error);
@@ -78,7 +78,7 @@ export async function createInstallationAnnouncement(actor: InstallationActor, i
 
 /** Changes every field of an Announcement. Only an Installation Admin. */
 export async function updateInstallationAnnouncement(actor: InstallationActor, id: string, input: unknown): Promise<void> {
-  await assertInstallationAdmin(actor);
+  await assertFreshInstallationAdmin(actor);
   const key = idOf(id);
   const { data: before } = await db().from("installation_announcements").select("active").eq("id", key).maybeSingle();
   if (!before) throw new Forbidden("That Announcement does not exist.");
@@ -92,7 +92,7 @@ export async function updateInstallationAnnouncement(actor: InstallationActor, i
 
 /** Switches an Announcement on or off, keeping it for later. Only an Installation Admin. */
 export async function setInstallationAnnouncementActive(actor: InstallationActor, id: string, active: boolean): Promise<void> {
-  await assertInstallationAdmin(actor);
+  await assertFreshInstallationAdmin(actor);
   const key = idOf(id);
   const { data, error } = await db().from("installation_announcements").update({ active: active === true, updated_by: actor.personId }).eq("id", key).select("text");
   if (error) fail(error);
@@ -102,7 +102,7 @@ export async function setInstallationAnnouncementActive(actor: InstallationActor
 
 /** Deletes an Announcement for good. Only an Installation Admin. The demo's built-in notice is not a row, so it is not here. */
 export async function deleteInstallationAnnouncement(actor: InstallationActor, id: string): Promise<void> {
-  await assertInstallationAdmin(actor);
+  await assertFreshInstallationAdmin(actor);
   const key = idOf(id);
   const { data, error } = await db().from("installation_announcements").delete().eq("id", key).select("text");
   if (error) fail(error);

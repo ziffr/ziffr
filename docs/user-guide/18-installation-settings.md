@@ -127,6 +127,8 @@ Five wrong codes within ten minutes lock that admin's pages for fifteen minutes,
 
 ## Sessions at the Admin Address
 
+Deleting, closing and reopening a Workspace, deleting an account, blocking and unblocking a User (and ending what a blocked User made), giving a trial more days, making or revoking a Usage Key, confirming the mail server's name, changing a Workspace Limit or key, an Announcement, a setting, the licence, and adding or removing an Installation Admin ask for a code given in the last 10 minutes, where a second factor is required. If yours is older, the action says so and nothing is lost: open **Second factor**, give a new code under **New code for deleting, closing and other changes**, and do it again. The time is kept by the server, not your browser.
+
 Where there is an Admin Address, signing in there makes an **admin session**. It lasts at most 8 hours, and ends sooner after 30 minutes without a click; then the page asks you to sign in again, and the audit shows **Admin session ended (time limit)**. A sign-in made at the app's own address does not open the Admin Address, and one made at the Admin Address does not open the app: sign in at each. **Sign out everywhere**, at the bottom of **Second factor**, ends every session of yours at both addresses. Each sign-out, and each end by the time limit, is a line in **Changes**.
 
 ## An address of its own

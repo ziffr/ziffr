@@ -1,7 +1,7 @@
 // The pure rules of the Second Factor (spec 0084 ticket B3): the setting, what a session needs, the shape of a code and of a
 // stored network address.
 import { describe, expect, it } from "vitest";
-import { adminMfaSetting, codeShape, secondFactorState } from "./admin-second-factor-rules";
+import { adminMfaSetting, codeIsFresh, codeShape, secondFactorState } from "./admin-second-factor-rules";
 import { auditAddress, connectingAddress } from "./installation-address";
 
 describe("adminMfaSetting", () => {
@@ -53,5 +53,26 @@ describe("auditAddress", () => {
     expect(connectingAddress(h("6.6.6.6, 203.0.113.9"), { ZIFFR_PROXY_HOPS: "1" })).toBe("203.0.113.9");
     expect(connectingAddress(h("203.0.113.9"), {})).toBeNull();
     expect(connectingAddress(h("not-an-address"), { ZIFFR_PROXY_HOPS: "1" })).toBeNull();
+  });
+});
+
+describe("codeIsFresh", () => {
+  const now = Date.parse("2027-01-01T12:00:00Z");
+  const at = (minutesAgo: number) => ({ level: "aal2" as const, hasFactor: true, lastVerifiedAt: new Date(now - minutesAgo * 60_000).toISOString() });
+  it("asks for nothing where the second factor is off", () => {
+    expect(codeIsFresh(null, "off", now)).toBe(true);
+  });
+  it("accepts a code of the last 10 minutes and refuses an older one", () => {
+    expect(codeIsFresh(at(0), "required", now)).toBe(true);
+    expect(codeIsFresh(at(10), "required", now)).toBe(true);
+    expect(codeIsFresh(at(10.1), "required", now)).toBe(false);
+    expect(codeIsFresh(at(120), "required", now)).toBe(false);
+  });
+  it("never opens on a missing, unreadable, future or aal1 proof", () => {
+    expect(codeIsFresh(null, "required", now)).toBe(false);
+    expect(codeIsFresh({ level: "aal2", hasFactor: true, lastVerifiedAt: null }, "required", now)).toBe(false);
+    expect(codeIsFresh({ level: "aal2", hasFactor: true, lastVerifiedAt: "soon" }, "required", now)).toBe(false);
+    expect(codeIsFresh(at(-30), "required", now)).toBe(false);
+    expect(codeIsFresh({ ...at(1), level: "aal1" }, "required", now)).toBe(false);
   });
 });

@@ -5,6 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { Forbidden } from "@ziffr/core/actor";
+import { StaleSecondFactor } from "@ziffr/core/installation-admins";
 import { installLicense } from "@ziffr/core/license";
 import { MAX_FILE_CHARS } from "@ziffr/core/license-format";
 import { installationActor } from "@/lib/installation";
@@ -31,6 +32,8 @@ export async function uploadLicense(form: FormData): Promise<void> {
     const done = await installLicense(actor, text.slice(0, MAX_FILE_CHARS + 1));
     result = done.ok ? done.outcome : done.code;
   } catch (e) {
+    // A code older than 10 minutes (an Installation Admin already): say what to do, not "Not found" (spec 0084 B5).
+    if (e instanceof StaleSecondFactor) redirect(`${PAGE}?r=stale`);
     if (e instanceof Forbidden) notFound();
     console.error("A License could not be installed:", e);
     result = "failed";
