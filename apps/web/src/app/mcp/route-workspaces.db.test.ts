@@ -159,4 +159,29 @@ describe("/mcp for a connection of several Workspaces", () => {
     }));
     expect(JSON.stringify(await res.json())).toContain(m.a.id);
   });
+
+  it("refuses a Workspace whose key ended, alone and as the 11th message of a batch, and writes nothing", async () => {
+    const m = await connected();
+    await changeRows("access_keys", { id: m.made.keyIds[m.b.id] }, { revoked_at: new Date().toISOString() });
+    // The connection still has A's key and so one working Workspace: B is not its to name any more.
+    const args = { slug: m.budget.slug, value: 9, period: "2026-03-01", workspace: m.b.id };
+    const call = (id: number) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "submit_value", arguments: args } });
+    const post = (body: unknown) => POST(new Request(MCP, { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${m.token}` } }));
+    const refused = (answer: unknown) => /"isError":true/.test(JSON.stringify(answer));
+    expect(refused(await (await post(call(1))).json())).toBe(true);
+    const filler = Array.from({ length: 10 }, (_, i) => ({ jsonrpc: "2.0", id: 100 + i, method: "tools/list" }));
+    const batch = await post([...filler, call(2)]);
+    // Either the whole batch is refused (400) or the call at place 11 is answered with a refusal: never run.
+    if (batch.status === 200) expect(refused(await batch.json())).toBe(true); else expect(batch.status).toBe(400);
+    expect((await accessLogOf(m.made.keyIds[m.b.id])).filter((c) => c.method === "POST")).toHaveLength(0);
+    expect((await accessLogOf(m.made.keyIds[m.a.id])).filter((c) => c.method === "POST")).toHaveLength(0);
+  });
+
+  it("refuses a named Workspace at place 11 of a batch on a connection of one Workspace", async () => {
+    const one = await connected(false);
+    const filler = Array.from({ length: 10 }, (_, i) => ({ jsonrpc: "2.0", id: 100 + i, method: "tools/list" }));
+    const named = { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "list_metrics", arguments: { workspace: one.b.id } } };
+    const res = await POST(new Request(MCP, { method: "POST", body: JSON.stringify([...filler, named]), headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${one.token}` } }));
+    expect(res.status).toBe(400);
+  });
 });

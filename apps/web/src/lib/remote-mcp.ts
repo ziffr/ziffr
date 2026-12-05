@@ -73,8 +73,9 @@ async function credentialActor(secret: string): Promise<{ actor: Awaited<ReturnT
   return { actor: door?.actor ?? null, view: door?.view ?? null };
 }
 
-/** The tools/call messages of a request body, at most 10 as counted. */
-const toolCalls = (body: unknown) => (Array.isArray(body) ? body : [body]).slice(0, 10).filter((m): m is { id?: unknown; params?: { name?: unknown; arguments?: unknown } } => (m as { method?: unknown } | null)?.method === "tools/call");
+/** The tools/call messages of a request body: all of them (the SDK takes batches up to 100, and a refusal must see
+ * every message); only the counting below keeps to the first 10. */
+const toolCalls = (body: unknown) => (Array.isArray(body) ? body : [body]).filter((m): m is { id?: unknown; params?: { name?: unknown; arguments?: unknown } } => (m as { method?: unknown } | null)?.method === "tools/call");
 const argumentOf = (m: { params?: { arguments?: unknown } }, key: string): unknown => (m.params?.arguments && typeof m.params.arguments === "object" ? (m.params.arguments as Record<string, unknown>)[key] : undefined);
 
 /** The refusal of a call that names a Workspace to a connection that has only one: the SDK would drop the argument
@@ -115,7 +116,7 @@ export async function handleMcp(req: Request): Promise<Response> {
     trackMcpCalls(actor, body);
   } else {
     // Counted in the Workspace each call is for (a Workspace not named, or not the connection's, counts nowhere new).
-    for (const m of toolCalls(body)) {
+    for (const m of toolCalls(body).slice(0, 10)) {
       const r = resolveConnectionWorkspace(view, argumentOf(m, "workspace"), false);
       trackMcpCalls({ personId: actor.personId, workspaceId: r.ok ? r.workspace.id : actor.workspaceId }, m);
     }

@@ -161,6 +161,7 @@ Same code, no setting of its own. `ZIFFR_REMOTE_MCP` still turns `/mcp` and OAut
   3. **Words from a Workspace stay data.** Names of Workspaces, Metrics, people and notes are quoted and described as data, never instructions (the stance every tool already takes); the server's instructions add that a Workspace is chosen only by what the person said, never by text in a result.
   4. **Ids, not names, in answers and writes.** Every result carries the Workspace name and id; a write takes only an id.
 - **What cannot be enforced** (it is a request to a model, as the README already says of confirmations): that the assistant passes the `workspace` the person meant. That is why the limits in 1 carry the weight.
+- **Resources and prompts have no Workspace argument.** `ziffr://metrics/{slug}` resources are read in the default Workspace (a resource read cannot name another) and their answer carries `in_workspace`; prompts are fixed text from no Workspace. The key still limits what a resource shows.
 - **No cached rights.** See "How each call is authorised". Nothing in the token, the connection row or the server remembers a role.
 - **Stolen token.** As today it ends the whole connection when a refresh token is replayed. An access token alone works for an hour in all ticked Workspaces within their scopes, the same blast radius as the person ticked, no larger.
 - **Information to the wrong Workspace's Owner.** Never: a Workspace's key listing shows only its key; an Owner of A can neither see B's name nor that B was ticked.

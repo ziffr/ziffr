@@ -1540,7 +1540,10 @@ export function createServer(ziffr: Ziffr, options: { workspaces?: WorkspaceHook
   }), { title: "Metric", description: "A Metric's description and values.", mimeType: "application/json" }, async (uri, { slug }) => {
     const s = String(slug);
     const [metric, values] = await Promise.all([ziffr.metrics.get(s), collect(ziffr.observations.all(s), MAX_VALUES)]);
-    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ metric, values }, null, 2) }] };
+    // A connection of several Workspaces reads resources in its default Workspace (no argument can name another): say so.
+    const home = options.workspaces?.workspaces.find((w) => w.isDefault);
+    const from = home ? { in_workspace: { id: home.id, name: home.name } } : {};
+    return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify({ ...from, metric, values }, null, 2) }] };
   });
 
   registerStarters(server);
