@@ -39,7 +39,7 @@ const ALLOWED: Record<string, [places: number, why: string]> = {
   "packages/core/src/access-keys.ts": [2, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/alert-message-claim.ts": [1, "The day a sending limit counts in: the same for every Workspace, not a day of a Period."],
   "packages/core/src/api-view-links.ts": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
-  "packages/core/src/assistant-connections.ts": [2, "The last day a key, link or token works: an expiry, not a day of a Period."],
+  "packages/core/src/assistant-connections.ts": [3, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/audit-log.ts": [1, "A date in a file name."],
   "packages/core/src/calendar-links.ts": [1, "The stamp in a calendar file; its entries take the Workspace's day."],
   "packages/core/src/checklist.ts": [1, "The day a sending limit counts in: the same for every Workspace, not a day of a Period."],

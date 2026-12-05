@@ -98,7 +98,7 @@ Every tool is one call to Ziffr's API, so the scope it needs is the API's. The l
 
 "Change metrics" reaches only the Metrics the key's creator owns or edits, and the Unusual Value check only of the Workflows they own; "Create metrics" shows what deleting would do only for Metrics they own, and deletes nothing here; "Build dashboards" changes only the dashboards they may change; "Manage alerts" makes Alerts only for the creator, who is the only one ever told. None of the writing scopes is ever given to a Guest.
 
-Each Metric is also a read-only resource, `ziffr://metrics/{slug}`, that you can attach to a conversation so the assistant has its values in context.
+Each Metric is also a read-only resource, `ziffr://metrics/{slug}`, that you can attach to a conversation so the assistant has its values in context. On a connection of several Workspaces, resources always come from its default Workspace (they take no `workspace` argument) and their answer names it as `in_workspace`; the ready-made prompts below are fixed text and come from no Workspace.
 
 ## Starters
 

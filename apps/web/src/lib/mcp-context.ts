@@ -4,6 +4,17 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 const inside = new AsyncLocalStorage<true>();
+const chosen = new AsyncLocalStorage<McpChoice>();
+
+/** The Workspace of an assistant's connection one tool call acts in (spec 0089). It travels here, in this process, and
+ * never in a header or anything a request carries: nothing outside can set it, and the Access Log cannot record it. */
+export type McpChoice = { connectionId: string; workspaceId: string };
+
+/** Runs one tool call with the Workspace it acts in. */
+export const withMcpChoice = <T>(choice: McpChoice, run: () => Promise<T>): Promise<T> => chosen.run(choice, run);
+
+/** The Workspace the current call was made for, or undefined when none was (then the connection's default). */
+export const mcpChoice = (): McpChoice | undefined => chosen.getStore();
 
 /** Runs an API handler as a call from the remote MCP Server. */
 export const runFromMcp = <T>(run: () => Promise<T>): Promise<T> => inside.run(true, run);

@@ -30,7 +30,9 @@ const num = (n) => n.toLocaleString("en-US");
 /** The MCP tools and Starters, from the server's own registrations (packages/mcp/src/server.ts). */
 function mcp() {
   const src = read("packages/mcp/src/server.ts");
-  const tools = [...src.matchAll(/server\.registerTool\(\s*"([a-z_]+)"/g)].map((m) => m[1]);
+  const tools = [...src.matchAll(/server\.registerTool\(\s*"([a-z_]+)"/g)].map((m) => m[1])
+    // Only a connection of several Workspaces sees these two (spec 0089); the list is what one Workspace's key sees.
+    .filter((t) => t !== "list_workspaces" && t !== "set_workspace");
   const starters = [...src.matchAll(/export const STARTER_NAMES = \[([^\]]*)\]/g)][0][1].match(/"([a-z_]+)"/g).map((s) => s.slice(1, -1));
   return { tools, starters };
 }

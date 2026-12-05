@@ -27,7 +27,7 @@ export const MCP_TOOLS = [
   "list_analyses", "run_analysis", "list_takeaways", "list_heads_ups", "list_alerts", "create_alert", "update_alert", "delete_alert", "list_snapshots", "get_snapshot", "take_snapshot",
   "list_actions", "reply_to_action", "set_action_status", "mark_task_done", "self_check", "submit_value", "submit_values", "submit_values_table", "undo_value", "list_metrics", "list_tags", "rename_tag",
   "merge_tags", "find", "get_metric", "get_thread", "delete_metric", "archive_metric", "restore_metric", "list_submitters", "set_submitters", "list_feeds", "list_target_series",
-  "set_target_series", "list_projections", "set_projections", "get_unusual_value_check", "set_unusual_value_check", "get_workspace", "my_schedule", "period_status", "list_people",
+  "set_target_series", "list_projections", "set_projections", "get_unusual_value_check", "set_unusual_value_check", "get_workspace", "list_workspaces", "set_workspace", "my_schedule", "period_status", "list_people",
   "list_dashboards", "get_dashboard", "list_templates", "create_dashboard_from_template", "create_dashboard", "add_widget", "update_widget", "remove_widget", "update_dashboard",
   "list_view_links", "revoke_view_link",
   "add_finding", "update_finding",
