@@ -68,7 +68,7 @@ export function MetricToolbar(p: MetricToolbarProps) {
     ...(p.record || p.canPaste ? [{ label: "Fill past periods…", icon: <History aria-hidden />, onSelect: show("fill") }] : []),
     ...(hides("/analyze") ? [] : [{ label: "Analyze", icon: <Sigma aria-hidden />, onSelect: () => router.push(`/analyze?add=${p.metric.id}`) }]),
     // Duplicating creates a Metric, which Guests may not; a Derived Metric's formula does not carry over.
-    ...(p.canDuplicate && !hides("/metrics/new") ? [{ label: "Duplicate", icon: <Copy aria-hidden />, onSelect: () => router.push(`/metrics/new?copy=${p.metric.id}`) }] : []),
+    ...(p.canDuplicate ? [{ label: "Duplicate", icon: <Copy aria-hidden />, onSelect: () => router.push(`/metrics/new?copy=${p.metric.id}`) }] : []),
     ...(p.dashboards.length || p.canCreateDashboard ? [{ label: "Add to dashboard", icon: <LayoutDashboard aria-hidden />, sub: [
       ...p.dashboards.map((d) => ({ key: d.id, label: d.name, onSelect: () => { void addTo(d); } })),
       ...(p.canCreateDashboard ? [{ key: "new", label: "New dashboard with this Metric", separated: p.dashboards.length > 0, onSelect: () => { void addToNew(); } }] : []),

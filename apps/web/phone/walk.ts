@@ -37,6 +37,7 @@ export const WALK: Record<string, Walk> = {
   "/stories": { skip: REDIRECT },
   "/stories/[id]": { skip: REDIRECT },
   "/metrics": { open: "/metrics", sees: "Metrics" },
+  "/metrics/new": { open: "/metrics/new", sees: "New metric" },
   "/metrics/[slug]": { open: "/metrics/gross-margin", sees: /gross margin/i },
   "/metrics/[slug]/[period]": { open: "/metrics/gross-margin?tab=history", follow: /^\/metrics\/gross-margin\/\d{4}-\d{2}-\d{2}$/, sees: /gross margin/i },
   "/submit/[code]": { open: "/submit/tk-mia-gross-margin", sees: "please report" },

@@ -24,7 +24,7 @@ describe("phone block: the route table", () => {
   }
 
   it("keeps each tier's own page when a Metric slug could be \"new\"", () => {
-    expect(tierOfPath("/metrics/new")).toBe("desktop-first");
+    expect(tierOfPath("/metrics/new")).toBe("phone-first");
     expect(tierOfPath("/metrics/revenue")).toBe("phone-first");
     expect(tierOfPath("/connectors")).toBe("phone-ok");
     expect(tierOfPath("/decks/12/slides")).toBe("phone-ok");
