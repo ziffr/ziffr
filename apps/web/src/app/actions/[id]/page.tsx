@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/back-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Check, PencilLine, X } from "lucide-react";
@@ -39,8 +40,9 @@ function whatAccepting(does: { refused: string | null; change: { before: number 
   return <>Accepting adds it: <span className="fig">{fv(c.before)}</span> becomes <span className="fig font-semibold">{fv(c.after)}</span>.</>;
 }
 
-export default async function ActionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ do?: string }> }) {
+export default async function ActionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ do?: string; back?: string | string[] }> }) {
   const id = Number((await params).id);
+  const back = (await searchParams).back;
   // "?do=send-back" (from a message) opens the Send back panel; any other value opens nothing. Reading it acts on nothing.
   const openPanel = (await searchParams).do === "send-back" ? "back" : "choose";
   // Only an Action the viewer may read, with its Thread (GLOSSARY: Thread), decided in the core: the value it is
@@ -79,7 +81,7 @@ export default async function ActionPage({ params, searchParams }: { params: Pro
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link href="/" className="mb-3 inline-flex items-center gap-1 text-sm max-sm:min-h-11 text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Home</Link>
+      <BackLink back={back} fallback={{ href: "/", label: "Home" }} />
       <div className="stock rounded-[var(--radius-card)] p-5">
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <StatusBadge status={a.status} kind={a.kind} />

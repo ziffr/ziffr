@@ -131,13 +131,13 @@ On a phone the demo's note is one line, the bar at the top keeps the **?** butto
 Installed on a phone, Ziffr opens from the home screen like an app. See [Put Ziffr on your phone or desktop](07-getting-started.md#put-ziffr-on-your-phone-or-desktop).
 ## The Schedule and your calendar
 
-Open the **Schedule** row of the sidebar (with the number of values due). Its address is `/schedule`; the old `/settings/schedule` still lands on it, and the old Actions page, `/actions`, lands on its **Asked by me** view. The Schedule has three views, switched at the top: **Days** (the default, described here), **Asked by me** and **Timeline** (see [Actions and Changes](15-actions.md#the-schedule-views)). Days lists only what you have to do in the current Workspace, by day, as a List, a Week or a Month. **All**, **Values**, **Approvals**, **Tasks** and **Questions** above it narrow the list to one kind; **Waiting for your confirmation** lists any Share Proposals an assistant prepared (see [Actions and Changes](15-actions.md#share-proposals-sharing-an-assistant-prepared)):
+Open the **Schedule** row of the sidebar (with the number of values due). Its address is `/schedule`; the old `/settings/schedule` still lands on it, and the old Actions page, `/actions`, lands on it with **Asked by me** shown. The Schedule is one timeline of one quarter at a time (see [Actions and Changes](15-actions.md#the-schedule)); what you have to do in the current Workspace is under **Needs me**, by day. **Waiting for your confirmation** lists any Share Proposals an assistant prepared (see [Actions and Changes](15-actions.md#share-proposals-sharing-an-assistant-prepared)):
 
 | Part | What it lists |
 | --- | --- |
-| **Overdue** | Everything late from the last 90 days, the most late first, with how many working days late it is (Saturdays and Sundays do not count) |
-| **Today** and the next days | What falls on each of the next 14 days, today first; days with nothing are left out |
-| **No date** | Tasks without a due date, and Questions asked of you |
+| **Late** | Everything late from the last 90 days, the most late first, with how many working days late it is (Saturdays and Sundays do not count) |
+| **Today** and the next days | What falls on each day of the quarter from today, today first; days with nothing are left out |
+| **No date** | Tasks without a due date, and Questions asked of you, pinned under **Late** |
 
 Each line links to where you do it:
 
@@ -152,15 +152,9 @@ A value due leaves the list as soon as the value is in. While a colleague is Awa
 
 From a line here your form opens for the newest period you were asked for that still waits, and otherwise for the period running today (see [While a request waits](10-metrics.md#while-a-request-waits)). After recording a value on a phone, the form's **Next** button opens your next value that is due for its own period, and **For** names it (see [The personal form link](10-metrics.md#on-a-phone)).
 
-### List, Week and Month
+### Quarters
 
-Above the day lists a switch chooses how it is shown: **List** (the lines above), **Week** or **Month**. Ziffr remembers your choice in this browser. The week and the month show the same duties on their days, nothing more; use the arrows to move to other weeks and months, up to about three months ahead, and **Today** to come back.
-
-- **Week** has a column for each day, from the Workspace's first day of the week (Monday, unless an Owner or Admin chose Sunday in **Workspace → General**), with today marked. Each duty is a small card in its kind's colour, with its words as in the list; click it to open what the list line opens. On a phone the week becomes an agenda, one day under the other.
-- **Month** shows up to three cards per day, and **+ 2 more** opens that day's whole list below the grid. On a phone each day shows dots for its duties instead; touch a day to read its duties below the grid.
-- Something **Overdue** sits on today, marked as late, with the day it was originally due. Tasks without a due date and Questions stay under **No date**, in every view.
-- On a phone the choices above the schedule and the **List**, **Week** and **Month** switch are large enough to tap with a thumb.
-- With the keyboard, the arrow keys move between days, Enter opens a day, and a screen reader reads each day with its duties as a list.
+The Schedule shows one calendar quarter at a time, starting today in the current one: move with **Previous quarter** and **Next quarter**, and **Today** (or **Jump to** on a phone) comes back. There is no week or month calendar; the quarter's lines are grouped by day, and a stretch with nothing says "Nothing until 14 Dec". Something **Overdue** is pinned above today under **Late**, whichever quarter you look at. Tasks without a due date and Questions stay pinned there too. Your Calendar Link is how you see these dates next to your meetings.
 
 Your assistant can read the same list: ask it "What do I have to do in Ziffr this week?" (see [Working with an assistant](#working-with-an-assistant)).
 
@@ -168,7 +162,7 @@ Owners and Admins can read a teammate's Schedule through the API or an assistant
 
 ### In your calendar
 
-At the bottom of Days, the folded **Add to your calendar** holds your **Calendar Link**. A **Calendar Link** puts your schedule in your calendar app, next to your meetings: each date as an all-day entry, such as "Revenue for October 2026 due" or "Approve: Cost for October 2026", from 30 days back to 90 days ahead. Something late stays on its own date, with "(overdue)" in its title. Entries without a date are left out. Each entry links to where you do it in Ziffr, and the link asks you to sign in. Nothing you do in the calendar changes anything in Ziffr.
+At the bottom of the Schedule, the folded **Add to your calendar** holds your **Calendar Link**. A **Calendar Link** puts your schedule in your calendar app, next to your meetings: each date as an all-day entry, such as "Revenue for October 2026 due" or "Approve: Cost for October 2026", from 30 days back to 90 days ahead. Something late stays on its own date, with "(overdue)" in its title. Entries without a date are left out. Each entry links to where you do it in Ziffr, and the link asks you to sign in. Nothing you do in the calendar changes anything in Ziffr.
 
 | Option | What it does |
 | --- | --- |
@@ -288,7 +282,7 @@ Pick the first and the last day you are **Away**. While you are away, Prompts me
 
 ### Send a value
 
-Where the Workspace has **Quick add** on, the Schedule also has a **Send a value** button, which opens the page for sending a value without being asked (see [Sending a value unasked](10-metrics.md#sending-a-value-unasked)). Under the list, **Show the next 3 months** lists what falls later than the next 14 days. You can also send a value unasked in your private chat with the Ziffr app in Slack, Telegram or Teams (see [Quick add](16-workspace-settings.md#quick-add)); the rest of this section is about email.
+Where the Workspace has **Quick add** on, the Schedule also has a **Send a value** button, which opens the page for sending a value without being asked (see [Sending a value unasked](10-metrics.md#sending-a-value-unasked)). You can also send a value unasked in your private chat with the Ziffr app in Slack, Telegram or Teams (see [Quick add](16-workspace-settings.md#quick-add)); the rest of this section is about email.
 
 #### Send a value by email
 

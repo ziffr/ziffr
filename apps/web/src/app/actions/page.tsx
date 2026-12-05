@@ -2,5 +2,5 @@
 import { redirect } from "next/navigation";
 
 export default function ActionsPage() {
-  redirect("/schedule?view=asked");
+  redirect("/schedule?show=asked");
 }

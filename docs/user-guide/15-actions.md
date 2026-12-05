@@ -1,5 +1,5 @@
 <!-- part: Screen by screen -->
-<!-- screens: apps/web/src/app/actions/**, apps/web/src/app/schedule/asked-view.tsx, apps/web/src/app/schedule/timeline-view.tsx, apps/web/src/app/schedule/choices.tsx, apps/web/src/app/schedule/filters-sheet.tsx, apps/web/src/app/changes/**, apps/web/src/app/act/** -->
+<!-- screens: apps/web/src/app/actions/**, apps/web/src/app/schedule/page.tsx, apps/web/src/app/schedule/timeline-view.tsx, apps/web/src/app/schedule/choices.tsx, apps/web/src/app/schedule/filters-sheet.tsx, apps/web/src/app/schedule/jump-sheet.tsx, apps/web/src/app/changes/**, apps/web/src/app/act/** -->
 <!-- covers: packages/core/src/metric-actions.ts, packages/core/src/action-state.ts, packages/core/src/actions-overview.ts, packages/core/src/threads.ts, packages/core/src/action-links.ts; terms: Action, Thread, Action link -->
 # Actions and Changes
 
@@ -18,13 +18,13 @@ A Workflow can have **checklist items to tick off** (see [Workflows](11-workflow
 
 ## Where Actions show up
 
-**Home** lists the Questions and Tasks given to you among the other things waiting for you, and the **Schedule** shows them by day in its **Days** view; **Asked by me** lists the ones you asked. The old address of the Actions page, `/actions`, opens **Asked by me**. The number in the menu is on [Home](07-getting-started.md#home), not on Schedule: it counts what is waiting for you.
+**Home** lists the Questions and Tasks given to you among the other things waiting for you, and the **Schedule** shows them by day, with the ones you asked under **Asked by me**. The old address of the Actions page, `/actions`, opens the Schedule with **Asked by me**. The number in the menu is on [Home](07-getting-started.md#home), not on Schedule: it counts what is waiting for you.
 
 ## Share Proposals: sharing an assistant prepared
 
 When you ask an assistant connected to Ziffr to share numbers ("share the coffee results for the last 4 weeks with jenny@example.com"), it can only prepare the sharing. Nothing is shared and nothing is sent until you confirm it yourself in Ziffr.
 
-A **Share Proposal** appears at the top of the Schedule's **Days** view under **Waiting for your confirmation**, and in the assistant's answer as a link. It says which of your dashboards, to whom and how: a View Link to an email address (with the day it ends, and the message, exactly as it would go out) or a Share to a person or Group in your Workspace. Open it with **See what they will see, and confirm**. The page shows the address and the message as plain text, who prepared it, and below that the dashboard as the recipient would read it. For a link to a Snapshot that shows a [Metric deleted](10-metrics.md#deleting-a-metric) since, the page says above it which are **Left out of the link**: a View Link shows nothing of a deleted Metric.
+A **Share Proposal** appears on the Schedule under **Waiting for your confirmation**, and in the assistant's answer as a link. It says which of your dashboards, to whom and how: a View Link to an email address (with the day it ends, and the message, exactly as it would go out) or a Share to a person or Group in your Workspace. Open it with **See what they will see, and confirm**. The page shows the address and the message as plain text, who prepared it, and below that the dashboard as the recipient would read it. For a link to a Snapshot that shows a [Metric deleted](10-metrics.md#deleting-a-metric) since, the page says above it which are **Left out of the link**: a View Link shows nothing of a deleted Metric.
 
 - **Confirm** makes the View Link or gives the Share, and emails the link and your message to the address. If the email cannot be sent, the page shows the link so you can send it yourself.
 - **Decline** shares and sends nothing.
@@ -70,44 +70,19 @@ The asker, the Assignee and the Metric's Owner can always read an Action and its
 
 A Checklist Task has no Metric to see, so a different rule decides who reads it: the people on it (the Assignee, the Stand-in who holds it, the person who asked and an Assignee it was handed on from) always; the other Owners, Admins and Members of the Workspace unless the item names a Group to keep it to, and then only that Group's people; a Guest only when it is given to them. A Task kept to a Group does not appear in a Member's Schedule, Outbox or timeline if they are outside it. Of a Task you may not read, the Workflow's timeline shows only that one was given or ticked off.
 
-## The Schedule views
+## The Schedule
 
-The Schedule has three views, switched at the top: **Days**, **Asked by me** and **Timeline**. They show only what you may see: an Action only if you may read its Thread, and an event only about a Metric you see.
+The Schedule is one timeline: what is coming for you, what you asked of others and what happened, earliest first, grouped by day under day headings that stay at the top while you scroll. It shows only what you may see: an Action only if you may read its Thread, and an event only about a Metric you see.
 
-On a phone the filters are one **Filters** button with a count, such as "Filters · 2". It opens a sheet with **Apply** and **Clear all**; each filter on shows as a chip to tap off.
+It shows one calendar **quarter** at a time, such as Q4 2026. It opens on the current quarter starting today; the earlier days of it are behind **Earlier this quarter** at the top. What is late (values overdue, Approvals, Tasks and Questions waiting for you) is pinned above today under **Late**, whichever quarter you look at. A stretch of days with nothing says so in one line, such as "Nothing until 14 Dec". **Previous quarter** is at the top and **Next quarter** at the bottom; on a computer the header row also has the quarter's name and **Today**, and on a phone **Jump to** opens a sheet with the quarters and **Today**. The address carries the quarter, so you can link to it. Schedule entries reach back 90 days; for an older quarter you see the Questions, Tasks and events of that time.
 
-### Days
+**Show** has **Needs me** (values due, Approvals, Tasks and Questions for you, and the Share Proposals waiting for you), **Asked by me** (the Questions and Tasks you asked, with their status) and **Activity** (what happened: who was asked and reminded, values that came in, Approvals, publishing, locking and Snapshots, from the [Period Timelines](11-workflows.md) of your Workflows and from Questions and Tasks on Metrics no Workflow asks for). All three are on until you switch one off. **Workflow** and **Metric** narrow the lines further. On a phone the filters are one **Filters** button with a count, such as "Filters · 2"; it opens a sheet with **Apply** and **Clear all**, and each filter on shows as a chip to tap off.
 
-The view the Schedule opens on. It shows what falls on each day, as a **List** (the default), a **Week** or a **Month**; the choice is remembered in your browser. Above it, one row of choices narrows it to **All**, **Values**, **Approvals**, **Tasks** or **Questions**; on a phone the row wraps. The List shows overdue items first, then each of the next 14 days by Due Date, and today's heading says "on Home". With nothing coming, it says "Nothing in the next 14 days." and offers **Show the next 3 months**. Items without a date stay under **No date**. See [The Schedule and your calendar](17-your-settings.md#the-schedule-and-your-calendar).
+Each line is one tap: a value due opens the form to send it, an Approval its screen, a Question or Task its page, a value that came in the Metric on that period, a Snapshot the Snapshot. A line has a chevron when it opens something; the page it opens has **Schedule** at the top to lead back to the same place in the timeline. A **Late** line says so in words; a line that needs attention, such as an Approval still waiting, says **Needs attention**, and a finished one has a tick. Lines about something you may not open are plain text.
 
-What is yours to do now, including Questions you asked that were answered and wait for you to close, is on **Home**, under **Waiting for you**; they are also in **Asked by me**. Days adds what Home does not hold. At its top, **Waiting for your confirmation** lists the Share Proposals prepared for you. At its bottom, the folded **Add to your calendar** holds your Calendar Link. The number beside Home in the menu counts them.
+Asked by me lines show the status: **Open**, **Answered**, **Done** (for a Task) or **Closed**, and who you asked. Answered ones wait for you to close them, so they are pinned under **Late**. See [The Schedule and your calendar](17-your-settings.md#the-schedule-and-your-calendar).
 
-### Asked by me
-
-The Questions and Tasks you asked, in two parts:
-
-| Part | What it holds |
-|---|---|
-| **Open** | Actions that were answered or done come first: close them. Then the ones with no reply yet. |
-| **Done, asked in the last 30 days** | Closed Actions. Its rows are grey and carry a plain tick, never red: finished is not an error. Older ones are one fold away under **Older done**. |
-
-Each row shows:
-
-- its status: **Open**, **Answered**, **Done** (for a Task) or **Closed**,
-- **Task** and its Due Date, for a Task,
-- the Metric and the period, then the question or task,
-- the value of the period and how it changed against the period before ("150, up 50 %"), only for a Metric you see,
-- who asked whom, and how long ago.
-
-Choose a row to open the Action; it has a link back to **Home**. The newest Action comes first.
-
-### Timeline
-
-The Timeline lists what happened, newest first, grouped by day, one line per event with its time and a dot. It is made of the [Period Timelines](11-workflows.md) of your Workflows (who was asked and reminded, values that came in, Approvals, publishing, locking and Snapshots) and of the Questions and Tasks on Metrics that no Workflow asks for. A line names its Workflow and period.
-
-A line that needs attention, such as an Approval still waiting, says **Needs attention** in words as well as with a red dot. A finished one, such as a locked period or a Snapshot that is ready, has a tick as well as a green dot. All other dots are neutral.
-
-**Workflow**, **Metric** and **Period** narrow the lines as soon as you pick (without scripts, choose **Show**). A Metric you cannot see never appears by name: where it takes part in a line of a Workflow, the line only counts it ("1 value").
+What is yours to do now is also on **Home**, under **Waiting for you**. The Schedule adds **Waiting for your confirmation**, the Share Proposals prepared for you, and at its bottom the folded **Add to your calendar** with your Calendar Link. The old views (`?view=asked`, `?view=timeline`) and the old Actions page, `/actions`, open the Schedule with **Show** set to what they showed.
 
 ## An Action and its Thread
 
