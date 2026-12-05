@@ -13,7 +13,9 @@
 create function set_member_role(p_workspace uuid, p_person text, p_from text, p_to text, p_event jsonb) returns boolean
 language plpgsql security definer set search_path = public as $$
 begin
-  if p_event is null or p_event->>'kind' <> 'member.role_changed' or (p_event->>'workspace_id')::uuid is distinct from p_workspace then
+  if p_event is null or p_event->>'kind' <> 'member.role_changed' or (p_event->>'workspace_id')::uuid is distinct from p_workspace
+     or p_event->>'object_type' is distinct from 'person' or p_event->>'object_id' is distinct from p_person then
+    -- The event must name the person whose role changes, or roleAt would fall back to that person's current role.
     raise exception 'Not a role change event';
   end if;
   update memberships set role = p_to where workspace_id = p_workspace and user_id = p_person and role = p_from;
@@ -21,7 +23,7 @@ begin
   insert into audit_events (id, workspace_id, actor_id, actor_name, access_key_id, kind, object_type, object_id, object_name, details)
   overriding system value
   values ((p_event->>'id')::bigint, p_workspace, p_event->>'actor_id', p_event->>'actor_name', (p_event->>'access_key_id')::bigint,
-    'member.role_changed', p_event->>'object_type', p_event->>'object_id', p_event->>'object_name', p_event->'details');
+    'member.role_changed', 'person', p_person, p_event->>'object_name', p_event->'details');
   return true;
 end $$;
 revoke all on function set_member_role(uuid, text, text, text, jsonb) from public, anon, authenticated;

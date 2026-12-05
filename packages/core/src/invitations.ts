@@ -339,6 +339,7 @@ export async function setRole(actor: Actor, personId: string, role: WorkspaceRol
   // Guest must never stand without its event, and the log is add-only. Hence such a change goes through one database function that
   // updates the role and inserts the event in the same transaction (sealing stays here: the event row arrives sealed). Other changes
   // stay a plain update with a best-effort event.
+  // The sealed from/to are built from the same current.role and role that become p_from and p_to below, so they match by construction.
   const roleEvent = { kind: "member.role_changed" as const, object: { type: "person" as const, id: personId, name: await personName(personId, actor.workspaceId) }, details: { from: current.role, to: role } };
   const involvesGuest = current.role !== role && (current.role === "guest" || role === "guest");
   // The database refuses to leave a workspace without an Owner, also when two changes race.

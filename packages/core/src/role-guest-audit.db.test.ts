@@ -35,6 +35,17 @@ describe("setRole and the Audit Log", () => {
     expect((await db().from("audit_events").select("id").eq("id", row.id as number)).data).toEqual([]);
   });
 
+  it("refuses an event that names another person, and changes and writes nothing", async () => {
+    const w = await workspace("Wrong person"); cleanups.push(w.cleanup);
+    const owner = await w.person("owner"); const a = await w.person("member"); const b = await w.person("member");
+    const actor = w.actor(owner, "owner");
+    const row = await sealedAuditRow(actor, { kind: "member.role_changed", object: { type: "person", id: b, name: "B" }, details: { from: "member", to: "guest" } });
+    const { error } = await db().rpc("set_member_role", { p_workspace: w.id, p_person: a, p_from: "member", p_to: "guest", p_event: row });
+    expect(error).not.toBeNull();
+    expect(await roleOf(w, a)).toBe("member");
+    expect((await db().from("audit_events").select("id").eq("id", row.id as number)).data).toEqual([]);
+  });
+
   it("changes nothing from or to Guest when the event cannot be recorded, and still changes other roles", async () => {
     const w = await workspace("Roles"); cleanups.push(w.cleanup);
     const owner = await w.person("owner"); const g = await w.person("guest"); const m = await w.person("member");
