@@ -182,7 +182,9 @@ describe("listContent: what a non-owner never learns", () => {
 
   it("a draft Snapshot is in neither the list nor the counts; a Finding title on a hidden dashboard is never returned", async () => {
     const t = await team();
-    const snap = (dashboardId: number, label: string, shown: boolean) => db().from("dashboard_snapshots").insert({ workspace_id: t.w.id, dashboard_id: dashboardId, period_kind: "month", period_start: "2026-01-01", period_end: "2026-01-31", label, taken_by: t.sara, shown_at: shown ? new Date().toISOString() : null });
+    // One Snapshot per dashboard and period: each gets its own month.
+    let month = 0;
+    const snap = (dashboardId: number, label: string, shown: boolean) => { month += 1; const mm = String(month).padStart(2, "0"); return db().from("dashboard_snapshots").insert({ workspace_id: t.w.id, dashboard_id: dashboardId, period_kind: "month", period_start: `2026-${mm}-01`, period_end: `2026-${mm}-28`, label, taken_by: t.sara, shown_at: shown ? new Date().toISOString() : null }); };
     await snap(t.dSara, "Draft on visible", false);
     await snap(t.dBen, "Draft on hidden", false);
     await snap(t.dBen, "Shown on hidden", true);

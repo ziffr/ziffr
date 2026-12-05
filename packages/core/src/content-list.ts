@@ -61,6 +61,7 @@ function checked(input: ContentRequest): { kinds: ContentKind[]; query: string; 
     if (!kinds.includes(k as ContentKind)) kinds.push(k as ContentKind);
   }
   const query = typeof input.query === "string" ? input.query.trim().slice(0, SEARCH_MAX).toLowerCase() : "";
+  if (input.filters === null) throw new Forbidden();
   const f = input.filters ?? {};
   if (typeof f !== "object" || f === null) throw new Forbidden();
   const out: ContentFilters = {};
