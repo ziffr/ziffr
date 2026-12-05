@@ -8,9 +8,11 @@ import { getShares } from "./access";
 import { objectRoles } from "./visibility";
 import { openRows } from "./sealed-columns";
 import { TEMPLATES } from "./widget-templates";
+import { ServerFault } from "./server-fault";
+import { MADE_DECKS_ON } from "./made-decks-on";
 
 /** The kinds of thing the list holds, in the order of the spec. Anything else from a browser is refused. */
-export const CONTENT_KINDS = ["dashboard", "story", "deck", "view_link", "snapshot", "deck_template", "finding"] as const;
+export const CONTENT_KINDS = ["dashboard", "deck", "view_link", "snapshot", "deck_template", "finding"] as const;
 /** One kind of thing in the list. */
 export type ContentKind = (typeof CONTENT_KINDS)[number];
 
@@ -41,8 +43,9 @@ export type ContentItem = {
 };
 /** Items of one owner that the actor may not see: a number only, never a name, id or title. */
 export type PrivateCount = { ownerId: string; count: number };
-/** One page of the list. `total` counts the items the actor may see after the filters. */
-export type ContentPage = { items: ContentItem[]; privateCounts: PrivateCount[]; total: number; page: number; pageSize: number };
+/** One page of the list. `total` counts the items the actor may see after the filters. `truncated` is true when a read hit
+ * the server's cap, so the list may be incomplete (fail closed: said, not hidden). */
+export type ContentPage = { items: ContentItem[]; privateCounts: PrivateCount[]; total: number; page: number; pageSize: number; truncated: boolean };
 
 type Raw = { kind: ContentKind; id: number; name: string; ownerId: string; changedAt: string; parent?: ContentItem["parent"]; link?: ContentItem["link"]; seen: boolean };
 
@@ -82,57 +85,72 @@ export async function listContent(actor: Actor, input: ContentRequest): Promise<
   const me = actor.personId;
   const wide = actor.role !== "member";
   const want = new Set(req.kinds);
-  const needShared = want.has("dashboard") || want.has("story") || want.has("deck") || want.has("view_link") || want.has("snapshot") || want.has("finding");
+  let truncated = false;
+  // A failed read is a server fault, never an empty list (an empty list would read as "nothing is hidden").
+  const rowsOf = <T,>(r: { data: unknown; error: { message: string } | null }): T[] => {
+    if (r.error) throw new ServerFault("The Content list could not be read.");
+    const d = (r.data ?? []) as T[];
+    if (d.length >= READ_MAX) truncated = true;
+    return d;
+  };
+  const needShared = want.has("dashboard") || want.has("deck") || want.has("view_link") || want.has("snapshot") || want.has("finding");
 
   const [shares, dashRows, deckRows] = await Promise.all([
     needShared ? getShares(ws) : Promise.resolve([]),
     needShared ? db().from("dashboards").select("id, name, owner_id, kind, created_at, workspace_id").eq("workspace_id", ws).order("id").limit(READ_MAX) : Promise.resolve({ data: [] as never[] }),
     needShared ? db().from("decks").select("id, name, owner_id, updated_at, workspace_id").eq("workspace_id", ws).order("id").limit(READ_MAX) : Promise.resolve({ data: [] as never[] }),
   ]);
-  const dashboards = (dashRows.data ?? []) as { id: number; name: string; owner_id: string; kind: string; created_at: string; workspace_id: string }[];
-  const decks = (deckRows.data ?? []) as { id: number; name: string; owner_id: string; updated_at: string; workspace_id: string }[];
+  const dashboards = rowsOf<{ id: number; name: string; owner_id: string; kind: string; created_at: string; workspace_id: string }>(dashRows as never);
+  const decks = rowsOf<{ id: number; name: string; owner_id: string; updated_at: string; workspace_id: string }>(deckRows as never);
   const dashRoles = objectRoles(ws, me, "dashboard", dashboards, shares);
   const deckRoles = objectRoles(ws, me, "deck", decks, shares);
   const dashById = new Map(dashboards.map((d) => [d.id, d]));
   const dashSeen = (id: number) => dashRoles.has(id);
+  // Whether the actor owns the object: only an owner may read its View Links (the same rule as `listViewLinks`).
+  const dashOwn = (id: number) => dashById.get(id)?.owner_id === me;
+  const deckOwn = (id: number) => decks.find((d) => d.id === id)?.owner_id === me;
   const deckSeen = (id: number) => deckRoles.has(id);
   // People who see an object besides its owner: Shares, Groups expanded, counted once each.
   const sharedWith = (type: "dashboard" | "deck", id: number, owner: string) => new Set(shares.filter((s) => s.object_type === type && s.object_id === id && s.user_id && s.user_id !== owner).map((s) => s.user_id)).size;
 
   const raw: Raw[] = [];
   for (const d of dashboards) {
-    const kind: ContentKind = d.kind === "story" ? "story" : "dashboard";
-    if (want.has(kind)) raw.push({ kind, id: d.id, name: d.name, ownerId: d.owner_id, changedAt: d.created_at, seen: dashSeen(d.id) });
+    if (want.has("dashboard")) raw.push({ kind: "dashboard", id: d.id, name: d.name, ownerId: d.owner_id, changedAt: d.created_at, seen: dashSeen(d.id) });
   }
   if (want.has("deck")) for (const d of decks) raw.push({ kind: "deck", id: d.id, name: d.name, ownerId: d.owner_id, changedAt: d.updated_at, seen: deckSeen(d.id) });
 
-  // View Links: never the token (it is the secret that opens the link). Seen when the actor made it or sees its object.
+  // View Links: never the token (it is the secret that opens the link). Seen only when the actor made it or owns its
+  // object, as in `listViewLinks`: seeing a dashboard or deck through a Share is not seeing who made links to it.
   const linkedObjects = new Set<string>();
-  const { data: links } = needShared ? await db().from("view_links").select("id, object_type, object_id, created_by, label, expires_at, revoked_at, created_at, frozenType:frozen->>type").eq("workspace_id", ws).order("id").limit(READ_MAX) : { data: [] };
+  const linkRes = needShared ? await db().from("view_links").select("id, object_type, object_id, created_by, label, expires_at, revoked_at, created_at, frozenType:frozen->>type").eq("workspace_id", ws).order("id").limit(READ_MAX) : { data: [], error: null };
+  const links = rowsOf<unknown>(linkRes as never);
   const today = new Date().toISOString().slice(0, 10);
-  for (const l of (links ?? []) as unknown as { id: number; object_type: "dashboard" | "deck"; object_id: number; created_by: string; label: string; expires_at: string; revoked_at: string | null; created_at: string; frozenType: string | null }[]) {
-    if (!l.revoked_at && l.expires_at >= today) linkedObjects.add(`${l.object_type}:${l.object_id}`);
+  for (const l of links as unknown as { id: number; object_type: "dashboard" | "deck"; object_id: number; created_by: string; label: string; expires_at: string; revoked_at: string | null; created_at: string; frozenType: string | null }[]) {
+    const owned = l.object_type === "dashboard" ? dashOwn(l.object_id) : deckOwn(l.object_id);
+    // The flag follows the same rule: an object the actor does not own says nothing of its links.
+    if (owned && !l.revoked_at && l.expires_at >= today) linkedObjects.add(`${l.object_type}:${l.object_id}`);
     if (!want.has("view_link")) continue;
-    const seen = l.created_by === me || (l.object_type === "dashboard" ? dashSeen(l.object_id) : deckSeen(l.object_id));
+    const seen = l.created_by === me || owned;
     raw.push({ kind: "view_link", id: l.id, name: l.label, ownerId: l.created_by, changedAt: l.created_at, parent: { type: l.object_type, id: l.object_id }, link: { expiresAt: l.expires_at, revoked: Boolean(l.revoked_at), frozen: Boolean(l.frozenType) }, seen });
   }
 
   // Snapshots: a deleted one is a bare marker and not listed; a draft is for those who write the dashboard, so it is left out here (never counted by name).
   if (want.has("snapshot")) {
-    const { data } = await db().from("dashboard_snapshots").select("id, dashboard_id, label, taken_at, shown_at").eq("workspace_id", ws).is("deleted_at", null).order("id").limit(READ_MAX);
-    for (const s of (data ?? []) as { id: number; dashboard_id: number; label: string; taken_at: string; shown_at: string | null }[]) {
+    const snapRes = await db().from("dashboard_snapshots").select("id, dashboard_id, label, taken_at, shown_at").eq("workspace_id", ws).is("deleted_at", null).order("id").limit(READ_MAX);
+    for (const s of rowsOf<{ id: number; dashboard_id: number; label: string; taken_at: string; shown_at: string | null }>(snapRes as never)) {
+      // A draft is in neither the list nor the counts, whoever sees its dashboard.
+      if (!s.shown_at) continue;
       const dash = dashById.get(s.dashboard_id);
       if (!dash) continue;
-      const seen = dashSeen(s.dashboard_id) && Boolean(s.shown_at);
-      if (!s.shown_at && dashSeen(s.dashboard_id)) continue;
+      const seen = dashSeen(s.dashboard_id);
       raw.push({ kind: "snapshot", id: s.id, name: s.label, ownerId: dash.owner_id, changedAt: s.taken_at, parent: { type: "dashboard", id: s.dashboard_id }, seen });
     }
   }
 
   // Findings: the widgets of dashboards drawn as editorial graphics; their titles are sealed, opened only for the ones seen.
   if (want.has("finding") && STORY_VIEWS.length) {
-    const { data } = await db().from("widgets").select("id, dashboard_id, title, created_at, workspace_id").eq("workspace_id", ws).not("dashboard_id", "is", null).in("template", STORY_VIEWS).order("id").limit(READ_MAX);
-    const rows = (data ?? []) as { id: number; dashboard_id: number; title: string | null; created_at: string; workspace_id: string }[];
+    const findRes = await db().from("widgets").select("id, dashboard_id, title, created_at, workspace_id").eq("workspace_id", ws).not("dashboard_id", "is", null).in("template", STORY_VIEWS).order("id").limit(READ_MAX);
+    const rows = rowsOf<{ id: number; dashboard_id: number; title: string | null; created_at: string; workspace_id: string }>(findRes as never);
     const shown = await openRows("widgets", ws, rows.filter((w) => dashSeen(w.dashboard_id)));
     const titles = new Map((shown as unknown as { id: number; title: string | null }[]).map((w) => [w.id, w.title ?? ""]));
     for (const w of rows) {
@@ -143,10 +161,11 @@ export async function listContent(actor: Actor, input: ContentRequest): Promise<
     }
   }
 
-  // Deck Templates are the Workspace's to see (everyone sees them, only their maker changes them), so none is hidden.
+  // Deck Templates are the Workspace's to see (everyone sees them, only their maker changes them), so none is hidden;
+  // a made one is left out while made decks are off, as `listDeckTemplates` does.
   if (want.has("deck_template")) {
-    const { data } = await db().from("team_templates").select("id, name, owner_id, updated_at").eq("workspace_id", ws).eq("kind", "deck").order("id").limit(READ_MAX);
-    for (const t of (data ?? []) as { id: number; name: string; owner_id: string; updated_at: string }[]) raw.push({ kind: "deck_template", id: t.id, name: t.name, ownerId: t.owner_id, changedAt: t.updated_at, seen: true });
+    const tplRes = await db().from("team_templates").select("id, name, owner_id, updated_at, body").eq("workspace_id", ws).eq("kind", "deck").order("id").limit(READ_MAX);
+    for (const t of rowsOf<{ id: number; name: string; owner_id: string; updated_at: string; body: { made?: unknown } | null }>(tplRes as never)) if (MADE_DECKS_ON || !t.body?.made) raw.push({ kind: "deck_template", id: t.id, name: t.name, ownerId: t.owner_id, changedAt: t.updated_at, seen: true });
   }
 
   // A Member's page is their own things; an Owner or Admin's is what they may see.
@@ -161,8 +180,8 @@ export async function listContent(actor: Actor, input: ContentRequest): Promise<
     if (req.query && !r.name.toLowerCase().includes(req.query)) continue;
     if (req.filters.ownerId && r.ownerId !== req.filters.ownerId) continue;
     if (cutoff !== null && Date.parse(r.changedAt) > cutoff) continue;
-    const base = r.kind === "dashboard" || r.kind === "story" ? { type: "dashboard" as const, id: r.id } : r.kind === "deck" ? { type: "deck" as const, id: r.id } : r.parent;
-    const own = r.kind === "dashboard" || r.kind === "story" || r.kind === "deck";
+    const base = r.kind === "dashboard" ? { type: "dashboard" as const, id: r.id } : r.kind === "deck" ? { type: "deck" as const, id: r.id } : r.parent;
+    const own = r.kind === "dashboard" || r.kind === "deck";
     const shared = own ? sharedWith(base!.type, r.id, r.ownerId) : 0;
     const hasViewLink = base ? linkedObjects.has(`${base.type}:${base.id}`) : false;
     if (req.filters.shared === "private" && (!own || shared > 0)) continue;
@@ -175,5 +194,5 @@ export async function listContent(actor: Actor, input: ContentRequest): Promise<
   const from = (req.page - 1) * req.pageSize;
   // The counts follow the kinds asked for but not the search or filters, so a row never says less than the whole of what is hidden.
   const privateCounts = [...privateByOwner.entries()].map(([ownerId, count]) => ({ ownerId, count })).sort((a, b) => b.count - a.count || a.ownerId.localeCompare(b.ownerId));
-  return { items: items.slice(from, from + req.pageSize), privateCounts, total: items.length, page: req.page, pageSize: req.pageSize };
+  return { items: items.slice(from, from + req.pageSize), privateCounts, total: items.length, page: req.page, pageSize: req.pageSize, truncated };
 }
