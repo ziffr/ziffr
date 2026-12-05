@@ -80,7 +80,7 @@ export async function planAccountDeletion(actor: Actor): Promise<AccountDeletion
 }
 
 /** The plan for one person: the same rules for the page and for the job that runs the deletion, which decides again. */
-async function planFor(personId: string): Promise<AccountDeletionPlan> {
+export async function planFor(personId: string): Promise<AccountDeletionPlan> {
   const { data: mine, error } = await db().from("memberships").select("workspace_id, role, workspaces(name)").eq("user_id", personId);
   if (error) throw new ServerFault(FAILED);
   const ids = (mine ?? []).map((m) => m.workspace_id as string);
@@ -168,7 +168,7 @@ export async function confirmAccountDeletion(actor: Actor, typed: string, transp
   const real = Buffer.from(row.code_hash as string);
   if (given.length !== real.length || !timingSafeEqual(given, real)) throw new Refused("That code is not right.");
   const runAt = new Date(Date.now() + (plan.path === "later" ? DELETION_WAIT_DAYS * 86_400_000 : 0)).toISOString();
-  const { data: done, error: e2 } = await db().from("account_deletions").update({ path: plan.path, confirmed_at: new Date().toISOString(), run_at: runAt, refused: null, reminder_sent_at: null }).eq("person_id", personId).eq("code_hash", row.code_hash as string).is("confirmed_at", null).select("person_id");
+  const { data: done, error: e2 } = await db().from("account_deletions").update({ path: plan.path, confirmed_at: new Date().toISOString(), run_at: runAt, refused: null, reminder_sent_at: null, requested_by_admin: false }).eq("person_id", personId).eq("code_hash", row.code_hash as string).is("confirmed_at", null).select("person_id");
   if (e2 || !done?.length) throw new ServerFault(FAILED);
   // The email says the day and how to keep the account; if it cannot go, the request stands (every page shows the day).
   await mailDeletionConfirmed(personId, runAt, plan.path, transport);
@@ -193,7 +193,13 @@ export async function keepMyAccount(actor: Actor): Promise<void> {
   // cannot be cancelled by it (the job re-checks too, see `stillConfirmed`).
   const attempt = async () => {
     const lapsed = new Date(Date.now() - RUN_LEASE_MINUTES * 60_000).toISOString();
-    const { data, error } = await db().from("account_deletions").update({ confirmed_at: null, path: null, run_at: null, run_started_at: null, refused: null, code_expires_at: new Date(Date.now() - 1000).toISOString() })
+    const cleared = { confirmed_at: null, path: null, run_at: null, run_started_at: null, refused: null, requested_by_admin: false, code_expires_at: new Date(Date.now() - 1000).toISOString() };
+    // First the one an Installation Admin asked for: the update itself says it was that one, so its audit line is exact.
+    const { data: asked, error: e0 } = await db().from("account_deletions").update(cleared)
+      .eq("person_id", personId).eq("requested_by_admin", true).not("confirmed_at", "is", null).or(`run_started_at.is.null,run_started_at.lt.${lapsed}`).select("person_id");
+    if (e0) throw new ServerFault(FAILED);
+    if (asked?.length) { await auditIds("account_deletion.admin_request_kept", personId); return true; }
+    const { data, error } = await db().from("account_deletions").update(cleared)
       .eq("person_id", personId).or(`run_started_at.is.null,run_started_at.lt.${lapsed}`).select("person_id");
     if (error) throw new ServerFault(FAILED);
     return !!data?.length;
@@ -252,7 +258,7 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
   const now = Date.now();
   const lapsed = new Date(now - RUN_LEASE_MINUTES * 60_000).toISOString();
   const { data: claimed, error: e1 } = await db().from("account_deletions").update({ run_started_at: new Date(now).toISOString() })
-    .eq("person_id", personId).not("confirmed_at", "is", null).lte("run_at", new Date(now).toISOString()).or(`run_started_at.is.null,run_started_at.lt.${lapsed}`).select("person_id, confirmed_at, path");
+    .eq("person_id", personId).not("confirmed_at", "is", null).lte("run_at", new Date(now).toISOString()).or(`run_started_at.is.null,run_started_at.lt.${lapsed}`).select("person_id, confirmed_at, path, requested_by_admin");
   if (e1) throw new ServerFault(FAILED);
   if (!claimed?.length) return "busy";
   const lease: RunLease = { mine: new Date(now).toISOString(), confirmedAt: claimed[0].confirmed_at as string };
@@ -268,13 +274,15 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
     if (!changed?.length) return "none";
     await auditIds(`account_deletion.${why === "failed" ? "failed" : "refused"}`, personId);
     // The person is told when the job refuses; a failure is retried and says nothing yet.
-    if (why !== "failed") await mailDeletionRefused(personId, why, undefined, done);
+    if (why !== "failed") await mailDeletionRefused(personId, why, undefined, done, !!claimed[0].requested_by_admin);
     return why === "failed" ? "failed" : "refused";
   };
   try {
     const plan = await planFor(personId);
     if (plan.owned.length) return await stop("owns_workspace", true);
     if (plan.blocked) return await stop("only_admin", true);
+    // An Installation Admin's request is never run on another Installation Admin: they became one since it was made.
+    if (claimed[0].requested_by_admin && (await isInstallationAdmin({ personId }))) return await stop("only_admin", true);
     // Decided again at run time (spec 0071): confirmed as "now", but a shared Workspace came since, so the wait applies. The
     // day moves out, the person is told, and nothing is removed.
     if (claimed[0].path === "now" && plan.path === "later") {
