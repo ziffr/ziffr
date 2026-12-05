@@ -81,7 +81,7 @@ What belongs to a Workspace carries on while someone is blocked: their Workspace
 
 ## Deletions
 
-**Deletions** (`/installation/deletions`) lists the accounts and Workspaces that wait to be deleted, soonest day first: what it is, its name, the day it will be deleted, who asked (the person, an Owner or an Installation Admin) and whether it is waiting or **Running now**. Every request waits seven days and nothing shortens that. **Cancel** ends a request so that nothing is deleted; it is not offered once the job has started. Cancelling is written to the Audit by id. The page shows names and days only, never an email or what a Workspace holds.
+**Deletions** (`/installation/deletions`) lists what waits to be deleted, soonest first. Every request waits seven days. **Cancel** stops one.
 
 ## Mailbox for replies
 
