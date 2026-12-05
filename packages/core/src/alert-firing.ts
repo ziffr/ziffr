@@ -12,6 +12,9 @@ import { effectiveLimit } from "./limits";
 import { sendingLimit } from "./sending-limit";
 import { alertHolds, alertStep, isPerPeriod, latestAndPrevious, valueCounts, validCondition, waitsForFinal, type AlertCondition, type AlertKind } from "./alert-rules";
 import type { AlertDelivery } from "./alerts";
+import { readOfferedMetrics, type OfferedMetric } from "./offered-metrics";
+import { stopOfferedAlert } from "./offered-alert-stop";
+import { offerServedTo } from "./offered-served";
 import { attainment, attainmentText, targetFor } from "./compare";
 import { db } from "./db";
 import { isFinalState } from "./value-state";
@@ -93,6 +96,8 @@ export async function checkAlerts(metricId: number, opts: { imported?: boolean; 
     // Nothing is sent from the demo (spec 0032).
     if (!row || row.workspace_id === DEMO_WORKSPACE_ID) return;
     const ws = String(row.workspace_id);
+    // Alerts of other Workspaces on this Metric as an Offered Metric (spec 0088 ticket 8): their own check, never throws.
+    await checkOfferedAlerts(ws, metricId, { imported: !!opts.imported, only: opts.only });
     // The common case first, cheaply: a Workspace without Alerts has nothing to check.
     if (!(await db().from("alerts").select("id").eq("workspace_id", ws).limit(1)).data?.length) return;
     const metrics = await getMetrics(ws);
@@ -331,4 +336,88 @@ export function alertText(m: Pick<Metric, "name" | "period" | "format" | "decima
       return `${m.name} changed more than ${formatChange(Number(c.share), ctx.style, { signed: false })}: ${how} on ${before}.${unapproved}`;
     }
   }
+}
+
+// ---- Alerts on an Offered Metric (spec 0088 ticket 8, #1997; GLOSSARY: Alert, Offer, Offered Metric) ----
+// The Alert lives in the TARGET Workspace (alerts.workspace_id) and names the source's Metric (metric_id) with
+// source_workspace_id. It is fired from the source Metric's own value path (checkAlerts above) and goes through the same state
+// and claim as an own Alert (claim_alert_fire: once per value or period) and the same limits and Delivery Preference of the
+// target. SECURITY (AGENTS.md rule 3): the values come ONLY from readOfferedMetrics for the Alert's person (audience `member`),
+// asked again at the fire and again at the send; any refusal there sends nothing. A message carries the offered Metric's name,
+// period and value (and the person's own level), never the source's description, owner, formula, inputs or Workspace name.
+
+type OfferedRow = Row & { workspace_id: string };
+
+/** Fires the Alerts other Workspaces hold on this source Metric (and on the Derived Metrics computed from it) as Offered
+ * Metrics. Cheap when there are none. Never throws: a failing check must not fail the value that caused it. */
+async function checkOfferedAlerts(source: string, metricId: number, opts: { imported: boolean; only?: number[] }): Promise<void> {
+  try {
+    let q = db().from("alerts").select(`${COLUMNS}, workspace_id`).eq("source_workspace_id", source).eq("paused_by_person", false).is("paused", null).neq("kind", "missing_after_due");
+    if (opts.only) q = q.in("id", opts.only);
+    const { data } = await q;
+    if (!data?.length) return;
+    const reachedIds = new Set(reached(await getMetrics(source), metricId).filter((m) => !m.archived_at).map((m) => m.id));
+    for (const target of [...new Set(data.map((r) => String(r.workspace_id)))]) {
+      const rows = data.filter((r) => String(r.workspace_id) === target && reachedIds.has(Number(r.metric_id)));
+      if (!rows.length) continue;
+      const opened = (await openRows("alerts", target, rows)) as unknown as OfferedRow[];
+      const ctx: Ctx = { ws: target, metrics: [], style: await numberStyleOf(target), method: await attainmentMethodOf(target), seeing: new Map() };
+      for (const a of opened) await handleOffered(ctx, a, opts.imported);
+    }
+  } catch (e) {
+    console.error("Alerts on offered Metrics could not be checked:", e instanceof Error ? e.message : e);
+  }
+}
+
+/** The offered Metric as the Alert's person reads it now, or null (also: sent nothing, and the Alert stopped when it is the
+ * Offer that ended). A Guest or someone who left is only skipped, as it is not the Offer that ended. */
+async function readForAlert(ws: string, a: Row): Promise<OfferedMetric | null> {
+  const served = await offerServedTo(ws, a.person_id, a.metric_id);
+  if (served === "ended") await stopOfferedAlert(ws, a);
+  if (served !== "served") return null;
+  const role = (await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", a.person_id).maybeSingle()).data?.role as "owner" | "admin" | "member" | undefined;
+  if (!role) return null;
+  return (await readOfferedMetrics({ personId: a.person_id, workspaceId: ws, role }, [a.metric_id], "member"))[a.metric_id] ?? null;
+}
+
+/** The view of the offered Metric's latest final value: nothing pending or running (the Offer carries final values only). */
+function offeredView(o: OfferedMetric): View | null {
+  const found = latestAndPrevious(o.series.map((p) => ({ period: p.period, value: plain(p.value) })));
+  if (!found) return null;
+  const before = shiftPeriod(found.latest.period, o.period, -1);
+  return { period: found.latest.period, value: found.latest.value, previous: found.previous?.period === before ? found.previous.value : null, pending: false, target: { min: o.target_min, max: o.target_max, value: null } };
+}
+
+/** What alertText needs of an offered Metric: its words and how to write its numbers, nothing else. */
+const wordsOf = (o: OfferedMetric) => ({ name: o.name, period: o.period, format: o.format, decimals: o.decimals, unit: o.unit, unit_position: o.unit_position, polarity: o.polarity, attainment_method: null }) as Pick<Metric, "name" | "period" | "format" | "decimals" | "unit" | "unit_position" | "polarity" | "attainment_method">;
+
+/** One Alert on an Offered Metric against its Metric's latest final value, with the same rules and claim as handle(). */
+async function handleOffered(ctx: Ctx, a: OfferedRow, imported: boolean): Promise<void> {
+  const c = alertConditionOf(a);
+  if (!c || c.kind === "share_of_target" || c.kind === "missing_after_due") return;
+  const o = await readForAlert(ctx.ws, a);
+  if (!o) return;
+  const view = offeredView(o);
+  if (!view || view.value === null) return;
+  const holds = alertHolds(c, { metric: wordsOf(o) as Metric, workspaceMethod: ctx.method, value: view.value, previous: view.previous, target: view.target });
+  const was = { state: a.state, firedPeriod: a.fired_period };
+  const step = alertStep(a.kind, was, holds, view.period, imported);
+  if (step.fire) {
+    const { data: claimed } = await db().rpc("claim_alert_fire", { p_id: a.id, p_ws: ctx.ws, p_period: view.period, p_per_period: isPerPeriod(a.kind) });
+    if (claimed === true) await sendOffered(ctx, a, c, view);
+  } else if (step.next.state !== was.state || step.next.firedPeriod !== was.firedPeriod) {
+    await db().from("alerts").update({ state: step.next.state, fired_period: step.next.firedPeriod, updated_at: new Date().toISOString() }).eq("id", a.id).eq("workspace_id", ctx.ws).eq("state", was.state);
+  }
+}
+
+/** Sends the message of a fired Alert on an Offered Metric: the Offer is asked again at this moment, then the target's daily
+ * limits, then the person's Delivery Preference (Quiet Hours included, as the Delivery holds it). The link opens the Alerts
+ * list, never a Metric of the source. The Delivery is checked once more as it leaves (internal/delivery-send.ts). */
+async function sendOffered(ctx: Ctx, a: OfferedRow, c: AlertCondition, view: View): Promise<void> {
+  const o = await readForAlert(ctx.ws, a);
+  if (!o) return;
+  const { data: claim } = await db().rpc("claim_alert_message", { p_ws: ctx.ws, p_person: a.person_id, p_day: new Date().toISOString().slice(0, 10), p_per_person: await effectiveLimit("alertMessagesPerPerson", ctx.ws, a.person_id), p_per_workspace: await sendingLimit("alertMessagesPerWorkspace") });
+  if (claim !== "send" && claim !== "note") return;
+  const text = claim === "note" ? ALERT_LIMIT_NOTE : alertText(wordsOf(o), c, view, ctx, await yearStartFor(ctx.ws, o.period));
+  await deliverAlert(ctx.ws, { recipientId: a.person_id, subject: claim === "note" ? "More Alerts fired today" : `Alert: ${o.name}`, text, link: "/settings/alerts", via: a.delivery === "usual" ? undefined : a.delivery, metricId: claim === "note" ? null : o.id, alertId: claim === "note" ? null : a.id });
 }
