@@ -44,6 +44,11 @@
       // reference.ts, cases.ts and wording.ts as files of the folder, run in a process of their own, not as imports.
       "entry": ["*/*/*.ts"]
     },
+    "packages/mcp": {
+      // The eval scenarios for a connection of several Workspaces (spec 0089): written, not yet played, since the harness builds one
+      // Workspace and one key. Remove this line when the harness imports them.
+      "ignore": ["evals/workspaces.ts"]
+    },
     "packages/*": {}
   }
 }
