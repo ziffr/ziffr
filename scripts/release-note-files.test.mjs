@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { ignoredByPath, needingReleaseNote, onlyComments } from "./release-note-files.mjs";
 
 test("paths that need no release note", () => {
-  for (const f of ["packages/core/src/api-workflow-run.db.test.ts", "apps/web/src/x.test.tsx", "scripts/a.test.mjs", "apps/web/e2e/a.ts",
+  for (const f of ["packages/core/src/api-workflow-run.db.test.ts", "apps/web/src/x.test.tsx", "scripts/a.test.mjs", "apps/web/e2e/a.ts", "apps/web/phone/view-link.spec.ts",
     "packages/core/__tests__/a.ts", "packages/core/test/fixtures/a.json", "docs/specs/0001.md", "AGENTS.md", ".github/workflows/ci.yml"]) assert.ok(ignoredByPath(f), f);
 });
 
