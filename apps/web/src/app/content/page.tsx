@@ -104,8 +104,8 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
               {list.items.map((i) => (
                 <li key={`${i.kind}:${i.id}`} className="flex items-center border-b border-[var(--border)]">
                   {/* Owners and Admins tick View Links to revoke them together; the core checks every id again. */}
-                  {wide && (i.kind === "dashboard" || i.kind === "deck" || (i.kind === "view_link" && !i.link?.revoked)) && <ContentTick id={i.id} kind={i.kind} name={i.name || KIND_ONE[i.kind]} />}
-                  {wide && !(i.kind === "dashboard" || i.kind === "deck" || (i.kind === "view_link" && !i.link?.revoked)) && <span aria-hidden className="size-11 shrink-0" />}
+                  {wide && (i.kind === "dashboard" || i.kind === "deck" || i.kind === "deck_template" || (i.kind === "view_link" && !i.link?.revoked)) && <ContentTick id={i.id} kind={i.kind} name={i.name || KIND_ONE[i.kind]} />}
+                  {wide && !(i.kind === "dashboard" || i.kind === "deck" || i.kind === "deck_template" || (i.kind === "view_link" && !i.link?.revoked)) && <span aria-hidden className="size-11 shrink-0" />}
                   <Link href={pathOf(i)} className="relative flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2.5 hover:bg-[var(--muted)]">
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium [overflow-wrap:anywhere]">{i.name || KIND_ONE[i.kind]}</span>

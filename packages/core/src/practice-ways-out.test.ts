@@ -60,6 +60,7 @@ const KEPT_BY: Record<string, string> = {
   "apps/web/src/app/welcome/import/form.tsx": "the browser, to Ziffr",
   "apps/web/src/canvas/series-store.tsx": "the browser, to Ziffr",
   "apps/web/src/components/delete-metrics.tsx": "the browser, to Ziffr",
+  "apps/web/src/app/content/delete-content.tsx": "the browser, to Ziffr",
   "apps/web/src/components/demo-reset-line.tsx": "the browser, to Ziffr",
   "apps/web/src/components/help-panel.tsx": "the browser, to Ziffr",
   "apps/web/src/decks/slide-license.ts": "the browser, to Ziffr",
