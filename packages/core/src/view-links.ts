@@ -405,7 +405,7 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
   if (link.snapshot_id) {
     // The words kept with the link are sealed for it; a link made before they were kept reads the Snapshot's own.
     const kept = link.snapshot_words ? (openObject(await workspaceCipher(String(link.workspace_id)), { table: "view_links", column: "snapshot_words", row: link.id }, link.snapshot_words) as SnapshotWords) : null;
-    const s = await snapshotForLink(Number(link.snapshot_id), Number(link.object_id), kept);
+    const s = await snapshotForLink(Number(link.snapshot_id), Number(link.object_id), kept, true);
     const { data: dash } = await db().from("dashboards").select("owner_id, workspace_id").eq("id", link.object_id).maybeSingle();
     if (!s || !dash) return null;
     // As any View Link: only what the dashboard's owner may see now, and only the Metrics agreed when it was made
@@ -571,7 +571,7 @@ async function createSnapshotLink(actor: Actor, dashboardId: number, snapshotId:
   // and remembers it, so subscribing gives it back (`expires` is the date the link really has, for the Audit Log).
   const trialEnd = await trialLastDay(actor.workspaceId);
   const expires = trialEnd && trialEnd < asked ? trialEnd : asked;
-  const s = await snapshotForLink(snapshotId, dashboardId);
+  const s = await snapshotForLink(snapshotId, dashboardId, undefined, true);
   // Only a shown Snapshot of this dashboard: a draft is not for anyone else yet.
   if (!s) throw new Refused("Show the Snapshot to everyone with access first, then make a link to it.");
   // A Metric deleted since stays out of every link, whoever keeps it in the Snapshot (spec 0065).

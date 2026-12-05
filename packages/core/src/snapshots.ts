@@ -425,8 +425,9 @@ export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> &
 
 /** What a View Link to a Snapshot shows (#178), read from the Snapshot each time it is opened: what it kept and the
  * words written about it, nothing else. Null when it is a draft, deleted or of another dashboard. No Actor: the
- * link's owner chose to show it, as with any View Link (view-links.ts checks the link first). */
-export async function snapshotForLink(snapshotId: number, dashboardId: number, keptWords?: SnapshotWords | null): Promise<{ name: string; themeId: number | null; intro: string; widgets: Widget[]; data: CanvasData; label: string; takenAt: string; offered?: Record<number, OfferedTile>; words: SnapshotWords } | null> {
+ * link's owner chose to show it, as with any View Link (view-links.ts checks the link first). The offered numbers the copy kept are
+ * given only to `withOffered` (the link builders, which judge them again: spec 0088 D5, D6); everyone else gets none. */
+export async function snapshotForLink(snapshotId: number, dashboardId: number, keptWords?: SnapshotWords | null, withOffered = false): Promise<{ name: string; themeId: number | null; intro: string; widgets: Widget[]; data: CanvasData; label: string; takenAt: string; offered?: Record<number, OfferedTile>; words: SnapshotWords } | null> {
   const { data } = await db().from("dashboard_snapshots").select(`${SUMMARY}, workspace_id, frozen, words`).eq("id", snapshotId).eq("dashboard_id", dashboardId).is("deleted_at", null).not("shown_at", "is", null).maybeSingle();
   const row = data as unknown as Row | null;
   if (!row?.frozen) return null;
@@ -437,7 +438,7 @@ export async function snapshotForLink(snapshotId: number, dashboardId: number, k
   const words = keptWords ?? await readWords(String(row.workspace_id), row);
   const widgets = withWords(row.frozen.widgets, words);
   const drawn = await inKeptFonts(String(row.workspace_id), keptDay(row.frozen.data, row), frozen.fontSet);
-  return { name: row.frozen.name, themeId: row.frozen.themeId, intro: String(words.intro ?? ""), widgets, data: drawn, label: row.label, takenAt: row.taken_at, words, ...(row.frozen.offered ? { offered: row.frozen.offered } : {}) };
+  return { name: row.frozen.name, themeId: row.frozen.themeId, intro: String(words.intro ?? ""), widgets, data: drawn, label: row.label, takenAt: row.taken_at, words, ...(withOffered && row.frozen.offered ? { offered: row.frozen.offered } : {}) };
 }
 
 /** A shown Snapshot as one reader gets it on a deck's slide (spec 0061): what opening it shows them. */

@@ -13,7 +13,8 @@ import { setOfferBeyondMembers } from "./offers";
 import { offeredTiles } from "./offered-dashboards";
 import { workspace } from "./test/db-fixtures";
 import { makeDeckFromDashboard } from "./deck-write";
-import { showSnapshot, takeSnapshot } from "./snapshots";
+import { showSnapshot, snapshotForLink, takeSnapshot } from "./snapshots";
+import { readOfferedMetrics } from "./offered-metrics";
 import { createViewLink, openViewLink } from "./view-links";
 import { forgetWorkspaceKey } from "./workspace-keys";
 
@@ -199,5 +200,74 @@ describe("who may switch, and both Audit Logs", () => {
     expect(await rows(s.src.id, "offer.beyond_changed")).toHaveLength(2);
     await must(db().from("offers").update({ withdrawn_at: new Date().toISOString() }).eq("id", s.offerRow.id));
     await expect(s.flip(true)).rejects.toBeInstanceOf(Forbidden);
+  });
+});
+
+describe("an Access Key of a target member (always beyond, D1) and the API read", () => {
+  it("reads the offered number through the one read function only while the switch is on, and is gone when it is turned off, the Offer withdrawn or the maker lost the right", async () => {
+    const s = await setup();
+    const secret = (await createAccessKey(s.mine, { name: "P", scopes: ["metrics:read"], expiresOn: inDays(5) })).secret;
+    const key = (await actorForSecret(secret)) as KeyActor;
+    const read = async () => (await readOfferedMetrics(key, [s.metric.id], "member"))[s.metric.id];
+    expect(await read()).toBeNull();
+    await s.flip(true);
+    const got = await read();
+    expect(got?.name).toBe(NAME);
+    expect(got?.owner_name).toBeNull();
+    await s.flip(false);
+    expect(await read()).toBeNull();
+    await s.flip(true);
+    expect((await read())?.name).toBe(NAME);
+    const other = await s.src.person("member");
+    await must(db().from("metrics").update({ owner_id: other }).eq("id", s.metric.id));
+    await must(db().from("memberships").update({ role: "member" }).eq("workspace_id", s.src.id).eq("user_id", s.owner));
+    expect(await read()).toBeNull();
+    await must(db().from("memberships").update({ role: "owner" }).eq("workspace_id", s.src.id).eq("user_id", s.owner));
+    await must(db().from("metrics").update({ owner_id: s.owner }).eq("id", s.metric.id));
+    await must(db().from("offers").update({ withdrawn_at: new Date().toISOString() }).eq("id", s.offerRow.id));
+    expect(await read()).toBeNull();
+  });
+});
+
+describe("what a copy keeps", () => {
+  it("stores no inside-only word of an offered Metric in a copy made while the switch was on", async () => {
+    const s = await setup();
+    await s.flip(true);
+    const snap = await takeSnapshot(s.mine, s.board, { kind: "month", start: "2026-01-01" }); await showSnapshot(s.mine, snap);
+    const stored = await snapshotForLink(snap, s.board, undefined, true);
+    expect(JSON.stringify(stored)).toContain(NAME);
+    expect(JSON.stringify(stored)).not.toContain(DESCRIPTION);
+    expect(JSON.stringify(stored)).not.toContain(s.ownerName);
+  });
+});
+
+describe("the database function", () => {
+  it("writes nothing, not even an entry, when the Offer was withdrawn or already has the value asked for meanwhile", async () => {
+    const s = await setup();
+    const count = async () => ((await must(db().from("audit_events").select("id").eq("workspace_id", s.src.id).eq("kind", "offer.beyond_changed"))) as unknown[]).length;
+    const call = async () => (await db().rpc("set_offer_beyond_members", { p_offer: s.offerRow.id, p_source: s.src.id, p_on: true, p_source_event: null, p_target_event: null })).data;
+    // Already off and asked off: nothing, no entry.
+    expect((await db().rpc("set_offer_beyond_members", { p_offer: s.offerRow.id, p_source: s.src.id, p_on: false, p_source_event: null, p_target_event: null })).data).toBe(false);
+    expect(await count()).toBe(0);
+    await must(db().from("offers").update({ withdrawn_at: new Date().toISOString() }).eq("id", s.offerRow.id));
+    expect(await call()).toBe(false);
+    expect(await count()).toBe(0);
+    // A live Offer asked to change without its two events is refused whole: the value stays.
+    const t = await setup();
+    const refused = await db().rpc("set_offer_beyond_members", { p_offer: t.offerRow.id, p_source: t.src.id, p_on: true, p_source_event: null, p_target_event: null });
+    expect(refused.error).not.toBeNull();
+    expect((await must(db().from("offers").select("beyond_members").eq("id", t.offerRow.id).single()))!.beyond_members).toBe(false);
+  });
+
+  it("lets a Workspace Owner who is not the Metric Owner and a member who owns the Metric switch", async () => {
+    const s = await setup();
+    expect((await s.flip(true)).changed).toBe(true);
+    // Turning it off only takes access away: any Workspace Owner may, even one who does not see the Metric.
+    const second = await s.src.person("owner");
+    expect((await setOfferBeyondMembers({ personId: second, workspaceId: s.src.id, role: "owner" }, s.offerRow.id, false)).changed).toBe(true);
+    // A member who owns the Metric may turn it on.
+    const mem = await s.src.person("member");
+    await must(db().from("metrics").update({ owner_id: mem }).eq("id", s.metric.id));
+    expect((await setOfferBeyondMembers({ personId: mem, workspaceId: s.src.id, role: "member" }, s.offerRow.id, true)).changed).toBe(true);
   });
 });
