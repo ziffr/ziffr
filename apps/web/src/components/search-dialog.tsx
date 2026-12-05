@@ -106,7 +106,8 @@ export function SearchDialog({ className, hideButton, account, toggleSidebar }: 
   const inputRef = useRef<HTMLInputElement>(null);
   const id = useId();
   const listId = `${id}-results`;
-  const here = browserCommands(account, toggleSidebar, (to) => startSwitch(async () => { told(await switchWorkspace(to)); }));
+  // A phone has no sidebar to toggle, so the command is not offered there.
+  const here = browserCommands(account, phone.active ? undefined : toggleSidebar, (to) => startSwitch(async () => { told(await switchWorkspace(to)); }));
   const runOf = new Map(here.map((c) => [c.entry.id, c.run]));
   const withRun = (e: Entry): Item => ({ key: `command-${e.id}`, group: "Commands", label: e.label, href: e.href || undefined, run: runOf.get(e.id) });
 
