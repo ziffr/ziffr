@@ -5,6 +5,7 @@
 // Security: the list is `listHeadsUps` (only Heads-ups about Metrics the person may see, both of them) with the person's own
 // Not useful and mutes taken off, so a choice can only make the list shorter. A key or a Metric id from a browser is untrusted:
 // it is checked for its shape and, so that "not found" and "not yours to see" look the same, for sight of every Metric it names.
+import type { OfferedAudience } from "./heads-up-offered";
 import { Forbidden, type Actor } from "./actor";
 import { refuseInDemo } from "./demo";
 import { db } from "./db";
@@ -86,7 +87,7 @@ export async function choicesOf(ws: string, personId: string): Promise<{ notUsef
 
 /** The Heads-ups the person is shown (and told): about Metrics they see, none they marked Not useful, none about a Metric they
  * muted. Works for a person's own Actor only. `now` is for tests. */
-export async function myHeadsUps(actor: Actor, opts: { now?: number; lane?: "page" | "job" } = {}): Promise<MyHeadsUps> {
+export async function myHeadsUps(actor: Actor, opts: { now?: number; lane?: "page" | "job"; audience?: OfferedAudience } = {}): Promise<MyHeadsUps> {
   own(actor);
   const settings = await settingsOf(actor.workspaceId, actor.personId);
   if (!settings.show) return { on: false, items: [] };

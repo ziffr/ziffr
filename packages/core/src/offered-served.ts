@@ -28,7 +28,7 @@ async function roleOf(ws: string, person: string): Promise<string | null> {
 
 /** Why a refused read is for good ("ended") or may pass ("later"): only a Workspace that stopped accepting Offers, an Offer
  * no longer live, or a Metric that is gone are for good. Anything else, or a read that fails here, is "later" (fail closed). */
-async function whyRefused(ws: string, metricId: number): Promise<"ended" | "later"> {
+export async function whyRefused(ws: string, metricId: number): Promise<"ended" | "later"> {
   const [target, offer] = await Promise.all([
     db().from("workspaces").select("accepts_offers").eq("id", ws).maybeSingle(),
     db().from("offers").select("source_workspace_id").eq("target_workspace_id", ws).eq("metric_id", metricId).is("withdrawn_at", null).limit(1),

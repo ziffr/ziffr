@@ -103,6 +103,6 @@ export async function listTakeawaysWithKey(actor: KeyActor, slug: string): Promi
 export async function listHeadsUpsWithKey(actor: KeyActor): Promise<ApiHeadsUp[]> {
   assertScope(actor, "metrics:read");
   // Every Metric of a Heads-up is one the creator sees: the list is made over those alone (heads-ups.ts).
-  const { items } = await myHeadsUps(creatorOf(actor));
+  const { items } = await myHeadsUps(creatorOf(actor), { audience: "beyond" });
   return items.map((h) => ({ key: h.key, kind: h.kind, metrics: h.named.map((n) => ({ slug: n.slug, name: n.name })), span: h.span, through: h.through, takeaway: h.takeaway }));
 }
