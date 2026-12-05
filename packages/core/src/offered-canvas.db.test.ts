@@ -16,7 +16,7 @@ import { forgetWorkspaceKey } from "./workspace-keys";
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 60_000 });
 const cleanups: (() => Promise<void>)[] = [];
-const must = async <T,>(p: PromiseLike<{ data: T; error: { message: string } | null }>) => { const r = await p; if (r.error) throw new Error(r.error.message); return r.data; };
+const must = async <T,>(p: PromiseLike<{ data: T; error: { message: string } | null }>) => { const r = await p; if (r.error) throw new Error(r.error.message); return r.data as NonNullable<T>; };
 const gate = async (on: boolean) => { if (on) await must(db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" })); else await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS"); };
 beforeEach(async () => { await gate(true); });
 afterEach(async () => { await gate(false); for (const c of cleanups.splice(0).reverse()) await c(); });
