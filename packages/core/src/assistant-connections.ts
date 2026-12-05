@@ -12,7 +12,7 @@ import { db } from "./db";
 import { ASSISTANT_SCOPES, Forbidden, KEY_ONLY_SCOPES, type Actor, type KeyActor, type Scope } from "./actor";
 import { actorOfKey, checkKeyRequest, hash, KEY_ROW, revokeAccessKey } from "./access-keys";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { audit } from "./audit-log";
+import { audit, recordAudit } from "./audit-log";
 import { trialLimitMessage } from "./trials";
 
 /** How long an access token works, in seconds. */
@@ -172,27 +172,76 @@ export function redirectBack(req: Pick<AuthorizationRequest, "redirectUri" | "st
   return url.toString();
 }
 
-/** The person approves the connection on the consent screen: an Access Key of the kind `assistant` in their
- * workspace, with scopes and an end date no wider than a key they could make, and a code for the assistant. The
- * request is checked again from its parameters, never taken from the page. Answers where to send the browser. */
-export async function approveConnection(actor: Actor, params: Record<string, unknown>, choice: { scopes: unknown; endsOn: unknown }): Promise<{ redirect: string; keyId: number }> {
+/** What the person chose on the consent screen: scopes for the Workspace they were in (one key, as before), or one
+ * row per ticked Workspace with its own scopes and a default (spec 0089). Everything is untrusted and checked again. */
+export type ConnectionChoice =
+  | { scopes: unknown; endsOn: unknown }
+  | { workspaces: { id: unknown; scopes: unknown }[]; defaultId: unknown; endsOn: unknown };
+/** The most Workspaces one connection may hold. */
+export const MAX_CONNECTION_WORKSPACES = 10;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+
+/** The person's role and the name in each of these Workspaces they belong to: never the demo, a Workspace still being
+ * filled by an import or one an Installation Admin closed (the same Workspaces `myWorkspaces` of the app offers). */
+async function personsWorkspaces(personId: string, ids: string[]): Promise<Map<string, { role: Actor["role"]; name: string }>> {
+  if (!ids.length) return new Map();
+  const { data } = await db().from("memberships").select("workspace_id, role, workspaces!inner(name)").eq("user_id", personId).in("workspace_id", ids)
+    .neq("workspace_id", DEMO_WORKSPACE_ID).is("workspaces.importing_at", null).is("workspaces.closed_by_admin_at", null);
+  return new Map((data ?? []).map((m) => [m.workspace_id as string, { role: m.role as Actor["role"], name: (m.workspaces as unknown as { name: string } | null)?.name ?? "" }]));
+}
+
+/** A new random key row for an assistant: its secret is never shown to anyone, an assistant's key works only with its
+ * tokens. */
+const keyParts = () => ({ prefix: randomBytes(6).toString("hex"), secret_hash: hash(secret("unused_")) });
+
+/** The person approves the connection on the consent screen: an Assistant Connection with one Access Key of the kind
+ * `assistant` per ticked Workspace, each with scopes and an end date no wider than a key they could make there, and a
+ * code for the assistant. The request is checked again from its parameters, never taken from the page; each Workspace
+ * must be the person's, at most ten, and the default one of them. Answers where to send the browser. */
+export async function approveConnection(actor: Actor, params: Record<string, unknown>, choice: ConnectionChoice): Promise<{ redirect: string; keyId: number; connectionId: string; keyIds: Record<string, number> }> {
   if (actor.key) throw new Forbidden("A key cannot connect assistants.");
   const req = await checkAuthorizationRequest(params);
-  const { scopes, expires } = checkKeyRequest(actor, choice.scopes, choice.endsOn, { assistant: true });
+  const asked = "workspaces" in choice ? choice.workspaces : [{ id: actor.workspaceId, scopes: choice.scopes }];
+  const defaultId = "workspaces" in choice ? String(choice.defaultId ?? "") : actor.workspaceId;
+  if (!Array.isArray(asked) || asked.length < 1 || asked.length > MAX_CONNECTION_WORKSPACES) throw new Error(`Pick one to ${MAX_CONNECTION_WORKSPACES} workspaces.`);
+  const ids = asked.map((r) => String((r as { id?: unknown })?.id ?? ""));
+  if (!ids.every((i) => UUID.test(i)) || new Set(ids).size !== ids.length) throw new Error("Pick your own workspaces, each once.");
+  if (ids.includes(DEMO_WORKSPACE_ID)) throw new Error("The demo has no assistants: connect one to your own workspace.");
+  if (!ids.includes(defaultId)) throw new Error("Pick one of the ticked workspaces as the default.");
+  const mine = await personsWorkspaces(actor.personId, ids);
+  let expires = "";
+  const rows = asked.map((r, i) => {
+    const m = mine.get(ids[i]);
+    if (!m) throw new Error("Pick your own workspaces, each once.");
+    try {
+      // The same checks as for any key, with the person's role in that Workspace.
+      const checked = checkKeyRequest({ personId: actor.personId, workspaceId: ids[i], role: m.role }, r.scopes, choice.endsOn, { assistant: true });
+      expires = checked.expires;
+      return { workspace_id: ids[i], scopes: checked.scopes, ...keyParts() };
+    } catch (e) {
+      if (asked.length > 1 && e instanceof Error) throw Object.assign(e, { message: `${m.name}: ${e.message}` });
+      throw e;
+    }
+  });
   const code = secret("");
-  const { data: keyId, error } = await db().rpc("make_assistant_connection", {
-    p_workspace: actor.workspaceId, p_person: actor.personId, p_client: req.client.id, p_name: req.client.name.slice(0, 80),
-    // The key's own secret is never shown to anyone: an assistant's key works only with its tokens.
-    p_prefix: randomBytes(6).toString("hex"), p_secret_hash: hash(secret("unused_")), p_scopes: scopes, p_expires_on: expires,
+  const { data, error } = await db().rpc("make_assistant_connection_for_workspaces", {
+    p_person: actor.personId, p_client: req.client.id, p_name: req.client.name.slice(0, 80), p_expires_on: expires, p_default: defaultId, p_rows: rows,
     p_code_hash: hash(code), p_redirect_uri: req.redirectUri, p_code_challenge: req.codeChallenge, p_resource: req.resource,
   });
-  if (error || typeof keyId !== "number") {
+  const made = data as { connection_id: string; keys: { workspace_id: string; id: number }[] } | null;
+  if (error || !made?.connection_id) {
     const limit = trialLimitMessage(error?.code);
     throw new Error(limit ?? "The assistant could not be connected. Try again.");
   }
-  // Which assistant (as it named itself) and where it was sent back, never the code.
-  await audit(actor, { kind: "assistant.connected", object: { type: "access_key", id: keyId, name: req.client.name.slice(0, 80) }, details: { scopes, expires_on: expires, redirect_host: new URL(req.redirectUri).host } });
-  return { redirect: redirectBack(req, { code }), keyId };
+  // One line in each Workspace's own log, with only that Workspace's scopes: which assistant (as it named itself) and
+  // where it was sent back, never the code and never another Workspace.
+  for (const k of made.keys) {
+    const row = rows.find((r) => r.workspace_id === k.workspace_id)!;
+    await audit({ personId: actor.personId, workspaceId: k.workspace_id, role: mine.get(k.workspace_id)!.role }, { kind: "assistant.connected", object: { type: "access_key", id: k.id, name: req.client.name.slice(0, 80) }, details: { scopes: row.scopes, expires_on: expires, redirect_host: new URL(req.redirectUri).host } });
+  }
+  const keyIds = Object.fromEntries(made.keys.map((k) => [k.workspace_id, k.id]));
+  return { redirect: redirectBack(req, { code }), keyId: keyIds[defaultId], connectionId: made.connection_id, keyIds };
 }
 
 /** The person declines: the assistant is told so, nothing is stored. */
@@ -203,35 +252,88 @@ export async function denyConnection(params: Record<string, unknown>): Promise<s
 /** What the token endpoint answers (RFC 6749, 5.1). */
 export type TokenAnswer = { access_token: string; token_type: "Bearer"; expires_in: number; refresh_token: string; scope: string };
 
-type KeyRow = { id: number; workspace_id: string; created_by: string; scopes: string[]; expires_on: string; revoked_at: string | null; feed_id: string | null; kind: string; oauth_client_id?: string | null };
+type KeyRow = { id: number; workspace_id: string; created_by: string; scopes: string[]; expires_on: string; revoked_at: string | null; feed_id: string | null; kind: string; oauth_client_id?: string | null; connection_id?: string | null };
 const grant = (message: string) => new OAuthError("invalid_grant", message);
 
-/** Ends a connection at once: its key is revoked and its tokens forgotten. For a code or refresh token presented
- * twice, which means someone else may hold it. */
-async function endConnection(keyId: number): Promise<void> {
-  await db().from("access_keys").update({ revoked_at: new Date().toISOString() }).eq("id", keyId).eq("kind", "assistant").is("revoked_at", null);
-  await db().from("assistant_tokens").delete().eq("access_key_id", keyId);
-}
+/** What tokens and codes belong to: a connection (one key per Workspace) or a single key made before connections. */
+type Owner = { keyId: number } | { connectionId: string };
+const ownerOf = (row: { access_key_id: number | null; connection_id: string | null }): Owner => (row.connection_id ? { connectionId: row.connection_id } : { keyId: row.access_key_id as number });
+/** An owner with its keys, loaded fresh from the database: the client, the person, the default Workspace. */
+type Loaded = { owner: Owner; personId: string; clientId: string; expiresOn: string; defaultWorkspaceId: string | null; keys: KeyRow[] };
 
 async function connectionKey(id: number): Promise<KeyRow | null> {
-  const { data } = await db().from("access_keys").select(`${KEY_ROW}, oauth_client_id`).eq("id", id).eq("kind", "assistant").maybeSingle();
+  const { data } = await db().from("access_keys").select(`${KEY_ROW}, oauth_client_id, connection_id`).eq("id", id).eq("kind", "assistant").maybeSingle();
   return data as KeyRow | null;
 }
 
-/** A new access and refresh token for a connection that still works. */
-async function issueTokens(key: KeyRow): Promise<TokenAnswer> {
+/** The owner's keys now, or null when the owner is gone or revoked. A key that has joined a connection meanwhile is
+ * read as that connection. */
+async function loadOwner(owner: Owner): Promise<Loaded | null> {
+  let connectionId = "connectionId" in owner ? owner.connectionId : null;
+  if ("keyId" in owner) {
+    const key = await connectionKey(owner.keyId);
+    if (!key) return null;
+    if (!key.connection_id) return { owner, personId: key.created_by, clientId: key.oauth_client_id ?? "", expiresOn: key.expires_on, defaultWorkspaceId: key.workspace_id, keys: [key] };
+    connectionId = key.connection_id;
+  }
+  const { data: c } = await db().from("assistant_connections").select("id, person_id, oauth_client_id, default_workspace_id, expires_on, revoked_at").eq("id", connectionId as string).maybeSingle();
+  if (!c || c.revoked_at) return null;
+  const { data: keys } = await db().from("access_keys").select(`${KEY_ROW}, oauth_client_id, connection_id`).eq("connection_id", c.id).eq("kind", "assistant").order("id");
+  return { owner: { connectionId: c.id }, personId: c.person_id, clientId: c.oauth_client_id, expiresOn: c.expires_on, defaultWorkspaceId: c.default_workspace_id, keys: (keys ?? []) as KeyRow[] };
+}
+
+/** The first key of the owner that works by the rules of every Access Key, the default Workspace's first; with
+ * `onlyDefault`, only that one. Until the per-call choice of a Workspace (spec 0089, ticket 2) an assistant acts in its
+ * default Workspace alone, so a connection of several never acts somewhere the person did not name as its default. */
+async function liveKey(l: Loaded, onlyDefault: boolean): Promise<{ key: KeyRow; actor: KeyActor } | null> {
+  const ordered = [...l.keys].sort((x, y) => Number(y.workspace_id === l.defaultWorkspaceId) - Number(x.workspace_id === l.defaultWorkspaceId));
+  for (const key of ordered) {
+    if (onlyDefault && key.workspace_id !== l.defaultWorkspaceId) continue;
+    const actor = await actorOfKey(key);
+    if (actor && !("feed" in actor)) return { key, actor };
+  }
+  return null;
+}
+
+/** Ends a connection at once: every key of it is revoked and its tokens forgotten. For a code or refresh token
+ * presented twice, which means someone else may hold it. A whole connection leaves one Audit Log line in each of its
+ * Workspaces. */
+async function endConnection(owner: Owner): Promise<void> {
+  if ("keyId" in owner) {
+    await db().from("access_keys").update({ revoked_at: new Date().toISOString() }).eq("id", owner.keyId).eq("kind", "assistant").is("revoked_at", null);
+    await db().from("assistant_tokens").delete().eq("access_key_id", owner.keyId);
+    return;
+  }
+  const { data: c } = await db().from("assistant_connections").select("person_id").eq("id", owner.connectionId).maybeSingle();
+  const { data: ended } = await db().rpc("end_assistant_connection", { p_connection: owner.connectionId });
+  for (const k of (ended ?? []) as { id: number; workspace_id: string; name: string }[]) {
+    await recordAudit(k.workspace_id, c?.person_id ?? null, { kind: "assistant.disconnected", object: { type: "access_key", id: k.id, name: k.name }, details: { whole_connection: true } });
+  }
+}
+
+/** The scopes the token answer names: the default Workspace's key's when it works, else the one that does (the union
+ * would suggest rights that exist in only some Workspaces; the keys limit an assistant, not this word). */
+const scopesOf = (l: Loaded, live: KeyRow): string[] => (l.keys.find((k) => k.workspace_id === l.defaultWorkspaceId && k.revoked_at === null) ?? live).scopes;
+
+/** A new access and refresh token for a connection that still works. `scopes` are the default Workspace's. */
+async function issueTokens(l: Loaded, scopes: string[]): Promise<TokenAnswer> {
   const access = secret("zat_"), refresh = secret("zrt_");
   const now = Date.now();
+  const col = "keyId" in l.owner ? ["access_key_id", l.owner.keyId] as const : ["connection_id", l.owner.connectionId] as const;
   // Tidy the connection's own past: access tokens that expired, and used refresh tokens older than a week. A used one
   // is kept that long so a replay still ends the connection; an assistant refreshes hourly, so a week covers it.
-  await db().from("assistant_tokens").delete().eq("access_key_id", key.id).eq("kind", "access").lt("expires_at", new Date(now).toISOString());
-  await db().from("assistant_tokens").delete().eq("access_key_id", key.id).eq("kind", "refresh").lt("used_at", new Date(now - REUSE_WINDOW_DAYS * 86_400_000).toISOString());
-  const { error } = await db().from("assistant_tokens").insert([
-    { token_hash: hash(access), access_key_id: key.id, kind: "access", expires_at: new Date(now + ACCESS_TOKEN_SECONDS * 1000).toISOString() },
-    { token_hash: hash(refresh), access_key_id: key.id, kind: "refresh", expires_at: `${key.expires_on}T23:59:59.999Z` },
-  ]);
+  await db().from("assistant_tokens").delete().eq(col[0], col[1]).eq("kind", "access").lt("expires_at", new Date(now).toISOString());
+  await db().from("assistant_tokens").delete().eq(col[0], col[1]).eq("kind", "refresh").lt("used_at", new Date(now - REUSE_WINDOW_DAYS * 86_400_000).toISOString());
+  // One statement that locks the key's row, so an upgrade of a key to a connection cannot leave a token pointing at neither.
+  const { error } = await db().rpc("store_assistant_tokens", {
+    p_key: "keyId" in l.owner ? l.owner.keyId : null, p_connection: "connectionId" in l.owner ? l.owner.connectionId : null,
+    p_rows: [
+      { token_hash: hash(access), kind: "access", expires_at: new Date(now + ACCESS_TOKEN_SECONDS * 1000).toISOString() },
+      { token_hash: hash(refresh), kind: "refresh", expires_at: `${l.expiresOn}T23:59:59.999Z` },
+    ],
+  });
   if (error) throw new OAuthError("server_error", "No token could be made.", 500);
-  return { access_token: access, token_type: "Bearer", expires_in: ACCESS_TOKEN_SECONDS, refresh_token: refresh, scope: key.scopes.join(" ") };
+  return { access_token: access, token_type: "Bearer", expires_in: ACCESS_TOKEN_SECONDS, refresh_token: refresh, scope: scopes.join(" ") };
 }
 
 /** The token endpoint (RFC 6749, 3.2) for public clients: the authorization code with its PKCE verifier, or a
@@ -251,10 +353,10 @@ async function exchangeCode(clientId: string, form: Record<string, unknown>): Pr
   if (!code || !TOKEN.test(code)) throw grant("The code is not valid.");
   if (!verifier || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) throw new OAuthError("invalid_request", "Send the PKCE code_verifier (43 to 128 characters).");
   const codeHash = hash(code);
-  const { data: row } = await db().from("oauth_codes").select("client_id, access_key_id, redirect_uri, code_challenge, resource, expires_at, used_at").eq("code_hash", codeHash).maybeSingle();
+  const { data: row } = await db().from("oauth_codes").select("client_id, access_key_id, connection_id, redirect_uri, code_challenge, resource, expires_at, used_at").eq("code_hash", codeHash).maybeSingle();
   if (!row) throw grant("The code is not valid.");
   // A code is good once (OAuth 2.1, 4.1.3): presented again, the connection it made ends, whoever presents it.
-  if (row.used_at) { await endConnection(row.access_key_id); throw grant("The code was used already."); }
+  if (row.used_at) { await endConnection(ownerOf(row)); throw grant("The code was used already."); }
   if (row.client_id !== clientId || redirectUri !== row.redirect_uri) throw grant("The code is not valid.");
   if (new Date(row.expires_at).getTime() < Date.now()) throw grant("The code has expired.");
   const challenge = Buffer.from(createHash("sha256").update(verifier).digest("base64url"));
@@ -262,26 +364,29 @@ async function exchangeCode(clientId: string, form: Record<string, unknown>): Pr
   if (challenge.length !== stored.length || !timingSafeEqual(challenge, stored)) throw grant("The code_verifier does not match.");
   // Claimed in one statement: of two exchanges at the same moment, one gets it and the other ends the connection.
   const { data: claimed } = await db().from("oauth_codes").update({ used_at: new Date().toISOString() }).eq("code_hash", codeHash).is("used_at", null).select("code_hash");
-  if (!claimed?.length) { await endConnection(row.access_key_id); throw grant("The code was used already."); }
-  const key = await connectionKey(row.access_key_id);
-  if (!key || !(await actorOfKey(key))) throw grant("This connection has ended.");
-  return issueTokens(key);
+  if (!claimed?.length) { await endConnection(ownerOf(row)); throw grant("The code was used already."); }
+  const loaded = await loadOwner(ownerOf(row));
+  const live = loaded ? await liveKey(loaded, false) : null;
+  if (!loaded || !live) throw grant("This connection has ended.");
+  return issueTokens(loaded, scopesOf(loaded, live.key));
 }
 
 async function refreshTokens(clientId: string, form: Record<string, unknown>): Promise<TokenAnswer> {
   const token = text(form.refresh_token, 47);
   if (!token || !/^zrt_[A-Za-z0-9_-]{43}$/.test(token)) throw grant("The refresh token is not valid.");
   const tokenHash = hash(token);
-  const { data: row } = await db().from("assistant_tokens").select("access_key_id, expires_at, used_at").eq("token_hash", tokenHash).eq("kind", "refresh").maybeSingle();
+  const { data: row } = await db().from("assistant_tokens").select("access_key_id, connection_id, expires_at, used_at").eq("token_hash", tokenHash).eq("kind", "refresh").maybeSingle();
   if (!row) throw grant("The refresh token is not valid.");
-  const key = await connectionKey(row.access_key_id);
-  if (!key || key.oauth_client_id !== clientId) throw grant("The refresh token is not valid.");
+  const loaded = await loadOwner(ownerOf(row));
+  if (!loaded || loaded.clientId !== clientId) throw grant("The refresh token is not valid.");
   // Refresh tokens rotate (OAuth 2.1, 4.3.1): one used before is stolen or replayed, so the connection ends.
-  if (row.used_at) { await endConnection(key.id); throw grant("The refresh token was used already; the connection has ended."); }
+  if (row.used_at) { await endConnection(loaded.owner); throw grant("The refresh token was used already; the connection has ended."); }
   const { data: claimed } = await db().from("assistant_tokens").update({ used_at: new Date().toISOString() }).eq("token_hash", tokenHash).is("used_at", null).select("token_hash");
-  if (!claimed?.length) { await endConnection(key.id); throw grant("The refresh token was used already; the connection has ended."); }
-  if (new Date(row.expires_at).getTime() < Date.now() || !(await actorOfKey(key))) throw grant("This connection has ended.");
-  return issueTokens(key);
+  if (!claimed?.length) { await endConnection(loaded.owner); throw grant("The refresh token was used already; the connection has ended."); }
+  // Works while at least one key of the connection still works.
+  const live = new Date(row.expires_at).getTime() < Date.now() ? null : await liveKey(loaded, false);
+  if (!live) throw grant("This connection has ended.");
+  return issueTokens(loaded, scopesOf(loaded, live.key));
 }
 
 /** Revocation (RFC 7009): either token ends the whole connection. Always succeeds, so it tells nothing about a
@@ -289,11 +394,11 @@ async function refreshTokens(clientId: string, form: Record<string, unknown>): P
 export async function revokeToken(form: Record<string, unknown>): Promise<void> {
   const token = text(form.token, 47);
   if (!token || !/^z(at|rt)_[A-Za-z0-9_-]{43}$/.test(token)) return;
-  const { data: row } = await db().from("assistant_tokens").select("access_key_id").eq("token_hash", hash(token)).maybeSingle();
+  const { data: row } = await db().from("assistant_tokens").select("access_key_id, connection_id").eq("token_hash", hash(token)).maybeSingle();
   if (!row) return;
-  const key = await connectionKey(row.access_key_id);
-  if (!key || (form.client_id !== undefined && form.client_id !== key.oauth_client_id)) return;
-  await endConnection(key.id);
+  const loaded = await loadOwner(ownerOf(row));
+  if (!loaded || (form.client_id !== undefined && form.client_id !== loaded.clientId)) return;
+  await endConnection(loaded.owner);
 }
 
 /** A connection as its person sees it under Connected assistants. */
@@ -327,11 +432,96 @@ export async function disconnectMine(actor: Actor, keyId: number): Promise<void>
  * works by the rules of every Access Key (revoked, ended, the person left, the demo, a trial that ended). */
 export async function actorForAssistantToken(token: string): Promise<KeyActor | null> {
   if (!/^zat_[A-Za-z0-9_-]{43}$/.test(String(token ?? ""))) return null;
-  const { data: row } = await db().from("assistant_tokens").select("access_key_id, expires_at").eq("token_hash", hash(token)).eq("kind", "access").maybeSingle();
+  const { data: row } = await db().from("assistant_tokens").select("access_key_id, connection_id, expires_at").eq("token_hash", hash(token)).eq("kind", "access").maybeSingle();
   if (!row || new Date(row.expires_at).getTime() < Date.now()) return null;
-  const key = await connectionKey(row.access_key_id);
-  const actor = key ? await actorOfKey(key) : null;
-  if (!actor || "feed" in actor) return null;
+  const loaded = await loadOwner(ownerOf(row));
+  // The default Workspace's key alone, until the per-call choice of Workspace (spec 0089, ticket 2).
+  const live = loaded ? await liveKey(loaded, true) : null;
+  if (!live) return null;
+  const actor = live.actor;
   // Whatever the key row holds, an assistant never acts with the scopes only a program's key may hold (#427, #434).
   return { ...actor, key: { ...actor.key, scopes: actor.key.scopes.filter((s) => !KEY_ONLY_SCOPES.includes(s as Scope)) } };
+}
+
+// What follows changes a connection after it was made (spec 0089). Each is the signed-in person's own act, and
+// no assistant can widen or add anything: a function that takes an Actor with a key refuses it, as every function
+// that makes or changes a key does. The person must be the connection's own, and each Workspace is checked again.
+
+/** The person's own live connection `id`, or a refusal that says nothing about connections that are not theirs. */
+async function ownConnection(actor: Actor, connectionId: unknown): Promise<{ id: string; expires_on: string; oauth_client_id: string; default_workspace_id: string | null }> {
+  if (actor.key) throw new Forbidden();
+  const id = String(connectionId ?? "");
+  const { data } = UUID.test(id) ? await db().from("assistant_connections").select("id, expires_on, oauth_client_id, default_workspace_id").eq("id", id).eq("person_id", actor.personId).is("revoked_at", null).maybeSingle() : { data: null };
+  if (!data) throw new Forbidden();
+  // Defence in depth: a connection with no live key is over, whatever its own row says.
+  const { count } = await db().from("access_keys").select("id", { count: "exact", head: true }).eq("connection_id", data.id).is("revoked_at", null);
+  if (!count) throw new Forbidden();
+  return data;
+}
+
+/** Wraps an assistant connection made before connections had several Workspaces in a parent row, in place and without
+ * losing its tokens (one SQL function that locks its key). Only for the person's own live key. Answers the
+ * connection's id; for a key that already has one, that one. */
+export async function upgradeLegacyConnection(actor: Actor, keyId: number): Promise<string> {
+  if (actor.key) throw new Forbidden();
+  const { data, error } = await db().rpc("upgrade_assistant_connection", { p_key: Number(keyId), p_person: actor.personId });
+  if (error || typeof data !== "string") throw new Forbidden();
+  return data;
+}
+
+/** Adds one of the person's Workspaces to their connection, with scopes of its own checked for their role there.
+ * `to` is a connection, or a key made before connections (which is wrapped in one first). Writes `assistant.connected`
+ * in the added Workspace's Audit Log only. Answers the new key's id. */
+export async function addWorkspaceToConnection(actor: Actor, to: { connectionId: string } | { keyId: number }, workspaceId: string, scopes: unknown): Promise<number> {
+  if (actor.key) throw new Forbidden("A key cannot connect assistants.");
+  const ws = String(workspaceId ?? "");
+  const m = UUID.test(ws) ? (await personsWorkspaces(actor.personId, [ws])).get(ws) : undefined;
+  if (!m) throw new Error("Pick one of your own workspaces.");
+  const inThere: Actor = { personId: actor.personId, workspaceId: ws, role: m.role };
+  // The end date is the connection's; only the scopes are checked here (any valid date passes).
+  const checked = checkKeyRequest(inThere, scopes, tomorrow(), { assistant: true });
+  const connectionId = "keyId" in to ? await upgradeLegacyConnection(actor, to.keyId) : (await ownConnection(actor, to.connectionId)).id;
+  const { data: c } = await db().from("assistant_connections").select("expires_on, oauth_client_id").eq("id", connectionId).maybeSingle();
+  const { data: client } = await db().from("oauth_clients").select("name").eq("id", c?.oauth_client_id ?? "").maybeSingle();
+  // The key carries the assistant's name as it called itself.
+  const name = (client?.name ?? "An assistant").slice(0, 80);
+  const parts = keyParts();
+  const { data: id, error } = await db().rpc("add_key_to_connection", { p_connection: connectionId, p_person: actor.personId, p_workspace: ws, p_name: name, p_prefix: parts.prefix, p_secret_hash: parts.secret_hash, p_scopes: checked.scopes });
+  if (error || typeof id !== "number") {
+    const why = error?.message ?? "";
+    throw new Error(trialLimitMessage(error?.code) ?? (/already in/.test(why) ? "This assistant is already in that workspace." : /at most ten/.test(why) ? `At most ${MAX_CONNECTION_WORKSPACES} workspaces.` : "The workspace could not be added. Try again."));
+  }
+  await audit(inThere, { kind: "assistant.connected", object: { type: "access_key", id, name }, details: { scopes: checked.scopes, expires_on: c?.expires_on ?? null, added_later: true } });
+  return id;
+}
+
+/** Changes what the connection may do in one Workspace: the person's own key there, scopes checked for their role
+ * there as for any key. Only the person, signed in, may widen it. The Audit Log of that Workspace says so. */
+export async function setConnectionWorkspaceScopes(actor: Actor, keyId: number, scopes: unknown): Promise<void> {
+  if (actor.key) throw new Forbidden();
+  const { data: key } = await db().from("access_keys").select("id, name, workspace_id, scopes, connection_id").eq("id", Number(keyId)).eq("created_by", actor.personId).eq("kind", "assistant").is("revoked_at", null).maybeSingle();
+  if (!key) throw new Forbidden();
+  const m = (await personsWorkspaces(actor.personId, [key.workspace_id])).get(key.workspace_id);
+  if (!m) throw new Forbidden();
+  const inThere: Actor = { personId: actor.personId, workspaceId: key.workspace_id, role: m.role };
+  const checked = checkKeyRequest(inThere, scopes, tomorrow(), { assistant: true });
+  const { data: done } = await db().from("access_keys").update({ scopes: checked.scopes }).eq("id", key.id).is("revoked_at", null).select("id");
+  if (!done?.length) throw new Forbidden();
+  await audit(inThere, { kind: "assistant.scopes_changed", object: { type: "access_key", id: key.id, name: key.name }, details: { scopes: checked.scopes, before: key.scopes } });
+}
+
+/** Sets the Workspace a read uses when it names none: the person's own preference, one where the connection still has
+ * a working key. It writes no Workspace's log. */
+export async function setConnectionDefault(actor: Actor, connectionId: string, workspaceId: string): Promise<void> {
+  const c = await ownConnection(actor, connectionId);
+  const ws = String(workspaceId ?? "");
+  const { error } = UUID.test(ws) ? await db().rpc("set_connection_default", { p_connection: c.id, p_person: actor.personId, p_workspace: ws }) : { error: true };
+  if (error) throw new Forbidden();
+}
+
+/** Disconnects the person's connection everywhere: every key revoked and every token forgotten in one step, one Audit
+ * Log line in each Workspace. */
+export async function disconnectEverywhere(actor: Actor, connectionId: string): Promise<void> {
+  const c = await ownConnection(actor, connectionId);
+  await endConnection({ connectionId: c.id });
 }

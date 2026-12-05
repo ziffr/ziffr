@@ -49,6 +49,12 @@ export async function endWhatBlockedPersonMade(personId: string): Promise<number
   const keys = got(await db().from("access_keys").update({ revoked_at: now }).eq("created_by", id).is("feed_id", null).is("revoked_at", null).select("id, workspace_id, kind"));
   const assistants = keys.filter((k) => k.kind === "assistant").map((k) => k.id as number);
   if (assistants.length) got(await db().from("assistant_tokens").delete().in("access_key_id", assistants).select("access_key_id"));
+  // Their connections (spec 0089): revoked, their tokens and codes forgotten.
+  const connections = got(await db().from("assistant_connections").update({ revoked_at: now, default_workspace_id: null }).eq("person_id", id).is("revoked_at", null).select("id")).map((c) => c.id as string);
+  if (connections.length) {
+    got(await db().from("assistant_tokens").delete().in("connection_id", connections).select("connection_id"));
+    got(await db().from("oauth_codes").delete().in("connection_id", connections).select("connection_id"));
+  }
   for (const k of keys) bump(k.workspace_id, "accessKeys");
 
   // Webhooks a Workspace has that they made: switched off as an Owner would, their waiting messages dropped. A Workspace's

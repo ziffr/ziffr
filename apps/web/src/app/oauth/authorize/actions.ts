@@ -3,7 +3,7 @@
 // request travels back from the page as it came, and the core checks it again from scratch: nothing the page holds
 // is trusted, the workspace must be one of the person's, and the scopes and end date are a key's.
 import { redirect } from "next/navigation";
-import { approveConnection, denyConnection, OAuthError } from "@ziffr/core/assistant-connections";
+import { approveConnection, denyConnection, MAX_CONNECTION_WORKSPACES, OAuthError } from "@ziffr/core/assistant-connections";
 import { actorIn } from "@/lib/viewer";
 import { remoteMcpEnabled } from "@/lib/remote-mcp";
 
@@ -28,9 +28,11 @@ export async function answerConsent(_: ConsentState, form: FormData): Promise<Co
     if (form.get("answer") === "deny") {
       to = await denyConnection(request);
     } else {
-      const actor = await actorIn(String(form.get("workspace") ?? ""));
-      const scopes = form.getAll("scope").map(String).slice(0, 10);
-      to = (await approveConnection(actor, request, { scopes, endsOn: String(form.get("ends_on") ?? "") })).redirect;
+      // One row per ticked Workspace with its own scopes (spec 0089). One past the limit is kept so the core refuses it.
+      const ids = form.getAll("workspace").map(String).slice(0, MAX_CONNECTION_WORKSPACES + 1);
+      const actor = await actorIn(ids[0] ?? "");
+      const workspaces = ids.map((id) => ({ id, scopes: form.getAll(`scope:${id}`).map(String).slice(0, 25) }));
+      to = (await approveConnection(actor, request, { workspaces, defaultId: String(form.get("default") ?? ""), endsOn: String(form.get("ends_on") ?? "") })).redirect;
     }
   } catch (e) {
     return { error: e instanceof OAuthError ? e.message : (e as Error).message || "Not connected." };
