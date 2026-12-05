@@ -12,7 +12,7 @@ import { HeadsUpsHint, type HintState } from "./heads-up-hint";
 /** The Heads-ups of the person, or null when they could not be read just now. */
 async function read(actor: Actor): Promise<MyHeadsUps | null> {
   try {
-    return await myHeadsUps(actor);
+    return await myHeadsUps(actor, { audience: "member" });
   } catch {
     // Not the words of the error: nothing is told, and nothing says why.
     return null;

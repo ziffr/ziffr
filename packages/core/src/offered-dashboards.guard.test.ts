@@ -16,6 +16,8 @@ const ALLOWED = new Set([
   "packages/core/src/offered-dashboards.ts",
   "packages/core/src/dashboards.ts", // placing a Widget (edit rights checked first)
   "packages/core/src/offered-beyond.ts", // beyond members (spec 0088 ticket 7): links and Deck shares read as `beyond` only, through the switch
+  "packages/core/src/heads-up-offered.ts", // Heads-ups (spec 0088 ticket 10): the target's scan and lists read offered Metrics as `member` or `beyond` only
+  "packages/core/src/heads-ups.ts", // the scan and list ask heads-up-offered; the type of an offered Metric only
   "packages/core/src/offered-copies.ts", // copies (spec 0088 ticket 6): who keeps offered numbers in a Snapshot, how a Deck reads them live
   "packages/core/src/snapshots.ts", // type of a kept tile only; the readers of a person alone put offered numbers back (offeredKeptFor)
   "packages/core/src/types.ts", // the type of the block only

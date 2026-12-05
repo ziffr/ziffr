@@ -498,6 +498,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 
 - `allSeriesFor` (access.ts): the Metrics list and a Metric's page read every series as the person sees it, Totals worked out for them; a program reads one Metric's values through the API, which applies the same rule
 - `listHeadsUpsWith` (heads-ups.ts): the same list with the Metrics' names, which `myHeadsUps` reads for the API's Heads-ups list and the page; the plain `listHeadsUps` carries the same rules
+- `offeredNow` (heads-up-offered.ts): the Offered Metrics a Heads-up list or scan may name now, read through `readOfferedMetrics`; reached through `myHeadsUps` with an audience (the page: members; the API list: beyond), never by itself
 - `otherNamesOfMetrics` (submitted-names.ts): the Metric page reads the Other Names for its form; a program reads them on the Metric (`other_names`)
 - `auditLog` (audit-log.ts): the Audit Log page and its export
 - `exportAuditLog` (audit-log.ts): the Audit Log page and its export

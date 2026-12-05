@@ -40,6 +40,8 @@ import { numberStyleOf } from "./workspace-settings";
 import type { NumberStyle } from "./number-style";
 import type { Metric, Point } from "./types";
 import { workspaceToday } from "./workspace-clock";
+import { offeredNow, scanActor, type OfferedAudience, type OfferedNow } from "./heads-up-offered";
+import type { OfferedMetric } from "./offered-metrics";
 
 /** How long a Workspace's scan stands before the next may start, in hours. */
 export const SCAN_EVERY_HOURS = 6;
@@ -78,10 +80,12 @@ function windowColumns(w: Window, prefix: string): Record<string, unknown> {
 }
 
 /** A pair of the scan as a row of the table. */
-export function rowToDb(ws: string, row: PairRow, scannedAt: string): Record<string, unknown> {
+export function rowToDb(ws: string, row: PairRow, scannedAt: string, sources: ReadonlyMap<number, string> = new Map()): Record<string, unknown> {
   const { before } = row;
   return {
-    workspace_id: ws, metric_a: row.a, metric_b: row.b, span: row.span, through: row.through, scanned_at: scannedAt,
+    workspace_id: ws,
+    // Where an Offered Metric of the pair lives (null for a pair of the Workspace's own): the database refuses it without a live Offer, and purges it with the Offer.
+    source_workspace_id: sources.get(row.a) ?? sources.get(row.b) ?? null, metric_a: row.a, metric_b: row.b, span: row.span, through: row.through, scanned_at: scannedAt,
     ...windowColumns(row.full, ""),
     ...(before ? windowColumns(before, "before_") : {}),
     recent_r: before?.recent?.r ?? null, recent_n: before?.recent?.n ?? null, recent_low: before?.recent?.low ?? null, recent_drop_p: before?.recent?.dropP ?? null,
@@ -164,15 +168,26 @@ async function finalValues(ws: string, day: string, sees?: (metricId: number) =>
 /** Scans `subset` of a Workspace's Metrics (the ones in use) into pair rows, in memory: the 200 most recently updated of them, every
  * pair that may be compared. Nothing here looks at a Metric outside `subset`, except that a Derived Metric's values come from its
  * inputs (the values a person sees of it are those). `related` decides which pairs are left out. */
-async function scanSubset(ws: string, day: string, pick: (all: Metric[]) => Metric[], relatedOver: (all: Metric[]) => (a: number, b: number) => boolean): Promise<{ rows: PairRow[]; metrics: number; capped: boolean; notScanned: [number, number][] }> {
+async function scanSubset(ws: string, day: string, pick: (all: Metric[]) => Metric[], relatedOver: (all: Metric[]) => (a: number, b: number) => boolean, offered: readonly OfferedMetric[] = []): Promise<{ rows: PairRow[]; metrics: number; capped: boolean; notScanned: [number, number][] }> {
   const { metrics, yearStart, series, levels, updatedAmong } = await finalValues(ws, day);
   const chosen = pick(metrics);
   const updated = updatedAmong(chosen);
   const withValues = chosen.filter((m) => (series[m.slug]?.length ?? 0) > 0).map((m) => ({ id: m.id, period: m.period as Span, latest: updated(m) }));
-  const looked = capMetrics(withValues);
-  const { rows, skipped } = scanPairsCounted(looked, levels, relatedOver(chosen), day, yearStart);
+  // An Offered Metric is looked at like one of the Workspace's own and counts against the same 200 Metrics and the same work allowance
+  // (the scan runs once per target, so an Offer costs its source nothing more). It has values on its own Period only: a pair on a
+  // Common Period it cannot be laid out on is left out, and two Offered Metrics are never paired with each other.
+  const offeredIn = offered.filter((o) => o.series.length > 0).map((o) => ({ id: o.id, period: o.period as Span, latest: o.series[o.series.length - 1].period, points: o.series }));
+  const offeredBy = new Map(offeredIn.map((o) => [o.id, o]));
+  const levelsOf = (id: number, span: Span): Point[] | null => {
+    const o = offeredBy.get(id);
+    if (!o) return levels(id, span);
+    return o.period === span ? o.points.filter((p) => p.period < periodStart(day, span, yearStart)).map((p) => ({ period: p.period, value: p.value })) : null;
+  };
+  const related = relatedOver(chosen);
+  const looked = capMetrics([...withValues, ...offeredIn.map(({ id, period, latest }) => ({ id, period, latest }))]);
+  const { rows, skipped } = scanPairsCounted(looked, levelsOf, (a, b) => (offeredBy.has(a) && offeredBy.has(b)) || (!offeredBy.has(a) && !offeredBy.has(b) && related(a, b)), day, yearStart);
   // A scan that ran out of work has not looked at every pair, as one that was capped has not looked at every Metric: it is recorded as capped.
-  return { rows, metrics: looked.length, capped: withValues.length > looked.length || skipped.length > 0, notScanned: skipped };
+  return { rows, metrics: looked.length, capped: withValues.length + offeredIn.length > looked.length || skipped.length > 0, notScanned: skipped };
 }
 
 /** The Metrics `mine` (the ones a person may see, in use) as the Heads-ups about one Metric look at them: the 200 most recently updated that have values, each with
@@ -212,7 +227,10 @@ function relatedAmong(chosen: Metric[]): (a: number, b: number) => boolean {
  * claimed the scan. Reads and writes only this Workspace. */
 export async function scanWorkspace(ws: string, scannedAt: string, today?: string, steps: { afterFlag?: () => Promise<void>; afterRows?: () => Promise<void> } = {}): Promise<ScanResult> {
   const day = today ?? (await workspaceToday(ws));
-  const { rows, metrics, capped } = await scanSubset(ws, day, inUse, () => () => false);
+  // The Offered Metrics this Workspace's members are served now, read through the one read function (a `member` read is the same for every non-Guest member).
+  const actor = await scanActor(ws);
+  const offered: OfferedNow = actor ? await offeredNow(actor, "member", { withHeld: true }) : await offeredNow({ personId: "", workspaceId: ws, role: "member" }, "none");
+  const { rows, metrics, capped } = await scanSubset(ws, day, inUse, () => () => false, offered.served);
   const record = async (flag: boolean) => {
     const { error } = await db().from("heads_up_scans").upsert({ workspace_id: ws, metrics, pairs: rows.length, capped: flag }, { onConflict: "workspace_id" });
     if (error) throw new Error("The scan could not be recorded.");
@@ -226,12 +244,19 @@ export async function scanWorkspace(ws: string, scannedAt: string, today?: strin
   await record(Boolean(before?.capped) || capped);
   await steps.afterFlag?.();
   for (let i = 0; i < rows.length; i += CHUNK) {
-    const { error } = await db().from("heads_up_pairs").upsert(rows.slice(i, i + CHUNK).map((r) => rowToDb(ws, r, scannedAt)), { onConflict: "workspace_id,metric_a,metric_b" });
+    const { error } = await db().from("heads_up_pairs").upsert(rows.slice(i, i + CHUNK).map((r) => rowToDb(ws, r, scannedAt, offered.sources)), { onConflict: "workspace_id,metric_a,metric_b" });
     if (error) throw new Error("The pair table could not be written.");
   }
   // What this scan did not refresh is gone: a pair that can no longer be compared, or a Metric no longer in use.
-  const { error: staleError } = await db().from("heads_up_pairs").delete().eq("workspace_id", ws).lt("scanned_at", scannedAt);
+  const { error: staleError } = await db().from("heads_up_pairs").delete().eq("workspace_id", ws).is("source_workspace_id", null).lt("scanned_at", scannedAt);
   if (staleError) throw new Error("The pair table could not be cleaned.");
+  // A pair with an Offered Metric not refreshed goes too, unless its Offer stands and is only held back for a reason that can pass
+  // (archived, the maker without sight for now): every read hides it until then. An Offer that ended already took its pairs.
+  let staleOffered = db().from("heads_up_pairs").delete().eq("workspace_id", ws).not("source_workspace_id", "is", null).lt("scanned_at", scannedAt);
+  const held = [...offered.held].filter((id) => Number.isSafeInteger(id) && id > 0);
+  if (held.length) staleOffered = staleOffered.not("metric_a", "in", `(${held.join(",")})`).not("metric_b", "in", `(${held.join(",")})`);
+  const { error: staleOfferedError } = await staleOffered;
+  if (staleOfferedError) throw new Error("The pair table could not be cleaned.");
   await steps.afterRows?.();
   await record(capped);
   return { metrics, pairs: rows.length, capped };
@@ -308,7 +333,7 @@ async function ownHeads(ws: string, person: string, sig: string, now: number, la
  * cap cannot have left out a pair of theirs for the sake of one of someone else's. A person who sees fewer than two Metrics gets
  * none about two; the ones about one Metric (final values only, the correction over their own Metrics alone) need one. Takes the
  * Actor first; an Access Key is not an Actor here. */
-export async function listHeadsUps(actor: Actor, opts: { now?: number; lane?: "page" | "job" } = {}): Promise<HeadsUp[]> {
+export async function listHeadsUps(actor: Actor, opts: { now?: number; lane?: "page" | "job"; audience?: OfferedAudience } = {}): Promise<HeadsUp[]> {
   return (await listHeadsUpsWith(actor, opts)).heads;
 }
 
@@ -317,45 +342,53 @@ export type HeadsUpMetric = { id: number; name: string; slug: string };
 
 /** `listHeadsUps` and, with it, the name and slug of every Metric the person sees and that is in use (what a list needs to name
  * the Metrics of a Heads-up without reading them twice). Only Metrics the person may see are in `metrics`. */
-export async function listHeadsUpsWith(actor: Actor, opts: { now?: number; lane?: "page" | "job" } = {}): Promise<{ heads: HeadsUp[]; metrics: Map<number, HeadsUpMetric> }> {
+export async function listHeadsUpsWith(actor: Actor, opts: { now?: number; lane?: "page" | "job"; audience?: OfferedAudience } = {}): Promise<{ heads: HeadsUp[]; metrics: Map<number, HeadsUpMetric> }> {
   const ws = actor.workspaceId;
   const metrics = await getMetrics(ws);
   const seen = await visibleMetricIds(ws, actor.personId, metrics);
   const mine = inUse(metrics.filter((m) => seen.has(m.id)));
   if (mine.length === 0) return { heads: [], metrics: new Map() };
-  const names = new Map(mine.map((m) => [m.id, m.name]));
+  // Offered Metrics only for who is told what they are: a non-Guest member for `member`, a key for `beyond` with the Offer's switch.
+  // No audience (a message, a caller that did not say) means none, and a Guest never gets one.
+  const offered = await offeredNow(actor, actor.role === "guest" ? "none" : opts.audience ?? "none");
+  const names = new Map([...mine.map((m) => [m.id, m.name] as const), ...offered.served.map((o) => [o.id, o.name] as const)]);
   const [style, yearStart, day] = await Promise.all([numberStyleOf(ws), yearStartOf(ws), workspaceToday(ws)]);
   const ctx = { style, yearStart };
   // The Heads-ups about two Metrics: a person who sees fewer than two has none.
-  const pairs = mine.length < 2 ? [] : await pairHeadsUps(actor, mine, names, ctx, day, opts);
+  const pairs = mine.length + offered.served.length < 2 ? [] : await pairHeadsUps(actor, mine, names, ctx, day, opts, offered);
   const singles = await singleHeads(actor, metrics, mine, ctx, day, opts);
-  return { heads: [...pairs, ...singles], metrics: new Map(mine.map((m) => [m.id, { id: m.id, name: m.name, slug: m.slug }])) };
+  // An Offered Metric is named by its id and name alone (no slug: it is not a Metric of this Workspace to open).
+  const named = new Map<number, HeadsUpMetric>([...mine.map((m) => [m.id, { id: m.id, name: m.name, slug: m.slug }] as const), ...offered.served.map((o) => [o.id, { id: o.id, name: o.name, slug: "" }] as const)]);
+  return { heads: [...pairs, ...singles], metrics: named };
 }
 
 // What a kept result is matched against, besides which Metrics: names, slugs and formulas (the rule for related pairs) and the number style.
 const hashOf = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
 // The Heads-ups about two Metrics among `mine`; see listHeadsUps.
-async function pairHeadsUps(actor: Actor, mine: Metric[], names: Map<number, string>, ctx: { style: NumberStyle; yearStart: YearStart }, day: string, opts: { now?: number; lane?: "page" | "job" }): Promise<HeadsUp[]> {
+async function pairHeadsUps(actor: Actor, mine: Metric[], names: Map<number, string>, ctx: { style: NumberStyle; yearStart: YearStart }, day: string, opts: { now?: number; lane?: "page" | "job" }, offered: OfferedNow): Promise<HeadsUp[]> {
   const ws = actor.workspaceId;
   // One statement answers both whether the table's rows were chosen by the cap and, only if not, the rows: they are read from one
   // snapshot, so a scan running meanwhile cannot make them disagree (and while it runs the flag only gets stricter).
-  const { data: answer, error: readError } = await db().rpc("visible_heads_up_pairs", { p_ws: ws, p_ids: mine.map((m) => m.id) });
+  const { data: answer, error: readError } = await db().// p_ids holds the Offered Metrics served NOW: a stored pair of one that is not (ended, archived, not allowed to this audience) is not returned, whatever the table holds.
+  rpc("visible_heads_up_pairs", { p_ws: ws, p_ids: [...mine.map((m) => m.id), ...offered.served.map((o) => o.id)] });
   // Fail closed: without the answer, nothing is told.
   if (readError || !answer) throw new Error("Heads-ups could not be read. Try again in a moment.");
   const { capped, rows: stored } = answer as { capped: boolean; rows: Record<string, unknown>[] };
   // Pairs one of whose Metrics is worked out from the other, or both from the same, are left out: over the Metrics they see.
   const make = (rows: PairRow[], notScanned: readonly (readonly [number, number])[] = []) => {
     const related = relatedAmong(mine);
-    const unrelated = (a: number, b: number) => names.has(a) && names.has(b) && !related(a, b);
+    const own = new Set(mine.map((m) => m.id));
+    // Two Offered Metrics are never a pair; one of the person's own with an Offered one is related to nothing (no formula of ours names it).
+    const unrelated = (a: number, b: number) => names.has(a) && names.has(b) && (own.has(a) || own.has(b)) && (!own.has(a) || !own.has(b) || !related(a, b));
     // Only the pairs this person could have been told about count as not scanned: not one with a Metric they may not see, nor a related pair.
     return headsUpsFrom(rows.filter((r) => unrelated(r.a, r.b)), names, ctx, notScanned.filter(([a, b]) => unrelated(a, b)).length);
   };
-  const extra = hashOf([ctx, mine.map((m) => [m.id, m.name, m.slug, m.formula ?? null])]);
+  const extra = hashOf([ctx, mine.map((m) => [m.id, m.name, m.slug, m.formula ?? null]), offered.served.map((o) => [o.id, o.name, o.period, o.series.length, o.series.at(-1)?.period ?? null, o.series.at(-1)?.value ?? null])]);
   return capped
-    ? await ownHeads(ws, actor.personId, signature(mine.map((m) => m.id), extra), opts.now ?? Date.now(), opts.lane ?? "page", async () => {
-        const own = await scanSubset(ws, day, () => mine, () => () => false);
-        return make(own.rows, own.notScanned);
+    ? await ownHeads(ws, actor.personId, signature([...mine.map((m) => m.id), ...offered.served.map((o) => o.id)], extra), opts.now ?? Date.now(), opts.lane ?? "page", async () => {
+        const alone = await scanSubset(ws, day, () => mine, () => () => false, offered.served);
+        return make(alone.rows, alone.notScanned);
       })
     : make(stored.map(rowFromDb));
 }
