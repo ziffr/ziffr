@@ -12,7 +12,7 @@ describe("the sidebar's Workspace tree and Settings list", () => {
     for (const role of ["owner", "admin"] as const) expect(hrefs(role)).toEqual(expect.arrayContaining(["/settings/feeds", "/settings/webhooks", "/settings/usage", "/audit", "/settings/workspace#size"]));
     for (const href of ["/settings/feeds", "/settings/webhooks", "/settings/usage", "/audit", "/settings/workspace#size"]) expect(hrefs("member")).not.toContain(href);
     expect(hrefs("member")).toEqual(expect.arrayContaining(["/settings/workspace", "/themes", "/settings/packs", "/settings/keys", "/changes"]));
-    expect(workspaceTree("member").map((l) => l.label)).toEqual(["Members and Groups", "Workflows", "Connectors", "Settings"]);
+    expect(workspaceTree("member").map((l) => l.label)).toEqual(["Members and Groups", "My content", "Workflows", "Connectors", "Settings"]);
   });
   it("lists the Library, next to Packs, for everyone but Guests", () => {
     for (const role of ["owner", "admin", "member"] as const) {
