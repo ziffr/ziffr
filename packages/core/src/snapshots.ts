@@ -383,7 +383,8 @@ function withWords(widgets: Widget[], words: SnapshotWords): Widget[] {
 /** Opens a Snapshot to read: its widgets carry the words written about them, drawn from the data it kept. */
 /** `opts.asPerson` is said only by a caller that reads for a signed-in person on their own screen: it alone is given the offered numbers a
  * copy kept (spec 0088 D5). Never inferred from the actor: the API and every key path leave it out and get none. It must only be
- * passed by code serving a signed-in person (web pages), never by key, link, job, email or export code. */
+ * passed by code serving a signed-in person (web pages), never by key, link, job, email or export code. The Deck PDF/PPTX export is
+ * built in the browser from the page data, so a signed-in member's exported file holds the same numbers as their screen (the owner's open question; behaviour unchanged). */
 export async function openSnapshot(actor: Actor, snapshotId: number, opts: { asPerson?: boolean } = {}): Promise<OpenSnapshot> {
   const { row, role, writer } = await readable(actor, snapshotId, `${SUMMARY}, frozen, words`);
   const frozen = row.frozen as Frozen;

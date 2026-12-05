@@ -15,7 +15,7 @@ import { linkTo } from "./deliveries";
 import { addressIn, brandedParts, headerSafe, sentByLine, isAddress, mailboxKey, mailOn, sendMail, type MailTransport } from "./mail";
 import { sendingHeldBack } from "./user-block";
 import { assertMayLeave } from "./practice";
-import { audit, recordAudit } from "./audit-log";
+import { audit, auditOrRefuse, recordAudit } from "./audit-log";
 import { assertNotTrial, trialEnded, trialEndsAt, trialInvitationMessage, trialLimitMessage } from "./trials";
 import { trialInvitedWords } from "./trial-words";
 import { signInvitationStopToken } from "./invitation-stop";
@@ -335,6 +335,12 @@ export async function setRole(actor: Actor, personId: string, role: WorkspaceRol
     const { count } = await db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("owner_id", personId);
     if (count) throw new Error(`They own ${count} Metric${count === 1 ? "" : "s"}. Hand ${count === 1 ? "it" : "them"} over first, or remove them and pick who takes over.`);
   }
+  // A change from or to Guest is recorded BEFORE it is made and refused when it cannot be: the Audit Log's role history decides who
+  // was a Guest when an Offer ended (the kept offered numbers of a copy), so a Guest promoted unrecorded would later read kept offered
+  // numbers. A failed update afterwards leaves the person a Guest or still one: both directions fail closed. Other changes stay best-effort.
+  const roleEvent = { kind: "member.role_changed" as const, object: { type: "person" as const, id: personId, name: await personName(personId, actor.workspaceId) }, details: { from: current.role, to: role } };
+  const involvesGuest = current.role !== role && (current.role === "guest" || role === "guest");
+  if (involvesGuest) await auditOrRefuse(actor, roleEvent);
   // Written only over the role that was checked above: a change made meanwhile (a transfer of ownership) stands.
   const { data: changed, error } = await db().from("memberships").update({ role }).eq("workspace_id", actor.workspaceId).eq("user_id", personId).eq("role", current.role).select("user_id");
   // The database refuses to leave a workspace without an Owner, also when two changes race.
@@ -342,7 +348,7 @@ export async function setRole(actor: Actor, personId: string, role: WorkspaceRol
   if (!changed?.length) throw new Error("The role changed meanwhile; try again.");
   // A Guest has no Personal Webhooks: they ended with the change (the database removed them); the Audit Log says so.
   if (role === "guest" && current.role !== "guest") await recordPersonalWebhookEnds({ workspaceId: actor.workspaceId, personId, by: actor.personId });
-  if (current.role !== role) await audit(actor, { kind: "member.role_changed", object: { type: "person", id: personId, name: await personName(personId, actor.workspaceId) }, details: { from: current.role, to: role } });
+  if (current.role !== role && !involvesGuest) await audit(actor, roleEvent);
 }
 
 const ONLY_OWNER_TRANSFERS = "Only an Owner can transfer ownership.";

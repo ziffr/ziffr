@@ -9,9 +9,10 @@ import { Forbidden, type Actor, type KeyActor } from "./actor";
 import { getDashboardWithKey } from "./api-dashboards";
 import { createDashboard, placeWidget, updateWidget } from "./dashboards";
 import { audit } from "./audit-log";
+import { setRole } from "./invitations";
 import { db } from "./db";
 import { endLostOffers, listOffersOfMetric } from "./offers";
-import { assertSeesForCopy } from "./offered-copies";
+import { assertSeesForCopy, offeredKeptFor, offeredToKeep } from "./offered-copies";
 import { offeredTiles } from "./offered-dashboards";
 import { workspace } from "./test/db-fixtures";
 import { makeDeckFromDashboard } from "./deck-write";
@@ -411,5 +412,55 @@ describe("Decks that show an Offered Metric are live (D5)", () => {
     const s = await withOffer(); await dashboardWithBoth(s);
     await end(s);
     await expect(makeDeckFromDashboard(s.mine, s.board)).rejects.toThrow(/offered by another Workspace/);
+  });
+});
+
+describe("role history for kept offered numbers (D5)", () => {
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  it("a Guest promoted through setRole after the Offer ended is denied; a member who was never a Guest is given it", async () => {
+    const s = await withOffer(); await dashboardWithBoth(s);
+    const g = await viewer(s, "guest"); const m = await viewer(s);
+    await later();
+    const id = await takeSnapshot(s.mine, s.board, { kind: "month", start: "2026-01-01" }); await showSnapshot(s.mine, id);
+    await end(s); await later();
+    await setRole(s.actor(s.maker, "owner"), g, "member");
+    expect((await must(db().from("memberships").select("role").eq("workspace_id", s.target).eq("user_id", g).single()))!.role).toBe("member");
+    expect(await offeredFor(s, s.actor(g), id)).toBe(false);
+    expect(await offeredFor(s, s.actor(m), id)).toBe(true);
+  });
+  it("a copy older than the Audit Log is kept is not given to a person with no role event; a recent one is", async () => {
+    const s = await setup(); await s.offer({ created_at: ago(1200) });
+    const p = await s.person("member");
+    await must(db().from("memberships").update({ created_at: ago(1100) }).eq("workspace_id", s.target).eq("user_id", p));
+    // `offeredKeptFor` takes the copy's time, so an old copy is shown to it directly (a Snapshot's own time cannot be changed).
+    const kept = await offeredToKeep(s.mine, [s.metric.id], "2026-02-01");
+    expect(kept).toBeDefined();
+    await end(s);
+    expect(Boolean(await offeredKeptFor(s.actor(p), kept, ago(0.001)))).toBe(true);
+    expect(Boolean(await offeredKeptFor(s.actor(p), kept, ago(1000)))).toBe(false);
+  });
+  it("an Offer that ended before the copy does not vouch for it (Offer A, demoted, Offer B, copy, promoted again)", async () => {
+    const s = await setup();
+    const a = await s.offer(); await dashboardWithBoth(s);
+    const x = await viewer(s); const m = await viewer(s);
+    const owner = s.actor(s.maker, "owner");
+    await must(db().from("offers").update({ withdrawn_at: new Date().toISOString() }).eq("id", a.id)); await later();
+    await setRole(owner, x, "guest"); await later();
+    const b = await s.offer(); await later();
+    const id = await takeSnapshot(s.mine, s.board, { kind: "month", start: "2026-01-01" }); await showSnapshot(s.mine, id);
+    await later(); await must(db().from("offers").update({ withdrawn_at: new Date().toISOString() }).eq("id", b.id)); await later();
+    await setRole(owner, x, "member");
+    expect(await offeredFor(s, s.actor(x), id)).toBe(false);
+    expect(await offeredFor(s, s.actor(m), id)).toBe(true);
+  });
+  it("cuts the Breakdowns of a copy at the period end", async () => {
+    const s = await withOffer();
+    const obs = (await must(db().from("observations").select("id, period_start").eq("metric_id", s.metric.id))) as Array<{ id: number; period_start: string }>;
+    for (const o of obs) await must(db().from("breakdown_rows").insert({ observation_id: o.id, label: o.period_start === "2026-01-01" ? "Janshop" : "Febshop", value: 1, position: 0, workspace_id: s.src.id }));
+    await dashboardWithBoth(s);
+    const id = await takeSnapshot(s.mine, s.board, { kind: "month", start: "2026-01-01" }); await showSnapshot(s.mine, id);
+    const shown = JSON.stringify(await openSnapshot(s.mine, id, { asPerson: true }));
+    expect(shown).toContain("Janshop");
+    expect(shown).not.toContain("Febshop");
   });
 });

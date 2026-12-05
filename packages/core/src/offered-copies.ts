@@ -15,6 +15,7 @@
 // Nothing here widens who sees an own Metric; it only decides about Metrics that are not the Workspace's own.
 import { Forbidden, type Actor } from "./actor";
 import { offersAreOn } from "./accepts-offers";
+import { auditKeepDays } from "./audit-retention";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
 import { assertSeesMetricsOrOffered, notOwn, offeredTiles, type OfferedTile } from "./offered-dashboards";
@@ -60,8 +61,9 @@ export async function offeredToKeep(actor: Actor, ids: number[], end: string): P
 }
 
 /** The role a person had in a Workspace at a moment, from the Audit Log's `member.role_changed` events (plain time, sealed details):
- * the last change before it names the role then; else the first change after it names the role before; else the role now.
- * The log is best-effort and kept for a limited time (a gap: an event lost to it reads as no change); an unreadable log is a Guest. */
+ * the last change before it names the role then; else the first change after it names the role before; else the role now, unless the
+ * moment is older than the Audit Log is kept (an event may have been removed, so a doubt denies: a Guest). A change from or to Guest
+ * is refused when it cannot be recorded (`setRole`), so no such event is missing inside the kept time. An unreadable log is a Guest. */
 async function roleAt(ws: string, personId: string, at: number, now: string): Promise<string> {
   const found = await db().from("audit_events").select("id, at, details").eq("workspace_id", ws).eq("kind", "member.role_changed").eq("object_type", "person").eq("object_id", personId).order("at");
   if (found.error) return "guest";
@@ -72,6 +74,8 @@ async function roleAt(ws: string, personId: string, at: number, now: string): Pr
   if (before) return typeof before.to === "string" ? before.to : "guest";
   const after = changes.find((c) => c.t > at);
   if (after) return typeof after.from === "string" ? after.from : "guest";
+  // No event: the role did not change since, unless retention removed the event. Older than the kept time, that cannot be told.
+  if (at < Date.now() - (await auditKeepDays()) * 86_400_000) return "guest";
   return now;
 }
 
@@ -94,16 +98,19 @@ export async function offeredKeptFor(actor: Pick<Actor, "personId" | "workspaceI
   if (!Number.isFinite(joined)) return undefined;
   // Served now: read as a person in the target, exactly as a live tile is (`member`; a key or Guest would get nothing).
   const served = await readOfferedMetrics(actor as Actor, ids, "member");
-  const offers = await db().from("offers").select("metric_id, withdrawn_at").eq("target_workspace_id", actor.workspaceId).in("metric_id", ids);
+  const offers = await db().from("offers").select("metric_id, withdrawn_at, created_at").eq("target_workspace_id", actor.workspaceId).in("metric_id", ids);
   if (offers.error) return undefined;
   const out: Record<number, OfferedTile> = {};
   for (const id of ids) {
     if (offered[id]?.state !== "available") continue;
     let could = Boolean(served[id]);
     if (!could) {
-      const ofThis = (offers.data ?? []).filter((o) => o.metric_id === id);
+      // Only an Offer that could have served the copy: one made after the copy was taken did not.
+      const ofThis = (offers.data ?? []).filter((o) => o.metric_id === id && Date.parse(String(o.created_at)) <= copied);
       for (const o of ofThis) {
         const stamped = o.withdrawn_at === null ? Infinity : Date.parse(String(o.withdrawn_at));
+        // One that ended before the copy was taken did not serve it (a stamp is never earlier than the real end).
+        if (stamped < copied) continue;
         const end = Math.min(copied, stamped);
         if (!Number.isFinite(end) || joined > end) continue;
         if (await roleAt(actor.workspaceId, actor.personId, end, role) !== "guest") { could = true; break; }
