@@ -453,13 +453,25 @@ export async function listMyAssistantCards(actor: Actor): Promise<AssistantCard[
 }
 
 /** Disconnects one of the person's own assistants, in whichever of their Workspaces it is: revoked as its key, its
- * tokens forgotten, audited there. Anything else (another person's, a program's key, unknown) is refused alike. */
+ * tokens forgotten, audited there. Removing the default Workspace passes the default to the one other, or is refused
+ * when there are several. Anything else (another person's, a program's key, unknown) is refused alike. */
 export async function disconnectMine(actor: Actor, keyId: number): Promise<void> {
   if (actor.key) throw new Forbidden();
-  const { data: key } = await db().from("access_keys").select("workspace_id").eq("id", Number(keyId)).eq("created_by", actor.personId).eq("kind", "assistant").maybeSingle();
+  const { data: key } = await db().from("access_keys").select("workspace_id, connection_id").eq("id", Number(keyId)).eq("created_by", actor.personId).eq("kind", "assistant").maybeSingle();
   if (!key) throw new Forbidden();
   const { data: m } = await db().from("memberships").select("role").eq("workspace_id", key.workspace_id).eq("user_id", actor.personId).maybeSingle();
   if (!m) throw new Forbidden();
+  // Taking the default Workspace away must not leave the connection without one: with one key left that one becomes
+  // the default, with several the person chooses (the assistant never guesses where to act).
+  if (key.connection_id) {
+    const { data: conn } = await db().from("assistant_connections").select("default_workspace_id").eq("id", key.connection_id).maybeSingle();
+    if (conn?.default_workspace_id === key.workspace_id) {
+      const { data: others } = await db().from("access_keys").select("workspace_id").eq("connection_id", key.connection_id).is("revoked_at", null).neq("id", Number(keyId));
+      if ((others?.length ?? 0) > 1) throw new Error("Choose another default Workspace first.");
+      // Before the revoke, which would empty the default; if that key cannot act, the default stays empty as before.
+      if (others?.length === 1) await db().rpc("set_connection_default", { p_connection: key.connection_id, p_person: actor.personId, p_workspace: others[0].workspace_id });
+    }
+  }
   await revokeAccessKey({ personId: actor.personId, workspaceId: key.workspace_id, role: m.role as Actor["role"] }, Number(keyId));
 }
 

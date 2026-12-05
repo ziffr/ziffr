@@ -45,6 +45,8 @@ function ScopeBoxes({ scopes, onChange, canCreate }: { scopes: Scope[]; onChange
 /** Change what the assistant may do in one workspace, or take that workspace away from it. */
 function RowSheet({ card, row, canCreate, onClose }: { card: AssistantCard; row: AssistantRow; canCreate: boolean; onClose: () => void }) {
   const [scopes, setScopes] = useState<Scope[]>(row.scopes as Scope[]);
+  // The core refuses this too: with two or more other Workspaces the person picks the new default first.
+  const mustChooseDefault = row.isDefault && card.rows.filter((r) => r.keyId !== row.keyId && !r.ended).length > 1;
   const [pending, start] = useTransition();
   const run = (work: () => Promise<unknown>, done: string) => start(async () => {
     try { unwrap(await work()); toast.success(done); onClose(); } catch (e) { toast.error("Not done", { description: shown(e) }); }
@@ -60,8 +62,9 @@ function RowSheet({ card, row, canCreate, onClose }: { card: AssistantCard; row:
           <ScopeBoxes scopes={scopes} onChange={setScopes} canCreate={canCreate} />
           <div className="flex flex-wrap gap-2">
             <Button type="button" disabled={pending || !scopes.length} onClick={() => run(() => setAssistantScopes(row.keyId, scopes), "Saved")}>Save</Button>
-            {card.rows.length > 1 && <Button type="button" variant="outline" disabled={pending} onClick={() => run(() => disconnectAssistant(row.keyId), "Removed from this assistant")}>Remove from this assistant</Button>}
+            {card.rows.length > 1 && !mustChooseDefault && <Button type="button" variant="outline" disabled={pending} onClick={() => run(() => disconnectAssistant(row.keyId), "Removed from this assistant")}>Remove from this assistant</Button>}
           </div>
+          {mustChooseDefault && <p className="text-sm text-muted-foreground">Make another Workspace the default to remove this one.</p>}
         </div>
       </SheetContent>
     </Sheet>

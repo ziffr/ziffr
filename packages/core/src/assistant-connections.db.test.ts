@@ -363,6 +363,22 @@ describe("one connection for several Workspaces", () => {
     expect((await db().from("assistant_connections").select("revoked_at").eq("id", made.connectionId).single()).data!.revoked_at).toBeNull();
     expect((await db().from("access_keys").select("revoked_at").eq("id", made.keyIds[s.w.id]).single()).data!.revoked_at).toBeNull();
   });
+  it("passes the default to the one other Workspace when the default is removed, and refuses when several remain", async () => {
+    const { s, w2 } = await two("owner");
+    const made = await both(s, w2);
+    await disconnectMine(s.actor, made.keyIds[s.w.id]);
+    const def = async () => (await db().from("assistant_connections").select("default_workspace_id").eq("id", made.connectionId).single()).data!.default_workspace_id;
+    expect(await def()).toBe(w2.id);
+    const w3 = await workspace(); cleanups.push(w3.cleanup);
+    await db().from("memberships").insert({ workspace_id: w3.id, user_id: s.ben, role: "owner" });
+    await addWorkspaceToConnection(s.actor, { connectionId: made.connectionId }, w3.id, ["metrics:read"]);
+    const w4 = await workspace(); cleanups.push(w4.cleanup);
+    await db().from("memberships").insert({ workspace_id: w4.id, user_id: s.ben, role: "owner" });
+    await addWorkspaceToConnection(s.actor, { connectionId: made.connectionId }, w4.id, ["metrics:read"]);
+    await expect(disconnectMine(s.actor, made.keyIds[w2.id])).rejects.toThrow("Choose another default Workspace first.");
+    expect(await def()).toBe(w2.id);
+    expect((await db().from("access_keys").select("revoked_at").eq("id", made.keyIds[w2.id]).single()).data!.revoked_at).toBeNull();
+  });
   it("ends the connection and forgets its tokens when its only key is disconnected, and refuses adding a Workspace", async () => {
     const { s, w2 } = await two("member");
     const first = await approveConnection(s.actor, s.params, { workspaces: [{ id: s.w.id, scopes: ["metrics:read"] }], defaultId: s.w.id, endsOn: inDays(30) });
