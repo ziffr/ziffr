@@ -29,8 +29,9 @@ import { NOT_IN_DASHBOARD_TEMPLATES, toDashboardTemplate, toDeckTemplate, toWork
 import { cleanSlideShapes, storedCovers, storedSlides } from "./templates";
 import { deckFile, settingsOf, slideShapeOf, titleOf, type TextFit } from "./pack-export";
 import { themeToFile } from "./theme-file";
+import { offerRecords } from "./workspace-export-offers";
 import { writeWorkspaceExport } from "./workspace-export-file";
-import { exportDocumentProblem, exportNumbersProblem, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_TOTALS_FORMAT, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { exportDocumentProblem, exportNumbersProblem, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_TOTALS_FORMAT, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { readParents } from "@ziffr/pack/breakdown-parents";
 import { checkPackFormula, type FormulaEntry } from "@ziffr/pack/formula-check";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
@@ -550,6 +551,7 @@ async function plan(actor: Actor, everything = false): Promise<Plan> {
   await deckRecords(c);
   await workflowRecords(c);
   await shareRecords(c);
+  records.push(...(await offerRecords(actor, ws, c.everything, metrics, metricLabel)));
   await setUpRecordsStay(c);
   // More of a kind than the format holds is refused now, before a byte goes out, not found by the writer half way.
   const kinds = new Map<string, number>();
@@ -557,6 +559,8 @@ async function plan(actor: Actor, everything = false): Promise<Plan> {
   for (const [kind, max] of Object.entries(WORKSPACE_EXPORT_LIMITS.perKind)) if ((kinds.get(kind) ?? 0) > max) throw new Error(`This Workspace has more ${kind} records than a Workspace Export holds (${max.toLocaleString("en")}).`);
   // A file that holds a Total is the newer format, which an older Ziffr refuses by name (spec 0058).
   if (records.some((r) => r.kind === "total")) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_TOTALS_FORMAT;
+  // One that holds an Offer is newer still (spec 0088).
+  if (records.some((r) => r.kind === "offer")) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_OFFERS_FORMAT;
   const labels: ExportLabels = { person: c.personLabel, group: c.groupLabel, metric: metricLabel, ...c.labelOf };
   return { records, leftOut, workspaceName: headerName, yearStart, metrics, labels };
 }

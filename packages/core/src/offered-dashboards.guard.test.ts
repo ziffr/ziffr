@@ -28,6 +28,7 @@ const ALLOWED = new Set([
 // Files that may name the readers by their exact path, not by a pattern on their file names: the Offers screens and logic.
 const EXEMPT = new Set([
   "packages/core/src/offers.ts",
+  "packages/core/src/workspace-export-offers.ts", // the Workspace Export lists received Offers by name only, gated, no values
   "packages/core/src/accepts-offers.ts",
   "apps/web/src/app/offer-actions.ts",
 ]);
