@@ -10,6 +10,7 @@ import type { MailTransport } from "./mail";
 import { db } from "./db";
 import { actingAdmin, recordInstallationEventStrict, type InstallationActor } from "./installation-admins";
 import { ServerFault } from "./server-fault";
+import { tellOwnersCancelledByAdmin } from "./workspace-deletion-request";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FAILED = "That did not work. Try again.";
@@ -56,14 +57,15 @@ export async function waitingDeletions(actor: InstallationActor): Promise<Waitin
 
 /** Cancels one waiting request, by an Installation Admin. Nothing deleted yet is left as it was; a request the job has
  * started cannot be cancelled. Audited by id. A request already gone is refused plainly. A person's request also sends the
- * person an email that it was cancelled; `emailed` says whether it went (a failed email never undoes the cancel). A Workspace
- * request sends none: who is told there is not decided yet. */
+ * person an email that it was cancelled; a Workspace request emails the Workspace's Owners the same way (as its request and
+ * reminder notices do). `emailed` says whether it went (a failed email never undoes the cancel). */
 export async function cancelWaitingDeletion(actor: InstallationActor, kind: unknown, id: unknown, transport?: MailTransport): Promise<{ emailed: boolean | null }> {
   await actingAdmin(actor);
   if (kind !== "person" && kind !== "workspace") throw new Refused("There is no such request any more.");
   if (typeof id !== "string" || id.length > 64 || !UUID.test(id)) throw new Refused("There is no such request any more.");
   const lapsed = new Date(Date.now() - RUN_LEASE_MINUTES * 60_000).toISOString();
   let cancelled: boolean;
+  let workspaceName = "";
   if (kind === "person") {
     // The person's row stays (it holds the day's count of codes); only the confirmation and the code end.
     const { data, error } = await db().from("account_deletions").update({ confirmed_at: null, path: null, run_at: null, run_started_at: null, refused: null, requested_by_admin: false, code_expires_at: new Date(Date.now() - 1000).toISOString() })
@@ -71,12 +73,14 @@ export async function cancelWaitingDeletion(actor: InstallationActor, kind: unkn
     if (error) throw new ServerFault(FAILED);
     cancelled = !!data?.length;
   } else {
+    // The name is read before the request goes, for the Owners' email; the Workspace itself stays.
+    workspaceName = String((await db().from("workspaces").select("name").eq("id", id).maybeSingle()).data?.name ?? "your Workspace");
     const { data, error } = await db().from("workspace_deletions").delete().eq("workspace_id", id).or(`run_started_at.is.null,run_started_at.lt.${lapsed}`).select("workspace_id");
     if (error) throw new ServerFault(FAILED);
     cancelled = !!data?.length;
   }
   if (!cancelled) throw new Refused("That request is gone or the job has already started it, so it cannot be cancelled.");
   await recordInstallationEventStrict(actor.personId, kind === "person" ? "account_deletion.admin_cancelled" : "workspace.deletion_cancelled_admin", id).catch(() => { throw new ServerFault("The request was cancelled but the audit line could not be written."); });
-  // Only the person is told (owner decision); the Workspace's Owners are not yet, so no mail there.
-  return { emailed: kind === "person" ? await mailDeletionCancelledByAdmin(id, transport) : null };
+  // Best effort: a failed email never undoes the cancel (the web action says so).
+  return { emailed: kind === "person" ? await mailDeletionCancelledByAdmin(id, transport) : await tellOwnersCancelledByAdmin(id, workspaceName) };
 }

@@ -33,6 +33,19 @@ describe("waiting deletions", () => {
     await expect(cancelWaitingDeletion(admin.actor, "workspace", w.id)).rejects.toThrow(/gone/);
   });
 
+  it("emails the Owners of a Workspace when an Installation Admin cancels its deletion", async () => {
+    const admin = await installationAdmin(); cleanups.push(admin.cleanup);
+    const w = await workspace("Owners Ltd"); cleanups.push(w.cleanup);
+    const owner = await w.person("owner", { id: randomUUID(), email: `owner-${randomUUID().slice(0, 8)}@example.test` });
+    await requestWorkspaceDeletionAsAdmin(admin.actor, w.id, "Owners Ltd");
+    const notices = async () => (await db().from("deliveries").select("id").eq("workspace_id", w.id).eq("recipient_id", owner).eq("kind", "notice")).data?.length ?? 0;
+    const before = await notices(); // the request's own notice
+    const res = await cancelWaitingDeletion(admin.actor, "workspace", w.id);
+    expect(res.emailed).toBe(true);
+    expect(await notices()).toBe(before + 1);
+    expect((await db().from("workspace_deletions").select("workspace_id").eq("workspace_id", w.id)).data).toEqual([]);
+  });
+
   it("cancels a person's request and refuses a started run", async () => {
     const admin = await installationAdmin(); cleanups.push(admin.cleanup);
     const w = await workspace("Person Ltd"); cleanups.push(w.cleanup);
