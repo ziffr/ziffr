@@ -54,12 +54,12 @@ begin
   if new.workspace_id = 'd3e00000-0000-4000-8000-000000000001'::uuid then
     raise exception 'The demo takes no part in an Offer' using errcode = 'ZF495';
   end if;
-  select of.id, of.source_workspace_id into o
-    from offers of
-    join workspaces t on t.id = of.target_workspace_id and t.accepts_offers
-    join metrics m on m.id = of.metric_id and m.workspace_id = of.source_workspace_id and m.archived_at is null
-    where of.metric_id = new.metric_id and of.target_workspace_id = new.workspace_id and of.withdrawn_at is null
-    for share of of;
+  select ofr.id, ofr.source_workspace_id into o
+    from offers ofr
+    join workspaces t on t.id = ofr.target_workspace_id and t.accepts_offers
+    join metrics m on m.id = ofr.metric_id and m.workspace_id = ofr.source_workspace_id and m.archived_at is null
+    where ofr.metric_id = new.metric_id and ofr.target_workspace_id = new.workspace_id and ofr.withdrawn_at is null
+    for share of ofr;
   if not found then
     raise exception 'No live Offer of this Metric to this Workspace' using errcode = 'ZF495';
   end if;
