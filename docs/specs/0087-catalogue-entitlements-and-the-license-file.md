@@ -359,7 +359,7 @@ Also on the way: the glossary edits of ticket 1, a user guide chapter for the Li
 12. **The name People Allowance.** Recommended: People Allowance. Alternative: Member Allowance (but Guests are not Members, which is the open point of 10).
 13. **How long may an Organisation lag before the alarm** (point 3 of "A catalogue change reaches everyone")? Recommended: one hour.
 14. **A lawyer for the compliance and audit clause.** Recommended: ask a lawyer to word it before the first license is issued; it is the one door-open item that cannot be added later ("Detection later (not now)", 3e).
-15. **How long is the update period of a perpetual License?** Recommended: three years from the purchase date (`rel`), stated at checkout in plain words ("covers every Ziffr release up to <date>"), the price set by the owner; after that the License is upgraded at a price the owner sets.
+15. **How long is the update period of a perpetual License?** Decided (owner, 2026-12-05): three years from the purchase date (`rel`), stated at checkout in plain words ("covers every Ziffr release up to <date>"), the price set by the owner; after that the License is upgraded at a price the owner sets.
 
 ## Decided on 2026-12-05
 
