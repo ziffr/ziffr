@@ -9,7 +9,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { format, parseISO } from "date-fns";
 import { parseQuarter, quarterName, scheduleTimeline, shiftQuarter, TIMELINE_GROUPS, type TimelineGroup } from "@ziffr/core/schedule-timeline";
 import { workspaceQuickAdd } from "@ziffr/core/workspace-settings";
 import { myCalendarLink } from "@ziffr/core/calendar-links";
@@ -150,5 +149,3 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   );
 }
 
-/** A date for a heading, kept for tests of the page's words. */
-export const headingDate = (d: string) => format(parseISO(d), "EEE d MMM");
