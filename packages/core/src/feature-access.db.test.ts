@@ -92,7 +92,7 @@ describe("feature access", () => {
     expect(page.sizes[size]).toEqual({ release_lists: true });
     // Only keys, values, reasons and ids leave: no name, no email.
     const item = page.items.find((i) => i.account === owner);
-    expect(item).toEqual({ account: owner, size, overrides: [{ key: "release_lists", value: false, reason: "Paused", endsAt: null }] });
+    expect(item).toEqual({ account: owner, size, overrides: [{ key: "release_lists", value: false, reason: "Paused", endsAt: null }], catalogue: null });
   });
 
   it("stores the Catalogue version with each pushed value, lists the grants for an Installation Admin, and refuses a bad version", async () => {

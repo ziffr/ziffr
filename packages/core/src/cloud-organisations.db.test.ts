@@ -67,13 +67,13 @@ describe("Feature Access by Organisation", () => {
     await setCloudFeatureSize(caller, { size, values: { release_lists: true, release_list_recipients: 10 } });
     // Nothing pushed for the Organisation: the old rule, unchanged.
     expect(await organisationFeatureAccess(await orgOf(w.id), "release_lists")).toBeNull();
-    expect(await featureAccess(actor, "release_lists")).toMatchObject({ value: false, source: "none" });
+    expect(await featureAccess(actor, "release_lists")).toMatchObject({ value: false, source: "default" });
     await setCloudFeatureAccount(caller, { account: owner, size, overrides: [] });
     expect(await featureAccess(actor, "release_lists")).toMatchObject({ value: true, source: "size" });
     // Pushed for the Organisation: it wins, even over the account's Size.
     const org = await orgOf(w.id);
     await setCloudFeatureOrganisation(caller, org, { size: null, overrides: [] });
-    expect(await featureAccess(actor, "release_lists")).toMatchObject({ value: false, source: "none" });
+    expect(await featureAccess(actor, "release_lists")).toMatchObject({ value: false, source: "default" });
     await setCloudFeatureOrganisation(caller, org, { size, overrides: [{ key: "release_list_recipients", value: 3, reason: "Pilot", endsAt: null }] });
     expect(await featureAccess(actor, "release_lists")).toMatchObject({ value: true, source: "size" });
     expect(await featureAccess(actor, "release_list_recipients")).toMatchObject({ value: 3, source: "override" });
@@ -113,13 +113,13 @@ describe("what Ziffr Cloud pushes and reads by Organisation", () => {
   it("replaces Size and overrides, reads them back and lists them by id", async () => {
     const w = await ws();
     const org = await orgOf(w.id);
-    expect(await getCloudFeatureOrganisation(caller, org)).toEqual({ organisation: org, set: false, size: null, overrides: [] });
+    expect(await getCloudFeatureOrganisation(caller, org)).toEqual({ organisation: org, set: false, size: null, overrides: [], catalogue: null });
     const set = await setCloudFeatureOrganisation(caller, org, { size, overrides: [{ key: "release_list_recipients", value: 7, reason: "Pilot", endsAt: "2999-01-01T00:00:00Z" }] });
     expect(set).toMatchObject({ organisation: org, set: true, size, overrides: [{ key: "release_list_recipients", value: 7, reason: "Pilot" }] });
     await setCloudFeatureOrganisation(caller, org, { size: null, overrides: [] });
-    expect(await getCloudFeatureOrganisation(caller, org)).toEqual({ organisation: org, set: true, size: null, overrides: [] });
+    expect(await getCloudFeatureOrganisation(caller, org)).toEqual({ organisation: org, set: true, size: null, overrides: [], catalogue: null });
     const page = await cloudFeatureAccessByOrganisation(caller, { limit: 100 });
-    expect(page.items.find((i) => i.organisation === org)).toEqual({ organisation: org, size: null, overrides: [] });
+    expect(page.items.find((i) => i.organisation === org)).toEqual({ organisation: org, size: null, overrides: [], catalogue: null });
     await expect(cloudFeatureAccessByOrganisation(caller, { after: "not-an-id", limit: 5 })).rejects.toBeInstanceOf(InvalidFeatureInput);
   });
 
@@ -218,7 +218,7 @@ describe("the implicit Organisation, the demo and Practice Workspaces hold no pl
     await db().from("feature_access_organisations").insert({ organisation_id: imp, size: null }).throwOnError();
     await db().from("feature_access_organisation_overrides").insert({ organisation_id: imp, key: "release_lists", value: true, reason: "Planted" }).throwOnError();
     expect(await organisationFeatureAccess(imp, "release_lists")).toBeNull();
-    expect(await featureAccess(b.actor, "release_lists")).toMatchObject({ value: false, source: "none" });
+    expect(await featureAccess(b.actor, "release_lists")).toMatchObject({ value: false, source: "default" });
   });
 
   it("does not give a Practice Workspace the plan of its Organisation", async () => {
@@ -226,7 +226,7 @@ describe("the implicit Organisation, the demo and Practice Workspaces hold no pl
     cleanups.push(p.cleanup);
     const owner = await p.person("owner", { id: p.practiceFor! });
     await setCloudFeatureOrganisation(caller, await orgOf(p.id), { size: null, overrides: [{ key: "release_lists", value: true, reason: "Pilot", endsAt: null }] });
-    expect(await featureAccess(p.actor(owner), "release_lists")).toMatchObject({ value: false, source: "none" });
+    expect(await featureAccess(p.actor(owner), "release_lists")).toMatchObject({ value: false, source: "default" });
   });
 
   it("puts the Organisation id in the handover token only when the Organisation is not the implicit one", async () => {

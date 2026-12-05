@@ -106,10 +106,13 @@ const liveAt = (endsAt: string | null, now: Date) => endsAt === null || new Date
 
 /** A License never takes away what is free: the higher of the License's value and the free default (flags: or; numbers: larger,
  * no limit largest). */
-function licenseFloor(kind: FeatureKind, licensed: boolean | number | null, free: boolean | number | null): boolean | number | null {
+export function licenseFloor(kind: FeatureKind, licensed: boolean | number | null, free: boolean | number | null): boolean | number | null {
   if (kind === "flag") return licensed === true || free === true;
   if (licensed === null || free === null) return null;
-  return Math.max(licensed as number, free as number);
+  // A License number outside a whole number 0..1,000,000,000 (NaN, Infinity, negative) never turns a limit on.
+  const n = licensed as number;
+  if (!Number.isInteger(n) || n < 0 || n > 1_000_000_000) return free;
+  return Math.max(n, free as number);
 }
 
 /** The rule, per key the first source that names it wins: a live override, the Size, a live License (never below the free

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { Actor } from "./actor";
 import type { CloudCaller } from "./cloud-api";
-import { FEATURES, featureAccess, featureDefinition, InvalidFeatureInput, setCloudFeatureAccount, featureValueFits, resolveFeature, UnknownFeatureKey } from "./feature-access";
+import { FEATURES, featureAccess, featureDefinition, InvalidFeatureInput, setCloudFeatureAccount, featureValueFits, licenseFloor, resolveFeature, UnknownFeatureKey } from "./feature-access";
 
 const now = new Date("2027-03-01T12:00:00Z");
 
@@ -23,6 +23,13 @@ describe("resolveFeature", () => {
     const ended = { value: true, endsAt: "2027-02-01T00:00:00Z" };
     expect(resolveFeature("release_lists", { size: null, override: ended }, now)).toMatchObject({ value: false, source: "default", lapsed: true });
     expect(resolveFeature("release_lists", { size: true, override: ended }, now)).toMatchObject({ value: true, source: "size", lapsed: false });
+  });
+});
+
+describe("licenseFloor", () => {
+  it("ignores a License number that is not a whole number from 0 to 1,000,000,000", () => {
+    for (const bad of [NaN, Infinity, -1, 1.5, 1_000_000_001]) expect(licenseFloor("number", bad, 5)).toBe(5);
+    expect(licenseFloor("number", 10, 5)).toBe(10);
   });
 });
 
