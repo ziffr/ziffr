@@ -8,7 +8,7 @@ import { actorForSecret, createAccessKey } from "./access-keys";
 import { Forbidden, type Actor, type KeyActor } from "./actor";
 import { listAnalysesWithKey } from "./api-analysis";
 import { listPicker, NOT_AVAILABLE, runPicker } from "./analysis-picker";
-import { canvasAdd, canvasExplain, canvasRemove, canvasSet, canvasState } from "./dashboards";
+import { canvasAdd, canvasExplain, canvasRemove, canvasSet, canvasState, createDashboard, placeWidget, saveToPool } from "./dashboards";
 import { db } from "./db";
 import { NO_LONGER_AVAILABLE, offeredCanvasView } from "./offered-canvas";
 import { organisationIdOf, workspace } from "./test/db-fixtures";
@@ -242,5 +242,26 @@ describe("the picker and the Installation switch", () => {
     await expect(listAnalysesWithKey(key, [slug])).rejects.toBeInstanceOf(Forbidden);
     await gate(false);
     await expect(listAnalysesWithKey(key, [slug])).rejects.toBeInstanceOf(Forbidden);
+  });
+});
+
+describe("saved Analysis widgets on an Offered Metric", () => {
+  it("follow the dashboard rules: a member saves and places one, a Guest, a stranger and a gate that is off refuse, and an ended Offer refuses", async () => {
+    const s = await live();
+    const spec = { type: "spec" as const, template: "forecast" as const, metricIds: [s.metric.id] };
+    await saveToPool(s.mine, spec, "Forecast"); // the same call works for a member
+    expect((await s.rows("widgets", s.target)).filter((w: Record<string, unknown>) => w.saved === true).length).toBe(1);
+    const board = await createDashboard(s.mine, "Board");
+    await placeWidget(s.mine, board, spec);
+    const stranger = `t-${randomUUID()}`;
+    await must(db().from("profiles").insert({ id: stranger, name: "Stranger", role: "", color: "#000" }));
+    cleanups.push(async () => { await db().from("profiles").delete().eq("id", stranger); });
+    await expect(saveToPool(s.actor(stranger), spec, "X")).rejects.toBeInstanceOf(Forbidden);
+    await expect(placeWidget(s.actor(await s.person("guest"), "guest"), board, spec)).rejects.toBeInstanceOf(Forbidden);
+    await gate(false);
+    await expect(saveToPool(s.mine, spec, "Off")).rejects.toBeInstanceOf(Forbidden);
+    await gate(true);
+    await withdraw(s);
+    await expect(saveToPool(s.mine, spec, "Ended")).rejects.toBeInstanceOf(Forbidden);
   });
 });
