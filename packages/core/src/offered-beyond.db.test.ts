@@ -10,6 +10,10 @@ import { getDashboardWithKey } from "./api-dashboards";
 import { createDashboard, placeWidget } from "./dashboards";
 import { db } from "./db";
 import { setOfferBeyondMembers } from "./offers";
+import { sealedAuditRowIn } from "./audit-log";
+import { emptyInLink } from "./view-links";
+import { offeredKeptFor } from "./offered-copies";
+import { readDeck } from "./deck-read";
 import { offeredTiles } from "./offered-dashboards";
 import { workspace } from "./test/db-fixtures";
 import { makeDeckFromDashboard } from "./deck-write";
@@ -269,5 +273,124 @@ describe("the database function", () => {
     const mem = await s.src.person("member");
     await must(db().from("metrics").update({ owner_id: mem }).eq("id", s.metric.id));
     expect((await setOfferBeyondMembers({ personId: mem, workspaceId: s.src.id, role: "member" }, s.offerRow.id, true)).changed).toBe(true);
+  });
+});
+
+const gateOff = () => must(db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS"));
+
+describe("the Installation gate (Offers switched off by the operator) after links were made with the switch on", () => {
+  const frozen: { name: string; make: (s: S) => Promise<string> }[] = [
+    { name: "a frozen dashboard link", make: (s) => createViewLink(s.mine, "dashboard", s.board, { label: "F", expires: day(), frozen: true }) },
+    { name: "a frozen Deck link", make: async (s) => createViewLink(s.mine, "deck", await makeDeckFromDashboard(s.mine, s.board), { label: "DF", expires: day(), frozen: true }) },
+    { name: "a Snapshot link", make: async (s) => {
+      const snap = await takeSnapshot(s.mine, s.board, { kind: "month", start: "2026-01-01" }); await showSnapshot(s.mine, snap);
+      return createViewLink(s.mine, "dashboard", s.board, { label: "S", expires: day(), frozen: true, snapshotId: snap });
+    } },
+  ];
+  it.each(frozen)("$name serves nothing of the offered Metric once the gate is off", async (c) => {
+    const s = await setup();
+    expect((await s.flip(true)).changed).toBe(true);
+    const t = await c.make(s);
+    expect(JSON.stringify(await openViewLink(t))).toContain(NAME);
+    await gateOff();
+    const after = await openViewLink(t);
+    expect(JSON.stringify(after)).not.toContain(NAME);
+    if (after) {
+      expect(after.data.metrics.some((m) => m.id === s.metric.id)).toBe(false);
+      for (const map of [after.data.breakdowns, after.data.targets]) expect(Object.keys(map)).not.toContain(String(s.metric.id));
+    }
+  });
+});
+
+describe("setOfferBeyondMembers and the gate", () => {
+  it("refuses turning ON while Offers are off for the Installation, and still turns OFF", async () => {
+    const s = await setup();
+    await gateOff();
+    await expect(s.flip(true)).rejects.toBeInstanceOf(Forbidden);
+    expect((await must(db().from("offers").select("beyond_members").eq("id", s.offerRow.id).single()))!.beyond_members).toBe(false);
+    await must(db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" }));
+    expect((await s.flip(true)).changed).toBe(true);
+    await gateOff();
+    expect((await s.flip(false)).changed).toBe(true);
+  });
+});
+
+describe("who may turn the switch OFF", () => {
+  it("refuses a member of the target and a plain Member or Admin of the source, and allows the maker who lost the right", async () => {
+    const s = await setup();
+    expect((await s.flip(true)).changed).toBe(true);
+    const mem = await s.src.person("member");
+    const admin = await s.src.person("admin");
+    const as = (id: string, role: Actor["role"]): Actor => ({ personId: id, workspaceId: s.src.id, role });
+    for (const who of [s.actor(s.member), as(mem, "member"), as(admin, "admin")]) {
+      await expect(setOfferBeyondMembers(who, s.offerRow.id, false)).rejects.toBeInstanceOf(Forbidden);
+    }
+    expect((await must(db().from("offers").select("beyond_members").eq("id", s.offerRow.id).single()))!.beyond_members).toBe(true);
+    // The maker stays allowed to take access away after losing the owner role and the Metric.
+    await must(db().from("metrics").update({ owner_id: mem }).eq("id", s.metric.id));
+    await must(db().from("memberships").update({ role: "member" }).eq("workspace_id", s.src.id).eq("user_id", s.owner));
+    expect((await setOfferBeyondMembers(as(s.owner, "member"), s.offerRow.id, false)).changed).toBe(true);
+  });
+});
+
+describe("the database function checks the events against the locked Offer", () => {
+  it("refuses an event that names another Metric, changes nothing and writes nothing; the right events pass", async () => {
+    const s = await setup();
+    const other = await s.src.metric(s.owner, { name: "Other number", unit: "EUR" });
+    const count = async () => ((await must(db().from("audit_events").select("id").in("workspace_id", [s.src.id, s.target]).in("kind", ["offer.beyond_changed", "offer.received_beyond_changed"]))) as unknown[]).length;
+    const events = async (metricId: number) => ({
+      p_source_event: await sealedAuditRowIn(s.src.id, s.owner, { kind: "offer.beyond_changed", object: { type: "metric", id: metricId, name: "x" }, details: { offer: s.offerRow.id, to: "Company", beyond: "on" } }),
+      p_target_event: await sealedAuditRowIn(s.target, null, { kind: "offer.received_beyond_changed", object: { type: "workspace", id: s.target, name: "Company" }, details: { metric: "x", from: "Source", beyond: "on" } }, "Another Workspace of your Organisation"),
+    });
+    const wrong = await db().rpc("set_offer_beyond_members", { p_offer: s.offerRow.id, p_source: s.src.id, p_on: true, ...(await events(other.id)) });
+    expect(wrong.error).not.toBeNull();
+    expect((await must(db().from("offers").select("beyond_members").eq("id", s.offerRow.id).single()))!.beyond_members).toBe(false);
+    expect(await count()).toBe(0);
+    const right = await db().rpc("set_offer_beyond_members", { p_offer: s.offerRow.id, p_source: s.src.id, p_on: true, ...(await events(s.metric.id)) });
+    expect(right.error).toBeNull();
+    expect(right.data).toBe(true);
+    expect(await count()).toBe(2);
+  });
+});
+
+describe("a Deck owner with an offered slide makes a Deck link", () => {
+  it("works with the switch on (the link carries the number) and off (it works and carries none)", async () => {
+    const s = await setup();
+    expect((await s.flip(true)).changed).toBe(true);
+    const deck = await makeDeckFromDashboard(s.mine, s.board);
+    expect(Array.isArray(await emptyInLink(s.mine, "deck", deck, null))).toBe(true);
+    const t = await createViewLink(s.mine, "deck", deck, { label: "D", expires: day(), frozen: false });
+    expect(JSON.stringify(await openViewLink(t))).toContain(NAME);
+    await s.flip(false);
+    expect(Array.isArray(await emptyInLink(s.mine, "deck", deck, null))).toBe(true);
+    const t2 = await createViewLink(s.mine, "deck", deck, { label: "D2", expires: day(), frozen: false });
+    const after = await openViewLink(t2);
+    expect(after).not.toBeNull();
+    expect(JSON.stringify(after)).not.toContain(NAME);
+  });
+});
+
+describe("a Guest of the target, end to end", () => {
+  it("gets no member read, and only what a copy made with the switch on kept", async () => {
+    const s = await setup();
+    const g = await s.person("guest");
+    const guest = s.actor(g, "guest");
+    // Never a member read, whatever the switch says.
+    expect((await s.flip(true)).changed).toBe(true);
+    const asMember = await readOfferedMetrics(guest, [s.metric.id], "member");
+    expect(asMember[s.metric.id] ?? null).toBeNull();
+    // A copy made while the switch was off carries no `beyond` tile: the Guest gets nothing from it, even with the switch on now.
+    const read = await readOfferedMetrics(s.actor(s.member), [s.metric.id], "member");
+    const metric = read[s.metric.id]!;
+    expect(metric).toBeTruthy();
+    const old = await offeredKeptFor(guest, { [s.metric.id]: { state: "available", metric } }, new Date().toISOString());
+    expect(old).toBeUndefined();
+    const fresh = await offeredKeptFor(guest, { [s.metric.id]: { state: "available", metric, beyond: true } }, new Date().toISOString());
+    expect(Object.keys(fresh ?? {})).toContain(String(s.metric.id));
+    // Switched off: a deck read by the Guest (who has no role on the deck) stays refused, and the kept copy gives nothing.
+    await s.flip(false);
+    expect(await offeredKeptFor(guest, { [s.metric.id]: { state: "available", metric, beyond: true } }, new Date().toISOString())).toBeUndefined();
+    const deck = await makeDeckFromDashboard(s.mine, s.board);
+    await expect(readDeck(guest, deck)).rejects.toBeInstanceOf(Forbidden);
   });
 });

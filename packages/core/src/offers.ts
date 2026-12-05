@@ -330,6 +330,8 @@ export async function setOfferBeyondMembers(actor: Actor, offerId: unknown, on: 
   if (!offer || offer.withdrawn_at !== null) throw refused;
   let metric: Metric;
   if (on) {
+    // Turning ON is judged here, not left to the caller; turning OFF always works (it only takes access away).
+    if (!(await offersAreOn())) throw refused;
     try {
       const o = await offerable(actor, offer.metric_id);
       metric = o.metric;

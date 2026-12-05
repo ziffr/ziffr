@@ -434,8 +434,12 @@ export async function emptyInLink(actor: Actor, type: "dashboard" | "deck", id: 
   await assertOwner(actor, type, id);
   const view = type === "dashboard" && snapshotId !== null ? await previewViewLink(actor, id, snapshotId) : await buildView(type, id);
   if (!view) return [];
-  await assertSeesMetrics(actor, view.data.metrics.map((m) => m.id));
-  return view.data.metrics.filter((m) => restsOnTotal(m) && !view.data.series[m.slug]?.length).map((m) => m.name);
+  // An offered Metric a made Deck draws sits in `data.metrics` under its source's id: the owner does not "see" it as an own Metric, so it is
+  // left out of this check (as `createViewLink` does) and of the list, which names only the Workspace's own Totals.
+  const viaOffer = new Set(Object.keys(view.data.offered ?? {}).map(Number));
+  const own = view.data.metrics.filter((m) => !viaOffer.has(m.id));
+  await assertSeesMetrics(actor, own.map((m) => m.id));
+  return own.filter((m) => restsOnTotal(m) && !view.data.series[m.slug]?.length).map((m) => m.name);
 }
 
 /** The Metrics of a Snapshot that a View Link to it leaves out because they have been deleted since (spec 0065), for

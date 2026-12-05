@@ -10,6 +10,7 @@ import type { Actor } from "./actor";
 import { offeredForDeck } from "./offered-copies";
 import { offeredTiles, type OfferedTile } from "./offered-dashboards";
 import { forOutsiders } from "./outsider-cut";
+import { offersAreOn } from "./accepts-offers";
 import { readOfferedMetrics } from "./offered-metrics";
 
 const asOwner = (workspaceId: string, ownerId: string): Actor => ({ personId: ownerId, workspaceId, role: "member" });
@@ -34,7 +35,9 @@ export function offeredDeckForLink(workspaceId: string, ownerId: string, listed:
 export async function frozenOffered(workspaceId: string, makerId: string, stored: Record<number, OfferedTile> | undefined): Promise<Record<number, OfferedTile> | undefined> {
   if (!stored) return undefined;
   const ids = Object.entries(stored).filter(([, t]) => t.state === "available").map(([id]) => Number(id)).filter((n) => Number.isSafeInteger(n) && n > 0);
-  const live: Record<number, unknown> = ids.length ? await readOfferedMetrics(asOwner(workspaceId, makerId), ids, "beyond").catch(() => ({})) : {};
+  // The Installation's gate (Offers off) is judged here too: `readOfferedMetrics` does not look at it, so with Offers off every stored
+  // tile turns dark, as a switched-off one does.
+  const live: Record<number, unknown> = ids.length && (await offersAreOn()) ? await readOfferedMetrics(asOwner(workspaceId, makerId), ids, "beyond").catch(() => ({})) : {};
   const out: Record<number, OfferedTile> = {};
   for (const id of Object.keys(stored).map(Number)) {
     const tile = stored[id];
