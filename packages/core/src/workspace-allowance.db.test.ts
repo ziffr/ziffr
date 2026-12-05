@@ -145,7 +145,6 @@ describe("the creation paths of an Installation", () => {
       for (const id of made) { await db().from("themes").delete().eq("workspace_id", id); await db().from("memberships").delete().eq("workspace_id", id); await db().from("workspaces").delete().eq("id", id); }
       await db().from("profiles").delete().eq("id", person);
     });
-    const count = ((await db().rpc("organisation_workspace_count", { p_org: org })).data as number);
     // The stored copy says full, but this Installation resolves to no limit (no License yet): the core re-resolves before it
     // writes, so a stale low value never refuses what is allowed. Both creation paths pass through assertWorkspaceRoom.
     const id = await createWorkspace(person, "Allowed by resolution");

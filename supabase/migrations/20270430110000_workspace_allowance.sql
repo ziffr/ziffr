@@ -25,8 +25,10 @@ where o.id = v.id and v.n_text is not null and not o.implicit;
 
 -- How many Workspaces of an Organisation count towards the allowance: not the demo, a Practice Workspace, a Trial Workspace, or one
 -- closed because its Size was cancelled (they are closing; counting them would block a paying customer).
+-- Volatile on purpose: a stable function reads the snapshot of the statement that called it, which misses the row the guard trigger
+-- is checking (and any row committed while it waited for the lock), so a full Organisation would never be refused.
 create function organisation_workspace_count(p_org uuid) returns int
-language sql stable security definer set search_path = public as $$
+language sql volatile security definer set search_path = public as $$
   select count(*)::int from workspaces w
   where w.organisation_id = p_org and w.id <> 'd3e00000-0000-4000-8000-000000000001'::uuid
     and w.trial_ends_at is null and w.practice_for is null and w.closed_because is null
