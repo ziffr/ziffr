@@ -51,7 +51,8 @@ const noticesTo = (to: string) => sent.filter((m) => m.to === to && !m.subject.i
 
 /** An Owner with a verified domain, a list holding one released Metric (value 12, kept out of every notice). */
 async function setup() {
-  const domain = `acme-${crypto.randomUUID().slice(0, 8)}.com`;
+  // Letters only: a hex slice can hold a standalone number (12) that the "no number leaks" pattern would match.
+  const domain = `acme-${[...crypto.randomUUID().replace(/-/g, "").slice(0, 8)].map((c) => String.fromCharCode(97 + (parseInt(c, 16) % 26))).join("")}.com`;
   const w = await workspace("Notices");
   cleanups.push(w.cleanup);
   const owner = await w.person("owner");
