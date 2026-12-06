@@ -1,6 +1,7 @@
 // Decks (GLOSSARY: Deck, Share, Theme): a deck's owner and its Editors change it, Viewers only present it, only the
 // owner deletes it. Every function takes the Actor first and works only inside the actor's Workspace; a deck shows
 // its Metrics to everyone it is shared with, so only Metrics the saver sees can be added to it.
+import { revokeViewLinksOf } from "./view-links";
 import { withoutNestedTagSources } from "./tag-source";
 import { db } from "./db";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
@@ -120,6 +121,8 @@ export async function deleteDeck(actor: Actor, id: number, opts: { manager?: boo
   const { data } = await db().from("decks").select("owner_id").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!data || (data.owner_id !== actor.personId && !opts.manager)) throw new Forbidden();
   await refuseSeeded(actor, "decks", id);
+  // Links first: a link has no foreign key and would otherwise outlive its deck. If this fails, deck and links stay and the person retries.
+  await revokeViewLinksOf(actor, "deck", id);
   await db().from("decks").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
 }
 
