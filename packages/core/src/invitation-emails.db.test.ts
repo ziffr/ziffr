@@ -97,7 +97,8 @@ describe("email invitations", () => {
     const results = await Promise.allSettled([1, 2, 3].map(() => resendInvitation(w.actor(sara), id)));
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(await inbox(to2)).toHaveLength(2);
-    expect((await row(t)).email_sends).toBe(3);
+    // By id: the one resend that went out stored a new secret, so the first token no longer finds the row.
+    expect((await db().from("invitations").select("email_sends").eq("id", id).single()).data?.email_sends).toBe(3);
   });
   it("count Gmail addresses by inbox, and keep names on one line in the email", async () => {
     expect(mailboxKey("First.Last+news@GoogleMail.com")).toBe("firstlast@gmail.com");

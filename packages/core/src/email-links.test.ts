@@ -104,6 +104,14 @@ async function check(mail: OutgoingMail, main: [string, string] | null, stop?: s
   return m;
 }
 
+/** The accept link of an invitation mail. Only the hash of an invitation's secret is kept, so a resend makes a new secret: the test reads it from the mail and checks its shape. */
+function inviteLink(mail: OutgoingMail): string {
+  const url = mail.action?.url ?? "";
+  expect(url.startsWith(`${SITE}/invite/`)).toBe(true);
+  expect(url.slice(`${SITE}/invite/`.length)).toMatch(/^[A-Za-z0-9_-]{20,64}$/);
+  return url;
+}
+
 const sara = { id: "p2", name: "Sara Kim", email: "sara@example.test" } as never;
 const ann = { id: "p1", name: "Ann Lee", email: "ann@example.test" } as never;
 const LONG = `${SITE}/metrics/${"monthly-recurring-revenue-".repeat(8)}end`;
@@ -208,7 +216,7 @@ describe("emails that are no Delivery", () => {
   it("an invitation: accept as the button, stop in the footer", async () => {
     fake.rows.invitations = { id: 1, workspace_id: "w1", token: "i".repeat(43), email: "new@example.test", role: "member", expires_at: new Date(Date.now() + 86_400_000).toISOString(), email_sends: 0, email_sent_at: null, revoked_at: null, accepted_at: null, held_at: null, created_by: "p2", workspaces: { name: "Acme" }, profiles: { name: "Sara Kim", email: "sara@example.test" } };
     await resendInvitation({ personId: "p2", workspaceId: "w1", role: "owner" }, 1, transport);
-    await check(sent[0], [`${SITE}/invite/${"i".repeat(43)}`, "Accept the invitation"], "Do not invite me again from any workspace on this Ziffr");
+    await check(sent[0], [inviteLink(sent[0]), "Accept the invitation"], "Do not invite me again from any workspace on this Ziffr");
   });
   it("a View Link, also with a link in the sender's message", async () => {
     const mail = viewLinkEmail({ sender: "Sara", dashboard: "Board", url: `${SITE}/v/${"v".repeat(120)}`, endsOn: "2026-12-31", message: `Look at ${SITE}/dashboards/1\nand https://evil.example.org/${"x".repeat(90)}` });
@@ -314,7 +322,7 @@ describe.each(HOSTILE)("with %s in people's words", (bad) => {
     fake.workspace = name;
     fake.rows.invitations = { id: 1, workspace_id: "w1", token: "i".repeat(43), email: "new@example.test", role: "member", expires_at: new Date(Date.now() + 86_400_000).toISOString(), email_sends: 0, email_sent_at: null, revoked_at: null, accepted_at: null, held_at: null, created_by: "p2", workspaces: { name }, profiles: { name, email: "eve@example.test" } };
     await resendInvitation({ personId: "p2", workspaceId: "w1", role: "owner" }, 1, transport);
-    const m = await harmless(sent[0], [`${SITE}/invite/${"i".repeat(43)}`, "Accept the invitation"]);
+    const m = await harmless(sent[0], [inviteLink(sent[0]), "Accept the invitation"]);
     expect(m.html).not.toMatch(/href="[^"]*attacker/);
     expect(m.text).not.toContain(bad);
   });
