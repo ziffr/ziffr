@@ -118,6 +118,11 @@ export async function bulkCreateViewLinks(actor: Actor, input: { items: unknown 
     }
   }
   const done = results.filter((r) => r.ok).length;
-  await audit(actor, { kind: "content.view_links_created", object: { type: "workspace", id: actor.workspaceId }, details: { asked: wanted.length, made: done, failed: wanted.length - done } });
+  // The links exist and their owner can see and revoke them, so a failed summary line must never throw the tokens away.
+  try {
+    await audit(actor, { kind: "content.view_links_created", object: { type: "workspace", id: actor.workspaceId }, details: { asked: wanted.length, made: done, failed: wanted.length - done } });
+  } catch (e) {
+    console.error("content.view_links_created: summary audit write failed", e instanceof Error ? e.message : "unknown"); // never the tokens
+  }
   return { done, results };
 }

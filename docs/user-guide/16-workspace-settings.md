@@ -303,7 +303,7 @@ Content gives nobody more to see. Owners and Admins see what they may see by Sha
 
 ### Making View Links in bulk
 
-Tick Dashboards and Decks and choose **Make View Links…**. The sheet says that anyone with an address can read; then each of your own items gets a live link for 30 days, and the addresses are shown to copy. Items that are not yours are reported as such, never named. With no View Link ticked, **Revoke View Links…** is not shown.
+As an Owner or Admin, tick Dashboards and Decks and choose **Make View Links…**. The sheet says that anyone with an address can read; then each of your own items gets a live link for 30 days, and the addresses are shown to copy. Items that are not yours are reported as such, never named. With no View Link ticked, **Revoke View Links…** is not shown.
 
 ### Revoking View Links in bulk
 
