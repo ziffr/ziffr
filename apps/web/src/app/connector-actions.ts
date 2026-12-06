@@ -8,6 +8,7 @@ import * as teamsConnection from "@ziffr/core/teams-connection";
 import * as teamsPeople from "@ziffr/core/teams-people";
 import * as telegramConnection from "@ziffr/core/telegram-connection";
 import * as telegramPeople from "@ziffr/core/telegram-people";
+import * as whatsappConnection from "@ziffr/core/whatsapp-connection";
 import * as practiceWays from "@ziffr/core/practice-ways";
 import * as testMessage from "@ziffr/core/test-message";
 import { revalidatePath } from "next/cache";
@@ -141,6 +142,36 @@ export async function connectSlack() {
 export async function disconnectSlack() {
   return attempt(async () => {
     await slackConnection.disconnectSlack(await currentActor());
+    revalidatePath("/connectors", "layout");
+  });
+}
+
+/** Connects the Workspace's own WhatsApp (spec 0075; Owners and Admins, the core checks): the three values from Meta, and
+ * where asked which number and a PIN. The answer is connected, or what Ziffr still needs to be told. The values come from a
+ * browser, so the core checks their shapes; none is kept in the answer. */
+export async function connectWhatsApp(input: { appId: string; appSecret: string; token: string; wabaId?: string; phoneNumberId?: string; pin?: string }) {
+  return attempt(async () => {
+    const r = await whatsappConnection.connectWhatsApp(await currentActor(), {
+      appId: String(input?.appId ?? ""), appSecret: String(input?.appSecret ?? ""), token: String(input?.token ?? ""),
+      wabaId: input?.wabaId ? String(input.wabaId) : undefined, phoneNumberId: input?.phoneNumberId ? String(input.phoneNumberId) : undefined, pin: input?.pin ? String(input.pin) : undefined,
+    });
+    revalidatePath("/connectors", "layout");
+    return r;
+  });
+}
+
+/** Disconnects the Workspace's WhatsApp (Owners and Admins; the core checks). */
+export async function disconnectWhatsApp() {
+  return attempt(async () => {
+    await whatsappConnection.disconnectWhatsApp(await currentActor());
+    revalidatePath("/connectors", "layout");
+  });
+}
+
+/** Sets the monthly cap of WhatsApp messages (Owners and Admins; the core checks). */
+export async function setWhatsAppCap(cap: number) {
+  return attempt(async () => {
+    await whatsappConnection.setWhatsAppCap(await currentActor(), Number(cap));
     revalidatePath("/connectors", "layout");
   });
 }
