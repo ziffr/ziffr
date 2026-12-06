@@ -267,3 +267,24 @@ describe("who gets a View Link of a made deck", () => {
     expect(await openViewLink(token)).toBeNull();
   });
 });
+
+describe("the View Links of a deleted deck", () => {
+  it("stop opening, and their maker can still list and revoke them", async () => {
+    const { deleteDeck } = await import("./decks");
+    const { listViewLinks, revokeViewLink } = await import("./view-links");
+    const t = await setup();
+    const live = await t.link(false), frozen = await t.link(true);
+    expect(await openViewLink(live)).not.toBeNull();
+    expect(await openViewLink(frozen)).not.toBeNull();
+    await deleteDeck(t.w.actor(t.sara), t.deck);
+    expect(await openViewLink(live)).toBeNull();
+    expect(await openViewLink(frozen)).toBeNull();
+    const listed = await listViewLinks(t.w.actor(t.sara), "deck", t.deck);
+    expect(listed).toHaveLength(2);
+    expect(listed.every((l) => l.revoked)).toBe(true);
+    await revokeViewLink(t.w.actor(t.sara), (await t.row(frozen)).id);
+    // Someone else sees nothing of them and may not revoke.
+    expect(await listViewLinks(t.w.actor(t.ben), "deck", t.deck)).toHaveLength(0);
+    await expect(revokeViewLink(t.w.actor(t.ben), (await t.row(live)).id)).rejects.toBeInstanceOf(Forbidden);
+  });
+});

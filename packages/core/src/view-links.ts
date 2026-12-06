@@ -482,10 +482,25 @@ async function assertOwner(actor: Actor, type: "dashboard" | "deck", id: number)
   if (!data || data.owner_id !== actor.personId) throw new Forbidden();
 }
 
-/** The View Links of a dashboard or deck, for its owner. */
+/** Revokes every View Link of a dashboard or deck that is going away: a link must not outlive what it shows (it has no
+ * foreign key to its object). Called where the object is deleted. */
+export async function revokeViewLinksOf(workspaceId: string, type: "dashboard" | "deck", id: number) {
+  await db().from("view_links").update({ revoked_at: new Date().toISOString() }).eq("workspace_id", workspaceId).eq("object_type", type).eq("object_id", id).is("revoked_at", null);
+}
+
+/** Whether the object of a link is gone, so that only the person who made the link may still manage it. */
+async function objectGone(actor: Actor, type: "dashboard" | "deck", id: number) {
+  const { data } = await db().from(table(type)).select("id").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  return !data;
+}
+
+/** The View Links of a dashboard or deck, for its owner; once the object is deleted, for the links' creator. */
 export async function listViewLinks(actor: Actor, type: "dashboard" | "deck", id: number) {
-  await assertOwner(actor, type, id);
-  const { data } = await db().from("view_links").select("id, token, label, expires_at, revoked_at, created_at, frozen, show_names, snapshot_id, dashboard_snapshots(label, deleted_at)").eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).order("id", { ascending: false });
+  const gone = type === "deck" || type === "dashboard" ? await objectGone(actor, type, id) : false;
+  if (!gone) await assertOwner(actor, type, id);
+  let q = db().from("view_links").select("id, token, label, expires_at, revoked_at, created_at, frozen, show_names, snapshot_id, dashboard_snapshots(label, deleted_at)").eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id);
+  if (gone) q = q.eq("created_by", actor.personId);
+  const { data } = await q.order("id", { ascending: false });
   return (data ?? []).map((l) => {
     const s = l.dashboard_snapshots as unknown as { label: string; deleted_at: string | null } | null;
     // A link to a deleted Snapshot no longer works: it reads as revoked.
@@ -610,9 +625,10 @@ export async function setViewLinkNames(actor: Actor, linkId: number, showNames: 
 
 /** Revokes a View Link; its owner may, whatever their role now. */
 export async function revokeViewLink(actor: Actor, linkId: number, opts: { accessKeyId?: number } = {}) {
-  const { data: l } = await db().from("view_links").select("object_type, object_id").eq("id", linkId).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data: l } = await db().from("view_links").select("object_type, object_id, created_by").eq("id", linkId).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!l) throw new Forbidden();
-  await assertOwner(actor, l.object_type, l.object_id);
+  // Once its object is deleted, the person who made the link may still revoke it.
+  if (!((await objectGone(actor, l.object_type, l.object_id)) && l.created_by === actor.personId)) await assertOwner(actor, l.object_type, l.object_id);
   const { data: revoked } = await db().from("view_links").update({ revoked_at: new Date().toISOString() }).eq("id", linkId).eq("workspace_id", actor.workspaceId).is("revoked_at", null).select("id");
   if (!revoked?.length) return;
   const { data: obj } = await db().from(table(l.object_type)).select("name").eq("id", l.object_id).eq("workspace_id", actor.workspaceId).maybeSingle();
