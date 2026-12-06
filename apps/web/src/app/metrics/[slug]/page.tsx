@@ -7,7 +7,7 @@ import { notFound } from "next/navigation";
 import { Lock, Sigma } from "lucide-react";
 import { getAllSeries, getAttainmentMethod, getLastValues, getNumberStyle, getProfiles, getSeriesValues, getToday, getYearStart } from "@/lib/data";
 import { ATTAINMENT_METHOD_LABEL, methodFor } from "@ziffr/core/attainment-method";
-import { CompareTable } from "@/components/compare-table";
+import { ComparisonsCard } from "./comparisons-card";
 import { resolverFrom } from "@ziffr/core/compare";
 import { inputsProblem, withoutUnseenInputs } from "@ziffr/core/formula";
 import { CALCULATION_NOTE_LABEL } from "@ziffr/core/calculation-note";
@@ -299,10 +299,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           <OpenQuestions metric={shown} open={open} people={peopleById} yearStart={yearStart} className="md:hidden" />
           {kind.total && <TotalPanel metric={shown} data={kind.total} values={all} yearStart={yearStart} numberStyle={numberStyle} periods={periodChoices(metric.period, yearStart, today)} />}
           <Suspense fallback={<div className="stock h-48 rounded-[var(--radius-card)]" aria-hidden />}>
-          <PageCard title="Comparisons" action={<SegmentLinks label="Comparison mode" items={[{ label: "To date", href: view({ full: null }), on: !sp.full }, { label: "Full periods", href: view({ full: "1" }), on: Boolean(sp.full) }]} />}>
-            {/* Worked out on the server (it takes a function), from the formula as it is. */}
-            <CompareTable numberStyle={numberStyle} attainmentMethod={attainmentMethod} metric={metric} resolve={resolve} targets={tSeries} full={Boolean(sp.full)} yearStart={yearStart} figures={false} />
-          </PageCard>
+          {/* Reads its own series, so the headline and the chart are on screen while it works out. */}
+          <ComparisonsCard slug={slug} targets={tSeries} full={Boolean(sp.full)} toDateHref={view({ full: null })} fullHref={view({ full: "1" })} />
           </Suspense>
         </>
       )}
