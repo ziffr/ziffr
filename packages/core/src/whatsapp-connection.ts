@@ -12,6 +12,7 @@ import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { secretsKey } from "./secrets";
 import { openRows, sealRow } from "./sealed-columns";
+import { assertMayLeave } from "./practice";
 import { settingsInEffect } from "./settings-in-effect";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { callGraph, WhatsAppError } from "./whatsapp-api";
@@ -92,6 +93,8 @@ async function readiness(): Promise<{ ok: true; site: string } | { ok: false; wh
  * words for anything refused; answers `needs` where one more value is wanted. */
 export async function connectWhatsApp(actor: Actor, input: WhatsAppConnectInput): Promise<WhatsAppConnectResult> {
   mayManage(actor);
+  // A Practice Workspace (spec 0063) connects no outside account.
+  await assertMayLeave(actor.workspaceId, "whatsapp");
   const ready = await readiness();
   if (!ready.ok) throw new Error(ready.why);
   const appId = id(input?.appId);

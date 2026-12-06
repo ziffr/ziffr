@@ -240,7 +240,7 @@ describe("SOURCE_LABEL", () => {
   it("names every way a value arrives by", async () => {
     vi.resetModules();
     const { SOURCE_LABEL } = await import("./format");
-    expect(SOURCE_LABEL).toEqual({ slack: "Slack", mail: "Mail", web_form: "Web form", api: "API", telegram: "Telegram", teams: "Teams" });
+    expect(SOURCE_LABEL).toEqual({ slack: "Slack", mail: "Mail", web_form: "Web form", api: "API", telegram: "Telegram", teams: "Teams", whatsapp: "WhatsApp" });
   });
 });
 

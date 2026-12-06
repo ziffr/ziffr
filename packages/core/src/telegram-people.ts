@@ -6,9 +6,9 @@
 // nothing until they confirm it from their email (telegram-confirm.ts).
 import { createHash, randomBytes } from "node:crypto";
 import { Forbidden, type Actor } from "./actor";
+import { belongs, formContact } from "./chat-people";
 import { db } from "./db";
 import { openNames } from "./sealed-columns";
-import { submissionForm } from "./page-data";
 import { telegramAccountName } from "./connection-notice-words";
 import { tellConnected, tellDisconnected } from "./connection-notices";
 import { askContactToConfirm, confirmationAddress, TELEGRAM_CONFIRM_MINUTES, tellChat, type TelegramConfirmRequest } from "./telegram-confirm";
@@ -23,27 +23,6 @@ export const TELEGRAM_CODE_MINUTES = 10;
 export const isTelegramId = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v > 0;
 
 const hashOf = (code: string) => createHash("sha256").update(code).digest("hex");
-
-/** What a person is in a workspace (a Contact before a member), or null: only they can be linked or reached there. */
-async function belongs(workspaceId: string, personId: string): Promise<"contact" | "member" | null> {
-  const [{ data: m }, { data: c }] = await Promise.all([
-    db().from("memberships").select("user_id").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle(),
-    db().from("contacts").select("person_id").eq("workspace_id", workspaceId).eq("person_id", personId).maybeSingle(),
-  ]);
-  return c ? "contact" : m ? "member" : null;
-}
-
-/** The Contact whose personal form link this is, while it works (stand-ins only while they are one), and their
- * workspace; null for anyone else. A form link opens without signing in and travels in emails, so it may do no more
- * for Telegram than for values: a member connects signed in, on the Connectors page, where their Approvals and
- * questions are theirs to receive. */
-async function formContact(formCode: string): Promise<{ workspaceId: string; personId: string } | null> {
-  if (!(await submissionForm(formCode))) return null;
-  const { data } = await db().from("tokens").select("workspace_id, submitter_id").eq("code", formCode).maybeSingle();
-  if (!data) return null;
-  const { data: c } = await db().from("contacts").select("person_id").eq("workspace_id", data.workspace_id).eq("person_id", data.submitter_id).maybeSingle();
-  return c ? { workspaceId: data.workspace_id as string, personId: data.submitter_id as string } : null;
-}
 
 /** Makes a person's one-time code and the link that opens the bot with it. 32 random bytes in base64url: 43
  * characters, inside Telegram's 64 from A-Z a-z 0-9 _ -; only its hash is kept. A new code ends the last. */

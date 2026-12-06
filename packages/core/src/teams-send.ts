@@ -7,9 +7,8 @@
 // (Practice, trial, Blocked User, opt-out, Archived Metric) is asked before anything is sent. Only an error code of
 // Microsoft's is kept.
 import { db } from "./db";
-import { archivedMetricHolds, failForGood, withFormLink } from "./internal/delivery-send";
+import { failForGood, neverGoesOut, queuedChatDelivery, withFormLink } from "./internal/delivery-send";
 import { withApprovalNote } from "./internal/approval-note";
-import { openRows } from "./sealed-columns";
 import { heldBack, PRACTICE_HELD } from "./practice";
 import { giveUpAfter, OPT_OUT_KINDS, type SendResult } from "./mail";
 import { sendingLimit } from "./sending-limit";
@@ -54,17 +53,12 @@ async function cardParts(d: { workspace_id: string; kind: string; action_id: num
 /** Sends one queued Teams Delivery. It is claimed first, so the immediate send and the retry job never both send it. */
 export async function sendTeamsDelivery(id: number): Promise<SendResult> {
   const maxAttempts = await sendingLimit("sendAttempts");
-  const { data: found } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, body, attempts, form_token_id, prompt_id, alert_id, alert_metric_id, heads_up_metric_a, heads_up_metric_b, heads_up_key, heads_up_told_id, tell_workflow_id, snapshot_dashboard_id, sender_id, filled_in_observation_id, total_rests, combined")
-    .eq("id", id).eq("connector", "teams").eq("mail_state", "queued").lt("attempts", maxAttempts).maybeSingle();
-  if (!found) return "skipped";
-  const [d] = await openRows("deliveries", found.workspace_id, [found]);
+  const d = await queuedChatDelivery(id, "teams", maxAttempts);
+  if (!d) return "skipped";
   // What never goes out, whatever the limits: it is marked failed for good, if it is still queued.
   const never = (why: string) => failForGood(id, why);
-  // Words that do not open (changed in the database, or under a destroyed key) never go out, not even as "null".
-  if (d.body === null) return never("Its text cannot be read any more.");
-  // Nothing goes out for an Archived Metric, also when it was archived after this was queued.
-  const archived = await archivedMetricHolds(d);
-  if (archived) return never(archived);
+  const gone = await neverGoesOut(id, d);
+  if (gone) return gone;
   // A Practice Workspace (spec 0063) sends nothing by Teams.
   if (await heldBack(d.workspace_id, "teams", { recipientId: d.recipient_id })) return keepInOutbox(id, PRACTICE_HELD);
   // A trial reaches only people who accepted, never a Contact, whatever is set up (ADR 0015); nothing reaches a Blocked User.

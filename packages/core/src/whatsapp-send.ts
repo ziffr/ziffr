@@ -9,9 +9,8 @@
 import type { Actor } from "./actor";
 import { db } from "./db";
 import { deliverNotice } from "./deliveries";
-import { archivedMetricHolds, failForGood, withFormLink } from "./internal/delivery-send";
+import { failForGood, neverGoesOut, queuedChatDelivery, withFormLink } from "./internal/delivery-send";
 import { withApprovalNote } from "./internal/approval-note";
-import { openRows } from "./sealed-columns";
 import { giveUpAfter, OPT_OUT_KINDS, type SendResult } from "./mail";
 import { sendingLimit } from "./sending-limit";
 import { heldBack, PRACTICE_HELD } from "./practice";
@@ -191,14 +190,11 @@ function valuesFor(kind: TemplateKind, deliveryKind: string, text: string, site:
 /** Sends one queued WhatsApp Delivery. It is claimed first, so the immediate send and the retry job never both send it. */
 export async function sendWhatsAppDelivery(id: number): Promise<SendResult> {
   const maxAttempts = await sendingLimit("sendAttempts");
-  const { data: found } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, body, attempts, created_at, form_token_id, prompt_id, alert_id, alert_metric_id, heads_up_metric_a, heads_up_metric_b, heads_up_key, heads_up_told_id, tell_workflow_id, snapshot_dashboard_id, sender_id, filled_in_observation_id, total_rests, combined")
-    .eq("id", id).eq("connector", "whatsapp").eq("mail_state", "queued").lt("attempts", maxAttempts).maybeSingle();
-  if (!found) return "skipped";
-  const [d] = await openRows("deliveries", found.workspace_id, [found]);
+  const d = await queuedChatDelivery(id, "whatsapp", maxAttempts);
+  if (!d) return "skipped";
   const never = (why: string) => failForGood(id, why);
-  if (d.body === null) return never("Its text cannot be read any more.");
-  const archived = await archivedMetricHolds(d);
-  if (archived) return never(archived);
+  const gone = await neverGoesOut(id, d);
+  if (gone) return gone;
   // A Practice Workspace (spec 0063) sends nothing by WhatsApp; a trial reaches only people who accepted; nothing reaches a Blocked User.
   if (await heldBack(d.workspace_id, "whatsapp", { recipientId: d.recipient_id })) return keepInOutbox(id, PRACTICE_HELD);
   const held = await sendingHeldBack(d.workspace_id, d.recipient_id);

@@ -14,11 +14,11 @@ import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeE
 import { Forbidden, type Actor } from "./actor";
 import { tellConnected } from "./connection-notices";
 import { whatsappAccountName } from "./connection-notice-words";
+import { belongs, formContact, workspaceNameOf } from "./chat-people";
 import { db } from "./db";
 import { deliverEmailNotice, deliverNotice } from "./deliveries";
 import { refuseInDemo } from "./demo";
 import { addressIn, headerSafe, mailOn } from "./mail";
-import { submissionForm } from "./page-data";
 import { heldBack } from "./practice";
 import { openRows, sealRow } from "./sealed-columns";
 import { trialHoldsBack } from "./trials";
@@ -39,25 +39,6 @@ export const WHATSAPP_CONFIRM_TRIES = 3;
 const CODE = /^[A-Za-z0-9_-]{43}$/;
 const PURPOSE = "whatsapp_links.wa_id"; // the same purpose the Workspace Key job re-indexes with (workspace-key-job.ts: `${table}.${column}`)
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-
-/** What a person is in a workspace (a Contact before a member), or null: only they can be linked or reached there. */
-async function belongs(workspaceId: string, personId: string): Promise<"contact" | "member" | null> {
-  const [{ data: m }, { data: c }] = await Promise.all([
-    db().from("memberships").select("user_id").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle(),
-    db().from("contacts").select("person_id").eq("workspace_id", workspaceId).eq("person_id", personId).maybeSingle(),
-  ]);
-  return c ? "contact" : m ? "member" : null;
-}
-
-/** The Contact whose personal form link this is, while it works, and their workspace; null for anyone else. A form link
- * opens without signing in and travels in emails: a member connects signed in, on the Connectors page. */
-async function formContact(formCode: string): Promise<{ workspaceId: string; personId: string } | null> {
-  if (!(await submissionForm(formCode))) return null;
-  const { data } = await db().from("tokens").select("workspace_id, submitter_id").eq("code", formCode).maybeSingle();
-  if (!data) return null;
-  const { data: c } = await db().from("contacts").select("person_id").eq("workspace_id", data.workspace_id).eq("person_id", data.submitter_id).maybeSingle();
-  return c ? { workspaceId: data.workspace_id as string, personId: data.submitter_id as string } : null;
-}
 
 /** The digits of the number the Workspace's WhatsApp connection answers on, or null where WhatsApp is not connected. */
 async function numberDigits(workspaceId: string): Promise<string | null> {
@@ -276,17 +257,11 @@ async function find(token: unknown) {
   return { hash: data.code_hash as string, workspaceId, personId, tries: data.tries as number, waId: String(opened.wa_id), phone: opened.phone ? String(opened.phone) : null, digits: String(opened.digits) };
 }
 
-/** The name of a Workspace, for the words a chat is told. */
-async function workspaceName(workspaceId: string): Promise<string> {
-  const { data } = await db().from("workspaces").select("name").eq("id", workspaceId).maybeSingle();
-  return String(data?.name ?? "Ziffr");
-}
-
 /** What the confirm page shows: the Workspace and how many tries are left; never the digits or the account. Changes
  * nothing. Null when the link does not work, whatever the reason. */
 export async function whatsAppConfirmView(token: string): Promise<{ workspace: string; account: string; triesLeft: number } | null> {
   const f = await find(token);
-  return f ? { workspace: await workspaceName(f.workspaceId), account: "a WhatsApp account", triesLeft: WHATSAPP_CONFIRM_TRIES - f.tries } : null;
+  return f ? { workspace: await workspaceNameOf(f.workspaceId), account: "a WhatsApp account", triesLeft: WHATSAPP_CONFIRM_TRIES - f.tries } : null;
 }
 
 /** What a typed number led to: connected, or not, with the tries left (none: the confirmation has ended). */
@@ -313,7 +288,7 @@ export async function confirmWhatsApp(token: string, number: unknown): Promise<W
   const { data: claimed } = await db().from("whatsapp_link_codes").delete().eq("code_hash", f.hash).select("person_id");
   if (!claimed?.length) return null;
   if (!(await connect(f.workspaceId, f.personId, { waId: f.waId, phone: f.phone }))) return { connected: false, triesLeft: 0 };
-  const workspace = await workspaceName(f.workspaceId);
+  const workspace = await workspaceNameOf(f.workspaceId);
   try {
     await deliverNotice(f.workspaceId, {
       recipientId: f.personId, senderId: null, via: "email", subject: "WhatsApp is connected to Ziffr",
@@ -406,4 +381,4 @@ export async function markOwedWhatsAppSent(m: OwedWhatsApp): Promise<void> {
 }
 
 /** The name of a Workspace, for the words a chat is told. */
-export const whatsAppWorkspaceName = workspaceName;
+export const whatsAppWorkspaceName = workspaceNameOf;

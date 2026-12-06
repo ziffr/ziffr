@@ -11,6 +11,7 @@
 import { createHash, createHmac, hkdfSync, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { teamsAccountName } from "./connection-notice-words";
 import { tellDisconnected } from "./connection-notices";
+import { workspaceNameOf } from "./chat-people";
 import { db } from "./db";
 import { deliverEmailNotice, deliverNotice } from "./deliveries";
 import { addressIn, headerSafe, mailOn } from "./mail";
@@ -98,11 +99,6 @@ async function isConnected(workspaceId: string, personId: string): Promise<boole
   return Boolean(data);
 }
 
-async function workspaceName(workspaceId: string): Promise<string> {
-  const { data } = await db().from("workspaces").select("name").eq("id", workspaceId).maybeSingle();
-  return String(data?.name ?? "Ziffr");
-}
-
 /** Emails a Contact the link that confirms connecting this Teams account to them. For the core only: the caller has
  * taken a one-time code made for that Contact and had Microsoft confirm the account. This connects nothing. */
 export async function askTeamsContactToConfirm(workspaceId: string, personId: string, account: TeamsAccount & { name: string }): Promise<TeamsConfirmRequest> {
@@ -128,7 +124,7 @@ export async function askTeamsContactToConfirm(workspaceId: string, personId: st
     address_mark: sentTo(token, to.address), number_mark: digits, tries: 0, created_at: new Date().toISOString(),
   }, { onConflict: "workspace_id,person_id" });
   if (kept) return { why: "gone" };
-  const workspace = await workspaceName(workspaceId);
+  const workspace = await workspaceNameOf(workspaceId);
   let state: unknown = null;
   try {
     // To the address on file (mail.ts reads it when sending). No sender: only the Contact is shown this Delivery.
@@ -186,7 +182,7 @@ async function find(token: unknown) {
  * emailed. */
 export async function teamsConfirmView(token: string): Promise<{ workspace: string; account: string; triesLeft: number } | null> {
   const f = await find(token);
-  return f ? { workspace: await workspaceName(f.workspaceId), account: f.account, triesLeft: TEAMS_CONFIRM_TRIES - f.tries } : null;
+  return f ? { workspace: await workspaceNameOf(f.workspaceId), account: f.account, triesLeft: TEAMS_CONFIRM_TRIES - f.tries } : null;
 }
 
 /** What a typed number led to: connected, or not, with the tries left (none: the request has ended). */
@@ -212,7 +208,7 @@ export async function confirmTeams(token: string, number: unknown): Promise<Team
   const { data: claimed } = await db().from("teams_link_codes").delete().eq("code_hash", sha(f.whole)).select("person_id");
   if (!right) return { connected: false, triesLeft: 0 };
   if (!claimed?.length || !(await connect(f))) return null;
-  const workspace = await workspaceName(f.workspaceId);
+  const workspace = await workspaceNameOf(f.workspaceId);
   await tellChat(f, workspace);
   try {
     await deliverNotice(f.workspaceId, {
