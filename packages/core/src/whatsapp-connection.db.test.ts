@@ -50,7 +50,7 @@ describe("connecting WhatsApp", () => {
 
   it("refuses a Member, and tells a Member only whether it is connected", async () => {
     const { w, owner } = await owned();
-    const member = w.actor(await w.person("member"));
+    const member = w.actor(await w.person("member"), "member");
     const a = meta.account();
     await expect(connectWhatsApp(member, values(a))).rejects.toThrow();
     await expect(disconnectWhatsApp(member)).rejects.toThrow();
