@@ -223,7 +223,8 @@ export async function reopenCloudWorkspace(caller: CloudCaller, workspaceId: str
 /** Where an Owner is handed over to: changing the Size, or billing and invoices. */
 export type HandoverPurpose = "size" | "billing";
 
-/** A handover for an Owner: the address to post to and the signed token. Only the Billing Owner of the Workspace, signed in as
+/** A handover for an Owner: the Ziffr Cloud page to open and the signed token. The token goes in that address's FRAGMENT
+ * (`<url>#handover=<token>`, see `handoverAddress`), never in a query string or a body, so no server or log ever sees it. Only the Billing Owner of the Workspace, signed in as
  * themselves (never with a key, never in the demo), with a proven email address. The token holds the Workspace's id
  * and name (so the Owner sees which Workspace they book for), the person's id and address, the role, the purpose, a
  * random nonce (Ziffr Cloud takes each once) and an expiry five minutes ahead. */
@@ -236,7 +237,7 @@ export async function handover(actor: Actor, purpose: HandoverPurpose, env: Env 
   await assertMayLeave(actor.workspaceId, "billing");
   const [{ data: m }, { data: w }, { data: p }] = await Promise.all([
     db().from("memberships").select("role").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).maybeSingle(),
-    db().from("workspaces").select("id, name, organisation_id, organisations(implicit)").eq("id", actor.workspaceId).maybeSingle(),
+    db().from("workspaces").select("id, name, organisation_id, organisations(implicit, name)").eq("id", actor.workspaceId).maybeSingle(),
     db().from("profiles").select("id, email, auth_user_id").eq("id", actor.personId).maybeSingle(),
   ]);
   // Checked against the database too: the role an Actor carries is the one the session found a moment ago.
@@ -250,17 +251,23 @@ export async function handover(actor: Actor, purpose: HandoverPurpose, env: Env 
   if (!p?.auth_user_id || !p.email) throw new Forbidden("Sign in with your email address to change the Size.");
   const aud = siteOrigin(env);
   if (!aud) throw new Forbidden("This Installation has no address set (ZIFFR_SITE_URL).");
+  const organisationName = String((w as unknown as { organisations: { name: string | null } | null }).organisations?.name ?? "").trim().slice(0, 80);
   const payload = {
     v: 1, purpose, workspace: { id: w.id as string, name: String(w.name).slice(0, 80) }, // Never the implicit Organisation's id: it holds the demo and every Workspace without an Owner, so a plan booked against it
     // would reach all of them (such a Workspace keeps following its Billing Owner's account instead).
-    ...((w as unknown as { organisations: { implicit: boolean } | null }).organisations?.implicit ? {} : { organisation: { id: w.organisation_id as string } }), person: { id: p.id as string, email: String(p.email).toLowerCase() },
+    ...((w as unknown as { organisations: { implicit: boolean; name: string | null } | null }).organisations?.implicit ? {} : { organisation: { id: w.organisation_id as string, ...(organisationName ? { name: organisationName } : {}) } }), person: { id: p.id as string, email: String(p.email).toLowerCase() },
     role: "owner", nonce: randomBytes(16).toString("base64url"),
     // Which Installation made it (its address), so a key shared by mistake between two cannot carry a token across.
     aud, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + HANDOVER_SECONDS,
   };
   const body = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
   const mac = createHmac("sha256", key).update(body).digest("base64url");
-  return { url: `${url}/handover`, token: `${body}.${mac}` };
+  return { url: `${url}/pricing`, token: `${body}.${mac}` };
+}
+
+/** The address the Owner's browser opens: the Cloud page and the token in the fragment, which a browser never sends to a server. */
+export function handoverAddress(h: { url: string; token: string }): string {
+  return `${h.url}#handover=${h.token}`;
 }
 
 /** This Installation's own address, as the handover token names it; null without ZIFFR_SITE_URL. */

@@ -229,17 +229,21 @@ describe("the implicit Organisation, the demo and Practice Workspaces hold no pl
     expect(await featureAccess(p.actor(owner), "release_lists")).toMatchObject({ value: false, source: "default" });
   });
 
-  it("puts the Organisation id in the handover token only when the Organisation is not the implicit one", async () => {
+  it("puts the Organisation id and name in the handover token only when the Organisation is not the implicit one", async () => {
     const env = { ZIFFR_CLOUD_KEY: KEY, ZIFFR_CLOUD_URL: "https://cloud.example.test", ZIFFR_SITE_URL: "https://ziffr.example.test/app" };
     const tokenFor = async (workspaceId: string, person: string) => {
       const { data: auth } = await db().auth.admin.createUser({ email: `h-${person.slice(2, 10)}@acme.test`, email_confirm: true });
       cleanups.push(async () => { await db().auth.admin.deleteUser(auth.user!.id); });
       await db().from("profiles").update({ auth_user_id: auth.user!.id, email: `h-${person.slice(2, 10)}@acme.test` }).eq("id", person).throwOnError();
       const { token } = await handover({ personId: person, workspaceId, role: "owner" }, "billing", env);
-      return JSON.parse(Buffer.from(token.split(".")[0], "base64url").toString("utf8")) as { organisation?: { id: string } };
+      return JSON.parse(Buffer.from(token.split(".")[0], "base64url").toString("utf8")) as { organisation?: { id: string; name?: string } };
     };
     const normal = await ws("Normal");
-    expect((await tokenFor(normal.id, await normal.person("owner"))).organisation).toEqual({ id: await orgOf(normal.id) });
+    const organisation = (await tokenFor(normal.id, await normal.person("owner"))).organisation;
+    expect(organisation).toMatchObject({ id: await orgOf(normal.id) });
+    // The display name travels too (the pricing page says "For <Organisation>"), as the stored name and nothing else.
+    const { data: stored } = await db().from("organisations").select("name").eq("id", await orgOf(normal.id)).single();
+    expect(organisation?.name).toBe(String(stored!.name).trim().slice(0, 80));
     const imp = await sibling(await implicitId(), "Implicit owner");
     const person = `t-${randomUUID()}`;
     await db().from("profiles").insert({ id: person, name: "Owner", role: "", color: "#000" }).throwOnError();
