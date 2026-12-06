@@ -342,27 +342,52 @@ export async function whatsAppLinkOf(workspaceId: string, personId: string): Pro
 /** A message a chat is owed without it being a Delivery: the confirmation after linking, or the four digits of a Contact's confirmation. */
 export type OwedWhatsApp = { what: "confirmation" | "digits"; workspaceId: string; waId: string; mark: string; digits: string | null; ref: string };
 
+/** Most owed messages of one Workspace read in one run: a Workspace with many stuck rows cannot crowd the others out. */
+export const OWED_PER_WORKSPACE = 5;
+
 /** The owed messages that can still be sent, oldest first: confirmations owed for less than a day (the chat's window is
- * open for a day after the person wrote), digits of a confirmation still waiting for its number (thirty minutes). */
-export async function owedWhatsAppMessages(limit = 50): Promise<OwedWhatsApp[]> {
+ * open for a day after the person wrote), digits of a confirmation still waiting for its number (thirty minutes). Only
+ * Workspaces `canSend` accepts (WhatsApp connected and really sending) are read, and at most OWED_PER_WORKSPACE of each
+ * kind from each, so one Workspace with many stuck rows never takes the run from the others. What cannot go out is not
+ * retried forever: it is dropped after a day (confirmations) or thirty minutes (digits). */
+export async function owedWhatsAppMessages(limit = 50, canSend: (workspaceId: string) => Promise<boolean> = async () => true): Promise<OwedWhatsApp[]> {
   const out: OwedWhatsApp[] = [];
   const dayAgo = new Date(Date.now() - 24 * 3_600_000).toISOString();
   // What waited longer than the window allows is dropped: free text would be refused, and nobody is waiting for it.
   await db().from("whatsapp_links").update({ confirmation_owed_at: null }).lt("confirmation_owed_at", dayAgo);
-  const { data: links } = await db().from("whatsapp_links").select("id, workspace_id, wa_id, wa_index").not("confirmation_owed_at", "is", null).order("confirmation_owed_at").limit(limit);
-  for (const l of links ?? []) {
-    const [row] = await openRows("whatsapp_links", l.workspace_id, [l]);
-    if (row.wa_id) out.push({ what: "confirmation", workspaceId: l.workspace_id, waId: String(row.wa_id), mark: String(l.wa_index), digits: null, ref: String(l.id) });
+  const allowed = new Map<string, boolean>();
+  const may = async (ws: string): Promise<boolean> => {
+    if (!allowed.has(ws)) allowed.set(ws, await canSend(ws));
+    return allowed.get(ws)!;
+  };
+  // Which Workspaces are owed something: ids only, so the rows of one that cannot send are never opened.
+  const owing = async (table: "whatsapp_links" | "whatsapp_link_codes"): Promise<string[]> => {
+    const q = table === "whatsapp_links"
+      ? db().from(table).select("workspace_id").not("confirmation_owed_at", "is", null).order("confirmation_owed_at").limit(2000)
+      : db().from(table).select("workspace_id").eq("kind", "confirm").is("digits_told_at", null).gt("created_at", new Date(Date.now() - WHATSAPP_CONFIRM_MINUTES * 60_000).toISOString()).order("created_at").limit(2000);
+    const { data } = await q;
+    const ids: string[] = [];
+    for (const ws of new Set((data ?? []).map((r) => r.workspace_id as string))) if (await may(ws)) ids.push(ws);
+    return ids;
+  };
+  for (const ws of await owing("whatsapp_links")) {
+    if (out.length >= limit) break;
+    const { data: links } = await db().from("whatsapp_links").select("id, workspace_id, wa_id, wa_index").eq("workspace_id", ws).not("confirmation_owed_at", "is", null).order("confirmation_owed_at").limit(OWED_PER_WORKSPACE);
+    for (const l of await openRows("whatsapp_links", ws, links ?? [])) {
+      if (l.wa_id) out.push({ what: "confirmation", workspaceId: ws, waId: String(l.wa_id), mark: String(l.wa_index), digits: null, ref: String(l.id) });
+    }
   }
   const since = new Date(Date.now() - WHATSAPP_CONFIRM_MINUTES * 60_000).toISOString();
-  const { data: codes } = await db().from("whatsapp_link_codes").select("code_hash, workspace_id, wa_id, digits").eq("kind", "confirm").is("digits_told_at", null).gt("created_at", since).order("created_at").limit(limit);
-  for (const c of codes ?? []) {
-    const [row] = await openRows("whatsapp_link_codes", c.workspace_id, [c]);
-    if (!row.wa_id || !row.digits) continue;
-    const { current } = await indexesOf(c.workspace_id, String(row.wa_id));
-    out.push({ what: "digits", workspaceId: c.workspace_id, waId: String(row.wa_id), mark: current, digits: String(row.digits), ref: String(c.code_hash) });
+  for (const ws of await owing("whatsapp_link_codes")) {
+    if (out.length >= limit) break;
+    const { data: codes } = await db().from("whatsapp_link_codes").select("code_hash, workspace_id, wa_id, digits").eq("workspace_id", ws).eq("kind", "confirm").is("digits_told_at", null).gt("created_at", since).order("created_at").limit(OWED_PER_WORKSPACE);
+    for (const c of await openRows("whatsapp_link_codes", ws, codes ?? [])) {
+      if (!c.wa_id || !c.digits) continue;
+      const { current } = await indexesOf(ws, String(c.wa_id));
+      out.push({ what: "digits", workspaceId: ws, waId: String(c.wa_id), mark: current, digits: String(c.digits), ref: String(c.code_hash) });
+    }
   }
-  return out;
+  return out.slice(0, limit);
 }
 
 /** Records that an owed message went out, so it is not sent again. */

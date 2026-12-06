@@ -273,8 +273,7 @@ async function sendOwed(): Promise<{ sent: number; failed: number }> {
     m.what === "digits"
       ? `Your Ziffr confirmation number is ${m.digits}. Type it on the page you opened from your email. Never give it to anyone else.`
       : `You are connected to Ziffr in the workspace “${(await whatsAppWorkspaceName(m.workspaceId)).replace(/[\r\n]+/g, " ").slice(0, 100)}”. Ziffr can send your requests here now, and answers you send count as yours. To stop it, send STOP ALL.`;
-  for (const m of await owedWhatsAppMessages(50)) {
-    if (!(await whatsAppSends(m.workspaceId))) continue;
+  for (const m of await owedWhatsAppMessages(50, whatsAppSends)) {
     const out = await sendWhatsAppText(m.workspaceId, { waId: m.waId, mark: m.mark }, await say(m));
     if (out === "sent") { await markOwedWhatsAppSent(m); sent++; } else if (out === "failed") failed++;
   }

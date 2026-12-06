@@ -210,6 +210,23 @@ describe("sending by WhatsApp", () => {
     expect((await db().from("whatsapp_month_counts").select("sent").eq("workspace_id", x.w.id).single()).data!.sent).toBe(1);
   });
 
+  it("many stuck confirmations in a disconnected Workspace do not crowd another Workspace out of the run", async () => {
+    const stuck = await workspace(); cleanups.push(stuck.cleanup);
+    const long = new Date(Date.now() - 3_600_000).toISOString();
+    for (let i = 0; i < 60; i++) {
+      const id = await stuck.person("member");
+      const { error } = await db().from("whatsapp_links").insert({ workspace_id: stuck.id, person_id: id, wa_id: phone(), wa_index: `idx${i}-${randomUUID()}`, confirmation_owed_at: long });
+      expect(error).toBeNull();
+    }
+    const x = await setup();
+    await db().from("whatsapp_links").update({ confirmation_owed_at: new Date().toISOString() }).eq("workspace_id", x.w.id);
+    await sendWaitingWhatsApp(50);
+    expect(meta.sent.filter((m) => m.to === x.waId)).toHaveLength(1);
+    // Nothing went out for the disconnected Workspace, and its rows are still there for a connection made later.
+    const { count } = await db().from("whatsapp_links").select("id", { count: "exact", head: true }).eq("workspace_id", stuck.id).not("confirmation_owed_at", "is", null);
+    expect(count).toBe(60);
+  });
+
   it("sends nothing without a connection, in the demo, or by fallback; a Metric takes the Source", async () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const memberId = await w.person("member");
