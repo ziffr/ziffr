@@ -1,6 +1,7 @@
 // Deck Templates (spec 0030, GLOSSARY: Deck Template, Slot): listing them and starting a deck from one. Every
 // function takes the Actor first. A deck made from a template is the actor's own, independent copy, and every Metric
 // that fills a Slot must be one the actor sees. Saving a deck as a template is in templates.ts.
+import { revokeViewLinksOf } from "./view-links";
 import { db } from "./db";
 import { assertCan, can, Forbidden, type Actor } from "./actor";
 import { visibleMetricIds } from "./access";
@@ -99,6 +100,7 @@ export async function createDeckFromTemplate(actor: Actor, input: { template: nu
   if (fonts) {
     // The deck was made a moment ago: if it cannot keep the fonts it goes again, rather than staying behind.
     await setDeckFontSet(actor, id, fonts).catch(async (e) => {
+      await revokeViewLinksOf(actor, "deck", id);
       await db().from("decks").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
       throw e;
     });
@@ -113,6 +115,7 @@ export async function createFilledDeck(actor: Actor, input: { template: number; 
   const id = await createDeckFromTemplate(actor, input);
   const { error } = await db().from("decks").update({ document: { importSeed: { template: Number(input.template), fills: input.fills } } }).eq("id", id).eq("workspace_id", actor.workspaceId);
   if (error) {
+    await revokeViewLinksOf(actor, "deck", id);
     await db().from("decks").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
     throw new Error("The deck could not be created.");
   }
