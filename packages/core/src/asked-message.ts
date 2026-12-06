@@ -11,8 +11,8 @@ const WAY = (a: FirstAsk) => (a.connector === "email" ? "by email" : `through ${
 const names = (list: FirstAsk[]) => list.map((a) => a.name).join(", ");
 
 /** The sentence for one person who was to be asked by a way they stopped; `self` when they are the one reading it. */
-export function stoppedAskWords(name: string, way: "email" | "slack" | "teams" | "telegram", self: boolean): string {
-  const what = way === "email" ? "unsubscribed from requests by email" : `stopped requests ${way === "teams" ? "in Teams" : `on ${way === "slack" ? "Slack" : "Telegram"}`}`;
+export function stoppedAskWords(name: string, way: "email" | "slack" | "teams" | "telegram" | "whatsapp", self: boolean): string {
+  const what = way === "email" ? "unsubscribed from requests by email" : `stopped requests ${way === "teams" ? "in Teams" : `on ${way === "slack" ? "Slack" : way === "whatsapp" ? "WhatsApp" : "Telegram"}`}`;
   return self ? `You were not asked: you ${what}.` : `${name} was not asked: they ${what}.`;
 }
 
@@ -22,7 +22,7 @@ export function firstAsksMessage(input: { submitters: number; asked: FirstAsk[] 
   if (!input.submitters) return "Nobody submits it yet: add Submitters under Who submits on its Description tab.";
   if (!input.asked.length) return "Nobody was asked: its Submitters are programs, which send values themselves.";
   const parts: string[] = [];
-  for (const a of input.asked.filter((x) => x.stopped)) parts.push(stoppedAskWords(a.name, a.connector as "email" | "slack" | "teams" | "telegram", false));
+  for (const a of input.asked.filter((x) => x.stopped)) parts.push(stoppedAskWords(a.name, a.connector as "email" | "slack" | "teams" | "telegram" | "whatsapp", false));
   for (const way of [...new Set(input.asked.filter((a) => a.state === "sent").map(WAY))]) {
     const who = input.asked.filter((a) => a.state === "sent" && WAY(a) === way);
     parts.push(`${names(who)} got a form link and a first request ${way}.`);

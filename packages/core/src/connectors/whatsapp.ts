@@ -16,7 +16,7 @@ export const whatsapp: Connector = {
   /** A Prompt as a chat message; the link stays in it, because outside the 24-hour chat window a template carries it. */
   renderPrompt: (e) => ({
     subject: `Message to ${e.recipient.name}`,
-    body: [e.question, `${e.metric}, ${e.period}`, `Enter it here: ${e.formLink}`].join("\n"),
+    body: [e.question, `${e.metric}, ${e.period}`, e.formLink ? `Enter it here: ${e.formLink}` : "Reply here with the number."].join("\n"),
   }),
   /** A Delivery as a chat message. */
   render: (e) => ({

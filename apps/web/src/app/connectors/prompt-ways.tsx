@@ -4,15 +4,16 @@
 // person's own Deliveries settings; the core checks who may set which list.
 import { CONNECTORS, CONNECTOR_IDS, type ConnectorId } from "@ziffr/core/connectors/index";
 import { MAX_PROMPT_WAYS, PROMPT_WAYS } from "@ziffr/core/prompt-route";
+import { WHATSAPP_COST_NOTICE } from "@ziffr/core/whatsapp-cost-notice";
 import { NativeSelect } from "@/components/ui/native-select";
 
 
 /** The ways chosen for Prompts in order, with a select for each; `list` is empty when the person leaves it to the team.
  * `onChange` gets the whole new list, or null to go back to the team default. */
-export function PromptWays({ list, teamDefault, team, offerTeams, disabled, label, onChange }: { list: ConnectorId[]; teamDefault: ConnectorId[]; team?: boolean; offerTeams: boolean; disabled: boolean; label: string; onChange: (next: ConnectorId[] | null) => void }) {
+export function PromptWays({ list, teamDefault, team, offerTeams, offerWhatsApp, disabled, label, onChange }: { list: ConnectorId[]; teamDefault: ConnectorId[]; team?: boolean; offerTeams: boolean; /** WhatsApp is connected here (and linked, for a person): only then is it a choice. */ offerWhatsApp: boolean; disabled: boolean; label: string; onChange: (next: ConnectorId[] | null) => void }) {
   const shown = list.length ? list : [];
   // Teams is offered only where the server offers it (spec 0076); a way already chosen is always shown.
-  const offered = (c: ConnectorId) => c !== "teams" || offerTeams || shown.includes(c);
+  const offered = (c: ConnectorId) => (c !== "teams" || offerTeams || shown.includes(c)) && (c !== "whatsapp" || offerWhatsApp || shown.includes(c));
   const extra = (slot: number) => PROMPT_WAYS.filter((w) => offered(w) && !shown.some((c, i) => c === w && i !== slot));
   return (
     <div className="space-y-1">
@@ -26,6 +27,7 @@ export function PromptWays({ list, teamDefault, team, offerTeams, disabled, labe
           {extra(slot).map((c) => <option key={c} value={c}>Also by {CONNECTORS[c].label}</option>)}
         </NativeSelect>
       ))}
+      {(offerWhatsApp || shown.includes("whatsapp")) && <p className="text-xs text-muted-foreground">{WHATSAPP_COST_NOTICE} It is used only where you choose it, never instead of another way.</p>}
     </div>
   );
 }

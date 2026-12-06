@@ -14,7 +14,7 @@ import { appendedLink, unlinked } from "./mail-links";
 import { initialDeliveryState, sendQueuedNow } from "./outbound";
 import { holdFor } from "./quiet-hours";
 import { planPrompt, stoppedWays } from "./prompt-reach";
-import { NOT_SENT, notSentReason, PROMPT_WAYS } from "./prompt-route";
+import { FALLBACK_WAYS, NOT_SENT, notSentReason } from "./prompt-route";
 import { offeredWays } from "./teams-api";
 import { settingsInEffect, type Settings } from "./settings-in-effect";
 import { slackEscape } from "./connectors/slack";
@@ -56,8 +56,8 @@ export async function waysFor(ws: string, recipientId: string, kind: DeliveryKin
   ]);
   const list = (mine?.length ? mine : teams ?? []).map((r) => r.connector as ConnectorId);
   // Nobody has chosen, and the team has not either: a Prompt goes by every way that reaches the person (prompt-route.ts
-  // leaves out what the Metric refuses or what does not reach them), so connecting Slack or Telegram adds it by itself.
-  return list.length ? list : kind === "prompt" ? offeredWays(PROMPT_WAYS) : ["email"];
+  // leaves out what the Metric refuses or what does not reach them), so connecting Slack or Telegram adds it by itself. WhatsApp never does: only a person or the team chooses it.
+  return list.length ? list : kind === "prompt" ? offeredWays(FALLBACK_WAYS) : ["email"];
 }
 
 /** One figure a run is about to ask one person for, with everything its message needs, collected so that the run can put

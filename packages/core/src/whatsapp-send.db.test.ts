@@ -4,12 +4,13 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
-import { deliverNotice } from "./deliveries";
+import { deliverNotice, deliverPrompt, waysFor } from "./deliveries";
+import { setPreference } from "./questions";
 import { createMetric } from "./metrics";
 import { connectWhatsApp, getWhatsAppStatus, setWhatsAppCap } from "./whatsapp-connection";
 import { receiveWhatsApp } from "./whatsapp-inbound";
 import { startWhatsAppLink } from "./whatsapp-people";
-import { ownLink, sendWaitingWhatsApp, sendWhatsAppDelivery, whatsAppSends } from "./whatsapp-send";
+import { ownLink, sendWaitingWhatsApp, whatsAppChoiceOffered, sendWhatsAppDelivery, whatsAppSends } from "./whatsapp-send";
 import { refreshWhatsAppTemplates, setWhatsAppMarketingAllowed } from "./whatsapp-templates";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { fakeWhatsApp } from "./test/fake-whatsapp";
@@ -244,5 +245,41 @@ describe("sending by WhatsApp", () => {
     expect(meta.sent.filter((m) => m.to === x.waId)).toHaveLength(0);
     const { id } = await createMetric(x.owner, { name: "Visits", sources: ["whatsapp", "web_form"] } as never);
     expect((await db().from("metrics").select("sources").eq("id", id).single()).data!.sources).toContain("whatsapp");
+  });
+});
+
+describe("Prompts over WhatsApp are only ever chosen", () => {
+  const asked = async (x: Ctx, o: { chose?: boolean; broken?: ("slack" | "telegram")[] } = {}) => {
+    if (o.chose) await setPreference(x.w.actor(x.memberId, "member"), x.memberId, "reminder", ["whatsapp"]);
+    const m = await x.w.metric(x.ownerId, { name: "Coffee", sources: ["whatsapp", "slack", "telegram", "mail", "web_form"] });
+    await x.w.token(m.id, x.memberId);
+    const r = await deliverPrompt({ metricId: m.id, submitterId: x.memberId, senderId: x.ownerId });
+    const { data } = await db().from("deliveries").select("connector, mail_state, whatsapp_message_id").eq("workspace_id", x.w.id).eq("recipient_id", x.memberId).eq("kind", "prompt");
+    return { r, rows: data ?? [] };
+  };
+
+  it("a person who chose WhatsApp gets the Prompt as a Delivery that really sends", async () => {
+    const x = await setup();
+    const { rows } = await asked(x, { chose: true });
+    expect(rows.map((d) => d.connector)).toEqual(["whatsapp"]);
+    expect(rows[0].whatsapp_message_id).toBeTruthy();
+    expect(meta.sent.some((m) => m.to === x.waId)).toBe(true);
+  });
+
+  it("a person who did not choose it never gets one, whatever else is connected", async () => {
+    const x = await setup();
+    expect(await waysFor(x.w.id, x.memberId, "reminder")).not.toContain("whatsapp");
+    const before = meta.sent.length;
+    const { rows } = await asked(x);
+    expect(rows.map((d) => d.connector)).not.toContain("whatsapp");
+    expect(meta.sent.length).toBe(before);
+  });
+
+  it("is a choice only where the Workspace is connected, and for a person only when linked", async () => {
+    const x = await setup({ link: false });
+    expect(await whatsAppChoiceOffered({ workspaceId: x.w.id, personId: x.memberId })).toEqual({ team: true, mine: false });
+    const bare = await workspace(); cleanups.push(bare.cleanup);
+    const p = await bare.person("owner");
+    expect(await whatsAppChoiceOffered({ workspaceId: bare.id, personId: p })).toEqual({ team: false, mine: false });
   });
 });

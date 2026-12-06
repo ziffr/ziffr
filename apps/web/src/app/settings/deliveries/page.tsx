@@ -12,6 +12,7 @@ import { QuietHoursForm } from "../quiet-hours-form";
 import { headsUpSettings, mutedMetrics } from "@ziffr/core/heads-up-state";
 import { DeliveriesForm } from "./form";
 import { HeadsUpForm } from "./heads-up-form";
+import { whatsAppChoiceOffered } from "@ziffr/core/whatsapp-send";
 import { teamsPreview } from "@ziffr/core/teams-api";
 import { QuickAddAddress } from "./quick-add-address";
 
@@ -22,7 +23,7 @@ export default async function DeliveriesPage() {
   const byEmail = demo ? null : await captureAddressState(actor);
   return (
     <FormPage title="Your Deliveries" sub="Where Ziffr sends you questions, tasks, reminders and replies, and when someone else is asked instead.">
-      <DeliveriesForm offerTeams={teamsPreview()} viewer={actor.personId} mine={mine.mine} team={mine.team} optedOut={mine.optedOut} away={mine.away} usageDigest={mine.usageDigest} email={!demo && (await mailOn())} />
+      <DeliveriesForm offerWhatsApp={(await whatsAppChoiceOffered(actor)).mine} offerTeams={teamsPreview()} viewer={actor.personId} mine={mine.mine} team={mine.team} optedOut={mine.optedOut} away={mine.away} usageDigest={mine.usageDigest} email={!demo && (await mailOn())} />
       {byEmail && (byEmail.since || byEmail.available || byEmail.why) && <QuickAddAddress has={byEmail.since !== null} available={byEmail.available} why={byEmail.why} />}
       <HeadsUpForm show={heads.show} byMessage={heads.byMessage} muted={muted} canEdit={!demo} />
       <QuietHoursForm

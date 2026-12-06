@@ -6,6 +6,7 @@
 // Every message counts for the Workspace's calendar month, hints and confirmations included; at the cap messages wait
 // and the Owners and Admins are told once a month. WhatsApp is never a fallback for another Connector that failed, and it
 // never goes out in the demo, in a Practice Workspace, where it is off, or to someone not linked.
+import type { Actor } from "./actor";
 import { db } from "./db";
 import { deliverNotice } from "./deliveries";
 import { archivedMetricHolds, failForGood, withFormLink } from "./internal/delivery-send";
@@ -42,6 +43,14 @@ export async function whatsAppSends(workspaceId: string): Promise<boolean> {
   if (!whatsAppPreviewOn() || workspaceId === DEMO_WORKSPACE_ID) return false;
   const { data } = await db().from("whatsapp_connections").select("workspace_id").eq("workspace_id", workspaceId).maybeSingle();
   return Boolean(data);
+}
+
+/** Whether WhatsApp may be offered as a way for Prompts: for the team's default when the Workspace really sends by it, for
+ * the person themself only when they also linked their own account (as Telegram's way is offered only to linked
+ * people). Booleans about the viewer and the Workspace only. A way already chosen is shown whatever this says. */
+export async function whatsAppChoiceOffered(actor: Pick<Actor, "workspaceId" | "personId">): Promise<{ team: boolean; mine: boolean }> {
+  const team = await whatsAppSends(actor.workspaceId);
+  return { team, mine: team && Boolean(await whatsAppLinkOf(actor.workspaceId, actor.personId)) };
 }
 
 /** What a failed call to Meta means for Ziffr: `payment` and `token` stop sending until fixed, `recipient` is for this

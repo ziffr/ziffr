@@ -20,7 +20,8 @@ import { submitWhatsAppTemplates, templatesView, type TemplatesView } from "./wh
 /** Meta's page about what WhatsApp messages cost; Ziffr names no prices, which change. */
 export const WHATSAPP_PRICING_URL = "https://developers.facebook.com/docs/whatsapp/pricing";
 /** The sentence said wherever WhatsApp is turned on: who pays. */
-export const WHATSAPP_COST_NOTICE = "Meta charges your WhatsApp Business account for these messages. Ziffr adds nothing.";
+import { WHATSAPP_COST_NOTICE } from "./whatsapp-cost-notice";
+export { WHATSAPP_COST_NOTICE };
 /** Messages a Workspace may send a calendar month until an Owner or Admin changes it. */
 export const WHATSAPP_DEFAULT_CAP = 500;
 
