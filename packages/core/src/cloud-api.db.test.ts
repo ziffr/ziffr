@@ -5,7 +5,7 @@ import { createHmac, hkdfSync } from "node:crypto";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { acceptBilling, offerBilling } from "./billing-owner";
-import { checkCloudCall, cloudLimits, CloudNotFound, cloudWorkspace, handover, setCloudLimit, signCloudCall, type CloudCaller } from "./cloud-api";
+import { checkCloudCall, cloudLimits, CloudNotFound, cloudWorkspace, handover, handoverAddress, setCloudLimit, signCloudCall, type CloudCaller } from "./cloud-api";
 import { db } from "./db";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { opened, workspace } from "./test/db-fixtures";
@@ -106,7 +106,9 @@ describe("the handover", () => {
     cleanups.push(async () => { await db().auth.admin.deleteUser(auth.user!.id); });
     await db().from("profiles").update({ auth_user_id: auth.user!.id }).eq("id", sara);
     const { url, token } = await handover(w.actor(sara), "billing", env);
-    expect(url).toBe("https://cloud.example.test/handover");
+    expect(url).toBe("https://cloud.example.test/pricing");
+    expect(handoverAddress({ url, token })).toBe(`https://cloud.example.test/pricing#handover=${token}`);
+    expect(new URL(handoverAddress({ url, token })).search).toBe("");
     const [body, mac] = token.split(".");
     const handoverKey = Buffer.from(hkdfSync("sha256", Buffer.from(KEY), Buffer.alloc(0), "ziffr/cloud-handover/v1", 32));
     expect(createHmac("sha256", handoverKey).update(body).digest("base64url")).toBe(mac);
@@ -139,7 +141,7 @@ describe("the handover and the Billing Owner (owner decision 2026-12-03)", () =>
     }
     // Sara created the Workspace, so she pays; a second Owner may not change the Size or open billing.
     for (const purpose of ["size", "billing"] as const) {
-      await expect(handover(w.actor(sara), purpose, env)).resolves.toMatchObject({ url: "https://cloud.example.test/handover" });
+      await expect(handover(w.actor(sara), purpose, env)).resolves.toMatchObject({ url: "https://cloud.example.test/pricing" });
       await expect(handover(w.actor(ola), purpose, env)).rejects.toThrow(/Only the Billing Owner.*another Owner can change their role under Workspace, Members and Groups.*Workspace, General, Billing/);
     }
     // After the handover of billing by consent, the new Billing Owner may and the old one may not.
