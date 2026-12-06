@@ -70,7 +70,8 @@ function mayManage(actor: Actor) {
   refuseInDemo(actor);
 }
 
-const siteOf = (site: string | undefined) => (/^https:\/\/[^\s/]+/.test(site ?? "") ? String(site).replace(/\/+$/, "") : null);
+/** The public https address from a site setting, without a trailing slash; null where there is none. */
+export const siteOf = (site: string | undefined) => (/^https:\/\/[^\s/]+/.test(site ?? "") ? String(site).replace(/\/+$/, "") : null);
 /** The address Meta posts to, for a webhook key. */
 const webhookAddress = (site: string, key: string) => `${site}/api/whatsapp/updates/${key}`;
 const id = (v: unknown, pattern = /^[0-9]{5,25}$/) => (typeof v === "string" && pattern.test(v) ? v : null);

@@ -72,6 +72,20 @@ describe("sending by WhatsApp", () => {
     expect((await getWhatsAppStatus(x.owner)).checklist.find((c) => c.key === "last_send")?.state).toBe("done");
   });
 
+  it("waits with a plain reason, and sends nothing, where there is no public https site address", async () => {
+    const x = await setup();
+    const was = process.env.ZIFFR_SITE_URL;
+    process.env.ZIFFR_SITE_URL = "http://localhost:3000";
+    try {
+      const d = await notice(x);
+      expect(d.mail_state).toBe("queued");
+      expect(meta.sent.filter((m) => m.to === x.waId)).toHaveLength(0);
+      const r = await row(d.id);
+      expect(r.last_error).toMatch(/no public https address/);
+      expect(r.last_error).not.toMatch(/undefined/);
+    } finally { process.env.ZIFFR_SITE_URL = was; }
+  });
+
   it("sends the approved template outside the window, with sanitised values", async () => {
     const x = await setup({ approved: true });
     await outsideWindow(x);

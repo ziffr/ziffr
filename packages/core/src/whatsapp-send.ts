@@ -20,7 +20,8 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { claimTrialSend, keepInOutbox } from "./trials";
 import { sendingHeldBack } from "./user-block";
 import { callGraph, plainGraphError, WhatsAppError } from "./whatsapp-api";
-import { whatsAppCredentials, whatsAppPreviewOn } from "./whatsapp-connection";
+import { settingsInEffect } from "./settings-in-effect";
+import { siteOf, whatsAppCredentials, whatsAppPreviewOn } from "./whatsapp-connection";
 import { markOwedWhatsAppSent, owedWhatsAppMessages, whatsAppLinkOf, whatsAppWorkspaceName, type OwedWhatsApp } from "./whatsapp-people";
 import { refreshWhatsAppTemplates, sanitiseTemplateValue, templateFor, templateValues, type TemplateKind } from "./whatsapp-templates";
 
@@ -216,7 +217,10 @@ export async function sendWhatsAppDelivery(id: number): Promise<SendResult> {
   };
   // What Meta refused is not tried again until an hour has passed, then by one message.
   if (leftAlone(c)) return wait(c.lastError ?? "Meta refused the connection. Fix it on the Connectors page.", 30);
-  const site = String(process.env.ZIFFR_SITE_URL);
+  // The address is read as the connection reads it (an Installation Setting counts too); without a public https one the
+  // links in the words would be broken, so the message waits instead of going out.
+  const site = siteOf((await settingsInEffect()).ZIFFR_SITE_URL);
+  if (!site) return wait("Waiting: this Ziffr has no public https address (ZIFFR_SITE_URL) to put in links.", 60);
   const text = await withApprovalNote(await withFormLink(String(d.body), d, site), d, "whatsapp", site);
   // Inside the window the same words Telegram gets; outside it only an approved template, checked before anything is claimed.
   let message: Record<string, unknown>;
