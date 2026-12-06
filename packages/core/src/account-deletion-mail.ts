@@ -34,7 +34,7 @@ async function send(to: string, subject: string, paragraphs: string[], button?: 
 }
 
 /** Tells the person their account will be deleted on `runAt`, how to keep it and what to save first. True when it went; never throws. */
-export async function mailDeletionConfirmed(personId: string, runAt: string, path: "now" | "later", transport?: MailTransport, byAdmin = false): Promise<boolean> {
+export async function mailDeletionConfirmed(personId: string, runAt: string, path: "now" | "later", transport?: MailTransport, byAdmin = false, postponed = false): Promise<boolean> {
   try {
     const to = await addressOf(personId);
     if (!to || !(await mailOn())) return false;
@@ -43,6 +43,7 @@ export async function mailDeletionConfirmed(personId: string, runAt: string, pat
     await send(to, "Your Ziffr account will be deleted", [
       // An operator's request is told as that, without naming the Installation Admin.
       byAdmin ? `An Installation Admin of this Ziffr asked to delete your account. It will be deleted ${when}.` : `You asked to delete your Ziffr account. It will be deleted ${when}.`,
+      ...(postponed ? ["The day moved because you share a Workspace with other people: then the seven days of waiting apply."] : []),
       "Until then everything works as before. If you change your mind, open the link below and choose Keep my account; nothing is deleted then.",
       "To keep a copy of numbers you entered, ask the Owner of your Workspace for a Workspace Export before that day. After it, your sign-in and your details are gone and cannot be brought back.",
       byAdmin ? "If you do not want this, choose Keep my account at once." : "If you did not ask for this, choose Keep my account at once.",

@@ -101,6 +101,7 @@ export async function erasePerson(actor: InstallationActor, opts?: { stillMine?:
   const mailbox = address ? mailboxKey(address) : null;
   // Found before step one and applied inside its transaction, so a refusal changes none of it.
   const found = { names: await namesOnlyTheirs(id), intake: mailbox ? await unmatchedIntake(mailbox, opts?.stillMine) : [] };
+  await opts?.stillMine?.(); // the lease once more, right before the erasing call (the scan above may have been long)
   const { data, error } = await db().rpc("erase_person", {
     p_person: id,
     p_address: address,

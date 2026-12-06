@@ -291,9 +291,14 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
         .eq("person_id", personId).eq("confirmed_at", lease.confirmedAt).eq("run_started_at", lease.mine).select("person_id");
       if (em) throw new ServerFault(FAILED);
       if (!moved?.length) return "none";
-      await mailDeletionConfirmed(personId, runAt, "later");
+      await mailDeletionConfirmed(personId, runAt, "later", undefined, !!claimed[0].requested_by_admin, true);
       return "postponed";
     }
+    // Every role is read again before anything is done to the person, so a promotion since the plan stops the run while
+    // nothing has happened yet (the removal below still refuses an Owner inside the database's own row lock).
+    const { data: nowOwned, error: eo } = await db().from("memberships").select("workspace_id").eq("user_id", personId).eq("role", "owner").limit(1);
+    if (eo) throw new ServerFault(FAILED);
+    if (nowOwned?.length) return await stop("owns_workspace", true);
     const { data: who } = await db().from("profiles").select("auth_user_id").eq("id", personId).maybeSingle();
     if (who?.auth_user_id) {
       const { error: out } = await db().rpc("sign_out_everywhere", { p_user: who.auth_user_id as string });
