@@ -1,5 +1,6 @@
 // What every screen of First Steps gets (spec 0067; GLOSSARY: First Steps).
 import type { FirstStepsAnswers, FirstStepsResume, FirstStepsScreen } from "@ziffr/core/first-steps-screens";
+import type { NewWorkspacePlacement } from "@ziffr/core/new-workspace-placement";
 import type { NewWorkspaceOffer } from "@ziffr/core/trials";
 
 /** One suggested first Metric: its catalog id, name, plain sentence and how often it is due. */
@@ -19,6 +20,8 @@ export type FirstStepsContext = {
   joinable: { id: string; name: string; asked: boolean }[];
   /** Whether one more Workspace may be made, and what to say about it; null once the Workspace exists. */
   offer: NewWorkspaceOffer | null;
+  /** Which Organisation the new Workspace joins, hosted only; null once the Workspace exists. */
+  placement: NewWorkspacePlacement | null;
   /** Whether the person belongs to a Workspace, so there is a Home to go back to. */
   hasWorkspace: boolean;
   importOffered: boolean;

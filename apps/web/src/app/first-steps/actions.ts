@@ -13,13 +13,13 @@ import { attempt } from "@/lib/action-result";
 import { DEMO_COOKIE, personFor, sessionUser } from "@/lib/auth";
 import { currentActor, WORKSPACE_COOKIE } from "@/lib/viewer";
 
-/** Makes the Workspace from the answers, for whoever is signed in, and makes it the one they look at. `saved` is false
+/** Makes the Workspace from the answers (in the Organisation chosen, which the core checks the person administers), for whoever is signed in, and makes it the one they look at. `saved` is false
  * when the Workspace stands but not every answer was kept. */
-export async function makeWorkspace(input: unknown): Promise<{ saved: boolean } | ActionError> {
+export async function makeWorkspace(input: unknown, organisationId?: string): Promise<{ saved: boolean } | ActionError> {
   const user = await sessionUser();
   if (!user) redirect("/login");
   return attempt(async () => {
-    const { workspaceId, saved } = await createFirstStepsWorkspace(await personFor(user), input);
+    const { workspaceId, saved } = await createFirstStepsWorkspace(await personFor(user), input, typeof organisationId === "string" ? organisationId : undefined);
     const jar = await cookies();
     jar.set(WORKSPACE_COOKIE, workspaceId, { httpOnly: true, sameSite: "lax", path: "/" });
     jar.delete(DEMO_COOKIE);

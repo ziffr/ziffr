@@ -96,14 +96,15 @@ async function leftUnmarked(personId: string, name: string): Promise<string | nu
  * so a refused one makes nothing; the rules for trials and for how many Workspaces a person may own are those of
  * `createWorkspace`. Where an earlier attempt made the Workspace and could not start First Steps for it, pressing again
  * takes that one up. `saved` is false when the Workspace was made but an answer could not be written: it is not made
- * again, and Start over saves the answers. */
-export async function createFirstStepsWorkspace(personId: string, input: unknown): Promise<{ workspaceId: string; saved: boolean }> {
+ * again, and Start over saves the answers. `organisationId` is the Organisation chosen where the person administers several;
+ * the server checks it is one they administer (#2105). */
+export async function createFirstStepsWorkspace(personId: string, input: unknown, organisationId?: string): Promise<{ workspaceId: string; saved: boolean }> {
   const answers = checkFirstStepsAnswers(input);
   // One of the demo's made-up people makes nothing.
   const { data: demo, error: unread } = await db().from("memberships").select("user_id").eq("workspace_id", DEMO_WORKSPACE_ID).eq("user_id", personId).maybeSingle();
   if (unread) throw new Error("The Workspace could not be created.");
   if (demo) throw new Forbidden("The demo's people make no Workspace.");
-  const workspaceId = (await leftUnmarked(personId, answers.name)) ?? (await createWorkspace(personId, answers.name));
+  const workspaceId = (await leftUnmarked(personId, answers.name)) ?? (await createWorkspace(personId, answers.name, organisationId));
   const actor: Actor = { personId, workspaceId, role: "owner" };
   // The mark that this flow made it comes first: with it the Owner can come back here whatever happens next.
   const { error } = await db().from("setup_guides").upsert({ workspace_id: workspaceId, first_steps_at: new Date().toISOString() }, { onConflict: "workspace_id" });

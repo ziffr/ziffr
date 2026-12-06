@@ -85,14 +85,14 @@ export class TrialRefused extends Error {
   }
 }
 
-/** Makes a Trial Workspace owned by the person and returns its id. A person in no Workspace starts a trial of
+/** Makes a Trial Workspace owned by the person and returns its id; `organisationId` (already checked by the caller, checked again by the database) is the Organisation it joins. A person in no Workspace starts a trial of
  * `settings.days` days; the Owner of a running trial adds one to it, which ends when that trial does, up to three.
  * Throws TrialRefused when the cap is reached, the trial holds three, or the person belongs to a Workspace and owns no
  * running trial. The caller adds what every new workspace gets (its starter Theme). */
-export async function createTrialWorkspace(personId: string, name: string, settings: { days: number; max: number }): Promise<string> {
+export async function createTrialWorkspace(personId: string, name: string, settings: { days: number; max: number }, organisationId?: string): Promise<string> {
   // Checked here too, so no caller of the core can make a trial on an Installation that is not hosted Ziffr.
   if (!hostedByCloud(process.env)) throw new Error("Trials exist only on hosted Ziffr.");
-  const { data, error } = await db().rpc("create_trial_workspace", { p_person: personId, p_name: name, p_days: settings.days, p_max: settings.max });
+  const { data, error } = await db().rpc("create_trial_workspace", { p_person: personId, p_name: name, p_days: settings.days, p_max: settings.max, ...(organisationId ? { p_org: organisationId } : {}) });
   if (error || typeof data !== "string") throw new Error("The workspace could not be created.");
   if (isRefusal(data)) throw new TrialRefused(data);
   const workspaceId = data.slice("ok:".length);

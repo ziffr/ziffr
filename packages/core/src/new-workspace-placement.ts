@@ -1,0 +1,65 @@
+// Where a new Workspace goes, said before it is made (GLOSSARY: Organisation, Organisation Admin, Workspace, Workspace Allowance;
+// spec 0086, #2105). Hosted Installations only: a self-hosted one has one implicit Organisation and nothing to say. Words and
+// numbers about the person's own Organisations only (names, Workspace counts, the allowance): never a Metric, value or the
+// name of a Workspace. Also the server's check of a chosen Organisation: the browser's choice is never trusted.
+import { Refused } from "./actor";
+import { db } from "./db";
+import { installationIsHosted, organisationsAdministeredBy } from "./organisations";
+import { resolveWorkspaceAllowance } from "./workspace-allowance";
+import { trialSettingsInEffect } from "./trials";
+
+/** What the New-Workspace step tells this person: nothing (self-hosted), a new Organisation starts, it joins the one they
+ * administer, they pick one of several (oldest first, `preselected` is the oldest), or their plan is full. */
+export type NewWorkspacePlacement =
+  | { kind: "none" }
+  | { kind: "new" }
+  | { kind: "one"; organisation: { id: string; name: string } }
+  | { kind: "pick"; organisations: { id: string; name: string; workspaces: number }[]; preselected: string }
+  | { kind: "full"; allowance: number };
+
+/** The plain words when a chosen Organisation is not one the person administers; the same in the app and the API. */
+export const NOT_YOUR_ORGANISATION = "You can only add a Workspace to an Organisation you administer.";
+
+/** Tells which case applies to this person, from the Organisations they administer (never those they are only a member of). */
+export async function newWorkspacePlacement(personId: string): Promise<NewWorkspacePlacement> {
+  if (!(await installationIsHosted())) return { kind: "none" };
+  const mine = await organisationsAdministeredBy({ personId });
+  if (!mine.length) return { kind: "new" };
+  // A trial's Workspaces are not counted against the Workspace Allowance, so a trial is never full.
+  const trials = await trialSettingsInEffect();
+  const rows = await Promise.all(mine.map(async (o) => {
+    const { data, error } = await db().rpc("organisation_workspace_count", { p_org: o.id });
+    if (error || typeof data !== "number") throw new Error("The Workspaces could not be counted.");
+    return { ...o, workspaces: data, allowance: trials ? null : await resolveWorkspaceAllowance(o.id) };
+  }));
+  const open = rows.filter((r) => r.allowance === null || r.workspaces < r.allowance);
+  if (!open.length) return { kind: "full", allowance: rows[0].allowance ?? 0 };
+  if (open.length === 1) return { kind: "one", organisation: { id: open[0].id, name: open[0].name } };
+  return { kind: "pick", organisations: open.map((o) => ({ id: o.id, name: o.name, workspaces: o.workspaces })), preselected: open[0].id };
+}
+
+/** The chosen Organisation if the person administers it on a hosted Installation, else Refused with plain words. Nothing is
+ * made or read beyond the roster of the person's own Organisations. */
+export async function checkChosenOrganisation(personId: string, organisationId: string): Promise<string> {
+  if (typeof organisationId !== "string" || organisationId.length > 64) throw new Refused(NOT_YOUR_ORGANISATION);
+  if (!(await installationIsHosted())) throw new Refused(NOT_YOUR_ORGANISATION);
+  const mine = await organisationsAdministeredBy({ personId });
+  if (!mine.some((o) => o.id === organisationId)) throw new Refused(NOT_YOUR_ORGANISATION);
+  return organisationId;
+}
+
+/** For the Workspace switcher: the Organisation name of each of the person's Workspaces, but only when they are in more than one
+ * Organisation (else null: the switcher shows no name). A Guest's Workspace is left out, as a Guest may not read it. */
+export async function organisationNamesOfWorkspaces(workspaces: { id: string; role: string }[]): Promise<Map<string, string> | null> {
+  const ids = workspaces.filter((w) => w.role !== "guest").map((w) => w.id);
+  if (ids.length < 2 || !(await installationIsHosted())) return null;
+  const { data, error } = await db().from("workspaces").select("id, organisations(id, name)").in("id", ids);
+  if (error) return null;
+  const names = new Map<string, string>();
+  const orgs = new Set<string>();
+  for (const w of data ?? []) {
+    const o = (w as unknown as { id: string; organisations: { id: string; name: string } | null }).organisations;
+    if (o) { names.set((w as { id: string }).id, o.name); orgs.add(o.id); }
+  }
+  return orgs.size > 1 ? names : null;
+}

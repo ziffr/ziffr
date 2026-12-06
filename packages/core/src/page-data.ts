@@ -44,6 +44,7 @@ import { ensureWorkspaceKey } from "./workspace-keys";
 import { resolveTagWidgets } from "./tag-widgets";
 import { personBlocked } from "./user-block";
 import { workspaceToday } from "./workspace-clock";
+import { checkChosenOrganisation } from "./new-workspace-placement";
 import { organisationOfNewWorkspace, withWorkspaceRoom } from "./workspace-allowance";
 import { assertPeopleRoom, PEOPLE_ALLOWANCE_CODE } from "./people-allowance";
 
@@ -468,13 +469,15 @@ export async function submissionForm(code: string, demoVisit = false) {
 }
 
 /** A signed-in person creates a workspace and becomes its Owner; it starts with the Theme Ziffr ships with. */
-export async function createWorkspace(personId: string, name: string): Promise<string> {
+export async function createWorkspace(personId: string, name: string, organisationId?: string): Promise<string> {
   refuseNewWorkspaceInDemoOnly();
   const title = String(name ?? "").trim().slice(0, 80);
   if (!title) throw new Error("Give the workspace a name.");
   // On an Installation that offers trials, every workspace is a Trial Workspace (spec 0021).
   const trials = await trialSettingsInEffect();
-  const ws = trials ? { id: await createTrialWorkspace(personId, title, trials) } : await plainWorkspace(personId, title);
+  // A chosen Organisation must be one the person administers: checked here on the server, the browser is never trusted (#2105).
+  const chosen = organisationId ? await checkChosenOrganisation(personId, organisationId) : undefined;
+  const ws = trials ? { id: await createTrialWorkspace(personId, title, trials, chosen) } : await plainWorkspace(personId, title, chosen);
   // Its Workspace Key before anything is written to it (spec 0028). A key that cannot be made now is made when first
   // needed, so the workspace is not refused for it.
   try {
@@ -500,12 +503,12 @@ export async function createWorkspace(personId: string, name: string): Promise<s
 }
 
 /** An ordinary workspace with its Owner. */
-async function plainWorkspace(personId: string, title: string): Promise<{ id: string }> {
+async function plainWorkspace(personId: string, title: string, chosen?: string): Promise<{ id: string }> {
   // One Workspace on the default limit per person where the Installation says so (spec 0029); a trial is checked
   // by create_trial_workspace, which keeps a trial's own limit of three.
   await assertMayOwnDefault(personId);
   // The Workspace Allowance (spec 0087 D9): checked before, and again by the database guard at the insert.
-  const org = await organisationOfNewWorkspace(personId);
+  const org = chosen ?? (await organisationOfNewWorkspace(personId));
   const insert = () => db().from("workspaces").insert(org ? { name: title, organisation_id: org } : { name: title }).select("id").single();
   // The People Allowance (spec 0087 D9): the Owner is counted only if new to the Organisation; checked before the Workspace is made.
   if (org) await assertPeopleRoom(org, { personId });

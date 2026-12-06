@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { firstStepsState } from "@ziffr/core/first-steps";
 import { joinableWorkspaces } from "@ziffr/core/invitations";
+import { newWorkspacePlacement } from "@ziffr/core/new-workspace-placement";
 import { newWorkspaceOffer, trialEnded } from "@ziffr/core/trials";
 import { importOffered } from "@ziffr/core/workspace-import";
 import { demoOnly, isDemo, personFor, sessionUser, signedIn } from "@/lib/auth";
@@ -48,6 +49,8 @@ export default async function FirstStepsPage({ searchParams }: { searchParams: P
     joinable: who ? await joinableWorkspaces(who) : [],
     // Words only, about this person's own place (spec 0072); making the Workspace checks the rule again.
     offer: workspace ? null : await newWorkspaceOffer(personId),
+    // Which Organisation the new Workspace joins (names and counts of the person's own Organisations only); makes no Workspace, the server checks a choice again.
+    placement: workspace ? null : await newWorkspacePlacement(personId),
     hasWorkspace: workspace !== null || (await myWorkspaces(personId)).length > 0,
     importOffered: !workspace && importOffered(),
     unsaved: query.unsaved === "1",

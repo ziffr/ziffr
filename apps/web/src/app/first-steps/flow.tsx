@@ -15,15 +15,20 @@ import { Shell } from "./shell";
 
 const never = () => () => {};
 
+/** The words for a plan that holds its Workspaces already. */
+const planFullWords = (allowance: number) => `Your plan has ${allowance === 1 ? "one Workspace" : `${allowance} Workspaces`}. To add another, upgrade your plan, or keep working in the Workspace you have.`;
+
 /** First Steps. Drawn in the browser only: what shows depends on what this browser has kept. */
 export function FirstStepsFlow({ context }: { context: FirstStepsContext }) {
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
   // As the page was first drawn: making the third Workspace of a trial draws the page again with a refusal, which must
   // not replace the screen that is on its way to the new Workspace.
   const [refused] = useState(() => (context.offer?.refused ? context.offer.words : null));
+  // A plan already at its Workspace Allowance: no form, the plain words and the way to upgrade (#2105).
+  const [full] = useState(() => (context.placement?.kind === "full" ? planFullWords(context.placement.allowance) : null));
   if (!inBrowser) return null;
   // Said before any question, so nobody answers them all and is refused at the end.
-  return refused ? <Refusal words={refused} context={context} /> : <Flow key={context.workspace?.id ?? ""} context={context} />;
+  return refused || full ? <Refusal words={(refused ?? full) as string} context={context} upgrade={!refused} /> : <Flow key={context.workspace?.id ?? ""} context={context} />;
 }
 
 // How many First Steps entries lie behind this one in the browser's history; a freshly loaded page has none.
