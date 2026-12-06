@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { generateKeyPairSync, sign } from "node:crypto";
 import {
-  checkTimeAndNumber, effectiveNow, graceEndsAt, grantInput, licensePhase, verifyLicense, verifyLicenseStatic, GRACE_SECONDS, type InstallContext,
+  buildNewerThanLicense, checkTimeAndNumber, effectiveNow, graceEndsAt, grantInput, licensePhase, verifyLicense, verifyLicenseStatic, GRACE_SECONDS, type InstallContext,
 } from "./license-format";
 import { signRaw, signTestLicense, TEST_KEYS, TEST_KID } from "./test-support/license-test-key";
 
@@ -178,4 +178,50 @@ describe("grace and rollback in the loader's inputs", () => {
     expect(grantInput(old.claims, "release_lists", rolledBack, nowS - 20 * DAY).now.getTime()).toBe((nowS - 20 * DAY) * 1000);
     expect(checkTimeAndNumber(old.claims, { now: rolledBack, highWaterIat: nowS - 20 * DAY, installed: null })).toBe("expired");
   });
+});
+
+describe("the perpetual License claim `rel` (D11)", () => {
+  const PERPETUAL = 4_102_444_800; // 2100-01-01, as the signer issues
+  const withRel = (rel: unknown, o: Partial<Parameters<typeof signTestLicense>[0]> = {}) => file({ exp: PERPETUAL, claims: { rel }, ...o });
+  const parsed = (f: string) => { const r = verifyLicenseStatic(f, ctx()); if (!r.ok) throw new Error(r.code); return r.claims; };
+
+  it("reads a perpetual License with exp in 2100 and keeps rel", () => {
+    expect(code(withRel("2028-01-01"))).toBe("ok");
+    expect(parsed(withRel("2028-01-01")).rel).toBe("2028-01-01");
+    expect(parsed(withRel("2028-01-01")).exp).toBe(PERPETUAL);
+  });
+  it("leaves a License without rel unchanged (rel is null, grants apply on any build)", () => {
+    const c = parsed(file());
+    expect(c.rel).toBeNull();
+    expect(buildNewerThanLicense(c, "2099-12-31")).toBe(false);
+    expect(grantInput(c, "release_lists", NOW, 0, "2099-12-31").license).not.toBeNull();
+  });
+  it.each([["month 13 and day 40", "2026-13-40"], ["no zero padding", "2026-1-1"], ["a day that does not exist", "2027-02-30"], ["a number", 20280101], ["empty", ""], ["null", null],
+    ["text with a time", "2028-01-01T00:00:00Z"], ["very long", `2028-01-01${"0".repeat(5000)}`], ["an object", {}], ["before the day it was issued", "2027-05-30"]])("refuses rel that is %s", (_n, rel) => {
+    expect(code(withRel(rel))).toBe("bad_release_date");
+  });
+  it("accepts rel on the day it was issued", () => expect(code(withRel("2027-05-31"))).toBe("ok"));
+  it("refuses an operator License that carries rel, even a valid one", () => {
+    expect(code(file({ kind: "operator", exp: PERPETUAL, claims: { rel: "2028-01-01" }, grants: [{ key: "operator", value: true, entry: "operator@1" }] }))).toBe("bad_release_date");
+  });
+  it("still drops other unknown claims", () => expect(code(file({ claims: { future_claim: "x" } }))).toBe("ok"));
+  it("never starts grace for a perpetual License", () => {
+    expect(licensePhase(parsed(withRel("2028-01-01")), new Date("2090-01-01T00:00:00Z"), 0)).toBe("live");
+  });
+  it("covers a build released before or on rel, and not one after it", () => {
+    const c = parsed(withRel("2028-01-01"));
+    const grant = (d: string | null) => grantInput(c, "release_lists", NOW, 0, d).license;
+    expect(grant("2027-12-31")).not.toBeNull();
+    expect(grant("2028-01-01")).not.toBeNull();
+    expect(grant("2028-01-02")).toBeNull();
+    expect(grant(null)).not.toBeNull(); // a build that is not stamped counts as covered
+    expect(buildNewerThanLicense(c, "2028-01-02")).toBe(true);
+    expect(buildNewerThanLicense(c, "2028-01-01")).toBe(false);
+  });
+  it("for a newer build grants nothing for any key, and the License stays verified", () => {
+    const c = parsed(withRel("2028-01-01", { grants: [{ key: "release_lists", value: true, entry: "e@1" }, { key: "workspaces", value: -1, entry: "e@1" }] }));
+    for (const k of ["release_lists", "workspaces", "unknown"]) expect(grantInput(c, k, NOW, 0, "2030-01-01").license).toBeNull();
+    expect(code(withRel("2028-01-01"))).toBe("ok");
+  });
+  it("leaves a revoked key refused as before", () => expect(code(withRel("2028-01-01"), ctx({ revokedKids: [TEST_KID] }))).toBe("revoked_key"));
 });

@@ -45,11 +45,13 @@ FROM ${NODE_IMAGE}
 # The version this image is (ADR 0014): the Release workflow passes the tag's version, the image of main `main-<sha>`.
 # Set only in this last stage and read when the app runs, so a new version rebuilds nothing before it.
 ARG ZIFFR_VERSION=dev
+# The day this build was released (YYYY-MM-DD, UTC), for the License's release date (spec 0087 D11). Empty for a build that is not stamped.
+ARG ZIFFR_RELEASE_DATE=
 LABEL org.opencontainers.image.title="Ziffr" \
       org.opencontainers.image.source="https://github.com/ziffr/ziffr" \
       org.opencontainers.image.licenses="LicenseRef-Ziffr-Source-Available" \
       org.opencontainers.image.version="${ZIFFR_VERSION}"
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 ZIFFR_VERSION=${ZIFFR_VERSION}
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 ZIFFR_VERSION=${ZIFFR_VERSION} ZIFFR_RELEASE_DATE=${ZIFFR_RELEASE_DATE}
 WORKDIR /app
 COPY --from=cli /usr/local/bin/supabase /usr/local/bin/supabase
 COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./

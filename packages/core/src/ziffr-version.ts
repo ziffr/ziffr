@@ -13,3 +13,9 @@ export const ZIFFR_VERSION: string = release ?? packageVersion;
  * app, tests, the image of main) is newer than every release of its major, while package.json's version stands still, so
  * it takes any minimum of that major. */
 export const PACK_ZIFFR_VERSION: string = release ?? `${packageVersion.split(".")[0]}.9999.0`;
+
+const dateFromImage = typeof process !== "undefined" ? process.env.ZIFFR_RELEASE_DATE?.trim() : undefined;
+
+/** The day this build was released, YYYY-MM-DD (UTC), from ZIFFR_RELEASE_DATE (set in the image by the Release workflow, or the commit's day for
+ * the image of main; spec 0087 D11). null for a build that is not stamped (development, tests): it counts as covered by any License. */
+export const BUILD_RELEASE_DATE: string | null = dateFromImage && /^\d{4}-\d{2}-\d{2}$/.test(dateFromImage) ? dateFromImage : null;

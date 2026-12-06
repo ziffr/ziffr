@@ -35,6 +35,7 @@ jobs:
     outputs:
       version: ${{ steps.next.outputs.version }}
       tag: ${{ steps.next.outputs.tag }}
+      date: ${{ steps.day.outputs.date }}
       notes: ${{ steps.next.outputs.notes }}
     steps:
       - name: Only the owner, only from main
@@ -72,6 +73,9 @@ jobs:
           held=$(git tag --points-at HEAD --list 'v[0-9]*.[0-9]*.[0-9]*')
           [ -z "$held" ] || { echo "::error::$GITHUB_SHA is released already as $held."; exit 1; }
           node scripts/next-release.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The release day (UTC), written into the image as ZIFFR_RELEASE_DATE
+        id: day
+        run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
       - name: Tag the commit
         env:
           TAG: ${{ steps.next.outputs.tag }}
@@ -128,7 +132,9 @@ jobs:
           platforms: ${{ matrix.platform }}
           load: true
           tags: ziffr:candidate
-          build-args: ZIFFR_VERSION=${{ needs.tag.outputs.version }}
+          build-args: |
+            ZIFFR_VERSION=${{ needs.tag.outputs.version }}
+            ZIFFR_RELEASE_DATE=${{ needs.tag.outputs.date }}
           cache-from: type=gha,scope=release-${{ matrix.arch }}
           cache-to: type=gha,scope=release-${{ matrix.arch }},mode=max
       # Supabase's images come from public.ecr.aws, which refuses anonymous pulls from a busy address ("Rate exceeded");
@@ -164,7 +170,9 @@ jobs:
           file: docker/Dockerfile
           platforms: ${{ matrix.platform }}
           outputs: type=image,name=ghcr.io/ziffr/ziffr,push-by-digest=true,name-canonical=true,push=true
-          build-args: ZIFFR_VERSION=${{ needs.tag.outputs.version }}
+          build-args: |
+            ZIFFR_VERSION=${{ needs.tag.outputs.version }}
+            ZIFFR_RELEASE_DATE=${{ needs.tag.outputs.date }}
           cache-from: type=gha,scope=release-${{ matrix.arch }}
       - name: Hand the digest to image-tags
         env:
