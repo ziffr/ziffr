@@ -9,7 +9,7 @@ import { ScreenHeading } from "./parts";
 import type { FirstStepsContext } from "./screens/types";
 
 /** The refusal in the frame of First Steps: Home for someone with a Workspace, else Sign out. */
-export function Refusal({ words, context }: { words: string; context: FirstStepsContext }) {
+export function Refusal({ words, context, upgrade = false }: { words: string; context: FirstStepsContext; upgrade?: boolean }) {
   const way = context.hasWorkspace
     ? <FullLoadLink href="/" className={cn(buttonVariants({ variant: "ghost" }), TAP)}>Back to Home</FullLoadLink>
     : <form action={signOut}><Button type="submit" variant="ghost" className={TAP}>Sign out</Button></form>;
@@ -17,6 +17,7 @@ export function Refusal({ words, context }: { words: string; context: FirstSteps
     <GuidedFrame steps={[]} current={-1} answers={[]} ways={way} onBack={null}>
       {context.joinable.length > 0 && <div className="mb-8"><AskToJoin workspaces={context.joinable} /></div>}
       <ScreenHeading title="New Workspace">{words}</ScreenHeading>
+      {upgrade && <FullLoadLink href="/settings/workspace" className={cn(buttonVariants({ variant: "outline" }), TAP, "mt-4")}>See your plan</FullLoadLink>}
     </GuidedFrame>
   );
 }

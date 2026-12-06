@@ -59,7 +59,7 @@ After you sign in for the first time and belong to no Workspace yet, Ziffr opens
 - If a colleague already uses Ziffr, it is better to ask them to invite you, so you join their Workspace instead of starting a second one.
 - Then First Steps goes on to your first numbers. You can leave it with **Finish later** and come back, see [Leaving and coming back](07-getting-started.md#leaving-and-coming-back).
 
-You can start another Workspace at any time from the Workspace switcher at the top of the sidebar, with **New workspace**, which opens First Steps again. Everything in one Workspace stays in it; nothing is shared between Workspaces.
+You can start another Workspace at any time from the Workspace switcher at the top of the sidebar, with **New workspace**, which opens First Steps again. Everything in one Workspace stays in it; nothing is shared between Workspaces. On ziffr.net, before you name it, the page says which Organisation the new Workspace joins: a line ("This starts a new Organisation for you." or "In <name>."), or, if you administer more than one Organisation, **Which Organisation?** with each name and its Workspace count (the oldest is chosen for you). A Workspace never moves to another Organisation later. If your plan already holds all the Workspaces it allows, the page says so and links to your plan instead of asking for a name. When you belong to more than one Organisation, the switcher shows each Organisation's name above its Workspaces.
 
 ### From a Workspace Export
 

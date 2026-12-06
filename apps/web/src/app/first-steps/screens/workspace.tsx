@@ -19,7 +19,7 @@ function Select({ id, label, value, options, onChange }: { id: string; label: st
   return (
     <div className="min-w-0 space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium">{label}</label>
-      <NativeSelect id={id} value={value} onChange={(e) => onChange(e.target.value)} className="w-full">
+      <NativeSelect id={id} value={value} onChange={(e) => onChange(e.target.value)} className="h-11 w-full md:h-9">
         {options.map(([v, words]) => <option key={v} value={v}>{words}</option>)}
       </NativeSelect>
     </div>
@@ -32,6 +32,9 @@ export function WorkspaceScreen({ context, answers, update, leave }: ScreenProps
   const [change, setChange] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const placement = made ? null : context.placement;
+  // Only where there is a real choice does the person choose; one Organisation is joined, none starts a new one. The server checks it again.
+  const [organisation, setOrganisation] = useState(() => placement?.kind === "pick" ? placement.preselected : placement?.kind === "one" ? placement.organisation.id : undefined);
   const { timeZone, currency, country, weekStart } = answers;
   const summary = [
     `Time zone: ${timeZone ?? "UTC"}`,
@@ -50,7 +53,7 @@ export function WorkspaceScreen({ context, answers, update, leave }: ScreenProps
         const r = await saveAnswers(made.id, answers);
         if (isActionError(r)) { setError(r.error); setBusy(false); return; }
       } else {
-        const r = await makeWorkspace(answers);
+        const r = await makeWorkspace(answers, organisation);
         if (isActionError(r)) { setError(r.error); setBusy(false); return; }
         saved = r.saved;
       }
@@ -91,6 +94,17 @@ export function WorkspaceScreen({ context, answers, update, leave }: ScreenProps
           </>
         )}
       </div>
+      {placement?.kind === "new" && <p className="mt-4 text-sm">This starts a new Organisation for you.</p>}
+      {placement?.kind === "one" && <p className="mt-4 break-words text-sm">In {placement.organisation.name}.</p>}
+      {placement?.kind === "pick" && (
+        <div className="mt-4">
+          <Select
+            id="fs-organisation" label="Which Organisation?" value={organisation ?? placement.preselected}
+            options={placement.organisations.map((o): [string, string] => [o.id, `${o.name} (${o.workspaces} ${o.workspaces === 1 ? "Workspace" : "Workspaces"})`])}
+            onChange={setOrganisation}
+          />
+        </div>
+      )}
       {!made && context.offer?.words && <p className="mt-4 text-sm">{context.offer.words}</p>}
       <p role="alert" className="mt-4 text-sm text-destructive empty:mt-0">{error}</p>
       <Button type="submit" className="mt-4 h-11 w-full md:h-10" disabled={busy || !answers.name.trim()}>

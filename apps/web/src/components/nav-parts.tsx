@@ -2,7 +2,7 @@
 // What the sidebar and its phone sheet share (spec 0036; GLOSSARY: Workspace, Demo Mode): the main destinations, the
 // person's own pages, the Workspace list with the demo, and the phone sheet's account row.
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { Fragment, useState, useTransition } from "react";
 import { ArrowLeftRight, Building2, ChevronRight, FlaskConical, LogOut, Plus } from "lucide-react";
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { MenuRow } from "@/components/ui/tab-bar";
@@ -35,7 +35,7 @@ export const YOU: NavItem[] = [
 /** The signed-in person; null in the demo, where `demo` holds its controls instead. `installationAdmin` adds the
  * Installation settings to their menu (spec 0025); the page checks again. `demo` is true where this Ziffr offers the
  * demo: it is then listed under their workspaces, set apart by a line, as one more place to switch to. */
-export type Account = { name: string; workspaces: { id: string; name: string }[]; current: string; installationAdmin?: boolean; installationHref?: string; guest?: boolean; demo?: boolean; sendFeedback?: boolean };
+export type Account = { name: string; workspaces: { id: string; name: string; organisation?: string }[]; current: string; installationAdmin?: boolean; installationHref?: string; guest?: boolean; demo?: boolean; sendFeedback?: boolean };
 
 /** The shared, read-only demo, as it is named under a person's workspaces. */
 const DEMO_ENTRY = { href: "/demo", label: "The demo", hint: "read-only, shared" };
@@ -64,7 +64,7 @@ export function PhoneWorkspaceSwitch({ account }: { account: Account }) {
       {open && (
         <ul id="more-switch" className="ml-5 border-l border-border pl-2">
           {account.workspaces.filter((w) => w.id !== account.current).map((w) => (
-            <li key={w.id}><MenuRow icon={<ArrowLeftRight aria-hidden />} disabled={pending} onClick={() => start(async () => { told(await switchWorkspace(w.id)); })}><span className="truncate">{w.name}</span></MenuRow></li>
+            <li key={w.id}><MenuRow icon={<ArrowLeftRight aria-hidden />} disabled={pending} onClick={() => start(async () => { told(await switchWorkspace(w.id)); })}><span className="truncate">{w.name}</span>{w.organisation && <span className="ml-auto truncate pl-2 text-xs text-muted-foreground">{w.organisation}</span>}</MenuRow></li>
           ))}
           {/* The demo is not one of their workspaces, but it is switched to the same way. */}
           {account.demo && <li><MenuRow render={<a href={DEMO_ENTRY.href} />} icon={<FlaskConical aria-hidden />}>{DEMO_ENTRY.label}<span className="ml-auto text-xs text-muted-foreground">{DEMO_ENTRY.hint}</span></MenuRow></li>}
@@ -91,7 +91,13 @@ export function WorkspaceChoices({ account, start }: { account: Account; start: 
       <DropdownMenuGroup>
         <DropdownMenuLabel>Workspace</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={account.current} onValueChange={(id) => { if (id !== account.current) start(async () => { told(await switchWorkspace(String(id))); }); }}>
-          {account.workspaces.map((w) => <DropdownMenuRadioItem key={w.id} value={w.id}>{w.name}</DropdownMenuRadioItem>)}
+          {account.workspaces.map((w, i) => (
+            <Fragment key={w.id}>
+              {/* The Organisation's name above its Workspaces, only for a person in more than one Organisation. */}
+              {w.organisation && w.organisation !== account.workspaces[i - 1]?.organisation && <p className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">{w.organisation}</p>}
+              <DropdownMenuRadioItem value={w.id}>{w.name}</DropdownMenuRadioItem>
+            </Fragment>
+          ))}
         </DropdownMenuRadioGroup>
         {/* The demo is not one of their workspaces: a line sets it apart, but it is switched to the same way. */}
         {account.demo && (
