@@ -145,7 +145,7 @@ E2E_ORGANISATION="E2E Organisation"
 prepare "$WORK/install"
 (
   cd "$DIR"
-  ZIFFR_NONINTERACTIVE=1 ZIFFR_ORGANISATION_NAME="$E2E_ORGANISATION" ZIFFR_DIR="$DIR"ZIFFR_COMPOSE_URL="file://$HERE/compose.yml" sh "$HERE/install.sh" > "$WORK/install.log" 2>&1 || { cat "$WORK/install.log" >&2; exit 1; }
+  ZIFFR_NONINTERACTIVE=1 ZIFFR_ORGANISATION_NAME="$E2E_ORGANISATION" ZIFFR_DIR="$DIR" ZIFFR_COMPOSE_URL="file://$HERE/compose.yml" sh "$HERE/install.sh" > "$WORK/install.log" 2>&1 || { cat "$WORK/install.log" >&2; exit 1; }
 )
 wait_healthy || { echo "the app does not answer ok" >&2; exit 1; }
 [ "$(curl -fsS "$SITE/api/health")" = "ok" ] && ok "the installer started the stack and the app answers"
