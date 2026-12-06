@@ -301,6 +301,10 @@ When a trial has ended, **This trial has ended** has the same button for its Own
 
 Content gives nobody more to see. Owners and Admins see what they may see by Shares and Groups. What they may not see is counted per owner, for example "Private items of Ben: 3", never named. A Member opens **My content**, only what they made, from the **Workspace** row; a Guest has no page. The demo shows its own things and can be searched and filtered.
 
+### Making View Links in bulk
+
+Tick Dashboards and Decks and choose **Make View Links…**. The sheet says that anyone with an address can read; then each of your own items gets a live link for 30 days, and the addresses are shown to copy. Items that are not yours are reported as such, never named. With no View Link ticked, **Revoke View Links…** is not shown.
+
 ### Revoking View Links in bulk
 
 Owners and Admins can tick live **View Links** and choose **Revoke View Links…**: confirm, and up to 50 stop working at once. Any that could not be revoked are named. Revoking cannot be undone, so make a new link.

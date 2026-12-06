@@ -4,9 +4,11 @@
 // line are the same as for one. One failure never hides the others, and an id that is missing, foreign or not the actor's to
 // see gets the same plain answer, so the call never says whether such an item exists.
 import { db } from "./db";
-import { Forbidden, type Actor } from "./actor";
+import { Forbidden, Refused, type Actor } from "./actor";
 import { refuseInDemo } from "./demo";
-import { revokeViewLink } from "./view-links";
+import { createViewLink, revokeViewLink } from "./view-links";
+import { audit } from "./audit-log";
+import { effectiveLimit } from "./limits";
 
 /** The most ids one call takes. */
 export const CONTENT_BULK_MAX = 50;
@@ -77,4 +79,45 @@ export async function bulkContentAction(actor: Actor, input: { action: string; i
     }
   }
   return { action: "revoke_view_links", done: results.filter((r) => r.ok).length, results };
+}
+
+/** What can get a View Link from Content. */
+export const LINKABLE_KINDS = ["dashboard", "deck"] as const;
+/** How long a View Link made from Content lasts, as in the form on the item itself (30 days, the Workspace's longest if shorter). */
+export const BULK_LINK_DAYS = 30;
+/** How one item went. The token is the address's secret, sent back once to the person who made it; it is never logged or put in a URL. */
+export type ViewLinkMade = { kind: (typeof LINKABLE_KINDS)[number]; id: number; ok: boolean; message: string; token?: string };
+
+/** Makes one live View Link, with the form's defaults (no label, no names), for each chosen Dashboard or Deck, through
+ * `createViewLink` so its rules (only the owner of the item, share permission, Workspace limits, Tags, trial end) and its Audit
+ * Log line are the same as for one. A Member, an Owner or an Admin may ask, as people; Guests and Access Keys never. An item that is
+ * missing, foreign, hidden or not theirs gets one answer, so it is never named. The summary line in the Audit Log holds counts only. */
+export async function bulkCreateViewLinks(actor: Actor, input: { items: unknown }): Promise<{ done: number; results: ViewLinkMade[] }> {
+  refuseInDemo(actor);
+  if (actor.key || !actor.personId || !actor.workspaceId) throw new Forbidden();
+  if (actor.role === "guest") throw new Forbidden();
+  const items = input && typeof input === "object" ? input.items : undefined;
+  const bad = () => new Error(`Choose between 1 and ${CONTENT_BULK_MAX} Dashboards or Decks.`);
+  if (!Array.isArray(items) || items.length === 0 || items.length > CONTENT_BULK_MAX) throw bad();
+  const wanted: { kind: (typeof LINKABLE_KINDS)[number]; id: number }[] = [];
+  for (const x of items as { kind?: unknown; id?: unknown }[]) {
+    if (!x || typeof x !== "object" || !(LINKABLE_KINDS as readonly unknown[]).includes(x.kind) || !Number.isInteger(x.id) || (x.id as number) < 1 || (x.id as number) >= 2 ** 31) throw bad();
+    if (!wanted.some((w) => w.kind === x.kind && w.id === x.id)) wanted.push({ kind: x.kind as (typeof LINKABLE_KINDS)[number], id: x.id as number });
+  }
+  const days = Math.min(BULK_LINK_DAYS, await effectiveLimit("viewLinkDays", actor.workspaceId));
+  const expires = new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+  const results: ViewLinkMade[] = [];
+  for (const w of wanted) {
+    try {
+      const token = await createViewLink(actor, w.kind, w.id, { label: "", expires, frozen: false });
+      results.push({ ...w, ok: true, message: "View Link made.", token });
+    } catch (e) {
+      // Not the owner of it, or no such item: the same words. A plain refusal (a Tag widget, a trial limit) is said as it is
+      // (only an owner reaches those, and they name nothing); anything else is a fault for this one only.
+      results.push({ ...w, ok: false, message: e instanceof Forbidden ? NOT_YOURS : e instanceof Refused ? e.message : "The View Link could not be made. Try again." });
+    }
+  }
+  const done = results.filter((r) => r.ok).length;
+  await audit(actor, { kind: "content.view_links_created", object: { type: "workspace", id: actor.workspaceId }, details: { asked: wanted.length, made: done, failed: wanted.length - done } });
+  return { done, results };
 }

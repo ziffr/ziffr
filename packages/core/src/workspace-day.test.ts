@@ -43,6 +43,7 @@ const ALLOWED: Record<string, [places: number, why: string]> = {
   "packages/core/src/audit-log.ts": [1, "A date in a file name."],
   "packages/core/src/calendar-links.ts": [1, "The stamp in a calendar file; its entries take the Workspace's day."],
   "packages/core/src/checklist.ts": [1, "The day a sending limit counts in: the same for every Workspace, not a day of a Period."],
+  "packages/core/src/content-bulk.ts": [1, "The last day a new View Link works: an expiry, not a day of a Period."],
   "packages/core/src/content-delete.ts": [1, "How long ago a record download counts: a look-back of 24 hours, not a day of a Period."],
   "packages/core/src/content-list.ts": [1, "The last day a View Link works: an expiry, not a day of a Period."],
   "packages/core/src/deliveries.ts": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],

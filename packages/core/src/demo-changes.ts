@@ -379,6 +379,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "team-actions:transferOwnership",
     "content/actions:revokeTickedLinks",
     "content/actions:handOverTicked",
+    "content/actions:createTickedLinks",
     "content/actions:handOverEverything",
     "content/actions:deleteContentAction",
     "usage-actions:archiveUnused",

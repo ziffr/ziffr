@@ -2,7 +2,7 @@
 // Content (GLOSSARY: Content, View Link; spec 0084 tickets C3 and C4): the bulk bar's server actions. They only call the
 // core, which checks the Role, the Workspace and every id.
 import { revalidatePath } from "next/cache";
-import { bulkContentAction, type ContentBulkAnswer } from "@ziffr/core/content-bulk";
+import { bulkContentAction, bulkCreateViewLinks, type ContentBulkAnswer } from "@ziffr/core/content-bulk";
 import { deleteContent, previewContentDelete, type ContentDeletePlan, type ContentDeleteResult } from "@ziffr/core/content-delete";
 import { handOverContent, type ContentHandoverAnswer } from "@ziffr/core/content-handover";
 import { attempt } from "@/lib/action-result";
@@ -12,6 +12,15 @@ import { currentActor } from "@/lib/viewer";
 export async function revokeTickedLinks(ids: number[]): Promise<ContentBulkAnswer | { error: string }> {
   return attempt(async () => {
     const r = await bulkContentAction(await currentActor(), { action: "revoke_view_links", ids });
+    revalidatePath("/content");
+    return r;
+  });
+}
+
+/** Makes a live View Link for each ticked Dashboard and Deck; answers one result per item, with the secret of each made link. */
+export async function createTickedLinks(items: { kind: string; id: number }[]): Promise<Awaited<ReturnType<typeof bulkCreateViewLinks>> | { error: string }> {
+  return attempt(async () => {
+    const r = await bulkCreateViewLinks(await currentActor(), { items });
     revalidatePath("/content");
     return r;
   });
