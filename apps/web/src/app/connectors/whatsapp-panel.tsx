@@ -8,10 +8,11 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Check, Circle, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useConfirm } from "@/components/confirm-dialog";
-import { connectWhatsApp, disconnectWhatsApp, setWhatsAppCap, whatsappLinkStart, whatsappUnlink } from "@/app/connector-actions";
+import { connectWhatsApp, disconnectWhatsApp, setWhatsAppCap, setWhatsAppMarketingAllowed, whatsappTemplatesSubmitAgain, whatsappLinkStart, whatsappUnlink } from "@/app/connector-actions";
 import type { WhatsAppStatus } from "@ziffr/core/whatsapp-connection";
 
 type Needs = { needs: "waba" | "number" | "pin"; say: string; numbers?: { id: string; display: string }[] } | null;
@@ -66,6 +67,21 @@ export function WhatsAppPanel({ status, linked }: { status: WhatsAppStatus; link
               </li>
             ))}
           </ul>
+          {status.templates && (
+            <div className="mt-4 grid gap-2" aria-label="WhatsApp message templates">
+              <h3 className="font-medium">Message templates</h3>
+              <ul className="grid gap-1">
+                {status.templates.items.map((t) => (
+                  <li key={t.kind}><span className="font-medium">{t.label}</span>: {t.state === "done" ? "approved" : t.state === "waiting" ? "waiting for Meta" : "needs attention"}{t.category ? <span className="text-muted-foreground"> ({t.category.toLowerCase()})</span> : null}{t.state !== "done" && <span className="block text-muted-foreground">{t.text}</span>}</li>
+                ))}
+              </ul>
+              <label className="flex min-h-11 items-start gap-2 md:min-h-0">
+                <Checkbox className="mt-1" checked={status.templates.allowMarketing} disabled={pending} onCheckedChange={(on) => run(async () => unwrap(await setWhatsAppMarketingAllowed(on === true)), on ? "Marketing templates are allowed" : "Marketing templates are not allowed")} />
+                <span>Allow templates Meta classes as marketing<span className="block text-xs text-muted-foreground">They cost more per message. Off until you allow it.</span></span>
+              </label>
+              <div><Button variant="outline" disabled={pending} className="min-h-11 md:min-h-9" onClick={() => run(async () => unwrap(await whatsappTemplatesSubmitAgain()), "Templates submitted")}>Submit again</Button></div>
+            </div>
+          )}
           {status.paste && (
             <div className="mt-3 grid gap-1 rounded-[var(--radius-control)] border border-border p-3">
               <p>In the App Dashboard, under WhatsApp, Configuration, enter:</p>

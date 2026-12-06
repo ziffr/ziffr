@@ -20,6 +20,7 @@ import { teamsConnection } from "@ziffr/core/teams-connection";
 import { myTeamsLink, teamsOptedOut } from "@ziffr/core/teams-people";
 import { TelegramPanel } from "./telegram-panel";
 import { getWhatsAppStatus } from "@ziffr/core/whatsapp-connection";
+import { refreshWhatsAppTemplatesForPage } from "@ziffr/core/whatsapp-templates";
 import { myWhatsAppLink } from "@ziffr/core/whatsapp-people";
 import { WhatsAppPanel } from "./whatsapp-panel";
 import { whatWorksHere } from "@ziffr/core/what-works-here";
@@ -52,6 +53,8 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
   // A Guest sees only their own linking panels: the Connector cards describe how the Workspace is set up (Owners' and Admins' business).
   const guest = actor.role === "guest";
   // The real WhatsApp connection (spec 0075): its panel shows only where it can be connected here or already is; the simulated one stays in the Outbox.
+  // Meta tells the templates' state when asked (no webhook): once a minute at most, and a failure leaves the old state.
+  if (!guest) await refreshWhatsAppTemplatesForPage(actor).catch(() => undefined);
   const whatsapp = guest ? null : await getWhatsAppStatus(actor);
   return (
     <div className="space-y-12">

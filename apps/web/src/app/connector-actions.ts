@@ -10,6 +10,7 @@ import * as telegramConnection from "@ziffr/core/telegram-connection";
 import * as telegramPeople from "@ziffr/core/telegram-people";
 import * as whatsappConnection from "@ziffr/core/whatsapp-connection";
 import * as whatsappPeople from "@ziffr/core/whatsapp-people";
+import * as whatsappTemplates from "@ziffr/core/whatsapp-templates";
 import * as practiceWays from "@ziffr/core/practice-ways";
 import * as testMessage from "@ziffr/core/test-message";
 import { revalidatePath } from "next/cache";
@@ -309,4 +310,20 @@ export async function recordSimulatedPromptAnswer(deliveryId: number, text: stri
 /** What the submitter's answer to a Prompt where it reached them would do (demo only); nothing is saved. */
 export async function simulatePromptAnswer(deliveryId: number, text: string) {
   return attempt(async () => demo.simulatePromptAnswer(await currentActor(), Number(deliveryId), String(text ?? "")));
+}
+
+/** Submits WhatsApp's message templates again (Owners and Admins; the core checks): the ones not at Meta yet. */
+export async function whatsappTemplatesSubmitAgain() {
+  return attempt(async () => {
+    await whatsappTemplates.resubmitWhatsAppTemplates(await currentActor());
+    revalidatePath("/connectors", "layout");
+  });
+}
+
+/** Allows or stops the use of WhatsApp templates Meta classes as marketing (Owners and Admins; the core checks). */
+export async function setWhatsAppMarketingAllowed(allowed: boolean) {
+  return attempt(async () => {
+    await whatsappTemplates.setWhatsAppMarketingAllowed(await currentActor(), allowed === true);
+    revalidatePath("/connectors", "layout");
+  });
 }
