@@ -20,6 +20,7 @@ import { teamsConnection } from "@ziffr/core/teams-connection";
 import { myTeamsLink, teamsOptedOut } from "@ziffr/core/teams-people";
 import { TelegramPanel } from "./telegram-panel";
 import { getWhatsAppStatus } from "@ziffr/core/whatsapp-connection";
+import { myWhatsAppLink } from "@ziffr/core/whatsapp-people";
 import { WhatsAppPanel } from "./whatsapp-panel";
 import { whatWorksHere } from "@ziffr/core/what-works-here";
 import { practiceWays } from "@ziffr/core/practice-ways";
@@ -59,7 +60,7 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
       {(slack.enabled || slack.team) && <SlackPanel connection={slack} link={slackLink} stopped={slackStopped} notice={outcome ? SLACK_OUTCOME[String(outcome)] : undefined} />}
       {(teams.enabled || teamsLink) && <TeamsPanel connection={teams.enabled ? teams : null} link={teamsLink} stopped={teamsStopped} />}
       {telegram.configured && <TelegramPanel connection={telegram} linked={Boolean(telegramLink)} stopped={telegramStopped} />}
-      {whatsapp && (whatsapp.available || whatsapp.connected) && <WhatsAppPanel status={whatsapp} />}
+      {whatsapp && (whatsapp.available || whatsapp.connected) && <WhatsAppPanel status={whatsapp} linked={Boolean(await myWhatsAppLink(actor))} />}
       {guest && !slack.enabled && !slack.team && !teams.enabled && !teamsLink && !telegram.configured && <p className="text-sm text-muted-foreground">No chat app is set up for you here. Messages that Ziffr sends you appear in the Outbox.</p>}
       {!guest && <ChannelCards demo={demo} email={mail ? (inbound ? "both" : "send") : "off"} slack={slack.team ? "connected" : "off"} telegram={telegram.enabled ? "on" : "off"} ways={ways} installationHref={runsIt ? installationHref("/installation") : null} />}
       {/* The demo has no Access Keys, so it offers no assistant. */}

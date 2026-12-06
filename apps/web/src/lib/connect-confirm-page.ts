@@ -15,11 +15,11 @@ const MAX_FORM_BYTES = 1024;
 /** One chat Connector's own words and its two core operations. The words go into the page as they are. */
 type ConfirmedConnector = {
   /** The Connector's name. */
-  name: "Teams" | "Telegram";
+  name: "Teams" | "Telegram" | "WhatsApp";
   /** What the account is called where the page says what it connects. */
   account: string;
   /** What in the chat sent the number: "app" or "bot". */
-  sender: "app" | "bot";
+  sender: "app" | "bot" | "number";
   /** How the person stops it again. */
   stop: string;
   /** What confirming would do, or null for a link that does not work. */
@@ -42,7 +42,7 @@ export function connectConfirmPage({ name, account, sender, stop, view, confirm 
       `<p>${name} account: <strong>${escapeHtml(shown.account)}</strong></p>`,
       `<p>If you confirm, Ziffr sends that account your messages from this workspace, about every number you are asked for: requests, reminders, questions and replies, which can quote values. Answers from it count as yours. To stop it, ${stop}.</p>`,
       "<p>Confirm only if you started this yourself. If not, close this page: nothing is connected.</p>",
-      `<form method="post"><p><label for="number">The four-digit number the Ziffr ${sender} sent to your own ${name} chat</label></p>`,
+      `<form method="post"><p><label for="number">The four-digit number the Ziffr ${sender === "number" ? "WhatsApp number" : sender} sent to your own ${name} chat</label></p>`,
       `<p><input id="number" name="number" inputmode="numeric" autocomplete="off" maxlength="9" required></p>`,
       "<p>Never type a number someone else gave you.</p>",
       `<button type="submit">Confirm</button></form>`,

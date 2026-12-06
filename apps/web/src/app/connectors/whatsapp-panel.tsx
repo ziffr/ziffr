@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useConfirm } from "@/components/confirm-dialog";
-import { connectWhatsApp, disconnectWhatsApp, setWhatsAppCap } from "@/app/connector-actions";
+import { connectWhatsApp, disconnectWhatsApp, setWhatsAppCap, whatsappLinkStart, whatsappUnlink } from "@/app/connector-actions";
 import type { WhatsAppStatus } from "@ziffr/core/whatsapp-connection";
 
 type Needs = { needs: "waba" | "number" | "pin"; say: string; numbers?: { id: string; display: string }[] } | null;
@@ -28,7 +28,8 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 /** Connect, check and disconnect WhatsApp; set its monthly cap. */
-export function WhatsAppPanel({ status }: { status: WhatsAppStatus }) {
+export function WhatsAppPanel({ status, linked }: { status: WhatsAppStatus; linked: boolean }) {
+  const [link, setLink] = useState<{ url: string; minutes: number } | null>(null);
   const [pending, start] = useTransition();
   const { confirm, dialog } = useConfirm();
   const [v, setV] = useState({ appId: "", appSecret: "", token: "", wabaId: "", phoneNumberId: "", pin: "" });
@@ -82,6 +83,27 @@ export function WhatsAppPanel({ status }: { status: WhatsAppStatus }) {
             <Button variant="outline" disabled={pending} className="min-h-11 md:min-h-9" onClick={async () => { if (await confirm({ title: "Disconnect WhatsApp?", description: "Ziffr forgets the app secret and the token and sends nothing by WhatsApp until it is connected again. People's links are kept for the same number.", confirmLabel: "Disconnect WhatsApp" })) run(async () => unwrap(await disconnectWhatsApp()), "WhatsApp is disconnected"); }}>Disconnect WhatsApp</Button>
           </div>
         </>
+      )}
+      {status.connected && (
+        <div className="mt-4 border-t border-border pt-3">
+          {linked ? (
+            <p className="flex flex-wrap items-center gap-3">
+              Your WhatsApp is connected: Ziffr messages for this workspace reach you there. To stop them, send STOP ALL in that chat.
+              <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(async () => { unwrap(await whatsappUnlink()); }, "WhatsApp is disconnected")} className="min-h-11 md:min-h-8">Disconnect</Button>
+            </p>
+          ) : link ? (
+            <p className="flex flex-wrap items-center gap-3">
+              {/* A link the person opens themselves: a window opened after the round trip would be blocked. */}
+              <a href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] border border-input px-3 text-sm font-medium hover:bg-muted md:min-h-8">Open WhatsApp</a>
+              <span className="text-muted-foreground">and send the message as it is within {link.minutes} minutes. Then reload this page.</span>
+            </p>
+          ) : (
+            <p className="flex flex-wrap items-center gap-3">
+              Get Ziffr messages for this workspace in WhatsApp.
+              <Button size="sm" variant="outline" disabled={pending} onClick={() => run(async () => setLink(unwrap(await whatsappLinkStart())))} className="min-h-11 md:min-h-8">Connect WhatsApp</Button>
+            </p>
+          )}
+        </div>
       )}
       {!status.connected && status.canManage && (
         status.available ? (

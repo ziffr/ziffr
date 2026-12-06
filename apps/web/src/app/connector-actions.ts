@@ -9,6 +9,7 @@ import * as teamsPeople from "@ziffr/core/teams-people";
 import * as telegramConnection from "@ziffr/core/telegram-connection";
 import * as telegramPeople from "@ziffr/core/telegram-people";
 import * as whatsappConnection from "@ziffr/core/whatsapp-connection";
+import * as whatsappPeople from "@ziffr/core/whatsapp-people";
 import * as practiceWays from "@ziffr/core/practice-ways";
 import * as testMessage from "@ziffr/core/test-message";
 import { revalidatePath } from "next/cache";
@@ -101,6 +102,28 @@ export async function telegramLinkStart() {
 export async function telegramFormLinkStart(formCode: string) {
   return attempt(async () => {
     return telegramPeople.startTelegramLinkByForm(String(formCode));
+  });
+}
+
+/** "Connect WhatsApp" (spec 0075): a one-time link that opens a chat with the Workspace's number; only the link goes back. */
+export async function whatsappLinkStart() {
+  return attempt(async () => {
+    return whatsappPeople.startWhatsAppLink(await currentActor());
+  });
+}
+
+/** "Connect WhatsApp" on a personal form page: for the person whose form it is; the form code is the credential. */
+export async function whatsappFormLinkStart(formCode: string) {
+  return attempt(async () => {
+    return whatsappPeople.startWhatsAppLinkByForm(String(formCode));
+  });
+}
+
+/** The person forgets their WhatsApp link in this workspace. */
+export async function whatsappUnlink() {
+  return attempt(async () => {
+    await whatsappPeople.unlinkWhatsApp(await currentActor());
+    done();
   });
 }
 
