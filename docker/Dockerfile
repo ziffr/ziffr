@@ -17,6 +17,10 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --filter @ziffr/web... --filter @ziffr/feed-usage...
 # The Usage Feed (spec 0031) as one file the clock starts when the operator has turned it on.
 RUN pnpm --filter @ziffr/feed-usage bundle
+# The day this build was released (YYYY-MM-DD, UTC; spec 0087 D11) is written into a generated source file here, from a build argument that
+# exists only in this stage: the running image has no variable for it. A bad value fails the build; empty leaves the build unstamped.
+ARG ZIFFR_RELEASE_DATE=
+RUN node scripts/stamp-release-date.mjs "$ZIFFR_RELEASE_DATE"
 # Placeholders only so the build can load modules that make clients on import; the build inlines none of them (only
 # NEXT_PUBLIC_* would be, and nothing reads those any more). The check after the build makes sure.
 RUN NEXT_OUTPUT=standalone NEXT_TELEMETRY_DISABLED=1 \

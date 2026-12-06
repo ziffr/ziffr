@@ -49,6 +49,7 @@ export const LICENSE_REFUSALS = {
   bad_grant: "This License holds a value this Ziffr cannot read.",
   duplicate_grant: "This License names the same feature twice.",
   wrong_value: "This License holds a value of the wrong kind for a feature.",
+  bad_release_date: "This License names a release date this Ziffr cannot accept.",
 } as const;
 /** A refusal code. */
 export type LicenseRefusal = keyof typeof LICENSE_REFUSALS;
@@ -65,6 +66,8 @@ export type LicensePack = { pack: string; seller: string };
 export type LicenseClaims = {
   v: 1; iss: "ziffr"; sub: { kind: "installation" | "operator"; id: string };
   iat: number; exp: number; jti: string; serial: number; catalogue: number | null;
+  /** The last Ziffr release date a perpetual License covers (YYYY-MM-DD, UTC), or null for a License without one (D11). */
+  rel: string | null;
   grants: LicenseGrant[]; packs: LicensePack[];
 };
 
@@ -91,6 +94,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const whole = (v: unknown, min: number, max: number): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= min && v <= max;
+/** A real calendar date written YYYY-MM-DD, nothing before or after (so 2026-02-30 and 2026-1-1 are not). */
+const isoDate = (v: unknown): v is string => {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const t = Date.parse(`${v}T00:00:00Z`);
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === v;
+};
 const code = (v: unknown): v is string => typeof v === "string" && CODE_PATTERN.test(v);
 
 /** The time rule: the newer of the clock and the newest License time seen, so a clock set back never gives the past back. */
@@ -187,6 +196,13 @@ export function verifyLicenseStatic(text: unknown, ctx: StaticContext): StaticRe
   const catalogue = own(raw, "catalogue") && raw.catalogue !== undefined ? raw.catalogue : null;
   if (catalogue !== null && !whole(catalogue, 0, GRANT_NUMBER_MAX)) return no("bad_claims");
 
+  // `rel` (D11): only a perpetual installation License carries it; an operator License never does (hosted is never perpetual).
+  let rel: string | null = null;
+  if (own(raw, "rel") && raw.rel !== undefined) {
+    if (sub.kind === "operator" || !isoDate(raw.rel) || raw.rel < new Date(iat * 1000).toISOString().slice(0, 10)) return no("bad_release_date");
+    rel = raw.rel;
+  }
+
   const grantsRaw = own(raw, "grants") ? raw.grants : [];
   const packsRaw = own(raw, "packs") ? raw.packs : [];
   if (!Array.isArray(grantsRaw) || !Array.isArray(packsRaw)) return no("bad_claims");
@@ -209,7 +225,7 @@ export function verifyLicenseStatic(text: unknown, ctx: StaticContext): StaticRe
     if (!isRecord(p) || !own(p, "pack") || !own(p, "seller") || !code(p.pack) || !code(p.seller)) return no("bad_grant");
     packs.push({ pack: p.pack, seller: p.seller });
   }
-  return { ok: true, kid, claims: { v: 1, iss: "ziffr", sub: { kind: sub.kind, id: sub.id }, iat, exp, jti, serial, catalogue, grants, packs } };
+  return { ok: true, kid, claims: { v: 1, iss: "ziffr", sub: { kind: sub.kind, id: sub.id }, iat, exp, jti, serial, catalogue, rel, grants, packs } };
 }
 
 /** The checks that depend on the clock and on what is installed; null when the License passes them. */
@@ -239,11 +255,18 @@ export function verifyLicense(text: unknown, ctx: InstallContext): LicenseVerdic
   return { ok: true, claims: s.claims, kid: s.kid, same };
 }
 
+/** Whether this build is newer than the License covers (D11): the License has a `rel` and the build's release date (YYYY-MM-DD, UTC)
+ * is after it. A build with no stamped date (development, tests) counts as covered. */
+export function buildNewerThanLicense(claims: Pick<LicenseClaims, "rel">, buildReleaseDate: string | null): boolean {
+  return claims.rel !== null && buildReleaseDate !== null && buildReleaseDate > claims.rel;
+}
+
 /** What the resolver is given for one key: the value and its end (end plus grace), and the time to judge it by. null when the
- * License does not name the key (or names one the registry does not know). */
-export function grantInput(claims: LicenseClaims, key: string, now: Date, highWaterIat: number): { license: { value: boolean | number; endsAt: string } | null; now: Date } {
+ * License does not name the key (or names one the registry does not know), and for every key when this build is newer than the
+ * License covers (D11): it then grants nothing beyond the free defaults, and nothing that exists is removed. */
+export function grantInput(claims: LicenseClaims, key: string, now: Date, highWaterIat: number, buildReleaseDate: string | null = null): { license: { value: boolean | number; endsAt: string } | null; now: Date } {
   const eff = effectiveNow(now, Math.max(highWaterIat, claims.iat));
-  const g = claims.grants.find((x) => x.key === key);
+  const g = buildNewerThanLicense(claims, buildReleaseDate) ? undefined : claims.grants.find((x) => x.key === key);
   return { license: g ? { value: g.value, endsAt: graceEndsAt(claims).toISOString() } : null, now: eff };
 }
 

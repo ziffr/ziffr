@@ -57,6 +57,14 @@ describe("no off-switch for licensing", () => {
     }
   });
 
+  it("reads the build's release date from no environment variable, only from the generated file", () => {
+    for (const f of SHIPPED) {
+      for (const line of readFileSync(f, "utf8").split("\n")) {
+        expect(/RELEASE_DATE/.test(line) && line.includes(ENV), `${f} reads a release date from the environment: ${line.trim()}`).toBe(false);
+      }
+    }
+  });
+
   it("adds no such name to the Installation settings catalogue or the settings code", () => {
     for (const f of ["packages/core/src/installation-catalogue.ts", "packages/core/src/installation-settings.ts"]) {
       for (const m of readFileSync(join(root, f), "utf8").matchAll(SWITCH_NAME)) {

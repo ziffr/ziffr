@@ -45,10 +45,17 @@ export default async function LicensePage({ searchParams }: { searchParams: Prom
           <ul className="space-y-1">
             <li>Number: {status.serial}</li>
             <li>For: {status.kind === "operator" ? "the operator of this Ziffr" : "this Installation"}</li>
-            <li>Ends: {date(status.endsAt)}, still counts until {date(status.graceEndsAt)}</li>
+            {status.coversUpTo ? (
+              <li>Covers Ziffr releases up to {status.coversUpTo}. It does not end.</li>
+            ) : (
+              <li>Ends: {date(status.endsAt)}, still counts until {date(status.graceEndsAt)}</li>
+            )}
             {status.catalogue !== null && <li>Catalogue version: {status.catalogue}</li>}
             {status.packs > 0 && <li>Packs: {status.packs}</li>}
           </ul>
+        )}
+        {status.buildNewerThanLicense && (
+          <p>This version of Ziffr is newer than this License covers. Renew or upgrade to use the paid features of newer releases.</p>
         )}
         {status.grants.length > 0 && (
           <ul className="space-y-1 break-words">

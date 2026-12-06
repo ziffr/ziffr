@@ -25,6 +25,11 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      - name: The day of this commit (UTC), for the License's release date
+        id: day
+        run: echo "date=$(git show -s --format=%cd --date=format-local:%F)" >> "$GITHUB_OUTPUT"
+        env:
+          TZ: UTC
       - name: Build and push ghcr.io/ziffr/ziffr:main
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
@@ -34,7 +39,9 @@ jobs:
           push: true
           tags: ghcr.io/ziffr/ziffr:main,ghcr.io/ziffr/ziffr:main-${{ github.sha }}
           # The version the app shows its Installation Admins (docker/Dockerfile): which commit of main this is.
-          build-args: ZIFFR_VERSION=main-${{ github.sha }}
+          build-args: |
+            ZIFFR_VERSION=main-${{ github.sha }}
+            ZIFFR_RELEASE_DATE=${{ steps.day.outputs.date }}
           # A cache of its own, so it never replaces the one the release's image job builds with.
           cache-from: type=gha,scope=next
           cache-to: type=gha,scope=next,mode=max

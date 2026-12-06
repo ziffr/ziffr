@@ -8,11 +8,12 @@ import { db } from "./db";
 import { cloudEnabled } from "./cloud-api";
 import { assertFreshInstallationAdmin, assertInstallationAdmin, recordInstallationEvent, recordServiceEvent, type InstallationActor } from "./installation-admins";
 import {
-  GRACE_SECONDS, LICENSE_REFUSALS, graceEndsAt, grantInput, licenseHash, licensePhase, verifyLicense, verifyLicenseStatic,
+  GRACE_SECONDS, LICENSE_REFUSALS, buildNewerThanLicense, graceEndsAt, grantInput, licenseHash, licensePhase, verifyLicense, verifyLicenseStatic,
   type LicenseClaims, type LicenseRefusal, type StaticContext,
 } from "./license-format";
 import { LICENSE_KEYS, REVOKED_KIDS } from "./license-keys";
 import { LICENSING_ENFORCED } from "./licensing";
+import { BUILD_RELEASE_DATE } from "./ziffr-version";
 
 /** The keys an operator License carries beyond the registry: `operator` (a flag, no price and no customer data). */
 const OPERATOR_KEY = "operator";
@@ -84,11 +85,11 @@ const highWater = (h: Held) => Math.max(Number(h.row.high_water_iat) || 0, h.cla
 
 /** What the resolver is given for one key from the License: the value, its end plus 14 days of grace (the grace lives here, not in
  * the resolver) and the time to judge by, never earlier than the newest License time seen (a clock set back gives nothing back).
- * `license` is null when there is none, it names no such key or the key is not in the registry. -1 is no limit, as everywhere. */
-export async function licenseInputs(key: string, now = new Date()): Promise<{ license: { value: boolean | number; endsAt: string } | null; now: Date }> {
+ * `license` is null when there is none, it names no such key, the key is not in the registry, or this build is newer than the License covers (`rel`). -1 is no limit, as everywhere. */
+export async function licenseInputs(key: string, now = new Date(), buildReleaseDate: string | null = BUILD_RELEASE_DATE): Promise<{ license: { value: boolean | number; endsAt: string } | null; now: Date }> {
   const { held } = await loadHeld();
   if (!held) return { license: null, now };
-  return grantInput(held.claims, key, now, highWater(held));
+  return grantInput(held.claims, key, now, highWater(held), buildReleaseDate);
 }
 
 /** Whether this Installation holds an operator License that is live or in its 14 days of grace. False on any doubt. */
@@ -158,6 +159,10 @@ export type LicenseStatus = {
   issuedAt: string | null;
   endsAt: string | null;
   graceEndsAt: string | null;
+  /** A perpetual License covers Ziffr releases up to this day (YYYY-MM-DD), or null. */
+  coversUpTo: string | null;
+  /** This version of Ziffr is newer than the License covers, so the License adds nothing to the free features. */
+  buildNewerThanLicense: boolean;
   catalogue: number | null;
   grants: { key: string; value: boolean | number; entry: string; fromNewerZiffr: boolean }[];
   packs: number;
@@ -186,7 +191,8 @@ export async function licenseStatus(actor: InstallationActor): Promise<LicenseSt
   return {
     installationId: id, enforced: LICENSING_ENFORCED, hosted: cloudEnabled(), state: phase ?? "none", unreadable: unreadable && !!row,
     kind: c?.sub.kind ?? null, serial: c?.serial ?? null, issuedAt: c ? new Date(c.iat * 1000).toISOString() : null,
-    endsAt: c ? new Date(c.exp * 1000).toISOString() : null, graceEndsAt: c ? graceEndsAt(c).toISOString() : null, catalogue: c?.catalogue ?? null,
+    endsAt: c ? new Date(c.exp * 1000).toISOString() : null, graceEndsAt: c ? graceEndsAt(c).toISOString() : null, coversUpTo: c?.rel ?? null,
+    buildNewerThanLicense: c ? buildNewerThanLicense(c, BUILD_RELEASE_DATE) : false, catalogue: c?.catalogue ?? null,
     grants: (c?.grants ?? []).map((g) => ({ ...g, fromNewerZiffr: g.key !== OPERATOR_KEY && !Object.prototype.hasOwnProperty.call(FEATURES, g.key) })),
     packs: c?.packs.length ?? 0,
     lastRefusal: last.data ? { at: String(last.data.at), code, words: code ? LICENSE_REFUSALS[code] : "A file was refused." } : null,
