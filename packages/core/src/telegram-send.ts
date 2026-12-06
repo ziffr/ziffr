@@ -3,9 +3,8 @@
 // connected themselves, through the queue every real Connector uses: queued, claimed in the database within limits,
 // retried by the job. Never in the demo, never where the workspace has Telegram off, never to someone not connected.
 import { db } from "./db";
-import { archivedMetricHolds, failForGood, withFormLink } from "./internal/delivery-send";
+import { failForGood, neverGoesOut, queuedChatDelivery, withFormLink } from "./internal/delivery-send";
 import { withApprovalNote } from "./internal/approval-note";
-import { openRows } from "./sealed-columns";
 import { giveUpAfter, OPT_OUT_KINDS, type SendResult } from "./mail";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
@@ -53,17 +52,12 @@ export async function telegramSends(workspaceId: string): Promise<boolean> {
 /** Sends one queued Telegram Delivery. It is claimed first, so the immediate send and the retry job never both send it. */
 export async function sendTelegramDelivery(id: number): Promise<SendResult> {
   const maxAttempts = await sendingLimit("sendAttempts");
-  const { data: found } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, body, attempts, form_token_id, prompt_id, alert_id, alert_metric_id, heads_up_metric_a, heads_up_metric_b, heads_up_key, heads_up_told_id, tell_workflow_id, snapshot_dashboard_id, sender_id, filled_in_observation_id, total_rests, combined")
-    .eq("id", id).eq("connector", "telegram").eq("mail_state", "queued").lt("attempts", maxAttempts).maybeSingle();
-  if (!found) return "skipped";
-  const [d] = await openRows("deliveries", found.workspace_id, [found]);
+  const d = await queuedChatDelivery(id, "telegram", maxAttempts);
+  if (!d) return "skipped";
   // What never goes out, whatever the limits: it is marked failed for good, if it is still queued.
   const never = (why: string) => failForGood(id, why);
-  // Words that do not open (changed in the database, or under a destroyed key) never go out, not even as "null".
-  if (d.body === null) return never("Its text cannot be read any more.");
-  // Nothing goes out for an Archived Metric, also when it was archived after this was queued.
-  const archived = await archivedMetricHolds(d);
-  if (archived) return never(archived);
+  const gone = await neverGoesOut(id, d);
+  if (gone) return gone;
   // From a Practice Workspace (spec 0063) only to its own person; which chat it goes to is compared below.
   if (!(await mayQueue(d.workspace_id, "telegram", d.recipient_id))) return keepInOutbox(id, PRACTICE_HELD);
   // A trial reaches only people who accepted, never a Contact, whatever is set up (ADR 0015); nothing reaches a Blocked User.

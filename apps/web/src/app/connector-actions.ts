@@ -8,6 +8,9 @@ import * as teamsConnection from "@ziffr/core/teams-connection";
 import * as teamsPeople from "@ziffr/core/teams-people";
 import * as telegramConnection from "@ziffr/core/telegram-connection";
 import * as telegramPeople from "@ziffr/core/telegram-people";
+import * as whatsappConnection from "@ziffr/core/whatsapp-connection";
+import * as whatsappPeople from "@ziffr/core/whatsapp-people";
+import * as whatsappTemplates from "@ziffr/core/whatsapp-templates";
 import * as practiceWays from "@ziffr/core/practice-ways";
 import * as testMessage from "@ziffr/core/test-message";
 import { revalidatePath } from "next/cache";
@@ -103,6 +106,28 @@ export async function telegramFormLinkStart(formCode: string) {
   });
 }
 
+/** "Connect WhatsApp" (spec 0075): a one-time link that opens a chat with the Workspace's number; only the link goes back. */
+export async function whatsappLinkStart() {
+  return attempt(async () => {
+    return whatsappPeople.startWhatsAppLink(await currentActor());
+  });
+}
+
+/** "Connect WhatsApp" on a personal form page: for the person whose form it is; the form code is the credential. */
+export async function whatsappFormLinkStart(formCode: string) {
+  return attempt(async () => {
+    return whatsappPeople.startWhatsAppLinkByForm(String(formCode));
+  });
+}
+
+/** The person forgets their WhatsApp link in this workspace. */
+export async function whatsappUnlink() {
+  return attempt(async () => {
+    await whatsappPeople.unlinkWhatsApp(await currentActor());
+    done();
+  });
+}
+
 /** The person gets Prompts and reminders on Telegram again in this workspace, after stopping them (spec 0016). */
 export async function telegramRemindersAgain() {
   return attempt(async () => {
@@ -141,6 +166,36 @@ export async function connectSlack() {
 export async function disconnectSlack() {
   return attempt(async () => {
     await slackConnection.disconnectSlack(await currentActor());
+    revalidatePath("/connectors", "layout");
+  });
+}
+
+/** Connects the Workspace's own WhatsApp (spec 0075; Owners and Admins, the core checks): the three values from Meta, and
+ * where asked which number and a PIN. The answer is connected, or what Ziffr still needs to be told. The values come from a
+ * browser, so the core checks their shapes; none is kept in the answer. */
+export async function connectWhatsApp(input: { appId: string; appSecret: string; token: string; wabaId?: string; phoneNumberId?: string; pin?: string }) {
+  return attempt(async () => {
+    const r = await whatsappConnection.connectWhatsApp(await currentActor(), {
+      appId: String(input?.appId ?? ""), appSecret: String(input?.appSecret ?? ""), token: String(input?.token ?? ""),
+      wabaId: input?.wabaId ? String(input.wabaId) : undefined, phoneNumberId: input?.phoneNumberId ? String(input.phoneNumberId) : undefined, pin: input?.pin ? String(input.pin) : undefined,
+    });
+    revalidatePath("/connectors", "layout");
+    return r;
+  });
+}
+
+/** Disconnects the Workspace's WhatsApp (Owners and Admins; the core checks). */
+export async function disconnectWhatsApp() {
+  return attempt(async () => {
+    await whatsappConnection.disconnectWhatsApp(await currentActor());
+    revalidatePath("/connectors", "layout");
+  });
+}
+
+/** Sets the monthly cap of WhatsApp messages (Owners and Admins; the core checks). */
+export async function setWhatsAppCap(cap: number) {
+  return attempt(async () => {
+    await whatsappConnection.setWhatsAppCap(await currentActor(), Number(cap));
     revalidatePath("/connectors", "layout");
   });
 }
@@ -255,4 +310,20 @@ export async function recordSimulatedPromptAnswer(deliveryId: number, text: stri
 /** What the submitter's answer to a Prompt where it reached them would do (demo only); nothing is saved. */
 export async function simulatePromptAnswer(deliveryId: number, text: string) {
   return attempt(async () => demo.simulatePromptAnswer(await currentActor(), Number(deliveryId), String(text ?? "")));
+}
+
+/** Submits WhatsApp's message templates again (Owners and Admins; the core checks): the ones not at Meta yet. */
+export async function whatsappTemplatesSubmitAgain() {
+  return attempt(async () => {
+    await whatsappTemplates.resubmitWhatsAppTemplates(await currentActor());
+    revalidatePath("/connectors", "layout");
+  });
+}
+
+/** Allows or stops the use of WhatsApp templates Meta classes as marketing (Owners and Admins; the core checks). */
+export async function setWhatsAppMarketingAllowed(allowed: boolean) {
+  return attempt(async () => {
+    await whatsappTemplates.setWhatsAppMarketingAllowed(await currentActor(), allowed === true);
+    revalidatePath("/connectors", "layout");
+  });
 }

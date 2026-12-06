@@ -27,7 +27,7 @@ export class PracticeRefused extends Forbidden {
 
 /** The ways something can leave a Workspace, or somebody can look into it from outside. A new way is added here, so it
  * has to be named by whoever adds it. */
-export type WayOut = "email" | "slack" | "telegram" | "teams" | "webhook" | "invitation" | "view_link" | "calendar_link" | "billing" | "feedback" | "marketplace_report" | "marketplace_publish";
+export type WayOut = "email" | "slack" | "telegram" | "teams" | "whatsapp" | "webhook" | "invitation" | "view_link" | "calendar_link" | "billing" | "feedback" | "marketplace_report" | "marketplace_publish";
 
 /** The ways the person of a Practice Workspace may switch on, to reach themself. */
 export const SELF_WAYS = ["email", "slack", "telegram"] as const;

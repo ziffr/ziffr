@@ -1,19 +1,22 @@
-// The WhatsApp Connector (GLOSSARY: Connector): short messages from the Ziffr business number; answers come back. PROTOTYPE: simulated.
+// The WhatsApp Connector (GLOSSARY: Connector): short messages from a Workspace's own WhatsApp number; answers come back. Sent for
+// real (../whatsapp-send.ts) where the Workspace connected its Meta account, else played in the Outbox. This module only words
+// the messages, with the wording Telegram gets: plain text, nothing in a Workspace's words becomes formatting.
 import { headline, type Connector } from "./types";
 
 /** How Ziffr reaches people by WhatsApp, and how their answers come back. */
 export const whatsapp: Connector = {
   id: "whatsapp",
   label: "WhatsApp",
+  sourceId: "whatsapp",
   blurb: "Short messages from the Ziffr business number; answers come back.",
   capabilities: ["reminders", "actions", "replies"],
   /** Their phone number, if the workspace has one. */
   address: (p) => p.phone ?? "no number",
   replyHint: "Answer in the chat. A line “Correction: 1234” proposes a new value.",
-  /** A Prompt as a chat message with a link to the form. */
+  /** A Prompt as a chat message; the link stays in it, because outside the 24-hour chat window a template carries it. */
   renderPrompt: (e) => ({
     subject: `Message to ${e.recipient.name}`,
-    body: [`${e.question}`, `${e.metric}, ${e.period}`, `Enter it here: ${e.formLink}`].join("\n"),
+    body: [e.question, `${e.metric}, ${e.period}`, e.formLink ? `Enter it here: ${e.formLink}` : "Reply here with the number."].join("\n"),
   }),
   /** A Delivery as a chat message. */
   render: (e) => ({
@@ -22,7 +25,7 @@ export const whatsapp: Connector = {
       `${headline(e)}.`,
       e.kind === "question" || e.kind === "task" ? `“${e.action.question}”` : e.text && e.kind !== "decision" ? `“${e.text}”` : "",
       e.correction ? `Proposed value: ${e.correction}` : "",
-      `Reply here, or open: ${e.link}`,
+      e.repliesReturn === false ? `Answer in Ziffr: ${e.link}` : `Reply here, or open: ${e.link}`,
     ].filter(Boolean).join("\n"),
   }),
 };

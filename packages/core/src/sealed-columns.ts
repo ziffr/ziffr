@@ -74,6 +74,11 @@ export const SEALED_COLUMNS = {
   // A Publisher Domain claim (spec 0081, ee/release-lists): the domain and its challenge, written with the row's uuid made
   // first; the domain is found by `domain_hash`, which is not sealed.
   publisher_domains: ["domain", "challenge"],
+  // A Workspace's WhatsApp connection (spec 0075): the app secret and the token, named by the Workspace like Slack's bot token.
+  whatsapp_connections: ["app_secret", "token"],
+  // Who a person is in WhatsApp (spec 0075): Meta's id of their account and their number, found by the blind index `wa_index`; a waiting Contact's confirmation holds them and its digits until it ends.
+  whatsapp_links: ["wa_id", "phone"],
+  whatsapp_link_codes: ["wa_id", "phone", "digits"],
 } as const;
 
 /** Columns sealed together with a blind index, beside the table above on purpose: the re-encryption job seals every
@@ -133,7 +138,7 @@ const COLUMNS: Record<string, readonly string[]> = ALL_SEALED_COLUMNS;
 const NUMBERS: Record<string, readonly string[] | undefined> = SEALED_NUMBERS;
 
 /** The column that names a row of each table, which a sealed value is bound to. */
-export const ROW_KEY: Record<OpenedTable, string> = { thread_messages: "id", actions: "id", contacts: "person_id", profiles: "id", deliveries: "id", prompts: "id", intake_log: "id", audit_events: "id", alerts: "id", tags: "id", remembered_choices: "id", kept_messages: "id", release_lists: "id", release_list_recipients: "id", releases: "id", publisher_domains: "id", pack_setup_lines: "id", value_notes: "id", pack_drafts: "id", webhooks: "id", webhook_external_ids: "id", condensed_values: "id", period_states: "row_key", slack_installations: "workspace_id", breakdown_rows: "id", breakdown_history: "id", dashboards: "id", widgets: "id", metrics: "id", observations: "id", observation_history: "id", series_values: "id" };
+export const ROW_KEY: Record<OpenedTable, string> = { thread_messages: "id", actions: "id", contacts: "person_id", profiles: "id", deliveries: "id", prompts: "id", intake_log: "id", audit_events: "id", alerts: "id", tags: "id", remembered_choices: "id", kept_messages: "id", release_lists: "id", release_list_recipients: "id", releases: "id", publisher_domains: "id", pack_setup_lines: "id", value_notes: "id", pack_drafts: "id", webhooks: "id", webhook_external_ids: "id", condensed_values: "id", period_states: "row_key", slack_installations: "workspace_id", whatsapp_connections: "workspace_id", whatsapp_links: "id", whatsapp_link_codes: "code_hash", breakdown_rows: "id", breakdown_history: "id", dashboards: "id", widgets: "id", metrics: "id", observations: "id", observation_history: "id", series_values: "id" };
 
 /** The name of a row that its sealed values are bound to: the row's key column, which a period's state has only as the
  * generated `row_key`, made here from its Metric and period when the row is not read from the table yet; a Slack
@@ -145,7 +150,7 @@ export function rowKeyOf(table: OpenedTable, row: Row): string | number | null {
   }
   const v = row[ROW_KEY[table]];
   if (v === undefined || v === null) return null;
-  return table === "slack_installations" ? String(v).toLowerCase() : (v as string | number);
+  return table === "slack_installations" || table === "whatsapp_connections" ? String(v).toLowerCase() : (v as string | number);
 }
 
 /** A table whose columns the re-encryption job seals. */

@@ -184,6 +184,6 @@ describe("a Metric made without Sources", () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const sara = await w.person("owner", { email: mail("sara") });
     const made = await createMetric(w.actor(sara), { name: "Cups" });
-    expect((await db().from("metrics").select("sources").eq("id", made.id).single()).data!.sources.sort()).toEqual(["api", "mail", "slack", "teams", "telegram", "web_form"]);
+    expect((await db().from("metrics").select("sources").eq("id", made.id).single()).data!.sources.sort()).toEqual(["api", "mail", "slack", "teams", "telegram", "web_form", "whatsapp"]);
   });
 });

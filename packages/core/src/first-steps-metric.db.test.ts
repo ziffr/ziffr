@@ -30,7 +30,7 @@ vi.mock("./metrics", async (importOriginal) => {
 });
 
 const ENV = ["ZIFFR_TRIAL_DAYS", "ZIFFR_TRIAL_MAX", "ZIFFR_CLOUD_KEY"] as const;
-const SOURCES = ["api", "mail", "slack", "teams", "telegram", "web_form"];
+const SOURCES = ["api", "mail", "slack", "teams", "telegram", "web_form", "whatsapp"];
 const people: string[] = [];
 const others: Awaited<ReturnType<typeof workspace>>[] = [];
 const catalog: number[] = [];

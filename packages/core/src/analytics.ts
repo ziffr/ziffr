@@ -69,7 +69,7 @@ export const EVENTS = {
   value_submitted: { channel: CHANNELS, on_time: "boolean" },
   prompt_answered: { channel: CHANNELS, minutes_to_answer: ["under_1h", "under_1d", "over_1d"] },
   pack_set_up: { pack: { words: ["custom", ...INCLUDED_PACK_ORDER], slug: true }, steps_done: "number" },
-  connector_connected: { kind: ["slack", "telegram", "teams", "feed"] },
+  connector_connected: { kind: ["slack", "telegram", "teams", "feed", "whatsapp"] },
   widget_added: { view: WIDGET_VIEWS },
   share_created: { kind: ["person", "group", "view_link"], on: SHARED },
   takeaway_opened: {},

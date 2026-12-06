@@ -14,6 +14,7 @@
 import { createHash, createHmac, hkdfSync, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { telegramAccountName } from "./connection-notice-words";
 import { tellDisconnected } from "./connection-notices";
+import { workspaceNameOf } from "./chat-people";
 import { db } from "./db";
 import { deliverEmailNotice, deliverNotice } from "./deliveries";
 import { addressIn, headerSafe, mailOn } from "./mail";
@@ -88,11 +89,6 @@ async function isConnected(workspaceId: string, personId: string): Promise<boole
   return Boolean(data);
 }
 
-async function workspaceName(workspaceId: string): Promise<string> {
-  const { data } = await db().from("workspaces").select("name").eq("id", workspaceId).maybeSingle();
-  return String(data?.name ?? "Ziffr");
-}
-
 /** Emails a Contact the link that confirms connecting this Telegram chat to them. The caller has taken a one-time code
  * made for that Contact, sent from the chat; this connects nothing. */
 export async function askContactToConfirm(workspaceId: string, personId: string, chat: { userId: number; chatId: number; from: unknown }): Promise<TelegramConfirmRequest> {
@@ -116,7 +112,7 @@ export async function askContactToConfirm(workspaceId: string, personId: string,
   const token = [chat.userId, chat.chatId, Buffer.from(account, "utf8").toString("base64url"), addressMark(secret, to.address), digits, secret].join(".");
   const { error: kept } = await db().from("telegram_link_codes").upsert({ code_hash: hashAfter(token, 0), workspace_id: workspaceId, person_id: personId, created_at: new Date().toISOString() }, { onConflict: "workspace_id,person_id" });
   if (kept) return { linked: false, why: "gone" };
-  const workspace = await workspaceName(workspaceId);
+  const workspace = await workspaceNameOf(workspaceId);
   let state: unknown = null;
   try {
     // To the address on file (mail.ts reads it when sending). No sender: only the Contact is shown this Delivery.
@@ -175,7 +171,7 @@ async function find(token: unknown) {
  * emailed. */
 export async function telegramConfirmView(token: string): Promise<{ workspace: string; account: string; triesLeft: number } | null> {
   const f = await find(token);
-  return f ? { workspace: await workspaceName(f.workspaceId), account: f.account, triesLeft: TELEGRAM_CONFIRM_TRIES - f.tries } : null;
+  return f ? { workspace: await workspaceNameOf(f.workspaceId), account: f.account, triesLeft: TELEGRAM_CONFIRM_TRIES - f.tries } : null;
 }
 
 /** What a typed number led to: connected, or not, with the tries left (none: the request has ended). */
@@ -206,7 +202,7 @@ export async function confirmTelegram(token: string, number: unknown): Promise<T
     if (!claimed?.length) return null;
   }
   if (!(await connect(f))) return null;
-  const workspace = await workspaceName(f.workspaceId);
+  const workspace = await workspaceNameOf(f.workspaceId);
   const { data: profile } = await db().from("profiles").select("id, name").eq("id", f.personId).maybeSingle();
   const person = profile ? (await openNames(f.workspaceId, [profile]))[0]?.name : null;
   await tellChat(f.chatId, `Connected as ${person ?? "you"} in ${workspace}: you get their Ziffr messages here. If that is not you, send /stop. To answer a message, reply to it.`);

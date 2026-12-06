@@ -384,7 +384,7 @@ export async function sendDelivery(id: number, transport: MailTransport = smtpTr
 
 /** Marks queued Deliveries of a Connector that already used as many tries as the limit now allows as failed, so a lowered
  * ZIFFR_LIMIT_SEND_ATTEMPTS never leaves a message queued forever: the Outbox shows it. */
-export async function giveUpAfter(maxAttempts: number, connector: "email" | "telegram" | "slack" | "teams"): Promise<void> {
+export async function giveUpAfter(maxAttempts: number, connector: "email" | "telegram" | "slack" | "teams" | "whatsapp"): Promise<void> {
   await db().from("deliveries").update({ mail_state: "failed", last_error: `Gave up after ${maxAttempts} tries.` }).eq("connector", connector).eq("mail_state", "queued").gte("attempts", maxAttempts);
 }
 

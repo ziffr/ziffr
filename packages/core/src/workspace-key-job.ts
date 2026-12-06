@@ -39,6 +39,7 @@ const INDEXES: Partial<Record<OpenedTable, readonly (readonly [string, string])[
   webhook_external_ids: [["external_id", "external_hash"]],
   tags: [["name", "name_index"]],
   remembered_choices: [["words", "words_index"]],
+  whatsapp_links: [["wa_id", "wa_index"]],
 };
 
 /** The blind index of a value for its row (the purposes and inputs the core's own writers use). */

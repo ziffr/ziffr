@@ -236,7 +236,7 @@ const notSender = (m: Metric, mayEdit: boolean) =>
 const mayNameSelf = (m: Metric, s: Setting) => s.elevated || m.owner_id === s.actorId;
 
 /** How each way into a Metric reads in "gets its values from …". */
-const VIA: Record<SourceId, string> = { api: "a Feed", slack: "Slack", mail: "email", telegram: "Telegram", teams: "Teams", web_form: "the web form" };
+const VIA: Record<SourceId, string> = { api: "a Feed", slack: "Slack", mail: "email", telegram: "Telegram", teams: "Teams", whatsapp: "WhatsApp", web_form: "the web form" };
 
 /** Why a Metric takes no pasted values whoever asks, or null: archived, derived, or the web form turned off. The one
  * rule both the refusal of a value and the page's offer of Metrics use, so they never differ. */

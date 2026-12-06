@@ -23,7 +23,7 @@ const KINDS: { id: PreferenceKind; label: string }[] = [
 type Pref = { kind: string; connector: string };
 
 /** Your own Delivery Preferences, the switch for email, and your Away dates. `email` says whether Ziffr sends email. */
-export function DeliveriesForm({ viewer, mine, team, optedOut, away, email, usageDigest, offerTeams }: { viewer: string; mine: Pref[]; team: Pref[]; optedOut: boolean; away: { starts: string; ends: string } | null; email: boolean; usageDigest: { on: boolean } | null; offerTeams: boolean }) {
+export function DeliveriesForm({ viewer, mine, team, optedOut, away, email, usageDigest, offerTeams, offerWhatsApp }: { viewer: string; mine: Pref[]; team: Pref[]; optedOut: boolean; away: { starts: string; ends: string } | null; email: boolean; usageDigest: { on: boolean } | null; offerTeams: boolean; offerWhatsApp: boolean }) {
   const [pending, start] = useTransition();
   const [stopped, setStopped] = useState(optedOut);
   const [digestOn, setDigestOn] = useState(usageDigest?.on ?? false);
@@ -37,7 +37,7 @@ export function DeliveriesForm({ viewer, mine, team, optedOut, away, email, usag
             <Field key={k.id}>
               <FieldLabel>{k.label}</FieldLabel>
               <PromptWays
-                offerTeams={offerTeams} label={k.label} list={mine.filter((p) => p.kind === k.id).map((p) => p.connector as ConnectorId)} teamDefault={team.some((p) => p.kind === k.id) ? team.filter((p) => p.kind === k.id).map((p) => p.connector as ConnectorId) : []} disabled={pending}
+                offerTeams={offerTeams} offerWhatsApp={offerWhatsApp} label={k.label} list={mine.filter((p) => p.kind === k.id).map((p) => p.connector as ConnectorId)} teamDefault={team.some((p) => p.kind === k.id) ? team.filter((p) => p.kind === k.id).map((p) => p.connector as ConnectorId) : []} disabled={pending}
                 onChange={(next) => start(async () => { try { unwrap(await setPreference(viewer, k.id, next)); toast.success("Saved"); } catch (err) { failed(err); } })}
               />
             </Field>

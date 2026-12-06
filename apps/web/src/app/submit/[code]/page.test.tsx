@@ -18,9 +18,11 @@ vi.mock("@ziffr/core/page-data", () => ({
 }));
 vi.mock("@ziffr/core/telegram-people", () => ({ formTelegramLink: async () => ({ linked: false, telegramOn: false, help: null }) }));
 vi.mock("@ziffr/core/teams-people", () => ({ formTeamsLink: async () => ({ linked: false, teamsOn: false, help: null }) }));
+vi.mock("@ziffr/core/whatsapp-people", () => ({ formWhatsAppLink: async () => ({ linked: false, whatsAppOn: false, help: null }) }));
 // Server-only modules are imported by the page; the test renders it as the server would.
 vi.mock("./telegram-connect", () => ({ TelegramConnect: () => null }));
 vi.mock("./teams-connect", () => ({ TeamsConnect: () => null }));
+vi.mock("./whatsapp-connect", () => ({ WhatsAppConnect: () => null }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => (seen.cookie === undefined ? undefined : { value: seen.cookie }) }) }));
 vi.mock("@/app/actions", () => ({ submitWebForm: async () => null }));

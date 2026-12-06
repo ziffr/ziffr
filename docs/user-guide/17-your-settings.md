@@ -260,7 +260,13 @@ For each, pick **Email**, **Slack**, **Teams** (a [preview](16-workspace-setting
 
 If you pick nothing and the team has no default for Prompts, the default is **every way you have connected**: Slack, Teams, Telegram and email, in that order, each only where the Metric takes values by it. Connecting Slack or Telegram adds it by itself; once you pick a list of your own, only that list counts.
 
-Whoever asks you a question can still pick another way for that one message. WhatsApp and ticket systems are not live yet: Ziffr only records what it would send there, in the Outbox. See [Connecting Ziffr](04-connecting.md) for what each Connector does.
+Whoever asks you a question can still pick another way for that one message. Ticket systems are not live yet: Ziffr only records what it would send there, in the Outbox. See [Connecting Ziffr](04-connecting.md) for what each Connector does.
+
+### WhatsApp
+
+WhatsApp is a [preview](16-workspace-settings.md#whatsapp), offered once an Owner or Admin connected the Workspace's own Meta account. Choose **Connect WhatsApp** on **Connectors**, then **Open WhatsApp** and send the message as it is within ten minutes. Only you can connect your own number. **Disconnect**, or `STOP ALL` in the chat, ends it.
+
+Picking **WhatsApp** under **Where you get what** is your choice alone: Ziffr never turns to it when another way fails, because **Meta charges the Workspace's WhatsApp Business account** (Ziffr adds nothing). Answer by replying, or with a number alone when one request waits. **Stop these** stops requests and reminders there only. Approvals are decided in Ziffr, never on WhatsApp.
 
 ### Requests for numbers by email
 

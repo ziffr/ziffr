@@ -6,6 +6,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { mayReadMessage } from "../total-views";
 import { restsOnTotal } from "../totals";
 import { db } from "../db";
+import { openRows } from "../sealed-columns";
 import { ARCHIVED_BEFORE_SENT } from "../archived-metrics";
 import { visibleDashboards, visibleMetricIds } from "../access";
 import { getMetrics } from "../workspace-data";
@@ -15,6 +16,25 @@ import { composeAtSend, withCombinedLink } from "./combined-delivery";
 
 /** Stands in a Prompt's stored text for the recipient's personal form link, which is added only when it is sent. */
 export const FORM_LINK = "[your personal form link]";
+
+/** The queued Delivery of a chat Connector that this send is about, its sealed words opened; null where it is no longer queued
+ * or has used up its attempts. Only the columns a chat send needs. */
+export async function queuedChatDelivery(id: number, connector: "slack" | "telegram" | "teams" | "whatsapp", maxAttempts: number) {
+  const { data: found } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, body, attempts, created_at, form_token_id, prompt_id, alert_id, alert_metric_id, heads_up_metric_a, heads_up_metric_b, heads_up_key, heads_up_told_id, tell_workflow_id, snapshot_dashboard_id, sender_id, filled_in_observation_id, total_rests, combined")
+    .eq("id", id).eq("connector", connector).eq("mail_state", "queued").lt("attempts", maxAttempts).maybeSingle();
+  if (!found) return null;
+  const [d] = await openRows("deliveries", found.workspace_id, [found]);
+  return d;
+}
+
+/** What never goes out, whatever the limits, marks the queued Delivery failed for good and answers "failed": words that do
+ * not open (changed in the database, or under a destroyed key) never go out, not even as "null", and nothing goes out for
+ * an Archived Metric, also when it was archived after this was queued. Null where nothing stands in the way. */
+export async function neverGoesOut(id: number, d: { body: string | null } & Parameters<typeof archivedMetricHolds>[0]) {
+  if (d.body === null) return failForGood(id, "Its text cannot be read any more.");
+  const archived = await archivedMetricHolds(d);
+  return archived ? failForGood(id, archived) : null;
+}
 
 /** Marks a queued Delivery failed for good: what never goes out, whatever the limits. One no longer queued stays as it is. */
 export async function failForGood(id: number, why: string) {

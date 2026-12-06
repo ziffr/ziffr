@@ -117,7 +117,7 @@ async function stopEmail(workspaceId: string, personId: string, kept: { undo_has
 /** Tells the owners of the Metrics a person is asked for that they stopped requests by this way: which of that owner's
  * numbers it concerns, who is still asked and what stays empty (stop-notice.ts). Each owner hears only of Metrics they
  * own. Once a day at most per person, by any way. The caller has recorded the stop. */
-export async function tellOwnersOfStop(ws: string, personId: string, way: PromptWay): Promise<void> {
+export async function tellOwnersOfStop(ws: string, personId: string, way: PromptWay | "whatsapp"): Promise<void> {
   // Someone who switches it off, on and off again tells the owners once a day at most, not at every flip; the claim
   // is one statement in the database, so flips sent at once tell them once too.
   const { data: mayTell } = await db().rpc("claim_opt_out_notice", { p_workspace: ws, p_person: personId });
@@ -130,7 +130,7 @@ export async function tellOwnersOfStop(ws: string, personId: string, way: Prompt
   const [all, mailReplies, { data: memberships }] = await Promise.all([getMetrics(ws), mailRepliesReturn(ws), db().from("memberships").select("user_id").eq("workspace_id", ws)]);
   const members = new Set((memberships ?? []).map((m) => m.user_id as string));
   // Only numbers that are asked for, and by this way: nothing is said about a Derived or Archived Metric.
-  const concerned = all.filter((m) => ids.has(m.id) && !m.formula && !m.archived_at && m.owner_id !== personId && members.has(m.owner_id) && allowedWays(m.sources as SourceId[], mailReplies)[way]);
+  const concerned = all.filter((m) => ids.has(m.id) && !m.formula && !m.archived_at && m.owner_id !== personId && members.has(m.owner_id) && (way === "whatsapp" ? (m.sources as SourceId[]).includes("whatsapp") : allowedWays(m.sources as SourceId[], mailReplies)[way]));
   if (!concerned.length) return;
   const { data: tokens } = await db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", ws).in("metric_id", concerned.map((m) => m.id)).is("stands_in_for", null);
   const people = [...new Set([personId, ...(tokens ?? []).map((t) => t.submitter_id as string)])];

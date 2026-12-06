@@ -22,7 +22,7 @@ export type RepliedDelivery = { id: number; workspace_id: string; recipient_id: 
 
 /** Where a reply came from: its Source, the sender as that Source knows them, and how to answer them there. */
 export type ReplyChannel = {
-  source: "mail" | "slack" | "teams" | "telegram";
+  source: "mail" | "slack" | "teams" | "telegram" | "whatsapp";
   sender: string;
   /** The recipient, when the Connector proved who wrote (Slack signs it, Telegram sends it with the webhook's
    * secret); else they are recognised by `sender`. */

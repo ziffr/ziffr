@@ -8,8 +8,10 @@
 //   calls (/api/jobs/, spec 0004), which check ZIFFR_JOB_SECRET themselves, and the inbound mail webhook
 //   (/api/inbound/), which checks its signature, a Webhook's status back (/api/webhooks/{id}/in), signed with that Webhook's own secret, the Ziffr Cloud API (/api/cloud/, spec 0029), which checks its own, the one-click unsubscribe link (/api/unsubscribe/), the link that confirms a held reply by email (/api/confirm-reply/), the ones with which a Contact confirms a Telegram or Teams connection (/api/confirm-telegram/, /api/confirm-teams/) and the one that disconnects a chat account (/api/disconnect-chat/), which are
 //   each their own token, and the health check (/api/health), which says only "ok", and Slack's events and button
-//   presses (/api/slack/events, /api/slack/interactions), which Slack signs, and Telegram's webhook
-//   (/api/telegram/updates), which carries the secret this Ziffr registered, and the Microsoft Teams bot's address
+//   presses (/api/slack/events, /api/slack/interactions), which Slack signs, Telegram's webhook
+//   (/api/telegram/updates), which carries the secret this Ziffr registered, and WhatsApp's: the link that confirms a
+//   Contact's WhatsApp (/api/confirm-whatsapp/, its own token) and the webhook of a connection
+//   (/api/whatsapp/updates/<key>, Meta signs it and the key is random per connection), and the Microsoft Teams bot's address
 //   (/api/teams/messages), which Microsoft signs, and Supabase Auth's Send Email Hook
 //   (/api/auth/send-email), which Auth signs. The remote MCP Server (/mcp, spec 0023) takes
 //   only a bearer credential in each request, like the API; the OAuth endpoints assistants call from their servers
@@ -148,7 +150,7 @@ async function handle(req: NextRequest) {
     return NextResponse.next({ request: { headers } });
   }
   // Only the API itself: a page added elsewhere under /api would still need sign-in.
-  if (path.startsWith("/api/v1/") || path.startsWith("/api/cloud/") || path.startsWith("/api/jobs/") || path.startsWith("/api/inbound/") || /^\/api\/webhooks\/[0-9a-fA-F-]{36}\/in$/.test(path) || path.startsWith("/api/unsubscribe/") || /^\/api\/brand\/logo\/[0-9a-fA-F-]{36}\/[0-9a-f]{16}$/.test(path) || path.startsWith("/api/confirm-reply/") || path.startsWith("/api/confirm-telegram/") || path.startsWith("/api/confirm-teams/") || path.startsWith("/api/disconnect-chat/") || path === "/api/health" || path === "/api/slack/events" || path === "/api/slack/interactions" || path === "/api/telegram/updates" || path === "/api/teams/messages" || path === "/api/auth/send-email" || path === "/mcp" || /^\/cal\/[A-Za-z0-9_-]{43}\.ics$/.test(path) || /^\/api\/release-import\/[A-Za-z0-9_-]{43}\.csv$/.test(path) || OAUTH_OPEN.has(path)) return NextResponse.next({ request: { headers } });
+  if (path.startsWith("/api/v1/") || path.startsWith("/api/cloud/") || path.startsWith("/api/jobs/") || path.startsWith("/api/inbound/") || /^\/api\/webhooks\/[0-9a-fA-F-]{36}\/in$/.test(path) || path.startsWith("/api/unsubscribe/") || /^\/api\/brand\/logo\/[0-9a-fA-F-]{36}\/[0-9a-f]{16}$/.test(path) || path.startsWith("/api/confirm-reply/") || path.startsWith("/api/confirm-telegram/") || path.startsWith("/api/confirm-teams/") || path.startsWith("/api/confirm-whatsapp/") || /^\/api\/whatsapp\/updates\/[A-Za-z0-9_-]{43}$/.test(path) || path.startsWith("/api/disconnect-chat/") || path === "/api/health" || path === "/api/slack/events" || path === "/api/slack/interactions" || path === "/api/telegram/updates" || path === "/api/teams/messages" || path === "/api/auth/send-email" || path === "/mcp" || /^\/cal\/[A-Za-z0-9_-]{43}\.ics$/.test(path) || /^\/api\/release-import\/[A-Za-z0-9_-]{43}\.csv$/.test(path) || OAUTH_OPEN.has(path)) return NextResponse.next({ request: { headers } });
   let res = NextResponse.next({ request: { headers } });
   // Whether the demo is offered is an Installation Setting (spec 0025). The middleware reads only the environment,
   // which wins over the page: there ZIFFR_DEMO=0 closes the demo outright. Otherwise the page may decide, so the

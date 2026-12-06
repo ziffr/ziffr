@@ -21,7 +21,7 @@ const KINDS: { id: PreferenceKind; label: string }[] = [
 ];
 
 /** The table of who gets what, where. */
-export function Preferences({ viewer, isOwner, people, prefs, offerTeams }: { offerTeams: boolean; viewer: string; isOwner: boolean; people: Profile[]; prefs: PrefRow[] }) {
+export function Preferences({ viewer, isOwner, people, prefs, offerTeams, whatsApp }: { offerTeams: boolean; /** Whether WhatsApp is a choice for the team default and for the viewer own row. */ whatsApp: { team: boolean; mine: boolean }; viewer: string; isOwner: boolean; people: Profile[]; prefs: PrefRow[] }) {
   const [pending, start] = useTransition();
   const pref = (user: string | null, kind: PreferenceKind) => prefs.find((p) => p.user_id === user && p.kind === kind)?.connector ?? null;
   // Prompts go by every way in a person's list, in order (prefs arrive in their order).
@@ -48,7 +48,7 @@ export function Preferences({ viewer, isOwner, people, prefs, offerTeams }: { of
                 <TableCell key={k.id} className="whitespace-normal py-2 pr-3 max-sm:block max-sm:pr-0 max-sm:pb-0">
                   <span aria-hidden className="mb-1 block text-xs text-muted-foreground sm:hidden">{k.label}</span>
                   {k.id === "reminder" ? (
-                    <PromptWays offerTeams={offerTeams} list={list(row.id, k.id)} teamDefault={list(null, k.id)} team={row.id === null} disabled={!row.can || pending} label={`${k.label} for ${row.label}`} onChange={(next) => save(row.id, k.id, next)} />
+                    <PromptWays offerTeams={offerTeams} offerWhatsApp={row.id === null ? whatsApp.team : row.id === viewer && whatsApp.mine} list={list(row.id, k.id)} teamDefault={list(null, k.id)} team={row.id === null} disabled={!row.can || pending} label={`${k.label} for ${row.label}`} onChange={(next) => save(row.id, k.id, next)} />
                   ) : (
                   <NativeSelect
                     className="w-full"

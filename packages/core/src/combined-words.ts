@@ -14,7 +14,7 @@ export const COMBINED_CHAT_LISTED = 20;
  * gets shorter before the end could be cut off. */
 const CHAT_ROOM = 2600;
 
-const isChat = (via: ConnectorId) => via === "slack" || via === "teams" || via === "telegram";
+const isChat = (via: ConnectorId) => via === "slack" || via === "teams" || via === "telegram" || via === "whatsapp";
 
 /** Splits the figures of one person and way into messages of at most 50. A chat message lists 20, so it is split earlier
  * only when more than 20 of its figures cannot be answered on the form and so could not be answered if left out. */

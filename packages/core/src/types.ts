@@ -19,7 +19,7 @@ export type Format = "number" | "currency" | "percent";
 export type UnitPosition = "before" | "after";
 /** Where values can arrive from (GLOSSARY: Source). "api" is a program with an Access Key; a Metric takes it where it
  * takes its personal form link, since both use the Submitter's own Token. */
-export type SourceId = "slack" | "mail" | "web_form" | "api" | "telegram" | "teams";
+export type SourceId = "slack" | "mail" | "web_form" | "api" | "telegram" | "teams" | "whatsapp";
 
 /** A person in the workspace, with where Connectors reach them. */
 export type Profile = {

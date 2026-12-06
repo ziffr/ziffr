@@ -43,7 +43,7 @@ describe("routePrompt: chosen vs allowed vs reachable", () => {
 
 describe("allowedWays", () => {
   it("reads the Sources", () => {
-    expect(allowedWays(["slack"], true)).toEqual({ slack: true, teams: false, telegram: false, email: false });
+    expect(allowedWays(["slack"], true)).toEqual({ slack: true, teams: false, telegram: false, email: false, whatsapp: false });
     expect(allowedWays(["mail"], false).email).toBe(false);
     expect(allowedWays(["mail"], true).email).toBe(true);
     expect(allowedWays(["web_form"], false).email).toBe(true);
@@ -131,5 +131,18 @@ describe("routePrompts: several ways, in the person's order", () => {
     const nothing = many({ reach: none });
     expect(describeRoutes(nothing, routePrompts(nothing)).ok).toBe(false);
     expect(describeRoutes(many({ chosen: [], reach: none }), []).ok).toBe(false);
+  });
+});
+
+describe("WhatsApp is only ever chosen", () => {
+  const w = { ...all, whatsapp: true };
+  it("is used when chosen and reachable", () => {
+    expect(routePrompt(input({ chosen: "whatsapp", accepts: ["whatsapp", "web_form"], reach: w }))).toMatchObject({ via: "whatsapp", chosen: true });
+  });
+  it("is never the fallback when the chosen way does not reach", () => {
+    expect(routePrompt(input({ chosen: "slack", accepts: ["slack", "whatsapp"], reach: { ...w, slack: false } }))).toMatchObject({ via: null });
+  });
+  it("is not used when chosen but not reachable", () => {
+    expect(routePrompt(input({ chosen: "whatsapp", accepts: ["whatsapp", "mail"], reach: { ...all, whatsapp: false } }))).toMatchObject({ via: "email", chosen: false });
   });
 });

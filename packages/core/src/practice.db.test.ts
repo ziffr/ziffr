@@ -116,7 +116,7 @@ describe("a Delivery stays in the Outbox", () => {
 });
 
 describe("what would reach outside", () => {
-  const REFUSED = ["action_links", "calendar_links", "contacts", "email_sends", "feedback", "invitation_emails", "invitations", "join_requests", "share_proposals", "slack_install_states", "slack_installations", "slack_link_codes", "slack_links", "slack_sends", "teams_connect_codes", "teams_connections", "teams_link_codes", "teams_links", "teams_sends", "telegram_link_codes", "telegram_links", "telegram_sends", "telegram_workspaces", "view_links", "webhook_sends", "webhooks", "workspace_limits"];
+  const REFUSED = ["action_links", "calendar_links", "contacts", "email_sends", "feedback", "invitation_emails", "invitations", "join_requests", "share_proposals", "slack_install_states", "slack_installations", "slack_link_codes", "slack_links", "slack_sends", "teams_connect_codes", "teams_connections", "teams_link_codes", "teams_links", "teams_sends", "telegram_link_codes", "telegram_links", "telegram_sends", "telegram_workspaces", "view_links", "webhook_sends", "webhooks", "whatsapp_link_codes", "whatsapp_links", "whatsapp_opt_outs", "workspace_limits"];
   it("cannot be stored for it", async () => {
     const { w } = await practice();
     expect((await db().rpc("practice_refused_tables")).data).toEqual(REFUSED);
