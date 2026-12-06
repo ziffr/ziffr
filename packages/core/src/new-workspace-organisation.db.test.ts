@@ -1,6 +1,6 @@
-// A new Workspace joins its creator's Organisation (GLOSSARY: Organisation; #2103, spec 0086), against the real database:
-// on a hosted Installation the second Workspace a person owns lands in the Organisation of the first; being only a Member
-// elsewhere joins nothing; the first Workspace gets an Organisation of its own.
+// A new Workspace joins the Organisation its creator administers (GLOSSARY: Organisation; #2103, spec 0086), against the real
+// database: on a hosted Installation the second Workspace an Admin makes lands in their Organisation; an Owner by hand-over
+// or promotion, or a Member, joins nothing of someone else's; the first Workspace gets an Organisation of its own.
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
@@ -36,7 +36,7 @@ describe("a new Workspace on a hosted Installation (#2103)", () => {
     expect(await orgOf(await made(person, "First"))).toBeTruthy();
   });
 
-  it("joins the Organisation of the earliest Workspace the person owns", async () => {
+  it("joins the Organisation its creator administers (made Admin with the first Workspace)", async () => {
     await hostedMode();
     const person = await somebody();
     const first = await made(person, "First");
@@ -54,5 +54,30 @@ describe("a new Workspace on a hosted Installation (#2103)", () => {
     await db().from("memberships").insert({ workspace_id: other.id, user_id: person, role: "member" }).throwOnError();
     const mine = await made(person, "Mine");
     expect(await orgOf(mine)).not.toBe(await orgOf(other.id));
+  });
+
+  it("gives an Owner by hand-over or promotion a new Organisation, not the one they do not administer", async () => {
+    await hostedMode();
+    const admin = await somebody();
+    const owner = await somebody();
+    const adminFirst = await made(admin, "Admin first");
+    await db().from("memberships").insert({ workspace_id: adminFirst, user_id: owner, role: "owner" }).throwOnError();
+    const mine = await made(owner, "Owner's own");
+    expect(await orgOf(mine)).toBeTruthy();
+    expect(await orgOf(mine)).not.toBe(await orgOf(adminFirst));
+    const promoted = await somebody();
+    await db().from("memberships").insert({ workspace_id: adminFirst, user_id: promoted, role: "member" }).throwOnError();
+    await db().from("memberships").update({ role: "owner" }).eq("workspace_id", adminFirst).eq("user_id", promoted).throwOnError();
+    expect(await orgOf(await made(promoted, "Promoted's own"))).not.toBe(await orgOf(adminFirst));
+  });
+
+  it("puts an Admin's second Workspace in the Organisation they administer", async () => {
+    await hostedMode();
+    const admin = await somebody();
+    const first = await made(admin, "One");
+    const org = await orgOf(first);
+    const { data } = await db().from("organisation_admins").select("person_id").eq("organisation_id", org).throwOnError();
+    expect(data!.map((r) => r.person_id)).toContain(admin);
+    expect(await orgOf(await made(admin, "Two"))).toBe(org);
   });
 });
