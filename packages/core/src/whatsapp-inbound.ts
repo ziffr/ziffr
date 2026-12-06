@@ -54,13 +54,12 @@ function messagesOf(body: unknown, c: WhatsAppCredentials): Msg[] {
     for (const change of list(obj(entry).changes).slice(0, 20)) {
       const value = obj(obj(change).value);
       if (obj(change).field !== "messages" || obj(value.metadata).phone_number_id !== c.phoneNumberId) continue;
-      const wa = list(value.contacts).map((x) => String(obj(x).wa_id ?? ""));
       for (const m of list(value.messages).slice(0, 100)) {
         const msg = obj(m);
         const from = String(msg.from ?? "");
         if (typeof msg.id !== "string" || msg.id.length < 1 || msg.id.length > 300 || !/^\d{5,20}$/.test(from)) continue;
-        // Meta's account id for the sender is the contact's wa_id where the message names it; else the number it came from.
-        const waId = wa.find((w) => /^\d{5,20}$/.test(w)) ?? from;
+        // The sender is always this message's own `from`. The contacts list of a change can name several people, so it is never used to pick who sent a message.
+        const waId = from;
         const seconds = Number(msg.timestamp);
         const body = obj(msg.text).body;
         out.push({ id: msg.id, waId, phone: from, text: msg.type === "text" && typeof body === "string" ? body.slice(0, 4096) : null, at: Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000) : new Date() });

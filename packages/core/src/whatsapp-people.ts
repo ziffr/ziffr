@@ -34,7 +34,7 @@ export const WHATSAPP_CONFIRMS_PER_DAY = 5;
 export const WHATSAPP_CONFIRM_TRIES = 3;
 
 const CODE = /^[A-Za-z0-9_-]{43}$/;
-const PURPOSE = "whatsapp.account";
+const PURPOSE = "whatsapp_links.wa_id"; // the same purpose the Workspace Key job re-indexes with (workspace-key-job.ts: `${table}.${column}`)
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
 /** What a person is in a workspace (a Contact before a member), or null: only they can be linked or reached there. */

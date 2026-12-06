@@ -10,6 +10,7 @@ import { confirmWhatsApp, formWhatsAppLink, myWhatsAppLink, startWhatsAppLink, s
 import { fakeWhatsApp, type FakeAccount } from "./test/fake-whatsapp";
 import { workspace } from "./test/db-fixtures";
 import { workspaceCipher } from "./workspace-keys";
+import { reencryptionJob } from "./workspace-key-job";
 
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:55424";
 const MAIL = { ZIFFR_SMTP_URL: process.env.TEST_SMTP_URL ?? "smtp://127.0.0.1:55425", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>" };
@@ -191,6 +192,34 @@ describe("linking a member", () => {
     expect(await linkOf(w.id, owner)).toBeTruthy();
     await unlinkWhatsApp(w.actor(owner, "owner"));
     expect(await linkOf(w.id, owner)).toBeNull();
+  });
+});
+
+describe("the Workspace Key job and the account index", () => {
+  it("indexes the account under the purpose the job re-indexes with, so STOP ALL still finds the link after it ran", async () => {
+    const { w, owner, conn } = await connected();
+    const from = phone();
+    await send(conn, from, codeOf((await startWhatsAppLink(w.actor(owner, "owner"))).url));
+    const cipher = await workspaceCipher(w.id);
+    expect((await linkOf(w.id, owner))!.wa_index).toBe(cipher.blindIndex("whatsapp_links.wa_id", from));
+    const run = await reencryptionJob({ only: [w.id], batch: 50 });
+    expect(run.errors).toBe(0);
+    await send(conn, from, "STOP ALL");
+    expect(await linkOf(w.id, owner)).toBeNull();
+  });
+});
+
+describe("who sent a message", () => {
+  it("takes the sender from each message, never from another person's contact entry in the same change", async () => {
+    const { w, owner, conn } = await connected();
+    const [a, b] = [phone(), phone()];
+    await send(conn, a, "hello");
+    // One change naming two contacts: B's message must be B's, even though A's contact entry comes first.
+    const code = codeOf((await startWhatsAppLink(w.actor(owner, "owner"))).url);
+    const raw = Buffer.from(JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: conn.waba, changes: [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { display_phone_number: "15550100100", phone_number_id: conn.phoneId }, contacts: [{ wa_id: a }, { wa_id: b }], messages: [{ from: b, id: wamid(), timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: code } }] } }] }] }));
+    await receiveWhatsApp(conn.key, raw, sign(conn.secret, raw));
+    const cipher = await workspaceCipher(w.id);
+    expect((await linkOf(w.id, owner))!.wa_index).toBe(cipher.blindIndex("whatsapp_links.wa_id", b));
   });
 });
 
