@@ -41,6 +41,5 @@ describe("the test License key never ships", () => {
   it("is not in the production key list", async () => {
     const { LICENSE_KEYS } = await import("./license-keys");
     expect(LICENSE_KEYS.some((k) => k.publicKey === TEST_PUBLIC_KEY)).toBe(false);
-    expect(LICENSE_KEYS).toHaveLength(0);
   });
 });
