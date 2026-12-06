@@ -11,7 +11,7 @@ import { deliverNotice } from "./deliveries";
 import { archivedMetricHolds, failForGood, withFormLink } from "./internal/delivery-send";
 import { withApprovalNote } from "./internal/approval-note";
 import { openRows } from "./sealed-columns";
-import { giveUpAfter, type SendResult } from "./mail";
+import { giveUpAfter, OPT_OUT_KINDS, type SendResult } from "./mail";
 import { sendingLimit } from "./sending-limit";
 import { heldBack, PRACTICE_HELD } from "./practice";
 import { tellIfAnswered } from "./prompt-ways";
@@ -185,6 +185,11 @@ export async function sendWhatsAppDelivery(id: number): Promise<SendResult> {
   if (!(await whatsAppSends(d.workspace_id))) return never("WhatsApp is off in this workspace.");
   const link = await whatsAppLinkOf(d.workspace_id, d.recipient_id);
   if (!link) return never("Not connected to WhatsApp.");
+  // "Stop these" on a Prompt or reminder stops those two kinds on WhatsApp only; questions, tasks and replies keep coming.
+  if (OPT_OUT_KINDS.includes(d.kind)) {
+    const { data: out } = await db().from("whatsapp_opt_outs").select("person_id").eq("workspace_id", d.workspace_id).eq("person_id", d.recipient_id).maybeSingle();
+    if (out) return never("They stopped reminders on WhatsApp.");
+  }
   const c = await connectionOf(d.workspace_id);
   if (!c) return never("WhatsApp is off in this workspace.");
   const wait = async (why: string, minutes: number): Promise<SendResult> => {

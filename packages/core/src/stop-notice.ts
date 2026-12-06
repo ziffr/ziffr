@@ -18,7 +18,7 @@ export type StoppedMetric = {
   form: boolean;
 };
 
-const WHERE: Record<PromptWay, string> = { email: "by email", slack: "on Slack", teams: "in Teams", telegram: "on Telegram" };
+const WHERE: Record<PromptWay | "whatsapp", string> = { email: "by email", slack: "on Slack", teams: "in Teams", telegram: "on Telegram", whatsapp: "on WhatsApp" };
 
 /** The Metrics that share an answer to `of`, as pairs of that answer and their names, leaving out empty answers. */
 function grouped(metrics: StoppedMetric[], of: (m: StoppedMetric) => string[]): { who: string[]; names: string[] }[] {
@@ -50,7 +50,7 @@ function whatRemains(metrics: StoppedMetric[]): string[] {
 
 /** The notice to one owner: its subject, its words and the path its button opens (Who submits of the first Metric left
  * empty, else of the first). The reader owns every Metric given, and so is no Guest. */
-export function stopNotice(name: string, way: PromptWay, metrics: StoppedMetric[]): { subject: string; text: string; link: string } {
+export function stopNotice(name: string, way: PromptWay | "whatsapp", metrics: StoppedMetric[]): { subject: string; text: string; link: string } {
   const subject = `${name} is no longer asked for numbers ${WHERE[way]}`;
   const first = way === "email" ? `${name} unsubscribed, so Ziffr can't ask them by email for:` : `${name} stopped requests ${WHERE[way]}, so Ziffr can't ask them there for:`;
   const list = [first, ...metrics.map((m) => `- ${m.name}`)];

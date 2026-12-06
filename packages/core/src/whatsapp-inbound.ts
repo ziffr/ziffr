@@ -8,6 +8,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import { linkWhatsAppByCode, noteWhatsAppInbound, stopWhatsAppFor } from "./whatsapp-people";
+import { handleWhatsAppMessage } from "./whatsapp-reply";
 import { whatsAppCredentials, whatsAppPreviewOn, type WhatsAppCredentials } from "./whatsapp-connection";
 
 /** The most a webhook body may hold. */
@@ -39,7 +40,7 @@ export async function whatsAppChallenge(key: string, query: { mode: unknown; tok
 /** What one POST led to, for the route to answer in a bare status. */
 export type WhatsAppReceipt = 200 | 401 | 404;
 
-type Msg = { id: string; waId: string; phone: string | null; text: string | null; at: Date };
+type Msg = { id: string; waId: string; phone: string | null; type: string; text: string | null; pressed: string | null; quoted: string | null; at: Date };
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -62,7 +63,14 @@ function messagesOf(body: unknown, c: WhatsAppCredentials): Msg[] {
         const waId = from;
         const seconds = Number(msg.timestamp);
         const body = obj(msg.text).body;
-        out.push({ id: msg.id, waId, phone: from, text: msg.type === "text" && typeof body === "string" ? body.slice(0, 4096) : null, at: Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000) : new Date() });
+        const type = typeof msg.type === "string" ? msg.type.slice(0, 30) : "";
+        // A button's words (a template's quick reply, or an interactive reply), kept apart from what a person typed.
+        const button = type === "button" ? obj(msg.button) : type === "interactive" ? obj(obj(msg.interactive).button_reply) : {};
+        const words = button.text ?? button.title ?? button.payload;
+        const quote = obj(msg.context).id;
+        out.push({
+          id: msg.id, waId, phone: from, type, text: type === "text" && typeof body === "string" ? body.slice(0, 4096) : null,
+          pressed: typeof words === "string" ? words.slice(0, 200) : null, quoted: typeof quote === "string" && quote.length >= 1 && quote.length <= 300 ? quote : null, at: Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000) : new Date() });
         if (out.length >= MAX_MESSAGES) return out;
       }
     }
@@ -102,7 +110,14 @@ export async function receiveWhatsApp(key: string, raw: Buffer, signature: strin
 async function handle(workspaceId: string, m: Msg): Promise<void> {
   const text = m.text?.trim() ?? "";
   if (/^stop all$/i.test(text) && (await stopWhatsAppFor(workspaceId, m.waId))) return;
-  await noteWhatsAppInbound(workspaceId, m.waId, m.at);
+  const linked = await noteWhatsAppInbound(workspaceId, m.waId, m.at);
   // Whoever sends a valid code is linked (an account that is linked already, and so not refused, moves to its new person).
-  if (text) await linkWhatsAppByCode(workspaceId, text, { waId: m.waId, phone: m.phone });
+  if (/^[A-Za-z0-9_-]{43}$/.test(text)) {
+    await linkWhatsAppByCode(workspaceId, text, { waId: m.waId, phone: m.phone });
+    return;
+  }
+  // Only a linked account is answered, and what it says is read as a reply (whatsapp-reply.ts); strangers are ignored.
+  if (!linked) return;
+  const done = await handleWhatsAppMessage(workspaceId, linked.personId, { waId: m.waId, type: m.type, text: m.text, pressed: m.pressed, quoted: m.quoted });
+  await db().from("whatsapp_messages").update({ delivery_id: done.deliveryId, outcome: done.outcome }).eq("workspace_id", workspaceId).eq("message_id", m.id);
 }

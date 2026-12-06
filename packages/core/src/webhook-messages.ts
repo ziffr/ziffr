@@ -12,7 +12,7 @@ export const TITLE_MAX = 200;
 export const REPLY_MAX = 1_000;
 
 /** The kinds of source a change has, for the schema. */
-export const SOURCE_TYPES = ["app", "api", "mcp", "email", "slack", "teams", "telegram", "web_form", "ticket_system", "workflow", "system", "webhook"] as const;
+export const SOURCE_TYPES = ["app", "api", "mcp", "email", "slack", "teams", "telegram", "whatsapp", "web_form", "ticket_system", "workflow", "system", "webhook"] as const;
 /** The reasons an Action is done, for the schema. */
 export const DONE_REASONS = ["done", "answered", "closed", "metric_archived", "metric_deleted", "assignee_left", "workspace_closing"] as const;
 

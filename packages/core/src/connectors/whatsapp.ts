@@ -7,6 +7,7 @@ import { headline, type Connector } from "./types";
 export const whatsapp: Connector = {
   id: "whatsapp",
   label: "WhatsApp",
+  sourceId: "whatsapp",
   blurb: "Short messages from the Ziffr business number; answers come back.",
   capabilities: ["reminders", "actions", "replies"],
   /** Their phone number, if the workspace has one. */

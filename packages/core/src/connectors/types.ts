@@ -47,7 +47,7 @@ export type Connector = {
   /** How someone answers there, shown under the message. */
   replyHint: string;
   /** The inbound Source this connector also is, if any. */
-  sourceId?: "slack" | "mail" | "web_form" | "telegram" | "teams";
+  sourceId?: "slack" | "mail" | "web_form" | "telegram" | "teams" | "whatsapp";
 };
 
 /** Each capability in words for the Connectors page. */

@@ -238,6 +238,8 @@ describe("linking a Contact from their form", () => {
 
   it("connects only once the Contact types the number on the page their email links to, and a typed phone number reaches nobody", async () => {
     const { w, conn, cleo, form, email } = await setup();
+    // Earlier tests of this file answered linked people's chat (ticket 6): only the calls from here on count.
+    const calls = meta.calls.length;
     expect(await formWhatsAppLink(form)).toEqual({ linked: false, whatsAppOn: true, help: null });
     const from = phone();
     await send(conn, from, codeOf((await startWhatsAppLinkByForm(form)).url));
@@ -260,7 +262,7 @@ describe("linking a Contact from their form", () => {
     expect(await formWhatsAppLink(form)).toEqual({ linked: true, whatsAppOn: true, help: null });
     await expect(startWhatsAppLinkByForm(form)).rejects.toThrow(/disconnect first/);
     // A typed-in phone number sent nothing, and the only calls to Meta were the connecting ones.
-    expect(meta.calls.filter((c) => /messages$/.test(c.path))).toEqual([]);
+    expect(meta.calls.slice(calls).filter((c) => /messages$/.test(c.path))).toEqual([]);
   });
 
   it("ends the confirmation after three wrong numbers, and refuses another Contact's account", async () => {

@@ -8,7 +8,7 @@ import { personalWebhooksAllowed } from "./personal-webhook-state";
 import type { WebhookEvent } from "./webhooks";
 
 /** Where a change came from, in every Action event. The Webhook's own id only for `webhook` (not a secret); never anything about the person. */
-export type ChangeSource = { type: "app" | "api" | "mcp" | "email" | "slack" | "teams" | "telegram" | "web_form" | "ticket_system" | "workflow" | "system" } | { type: "webhook"; webhookId: string };
+export type ChangeSource = { type: "app" | "api" | "mcp" | "email" | "slack" | "teams" | "telegram" | "whatsapp" | "web_form" | "ticket_system" | "workflow" | "system" } | { type: "webhook"; webhookId: string };
 
 /** A change made in the app by a signed-in person: what a function uses when no other way in is named. */
 export const FROM_APP: ChangeSource = { type: "app" };

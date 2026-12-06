@@ -42,7 +42,7 @@ type PromptDelivery = { id: number; workspace_id: string; recipient_id: string; 
 
 /** Where the reply came from: its Source, the sender as that Source knows them, and the person the Connector proved.
  * `about` names the Prompts of the question the reply answers, where the way says which message it replies to. */
-type ReplyFrom = { source: "mail" | "slack" | "teams" | "telegram"; sender: string; provenPersonId?: string; about?: number[] };
+type ReplyFrom = { source: "mail" | "slack" | "teams" | "telegram" | "whatsapp"; sender: string; provenPersonId?: string; about?: number[] };
 
 /** What is done with an offer the reply's note makes: kept for a "yes" in the same place, taken at once because the
  * person pressed it on a Held Reply's page (`take` is what that page showed), or neither. */
