@@ -36,6 +36,7 @@ import { WorkspaceDeletionBar } from "@/components/workspace-deletion-bar";
 import { workspaceDeletionNotice } from "@ziffr/core/workspace-deletion-request";
 import { myAccountDeletion } from "@ziffr/core/account-deletion";
 import { organisationNamesOfWorkspaces } from "@ziffr/core/new-workspace-placement";
+import { orderForSwitcher } from "@ziffr/core/switcher-organisation-labels";
 import { overLimitBanner, sizeAndUsage } from "@ziffr/core/workspace-usage";
 import { Suspense } from "react";
 import { PhoneBlockGuard } from "@/components/phone-block-guard";
@@ -208,9 +209,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // The Organisation's name goes with each Workspace only for a person in more than one Organisation (#2105); null otherwise.
   // Workspaces of one Organisation sit together, the Organisations in the order they first appear.
   const organisationNames = demo ? null : await organisationNamesOfWorkspaces(workspaces).catch(() => null);
-  const orgOrder = [...new Set(workspaces.map((w) => organisationNames?.get(w.id) ?? ""))];
-  const switcherWorkspaces = workspaces.map((w) => ({ id: w.id, name: w.name, ...(organisationNames?.get(w.id) ? { organisation: organisationNames.get(w.id) } : {}) }))
-    .sort((a, b) => orgOrder.indexOf(a.organisation ?? "") - orgOrder.indexOf(b.organisation ?? ""));
+  const switcherWorkspaces = orderForSwitcher(workspaces.map((w) => ({ id: w.id, name: w.name, ...(organisationNames?.get(w.id) ? { organisation: organisationNames.get(w.id) } : {}) })));
   const accountOf = demo ? null : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, installationAdmin, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", demo: Boolean(demoOn), sendFeedback: !practice && hostedByCloud(settings) };
   // On a phone the demo bar is this one control; "Leave the demo" and the guided tour are in More.
   const demoControls = demo && roles ? <ViewAs profiles={profiles.filter((p) => !p.contact)} current={viewer} roles={roles} /> : undefined;

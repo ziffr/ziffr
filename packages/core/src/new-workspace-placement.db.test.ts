@@ -118,6 +118,10 @@ describe("where a new Workspace goes (#2105)", () => {
     const b = await made(person, "B", second.id);
     const both = await organisationNamesOfWorkspaces([{ id: a, role: "owner" }, { id: b, role: "owner" }]);
     expect(both?.get(b)).toBe("Second org");
+    // A Workspace in a real (per-person) Organisation keeps its heading; the implicit one's is never given out (#2116, the
+    // rule itself is unit-tested in switcher-organisation-labels.test.ts).
+    expect(both?.has(a)).toBe(true);
+    expect([...(both?.values() ?? [])]).not.toContain("Installation");
     expect(await organisationNamesOfWorkspaces([{ id: a, role: "owner" }])).toBeNull();
     const a2 = await made(person, "A2");
     expect(await organisationNamesOfWorkspaces([{ id: a, role: "owner" }, { id: a2, role: "owner" }])).toBeNull();
