@@ -6,6 +6,7 @@ import { pruneWhatsApp } from "./whatsapp-people";
 import { initialMailState, sendDelivery, sendWaiting } from "./mail";
 import { sendSlackDelivery, sendWaitingSlack, slackSends } from "./slack-send";
 import { sendTelegramDelivery, sendWaitingTelegram, telegramSends } from "./telegram-send";
+import { sendWaitingWhatsApp, sendWhatsAppDelivery, whatsAppSends } from "./whatsapp-send";
 import { sendTeamsDelivery, sendWaitingTeams, teamsSends } from "./teams-send";
 import { settingsInEffect } from "./settings-in-effect";
 import { heldBack, mayQueue } from "./practice";
@@ -20,11 +21,12 @@ import { pruneTeamsInstalls } from "./teams-installs";
 export async function initialDeliveryState(connector: string, workspaceId: string, recipientId: string): Promise<"queued" | "outbox"> {
   // From a Practice Workspace (spec 0063) only to its own person, by a way they switched on.
   // Teams is no way to oneself, so a Practice Workspace queues nothing for it.
-  if (connector === "teams" ? await heldBack(workspaceId, "teams", { recipientId }) : !(await mayQueue(workspaceId, connector === "slack" || connector === "telegram" ? connector : "email", recipientId))) return "outbox";
+  if (connector === "teams" || connector === "whatsapp" ? await heldBack(workspaceId, connector, { recipientId }) : !(await mayQueue(workspaceId, connector === "slack" || connector === "telegram" ? connector : "email", recipientId))) return "outbox";
   if (await sendingHeldBack(workspaceId, recipientId)) return "outbox";
   if (connector === "slack") return (await slackSends(workspaceId)) ? "queued" : "outbox";
   if (connector === "teams") return (await teamsSends(workspaceId)) ? "queued" : "outbox";
   if (connector === "telegram") return (await telegramSends(workspaceId)) ? "queued" : "outbox";
+  if (connector === "whatsapp") return (await whatsAppSends(workspaceId)) ? "queued" : "outbox";
   return initialMailState(connector, workspaceId, await settingsInEffect());
 }
 
@@ -36,6 +38,7 @@ export async function sendQueuedNow(id: number | null | undefined, state: string
     if (connector === "slack") await sendSlackDelivery(id);
     else if (connector === "teams") await sendTeamsDelivery(id);
     else if (connector === "telegram") await sendTelegramDelivery(id);
+    else if (connector === "whatsapp") await sendWhatsAppDelivery(id);
     else await sendDelivery(id);
   } catch {
     // The Delivery stays queued; the job tries again.
@@ -49,7 +52,7 @@ export async function sendAllWaiting(limit = 50): Promise<{ sent: number; failed
   await pruneTeamsActivities();
   await pruneTeamsInstalls();
   await pruneWhatsApp();
-  const [mail, slack, teams, telegram, webhooks] = [await sendWaiting(limit), await sendWaitingSlack(limit), await sendWaitingTeams(limit), await sendWaitingTelegram(limit), await sendWaitingWebhooks(limit)];
-  const all = [mail, slack, teams, telegram, webhooks];
+  const [mail, slack, teams, telegram, whatsapp, webhooks] = [await sendWaiting(limit), await sendWaitingSlack(limit), await sendWaitingTeams(limit), await sendWaitingTelegram(limit), await sendWaitingWhatsApp(limit), await sendWaitingWebhooks(limit)];
+  const all = [mail, slack, teams, telegram, whatsapp, webhooks];
   return { sent: all.reduce((n, r) => n + r.sent, 0), failed: all.reduce((n, r) => n + r.failed, 0) };
 }

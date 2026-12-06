@@ -1,7 +1,7 @@
 // Deliveries (GLOSSARY: Delivery, Delivery Preference, Prompt): which Connector a message goes through, and what it
 // says. Every Delivery belongs to the Workspace of what it is about, and is recorded in the Outbox. Email ones are
 // also sent once mail is set up (spec 0004, mail.ts), Slack ones once the workspace connects Slack (spec 0007,
-// slack-send.ts); WhatsApp and tickets are still simulated.
+// slack-send.ts); WhatsApp ones once it connects its own number (whatsapp-send.ts); tickets are still simulated.
 import { feedIdsAmong } from "./feed-people";
 import { nameHider } from "./hide-names";
 import { peopleToHide } from "./submissions";

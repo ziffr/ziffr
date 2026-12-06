@@ -7,8 +7,9 @@
 // sends anything by itself: only the person who sends the code is linked.
 // Security: only a hash of a code is kept; Meta's id of the account and the number are sealed with the Workspace Key and
 // found by a blind index. Sending the code is the person's opt-in; the time of their last message starts the 24-hour
-// window in which free text may be sent (ticket 5). A confirmation message to the chat is OWED after a link (sending is
-// ticket 5): `confirmation_owed_at` says so.
+// window in which free text may be sent. A confirmation message to the chat is OWED after a link, and the four digits of
+// a Contact's confirmation are owed to their chat: `confirmation_owed_at` and `digits_told_at` say so, and the sending
+// (whatsapp-send.ts) clears them.
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
@@ -266,6 +267,7 @@ async function find(token: unknown) {
   return { hash: data.code_hash as string, workspaceId, personId, tries: data.tries as number, waId: String(opened.wa_id), phone: opened.phone ? String(opened.phone) : null, digits: String(opened.digits) };
 }
 
+/** The name of a Workspace, for the words a chat is told. */
 async function workspaceName(workspaceId: string): Promise<string> {
   const { data } = await db().from("workspaces").select("name").eq("id", workspaceId).maybeSingle();
   return String(data?.name ?? "Ziffr");
@@ -326,3 +328,48 @@ export async function pruneWhatsApp(): Promise<void> {
   await db().from("whatsapp_link_codes").delete().lt("created_at", new Date(Date.now() - Math.max(WHATSAPP_CODE_MINUTES, WHATSAPP_CONFIRM_MINUTES) * 60_000).toISOString());
 }
 
+
+/** The WhatsApp account a person linked in a Workspace, opened, with the mark it is counted under and when it last wrote
+ * (the 24-hour window starts there); null for someone not linked, or whose account does not open. */
+export async function whatsAppLinkOf(workspaceId: string, personId: string): Promise<{ waId: string; mark: string; lastInboundAt: Date } | null> {
+  const { data } = await db().from("whatsapp_links").select("id, wa_id, wa_index, last_inbound_at").eq("workspace_id", workspaceId).eq("person_id", personId).maybeSingle();
+  if (!data) return null;
+  const [row] = await openRows("whatsapp_links", workspaceId, [data]);
+  if (!row.wa_id || !/^\d{5,20}$/.test(String(row.wa_id))) return null;
+  return { waId: String(row.wa_id), mark: String(data.wa_index), lastInboundAt: new Date(data.last_inbound_at) };
+}
+
+/** A message a chat is owed without it being a Delivery: the confirmation after linking, or the four digits of a Contact's confirmation. */
+export type OwedWhatsApp = { what: "confirmation" | "digits"; workspaceId: string; waId: string; mark: string; digits: string | null; ref: string };
+
+/** The owed messages that can still be sent, oldest first: confirmations owed for less than a day (the chat's window is
+ * open for a day after the person wrote), digits of a confirmation still waiting for its number (thirty minutes). */
+export async function owedWhatsAppMessages(limit = 50): Promise<OwedWhatsApp[]> {
+  const out: OwedWhatsApp[] = [];
+  const dayAgo = new Date(Date.now() - 24 * 3_600_000).toISOString();
+  // What waited longer than the window allows is dropped: free text would be refused, and nobody is waiting for it.
+  await db().from("whatsapp_links").update({ confirmation_owed_at: null }).lt("confirmation_owed_at", dayAgo);
+  const { data: links } = await db().from("whatsapp_links").select("id, workspace_id, wa_id, wa_index").not("confirmation_owed_at", "is", null).order("confirmation_owed_at").limit(limit);
+  for (const l of links ?? []) {
+    const [row] = await openRows("whatsapp_links", l.workspace_id, [l]);
+    if (row.wa_id) out.push({ what: "confirmation", workspaceId: l.workspace_id, waId: String(row.wa_id), mark: String(l.wa_index), digits: null, ref: String(l.id) });
+  }
+  const since = new Date(Date.now() - WHATSAPP_CONFIRM_MINUTES * 60_000).toISOString();
+  const { data: codes } = await db().from("whatsapp_link_codes").select("code_hash, workspace_id, wa_id, digits").eq("kind", "confirm").is("digits_told_at", null).gt("created_at", since).order("created_at").limit(limit);
+  for (const c of codes ?? []) {
+    const [row] = await openRows("whatsapp_link_codes", c.workspace_id, [c]);
+    if (!row.wa_id || !row.digits) continue;
+    const { current } = await indexesOf(c.workspace_id, String(row.wa_id));
+    out.push({ what: "digits", workspaceId: c.workspace_id, waId: String(row.wa_id), mark: current, digits: String(row.digits), ref: String(c.code_hash) });
+  }
+  return out;
+}
+
+/** Records that an owed message went out, so it is not sent again. */
+export async function markOwedWhatsAppSent(m: OwedWhatsApp): Promise<void> {
+  if (m.what === "confirmation") await db().from("whatsapp_links").update({ confirmation_owed_at: null }).eq("id", m.ref).eq("workspace_id", m.workspaceId);
+  else await db().from("whatsapp_link_codes").update({ digits_told_at: new Date().toISOString() }).eq("code_hash", m.ref).eq("workspace_id", m.workspaceId);
+}
+
+/** The name of a Workspace, for the words a chat is told. */
+export const whatsAppWorkspaceName = workspaceName;

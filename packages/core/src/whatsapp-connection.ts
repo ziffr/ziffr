@@ -215,7 +215,7 @@ export async function getWhatsAppStatus(actor: Actor): Promise<WhatsAppStatus> {
   const available = actor.workspaceId !== DEMO_WORKSPACE_ID && (await readiness()).ok;
   const base: WhatsAppStatus = { available, canManage, connected: false, displayNumber: null, checklist: [], templates: null, monthlyCap: null, paste: null, costNotice: WHATSAPP_COST_NOTICE, pricingUrl: WHATSAPP_PRICING_URL };
   if (actor.workspaceId === DEMO_WORKSPACE_ID) return base;
-  const { data } = await db().from("whatsapp_connections").select("display_number, webhook_key, verify_token, webhook_state, monthly_cap, status, last_error, last_sent_at").eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data } = await db().from("whatsapp_connections").select("display_number, webhook_key, verify_token, webhook_state, monthly_cap, status, last_error, last_sent_at, last_send_error").eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!data) return base;
   if (!canManage) return { ...base, connected: true };
   const site = siteOf((await settingsInEffect()).ZIFFR_SITE_URL);
@@ -228,7 +228,8 @@ export async function getWhatsAppStatus(actor: Actor): Promise<WhatsAppStatus> {
       ? { key: "webhook", label: "Meta sends answers to Ziffr", state: "done", fix: null }
       : { key: "webhook", label: "Meta sends answers to Ziffr", state: "todo", fix: "Meta did not take the address. Paste the address and verify token below into the App Dashboard, under WhatsApp, Configuration." },
     templates.item,
-    data.last_sent_at ? { key: "last_send", label: "Last message sent", state: "done", fix: null } : { key: "last_send", label: "Last message sent", state: "waiting", fix: "Nothing sent yet." },
+    data.last_send_error ? { key: "last_send", label: "Last message sent", state: "todo", fix: String(data.last_send_error) }
+      : data.last_sent_at ? { key: "last_send", label: "Last message sent", state: "done", fix: null } : { key: "last_send", label: "Last message sent", state: "waiting", fix: "Nothing sent yet." },
   ];
   return { ...base, connected: true, displayNumber: data.display_number || null, checklist, templates: templates.view, monthlyCap: data.monthly_cap, paste: data.webhook_state === "paste" && site ? { address: webhookAddress(site, data.webhook_key), verifyToken: data.verify_token } : null };
 }

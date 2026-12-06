@@ -16,6 +16,9 @@ export type FakeTemplate = { id: string; name: string; language: string; categor
 /** What a test gets for one Meta account: what an Owner would copy from the App Dashboard. */
 export type FakeAccount = { appId: string; appSecret: string; token: string; wabaId: string; numbers: FakeNumber[] };
 
+/** One message the fake took for sending: free text, or a template with its name, language and body values. */
+export type FakeSent = { id: string; phoneId: string; to: string; type: "text" | "template"; text: string | null; template: { name: string; language: { code: string }; components: { type: string; parameters: { type: string; text: string }[] }[] } | null };
+
 /** The settings that turn the real WhatsApp connection on for a test, pointing at the fake. */
 export const WHATSAPP_SETTINGS = { ZIFFR_WHATSAPP_PREVIEW: "1", ZIFFR_SECRETS_KEY: Buffer.alloc(32, 7).toString("base64"), ZIFFR_SITE_URL: "https://ziffr.example.test" };
 
@@ -24,6 +27,7 @@ const digits = (n: number) => Array.from(randomBytes(n), (b) => b % 10).join("")
 /** Starts the fake and sets the WhatsApp settings; `stop` ends it and puts the settings back. */
 export async function fakeWhatsApp() {
   const calls: FakeGraphCall[] = [];
+  const sent: FakeSent[] = [];
   const apps = new Map<string, string>(); // app id -> secret
   const tokens = new Map<string, { appId: string; scopes: string[]; wabas: string[]; namesWaba: boolean }>();
   const wabas = new Map<string, FakeNumber[]>();
@@ -88,6 +92,17 @@ export async function fakeWhatsApp() {
           return send(200, { id: made.id, status: made.status, category: made.category });
         }
       }
+      m = /^\/(\d+)\/messages$/.exec(path);
+      if (m && method === "POST") {
+        const number = [...wabas.values()].flat().find((n) => n.id === m![1]);
+        if (!number) return error(400, 100);
+        const to = String(body?.to ?? "");
+        const type = String(body?.type ?? "");
+        if (!/^\d{5,20}$/.test(to) || !["text", "template"].includes(type)) return error(400, 100);
+        const id = `wamid.${randomBytes(12).toString("hex")}`;
+        sent.push({ id, phoneId: m[1], to, type: type as "text" | "template", text: type === "text" ? String((body?.text as { body?: unknown })?.body ?? "") : null, template: type === "template" ? (body?.template as FakeSent["template"]) : null });
+        return send(200, { messaging_product: "whatsapp", contacts: [{ input: to, wa_id: to }], messages: [{ id }] });
+      }
       return error(404, 100);
     });
   });
@@ -97,6 +112,8 @@ export async function fakeWhatsApp() {
   for (const [k, v] of Object.entries({ ...WHATSAPP_SETTINGS, ZIFFR_WHATSAPP_API_URL: `http://127.0.0.1:${port}/v27.0` })) { saved[k] = process.env[k]; process.env[k] = v; }
   return {
     calls,
+    /** Messages the fake took for sending, in order. */
+    sent,
     /** Calls of one kind, such as `POST subscribed_apps`: the method and the last segment of the path. */
     of: (method: string, last: string) => calls.filter((c) => c.method === method && c.path.endsWith(`/${last}`)),
     /** What Meta holds as subscribed for a WhatsApp account. */

@@ -14,6 +14,7 @@ import { teamsApp, teamsPreview } from "./teams-api";
 import { teamsSends } from "./teams-send";
 import { telegramEnabled } from "./telegram-api";
 import { telegramOnIn } from "./telegram-connection";
+import { whatsAppSends } from "./whatsapp-send";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { trialEndsAt, trialSettings } from "./trials";
 import { trialLimitsFrom } from "./trial-limits";
@@ -57,7 +58,7 @@ export async function whatWorksHere(actor: Pick<Actor, "workspaceId">, given?: S
     return listed(WAYS.map((w) => way(w, "off", gone)));
   }
   const toTeam = trial ? `To you and the colleagues who accepted their invitation, never to Contacts: at most ${limits.messagesPerDay} messages a day over ${teamsPreview(env) ? "email, Slack, Teams and Telegram" : "email, Slack and Telegram"} together.` : null;
-  const [slackOn, teamsConnected, telegramOn] = await Promise.all([slackSends(actor.workspaceId), teamsSends(actor.workspaceId), telegramOnIn(actor.workspaceId)]);
+  const [slackOn, teamsConnected, telegramOn, whatsappOn] = await Promise.all([slackSends(actor.workspaceId), teamsSends(actor.workspaceId), telegramOnIn(actor.workspaceId), whatsAppSends(actor.workspaceId)]);
   return listed([
     mailEnabled(env) ? way("email", "real", trial ? "Sent to the address each person signed in with." : "Sent to each person's own address.", toTeam)
       : way("email", "simulated", "This Ziffr has no mail server, so emails stay in the Outbox. Whoever runs it can set one up on its Installation settings page."),
@@ -76,7 +77,8 @@ export async function whatWorksHere(actor: Pick<Actor, "workspaceId">, given?: S
     way("api", "real", "Programs send and read values with an Access Key.", trial ? `At most ${limits.keys} Access Keys, none past the trial's last day.` : null),
     way("mcp", "real", "Claude and other assistants work through the MCP Server with an Access Key.", trial ? `At most ${limits.assistants} ${limits.assistants === 1 ? "assistant" : "assistants"} at a time, none past the trial's last day.` : null),
     way("feeds", "real", "Programs such as an n8n automation send values with a Feed Key.", trial ? `At most ${limits.feeds} Feeds with ${limits.feeds} keys each.` : null),
-    way("whatsapp", "simulated", "Not available yet: WhatsApp messages stay in the Outbox."),
+    whatsappOn ? way("whatsapp", "real", "Messages from your own WhatsApp number to people who connected their WhatsApp.", toTeam)
+      : way("whatsapp", "simulated", "Not connected: WhatsApp messages stay in the Outbox. An Owner or Admin connects the Workspace's own WhatsApp on the Connectors page."),
     way("tickets", "simulated", "Not available yet: tickets stay in the Outbox."),
   ]);
 }
