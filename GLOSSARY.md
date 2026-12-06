@@ -294,6 +294,10 @@ _Avoid_: Preset, widget type, blueprint
 A starting point for a new dashboard: its widgets with their views, settings, words and layout, with the metrics left open as Slots. One Slot can fill several widgets. Ziffr ships built-in ones; anyone who may change a dashboard and sees every metric on it can save it as a team template, which only its creator changes. A dashboard made from one is an independent copy. "Template" alone is never used in UI text without what it is a template of: Widget, Dashboard, Deck or Workflow.
 _Avoid_: Preset, blueprint, starter dashboard
 
+**Content**:
+Everything people made in a Workspace, seen in one list on the Content page (Dashboards, Decks, View Links, Snapshots, Deck Templates, Findings), with bulk changes: revoke View Links, hand over, delete Decks and Deck Templates after downloading a record first. It gives nobody more to see: what the person may not see is only counted per owner. A Member opens "My content", only their own. Not a file store, and not Metrics.
+_Avoid_: Assets, library items, objects
+
 **Deck Template**:
 A starting point for a new deck, with the metrics left open as Slots. It holds either drawn slides, with their widgets, words and layout, or a list of Slide Types with the Slots each slide reads, from which Ziffr makes the deck and writes its Deck Description. A deck made from one is an independent copy.
 _Avoid_: Preset, blueprint, master

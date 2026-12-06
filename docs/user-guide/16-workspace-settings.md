@@ -297,7 +297,21 @@ When a trial has ended, **This trial has ended** has the same button for its Own
 
 **Content** lists everything people made in the Workspace: Dashboards, Decks, View Links, Snapshots, Deck Templates and Findings, newest change first, 50 to a page. Each row is one line with its name, what it is, who owns it, who it is shared with ("Only the owner", "3 people", "View Link") and when it last changed; a whole row opens the thing, or for a View Link, Snapshot or Finding the Dashboard or Deck it belongs to. Search looks in names. **Filters** opens a sheet with the kinds to show, the owner, whether it is shared, how long it has not changed (30 days to a year) and whether it has a View Link; each choice stays on the page as a chip you can remove, and the address can be sent to someone.
 
-Content gives nobody more to see. Owners and Admins see what they may see by Shares and Groups. What they may not see is counted per owner, for example "Private items of Ben: 3", never named. A Member opens **My content**, only what they made, from the **Workspace** row; a Guest has no page. Owners and Admins can tick live **View Links** and choose **Revoke View Links…**: confirm, and up to 50 stop working at once. Any that could not be revoked are named; revoking cannot be undone, so make a new link. Archiving comes later. The demo shows its own things and can be searched and filtered. To hand over, tick Dashboards and Decks and choose **Hand over…**, or use **Hand over everything…** on a "Private items" line. Only an Owner can hand over an Owner's things.
+### Who sees what in Content
+
+Content gives nobody more to see. Owners and Admins see what they may see by Shares and Groups. What they may not see is counted per owner, for example "Private items of Ben: 3", never named. A Member opens **My content**, only what they made, from the **Workspace** row; a Guest has no page. The demo shows its own things and can be searched and filtered.
+
+### Revoking View Links in bulk
+
+Owners and Admins can tick live **View Links** and choose **Revoke View Links…**: confirm, and up to 50 stop working at once. Any that could not be revoked are named. Revoking cannot be undone, so make a new link.
+
+### Handing over in bulk
+
+Tick Dashboards and Decks and choose **Hand over…**, or use **Hand over everything…** on a "Private items" line to hand over all of one person's things. Only an Owner can hand over an Owner's things.
+
+### Deleting Decks and Deck Templates
+
+Tick Decks and Deck Templates and choose **Delete…**. A Member can delete only their own; an Owner or Admin can delete what they may see, but only an Owner deletes an Owner's. The sheet lists what can go and what stays, with the reason. Optionally also revoke the View Links that show a deck, since a deleted deck cannot be shown. Then **Download the record**, one ZIP file of everything Ziffr keeps of them; **Delete** unlocks only after that, and only while nothing has changed since. Type the name it asks for and confirm. What you delete goes for good; Snapshots keep their copy. Each deletion is written in the Audit Log. Other kinds cannot be deleted here, and archiving comes later.
 
 ### Deleting a Workspace
 
