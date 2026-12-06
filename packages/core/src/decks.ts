@@ -121,9 +121,9 @@ export async function deleteDeck(actor: Actor, id: number, opts: { manager?: boo
   const { data } = await db().from("decks").select("owner_id").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!data || (data.owner_id !== actor.personId && !opts.manager)) throw new Forbidden();
   await refuseSeeded(actor, "decks", id);
+  // Links first: a link has no foreign key and would otherwise outlive its deck. If this fails, deck and links stay and the person retries.
+  await revokeViewLinksOf(actor, "deck", id);
   await db().from("decks").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
-  // Links of a deleted deck are revoked: a link has no foreign key and would otherwise outlive its deck.
-  await revokeViewLinksOf(actor.workspaceId, "deck", id);
 }
 
 /** The deck's own footer; null uses the Theme's. */

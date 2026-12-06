@@ -100,8 +100,8 @@ export async function createDeckFromTemplate(actor: Actor, input: { template: nu
   if (fonts) {
     // The deck was made a moment ago: if it cannot keep the fonts it goes again, rather than staying behind.
     await setDeckFontSet(actor, id, fonts).catch(async (e) => {
+      await revokeViewLinksOf(actor, "deck", id);
       await db().from("decks").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
-      await revokeViewLinksOf(actor.workspaceId, "deck", id);
       throw e;
     });
   }
@@ -115,8 +115,8 @@ export async function createFilledDeck(actor: Actor, input: { template: number; 
   const id = await createDeckFromTemplate(actor, input);
   const { error } = await db().from("decks").update({ document: { importSeed: { template: Number(input.template), fills: input.fills } } }).eq("id", id).eq("workspace_id", actor.workspaceId);
   if (error) {
+    await revokeViewLinksOf(actor, "deck", id);
     await db().from("decks").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
-    await revokeViewLinksOf(actor.workspaceId, "deck", id);
     throw new Error("The deck could not be created.");
   }
   return id;

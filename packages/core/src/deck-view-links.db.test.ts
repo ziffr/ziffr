@@ -284,7 +284,30 @@ describe("the View Links of a deleted deck", () => {
     expect(listed.every((l) => l.revoked)).toBe(true);
     await revokeViewLink(t.w.actor(t.sara), (await t.row(frozen)).id);
     // Someone else sees nothing of them and may not revoke.
-    expect(await listViewLinks(t.w.actor(t.ben), "deck", t.deck)).toHaveLength(0);
+    await expect(listViewLinks(t.w.actor(t.ben), "deck", t.deck)).rejects.toBeInstanceOf(Forbidden);
     await expect(revokeViewLink(t.w.actor(t.ben), (await t.row(live)).id)).rejects.toBeInstanceOf(Forbidden);
+  });
+
+  it("is not deleted when its links cannot be revoked, and writes an Audit Log line per link when it is", async () => {
+    const { deleteDeck } = await import("./decks");
+    const { listViewLinks } = await import("./view-links");
+    const t = await setup();
+    await t.link(false); await t.link(true);
+    const revoked = async () => (await db().from("view_links").select("revoked_at").eq("object_type", "deck").eq("object_id", t.deck)).data!.map((l) => l.revoked_at);
+    // The database refuses the revoking: the deck and its links stay, so the person can try again.
+    const client = db(); const real = client.from.bind(client);
+    const fail = { update: () => ({ eq: function self() { return Object.assign({ select: async () => ({ data: null, error: { message: "down" } }) }, { eq: self, is: self }); } }) };
+    const spy = vi.spyOn(client, "from").mockImplementation(((table: string) => (table === "view_links" ? fail : real(table))) as never);
+    await expect(deleteDeck(t.w.actor(t.sara), t.deck)).rejects.toThrow();
+    spy.mockRestore();
+    expect((await db().from("decks").select("id").eq("id", t.deck)).data).toHaveLength(1);
+    expect(await revoked()).toEqual([null, null]);
+    await deleteDeck(t.w.actor(t.sara), t.deck);
+    expect((await revoked()).every(Boolean)).toBe(true);
+    const { data: events } = await db().from("audit_events").select("kind").eq("workspace_id", t.w.id).eq("kind", "view_link.revoked");
+    expect(events).toHaveLength(2);
+    // Someone who made no link to the gone deck learns nothing of it, as for a deck they may not see; its maker still lists.
+    await expect(listViewLinks(t.w.actor(t.ben), "deck", t.deck)).rejects.toBeInstanceOf(Forbidden);
+    expect(await listViewLinks(t.w.actor(t.sara), "deck", t.deck)).toHaveLength(2);
   });
 });
