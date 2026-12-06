@@ -4,7 +4,7 @@
 // name of a Workspace. Also the server's check of a chosen Organisation: the browser's choice is never trusted.
 import { Refused } from "./actor";
 import { db } from "./db";
-import { installationIsHosted, organisationsAdministeredBy } from "./organisations";
+import { defaultOrganisationName, installationIsHosted, organisationsAdministeredBy } from "./organisations";
 import { resolveWorkspaceAllowance } from "./workspace-allowance";
 import { trialSettingsInEffect } from "./trials";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -34,7 +34,7 @@ async function shownWorkspaceCount(organisationId: string): Promise<number> {
  * administer, they pick one of several (oldest first, `preselected` is the oldest), or their plan is full. */
 export type NewWorkspacePlacement =
   | { kind: "none" }
-  | { kind: "new" }
+  | { kind: "new"; name: string }
   | { kind: "one"; organisation: { id: string; name: string } }
   | { kind: "pick"; organisations: { id: string; name: string; workspaces: number }[]; preselected: string }
   | { kind: "full"; allowance: number };
@@ -46,7 +46,11 @@ export const NOT_YOUR_ORGANISATION = "You can only add a Workspace to an Organis
 export async function newWorkspacePlacement(personId: string): Promise<NewWorkspacePlacement> {
   if (!(await installationIsHosted())) return { kind: "none" };
   const mine = await administeredChoosable(personId);
-  if (!mine.length) return { kind: "new" };
+  if (!mine.length) {
+    // The name the new Organisation will get (the database names it the same way): the person's own display name only.
+    const { data } = await db().from("profiles").select("name").eq("id", personId).maybeSingle();
+    return { kind: "new", name: defaultOrganisationName(data?.name as string | null | undefined) };
+  }
   // A trial's Workspaces are not counted against the Workspace Allowance, so a trial is never full.
   const trials = await trialSettingsInEffect();
   const rows = await Promise.all(mine.map(async (o) => {

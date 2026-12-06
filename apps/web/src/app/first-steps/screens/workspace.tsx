@@ -94,7 +94,7 @@ export function WorkspaceScreen({ context, answers, update, leave }: ScreenProps
           </>
         )}
       </div>
-      {placement?.kind === "new" && <p className="mt-4 text-sm">This starts a new Organisation for you.</p>}
+      {placement?.kind === "new" && <p className="mt-4 break-words text-sm">This starts a new Organisation for you, called {placement.name}. You can rename it in Settings.</p>}
       {placement?.kind === "one" && <p className="mt-4 break-words text-sm">In {placement.organisation.name}.</p>}
       {placement?.kind === "pick" && (
         <div className="mt-4">

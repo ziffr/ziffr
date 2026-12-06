@@ -7,7 +7,7 @@ import { Forbidden, Refused } from "./actor";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
 import {
-  addOrganisationAdmin, createOrganisation, leaveOrganisation, listOrganisationAdmins, listOrganisationWorkspaces,
+  addOrganisationAdmin, createOrganisation, defaultOrganisationName, leaveOrganisation, listOrganisationAdmins, listOrganisationWorkspaces,
   organisationActor, organisationForNewWorkspace, organisationOfWorkspace, organisationsAdministeredBy,
 } from "./organisations";
 import { INSTALLATION_SETTINGS } from "./installation-catalogue";
@@ -326,7 +326,7 @@ describe("an Organisation Admin reads no Workspace content", () => {
   it("a Guest does not see the Organisation of a Workspace; a member sees its name only", async () => {
     const w = await ws();
     const owner = await w.person("owner"); const guest = await w.person("guest");
-    expect((await organisationOfWorkspace(w.actor(owner))).name).toBe("Test");
+    expect((await organisationOfWorkspace(w.actor(owner))).name).toBe(defaultOrganisationName((await db().from("profiles").select("name").eq("id", owner).single().throwOnError()).data!.name as string));
     await expect(organisationOfWorkspace(w.actor(guest, "guest"))).rejects.toBeInstanceOf(Forbidden);
   });
 

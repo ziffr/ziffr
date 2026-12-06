@@ -456,6 +456,7 @@ const CASES: Record<string, Case> = {
   "settings-actions:setAttainmentMethod": { blocked: () => ["distance"] },
   "settings-actions:setQuickAdd": { blocked: () => [false] },
   "settings-actions:setAcceptsOffers": { blocked: () => [true] },
+  "settings-actions:renameOrganisation": { blocked: () => ["org-id", "Name"] },
   "offer-actions:makeOffer": { blocked: (i) => [i.ownMetric, "d3e00000-0000-4000-8000-000000000002"] },
   "offer-actions:withdrawOffer": { blocked: () => ["d3e00000-0000-4000-8000-000000000003"] },
   "offer-actions:setOfferBeyond": { blocked: () => ["d3e00000-0000-4000-8000-000000000003", true] },

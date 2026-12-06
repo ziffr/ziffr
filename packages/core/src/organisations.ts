@@ -7,6 +7,8 @@ import { Forbidden, Refused } from "./actor";
 import { db } from "./db";
 import { hostedByCloud } from "./installation-days";
 import { isInstallationAdmin } from "./installation-admins";
+import { recordAudit } from "./audit-log";
+import { HIDDEN_CHARACTERS } from "./profile";
 
 /** Whether this Installation is told it is hosted (installation_settings ZIFFR_HOSTED, read by the database too; absent means
  * self-hosted, which has one implicit Organisation and the operator as its Admin: spec 0086 decision 11). */
@@ -156,4 +158,55 @@ export async function leaveOrganisation(actor: OrganisationActor): Promise<void>
   if (error) throw new Error("The Organisation could not be left.");
   if (data === "not_admin") throw new Forbidden("Only an Organisation Admin may do that.");
   if (data === "last") throw new Refused("You are the last Admin of this Organisation. Make someone else an Admin first.");
+}
+
+/** The most characters an Organisation's name may have. */
+export const MAX_ORGANISATION_NAME = 80;
+
+/** The name a new Organisation gets when it is made for a person: "<their name>'s Organisation", else "Your Organisation". The
+ * database applies the same rule when the first Owner joins (migration organisation_default_name); this is the words the
+ * New-Workspace step shows before it. */
+export function defaultOrganisationName(displayName: string | null | undefined): string {
+  const clean = String(displayName ?? "").trim();
+  return clean ? `${[...clean].slice(0, 60).join("")}'s Organisation` : "Your Organisation";
+}
+
+/** The Organisation to show a rename card for: the Workspace's own, when the person may rename it (see `renameOrganisation`), else
+ * null. Id and name only. */
+export async function organisationToRename(actor: { personId: string; workspaceId: string; key?: undefined }): Promise<OrganisationSummary | null> {
+  const org = await organisationOfWorkspaceId(actor.workspaceId);
+  try { await mayRename(actor, org.id); } catch (e) { if (e instanceof Forbidden) return null; throw e; }
+  return org;
+}
+
+/** Who may rename: on a hosted Installation a person stored in the Organisation's organisation_admins (an Owner of a Workspace is
+ * not thereby one) and never the implicit Organisation; on a self-hosted one only its single implicit Organisation, by its Admins,
+ * which includes the Installation Admin (organisationActor). An Access Key never. */
+async function mayRename(actor: { personId: string; key?: undefined }, organisationId: string): Promise<{ name: string }> {
+  const no = () => new Forbidden("Only an Organisation Admin may do that.");
+  if (actor.key || typeof organisationId !== "string" || organisationId.length > 64) throw no();
+  const { data: org, error } = await db().from("organisations").select("name, implicit").eq("id", organisationId).maybeSingle();
+  if (error) throw new Error("The Organisation could not be read.");
+  if (!org) throw no();
+  if ((await installationIsHosted()) === Boolean(org.implicit)) throw no();
+  await organisationActor(actor, organisationId);
+  return { name: String(org.name) };
+}
+
+/** Renames an Organisation. Allowed to its Organisation Admins, as `mayRename` says; the implicit Organisation only on a
+ * self-hosted Installation. The name is trimmed, 1 to 80 characters, with no hidden characters. Recorded in the Audit Log of each
+ * of its Workspaces (the Organisation has none of its own), without a person (an Admin of the Organisation may not be a member there). */
+export async function renameOrganisation(actor: { personId: string; key?: undefined }, organisationId: string, name: unknown): Promise<OrganisationSummary> {
+  const org = await mayRename(actor, organisationId);
+  if (typeof name !== "string" || HIDDEN_CHARACTERS.test(name)) throw new Refused("Give the Organisation a name without hidden characters.");
+  const clean = name.trim().replace(/\s+/g, " ");
+  if (!clean) throw new Refused("Give the Organisation a name.");
+  if ([...clean].length > MAX_ORGANISATION_NAME) throw new Refused(`Keep the name to ${MAX_ORGANISATION_NAME} characters.`);
+  const before = String(org.name);
+  if (before === clean) return { id: organisationId, name: clean };
+  const { error: e2 } = await db().from("organisations").update({ name: clean }).eq("id", organisationId);
+  if (e2) throw new Error("The name could not be saved.");
+  const { data: ws } = await db().from("workspaces").select("id").eq("organisation_id", organisationId);
+  for (const w of ws ?? []) await recordAudit(w.id as string, null, { kind: "organisation.renamed", object: { type: "workspace", id: w.id as string }, details: { from: before, to: clean } }, "An Organisation Admin");
+  return { id: organisationId, name: clean };
 }

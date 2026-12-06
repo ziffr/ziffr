@@ -1,0 +1,11 @@
+// The name a new Organisation gets (GLOSSARY: Organisation; ticket #2117).
+import { describe, expect, it } from "vitest";
+import { defaultOrganisationName } from "./organisations";
+
+describe("defaultOrganisationName", () => {
+  it("uses the person's display name", () => { expect(defaultOrganisationName("  Ada Lovelace ")).toBe("Ada Lovelace's Organisation"); });
+  it("falls back to plain words", () => {
+    for (const v of [null, undefined, "", "   "]) expect(defaultOrganisationName(v)).toBe("Your Organisation");
+  });
+  it("keeps a long name within the limit", () => { expect([...defaultOrganisationName("x".repeat(200))].length).toBeLessThanOrEqual(80); });
+});

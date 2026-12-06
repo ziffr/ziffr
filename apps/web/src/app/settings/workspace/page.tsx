@@ -23,6 +23,8 @@ import { AnswerLanguagesForm } from "./answer-languages";
 import { AttainmentMethodForm } from "./attainment-method";
 import { YearStartForm } from "./year-start";
 import { QuickAddForm } from "./quick-add";
+import { OrganisationNameForm } from "./organisation-name";
+import { organisationToRename } from "@ziffr/core/organisations";
 import { AcceptsOffersForm } from "./accepts-offers";
 import { offersAreOn, workspaceAcceptsOffers } from "@ziffr/core/accepts-offers";
 import { WorkspaceRetention } from "@/components/retention-form";
@@ -66,12 +68,15 @@ export default async function WorkspaceSettingsPage() {
   const canSeeOffers = (actor.role === "owner" || actor.role === "admin") && !demo;
   const nowAccepts = canSeeOffers ? await workspaceAcceptsOffers(actor) : false;
   const acceptsOffers = canSeeOffers && (nowAccepts || (await offersAreOn())) ? nowAccepts : null;
+  // The Organisation card is for its Organisation Admins on a hosted Installation; null hides it.
+  const organisation = demo ? null : await organisationToRename(actor);
   const countryName =(c: string | null) => c && (new Intl.DisplayNames(["en"], { type: "region" }).of(c) ?? c);
   // The demo is shared by every visitor, so nobody changes it; the core refuses it too.
   const canEdit = !demo && (actor.role === "owner" || actor.role === "admin");
   return (
     <FormPage title="Workspace" sub={canEdit ? "The workspace's name, its day, when its year starts, how it writes and reads numbers and computes Attainment, and what kind of business it is." : demo ? "The demo can't be changed." : "Only Owners and Admins change these."}>
         <WorkspaceNameForm name={name} canEdit={canEdit} />
+        {organisation && <OrganisationNameForm id={organisation.id} name={organisation.name} />}
         {/* About your business comes right after the name: the answers are what suggestions are made from (spec 0052). */}
         <WorkspaceProfileForm profile={profile} canEdit={canEdit} countries={named(COUNTRIES, "region").sort((a, b) => a.name.localeCompare(b.name, "en"))} currencies={named(CURRENCIES, "currency")} />
         {/* Size and usage: Owners and Admins only (spec 0029); the demo has no limit to show. */}
