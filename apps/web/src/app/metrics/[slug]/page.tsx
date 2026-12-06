@@ -345,7 +345,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
                     : <span className="text-muted-foreground">Not written down yet.{canEdit ? " Add it with Edit details." : ""}</span>}
                 </Row>
               </SettingsGroup>
-              <NumbersGroup metric={metric} now={now} yearStart={yearStart} attainmentMethod={attainmentMethod} />
+              <NumbersGroup metric={{ period: metric.period, format: metric.format, unit: metric.unit, decimals: metric.decimals, polarity: metric.polarity, attainment_method: metric.attainment_method }} now={now} yearStart={yearStart} attainmentMethod={attainmentMethod} />
               {!metric.formula && (
                 <SettingsGroup title="Where values come from">
                   <Row k="Values arrive by" help={<>The ways an answer is accepted. A request for a value goes only by a way ticked here. Each person chooses which of these they use in their own settings. <PhoneAwareLink plain href="/connectors/who-gets-what" className="underline">Who gets what, where</PhoneAwareLink></>}>{canEdit ? <SourcesEditor metricId={metric.id} sources={metric.sources} offerTeams={teamsPreview()} /> : metric.sources.filter((s) => s !== "teams" || teamsPreview()).map((s) => SOURCE_LABEL[s]).join(", ") || "None"}</Row>
@@ -368,6 +368,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 }
 
 /** The "Numbers" block of the Settings card: period, format, direction, the target now and how progress to it is measured. */
+// Takes only the fields it shows, never the whole Metric (its formula names inputs the viewer may not see).
 function NumbersGroup({ metric, now, yearStart, attainmentMethod }: { metric: { period: keyof typeof PERIOD_LABEL; format: string; unit: string | null; decimals: number; polarity: keyof typeof POLARITY_LABEL; attainment_method?: unknown }; now: { words: string; fromSeries: boolean; period: string }; yearStart: Parameters<typeof periodLabel>[2]; attainmentMethod: Parameters<typeof methodFor>[1] }) {
   return (
     <SettingsGroup title="Numbers">
