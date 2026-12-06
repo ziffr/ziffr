@@ -1,4 +1,5 @@
 // The Content list (spec 0084 C1) against the real database: each kind, who sees what, count rows, paging, bad input.
+import { hashToken } from "./link-token";
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
@@ -72,13 +73,12 @@ describe("listContent", () => {
 
   it("lists View Links without their token, and counts the ones on private things", async () => {
     const t = await team();
-    await createViewLink(t.a(t.sara, "owner"), "dashboard", t.dSara, { label: "For the board", expires: inDays(7), frozen: false });
+    const boardToken = await createViewLink(t.a(t.sara, "owner"), "dashboard", t.dSara, { label: "For the board", expires: inDays(7), frozen: false });
     await createViewLink(t.a(t.ben, "member"), "dashboard", t.dBen, { label: "Ben's link", expires: inDays(7), frozen: false });
     const page = await listContent(t.a(t.sara, "owner"), { kinds: ["view_link"] });
     expect(names(page)).toEqual(["For the board"]);
     expect(page.privateCounts).toEqual([{ ownerId: t.ben, count: 1 }]);
-    const { data: row } = await db().from("view_links").select("token").eq("workspace_id", t.w.id).eq("label", "For the board").single();
-    expect(JSON.stringify(page)).not.toContain(row!.token);
+    expect(JSON.stringify(page)).not.toContain(boardToken);
     expect(page.items[0].link).toMatchObject({ revoked: false, frozen: false });
     expect(names(await listContent(t.a(t.sara, "owner"), { kinds: ["dashboard"], filters: { hasViewLink: true } }))).toEqual(["Sara board"]);
   });
@@ -170,7 +170,7 @@ describe("listContent: what a non-owner never learns", () => {
     expect(JSON.stringify(page)).not.toContain(tok);
     const l1 = await createViewLink(t.a(t.sara, "owner"), "dashboard", t.dSara, { label: "Revoked one", expires: inDays(7), frozen: false });
     await createViewLink(t.a(t.sara, "owner"), "dashboard", t.dSara, { label: "Old one", expires: inDays(7), frozen: false });
-    const { data: r } = await db().from("view_links").select("id").eq("token", l1).single();
+    const { data: r } = await db().from("view_links").select("id").eq("token_hash", hashToken(l1)).single();
     await revokeViewLink(t.a(t.sara, "owner"), r!.id);
     await db().from("view_links").update({ expires_at: inDays(-2) }).eq("workspace_id", t.w.id).eq("label", "Old one");
     const mine = await listContent(t.a(t.sara, "owner"), { kinds: ["view_link", "dashboard"] });

@@ -2,6 +2,7 @@
 // Owner, Snapshot): what the preview names to whom, that nothing is deleted without the record of exactly that set as it
 // is now, what the ticks change and for whom, the order of Metrics that read each other, and who still sees a deleted
 // Metric in a past Snapshot.
+import { hashToken } from "./link-token";
 import { inflateRawSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused, type Actor } from "./actor";
@@ -223,9 +224,9 @@ describe("a past Snapshot of a deleted Metric", () => {
       expect(view?.widgets).toEqual([]);
       for (const word of [rev.slug, cost.slug, "(deleted)"]) expect(JSON.stringify(view?.data)).not.toContain(word);
     }
-    expect((await db().from("view_links").select("metric_ids").eq("token", link).single()).data!.metric_ids).toEqual([]);
+    expect((await db().from("view_links").select("metric_ids").eq("token_hash", hashToken(link)).single()).data!.metric_ids).toEqual([]);
     // Also a link that names it, however it came to, shows none of it.
-    await db().from("view_links").update({ metric_ids: ids }).eq("token", link);
+    await db().from("view_links").update({ metric_ids: ids }).eq("token_hash", hashToken(link));
     expect((await openViewLink(link))?.data.metrics).toEqual([]);
     // Signed in, they still see it, and can put its numbers on a deck.
     expect((await openSnapshot(owner, shown)).data.metrics).toHaveLength(2);

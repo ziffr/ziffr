@@ -3,6 +3,7 @@
 // request, inviting early) in plain words and the database guard holds on its own; a person counts once across Workspaces; Guests,
 // Trial, Practice and cancelled Workspaces and the demo are not counted; lowering below the count removes nobody; a stale low stored
 // value never refuses what the pushed value allows; a Cloud push rewrites the stored value and -1 means no limit, 0 none allowed.
+import { hashToken } from "./link-token";
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
@@ -118,11 +119,11 @@ describe("the People Allowance", () => {
     const a = await s.profile();
     const link = await invite(s.w.id, "member", s.owner);
     await expect(acceptInvitation({ personId: a, verifiedEmail: null }, link)).rejects.toBeInstanceOf(PeopleAllowanceReached);
-    expect((await db().from("invitations").select("accepted_at").eq("token", link).single()).data?.accepted_at).toBeNull();
+    expect((await db().from("invitations").select("accepted_at").eq("token_hash", hashToken(link)).single()).data?.accepted_at).toBeNull();
     const email = `${randomUUID()}@invite.test`;
     const byMail = await invite(s.w.id, "member", s.owner, email);
     await expect(acceptInvitation({ personId: a, verifiedEmail: email }, byMail)).rejects.toBeInstanceOf(PeopleAllowanceReached);
-    expect((await db().from("invitations").select("accepted_at").eq("token", byMail).single()).data?.accepted_at).toBeNull();
+    expect((await db().from("invitations").select("accepted_at").eq("token_hash", hashToken(byMail)).single()).data?.accepted_at).toBeNull();
     expect((await db().from("memberships").select("user_id").eq("workspace_id", s.w.id).eq("user_id", a)).data).toEqual([]);
     // A Guest joins.
     const guestLink = await invite(s.w.id, "guest", s.owner);

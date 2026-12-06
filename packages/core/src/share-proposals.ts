@@ -8,6 +8,7 @@
 // for seven days; a person has at most MAX_OPEN_PROPOSALS open; the recipient and the message are returned in plain
 // words for the confirm screen; the Audit Log names the connection that proposed and the person who decided, never the
 // message. Never for people management or approvals.
+import { hashToken } from "./link-token";
 import { effectiveLimit } from "./limits";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
@@ -317,7 +318,7 @@ export async function confirmShareProposal(actor: Actor, id: number, seen: strin
     if (previewFingerprint(view && await viewForLink(view, actor.workspaceId, false)) !== seen) throw new Refused(CHANGED);
     const token = await createViewLink(actor, "dashboard", row.dashboard_id, { label: `Shared by email (proposal ${id})`, expires: String(row.ends_on), frozen: row.frozen && row.snapshot_id === null, snapshotId: row.snapshot_id }, { view: row.snapshot_id === null ? view ?? undefined : undefined });
     made = true;
-    const { data: link } = await db().from("view_links").select("id").eq("token", token).eq("workspace_id", actor.workspaceId).maybeSingle();
+    const { data: link } = await db().from("view_links").select("id").eq("token_hash", hashToken(token)).eq("workspace_id", actor.workspaceId).maybeSingle();
     const { data: who } = await db().from("profiles").select("id, name, email").eq("id", actor.personId).maybeSingle();
     const sender = (await openNames(actor.workspaceId, who ? [who] : []))[0]?.name as string | undefined;
     let emailState: "sent" | "failed" = "sent";

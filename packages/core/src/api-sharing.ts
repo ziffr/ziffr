@@ -5,6 +5,7 @@
 // a person's own key may hold (KEY_ONLY_SCOPES): an assistant never gets them and no MCP tool calls these functions,
 // so text in a Thread cannot talk an assistant into widening who sees what. Everything returned is something the
 // creator may see: a Metric, dashboard or deck they cannot see is "not found", the same whether it exists or not.
+import { hashToken } from "./link-token";
 import { assertScope, Forbidden, type Actor, type KeyActor, type Scope, type WorkspaceRoleName } from "./actor";
 import { db } from "./db";
 import { auditedAsKey } from "./audit-log";
@@ -179,7 +180,7 @@ export async function listInvitationsWithKey(actor: KeyActor): Promise<ApiInvita
 export async function inviteWithKey(actor: KeyActor, input: { email: string; role: WorkspaceRoleName; contact?: string | null }): Promise<ApiInvitation> {
   return acting(actor, "people:write", async (creator) => {
     const { token } = await inviteByEmail(creator, { email: input.email, role: input.role, contactPersonId: input.contact ?? null });
-    const { data } = await db().from("invitations").select("id, email, role, expires_at, created_at, email_sent_at, email_error").eq("workspace_id", creator.workspaceId).eq("token", token).single();
+    const { data } = await db().from("invitations").select("id, email, role, expires_at, created_at, email_sent_at, email_error").eq("workspace_id", creator.workspaceId).eq("token_hash", hashToken(token)).single();
     return asInvitation(data as InvitationRow);
   });
 }

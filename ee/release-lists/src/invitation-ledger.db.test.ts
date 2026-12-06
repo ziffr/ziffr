@@ -1,5 +1,6 @@
 // The invitation ledgers against the real database (spec 0081 cleanup): a person's Invitation counts Recipient mail, the
 // Recipient ledger survives its Workspace, and the purge still drops old rows. Written for CI; not run where it was written.
+import { hashToken } from "@ziffr/core/link-token";
 import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@ziffr/core/db";
@@ -46,7 +47,7 @@ describe("the invitation ledgers", () => {
     expect(made.emailed).toBe(false);
     expect(sent.length).toBe(before);
     // The invitation is kept, with the plain answer, so the Owner can send the link themselves.
-    const row = await db().from("invitations").select("email_sends, email_error").eq("token", made.token).single();
+    const row = await db().from("invitations").select("email_sends, email_error").eq("token_hash", hashToken(made.token)).single();
     expect(row.data).toMatchObject({ email_sends: 0 });
     expect(row.data!.email_error).toMatch(/Too many invitation emails/);
   });

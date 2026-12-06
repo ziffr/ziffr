@@ -1,5 +1,6 @@
 // Which opens add to a View Count (spec 0031, #363): a View Link open, a program's read of a Metric's values; and
 // which add nothing. The page's own counting (app) is the web app's; recordView itself is in usage.db.test.ts.
+import { hashToken } from "./link-token";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import type { KeyActor } from "./actor";
@@ -59,7 +60,7 @@ describe("a View Link open", () => {
     const token = await createViewLink(w.actor(sara), "dashboard", dash, { label: "", expires: inDays(30), frozen: false });
     expect(await openViewLink(token)).not.toBeNull();
     expect(await openViewLink("x".repeat(43), { count: true })).toBeNull();
-    await db().from("view_links").update({ revoked_at: new Date().toISOString() }).eq("token", token);
+    await db().from("view_links").update({ revoked_at: new Date().toISOString() }).eq("token_hash", hashToken(token));
     expect(await openViewLink(token, { count: true })).toBeNull();
     expect(await settled(w.id, 0)).toEqual([]);
   });

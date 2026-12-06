@@ -1,4 +1,5 @@
 // Dashboards, widgets and View Links through the core, against the real database (ticket #13).
+import { hashToken } from "./link-token";
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
@@ -128,7 +129,7 @@ describe("View Links", () => {
   it("stops working once revoked, and only its owner revokes it", async () => {
     const { w, sara, d } = await linked();
     const token = await createViewLink(w.actor(sara), "dashboard", d, { label: "", expires: inDays(5), frozen: true });
-    const { data: link } = await db().from("view_links").select("id").eq("token", token).single();
+    const { data: link } = await db().from("view_links").select("id").eq("token_hash", hashToken(token)).single();
     const other = await ws("Other"); const zoe = await other.person("owner");
     await expect(revokeViewLink(other.actor(zoe), link!.id)).rejects.toEqual(forbidden);
     expect(await openViewLink(token)).not.toBeNull();

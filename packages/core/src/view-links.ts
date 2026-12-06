@@ -1,6 +1,7 @@
 // View Links (GLOSSARY: View Link): what someone outside the team gets to see. Only the one dashboard or deck, only
 // the Metrics it shows, people's names without their contact details, and nothing to act on. Made, listed and
 // revoked by the owner of the dashboard or deck.
+import { hashToken } from "./link-token";
 import { isTagWidget } from "./tag-widgets";
 import { withoutNestedTagSources } from "./tag-source";
 import { tagWidgetCount } from "./tag-lists";
@@ -338,7 +339,7 @@ export async function openViewLink(token: string, opts: { count?: boolean } = {}
   if (!view) return null;
   // The page's frame says whose numbers these are: the Workspace's name, and (in the Themes it already carries) its
   // logo and colours. Nothing else about the Workspace leaves with it (AGENTS.md rule 3).
-  const { data: link } = await db().from("view_links").select("workspace_id, show_names, workspaces(name)").eq("token", token).maybeSingle();
+  const { data: link } = await db().from("view_links").select("workspace_id, show_names, workspaces(name)").eq("token_hash", hashToken(token)).maybeSingle();
   if (!link) return null;
   const named = await viewForLink(view, String(link.workspace_id), Boolean(link.show_names));
   return { ...named, workspaceName: (link.workspaces as unknown as { name: string } | null)?.name ?? undefined, workspaceId: link.workspace_id as string };
@@ -346,7 +347,7 @@ export async function openViewLink(token: string, opts: { count?: boolean } = {}
 
 async function openLinkContent(token: string, opts: { count?: boolean }): Promise<ViewPayload | null> {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(String(token))) return null;
-  const { data: link } = await db().from("view_links").select("*").eq("token", token).maybeSingle();
+  const { data: link } = await db().from("view_links").select("*").eq("token_hash", hashToken(token)).maybeSingle();
   if (!link || link.revoked_at || link.expires_at < new Date().toISOString().slice(0, 10)) return null;
   // A link of a trial that has ended shows nothing, though its last day may run to midnight (never outlives the trial).
   if (await trialEnded(String(link.workspace_id))) return null;
@@ -482,14 +483,14 @@ async function assertOwner(actor: Actor, type: "dashboard" | "deck", id: number)
   if (!data || data.owner_id !== actor.personId) throw new Forbidden();
 }
 
-/** The View Links of a dashboard or deck, for its owner. */
+/** The View Links of a dashboard or deck, for its owner: never the address, which is shown once when the link is made (only its hash is kept). */
 export async function listViewLinks(actor: Actor, type: "dashboard" | "deck", id: number) {
   await assertOwner(actor, type, id);
-  const { data } = await db().from("view_links").select("id, token, label, expires_at, revoked_at, created_at, frozen, show_names, snapshot_id, dashboard_snapshots(label, deleted_at)").eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).order("id", { ascending: false });
+  const { data } = await db().from("view_links").select("id, label, expires_at, revoked_at, created_at, frozen, show_names, snapshot_id, dashboard_snapshots(label, deleted_at)").eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).order("id", { ascending: false });
   return (data ?? []).map((l) => {
     const s = l.dashboard_snapshots as unknown as { label: string; deleted_at: string | null } | null;
     // A link to a deleted Snapshot no longer works: it reads as revoked.
-    return { id: l.id, token: l.token, label: l.label, expires_at: l.expires_at, revoked: Boolean(l.revoked_at) || Boolean(s?.deleted_at), created_at: l.created_at, frozen: Boolean(l.frozen), showNames: Boolean(l.show_names), snapshotId: (l.snapshot_id as number | null) ?? null, snapshotLabel: s?.label ?? null };
+    return { id: l.id, label: l.label, expires_at: l.expires_at, revoked: Boolean(l.revoked_at) || Boolean(s?.deleted_at), created_at: l.created_at, frozen: Boolean(l.frozen), showNames: Boolean(l.show_names), snapshotId: (l.snapshot_id as number | null) ?? null, snapshotLabel: s?.label ?? null };
   });
 }
 
@@ -541,7 +542,7 @@ export async function createViewLink(actor: Actor, type: "dashboard" | "deck", i
   // A frozen copy keeps what its Totals rested on, so closing one takes effect on it too.
   const kept = input?.frozen ? frozenCopy(view, await restsNow(actor.workspaceId, view.data)) : view;
   const frozen = input?.frozen ? sealFrozenData(cipher, "view_links", linkId, mapViewWords(kept, sealing(cipher, "view_links", linkId))) : null;
-  const { data: made, error: madeError } = await db().from("view_links").insert({ id: linkId, token, object_type: type, object_id: id, created_by: actor.personId, label: String(input?.label ?? "").slice(0, 80), expires_at: asked, frozen, show_names: input?.showNames === true, metric_ids: [...view.data.metrics.map((m) => m.id), ...Object.keys(view.data.offered ?? {}).map(Number)], widget_ids: view.widgets?.map((w) => w.id) ?? null,
+  const { data: made, error: madeError } = await db().from("view_links").insert({ id: linkId, token_hash: hashToken(token), object_type: type, object_id: id, created_by: actor.personId, label: String(input?.label ?? "").slice(0, 80), expires_at: asked, frozen, show_names: input?.showNames === true, metric_ids: [...view.data.metrics.map((m) => m.id), ...Object.keys(view.data.offered ?? {}).map(Number)], widget_ids: view.widgets?.map((w) => w.id) ?? null,
     // Every record the deck has now, not only shapes, or the slides of a made deck: anything added later stays out of
     // a live link.
     shape_ids: type === "deck" ? partsOf(view.document) : null,
@@ -583,7 +584,7 @@ async function createSnapshotLink(actor: Actor, dashboardId: number, snapshotId:
   await assertSeesMetrics(actor, shown);
   const token = randomBytes(24).toString("base64url");
   const [linkId] = await reserveIds("view_links", 1);
-  const { data: made, error: madeError } = await db().from("view_links").insert({ id: linkId, token, object_type: "dashboard", object_id: dashboardId, created_by: actor.personId, label: String(input?.label ?? "").slice(0, 80), expires_at: asked, frozen: null, show_names: input?.showNames === true, snapshot_id: snapshotId,
+  const { data: made, error: madeError } = await db().from("view_links").insert({ id: linkId, token_hash: hashToken(token), object_type: "dashboard", object_id: dashboardId, created_by: actor.personId, label: String(input?.label ?? "").slice(0, 80), expires_at: asked, frozen: null, show_names: input?.showNames === true, snapshot_id: snapshotId,
     // The words as the owner sees them now: someone outside reads these, whatever is written in Ziffr later. Sealed for
     // the link with the Workspace Key (spec 0028).
     snapshot_words: sealObject(await workspaceCipher(actor.workspaceId), { table: "view_links", column: "snapshot_words", row: linkId }, s.words), metric_ids: [...shown, ...Object.entries(s.offered ?? {}).filter(([, t]) => t.state === "available" && t.beyond === true).map(([id]) => Number(id))], widget_ids: null, shape_ids: null, workspace_id: actor.workspaceId }).select("id").single();

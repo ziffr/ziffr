@@ -1,6 +1,7 @@
 // The words of dashboards, Findings and Snapshots, and Metric descriptions, sealed with the Workspace Key (spec 0028,
 // ticket #334), against the database: written sealed, read opened by every reader, plain rows from before still read,
 // copies in Versions and View Links sealed, a place's words never opening in another, and no clear text in a dump.
+import { hashToken } from "./link-token";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { createDashboard, placeWidget, saveDashboardText, updateWidget } from "./dashboards";
@@ -273,8 +274,8 @@ describe("a View Link's copies of the words", () => {
     const { w, actor, dash, marker } = await setup();
     const one = await createViewLink(actor, "dashboard", dash, { label: "One", expires: inAMonth(), frozen: true });
     const two = await createViewLink(actor, "dashboard", dash, { label: "Two", expires: inAMonth(), frozen: true });
-    const { data: first } = await db().from("view_links").select("frozen").eq("token", one).single();
-    await db().from("view_links").update({ frozen: first!.frozen }).eq("token", two);
+    const { data: first } = await db().from("view_links").select("frozen").eq("token_hash", hashToken(one)).single();
+    await db().from("view_links").update({ frozen: first!.frozen }).eq("token_hash", hashToken(two));
     forgetWorkspaceKey(w.id);
     const copy = await openViewLink(two);
     // The frozen data is bound to its link: a copy does not open, so the link reads as not there.

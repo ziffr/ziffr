@@ -2,6 +2,7 @@
 // 0067, ticket 4; GLOSSARY: First Steps, Value, Submitter, Contact, Invitation, Trial Workspace): a trial before and
 // after its Owner's own value; typing sends nothing and asking sends one; a colleague in a trial and in an ordinary
 // Workspace; what became of a reply, only of one's own; and who may not call any of it. Nothing leaves this machine.
+import { hashToken } from "./link-token";
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { Forbidden, type Actor } from "./actor";
@@ -109,8 +110,10 @@ describe("a trial, before and after the Owner's own value", () => {
     const joiner = `t-${randomUUID()}`;
     strangers.push(joiner);
     await db().from("profiles").insert({ id: joiner, name: "Sam Joined", role: "", color: "#000", email });
-    const { data: token } = await db().from("invitations").select("token").eq("workspace_id", w.id).single();
-    await acceptInvitation({ personId: joiner, verifiedEmail: email }, token!.token as string);
+    // Only a hash is kept, so the test gives the invitation a secret it knows.
+    const known = "sam-joins-secret-sam-joins-secret";
+    await db().from("invitations").update({ token_hash: hashToken(known) }).eq("workspace_id", w.id);
+    await acceptInvitation({ personId: joiner, verifiedEmail: email }, known);
     expect(await submitters(m.id)).toEqual([joiner]);
     expect((await db().from("memberships").select("role").eq("workspace_id", w.id).eq("user_id", joiner).single()).data).toEqual({ role: "guest" });
   });
@@ -134,8 +137,9 @@ describe("a trial, before and after the Owner's own value", () => {
     delete process.env.ZIFFR_SMTP_URL;
     try {
       const r = await chooseProviders(o, { choice: "colleague", email: address("sam") });
-      const { data } = await db().from("invitations").select("token").eq("workspace_id", w.id).single();
-      expect(r.link).toBe(`https://ziffr.example.test/invite/${data!.token as string}`);
+      const { data } = await db().from("invitations").select("token_hash").eq("workspace_id", w.id).single();
+      expect(r.link).toMatch(/^https:\/\/ziffr\.example\.test\/invite\/[\w-]{20,}$/);
+      expect(data!.token_hash).toBe(hashToken(String(r.link).split("/invite/")[1]));
       expect(r.lines).toEqual(["The invitation was not emailed; send the link yourself.", "Ziffr asks them once they accept."]);
       expect(await contacts(w.id)).toHaveLength(1);
     } finally { process.env.ZIFFR_SMTP_URL = url; }

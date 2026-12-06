@@ -2,6 +2,7 @@
 // the Trial Limits: its people (ZF435), the invitation emails of a day for the trial and for all trials together and one
 // open invitation per address (ZF436), and nothing before the Owner's first value (ZF439), all held when requests come
 // at once. The Owner's view of usage is the Owner's and the Admins'.
+import { hashToken } from "./link-token";
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
@@ -132,8 +133,8 @@ describe("the people limit", () => {
     const t = await trial();
     const a = address(); const b = address();
     const ta = (await invite(t, a)).token; const tb = (await invite(t, b)).token;
-    await db().from("invitations").update({ revoked_at: new Date().toISOString() }).eq("token", ta);
-    await db().from("invitations").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("token", tb);
+    await db().from("invitations").update({ revoked_at: new Date().toISOString() }).eq("token_hash", hashToken(ta));
+    await db().from("invitations").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("token_hash", hashToken(tb));
     await expect(acceptInvitation(await stranger(a), ta)).rejects.toThrow(/does not work any more/);
     await expect(acceptInvitation(await stranger(b), tb)).rejects.toThrow(/does not work any more/);
   });

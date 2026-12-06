@@ -7,6 +7,7 @@
 import { assertCan, assertScope, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { Unusable } from "./api-dashboards";
 import { db } from "./db";
+import { hashToken } from "./link-token";
 import { createViewLink, listViewLinks, revokeViewLink, MAX_DAYS } from "./view-links";
 
 /** View Links one creator may have made in any 24 hours, by any key or in the app (counted just before the insert, so
@@ -64,7 +65,9 @@ export async function createViewLinkWithKey(actor: KeyActor, dashboardId: number
     if (e instanceof Refused) throw new Unusable(e.message);
     throw e;
   }
-  const mine = (await listViewLinks(creator, "dashboard", dashboardId)).find((l) => l.token === token);
+  // Found by the hash of the token just made: the list never carries tokens.
+  const { data: row } = await db().from("view_links").select("id").eq("workspace_id", actor.workspaceId).eq("token_hash", hashToken(token)).maybeSingle();
+  const mine = row ? (await listViewLinks(creator, "dashboard", dashboardId)).find((l) => l.id === row.id) : undefined;
   if (!mine) throw new Forbidden();
   return { ...shape(dashboardId)(mine), token, path: `/v/${token}` };
 }

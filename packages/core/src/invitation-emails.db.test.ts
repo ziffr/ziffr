@@ -1,5 +1,6 @@
 // Email invitations against the real database and the local Mailpit (spec 0004, ticket #72): sent with a working
 // link, noted on the invitation, resent at most three times a minute apart, and never without settings.
+import { hashToken } from "./link-token";
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
@@ -22,7 +23,7 @@ async function inbox(to: string) {
   const { messages } = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`)).json() as { messages: { ID: string }[] };
   return Promise.all(messages.map(async (m) => (await fetch(`${MAILPIT}/api/v1/message/${m.ID}`)).json() as Promise<{ Subject: string; Text: string }>));
 }
-const row = async (token: string) => (await db().from("invitations").select("id, email_sent_at, email_sends, email_error").eq("token", token).single()).data!;
+const row = async (token: string) => (await db().from("invitations").select("id, email_sent_at, email_sends, email_error").eq("token_hash", hashToken(token)).single()).data!;
 
 describe("email invitations", () => {
   it("emails the invitee a link that opens the invitation, and notes it on the invitation", async () => {
@@ -117,7 +118,7 @@ describe("email invitations", () => {
     await db().from("memberships").insert({ workspace_id: b.id, user_id: sara, role: "owner" });
     const first = (await inviteByEmail(a.actor(sara), { email: address("one"), role: "member" })).token;
     // As if 49 more went out today from Sara's other workspace.
-    const { data: inv } = await db().from("invitations").select("id").eq("token", first).single();
+    const { data: inv } = await db().from("invitations").select("id").eq("token_hash", hashToken(first)).single();
     await db().from("invitation_emails").insert(Array.from({ length: 49 }, (_, i) => ({ invitation_id: inv!.id, workspace_id: b.id, sent_by: sara, address_key: `x${i}@example.test` })));
     const late = (await inviteByEmail(b.actor(sara), { email: address("two"), role: "member" })).token;
     expect(await row(late)).toMatchObject({ email_sends: 0, email_error: expect.stringMatching(/Too many/) });

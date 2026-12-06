@@ -1,4 +1,5 @@
 // Invitations, domain joining and roles through the core, against the real database (ticket #16).
+import { hashToken } from "./link-token";
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
@@ -46,7 +47,7 @@ describe("invitations", () => {
     await acceptInvitation({ personId: a, verifiedEmail: null }, t);
     await acceptInvitation({ personId: b, verifiedEmail: null }, t);
     expect([await roleOf(w.id, a), await roleOf(w.id, b)]).toEqual(["guest", "guest"]);
-    const { data: inv } = await db().from("invitations").select("id").eq("token", t).single();
+    const { data: inv } = await db().from("invitations").select("id").eq("token_hash", hashToken(t)).single();
     const other = await ws("Other"); const zoe = await other.person("owner");
     await expect(revokeInvitation(other.actor(zoe), inv!.id)).rejects.toEqual(forbidden);
     await revokeInvitation(w.actor(sara), inv!.id);
@@ -84,7 +85,7 @@ describe("who invited, on the invitation's page", () => {
     expect((await invitationFor(t, "someone@else.test"))?.invitedBy).toBeNull();
     expect((await invitationFor(t, null))?.invitedBy).toBeNull();
     expect((await invitationFor(t))?.invitedBy).toBeNull();
-    const { data: inv } = await db().from("invitations").select("id").eq("token", t).single();
+    const { data: inv } = await db().from("invitations").select("id").eq("token_hash", hashToken(t)).single();
     await revokeInvitation(w.actor(sara), inv!.id);
     expect(await invitationFor(t, "nia@example.test")).toMatchObject({ usable: false, invitedBy: null });
   });
@@ -102,7 +103,7 @@ describe("who invited, on the invitation's page", () => {
     // An invitation without a Contact has no count; a malformed token nothing.
     expect((await invitationFor((await inviteByEmail(w.actor(sara), { email: "x@example.test", role: "member" })).token))?.asked).toBeNull();
     expect(await invitationFor("bad token")).toBeNull();
-    const { data: inv } = await db().from("invitations").select("id").eq("token", t).single();
+    const { data: inv } = await db().from("invitations").select("id").eq("token_hash", hashToken(t)).single();
     await revokeInvitation(w.actor(sara), inv!.id);
     expect((await invitationFor(t, "rio@example.test"))?.asked).toBeNull();
   });
@@ -116,7 +117,7 @@ describe("who invited, on the invitation's page", () => {
   it("names nobody for an ended or used invitation, nor for an unknown or malformed token", async () => {
     const w = await ws(); const sara = await w.person("owner"); const nia = await newcomer(w);
     const ended = (await inviteByEmail(w.actor(sara), { email: "end@example.test", role: "member" })).token;
-    await db().from("invitations").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("token", ended);
+    await db().from("invitations").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("token_hash", hashToken(ended));
     expect(await invitationFor(ended, "end@example.test")).toMatchObject({ usable: false, invitedBy: null });
     const used = (await inviteByEmail(w.actor(sara), { email: "nia2@example.test", role: "member" })).token;
     await acceptInvitation({ personId: nia, verifiedEmail: "nia2@example.test" }, used);
