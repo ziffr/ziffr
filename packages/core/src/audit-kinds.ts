@@ -45,6 +45,8 @@ export const AUDIT_KINDS = {
   "calendar_link.made": "made a Calendar Link for",
   "schedule.read": "read the Schedule of",
   "calendar_link.revoked": "revoked the Calendar Link of",
+  "release_import_link.made": "made an Import Link on a Release List in",
+  "release_import_link.revoked": "stopped an Import Link on a Release List in",
   "calendar_link.names_changed": "changed whether the Calendar Link shows names, of",
   "assistant.connected": "connected the assistant",
   "assistant.disconnected": "disconnected the assistant",
@@ -206,7 +208,7 @@ export type AuditKind = keyof typeof AUDIT_KINDS;
 /** The groups of kinds the page filters by, each with its label. */
 export const AUDIT_CATEGORIES = {
   member: "Members", invitation: "Invitations", join_request: "Join requests", domain_joining: "Domain Joining", contact: "Contacts",
-  share: "Shares", group: "Groups", view_link: "View Links", share_proposal: "Share Proposals", access_key: "Access Keys", calendar_link: "Calendar Links", action_link: "Action links", schedule: "Schedules", assistant: "Assistants", feed: "Feeds", webhook: "Webhooks", view_design: "View Designs", theme: "Themes", pack: "Packs", dashboard: "Dashboards", content: "Content", metric: "Metrics", offer: "Offers", tag: "Tags", period: "Locks", value: "Filled-in Values", away: "Away",
+  share: "Shares", group: "Groups", view_link: "View Links", share_proposal: "Share Proposals", access_key: "Access Keys", calendar_link: "Calendar Links", release_import_link: "Import Links", action_link: "Action links", schedule: "Schedules", assistant: "Assistants", feed: "Feeds", webhook: "Webhooks", view_design: "View Designs", theme: "Themes", pack: "Packs", dashboard: "Dashboards", content: "Content", metric: "Metrics", offer: "Offers", tag: "Tags", period: "Locks", value: "Filled-in Values", away: "Away",
   workflow: "Workflow runs", retention: "Retention runs", approval: "Approvals", self_check: "Self-checks", correction: "Corrections", value_note: "Value Notes", workspace: "Settings", setup: "Setup Guide", connector: "Connectors", slack: "Slack", telegram: "Telegram", teams: "Microsoft Teams", snapshot: "Snapshots", export: "Exports", email_reply: "Email replies", quick_add_address: "Quick add", person: "Sign-ins", announcement: "Announcements", billing: "Billing",
 } as const;
 

@@ -87,6 +87,8 @@ const OUTSIDE: readonly string[] = [
   "r/recipient-actions:askForLink",
   "r/recipient-actions:confirmNumber",
   "r/recipient-actions:leaveReader",
+  "r/recipient-actions:makeSpreadsheetLink",
+  "r/recipient-actions:stopSpreadsheetLink",
   "r/recipient-actions:redeemLink",
   "auth-actions:acceptInvite",
   "auth-actions:askToJoin",

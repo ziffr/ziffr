@@ -6,7 +6,7 @@
 import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { confirmRelease, endRecipientSession, recipientFromSession, requestRecipientLink, signInWithRecipientLink } from "@ziffr/ee-release-lists";
+import { confirmRelease, endRecipientSession, makeImportLink, recipientFromSession, revokeImportLink, requestRecipientLink, signInWithRecipientLink } from "@ziffr/ee-release-lists";
 import { Forbidden, Refused } from "@ziffr/core/actor";
 import { networkAddress } from "@ziffr/core/sign-in-limits";
 import { SITE_URL } from "@/lib/sign-in";
@@ -76,4 +76,35 @@ export async function leaveReader(): Promise<void> {
   await endRecipientSession(jar.get(SESSION)?.value);
   jar.delete({ name: SESSION, path: "/r" });
   revalidatePath("/r");
+}
+
+/** Makes an Import Link for one list: the address to paste into a spreadsheet, shown once (only its hash is kept). */
+export async function makeSpreadsheetLink(listId: string, mode: string): Promise<{ status: "done"; address: string } | { status: "refused" | "gone"; message: string }> {
+  if (!(await fromOwnPage())) return { status: "gone", message: "Reload the page." };
+  const actor = await recipientFromSession((await cookies()).get(SESSION)?.value);
+  if (!actor) return { status: "gone", message: "Your sign-in ended. Ask for a new link." };
+  try {
+    const { secret } = await makeImportLink(actor, listId, mode);
+    revalidatePath("/r");
+    return { status: "done", address: `${SITE_URL}/api/release-import/${secret}.csv` };
+  } catch (e) {
+    if (e instanceof Refused) return { status: "refused", message: e.message };
+    if (e instanceof Forbidden) return { status: "gone", message: "This list is not available to you." };
+    throw e;
+  }
+}
+
+/** Stops one of the Recipient's own links. */
+export async function stopSpreadsheetLink(linkId: string): Promise<{ status: "done" | "gone" }> {
+  if (!(await fromOwnPage())) return { status: "gone" };
+  const actor = await recipientFromSession((await cookies()).get(SESSION)?.value);
+  if (!actor) return { status: "gone" };
+  try {
+    await revokeImportLink(actor, linkId);
+    revalidatePath("/r");
+    return { status: "done" };
+  } catch (e) {
+    if (e instanceof Forbidden) return { status: "gone" };
+    throw e;
+  }
 }
