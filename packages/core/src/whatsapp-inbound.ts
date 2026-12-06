@@ -15,6 +15,8 @@ import { whatsAppCredentials, whatsAppPreviewOn, type WhatsAppCredentials } from
 export const WHATSAPP_BODY_BYTES = 3 * 1024 * 1024;
 const KEY = /^[A-Za-z0-9_-]{43}$/;
 const MAX_MESSAGES = 200;
+/** Older than this a message is ignored: well inside the 31 days its id is remembered, so a replay of an old one cannot be taken as new. */
+export const WHATSAPP_MAX_AGE_MS = 30 * 24 * 3_600_000;
 
 function same(a: string, b: string): boolean {
   const x = createHmac("sha256", "cmp").update(a).digest();
@@ -89,6 +91,8 @@ export async function receiveWhatsApp(key: string, raw: Buffer, signature: strin
   let body: unknown;
   try { body = JSON.parse(raw.toString("utf8")); } catch { return 200; }
   for (const m of messagesOf(body, c)) {
+    // Too old to be a live message (a replay of a captured one, or Meta's very late retry): ignored, answered 200, never claimed.
+    if (Date.now() - m.at.getTime() > WHATSAPP_MAX_AGE_MS) continue;
     // Claimed first: a retry (Meta tries for days) finds the id taken and changes nothing.
     const { error } = await db().from("whatsapp_messages").insert({ workspace_id: c.workspaceId, message_id: m.id });
     if (error) {
@@ -118,6 +122,6 @@ async function handle(workspaceId: string, m: Msg): Promise<void> {
   }
   // Only a linked account is answered, and what it says is read as a reply (whatsapp-reply.ts); strangers are ignored.
   if (!linked) return;
-  const done = await handleWhatsAppMessage(workspaceId, linked.personId, { waId: m.waId, type: m.type, text: m.text, pressed: m.pressed, quoted: m.quoted });
+  const done = await handleWhatsAppMessage(workspaceId, linked.personId, { waId: m.waId, type: m.type, text: m.text, pressed: m.pressed, quoted: m.quoted, at: m.at });
   await db().from("whatsapp_messages").update({ delivery_id: done.deliveryId, outcome: done.outcome }).eq("workspace_id", workspaceId).eq("message_id", m.id);
 }

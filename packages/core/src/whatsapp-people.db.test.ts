@@ -41,9 +41,9 @@ async function connected() {
 
 let next = 0;
 const wamid = () => `wamid.${randomUUID()}.${++next}`;
-const payload = (c: Conn, from: string, text: string, over: { id?: string; waba?: string; phoneId?: string; type?: string } = {}) => Buffer.from(JSON.stringify({
+const payload = (c: Conn, from: string, text: string, over: { id?: string; waba?: string; phoneId?: string; type?: string; ageSeconds?: number } = {}) => Buffer.from(JSON.stringify({
   object: "whatsapp_business_account",
-  entry: [{ id: over.waba ?? c.waba, changes: [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { display_phone_number: "15550100100", phone_number_id: over.phoneId ?? c.phoneId }, contacts: [{ wa_id: from, profile: { name: "Someone" } }], messages: [{ from, id: over.id ?? wamid(), timestamp: String(Math.floor(Date.now() / 1000)), type: over.type ?? "text", text: { body: text } }] } }] }],
+  entry: [{ id: over.waba ?? c.waba, changes: [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { display_phone_number: "15550100100", phone_number_id: over.phoneId ?? c.phoneId }, contacts: [{ wa_id: from, profile: { name: "Someone" } }], messages: [{ from, id: over.id ?? wamid(), timestamp: String(Math.floor(Date.now() / 1000) - (over.ageSeconds ?? 0)), type: over.type ?? "text", text: { body: text } }] } }] }],
 }));
 const sign = (secret: string, raw: Buffer) => `sha256=${createHmac("sha256", secret).update(raw).digest("hex")}`;
 /** One signed message from `from` to the connection. */
@@ -109,6 +109,18 @@ describe("the webhook", () => {
     expect((await db().from("whatsapp_messages").select("message_id").eq("workspace_id", w.id).eq("message_id", id)).data).toHaveLength(1);
     // A new id with the code links.
     expect(await send(conn, from, code)).toBe(200);
+    expect(await myWhatsAppLink(w.actor(owner))).not.toBeNull();
+  });
+
+  it("ignores a message older than 30 days (answered 200, not claimed), and takes one of 29 days", async () => {
+    const { w, owner, conn } = await connected();
+    const code = codeOf((await startWhatsAppLink(w.actor(owner))).url);
+    const from = phone();
+    const id = wamid();
+    expect(await send(conn, from, code, { id, ageSeconds: 31 * 86_400 })).toBe(200);
+    expect(await myWhatsAppLink(w.actor(owner))).toBeNull();
+    expect((await db().from("whatsapp_messages").select("message_id").eq("workspace_id", w.id).eq("message_id", id)).data).toEqual([]);
+    expect(await send(conn, from, code, { ageSeconds: 29 * 86_400 })).toBe(200);
     expect(await myWhatsAppLink(w.actor(owner))).not.toBeNull();
   });
 });

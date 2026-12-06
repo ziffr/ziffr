@@ -29,7 +29,7 @@ export type WhatsAppOutcome =
 
 /** A linked person's message as the webhook read it: `text` is what they typed, `pressed` the words of a button they
  * pressed, `quoted` the id of the message they replied to. */
-export type WhatsAppMessage = { waId: string; type: string; text: string | null; pressed: string | null; quoted: string | null };
+export type WhatsAppMessage = { waId: string; type: string; text: string | null; pressed: string | null; quoted: string | null; /** When it was sent, where known: an old message is not matched to a Prompt by its number alone. */ at?: Date };
 /** What a message led to: its outcome and the Delivery it was a reply to, when it was one. */
 export type WhatsAppHandled = { outcome: WhatsAppOutcome; deliveryId: number | null };
 
@@ -110,6 +110,8 @@ async function reply(ws: string, personId: string, d: Row, text: string, waId: s
   return at(outcome === "unknown_token" ? "unknown_message" : (outcome as WhatsAppOutcome));
 }
 
+const LONE_NUMBER_MS = 6 * 3_600_000; // older than this, a number with no quote is not matched to the one waiting Prompt
+
 /** What one message from a person linked in this Workspace does. */
 export async function handleWhatsAppMessage(ws: string, personId: string, m: WhatsAppMessage): Promise<WhatsAppHandled> {
   const none: WhatsAppHandled = { outcome: "ignored", deliveryId: null };
@@ -124,7 +126,8 @@ export async function handleWhatsAppMessage(ws: string, personId: string, m: Wha
   }
   if (m.quoted) return quoted ? reply(ws, personId, quoted, said, m.waId) : { outcome: "unknown_message", deliveryId: null };
   // Not a reply to anything: a plain number is for the one Prompt that waits for it, if there is only one.
-  const open = PLAIN_NUMBER.test(said) ? await openPromptDeliveries(ws, personId) : [];
+  const stale = m.at !== undefined && Date.now() - m.at.getTime() > LONE_NUMBER_MS;
+  const open = PLAIN_NUMBER.test(said) && !stale ? await openPromptDeliveries(ws, personId) : [];
   if (open.length === 1) return reply(ws, personId, open[0], said, m.waId);
   await hint(ws, personId, REPLY_TO_MESSAGE);
   return { outcome: "hint", deliveryId: null };

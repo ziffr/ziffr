@@ -113,6 +113,17 @@ describe("replies by WhatsApp", () => {
     expect(said().at(-1)).toMatch(/20\d\d/);
   });
 
+  it("does not match a lone number older than 6 hours to the open Prompt, and asks for a reply to the message instead", async () => {
+    const x = await setup();
+    await prompted(x);
+    const ago = (h: number) => String(Math.floor(Date.now() / 1000) - h * 3600);
+    await inbound(x, x.waId, { type: "text", text: { body: "77" }, timestamp: ago(7) });
+    expect(await valuesOf(x.m.id)).toEqual([]);
+    expect(said().at(-1)).toMatch(/Reply to the message you mean/);
+    await inbound(x, x.waId, { type: "text", text: { body: "78" }, timestamp: ago(5) });
+    expect((await valuesOf(x.m.id)).map((v) => v.value)).toEqual([78]);
+  });
+
   it("records nothing and asks for a reply to the message when none or several Prompts are open", async () => {
     const x = await setup();
     await typed(x, "55");
