@@ -337,9 +337,12 @@ describe("hiding everything", () => {
 
   it("hides them all from the one hide button too", async () => {
     const s = await setup();
-    const first = await signedIn(s, "a@x.com");
+    // An address of its own: the ledger of invitation mails (a daily limit per address) is never cleaned, so a shared "a@x.com"
+    // can be over its limit in a long shard, and the second invitation then makes no row (the hide finds none: Forbidden).
+    const address = `a-${crypto.randomUUID()}@x.com`;
+    const first = await signedIn(s, address);
     await revokeRecipient(s.actor, first.inv.id);
-    const again = await inviteRecipient(s.actor, s.list.id, "a@x.com", s.deps);
+    const again = await inviteRecipient(s.actor, s.list.id, address, s.deps);
     await revokeRecipient(s.actor, again.id);
     await hideRecipientView(s.actor, again.id);
     expect(await recipientLists(first.actor)).toEqual([]);
