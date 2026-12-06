@@ -72,7 +72,7 @@ export function WhatsAppPanel({ status, linked }: { status: WhatsAppStatus; link
               <h3 className="font-medium">Message templates</h3>
               <ul className="grid gap-1">
                 {status.templates.items.map((t) => (
-                  <li key={t.kind}><span className="font-medium">{t.label}</span>: {t.state === "done" ? "approved" : t.state === "waiting" ? "waiting for Meta" : "needs attention"}{t.category ? <span className="text-muted-foreground"> ({t.category.toLowerCase()})</span> : null}{t.state !== "done" && <span className="block text-muted-foreground">{t.text}</span>}</li>
+                  <li key={t.kind}><span className="font-medium">{t.label}</span>: {t.state === "done" ? "approved" : t.state === "waiting" ? "waiting for Meta" : "needs attention"}{t.category ? <span className="text-muted-foreground"> ({t.category.toLowerCase()})</span> : null}{t.state === "todo" && <span className="block text-muted-foreground">{t.text}</span>}</li>
                 ))}
               </ul>
               <label className="flex min-h-11 items-start gap-2 md:min-h-0">
@@ -89,11 +89,13 @@ export function WhatsAppPanel({ status, linked }: { status: WhatsAppStatus; link
               <p>Verify token <code className="break-all rounded bg-[var(--muted)] px-1.5 py-0.5 select-all">{status.paste.verifyToken}</code></p>
             </div>
           )}
-          <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run(async () => unwrap(await setWhatsAppCap(Number(cap))), "The cap is saved"); }}>
-            <Field label="Messages a month at most" hint="Every message counts, hints and confirmations too. At the cap messages wait.">
-              <Input inputMode="numeric" pattern="[0-9]*" value={cap} onChange={(e) => setCap(e.target.value)} className={`${input} w-40`} />
-            </Field>
-            <Button type="submit" variant="outline" disabled={pending} className="min-h-11 md:min-h-9">Save the cap</Button>
+          <form className="mt-4 grid gap-1" onSubmit={(e) => { e.preventDefault(); run(async () => unwrap(await setWhatsAppCap(Number(cap))), "The cap is saved"); }}>
+            <label htmlFor="whatsapp-cap" className="font-medium">Messages a month at most</label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input id="whatsapp-cap" inputMode="numeric" pattern="[0-9]*" value={cap} onChange={(e) => setCap(e.target.value)} className={`${input} w-40`} />
+              <Button type="submit" variant="outline" disabled={pending} className="min-h-11 md:min-h-9">Save the cap</Button>
+            </div>
+            <span className="text-xs text-muted-foreground">Every message counts, hints and confirmations too. At the cap messages wait.</span>
           </form>
           <div className="mt-4">
             <Button variant="outline" disabled={pending} className="min-h-11 md:min-h-9" onClick={async () => { if (await confirm({ title: "Disconnect WhatsApp?", description: "Ziffr forgets the app secret and the token and sends nothing by WhatsApp until it is connected again. People's links are kept only if the same number is connected again; another number means everyone links again.", confirmLabel: "Disconnect WhatsApp" })) run(async () => unwrap(await disconnectWhatsApp()), "WhatsApp is disconnected"); }}>Disconnect WhatsApp</Button>
@@ -126,7 +128,7 @@ export function WhatsAppPanel({ status, linked }: { status: WhatsAppStatus; link
           <form className="mt-3 grid max-w-md gap-3" onSubmit={(e) => { e.preventDefault(); connect(); }} autoComplete="off">
             <p className="text-muted-foreground">Bring your own Meta account. Make an app with the WhatsApp use case and a system user with a token; the guide lists the steps.</p>
             <Field label="App ID"><Input required inputMode="numeric" value={v.appId} onChange={set("appId")} className={input} /></Field>
-            <Field label="App secret" hint="Shown once in Ziffr's database sealed for this Workspace, never again."><Input required type="password" autoComplete="off" value={v.appSecret} onChange={set("appSecret")} className={input} /></Field>
+            <Field label="App secret" hint="Kept sealed for this Workspace. Ziffr never shows it again."><Input required type="password" autoComplete="off" value={v.appSecret} onChange={set("appSecret")} className={input} /></Field>
             <Field label="System user access token"><Input required type="password" autoComplete="off" value={v.token} onChange={set("token")} className={input} /></Field>
             {needs?.needs === "waba" && <Field label="WhatsApp Business Account ID" hint={needs.say}><Input required inputMode="numeric" value={v.wabaId} onChange={set("wabaId")} className={input} /></Field>}
             {needs?.needs === "number" && (
