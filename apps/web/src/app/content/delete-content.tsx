@@ -2,23 +2,19 @@
 // GLOSSARY: Content, Deck, Deck Template, View Link, Audit Log. "Delete…" on the Content page (spec 0084 ticket C5, which
 // follows spec 0065 and the Metrics' dialog): a preview of what can go and why the rest cannot, one tick on purpose, ONE
 // record to download, and the words to type. The core decides all of it again; this only asks and shows what it answers.
-import { Check, Download } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { SCROLLING_DIALOG, SCROLLING_DIALOG_BODY, SCROLLING_DIALOG_TITLE } from "@/app/metrics/[slug]/scrolling-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { RecordDeleteSteps } from "@/components/record-delete-steps";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
 import type { ContentDeletePlan } from "@ziffr/core/content-delete";
 import { deleteContentAction, previewContentDeleteAction } from "./actions";
 
-const TALL = "min-h-11 sm:min-h-9";
 type Item = { kind: string; id: number };
 const things = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
 const key = (x: Item) => `${x.kind}:${x.id}`;
@@ -144,24 +140,13 @@ function Flow({ items, onClose }: { items: Item[]; onClose: () => void }) {
         )}
         {plan && plan.set.length > 0 && (
           <>
-            <section aria-label="1. Download the record" className="space-y-1.5">
-              <h3 className="font-medium">1. Download the record</h3>
-              <p className="text-muted-foreground">One ZIP file with everything Ziffr keeps of {plan.set.length === 1 ? "it" : "them"}. Delete unlocks after you download it.</p>
-              <Button variant="outline" className={cn(TALL, "w-full sm:w-auto")} disabled={downloading || pending} onClick={() => void download()}>
-                <Download aria-hidden /> {downloading ? "Making the file…" : ready ? "Download again" : "Download the record"}
-              </Button>
-              <p role="status" className="flex items-center gap-1.5">{ready && <><Check aria-hidden className="size-4 shrink-0" /> Downloaded.</>}</p>
-            </section>
-            <form aria-label="2. Delete" className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (ready && confirmed && !pending) remove(); }}>
-              <h3 className="font-medium">2. Delete</h3>
-              <Field className="gap-1">
-                <FieldLabel htmlFor="delete-content-confirm" className="block font-normal [overflow-wrap:anywhere]">{ready ? <>Type <span className="font-medium">{plan.confirm}</span> to confirm</> : "Download the record first."}</FieldLabel>
-                <Input id="delete-content-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} disabled={!ready || pending} autoComplete="off" autoCapitalize="none" spellCheck={false} className="min-h-11 text-base sm:min-h-9 sm:text-sm" />
-              </Field>
-              <Button type="submit" variant="destructive" className={cn(TALL, "h-auto w-full whitespace-normal sm:w-auto")} disabled={!ready || !confirmed || pending}>
-                {pending ? "Working…" : `Delete ${things(plan.set.length)} for good`}
-              </Button>
-            </form>
+            <RecordDeleteSteps
+              intro={<>One ZIP file with everything Ziffr keeps of {plan.set.length === 1 ? "it" : "them"}. Delete unlocks after you download it.</>}
+              inputId="delete-content-confirm" inputClassName="min-h-11 text-base sm:min-h-9 sm:text-sm" confirmWords={plan.confirm}
+              deleteLabel={`Delete ${things(plan.set.length)} for good`}
+              downloading={downloading} pending={pending} ready={ready} confirmed={confirmed} typed={typed}
+              onTyped={setTyped} onDownload={() => void download()} onDelete={remove}
+            />
           </>
         )}
         {problem && <Alert variant="destructive"><AlertDescription className="[overflow-wrap:anywhere]">{problem}</AlertDescription></Alert>}
