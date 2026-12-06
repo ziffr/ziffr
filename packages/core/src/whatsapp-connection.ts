@@ -15,6 +15,7 @@ import { openRows, sealRow } from "./sealed-columns";
 import { settingsInEffect } from "./settings-in-effect";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { callGraph, WhatsAppError } from "./whatsapp-api";
+import { submitWhatsAppTemplates, templatesView, type TemplatesView } from "./whatsapp-templates";
 
 /** Meta's page about what WhatsApp messages cost; Ziffr names no prices, which change. */
 export const WHATSAPP_PRICING_URL = "https://developers.facebook.com/docs/whatsapp/pricing";
@@ -50,6 +51,8 @@ export type WhatsAppStatus = {
   /** Owners and Admins only below. */
   displayNumber: string | null;
   checklist: ChecklistItem[];
+  /** Each template's state and whether marketing-class ones are allowed; Owners and Admins only. */
+  templates: TemplatesView | null;
   monthlyCap: number | null;
   /** The address and verify token to paste into the App Dashboard, only where Meta refused the webhook override. */
   paste: { address: string; verifyToken: string } | null;
@@ -178,6 +181,8 @@ export async function connectWhatsApp(actor: Actor, input: WhatsAppConnectInput)
   // An account connected before and a different one now: its subscription goes, so nothing of the old one points at Ziffr.
   if (before && before.wabaId !== wabaId) await unsubscribe(before);
   await audit(actor, { kind: "whatsapp.connected", object: { type: "workspace", id: actor.workspaceId } });
+  // The templates go to Meta now; whatever Meta refuses shows on the checklist as what to fix and never fails the connection.
+  try { await submitWhatsAppTemplates({ workspaceId: actor.workspaceId, appId, appSecret, token, wabaId, phoneNumberId: number.id, webhookKey, verifyToken }); } catch { /* shown on the checklist; Submit again */ }
   track(actor, "connector_connected", { kind: "whatsapp" });
   return { result: "connected" };
 }
@@ -208,12 +213,13 @@ export async function setWhatsAppCap(actor: Actor, cap: number): Promise<void> {
 export async function getWhatsAppStatus(actor: Actor): Promise<WhatsAppStatus> {
   const canManage = needsOwnerOrAdmin(actor);
   const available = actor.workspaceId !== DEMO_WORKSPACE_ID && (await readiness()).ok;
-  const base: WhatsAppStatus = { available, canManage, connected: false, displayNumber: null, checklist: [], monthlyCap: null, paste: null, costNotice: WHATSAPP_COST_NOTICE, pricingUrl: WHATSAPP_PRICING_URL };
+  const base: WhatsAppStatus = { available, canManage, connected: false, displayNumber: null, checklist: [], templates: null, monthlyCap: null, paste: null, costNotice: WHATSAPP_COST_NOTICE, pricingUrl: WHATSAPP_PRICING_URL };
   if (actor.workspaceId === DEMO_WORKSPACE_ID) return base;
   const { data } = await db().from("whatsapp_connections").select("display_number, webhook_key, verify_token, webhook_state, monthly_cap, status, last_error, last_sent_at").eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!data) return base;
   if (!canManage) return { ...base, connected: true };
   const site = siteOf((await settingsInEffect()).ZIFFR_SITE_URL);
+  const templates = await templatesView(actor.workspaceId);
   const attention = data.status === "needs_attention";
   const checklist: ChecklistItem[] = [
     { key: "credentials", label: "Meta accepts the app and the token", state: attention ? "todo" : "done", fix: attention ? String(data.last_error ?? "Meta no longer accepts the token. Make a new one and connect again.") : null },
@@ -221,10 +227,10 @@ export async function getWhatsAppStatus(actor: Actor): Promise<WhatsAppStatus> {
     data.webhook_state === "set"
       ? { key: "webhook", label: "Meta sends answers to Ziffr", state: "done", fix: null }
       : { key: "webhook", label: "Meta sends answers to Ziffr", state: "todo", fix: "Meta did not take the address. Paste the address and verify token below into the App Dashboard, under WhatsApp, Configuration." },
-    { key: "templates", label: "Message templates approved", state: "waiting", fix: "Ziffr submits them in a later step; until then messages outside a 24-hour chat wait." },
+    templates.item,
     data.last_sent_at ? { key: "last_send", label: "Last message sent", state: "done", fix: null } : { key: "last_send", label: "Last message sent", state: "waiting", fix: "Nothing sent yet." },
   ];
-  return { ...base, connected: true, displayNumber: data.display_number || null, checklist, monthlyCap: data.monthly_cap, paste: data.webhook_state === "paste" && site ? { address: webhookAddress(site, data.webhook_key), verifyToken: data.verify_token } : null };
+  return { ...base, connected: true, displayNumber: data.display_number || null, checklist, templates: templates.view, monthlyCap: data.monthly_cap, paste: data.webhook_state === "paste" && site ? { address: webhookAddress(site, data.webhook_key), verifyToken: data.verify_token } : null };
 }
 
 /** The Workspace's credentials with the secrets opened, for the core's WhatsApp code only; null when nothing is connected

@@ -10,6 +10,9 @@ export type FakeGraphCall = { method: string; path: string; query: Record<string
 /** A phone number of a fake WhatsApp account. */
 export type FakeNumber = { id: string; display_phone_number: string; status: string };
 
+/** A message template at Meta, as the fake keeps it. */
+export type FakeTemplate = { id: string; name: string; language: string; category: string; status: string; components: unknown[] };
+
 /** What a test gets for one Meta account: what an Owner would copy from the App Dashboard. */
 export type FakeAccount = { appId: string; appSecret: string; token: string; wabaId: string; numbers: FakeNumber[] };
 
@@ -24,6 +27,7 @@ export async function fakeWhatsApp() {
   const apps = new Map<string, string>(); // app id -> secret
   const tokens = new Map<string, { appId: string; scopes: string[]; wabas: string[]; namesWaba: boolean }>();
   const wabas = new Map<string, FakeNumber[]>();
+  const templates = new Map<string, FakeTemplate[]>(); // waba id -> templates
   const subscribed = new Map<string, { override_callback_uri?: string; verify_token?: string }>();
   const fails: { match: RegExp; status: number; code: number; times: number }[] = [];
   const server: Server = createServer((req, res) => {
@@ -65,6 +69,25 @@ export async function fakeWhatsApp() {
         if (method === "POST") { subscribed.set(m[1], { override_callback_uri: String(body?.override_callback_uri ?? ""), verify_token: String(body?.verify_token ?? "") }); return send(200, { success: true }); }
         if (method === "DELETE") { subscribed.delete(m[1]); return send(200, { success: true }); }
       }
+      m = /^\/(\d+)\/message_templates$/.exec(path);
+      if (m && t.wabas.includes(m[1])) {
+        const list = templates.get(m[1]) ?? [];
+        if (method === "GET") return send(200, { data: list.map((x) => ({ id: x.id, name: x.name, language: x.language, category: x.category, status: x.status })) });
+        if (method === "POST") {
+          const name = String(body?.name ?? "");
+          const language = String(body?.language ?? "");
+          const comps = Array.isArray(body?.components) ? (body.components as { type?: string; text?: string; example?: { body_text?: unknown[][] }; buttons?: unknown[] }[]) : [];
+          const bodyC = comps.find((c) => c.type === "BODY");
+          if (!/^[a-z0-9_]{1,512}$/.test(name) || !language || !["UTILITY", "MARKETING", "AUTHENTICATION"].includes(String(body?.category)) || !bodyC?.text) return error(400, 100);
+          // Meta wants an example for every variable.
+          const vars = new Set(bodyC.text.match(/\{\{\d+\}\}/g) ?? []).size;
+          if (vars && (bodyC.example?.body_text?.[0]?.length ?? 0) !== vars) return error(400, 100);
+          if (list.some((x) => x.name === name && x.language === language)) return send(400, { error: { message: "fake", type: "OAuthException", code: 100, error_subcode: 2388024 } });
+          const made = { id: digits(15), name, language, category: String(body?.category), status: "PENDING", components: comps };
+          templates.set(m[1], [...list, made]);
+          return send(200, { id: made.id, status: made.status, category: made.category });
+        }
+      }
       return error(404, 100);
     });
   });
@@ -90,6 +113,16 @@ export async function fakeWhatsApp() {
       tokens.set(token, { appId, scopes: over.scopes ?? ["business_management", "whatsapp_business_messaging", "whatsapp_business_management"], wabas: [wabaId], namesWaba: over.namesWaba ?? true });
       return { appId, appSecret, token, wabaId, numbers };
     },
+    /** The templates Meta holds for a WhatsApp account. */
+    templates: (wabaId: string) => templates.get(wabaId) ?? [],
+    /** Meta decides about a template: sets its status and, where it re-classes it, its category. */
+    setTemplate: (wabaId: string, name: string, to: { status?: string; category?: string }) => {
+      const t = (templates.get(wabaId) ?? []).find((x) => x.name === name);
+      if (!t) throw new Error(`No template ${name}`);
+      Object.assign(t, to);
+    },
+    /** Meta no longer lists a template. */
+    removeTemplate: (wabaId: string, name: string) => { templates.set(wabaId, (templates.get(wabaId) ?? []).filter((x) => x.name !== name)); },
     /** The next `times` calls matching "METHOD /path" fail the way Meta fails, with this HTTP status and error code. */
     fail: (match: RegExp, how: { status?: number; code?: number }, times = 1) => { fails.push({ match, status: how.status ?? 400, code: how.code ?? 100, times }); },
     stop: async () => {
