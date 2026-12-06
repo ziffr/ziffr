@@ -17,6 +17,10 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --filter @ziffr/web... --filter @ziffr/feed-usage...
 # The Usage Feed (spec 0031) as one file the clock starts when the operator has turned it on.
 RUN pnpm --filter @ziffr/feed-usage bundle
+# The day this build was released (YYYY-MM-DD, UTC; spec 0087 D11) is written into a generated source file here, from a build argument that
+# exists only in this stage: the running image has no variable for it. A bad value fails the build; empty leaves the build unstamped.
+ARG ZIFFR_RELEASE_DATE=
+RUN node scripts/stamp-release-date.mjs "$ZIFFR_RELEASE_DATE"
 # Placeholders only so the build can load modules that make clients on import; the build inlines none of them (only
 # NEXT_PUBLIC_* would be, and nothing reads those any more). The check after the build makes sure.
 RUN NEXT_OUTPUT=standalone NEXT_TELEMETRY_DISABLED=1 \
@@ -45,13 +49,11 @@ FROM ${NODE_IMAGE}
 # The version this image is (ADR 0014): the Release workflow passes the tag's version, the image of main `main-<sha>`.
 # Set only in this last stage and read when the app runs, so a new version rebuilds nothing before it.
 ARG ZIFFR_VERSION=dev
-# The day this build was released (YYYY-MM-DD, UTC), for the License's release date (spec 0087 D11). Empty for a build that is not stamped.
-ARG ZIFFR_RELEASE_DATE=
 LABEL org.opencontainers.image.title="Ziffr" \
       org.opencontainers.image.source="https://github.com/ziffr/ziffr" \
       org.opencontainers.image.licenses="LicenseRef-Ziffr-Source-Available" \
       org.opencontainers.image.version="${ZIFFR_VERSION}"
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 ZIFFR_VERSION=${ZIFFR_VERSION} ZIFFR_RELEASE_DATE=${ZIFFR_RELEASE_DATE}
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 ZIFFR_VERSION=${ZIFFR_VERSION}
 WORKDIR /app
 COPY --from=cli /usr/local/bin/supabase /usr/local/bin/supabase
 COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./

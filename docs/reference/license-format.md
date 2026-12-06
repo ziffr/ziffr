@@ -27,7 +27,7 @@ The payload is JSON of at most 6 KB with these claims; fields not named here are
 
 `rel` must be a real calendar date written exactly as `YYYY-MM-DD`, and not before the day of `iat`. A malformed `rel`, or `rel` on an operator License (hosted Installations never get a perpetual License), refuses the whole file with `bad_release_date`. A License without `rel` is read as before.
 
-Each Ziffr build knows the day it was released (`ZIFFR_RELEASE_DATE`, set in the image by the Release workflow). A build released after `rel` is newer than the License covers: the License stays installed and verified, but it grants nothing beyond the free features, and nothing that exists is removed. A build with no stamped date (development, tests) counts as covered. The License page says which of the two applies. Spec 0087 D11.
+Each Ziffr build knows the day it was released (written into a generated source file at build time by the Release workflow; no environment variable can change it). A build released after `rel` is newer than the License covers: the License stays installed and verified, but it grants nothing beyond the free features, and nothing that exists is removed. A build with no stamped date (development, tests) counts as covered. The License page says which of the two applies. Spec 0087 D11.
 
 Every key, entry, pack and seller code matches `[a-z0-9_@.:-]{1,60}`. A grant key may appear once.
 

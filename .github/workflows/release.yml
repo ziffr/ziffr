@@ -73,7 +73,7 @@ jobs:
           held=$(git tag --points-at HEAD --list 'v[0-9]*.[0-9]*.[0-9]*')
           [ -z "$held" ] || { echo "::error::$GITHUB_SHA is released already as $held."; exit 1; }
           node scripts/next-release.mjs | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: The release day (UTC), written into the image as ZIFFR_RELEASE_DATE
+      - name: The release day (UTC), stamped into the build as the ZIFFR_RELEASE_DATE build argument
         id: day
         run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
       - name: Tag the commit
@@ -85,6 +85,10 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "$TAG" -m "Ziffr $VERSION" "$GITHUB_SHA"
           git push origin "refs/tags/$TAG"
+          # The stamped day must be the tag's own UTC day (spec 0087 D11). Both come from this job, so this catches only a run
+          # that crossed midnight UTC between the two steps; it cannot catch a wrong value passed later (the build checks its form).
+          tagged=$(TZ=UTC git for-each-ref --format='%(taggerdate:format-local:%F)' "refs/tags/$TAG")
+          [ "$tagged" = "${{ steps.day.outputs.date }}" ] || { echo "::error::Stamped release day ${{ steps.day.outputs.date }} differs from the tag's UTC day $tagged."; exit 1; }
 
   # The Docker image and the files to run it (spec 0015), one job per platform on its own native runner (ticket #1794,
   # no emulation): linux/amd64 on ubuntu-latest, linux/arm64 on ubuntu-24.04-arm. Each builds the image, starts it once with
