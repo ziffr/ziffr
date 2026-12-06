@@ -22,7 +22,7 @@ export const CONTENT_HANDOVER_MAX = 50;
 export const HANDOVER_KINDS = ["dashboard", "deck"] as const;
 /** One kind of Content that can be handed over. */
 export type HandOverKind = (typeof HANDOVER_KINDS)[number];
-/** The most items the per-person hand-over moves in one call, in rounds of `CONTENT_HANDOVER_MAX`. */
+/** How many ids the per-person hand-over reads at a time; it reads on until nothing is left, so no item is skipped. */
 const PERSON_MAX = 2000;
 
 /** How one ticked item went: done, or why not in plain words. Never its name. */
@@ -44,12 +44,19 @@ export async function ownersAmong(ws: string, ids: string[]): Promise<Set<string
   return new Set((data ?? []).map((r) => r.user_id as string));
 }
 
-/** Moves one item of `from` to `to`; true when it moved. The owner column is written only while it still holds `from`, so
- * an item that changed hands in between is left alone. */
-async function moveOne(actor: Actor, kind: HandOverKind, id: number, from: string, to: string, fromName: string, toName: string, keepEditor: boolean): Promise<boolean> {
+/** Moves one item of `from` to `to`: false when it did not move, "moved" when it did, "incomplete" when it moved but a Version,
+ * Audit Log line or the Editor Share failed after. The owner column is written only while it still holds `from`, so an item
+ * that changed hands in between is left alone. */
+async function moveOne(actor: Actor, kind: HandOverKind, id: number, from: string, to: string, fromName: string, toName: string, keepEditor: boolean): Promise<false | "moved" | "incomplete"> {
   const ws = actor.workspaceId;
+  // As `removeMember`: only an Owner takes an Owner's things. Checked again here, right before the write, so a Member promoted
+  // to Owner since the first check is not moved by an Admin. A failed lookup throws and the item is not moved.
+  if (actor.role !== "owner" && from !== actor.personId && (await ownersAmong(ws, [from])).has(from)) return false;
   const { data: moved, error } = await db().from(TABLE[kind]).update({ owner_id: to }).eq("id", id).eq("workspace_id", ws).eq("owner_id", from).select("id");
   if (error || !moved?.length) return false;
+  // From here the owner column has moved: a failure is reported as moved, with an incomplete record, never as not handed over.
+  let incomplete = false;
+  try {
   if (kind === "dashboard") {
     // Its widgets follow, as at a removal; its automatic Snapshots are taken in the owner's name, so the new owner chooses again.
     await db().from("widgets").update({ owner_id: to }).eq("workspace_id", ws).eq("dashboard_id", id).eq("owner_id", from);
@@ -58,10 +65,16 @@ async function moveOne(actor: Actor, kind: HandOverKind, id: number, from: strin
   // Shares stay. The new owner needs none of their own; the previous owner keeps theirs as Editor, or loses their own.
   await db().from("shares").delete().eq("workspace_id", ws).eq("object_type", kind).eq("object_id", id).eq("user_id", to);
   await db().from("shares").delete().eq("workspace_id", ws).eq("object_type", kind).eq("object_id", id).eq("user_id", from);
-  if (keepEditor) await db().from("shares").insert({ workspace_id: ws, object_type: kind, object_id: id, user_id: from, role: "editor" });
+  if (keepEditor) {
+    const { error: shareError } = await db().from("shares").insert({ workspace_id: ws, object_type: kind, object_id: id, user_id: from, role: "editor" });
+    if (shareError) incomplete = true;
+  }
   await recordVersion(kind, id, actor.personId, { message: `Handed over from ${fromName} to ${toName}`, always: true, handover: { from, to } });
   await audit(actor, { kind: "content.handed_over", object: { type: kind, id }, details: { from_id: from, from_name: fromName, to_id: to, to_name: toName, keep_editor: keepEditor } });
-  return true;
+  } catch {
+    incomplete = true;
+  }
+  return incomplete ? "incomplete" : "moved";
 }
 
 /** Hands over the ticked Dashboards and Decks (`items`, at most 50) or everything one person owns (`fromPersonId`) to a
@@ -104,8 +117,10 @@ export async function handOverContent(
     for (const d of dash) owner.set(`dashboard:${d.id}`, d.owner_id as string);
     for (const d of decks) owner.set(`deck:${d.id}`, d.owner_id as string);
     // As `removeMember` (handover.ts: "Only Owners remove an Owner"): an Admin may not take an Owner's things, private ones
-    // least of all. One lookup for every owner involved; an Admin is told the plain "not yours".
-    const ownerIds = actor.role === "owner" ? new Set<string>() : await ownersAmong(ws, [...new Set(owner.values())]);
+    // least of all. One lookup for the owners of the ticked items only; an Admin is told the plain "not yours".
+    const tickedOwners = new Set<string>();
+    for (const w of wanted) { const o = owner.get(`${w.kind}:${w.id}`); if (o) tickedOwners.add(o); }
+    const ownerIds = actor.role === "owner" ? new Set<string>() : await ownersAmong(ws, [...tickedOwners]);
     const names = new Map<string, string>();
     const results: ContentHandoverResult[] = [];
     for (const w of wanted) {
@@ -115,8 +130,8 @@ export async function handOverContent(
       if (from === to) { results.push({ ...w, ok: false, message: "It already belongs to them." }); continue; }
       if (!names.has(from)) names.set(from, await nameOf(from));
       try {
-        const ok = await moveOne(actor, w.kind, w.id, from, to, names.get(from)!, toName, keepEditor);
-        results.push({ ...w, ok, message: ok ? "Handed over." : "It changed hands meanwhile; look again." });
+        const moved = await moveOne(actor, w.kind, w.id, from, to, names.get(from)!, toName, keepEditor);
+        results.push({ ...w, ok: moved !== false, message: moved === "moved" ? "Handed over." : moved === "incomplete" ? "Handed over, but its record is incomplete." : "It changed hands meanwhile; look again." });
       } catch {
         results.push({ ...w, ok: false, message: "Could not be handed over. Try again." });
       }
@@ -131,20 +146,23 @@ export async function handOverContent(
     if (actor.role !== "owner" && from !== actor.personId && (await ownersAmong(ws, [from])).has(from)) throw new Forbidden(NOT_YOURS);
     // Everything they own, private included, by count only: names and content are never read.
     const fromName = await nameOf(from);
-    const todo: { kind: HandOverKind; id: number }[] = [];
-    for (const kind of HANDOVER_KINDS) {
-      const { data, error } = await db().from(TABLE[kind]).select("id").eq("workspace_id", ws).eq("owner_id", from).order("id").limit(PERSON_MAX);
-      if (error) throw new Error("Their things could not be read. Try again.");
-      for (const r of data ?? []) todo.push({ kind, id: r.id as number });
-    }
     let done = 0;
-    // Pages of 50: one failing item never stops the rest.
-    for (let i = 0; i < todo.length && i < PERSON_MAX; i += CONTENT_HANDOVER_MAX) {
-      for (const w of todo.slice(i, i + CONTENT_HANDOVER_MAX)) {
-        try { if (await moveOne(actor, w.kind, w.id, from, to, fromName, toName, keepEditor)) done++; } catch { /* counted as not done */ }
+    let asked = 0;
+    // Page by id until nothing is left, so no item past one read is skipped; one failing item never stops the rest.
+    for (const kind of HANDOVER_KINDS) {
+      for (let after = 0; ; ) {
+        const { data, error } = await db().from(TABLE[kind]).select("id").eq("workspace_id", ws).eq("owner_id", from).gt("id", after).order("id").limit(PERSON_MAX);
+        if (error) throw new Error("Their things could not be read. Try again.");
+        if (!data?.length) break;
+        for (const r of data) {
+          asked++;
+          try { if (await moveOne(actor, kind, r.id as number, from, to, fromName, toName, keepEditor)) done++; } catch { /* counted as not done */ }
+        }
+        after = data[data.length - 1].id as number;
+        if (data.length < PERSON_MAX) break;
       }
     }
-    answer = { mode: "person", done, failed: todo.length - done, results: [] };
+    answer = { mode: "person", done, failed: asked - done, results: [] };
   }
 
   // One notice for the lot, naming no item: the new owner finds them in Content.
