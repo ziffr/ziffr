@@ -1,6 +1,7 @@
 // A View Link shows no people's names unless its maker ticked "Show names" (ticket #590; GLOSSARY: View Link): one
 // Workspace with people everywhere a name can sit (owner, Metric names, the dashboard's introduction, widget words,
 // slides, a Snapshot's people and words, a frozen copy), every View Link read walked with names off and on.
+import { hashToken } from "./link-token";
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
@@ -86,7 +87,7 @@ describe("a View Link and people's names", () => {
     // The same links with names on: the people and their words are there, still without contact details.
     for (const l of await listViewLinks(owner, "dashboard", dash)) expect(l.showNames).toBe(false);
     for (const [name, token] of Object.entries(links)) {
-      const { data: row } = await db().from("view_links").select("id").eq("token", token).single();
+      const { data: row } = await db().from("view_links").select("id").eq("token_hash", hashToken(token)).single();
       await setViewLinkNames(owner, row!.id, true);
       const view = await openViewLink(token);
       // Words the owner wrote stay as written; the people the page carries never hold contact details.
@@ -130,7 +131,7 @@ describe("a View Link and people's names", () => {
     expect((await openViewLink(tokens[0]))!.data.people.map((p) => p.id)).toEqual([ben]);
     // A stored frozen row written before the cut, with everyone and their roles: the serve-time cut, end to end.
     const full = [ben, guest, contact, others[0].id, others[3].id].map((id) => ({ id, name: `Name ${id}`, role: "Head of Secrets", color: "#000", slack_handle: "", email: "", phone: null }));
-    const row = (await db().from("view_links").select("id").eq("token", tokens[2]).single()).data!;
+    const row = (await db().from("view_links").select("id").eq("token_hash", hashToken(tokens[2])).single()).data!;
     const cipher = await workspaceCipher(w.id);
     const base = (await openViewLink(tokens[2]))!;
     await db().from("view_links").update({ frozen: sealFrozenData(cipher, "view_links", row.id, mapViewWords({ ...base, data: { ...base.data, people: full } }, sealing(cipher, "view_links", row.id))) }).eq("id", row.id);
@@ -151,7 +152,7 @@ describe("a View Link and people's names", () => {
     const { w, owner, dash, others, ben } = await setUp();
     const token = await createViewLink(owner, "dashboard", dash, { ...dayInput, frozen: false, showNames: true });
     expect(leaks(await openViewLink(token), others).length).toBeGreaterThan(0);
-    const { data: row } = await db().from("view_links").select("id").eq("token", token).single();
+    const { data: row } = await db().from("view_links").select("id").eq("token_hash", hashToken(token)).single();
     await expect(setViewLinkNames(w.actor(ben, "member"), row!.id, false)).rejects.toEqual(expect.any(Forbidden));
     await setViewLinkNames(owner, row!.id, false);
     expect(leaks(await openViewLink(token), others)).toEqual([]);

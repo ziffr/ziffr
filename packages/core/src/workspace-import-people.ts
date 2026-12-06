@@ -7,6 +7,7 @@
 // Security: the plan holds database ids of the Workspace's own rows and the person's name as text from the file (shown
 // escaped, never put into HTML or a link); applying it never gives more than the file named, only to the person who
 // proved the invited address, and a Guest owns nothing.
+import { hashToken } from "./link-token";
 import { db } from "./db";
 import { randomBytes } from "node:crypto";
 
@@ -33,7 +34,7 @@ export const emptyPlan = (name: string): ImportPlan => ({ name, groups: [], shar
 /** Makes a person's held invitation. It lasts a year held, and 14 days from the moment it is released. */
 export async function holdInvitation(workspaceId: string, createdBy: string, person: { email: string; role: "admin" | "member" | "guest" }, plan: ImportPlan): Promise<void> {
   const { error } = await db().from("invitations").insert({
-    workspace_id: workspaceId, token: randomBytes(24).toString("base64url"), email: person.email.toLowerCase(), role: person.role, created_by: createdBy,
+    workspace_id: workspaceId, token_hash: hashToken(randomBytes(24).toString("base64url")), email: person.email.toLowerCase(), role: person.role, created_by: createdBy,
     expires_at: new Date(Date.now() + 365 * 86_400_000).toISOString(), held_at: new Date().toISOString(), import_plan: plan,
   });
   if (error) throw new Error("A person of the file could not be kept as an invitation.");

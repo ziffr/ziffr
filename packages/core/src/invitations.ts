@@ -8,6 +8,7 @@ import { assertRoomToInvite, assertPeopleRoomInWorkspace, PeopleAllowanceReached
 const acceptRoom: typeof withPeopleRoom = async (...a) => { try { return await withPeopleRoom(...a); } catch (e) { throw e instanceof PeopleAllowanceReached ? e.asPlain() : e; } };
 import { track } from "./analytics";
 import { randomBytes } from "node:crypto";
+import { hashToken } from "./link-token";
 import { db } from "./db";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
@@ -77,8 +78,8 @@ export const INVITATION_EMAILS_PER_SENDER = 50;
 /** Emails an invitation with its link (spec 0004), and notes on it whether that worked. Never throws: the
  * invitation stands either way, and the Team page says whether it went out. A send is claimed first, in one
  * database transaction with the limits (claim_invitation_email), so sends at once cannot pass them. */
-async function emailInvitation(id: number, sender: string, transport?: MailTransport): Promise<boolean> {
-  const { data: inv } = await db().from("invitations").select("id, workspace_id, token, email, role, expires_at, email_sends, workspaces(name), created_by, profiles!invitations_created_by_fkey(name, email)").eq("id", id).maybeSingle();
+async function emailInvitation(id: number, sender: string, transport?: MailTransport, known?: string): Promise<boolean> {
+  const { data: inv } = await db().from("invitations").select("id, workspace_id, email, role, expires_at, email_sends, workspaces(name), created_by, profiles!invitations_created_by_fkey(name, email)").eq("id", id).maybeSingle();
   if (!inv?.email || inv.email_sends >= MAX_SENDS) return false;
   // A trial says so, until when and what follows (spec 0040), and its mail must carry the one-click stop: an address
   // nobody proved gets this one email, and may end any more from every Workspace here. Where no key can sign the link,
@@ -114,7 +115,10 @@ async function emailInvitation(id: number, sender: string, transport?: MailTrans
   const by = { name: inviter, email: inviterRow?.email, did: "invited you to" };
   const until = new Date(inv.expires_at).toISOString().slice(0, 10);
   const stopUrl = stopToken ? linkTo(`/api/unsubscribe/invitations/${stopToken}`) : undefined;
-  const join = linkTo(`/invite/${inv.token}`);
+  // Only the hash is kept, so a send without the secret (a resend, a released import) makes a new one: the invitation's earlier link stops working,
+  // but only once the mail has gone out and the new hash is stored (below), so a failed send leaves the earlier link valid.
+  const secret = known ?? token();
+  const join = linkTo(`/invite/${secret}`);
   const stop = stopUrl ? { label: "Do not invite me again (from any workspace on this Ziffr)", link: "Do not invite me again from any workspace on this Ziffr", url: stopUrl } : undefined;
   try {
     const words = [
@@ -130,6 +134,11 @@ async function emailInvitation(id: number, sender: string, transport?: MailTrans
     const action = { label: "Accept the invitation", url: join };
     const text = stop ? `${words}\n\n${stop.label}: ${stop.url}` : words;
     await sendMail({ to: inv.email, subject: trialEnds ? "You are invited to a trial of Ziffr" : "You are invited to a workspace on Ziffr", text, ...(stopUrl ? { unsubscribe: stopUrl } : {}), action, ...(await brandedParts(inv.workspace_id, { text: words, action, ...(stop ? { stop } : {}) }, by)) }, inv.workspace_id, transport);
+    if (!known) {
+      // One update, after the send: the earlier link stays valid until this new one is stored.
+      const { error: saveError } = await db().from("invitations").update({ token_hash: hashToken(secret) }).eq("id", id);
+      if (saveError) throw new Error("save");
+    }
     return true;
   } catch (e) {
     // Only the kind of failure: the server's own words may hold addresses or settings.
@@ -158,7 +167,7 @@ export async function inviteByEmail(actor: Actor, input: { email: string; role: 
   }
   const t = token();
   const { data: made, error } = await db().from("invitations").insert({
-    workspace_id: actor.workspaceId, token: t, email, role: input.role, contact_person_id: input.contactPersonId ?? null,
+    workspace_id: actor.workspaceId, token_hash: hashToken(t), email, role: input.role, contact_person_id: input.contactPersonId ?? null,
     created_by: actor.personId, expires_at: new Date(Date.now() + 14 * DAY).toISOString(), address_key: mailboxKey(email),
   }).select("id").single();
   // The trial's limits (people, one open invitation per address, no invitation before an Owner's or Admin's first value) are the database's.
@@ -169,7 +178,7 @@ export async function inviteByEmail(actor: Actor, input: { email: string; role: 
   const name = input.contactPersonId ? await personName(input.contactPersonId, actor.workspaceId) : email;
   await audit(actor, { kind: "invitation.created", object: { type: "invitation", id: made.id, name }, details: { role: input.role, by: "email", contact: Boolean(input.contactPersonId) } });
   track(actor, "invitation_sent", { role: input.role, by: "email" });
-  const emailed = send && (await mailOn()) ? await emailInvitation(made.id, actor.personId, transport) : false;
+  const emailed = send && (await mailOn()) ? await emailInvitation(made.id, actor.personId, transport, t) : false;
   return { token: t, emailed };
 }
 
@@ -228,7 +237,7 @@ export async function createInviteLink(actor: Actor, role: "member" | "guest"): 
   assertMayGrant(actor, role);
   await assertRoomToInvite(actor.workspaceId, role, null, actor.personId);
   const t = token();
-  const { data: made, error } = await db().from("invitations").insert({ workspace_id: actor.workspaceId, token: t, role, created_by: actor.personId, expires_at: new Date(Date.now() + 7 * DAY).toISOString() }).select("id").single();
+  const { data: made, error } = await db().from("invitations").insert({ workspace_id: actor.workspaceId, token_hash: hashToken(t), role, created_by: actor.personId, expires_at: new Date(Date.now() + 7 * DAY).toISOString() }).select("id").single();
   if (error || !made) throw new Error("The link could not be made.");
   await audit(actor, { kind: "invitation.created", object: { type: "invitation", id: made.id, name: "Invite link" }, details: { role, by: "link" } });
   track(actor, "invitation_sent", { role, by: "link" });
@@ -270,7 +279,7 @@ async function askedCount(workspaceId: string, contactId: string | null): Promis
 /** What an invitation offers, for its page: the workspace, the role, whether it still works and, only while it does, who invited (shortened as in the email). Nothing else. */
 export async function invitationFor(t: string, viewerEmail?: string | null) {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(String(t))) return null;
-  const { data: inv } = await db().from("invitations").select("workspace_id, email, role, expires_at, revoked_at, accepted_at, held_at, workspaces(name), created_by, contact_person_id").eq("token", t).maybeSingle();
+  const { data: inv } = await db().from("invitations").select("workspace_id, email, role, expires_at, revoked_at, accepted_at, held_at, workspaces(name), created_by, contact_person_id").eq("token_hash", hashToken(t)).maybeSingle();
   if (!inv) return null;
   const usable = !inv.revoked_at && !inv.accepted_at && !inv.held_at && inv.expires_at > new Date().toISOString();
   // A trial says so (spec 0040): who invited, until when and what follows, the words the email has. Only what the email itself told.
@@ -290,7 +299,7 @@ export async function invitationFor(t: string, viewerEmail?: string | null) {
  * role). An email invitation needs that very address, verified, and works once. Returns the workspace. */
 export async function acceptInvitation(who: SignedIn, t: string): Promise<string> {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(String(t))) throw new Forbidden();
-  const { data: inv } = await db().from("invitations").select("*").eq("token", t).maybeSingle();
+  const { data: inv } = await db().from("invitations").select("*").eq("token_hash", hashToken(t)).maybeSingle();
   // A held invitation (a person of an imported file) works only once the new Owner has pressed "Invite everyone".
   if (!inv || inv.held_at || inv.revoked_at || inv.accepted_at || inv.expires_at <= new Date().toISOString()) throw new Error("This invitation does not work any more. Ask for a new one.");
   // In a trial only an invitation by email works, while it runs: a link cannot be counted or limited by address.

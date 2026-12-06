@@ -6,6 +6,7 @@
 // after the Owner's own value, and is invited as a Guest, the least that can send values.
 // Visibility is the product: only the Owner of a Workspace First Steps made gets an answer. It holds names the Owner may
 // see and, once, the link of an invitation they just made that was not emailed; no address but the one they typed.
+import { hashToken } from "./link-token";
 import { Refused, type Actor } from "./actor";
 import { askingHour, addDaysTo, nextAskingDay, nextAskingRun } from "./asking-schedule";
 import { db } from "./db";
@@ -164,7 +165,7 @@ async function colleagueFor(actor: Actor, email: string, since: string, transpor
     throw e;
   }
   if (made.emailed) return { ...found, state: "invited" };
-  const { data } = await db().from("invitations").select("email_error").eq("workspace_id", ws).eq("token", made.token).maybeSingle();
+  const { data } = await db().from("invitations").select("email_error").eq("workspace_id", ws).eq("token_hash", hashToken(made.token)).maybeSingle();
   return { ...found, state: "link", note: again ? NOT_AGAIN : ((data?.email_error as string | null) ?? null), link: linkTo(`/invite/${made.token}`) };
 }
 

@@ -16,7 +16,7 @@ vi.mock("@/app/access-actions", () => ({
   requestAccess: async () => "",
 }));
 vi.mock("@/app/view-link-actions", () => ({
-  listViewLinks: async () => [{ id: 1, label: "Advisory board", token: "t", revoked: false, expires_at: "2999-01-01", frozen: false, showNames: false, snapshotLabel: null }],
+  listViewLinks: async () => [{ id: 1, label: "Advisory board", revoked: false, expires_at: "2999-01-01", frozen: false, showNames: false, snapshotLabel: null }],
   createViewLink: async () => ({ ok: true, value: "t" }),
   fixListsForLink: async () => ({}),
   revokeViewLink: async () => ({}),

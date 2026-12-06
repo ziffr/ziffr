@@ -2,6 +2,7 @@
 // invitation email of a trial says it is a trial, until when and what follows, and carries a one-click stop link; using
 // it stops invitation emails to that address from every Workspace and costs no limit; the accept page says the same; a
 // trial's name for its Owner is what Members are shown.
+import { hashToken } from "./link-token";
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { setCloudTrialLimits } from "./cloud-api";
@@ -151,7 +152,7 @@ describe("what the accept page and the bar say", () => {
     expect((await invitationFor(token))?.trial).toBeNull();
     const t = await ws();
     const { token: t2 } = await inviteByEmail(t.actor, { email: address(), role: "member" }, transport);
-    await db().from("invitations").update({ revoked_at: new Date().toISOString() }).eq("token", t2);
+    await db().from("invitations").update({ revoked_at: new Date().toISOString() }).eq("token_hash", hashToken(t2));
     expect((await invitationFor(t2))?.trial).toBeNull();
   });
   it("gives the trial's status the Owner's name, for the Members' bar", async () => {

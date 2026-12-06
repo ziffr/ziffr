@@ -1,6 +1,7 @@
 // Importing a Workspace Export against the real database (spec 0040, ticket 9): the file becomes a new Workspace through
 // the core's ordinary operations, sealed under its own key; a bad file or a stopped job leaves nothing; people are
 // held invitations that send nothing until the Owner invites them; nothing of the file is an id or reaches HTML raw.
+import { hashToken } from "./link-token";
 import { randomUUID } from "node:crypto";
 import { stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -162,25 +163,28 @@ describe("a sound file", () => {
     const held = await openInvitations(actor);
     expect(held.map((i) => [i.email, i.role, i.name, Boolean(i.held_at)]).sort()).toEqual([["ada@example.com", "member", "Ada <i>Lovelace</i>", true], ["gus@example.com", "guest", "Gus", true]]);
     expect(JSON.stringify(held)).not.toMatch(/token|import_plan|groups/);
-    const { data: raw } = await db().from("invitations").select("id, token, email, email_sends").eq("workspace_id", ws);
+    const { data: raw } = await db().from("invitations").select("id, email, email_sends").eq("workspace_id", ws);
     expect(raw!.every((r) => r.email_sends === 0)).toBe(true);
     const ada = raw!.find((r) => r.email === "ada@example.com")!;
+    // Only a hash is kept, so the test gives this invitation a secret it knows.
+    const adaToken = "held-ada-secret-held-ada-secret";
+    await db().from("invitations").update({ token_hash: hashToken(adaToken) }).eq("id", ada.id);
     // Not usable while held: its page says so, and joining is refused.
-    expect((await invitationFor(ada.token as string))!.usable).toBe(false);
+    expect((await invitationFor(adaToken))!.usable).toBe(false);
     const stranger = await w.person("member", { email: "ada@example.com" });
-    await expect(acceptInvitation({ personId: stranger, verifiedEmail: "ada@example.com" }, ada.token as string)).rejects.toThrow(/does not work any more/);
+    await expect(acceptInvitation({ personId: stranger, verifiedEmail: "ada@example.com" }, adaToken)).rejects.toThrow(/does not work any more/);
     // Only the Owner invites everyone; mail is off here, so nothing goes out but every invitation is released.
     await expect(inviteEveryone({ ...actor, role: "admin" })).rejects.toThrow(/Only the Owner/);
     // The Owner may change a role before anyone is invited; nobody else may, and a released one is no longer held.
     await expect(setHeldRole({ ...actor, role: "admin" }, raw![0].id as number, "guest")).rejects.toThrow(/Only the Owner/);
-    await setHeldRole(actor, (await db().from("invitations").select("id").eq("token", ada.token).single()).data!.id as number, "admin");
-    expect((await db().from("invitations").select("role").eq("token", ada.token).single()).data?.role).toBe("admin");
+    await setHeldRole(actor, (await db().from("invitations").select("id").eq("token_hash", hashToken(adaToken)).single()).data!.id as number, "admin");
+    expect((await db().from("invitations").select("role").eq("token_hash", hashToken(adaToken)).single()).data?.role).toBe("admin");
     expect(await inviteEveryone(actor)).toEqual({ released: 2, emailed: 0 });
-    await expect(setHeldRole(actor, (await db().from("invitations").select("id").eq("token", ada.token).single()).data!.id as number, "guest")).rejects.toThrow();
+    await expect(setHeldRole(actor, (await db().from("invitations").select("id").eq("token_hash", hashToken(adaToken)).single()).data!.id as number, "guest")).rejects.toThrow();
     expect(await inviteEveryone(actor)).toEqual({ released: 0, emailed: 0 });
-    expect((await invitationFor(ada.token as string))!.usable).toBe(true);
+    expect((await invitationFor(adaToken))!.usable).toBe(true);
     // Joining applies what the file said of Ada: her Group, what was shared with her, the Metric she owned and sent values for.
-    await acceptInvitation({ personId: stranger, verifiedEmail: "ada@example.com" }, ada.token as string);
+    await acceptInvitation({ personId: stranger, verifiedEmail: "ada@example.com" }, adaToken);
     const orders = (await metricsOf(ws))[0];
     expect((await db().from("metrics").select("owner_id").eq("id", orders.id).single()).data?.owner_id).toBe(stranger);
     expect((await db().from("tokens").select("submitter_id").eq("metric_id", orders.id).eq("submitter_id", stranger)).data).toHaveLength(1);

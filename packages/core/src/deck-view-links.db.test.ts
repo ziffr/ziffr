@@ -1,5 +1,6 @@
 // View Links of made decks against the real database (spec 0069, ticket #1369; GLOSSARY: View Link, Deck, Slide): what
 // someone with the link is sent, live and frozen, who may make one, and that nothing else of the deck leaves with it.
+import { hashToken } from "./link-token";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
 import { createDashboard, placeWidget } from "./dashboards";
@@ -46,7 +47,7 @@ async function setup() {
     if (error) throw new Error(error.message);
   };
   const link = (frozen = false, showNames = false) => createViewLink(w.actor(sara), "deck", deck, input(frozen, showNames));
-  const row = async (token: string) => (await db().from("view_links").select("*").eq("token", token).single()).data!;
+  const row = async (token: string) => (await db().from("view_links").select("*").eq("token_hash", hashToken(token)).single()).data!;
   return { w, sara, ben, own, lent, dashboard, deck, ownSlide, lentSlide, slides, stored, store, link, row };
 }
 
@@ -173,7 +174,7 @@ describe("a frozen View Link of a made deck", () => {
     const { frozen } = await t.row(token);
     expect(await openViewLink(token)).not.toBeNull();
     const document = { ...frozen.data.document, format: "ziffr.deck/9" };
-    const { error } = await db().from("view_links").update({ frozen: { ...frozen, data: { ...frozen.data, document } } }).eq("token", token);
+    const { error } = await db().from("view_links").update({ frozen: { ...frozen, data: { ...frozen.data, document } } }).eq("token_hash", hashToken(token));
     expect(error).toBeNull();
     expect(await openViewLink(token)).toBeNull();
   });
@@ -233,7 +234,7 @@ describe("who gets a View Link of a made deck", () => {
     const t = await setup();
     for (const change of [{ revoked_at: new Date().toISOString() }, { expires_at: day(-1) }]) {
       const token = await t.link();
-      const { error } = await db().from("view_links").update(change).eq("token", token);
+      const { error } = await db().from("view_links").update(change).eq("token_hash", hashToken(token));
       expect(error).toBeNull();
       expect(await openViewLink(token)).toBeNull();
     }
@@ -263,7 +264,7 @@ describe("who gets a View Link of a made deck", () => {
   it("fails closed for a link that kept no list of slides", async () => {
     const t = await setup();
     const token = await t.link();
-    await db().from("view_links").update({ shape_ids: null }).eq("token", token);
+    await db().from("view_links").update({ shape_ids: null }).eq("token_hash", hashToken(token));
     expect(await openViewLink(token)).toBeNull();
   });
 });

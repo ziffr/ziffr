@@ -1,4 +1,5 @@
 // Handover when someone leaves, through the core, against the real database (ticket #17).
+import { hashToken } from "./link-token";
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
@@ -87,7 +88,7 @@ describe("after the review of #17", () => {
     expect((await db().from("workflows").select("config").eq("id", untouched).single()).data!.config).toEqual(before);
     expect(await openViewLink(token)).toBeNull();
     expect((await db().from("actions").select("asker_id").eq("id", asked).single()).data!.asker_id).toBe(ann);
-    expect((await db().from("invitations").select("revoked_at").eq("token", link).single()).data!.revoked_at).not.toBeNull();
+    expect((await db().from("invitations").select("revoked_at").eq("token_hash", hashToken(link)).single()).data!.revoked_at).not.toBeNull();
   });
   it("checks in the database that only Owners remove Owners", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");

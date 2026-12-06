@@ -1,5 +1,6 @@
 // The Audit Log through the core, against the real database (spec 0008): what is recorded, who reads it, what they
 // may see of it, the filters, the CSV export, and that the database keeps it add-only.
+import { hashToken } from "./link-token";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden, type KeyActor } from "./actor";
 import { db } from "./db";
@@ -40,7 +41,7 @@ describe("recording", () => {
     await setRole(owner, ben, "admin");
     const inviteToken = (await inviteByEmail(owner, { email: "new@audit.test", role: "member" })).token;
     await createInviteLink(owner, "guest");
-    const { data: open } = await db().from("invitations").select("id, token").eq("workspace_id", w.id).order("id");
+    const { data: open } = await db().from("invitations").select("id, token_hash").eq("workspace_id", w.id).order("id");
     await revokeInvitation(owner, open![1].id);
     const newcomer = await w.person("guest");
     await db().from("memberships").delete().eq("workspace_id", w.id).eq("user_id", newcomer);
@@ -90,7 +91,7 @@ describe("recording", () => {
     // Never a secret: no invitation token, no Contact's address.
     const all = JSON.stringify(rows);
     expect(all).not.toContain(inviteToken);
-    expect(all).not.toContain(open![1].token);
+    expect(all).not.toContain(open![1].token_hash);
     expect(all).not.toContain("cleo@contact.test");
   });
 
@@ -106,7 +107,7 @@ describe("recording", () => {
     const d = await createDashboard(owner, "Monthly");
     await shareWithGroup(owner, "dashboard", d, g!.id, "editor");
     const linkToken = await createViewLink(owner, "dashboard", d, { label: "Investors", expires: inDays(5), frozen: false });
-    const { data: link } = await db().from("view_links").select("id").eq("token", linkToken).single();
+    const { data: link } = await db().from("view_links").select("id").eq("token_hash", hashToken(linkToken)).single();
     await revokeViewLink(owner, link!.id);
     await revokeViewLink(owner, link!.id);
     const key = await createAccessKey(w.actor(ben, "member"), { name: "Feed", scopes: ["metrics:read"], expiresOn: inDays(10) });

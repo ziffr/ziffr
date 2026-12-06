@@ -1,6 +1,7 @@
 // Transfer ownership (GLOSSARY: Workspace Role; spec 0071, ticket #1418) through the core, against the real database and
 // the local Mailpit: who may do it, to whom, that both are told and the Audit Log has it, and that no Workspace is ever
 // left without an Owner.
+import { hashToken } from "./link-token";
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
@@ -109,7 +110,7 @@ describe("Transfer ownership", () => {
     await transferOwnership(w.actor(sara), ben);
     expect((await openInvitations(w.actor(ben, "owner"))).map((i) => i.email).sort()).toEqual(kept.map((k) => k.email).sort());
     await expect(acceptInvitation({ personId: `t-${randomUUID()}`, verifiedEmail: mine.email }, mine.token)).rejects.toThrow(/does not work any more/);
-    expect((await db().from("invitations").select("revoked_at").eq("token", elsewhere.token).single()).data!.revoked_at).toBeNull();
+    expect((await db().from("invitations").select("revoked_at").eq("token_hash", hashToken(elsewhere.token)).single()).data!.revoked_at).toBeNull();
     const { data: events } = await db().from("audit_events").select("*").eq("workspace_id", w.id).eq("kind", "invitation.revoked");
     expect(events).toHaveLength(1);
   });

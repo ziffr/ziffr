@@ -11,6 +11,7 @@
 // not one afterwards. Only the person's own open Self-check on a Metric made here is shown and confirmed, through
 // confirmOwnValue. What comes back holds names and values the person may see and, once, the link of an invitation they
 // just made that was not emailed; never an address.
+import { hashToken } from "./link-token";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { linkTo } from "./deliveries";
@@ -209,7 +210,7 @@ async function inviteOne(actor: Actor, who: PackInvitee, email: string, transpor
   try {
     const made = await inviteByEmail(actor, { email, role: who.role, contactPersonId: who.id }, transport);
     if (made.emailed) return { ...one, state: "emailed", words: "Invitation sent." };
-    const { data } = await db().from("invitations").select("email_error").eq("workspace_id", actor.workspaceId).eq("token", made.token).maybeSingle();
+    const { data } = await db().from("invitations").select("email_error").eq("workspace_id", actor.workspaceId).eq("token_hash", hashToken(made.token)).maybeSingle();
     return { ...one, state: "link", words: `${(data?.email_error as string | null) ?? "Not emailed."} Send them this link.`, link: linkTo(`/invite/${made.token}`) };
   } catch (e) {
     const why = wordsForPeople(e);
