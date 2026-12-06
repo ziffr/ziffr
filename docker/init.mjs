@@ -12,6 +12,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { chmodSync, chownSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { demoSettingsForClock } from "./clock-schedule.mjs";
 import { authAllowList } from "./auth-allow-list.mjs";
+import { organisationNameForStart } from "./organisation-name.mjs";
 
 const DIR = process.env.ZIFFR_KEYS_DIR || "/keys";
 const env = process.env;
@@ -20,7 +21,11 @@ const set = (v) => typeof v === "string" && v.trim() !== "";
 // --- Keys: made once, kept in the volume -------------------------------------------------------------------------
 
 const keptFile = `${DIR}/keys.json`;
-const kept = existsSync(keptFile) ? JSON.parse(readFileSync(keptFile, "utf8")) : {};
+const firstStart = !existsSync(keptFile);
+const kept = firstStart ? {} : JSON.parse(readFileSync(keptFile, "utf8"));
+// Whether this Installation started fresh, kept so that a first start whose database step failed still gets the fallback
+// Organisation name on the retry, while an Installation that already ran is never renamed by us (#2119).
+kept.freshInstall ??= firstStart;
 const random = (bytes, enc = "base64url") => randomBytes(bytes).toString(enc);
 const keep = (name, make) => (kept[name] ??= make());
 
@@ -80,6 +85,13 @@ if (set(env.ZIFFR_ADMIN_URL)) {
   }
 }
 
+// --- The Organisation's name (#2119) -----------------------------------------------------------------------------
+
+// The migration names the implicit Organisation "Installation"; docker/migrate.mjs renames it to this, only while it still
+// has that name. Given (ZIFFR_ORGANISATION_NAME) or, on a fresh Installation, "My organisation".
+const organisation = organisationNameForStart({ given: env.ZIFFR_ORGANISATION_NAME, fresh: kept.freshInstall === true });
+if (!organisation.ok) fail(`ZIFFR_ORGANISATION_NAME: ${organisation.reason}`);
+
 // --- Mail: the mail server given, or Mailpit inside the stack ------------------------------------------------------
 
 const smtpUrl = set(env.ZIFFR_SMTP_URL) ? env.ZIFFR_SMTP_URL : "smtp://mail:1025";
@@ -132,7 +144,7 @@ const demoFixed = demoOnly || set(env.ZIFFR_DEMO) || demo === "0";
 
 // The app's own settings from .env (Slack, replies by email, providers offered, the user guide…): every ZIFFR_*
 // setting except those that belong to the stack, never Auth's provider secrets or the keys made here.
-const STACK_ONLY = new Set(["ZIFFR_DB_PASSWORD", "ZIFFR_JWT_SECRET", "ZIFFR_DOMAIN", "ZIFFR_HTTP_PORT", "ZIFFR_HTTPS_PORT", "ZIFFR_MAIL_PORT", "ZIFFR_IMAGE", "ZIFFR_KEYS_DIR"]);
+const STACK_ONLY = new Set(["ZIFFR_DB_PASSWORD", "ZIFFR_JWT_SECRET", "ZIFFR_DOMAIN", "ZIFFR_HTTP_PORT", "ZIFFR_HTTPS_PORT", "ZIFFR_MAIL_PORT", "ZIFFR_IMAGE", "ZIFFR_KEYS_DIR", "ZIFFR_ORGANISATION_NAME"]);
 // The Usage Feed (spec 0031) runs from the clock, which gets these in its own file below; the app never reads them.
 const USAGE_FEED_SETTINGS = ["ZIFFR_USAGE_KEY", "ZIFFR_USAGE_FEED_KEY", "ZIFFR_USAGE_SOURCE_URL", "ZIFFR_USAGE_FEED_URL"];
 for (const k of USAGE_FEED_SETTINGS) STACK_ONLY.add(k);
@@ -165,6 +177,8 @@ const files = {
     SUPABASE_URL: "http://proxy:8000",
     SUPABASE_SERVICE_ROLE_KEY: kept.serviceRoleKey,
     ZIFFR_DEMO: demo,
+    // Only what is to be applied; docker/migrate.mjs renames the Organisation while it is still called "Installation".
+    ...(organisation.name ? { ZIFFR_ORGANISATION_NAME: organisation.name } : {}),
   },
   // The clock seeds the demo nightly and tends trials hourly wherever they are offered, from this file or the
   // Installation settings page (spec 0025); a job for something not offered answers 404 and the clock says nothing.

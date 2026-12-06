@@ -5,8 +5,8 @@
 #
 #   curl -fsSL https://github.com/ziffr/ziffr/releases/latest/download/install.sh | sh
 #
-# Without a terminal to ask in (CI, a provisioning script), it takes ZIFFR_DIR, ZIFFR_DOMAIN, ZIFFR_SMTP_URL and
-# ZIFFR_MAIL_FROM from the environment.
+# Without a terminal to ask in (CI, a provisioning script), it takes ZIFFR_DIR, ZIFFR_DOMAIN, ZIFFR_SMTP_URL,
+# ZIFFR_MAIL_FROM and ZIFFR_ORGANISATION_NAME (what the organisation is called) from the environment.
 set -eu
 
 # The release writes its version here in the copy it attaches (scripts/release-files.mjs); on main it is a placeholder.
@@ -59,6 +59,19 @@ else
       y | Y | yes | 1) demo=1 ;;
     esac
   fi
+  # What the organisation is called, shown to everyone in Ziffr. Only asked with a terminal; empty keeps the default.
+  orgname=$(ask "What is your organisation called? (press Enter to skip)" "${ZIFFR_ORGANISATION_NAME:-}")
+  orgname=$(printf '%s' "$orgname" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+  if [ -n "$orgname" ]; then
+    # Control characters (tabs, escapes) are refused here with a plain message; docker/init.mjs checks the same again.
+    if printf '%s' "$orgname" | LC_ALL=C grep -q '[[:cntrl:]]'; then
+      fail "The organisation name cannot contain tabs or other control characters."
+    fi
+    [ "$(printf '%s' "$orgname" | wc -m | tr -d ' ')" -le 80 ] || fail "The organisation name can have at most 80 characters."
+    case "$orgname" in
+      *\'*) fail "The organisation name cannot contain a single quote; set it in the settings file by hand." ;;
+    esac
+  fi
   from=""
   if [ -n "$smtp" ]; then
     from=$(ask "Sender" "${ZIFFR_MAIL_FROM:-Ziffr <ziffr@${domain:-localhost}>}")
@@ -72,6 +85,7 @@ else
     say "# Ziffr's settings (docker/README.md lists them all). The keys are made on the first start and kept in the"
     say "# Docker volume ziffr_keys: back it up with ziffr_db."
     say "ZIFFR_DOMAIN=${domain}"
+    [ -z "$orgname" ] || say "ZIFFR_ORGANISATION_NAME='${orgname}'"
     [ -z "$demo" ] || say "ZIFFR_DEMO=1"
     if [ -n "$smtp" ]; then
       say "ZIFFR_SMTP_URL='${smtp}'"

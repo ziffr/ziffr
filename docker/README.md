@@ -49,6 +49,7 @@ All go in `.env` next to `compose.yml`, and all are optional. After changing one
 | Setting | What it is |
 | --- | --- |
 | `ZIFFR_DOMAIN` | The domain people reach Ziffr at, such as `ziffr.example.com`. Empty: `http://localhost` |
+| `ZIFFR_ORGANISATION_NAME` | What your organisation is called, 1 to 80 characters without line breaks or tabs, in single quotes. The installer asks for it. Empty on a new Installation: "My organisation". Applied only while the organisation still has its first name, so a rename in Ziffr is kept; an Installation that already runs is not renamed |
 | `ZIFFR_SMTP_URL`, `ZIFFR_MAIL_FROM` | Your mail server, as `'smtps://user:password@smtp.example.com:465'`, and the sender, as `'Ziffr <ziffr@example.com>'`. Used for sign-in links too. Put them in single quotes. Without them, emails go to Mailpit ([email](../docs/guides/email.md)), unless an Installation Admin sets a mail server on the Installation settings page; sign-in links always use these |
 | `ZIFFR_INSTALLATION_ADMINS` | Addresses of the people who run this Installation, separated by commas; they open `/installation` without the setup code from `docker compose logs app` ([Installation settings](../docs/guides/self-hosting.md#installation-settings)) |
 | `ZIFFR_AUTH_PROVIDERS` and `SUPABASE_AUTH_EXTERNAL_*` | Sign-in with Google, Microsoft, GitHub or LinkedIn, as in `.env.example`. The provider's redirect address is `https://<your domain>/auth/v1/callback` |

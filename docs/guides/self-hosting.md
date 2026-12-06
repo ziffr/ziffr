@@ -20,11 +20,13 @@ Open http://localhost, sign in with your email address (without a mail server th
 
 On a server, point a domain at it, open ports 80 and 443, and put `ZIFFR_DOMAIN=ziffr.example.com` in a `.env` file next to `compose.yml`. Ziffr is then at `https://ziffr.example.com` with a certificate from Let's Encrypt. Your mail server goes in the same file as `ZIFFR_SMTP_URL` and `ZIFFR_MAIL_FROM`.
 
-Or let the installer ask for the folder, the domain and the mail server:
+Or let the installer ask for the folder, the domain, the mail server and what your organisation is called:
 
 ```sh skip="installs Ziffr with Docker"
 curl -fsSL https://github.com/ziffr/ziffr/releases/latest/download/install.sh | sh
 ```
+
+The organisation name (1 to 80 characters, no line breaks or tabs) is the one people see in Ziffr. Press Enter to skip it and it is called "My organisation". With the two commands above, set `ZIFFR_ORGANISATION_NAME='Acme GmbH'` next to `compose.yml` the same way. It is applied only while the organisation still has its first name, so a rename in Ziffr is never overwritten; an Installation that already runs keeps its name until an Installation Admin renames it.
 
 The stack makes its own keys on the first start, applies the migrations on every start and calls the two jobs itself, so steps 1 to 5 below are done for you. [docker/README.md](../../docker/README.md) lists every setting, and says how to upgrade and back up an Installation run with Docker.
 

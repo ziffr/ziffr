@@ -140,13 +140,21 @@ wait_healthy() {
 
 # --- Step 1: a fresh install with the installer, into an empty folder and volumes ------------------------------------------
 step "Step 1: fresh install with docker/install.sh"
+# The organisation's name the installer is given (ticket #2119); the migration's "Installation" must never be what shows.
+E2E_ORGANISATION="E2E Organisation"
 prepare "$WORK/install"
 (
   cd "$DIR"
-  ZIFFR_NONINTERACTIVE=1 ZIFFR_DIR="$DIR" ZIFFR_COMPOSE_URL="file://$HERE/compose.yml" sh "$HERE/install.sh" > "$WORK/install.log" 2>&1 || { cat "$WORK/install.log" >&2; exit 1; }
+  ZIFFR_NONINTERACTIVE=1 ZIFFR_ORGANISATION_NAME="$E2E_ORGANISATION" ZIFFR_DIR="$DIR"ZIFFR_COMPOSE_URL="file://$HERE/compose.yml" sh "$HERE/install.sh" > "$WORK/install.log" 2>&1 || { cat "$WORK/install.log" >&2; exit 1; }
 )
 wait_healthy || { echo "the app does not answer ok" >&2; exit 1; }
 [ "$(curl -fsS "$SITE/api/health")" = "ok" ] && ok "the installer started the stack and the app answers"
+# The migrate step named the implicit Organisation before the app started (the app waits for it).
+if [ -n "$E2E_ORGANISATION" ]; then
+  org_name=$(compose_in exec -T db psql -U postgres -d postgres -tA -c "select name from organisations where implicit order by created_at, id limit 1" < /dev/null | tr -d '\r')
+  [ "$org_name" = "$E2E_ORGANISATION" ] || { echo "the organisation is called '$org_name', not '$E2E_ORGANISATION'" >&2; exit 1; }
+  ok "the organisation carries the name the installer was given"
+fi
 ZIFFR_MAILPIT_URL="$ZIFFR_E2E_MAILPIT" sh "$HERE/smoke-test.sh" "$SITE" > "$WORK/smoke.log" 2>&1 || { cat "$WORK/smoke.log" >&2; exit 1; }
 ok "the smoke test's checks pass on the fresh install"
 
