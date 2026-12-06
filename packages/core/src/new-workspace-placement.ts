@@ -8,6 +8,7 @@ import { installationIsHosted, organisationsAdministeredBy } from "./organisatio
 import { resolveWorkspaceAllowance } from "./workspace-allowance";
 import { trialSettingsInEffect } from "./trials";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { switcherOrganisationLabels, type WorkspaceOrganisationRow } from "./switcher-organisation-labels";
 
 /** The Organisations the person administers, without the implicit one (the demo's and the unowned Workspaces' home: nobody
  * places a new Workspace there). */
@@ -74,13 +75,12 @@ export async function checkChosenOrganisation(personId: string, organisationId: 
 export async function organisationNamesOfWorkspaces(workspaces: { id: string; role: string }[]): Promise<Map<string, string> | null> {
   const ids = workspaces.filter((w) => w.role !== "guest").map((w) => w.id);
   if (ids.length < 2 || !(await installationIsHosted())) return null;
-  const { data, error } = await db().from("workspaces").select("id, organisations(id, name)").in("id", ids);
+  const { data, error } = await db().from("workspaces").select("id, organisations(id, name, implicit)").in("id", ids);
   if (error) return null;
-  const names = new Map<string, string>();
-  const orgs = new Set<string>();
-  for (const w of data ?? []) {
-    const o = (w as unknown as { id: string; organisations: { id: string; name: string } | null }).organisations;
-    if (o) { names.set((w as { id: string }).id, o.name); orgs.add(o.id); }
-  }
-  return orgs.size > 1 ? names : null;
+  // Hosted only (checked above): the implicit Organisation's name is not given out, its Workspaces have no entry (#2116).
+  // A self-hosted Installation returns before this point and shows no Organisation names in the switcher.
+  return switcherOrganisationLabels((data ?? []).map((w) => ({
+    id: (w as { id: string }).id,
+    organisation: (w as unknown as { organisations: WorkspaceOrganisationRow["organisation"] }).organisations,
+  })));
 }

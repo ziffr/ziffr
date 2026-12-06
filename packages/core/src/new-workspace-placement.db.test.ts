@@ -118,6 +118,9 @@ describe("where a new Workspace goes (#2105)", () => {
     const b = await made(person, "B", second.id);
     const both = await organisationNamesOfWorkspaces([{ id: a, role: "owner" }, { id: b, role: "owner" }]);
     expect(both?.get(b)).toBe("Second org");
+    // The implicit Organisation's name is never given out: its Workspace has no entry (#2116).
+    expect(both?.has(a)).toBe(false);
+    expect([...(both?.values() ?? [])]).not.toContain("Installation");
     expect(await organisationNamesOfWorkspaces([{ id: a, role: "owner" }])).toBeNull();
     const a2 = await made(person, "A2");
     expect(await organisationNamesOfWorkspaces([{ id: a, role: "owner" }, { id: a2, role: "owner" }])).toBeNull();
