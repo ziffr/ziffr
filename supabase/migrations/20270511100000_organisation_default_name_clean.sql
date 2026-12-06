@@ -2,8 +2,8 @@
 -- 20270510100000_organisation_default_name.sql) now (1) falls back to "Your Organisation" when the name holds a control or
 -- format character (Unicode Cc, Cf: bidi overrides, zero-width marks), which sign-in providers do not filter and which would
 -- show misleading text in the switcher, and (2) is not made from a name that is only the local part of the person's email address
--- (what sign-in stores when the provider gives no display name) or the placeholder "New person". When a person is erased, an
--- Organisation still carrying the name made from theirs is renamed "Your Organisation". The same rule is in
+-- (what sign-in stores when the provider gives no display name) or the placeholder "New person". When a person is erased (or leaves as its Admin), an
+-- Organisation they administered that still carries the name made from theirs is renamed "Your Organisation". The same rule is in
 -- packages/core/src/organisations.ts (defaultOrganisationName).
 create or replace function organisation_default_name(p_name text, p_email text) returns text
 language sql immutable as $$
@@ -31,17 +31,23 @@ begin
   return new;
 end $$;
 
--- Erasure (spec 0071) blanks the profile in one update that sets erased_at; the person's name must not stay in an Organisation name.
-create or replace function organisation_forget_erased_name() returns trigger
+-- Erasure (spec 0071) removes the person's organisation_admins rows (erase_person_rows) before it blanks the profile, so the
+-- moment to act is the removal of that row, while the profile still has the name. Only the Organisation the removed Admin
+-- administered, and only while it still carries the name made from theirs, becomes "Your Organisation": another person with the
+-- same name, or an Organisation an Admin renamed, is left alone. An Admin who leaves has their name taken out the same way.
+create or replace function organisation_forget_admin_name() returns trigger
 language plpgsql security definer set search_path = public as $$
+declare p profiles%rowtype;
 begin
-  if old.erased_at is null and new.erased_at is not null and btrim(coalesce(old.name, '')) <> '' then
+  select * into p from profiles where id = old.person_id;
+  if found and btrim(coalesce(p.name, '')) <> '' then
     update organisations set name = 'Your Organisation'
-      where not implicit and name in (left(btrim(old.name), 60) || '''s Organisation', organisation_default_name(old.name, old.email));
+      where id = old.organisation_id and not implicit
+        and name in (left(btrim(p.name), 60) || '''s Organisation', organisation_default_name(p.name, p.email));
   end if;
-  return new;
+  return old;
 end $$;
-revoke execute on function organisation_forget_erased_name() from public, anon, authenticated;
+revoke execute on function organisation_forget_admin_name() from public, anon, authenticated;
 
-create trigger profiles_forget_erased_organisation_name after update of erased_at on profiles
-  for each row execute function organisation_forget_erased_name();
+create trigger organisation_admins_forget_name before delete on organisation_admins
+  for each row execute function organisation_forget_admin_name();

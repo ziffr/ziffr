@@ -357,15 +357,19 @@ describe("the default Organisation name is clean and does not outlive the person
     expect(await nameFor("  ", null)).toBe("Your Organisation");
   });
 
-  it("erasing a person renames an Organisation still named after them, and leaves a renamed one alone", async () => {
-    const p = await somebody();
+  it("erasing a person renames the Organisation they administered that is still named after them, and no other", async () => {
+    const p = await somebody(); const other = await somebody();
     const name = (await db().from("profiles").select("name").eq("id", p).single().throwOnError()).data!.name as string;
-    const named = await anOrganisation(p); const renamed = await anOrganisation(p);
-    await db().from("organisations").update({ name: `${name}'s Organisation` }).eq("id", named.id).throwOnError();
+    await db().from("profiles").update({ name }).eq("id", other).throwOnError();
+    const named = await anOrganisation(p); const renamed = await anOrganisation(p); const theirs = await anOrganisation(other);
+    await db().from("organisations").update({ name: `${name}'s Organisation` }).in("id", [named.id, theirs.id]).throwOnError();
     await db().from("organisations").update({ name: "Acme" }).eq("id", renamed.id).throwOnError();
+    // What erase_person_rows does first, then the profile is blanked.
+    await db().from("organisation_admins").delete().eq("person_id", p).throwOnError();
     await db().from("profiles").update({ name: "Deleted person", erased_at: new Date().toISOString() }).eq("id", p).throwOnError();
     const get = async (id: string) => (await db().from("organisations").select("name").eq("id", id).single().throwOnError()).data!.name;
     expect(await get(named.id)).toBe("Your Organisation");
     expect(await get(renamed.id)).toBe("Acme");
+    expect(await get(theirs.id)).toBe(`${name}'s Organisation`);
   });
 });
