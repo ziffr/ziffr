@@ -358,6 +358,7 @@ describe("the default Organisation name is clean and does not outlive the person
   });
 
   it("erasing a person renames the Organisation they administered that is still named after them, and no other", async () => {
+    await hostedMode();
     const p = await somebody(); const other = await somebody();
     const name = (await db().from("profiles").select("name").eq("id", p).single().throwOnError()).data!.name as string;
     await db().from("profiles").update({ name }).eq("id", other).throwOnError();
