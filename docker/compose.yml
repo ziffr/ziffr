@@ -41,6 +41,8 @@ services:
       ZIFFR_DOMAIN: ${ZIFFR_DOMAIN:-}
       ZIFFR_HTTP_PORT: ${ZIFFR_HTTP_PORT:-80}
       ZIFFR_HTTPS_PORT: ${ZIFFR_HTTPS_PORT:-443}
+      # What the Organisation is called (docker/organisation-name.mjs); applied only while it is still called "Installation".
+      ZIFFR_ORGANISATION_NAME: ${ZIFFR_ORGANISATION_NAME:-}
     restart: "no"
 
   db:

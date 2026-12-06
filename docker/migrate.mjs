@@ -7,6 +7,7 @@
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { currentSeed, demoNeedsFilling, markerText } from "./demo-seed.mjs";
+import { INITIAL_NAME, organisationAction } from "./organisation-name.mjs";
 
 const env = process.env;
 const DIR = env.ZIFFR_KEYS_DIR || "/keys";
@@ -69,6 +70,33 @@ if (env.ZIFFR_DEMO !== "0" && demoNeedsFilling(marker, seed)) {
   } else {
     writeFileSync(demoDone, markerText(seed));
     console.log("Ziffr: the demo is filled in.");
+  }
+}
+
+// The Organisation's name (#2119): the migration calls the implicit Organisation "Installation"; init passes the name the
+// installer asked for (or "My organisation" on a fresh Installation). Only an Organisation still called "Installation" is
+// renamed, so a later rename in the app is never overwritten and a second start changes nothing. It lives in the same
+// Organisation as the demo's Workspace; only its name changes. Through PostgREST with the service role, as above.
+const wantedName = (env.ZIFFR_ORGANISATION_NAME ?? "").trim();
+if (wantedName) {
+  const headers = { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "content-type": "application/json" };
+  try {
+    const list = await fetch(`${env.SUPABASE_URL}/rest/v1/organisations?implicit=eq.true&select=id,name&order=created_at.asc,id.asc&limit=1`, { headers });
+    if (!list.ok) throw new Error(`list ${list.status}`);
+    const action = organisationAction(await list.json(), wantedName);
+    let res = null;
+    if (action.kind === "rename") {
+      // The name filter makes the rename conditional in the database itself: a rename made meanwhile is kept.
+      res = await fetch(`${env.SUPABASE_URL}/rest/v1/organisations?id=eq.${encodeURIComponent(action.id)}&name=eq.${INITIAL_NAME}`, { method: "PATCH", headers, body: JSON.stringify({ name: wantedName }) });
+    } else if (action.kind === "insert") {
+      // Without the demo there is no Workspace yet, so no implicit Organisation; a new Workspace joins the oldest one.
+      res = await fetch(`${env.SUPABASE_URL}/rest/v1/organisations`, { method: "POST", headers, body: JSON.stringify({ name: wantedName, implicit: true }) });
+    }
+    if (res && !res.ok) throw new Error(`write ${res.status}`);
+    if (res) console.log("Ziffr: the organisation is named.");
+  } catch (error) {
+    // Not worth stopping the Installation for; the Installation Admin can rename it in Settings, and the next start tries again.
+    console.error(`Ziffr: the organisation could not be named (${error instanceof Error ? error.message : "unknown"}).`);
   }
 }
 console.log("Ziffr: the database is up to date.");
