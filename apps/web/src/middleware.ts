@@ -14,7 +14,7 @@
 //   (/api/auth/send-email), which Auth signs. The remote MCP Server (/mcp, spec 0023) takes
 //   only a bearer credential in each request, like the API; the OAuth endpoints assistants call from their servers
 //   (/oauth/register, /oauth/token, /oauth/revoke) and the metadata under /.well-known/ take no session either. The
-//   consent screen (/oauth/authorize) needs the session like any page. A Calendar Link (/cal/<secret>.ics, spec 0027) is its own
+//   consent screen (/oauth/authorize) needs the session like any page. An Import Link (/api/release-import/<secret>.csv, spec 0081) is its own secret, read by spreadsheets without cookies, checked by its route handler on every read. A Calendar Link (/cal/<secret>.ics, spec 0027) is its own
 //   secret, fetched by calendar apps without cookies; its route handler checks it on every fetch. Slack's OAuth callback (/api/slack/oauth) needs the session like any page.
 // - The Admin Address (spec 0066), where the server sets one: the Installation's pages answer only there, and it
 //   answers only signing in and those pages. Asked first, before anything lets a path pass.
@@ -148,7 +148,7 @@ async function handle(req: NextRequest) {
     return NextResponse.next({ request: { headers } });
   }
   // Only the API itself: a page added elsewhere under /api would still need sign-in.
-  if (path.startsWith("/api/v1/") || path.startsWith("/api/cloud/") || path.startsWith("/api/jobs/") || path.startsWith("/api/inbound/") || /^\/api\/webhooks\/[0-9a-fA-F-]{36}\/in$/.test(path) || path.startsWith("/api/unsubscribe/") || /^\/api\/brand\/logo\/[0-9a-fA-F-]{36}\/[0-9a-f]{16}$/.test(path) || path.startsWith("/api/confirm-reply/") || path.startsWith("/api/confirm-telegram/") || path.startsWith("/api/confirm-teams/") || path.startsWith("/api/disconnect-chat/") || path === "/api/health" || path === "/api/slack/events" || path === "/api/slack/interactions" || path === "/api/telegram/updates" || path === "/api/teams/messages" || path === "/api/auth/send-email" || path === "/mcp" || /^\/cal\/[A-Za-z0-9_-]{43}\.ics$/.test(path) || OAUTH_OPEN.has(path)) return NextResponse.next({ request: { headers } });
+  if (path.startsWith("/api/v1/") || path.startsWith("/api/cloud/") || path.startsWith("/api/jobs/") || path.startsWith("/api/inbound/") || /^\/api\/webhooks\/[0-9a-fA-F-]{36}\/in$/.test(path) || path.startsWith("/api/unsubscribe/") || /^\/api\/brand\/logo\/[0-9a-fA-F-]{36}\/[0-9a-f]{16}$/.test(path) || path.startsWith("/api/confirm-reply/") || path.startsWith("/api/confirm-telegram/") || path.startsWith("/api/confirm-teams/") || path.startsWith("/api/disconnect-chat/") || path === "/api/health" || path === "/api/slack/events" || path === "/api/slack/interactions" || path === "/api/telegram/updates" || path === "/api/teams/messages" || path === "/api/auth/send-email" || path === "/mcp" || /^\/cal\/[A-Za-z0-9_-]{43}\.ics$/.test(path) || /^\/api\/release-import\/[A-Za-z0-9_-]{43}\.csv$/.test(path) || OAUTH_OPEN.has(path)) return NextResponse.next({ request: { headers } });
   let res = NextResponse.next({ request: { headers } });
   // Whether the demo is offered is an Installation Setting (spec 0025). The middleware reads only the environment,
   // which wins over the page: there ZIFFR_DEMO=0 closes the demo outright. Otherwise the page may decide, so the

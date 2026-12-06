@@ -3,8 +3,8 @@
 // words the Owner published and nothing of the Metrics behind them, and nothing of any other Recipient.
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { recipientFromSession, recipientLists } from "@ziffr/ee-release-lists";
-import { AskForLink, ConfirmButton, LeaveButton } from "./reader";
+import { listImportLinks, recipientFromSession, recipientLists } from "@ziffr/ee-release-lists";
+import { AskForLink, ConfirmButton, LeaveButton, SpreadsheetLinks } from "./reader";
 
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
 export const dynamic = "force-dynamic";
@@ -22,6 +22,7 @@ export default async function RecipientReaderPage() {
     );
   }
   const lists = await recipientLists(actor);
+  const links = await listImportLinks(actor);
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 p-4 sm:p-6">
       <h1 className="text-xl font-semibold">Numbers shared with you</h1>
@@ -45,6 +46,7 @@ export default async function RecipientReaderPage() {
               ) : <p className="text-sm text-muted-foreground">This number was withdrawn.</p>}
             </article>
           ))}
+          {(!l.frozenAt || links.some((k) => k.listId === l.id)) && <SpreadsheetLinks listId={l.id} ended={l.ended} canMake={!l.frozenAt} links={links.filter((k) => k.listId === l.id).map((k) => ({ id: k.id, mode: k.mode, madeOn: k.createdAt.slice(0, 10), lastRead: k.lastReadAt?.slice(0, 10) ?? null, reader: k.lastReader }))} />}
         </section>
       ))}
       <LeaveButton />

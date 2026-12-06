@@ -25,14 +25,14 @@ type Row = { id: string; workspace_id: string; list_id: string; status: Recipien
 const state = (r: Row): RecipientRowState => ({ status: r.status, activatedAt: r.activated_at, revokedAt: r.revoked_at, hiddenAt: r.hidden_at });
 
 /** Every row of an exact address (see exactHashOf), in any Workspace, that still means something (an erased one is gone). */
-async function rowsOf(addressHash: string): Promise<Row[]> {
+export async function rowsOf(addressHash: string): Promise<Row[]> {
   const { data, error } = await db().from("release_list_recipients").select(COLUMNS).eq("exact_hash", addressHash).in("status", ["pending", "active", "revoked"]);
   if (error) throw new Error("The lists could not be read.");
   return (data ?? []) as unknown as Row[];
 }
 
 /** What the address may see of each list it has rows for, by list. */
-function accessByList(rows: Row[]): Map<string, ListAccess> {
+export function accessByList(rows: Row[]): Map<string, ListAccess> {
   const byList = new Map<string, RecipientRowState[]>();
   for (const r of rows) byList.set(r.list_id, [...(byList.get(r.list_id) ?? []), state(r)]);
   return new Map([...byList].map(([id, s]) => [id, listAccess(s)]));

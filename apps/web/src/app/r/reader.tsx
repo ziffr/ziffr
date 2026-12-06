@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { askForLink, confirmNumber, leaveReader } from "./recipient-actions";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { askForLink, confirmNumber, leaveReader, makeSpreadsheetLink, stopSpreadsheetLink } from "./recipient-actions";
 
 /** The form that asks for a sign-in link; the answer is the same for every address. After it, "link sent" takes the form's place. */
 export function AskForLink() {
@@ -54,4 +55,57 @@ export function ConfirmButton({ releaseId }: { releaseId: string }) {
 export function LeaveButton() {
   const [pending, start] = useTransition();
   return <Button type="button" variant="outline" disabled={pending} onClick={() => start(() => leaveReader())} className="h-12 text-base">Sign out</Button>;
+}
+
+/** One live link of the Recipient, as it is told: no address (only a hash is kept), how it was made, and which program read it last. */
+export type LinkLine = { id: string; mode: "fixed" | "latest"; madeOn: string; lastRead: string | null; reader: string | null };
+
+/** "Use in a spreadsheet": makes an address for one list (shown once, with how to use it in Google Sheets and Excel) and lists the ones made, each with a button that stops it. */
+export function SpreadsheetLinks({ listId, links, ended, canMake }: { listId: string; links: LinkLine[]; ended: boolean; canMake: boolean }) {
+  const [mode, setMode] = useState<"fixed" | "latest">("fixed");
+  const [address, setAddress] = useState<string | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const make = () => start(async () => {
+    const r = await makeSpreadsheetLink(listId, mode);
+    if (r.status === "done") { setAddress(r.address); setSaid(null); } else setSaid(r.message);
+  });
+  return (
+    <details className="rounded-lg border p-3">
+      <summary className="min-h-11 cursor-pointer py-2 text-base font-medium">Use in a spreadsheet</summary>
+      <div className="flex flex-col gap-3 pt-2">
+        {canMake ? <>
+        <RadioGroup value={mode} onValueChange={(v) => setMode(v === "latest" ? "latest" : "fixed")} aria-label="What the spreadsheet shows">
+          <label className="flex min-h-11 items-start gap-2 text-sm"><RadioGroupItem value="fixed" className="mt-1" /><span>These numbers as they are now. They stay as they are; each row says when a newer one is available.</span></label>
+          <label className="flex min-h-11 items-start gap-2 text-sm"><RadioGroupItem value="latest" className="mt-1" /><span>Always the latest. Each refresh shows the newest number{ended ? "" : ", and says when it is no longer kept up to date"}.</span></label>
+        </RadioGroup>
+        <Button type="button" variant="outline" disabled={pending} onClick={make} className="h-12 text-base">Make an address</Button>
+        {said && <p className="text-sm text-muted-foreground" role="status">{said}</p>}
+        </> : <p className="text-sm text-muted-foreground">Your access ended, so no new address can be made. The ones below still show what you could see until then.</p>}
+        {address && (
+          <div className="flex flex-col gap-2" role="status">
+            <p className="text-sm font-medium">Copy this address now. It is not shown again. Anyone who has it can read these numbers, so keep it to yourself.</p>
+            <Input readOnly value={address} onFocus={(e) => e.currentTarget.select()} aria-label="Address for the spreadsheet" className="h-12 text-base" />
+            <Button type="button" variant="outline" onClick={() => void navigator.clipboard?.writeText(address)} className="h-12 text-base">Copy the address</Button>
+            <p className="text-sm text-muted-foreground"><strong>Google Sheets:</strong> in a cell, type =IMPORTDATA(&quot;the address&quot;). Sheets refreshes it by itself from time to time. <strong>Excel:</strong> Data, Get Data, From Web, paste the address, then Refresh All whenever you want new numbers. The periods are full dates, such as 2026-11-01, the first day of the period.</p>
+          </div>
+        )}
+        {links.length > 0 && (
+          <ul className="flex flex-col gap-2">
+            {links.map((l) => (
+              <li key={l.id} className="flex flex-col gap-2 rounded-md border p-2 text-sm">
+                <span>{l.mode === "fixed" ? "These numbers as they were" : "Always the latest"}, made <span className="whitespace-nowrap">{l.madeOn}</span>. {l.lastRead ? <>Last read <span className="whitespace-nowrap">{l.lastRead}</span>{l.reader === "sheets" ? " by Google Sheets" : l.reader === "excel" ? " by Excel" : ""}.</> : "Not read yet."}</span>
+                <StopLink id={l.id} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </details>
+  );
+}
+
+function StopLink({ id }: { id: string }) {
+  const [pending, start] = useTransition();
+  return <Button type="button" variant="outline" disabled={pending} onClick={() => start(async () => { await stopSpreadsheetLink(id); })} className="h-12 text-base">Stop this address</Button>;
 }

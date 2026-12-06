@@ -42,6 +42,10 @@ The page shows each list you were invited to, the Owner's verified domain, and f
 
 Press **I have taken note of this number** under a current number. Ziffr keeps who confirmed and when, and the Owner sees how many confirmed. Pressing again changes nothing. You can read and confirm; you can change nothing else.
 
+## Using the numbers in a spreadsheet
+
+Under each list, **Use in a spreadsheet** makes an address that a spreadsheet can read. Choose **These numbers as they are now** (they stay as they were, and a row says "newer available" when the Owner released a newer one) or **Always the latest**, then press **Make an address**. Copy it at once; it is not shown again. In Google Sheets type `=IMPORTDATA("the address")`; in Excel use Data, Get Data, From Web. Each row has the number, unit, period (a full date such as 2026-11-01), value, version and status: "withdrawn" has no value to use, and "unmaintained" says the Owner no longer keeps the number up to date. Anyone with the address can read the list, so keep it private; **Stop this address** ends it.
+
 ## When your access ends
 
 If the Owner ends your access, you keep what you could see up to that moment, marked with the date, and nothing released later, and you cannot confirm. The Owner may also hide everything at once, and then you see nothing. If your data is erased, your access ends entirely.

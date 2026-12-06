@@ -119,6 +119,8 @@ const CASES: Record<string, Case> = {
   "r/recipient-actions:redeemLink": { outside: "a Recipient of a real Owner signs in; the demo has none" },
   "r/recipient-actions:confirmNumber": { outside: "a Recipient of a real Owner confirms a Release; the demo has none" },
   "r/recipient-actions:leaveReader": { outside: "a Recipient signs out of the reader; nothing of the demo is touched" },
+  "r/recipient-actions:makeSpreadsheetLink": { outside: "a Recipient of a real Owner makes a spreadsheet address; the demo has none" },
+  "r/recipient-actions:stopSpreadsheetLink": { outside: "a Recipient of a real Owner stops a spreadsheet address; the demo has none" },
   // Release Lists (spec 0081): an Owner's numbers sent to people outside; the demo has none, and the screen offers nothing there.
   "settings/release-lists/actions:startDomain": { blocked: () => ["example.test"] },
   "settings/release-lists/actions:checkDomain": { blocked: () => [] },
