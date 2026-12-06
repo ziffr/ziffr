@@ -3,7 +3,12 @@
 // confirms by email, STOP ALL ends a link, and a typed phone number reaches nobody.
 import { createHmac, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { chatDisconnectView, disconnectByLink } from "./connection-notices";
+import { CONNECTION_NOTICE } from "./connection-notice-rules";
 import { db } from "./db";
+import { closeEndedTrials } from "./trial-end";
+import { whatsAppSends } from "./whatsapp-send";
+import { opened } from "./test/db-fixtures";
 import { connectWhatsApp } from "./whatsapp-connection";
 import { receiveWhatsApp, whatsAppChallenge } from "./whatsapp-inbound";
 import { confirmWhatsApp, formWhatsAppLink, myWhatsAppLink, startWhatsAppLink, startWhatsAppLinkByForm, unlinkWhatsApp, WHATSAPP_CONFIRM_TRIES, whatsAppConfirmView } from "./whatsapp-people";
@@ -310,5 +315,48 @@ describe("linking a Contact from their form", () => {
     const memberForm = await c.w.token((await c.w.metric(c.owner)).id, c.owner);
     expect(await formWhatsAppLink(memberForm)).toBeNull();
     await expect(startWhatsAppLinkByForm(memberForm)).rejects.toThrow();
+  });
+});
+
+describe("telling a member, and an ended trial", () => {
+  const noticesOf = async (ws: string, person: string) => {
+    const { data } = await db().from("deliveries").select("id, external_ref").eq("workspace_id", ws).eq("recipient_id", person).like("external_ref", `${CONNECTION_NOTICE}:%`);
+    return (await opened("deliveries", ws, (data ?? []) as never[])) as unknown as { body: string }[];
+  };
+
+  it("emails a member once when a code links their account, a link ends it with no sign-in, and a Contact gets no such notice", async () => {
+    const { w, owner, conn } = await connected();
+    await send(conn, phone(), codeOf((await startWhatsAppLink(w.actor(owner, "owner"))).url));
+    const mail = await noticesOf(w.id, owner);
+    expect(mail).toHaveLength(1);
+    expect(mail[0].body).toContain("WhatsApp was connected to you");
+    const token = /\/api\/disconnect-chat\/(\S+)$/.exec(mail[0].body)![1];
+    expect(await chatDisconnectView(token)).toMatchObject({ service: "whatsapp", connected: true });
+    expect(await disconnectByLink(token)).toMatchObject({ service: "whatsapp" });
+    expect(await linkOf(w.id, owner)).toBeNull();
+    expect(await chatDisconnectView(token)).toMatchObject({ connected: false });
+
+    const email = `cleo-${randomUUID().slice(0, 8)}@example.test`;
+    const cleo = await w.contact({ email });
+    const form = await w.token((await w.metric(owner)).id, cleo);
+    await send(conn, phone(), codeOf((await startWhatsAppLinkByForm(form)).url));
+    expect(await noticesOf(w.id, cleo)).toHaveLength(0);
+  });
+
+  it("refuses to send or receive once the trial has ended, and closing it removes the connection and links", async () => {
+    const { w, owner, conn } = await connected();
+    await send(conn, phone(), codeOf((await startWhatsAppLink(w.actor(owner, "owner"))).url));
+    process.env.ZIFFR_WHATSAPP_PREVIEW = "1";
+    try {
+      expect(await whatsAppSends(w.id)).toBe(true);
+      await db().from("workspaces").update({ trial_ends_at: new Date(Date.now() - 60_000).toISOString() }).eq("id", w.id);
+      expect(await whatsAppSends(w.id)).toBe(false);
+      const raw = payload(conn, phone(), "hello");
+      expect(await receiveWhatsApp(conn.key, raw, sign(conn.secret, raw))).toBe(404);
+      await closeEndedTrials();
+    } finally { delete process.env.ZIFFR_WHATSAPP_PREVIEW; }
+    for (const t of ["whatsapp_connections", "whatsapp_links", "whatsapp_link_codes"]) {
+      expect([t, (await db().from(t).select("workspace_id").eq("workspace_id", w.id)).data]).toEqual([t, []]);
+    }
   });
 });

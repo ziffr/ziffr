@@ -12,6 +12,8 @@
 // (whatsapp-send.ts) clears them.
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { Forbidden, type Actor } from "./actor";
+import { tellConnected } from "./connection-notices";
+import { whatsappAccountName } from "./connection-notice-words";
 import { db } from "./db";
 import { deliverEmailNotice, deliverNotice } from "./deliveries";
 import { refuseInDemo } from "./demo";
@@ -158,17 +160,17 @@ export type WhatsAppSender = { waId: string; phone: string | null };
 
 /** Writes a link; false when the account is already another person's in the Workspace (one account is one person
  * there: it is not moved, the person who holds it disconnects it themself). A person's earlier link is replaced. */
-async function connect(workspaceId: string, personId: string, who: WhatsAppSender): Promise<boolean> {
+async function connect(workspaceId: string, personId: string, who: WhatsAppSender): Promise<Date | null> {
   const { current, all } = await indexesOf(workspaceId, who.waId);
   const { data: held } = await db().from("whatsapp_links").select("person_id").eq("workspace_id", workspaceId).in("wa_index", all).neq("person_id", personId).limit(1);
-  if (held?.length) return false;
+  if (held?.length) return null;
   await db().from("whatsapp_links").delete().eq("workspace_id", workspaceId).eq("person_id", personId);
   const now = new Date().toISOString();
   // The number it is made under, so connecting another number later removes it (whatsapp-connection.ts).
   const { data: conn } = await db().from("whatsapp_connections").select("phone_number_id").eq("workspace_id", workspaceId).maybeSingle();
   const row = await sealRow("whatsapp_links", workspaceId, { id: randomUUID(), workspace_id: workspaceId, person_id: personId, phone_number_id: conn?.phone_number_id ?? null, wa_id: who.waId, wa_index: current, phone: who.phone, linked_at: now, opted_in_at: now, last_inbound_at: now, confirmation_owed_at: now });
   const { error } = await db().from("whatsapp_links").insert(row);
-  return !error;
+  return error ? null : new Date(now);
 }
 
 /** Takes a message's text as a link code, once, within ten minutes, for the Workspace whose connection received it, if
@@ -184,7 +186,11 @@ export async function linkWhatsAppByCode(workspaceId: string, code: string, who:
   const kind = await belongs(workspaceId, c.person_id);
   if (!kind || !(await numberDigits(workspaceId))) return { linked: false, why: "gone" };
   if (kind === "contact") return askContactToConfirm(workspaceId, c.person_id, who);
-  return (await connect(workspaceId, c.person_id, who)) ? { linked: true } : { linked: false, why: "taken" };
+  const linkedAt = await connect(workspaceId, c.person_id, who);
+  if (!linkedAt) return { linked: false, why: "taken" };
+  // A member is told by email, as for the other services; a Contact never gets here (they confirm by email already).
+  await tellConnected({ workspaceId, personId: c.person_id, service: "whatsapp", accountId: who.waId, account: whatsappAccountName(who.waId), by: "code", linkedAt, queue: true });
+  return { linked: true };
 }
 
 /** Records that a linked account wrote (the 24-hour window starts here) and finds who it is; null for an account that is

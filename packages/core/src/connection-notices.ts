@@ -1,4 +1,4 @@
-// Telling a person by email that a Telegram, Slack or Teams account was connected to them, or stopped being theirs
+// Telling a person by email that a Telegram, Slack, Teams or WhatsApp account was connected to them, or stopped being theirs
 // (spec 0016, spec 0007, spec 0076; GLOSSARY: Connector, Delivery). The email goes to the address the Workspace keeps for them, never by the
 // chat service it is about. A notice about an account a code connected carries a link that disconnects it with no
 // sign-in.
@@ -16,11 +16,11 @@ import { headerSafe } from "./mail";
 import { openNames } from "./sealed-columns";
 import { unsubscribeSigner } from "./unsubscribe-token";
 
-const LINKS = { telegram: "telegram_links", slack: "slack_links", teams: "teams_links" } as const;
-const CODES = { telegram: "telegram_link_codes", slack: "slack_link_codes", teams: "teams_link_codes" } as const;
+const LINKS = { telegram: "telegram_links", slack: "slack_links", teams: "teams_links", whatsapp: "whatsapp_links" } as const;
+const CODES = { telegram: "telegram_link_codes", slack: "slack_link_codes", teams: "teams_link_codes", whatsapp: "whatsapp_link_codes" } as const;
 
 // Without ZIFFR_SECRETS_KEY no link is made or accepted, and the notice points to Connectors instead.
-const signer = unsubscribeSigner("ziffr/account-disconnect/v1", /^(telegram|slack|teams)\|[0-9a-f-]{36}\|[^|\s]{1,100}\|\d{10,16}$/u, 400, { secretsKeyOnly: true });
+const signer = unsubscribeSigner("ziffr/account-disconnect/v1", /^(telegram|slack|teams|whatsapp)\|[0-9a-f-]{36}\|[^|\s]{1,100}\|\d{10,16}$/u, 400, { secretsKeyOnly: true });
 
 /** The Workspace's name, and a moment as its people read the clock. */
 async function placeAndTime(workspaceId: string, at: Date): Promise<{ workspace: string; when: string }> {

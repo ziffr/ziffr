@@ -17,7 +17,7 @@ import { sendingLimit } from "./sending-limit";
 import { heldBack, PRACTICE_HELD } from "./practice";
 import { tellIfAnswered } from "./prompt-ways";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { claimTrialSend, keepInOutbox } from "./trials";
+import { claimTrialSend, keepInOutbox, trialEnded } from "./trials";
 import { sendingHeldBack } from "./user-block";
 import { callGraph, plainGraphError, WhatsAppError } from "./whatsapp-api";
 import { settingsInEffect } from "./settings-in-effect";
@@ -42,6 +42,8 @@ const REFUSED_PAUSE_MS = 3_600_000;
  * own Meta account (never in the demo); otherwise it stays in the Outbox as before. */
 export async function whatsAppSends(workspaceId: string): Promise<boolean> {
   if (!whatsAppPreviewOn() || workspaceId === DEMO_WORKSPACE_ID) return false;
+  // An ended (or closed) trial sends nothing, as for Telegram, Slack and Teams.
+  if (await trialEnded(workspaceId)) return false;
   const { data } = await db().from("whatsapp_connections").select("workspace_id").eq("workspace_id", workspaceId).maybeSingle();
   return Boolean(data);
 }

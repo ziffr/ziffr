@@ -9,6 +9,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import { linkWhatsAppByCode, noteWhatsAppInbound, stopWhatsAppFor } from "./whatsapp-people";
 import { handleWhatsAppMessage } from "./whatsapp-reply";
+import { trialEnded } from "./trials";
 import { whatsAppCredentials, whatsAppPreviewOn, type WhatsAppCredentials } from "./whatsapp-connection";
 
 /** The most a webhook body may hold. */
@@ -84,7 +85,8 @@ function messagesOf(body: unknown, c: WhatsAppCredentials): Msg[] {
  * what is ignored. A message that could not be handled is un-claimed and throws, so Meta tries it again. */
 export async function receiveWhatsApp(key: string, raw: Buffer, signature: string | null): Promise<WhatsAppReceipt> {
   const c = await connectionOf(key);
-  if (!c) return 404;
+  // An ended trial takes nothing in, and its connection is gone: the same answer as an unknown key.
+  if (!c || (await trialEnded(c.workspaceId))) return 404;
   const given = /^sha256=([0-9a-f]{64})$/.exec(signature ?? "")?.[1];
   const wanted = createHmac("sha256", c.appSecret).update(raw).digest("hex");
   if (!given || !same(given, wanted)) return 401;

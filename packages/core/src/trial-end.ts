@@ -24,6 +24,7 @@ import type { Aggregation } from "./types";
 import { numberStyleOf } from "./workspace-settings";
 import { destroyWorkspaceKeys } from "./workspace-keys";
 import { endTeamsConnection } from "./teams-connection";
+import { endWhatsAppConnection } from "./whatsapp-connection";
 import { membersGoingWords, trialEndsWords, workspaceClosedWords, workspaceReopenedWords } from "./trial-words";
 
 /** Days between a trial's end and its deletion unless the Installation sets otherwise (ZIFFR_TRIAL_GRACE_DAYS): time to
@@ -157,6 +158,7 @@ export async function closeEndedTrials(now = new Date()): Promise<number> {
     await db().from("telegram_links").delete().eq("workspace_id", w.id);
     // Logged, not thrown: the Workspaces are already marked closed, so the rest of this batch is never looked at again.
     await endTeamsConnection(w.id as string).catch(() => console.error("Teams: an ended trial's connection could not be removed"));
+    await endWhatsAppConnection(w.id as string).catch(() => console.error("WhatsApp: an ended trial's connection could not be removed"));
     // Calendar Links end with the trial (spec 0027); fetches already answer "not found" once it has ended.
     await db().from("calendar_links").delete().eq("workspace_id", w.id);
     // Action links end with it too (their hits keep no Workspace and go with the link rows).

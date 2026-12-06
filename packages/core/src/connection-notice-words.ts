@@ -3,11 +3,11 @@
 // everything that could be an address or a link; nothing here names another person.
 
 /** A chat service whose accounts are connected to people. */
-export type ChatService = "telegram" | "slack" | "teams";
+export type ChatService = "telegram" | "slack" | "teams" | "whatsapp";
 
-const SERVICE: Record<ChatService, string> = { telegram: "Telegram", slack: "Slack", teams: "Teams" };
+const SERVICE: Record<ChatService, string> = { telegram: "Telegram", slack: "Slack", teams: "Teams", whatsapp: "WhatsApp" };
 /** What the button that disconnects one's own account is called on the Connectors page. */
-const OWN_DISCONNECT: Record<ChatService, string> = { telegram: "Disconnect", slack: "Forget me on Slack", teams: "Forget me on Teams" };
+const OWN_DISCONNECT: Record<ChatService, string> = { telegram: "Disconnect", slack: "Forget me on Slack", teams: "Forget me on Teams", whatsapp: "Disconnect WhatsApp" };
 
 /** Where the page that disconnects an account from an email's link lives, before the link's token. */
 export const DISCONNECT_PATH = "/api/disconnect-chat/";
@@ -43,6 +43,12 @@ export function teamsAccountName(name: unknown): string {
   return shown ? `“${shown}”` : "an account without a name";
 }
 
+/** A WhatsApp account: only the last four digits of its number, which is all the email needs to say which one. */
+export function whatsappAccountName(waId: string): string {
+  const tail = waId.replace(/\D/g, "").slice(-4);
+  return tail ? `the number ending in ${tail}` : "an account without a number";
+}
+
 /** An email's subject and paragraphs. */
 export type NoticeWords = { subject: string; text: string };
 
@@ -70,9 +76,9 @@ export function summaryWords(n: { workspace: string; when: string; member: boole
   return {
     subject: "Several account connections in Ziffr",
     text: [
-      `Telegram, Slack or Teams accounts were connected to you, or moved away from you, in the workspace “${n.workspace}” more often than Ziffr emails you about one by one. The latest was on ${n.when}. For now Ziffr holds back further emails about single connections there.`,
+      `Telegram, Slack, Teams or WhatsApp accounts were connected to you, or moved away from you, in the workspace “${n.workspace}” more often than Ziffr emails you about one by one. The latest was on ${n.when}. For now Ziffr holds back further emails about single connections there.`,
       n.member
-        ? `Open Connectors with the workspace “${n.workspace}” chosen and check what is connected to you under Telegram, Slack and Microsoft Teams. Disconnect what you did not connect, and tell an Owner or Admin of the workspace.`
+        ? `Open Connectors with the workspace “${n.workspace}” chosen and check what is connected to you under Telegram, Slack, Microsoft Teams and WhatsApp. Disconnect what you did not connect, and tell an Owner or Admin of the workspace.`
         : "If you did not expect this, tell an Owner or Admin of the workspace, or the person who asks you for numbers.",
     ].join("\n\n"),
   };

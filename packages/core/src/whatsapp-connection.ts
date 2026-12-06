@@ -212,6 +212,15 @@ export async function disconnectWhatsApp(actor: Actor): Promise<void> {
   if (data?.length) await audit(actor, { kind: "whatsapp.disconnected", object: { type: "workspace", id: actor.workspaceId } });
 }
 
+/** Ends a Workspace's WhatsApp for the core alone (a trial that ends): the app is unsubscribed at Meta where it still
+ * lets Ziffr (best effort), then the connection, every link and every waiting code are deleted. */
+export async function endWhatsAppConnection(workspaceId: string): Promise<void> {
+  const creds = await whatsAppCredentials(workspaceId).catch(() => null);
+  if (creds) await unsubscribe(creds);
+  const results = await Promise.all(["whatsapp_link_codes", "whatsapp_links", "whatsapp_connections"].map((t) => db().from(t).delete().eq("workspace_id", workspaceId)));
+  if (results.some((r) => r.error)) throw new Error("WhatsApp could not be disconnected.");
+}
+
 /** Sets how many WhatsApp messages the Workspace may send a calendar month, for an Owner or Admin. Zero stops them. */
 export async function setWhatsAppCap(actor: Actor, cap: number): Promise<void> {
   mayManage(actor);
