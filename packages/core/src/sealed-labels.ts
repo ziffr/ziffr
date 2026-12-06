@@ -21,4 +21,5 @@ export const SEALED_LABELS: Record<string, string> = {
   "release_lists.name": "Names of Release Lists", "release_list_recipients.email": "Addresses of Release List Recipients",
   "releases.metric_name": "Metric names in Releases", "releases.reason": "Reasons of Releases", "releases.withdrawn_reason": "Reasons Releases were withdrawn", "releases.value": "Values of Releases",
   "publisher_domains.domain": "Publisher Domains", "publisher_domains.challenge": "Challenges of Publisher Domains",
+  "whatsapp_connections.app_secret": "WhatsApp app secrets", "whatsapp_connections.token": "WhatsApp tokens",
 };
