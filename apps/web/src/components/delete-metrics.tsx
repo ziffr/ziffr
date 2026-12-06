@@ -11,7 +11,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { RecordDeleteSteps } from "@/components/record-delete-steps";
+import { downloadRecord, RecordDeleteSteps } from "@/components/record-delete-steps";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
 import type { DeleteChoices, DeletePlan } from "@ziffr/core/metric-delete";
@@ -20,20 +20,6 @@ const NO_TICKS: DeleteChoices = { dashboards: false, decks: false, viewLinks: fa
 const TALL = "min-h-11 sm:min-h-9";
 
 const metrics = (n: number) => `${n} Metric${n === 1 ? "" : "s"}`;
-
-/** Saves a file the server answered with, under the name it gave. */
-async function save(res: Response) {
-  const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "ziffr-record.zip";
-  const url = URL.createObjectURL(await res.blob());
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  // Some browsers read the file after the click has returned.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 
 /** One thing the person may tick, with what it would change listed under it. */
 function Tick({ label, note, lines, on, onChange, disabled }: { label: string; note?: string; lines: string[]; on: boolean; onChange: (on: boolean) => void; disabled: boolean }) {
@@ -132,18 +118,7 @@ function Flow({ ids, onOpenChange, onDeleted, onArchive }: Omit<Props, "open">) 
 
   async function download() {
     if (!plan) return;
-    setDownloading(true);
-    setProblem("");
-    try {
-      const res = await fetch(`/metric-record?${plan.ids.map((id) => `metric=${id}`).join("&")}`);
-      if (!res.ok) { setProblem(res.status < 500 ? await res.text() : UNEXPECTED); return; }
-      await save(res);
-      setDownloaded(set);
-    } catch {
-      setProblem("The record could not be downloaded. Try again.");
-    } finally {
-      setDownloading(false);
-    }
+    if (await downloadRecord(`/metric-record?${plan.ids.map((id) => `metric=${id}`).join("&")}`, setProblem, setDownloading)) setDownloaded(set);
   }
 
   const remove = () => start(async () => {

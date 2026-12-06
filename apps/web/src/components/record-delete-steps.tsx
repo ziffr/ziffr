@@ -6,9 +6,41 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { UNEXPECTED } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
 
 const TALL = "min-h-11 sm:min-h-9";
+
+/** Saves a file the server answered with, under the name it gave. */
+async function save(res: Response) {
+  const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "ziffr-record.zip";
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  // Some browsers read the file after the click has returned.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Fetches the record from `url` and saves it; true when saved, else the problem goes to `setProblem`. */
+export async function downloadRecord(url: string, setProblem: (text: string) => void, setDownloading: (on: boolean) => void): Promise<boolean> {
+  setDownloading(true);
+  setProblem("");
+  try {
+    const res = await fetch(url);
+    if (!res.ok) { setProblem(res.status < 500 ? await res.text() : UNEXPECTED); return false; }
+    await save(res);
+    return true;
+  } catch {
+    setProblem("The record could not be downloaded. Try again.");
+    return false;
+  } finally {
+    setDownloading(false);
+  }
+}
 
 /** Step 1 (download the record) and step 2 (type the words, delete); the caller owns all state. */
 export function RecordDeleteSteps(p: {

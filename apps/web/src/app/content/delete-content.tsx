@@ -9,7 +9,7 @@ import { SCROLLING_DIALOG, SCROLLING_DIALOG_BODY, SCROLLING_DIALOG_TITLE } from 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { RecordDeleteSteps } from "@/components/record-delete-steps";
+import { downloadRecord, RecordDeleteSteps } from "@/components/record-delete-steps";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
 import type { ContentDeletePlan } from "@ziffr/core/content-delete";
@@ -18,19 +18,6 @@ import { deleteContentAction, previewContentDeleteAction } from "./actions";
 type Item = { kind: string; id: number };
 const things = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
 const key = (x: Item) => `${x.kind}:${x.id}`;
-
-/** Saves a file the server answered with, under the name it gave. */
-async function save(res: Response) {
-  const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "ziffr-record.zip";
-  const url = URL.createObjectURL(await res.blob());
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 
 /** The body, made anew each time the dialog opens, so nothing of an earlier turn is left in it. */
 function Flow({ items, onClose }: { items: Item[]; onClose: () => void }) {
@@ -65,18 +52,7 @@ function Flow({ items, onClose }: { items: Item[]; onClose: () => void }) {
 
   async function download() {
     if (!plan) return;
-    setDownloading(true);
-    setProblem("");
-    try {
-      const res = await fetch(`/content-record?${items.map((i) => `item=${encodeURIComponent(key(i))}`).join("&")}${links ? "&links=1" : ""}`);
-      if (!res.ok) { setProblem(res.status < 500 ? await res.text() : UNEXPECTED); return; }
-      await save(res);
-      setDownloaded(plan.seen);
-    } catch {
-      setProblem("The record could not be downloaded. Try again.");
-    } finally {
-      setDownloading(false);
-    }
+    if (await downloadRecord(`/content-record?${items.map((i) => `item=${encodeURIComponent(key(i))}`).join("&")}${links ? "&links=1" : ""}`, setProblem, setDownloading)) setDownloaded(plan.seen);
   }
 
   const remove = () => start(async () => {
