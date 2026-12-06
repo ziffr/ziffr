@@ -157,9 +157,18 @@ export async function sendWhatsAppText(workspaceId: string, to: { waId: string; 
 
 const NEWS_WORDS: Record<string, string> = { question: "question", task: "task", notice: "notice", alert: "alert", heads_up: "heads-up", decision: "decision", reply: "reply", checklist: "checklist item" };
 
+/** Ziffr's own link in a message's words: the last address that begins with the site's own address. The words hold what
+ * other people typed (a reply with a link), and a template sent from the business number must never carry a link someone
+ * else chose, so an address elsewhere is never taken; with none of Ziffr's own, the site itself. */
+export function ownLink(text: string, site: string): string {
+  const home = site.replace(/\/+$/, "");
+  const own = (text.match(/https?:\/\/[^\s]+/g) ?? []).filter((u) => u === home || u.startsWith(`${home}/`) || u.startsWith(`${home}?`));
+  return own.at(-1) ?? home;
+}
+
 /** The values for the template of a Delivery's kind, from the words it carries (nothing else of it leaves in a template). */
 function valuesFor(kind: TemplateKind, deliveryKind: string, text: string, site: string): string[] {
-  const link = text.match(/https?:\/\/[^\s]+/)?.[0] ?? site;
+  const link = ownLink(text, site);
   if (kind === "news") return [NEWS_WORDS[deliveryKind] ?? "message", "your numbers", link];
   const lines = text.split("\n");
   const second = lines[1] ?? "";

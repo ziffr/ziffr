@@ -9,7 +9,7 @@ import { createMetric } from "./metrics";
 import { connectWhatsApp, getWhatsAppStatus, setWhatsAppCap } from "./whatsapp-connection";
 import { receiveWhatsApp } from "./whatsapp-inbound";
 import { startWhatsAppLink } from "./whatsapp-people";
-import { sendWaitingWhatsApp, sendWhatsAppDelivery, whatsAppSends } from "./whatsapp-send";
+import { ownLink, sendWaitingWhatsApp, sendWhatsAppDelivery, whatsAppSends } from "./whatsapp-send";
 import { refreshWhatsAppTemplates, setWhatsAppMarketingAllowed } from "./whatsapp-templates";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { fakeWhatsApp } from "./test/fake-whatsapp";
@@ -80,6 +80,25 @@ describe("sending by WhatsApp", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ type: "template", template: { name: "ziffr_news_v1", language: { code: "en" } } });
     for (const p of sent[0].template!.components[0].parameters) expect(p.text).not.toMatch(/[\n\t]| {2}/);
+  });
+
+  it("never puts a link somebody typed into a template: it carries Ziffr's own", async () => {
+    const x = await setup({ approved: true });
+    await outsideWindow(x);
+    const d = await notice(x, "Look at https://evil.example/pay now, or https://ziffr.example.test.evil.example/x");
+    expect(d.mail_state).toBe("sent");
+    const sent = meta.sent.filter((m) => m.to === x.waId);
+    expect(sent).toHaveLength(1);
+    const values = sent[0].template!.components[0].parameters.map((p) => p.text);
+    expect(values).toContain("https://ziffr.example.test/metrics");
+    expect(values.join(" ")).not.toContain("evil");
+  });
+
+  it("falls back to the site address when the words hold no link of Ziffr's own", () => {
+    const site = "https://ziffr.example.test/";
+    expect(ownLink("see https://evil.example/a", site)).toBe("https://ziffr.example.test");
+    expect(ownLink("x https://ziffr.example.test.evil.example/a", site)).toBe("https://ziffr.example.test");
+    expect(ownLink("x https://evil.example/a\nOpen: https://ziffr.example.test/metrics/a", site)).toBe("https://ziffr.example.test/metrics/a");
   });
 
   it("waits without an approved template and says why; it goes once one is approved", async () => {
