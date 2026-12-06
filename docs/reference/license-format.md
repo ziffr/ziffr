@@ -21,13 +21,13 @@ The payload is JSON of at most 6 KB with these claims; fields not named here are
 | `catalogue` | The Catalogue version it was made from, or `null`. |
 | `grants` | At most 50 of `{ "key", "value", "entry" }`. `value` is `true` or `false`, or a whole number from 0 to 1,000,000,000, or `-1` for no limit. `-1` is the only way to say no limit; `null` is refused. A key Ziffr does not know yet is kept and shown as "from a newer Ziffr". |
 | `packs` | At most 50 of `{ "pack", "seller" }`. |
-| `rel` | Optional, only with `sub.kind` `installation`. An ISO date `YYYY-MM-DD` (UTC): the last Ziffr release date a perpetual License covers. A perpetual License has `exp` `4102444800` (1 January 2100), so its grace never starts. |
+| `rel` | Optional, only with `sub.kind` `installation`. An ISO date `YYYY-MM-DD` (UTC): an optional limit: the last Ziffr release date the License covers. A License without `rel` covers every release, and Ziffr does not set `rel` on a new perpetual License. A perpetual License has `exp` `4102444800` (1 January 2100), so its grace never starts. |
 
 ### The release date `rel`
 
-`rel` must be a real calendar date written exactly as `YYYY-MM-DD`, and not before the day of `iat`. A malformed `rel`, or `rel` on an operator License (hosted Installations never get a perpetual License), refuses the whole file with `bad_release_date`. A License without `rel` is read as before.
+`rel` must be a real calendar date written exactly as `YYYY-MM-DD`, and not before the day of `iat`. A malformed `rel`, or `rel` on an operator License (hosted Installations never get a perpetual License), refuses the whole file with `bad_release_date`. A License without `rel` covers all releases, which is how a new perpetual License is made.
 
-Each Ziffr build knows the day it was released (written into a generated source file at build time by the Release workflow; no environment variable can change it). A build released after `rel` is newer than the License covers: the License stays installed and verified, but it grants nothing beyond the free features, and nothing that exists is removed. A build with no stamped date (development, tests) counts as covered. The License page says which of the two applies. Spec 0087 D11.
+Each Ziffr build knows the day it was released (written into a generated source file at build time by the Release workflow; no environment variable can change it). When a License carries `rel`, a build released after it is newer than the License covers: the License stays installed and verified, but it grants nothing beyond the free features, and nothing that exists is removed. A build with no stamped date (development, tests) counts as covered. The License page says which of the two applies. Spec 0087 D11.
 
 Every key, entry, pack and seller code matches `[a-z0-9_@.:-]{1,60}`. A grant key may appear once.
 
