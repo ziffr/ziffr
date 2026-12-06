@@ -163,12 +163,16 @@ export async function leaveOrganisation(actor: OrganisationActor): Promise<void>
 /** The most characters an Organisation's name may have. */
 export const MAX_ORGANISATION_NAME = 80;
 
-/** The name a new Organisation gets when it is made for a person: "<their name>'s Organisation", else "Your Organisation". The
- * database applies the same rule when the first Owner joins (migration organisation_default_name); this is the words the
- * New-Workspace step shows before it. */
-export function defaultOrganisationName(displayName: string | null | undefined): string {
+/** The name a new Organisation gets when it is made for a person: "<their name>'s Organisation", else "Your Organisation": also when
+ * the name holds control or format characters (Cc, Cf), or is only the local part of their email address (what sign-in stores
+ * when the provider gave no display name). The database applies the same rule when the first Owner joins (migration
+ * organisation_default_name_clean); this is the words the New-Workspace step shows before it. */
+export function defaultOrganisationName(displayName: string | null | undefined, email?: string | null): string {
   const clean = String(displayName ?? "").trim();
-  return clean ? `${[...clean].slice(0, 60).join("")}'s Organisation` : "Your Organisation";
+  const fallback = "Your Organisation";
+  if (!clean || /[\p{Cc}\p{Cf}]/u.test(clean) || clean.toLowerCase() === "new person") return fallback;
+  if (email && clean.toLowerCase() === email.split("@")[0]!.trim().toLowerCase()) return fallback;
+  return `${[...clean].slice(0, 60).join("")}'s Organisation`;
 }
 
 /** The Organisation to show a rename card for: the Workspace's own, when the person may rename it (see `renameOrganisation`), else
