@@ -297,8 +297,14 @@ export async function renameTemplate(actor: Actor, id: number, name: string, des
   await recordVersion("template", id, actor.personId);
 }
 
-/** Deletes a template the actor created. */
-export async function deleteTemplate(actor: Actor, id: number) {
-  await ownTemplate(actor, id);
+/** Deletes a template the actor created. `manager` is for the Content page, whose core function has already checked the Role:
+ * the template must still be in this Workspace. */
+export async function deleteTemplate(actor: Actor, id: number, opts: { manager?: boolean } = {}) {
+  if (opts.manager) {
+    // `manager` only counts for an Owner or Admin, whatever the caller passes.
+    if (actor.role !== "owner" && actor.role !== "admin") throw new Forbidden();
+    const { data } = await db().from("team_templates").select("id").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+    if (!data) throw new Forbidden();
+  } else await ownTemplate(actor, id);
   await db().from("team_templates").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
 }

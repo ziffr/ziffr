@@ -2,7 +2,6 @@
 // "Delete…" for one Metric or several (spec 0065; GLOSSARY: Metric, Metric Owner, Metric Record, Dashboard, Deck,
 // View Link, Snapshot, Archived Metric): one preview of what can go and what stands in the way, ticks for the changes
 // Ziffr may make, the record to download, and the words to type. The server decides all of it again.
-import { Check, Download } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -12,8 +11,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { downloadRecord, RecordDeleteSteps } from "@/components/record-delete-steps";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
 import type { DeleteChoices, DeletePlan } from "@ziffr/core/metric-delete";
@@ -22,20 +20,6 @@ const NO_TICKS: DeleteChoices = { dashboards: false, decks: false, viewLinks: fa
 const TALL = "min-h-11 sm:min-h-9";
 
 const metrics = (n: number) => `${n} Metric${n === 1 ? "" : "s"}`;
-
-/** Saves a file the server answered with, under the name it gave. */
-async function save(res: Response) {
-  const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "ziffr-record.zip";
-  const url = URL.createObjectURL(await res.blob());
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  // Some browsers read the file after the click has returned.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 
 /** One thing the person may tick, with what it would change listed under it. */
 function Tick({ label, note, lines, on, onChange, disabled }: { label: string; note?: string; lines: string[]; on: boolean; onChange: (on: boolean) => void; disabled: boolean }) {
@@ -134,18 +118,7 @@ function Flow({ ids, onOpenChange, onDeleted, onArchive }: Omit<Props, "open">) 
 
   async function download() {
     if (!plan) return;
-    setDownloading(true);
-    setProblem("");
-    try {
-      const res = await fetch(`/metric-record?${plan.ids.map((id) => `metric=${id}`).join("&")}`);
-      if (!res.ok) { setProblem(res.status < 500 ? await res.text() : UNEXPECTED); return; }
-      await save(res);
-      setDownloaded(set);
-    } catch {
-      setProblem("The record could not be downloaded. Try again.");
-    } finally {
-      setDownloading(false);
-    }
+    if (await downloadRecord(`/metric-record?${plan.ids.map((id) => `metric=${id}`).join("&")}`, setProblem, setDownloading)) setDownloaded(set);
   }
 
   const remove = () => start(async () => {
@@ -209,28 +182,13 @@ function Flow({ ids, onOpenChange, onDeleted, onArchive }: Omit<Props, "open">) 
         )}
         {plan && plan.ids.length > 0 && (
           <>
-            <section aria-label="1. Download the record" className="space-y-1.5">
-              <h3 className="font-medium">1. Download the record</h3>
-              <p className="text-muted-foreground">A ZIP file with {plan.ids.length === 1 ? "its" : "their"} values and every change to them, Breakdowns, targets, Projections, questions, tasks and replies, and how {plan.ids.length === 1 ? "it is" : "each is"} set up.</p>
-              <Button variant="outline" className={cn(TALL, "w-full sm:w-auto")} disabled={downloading || pending} onClick={() => void download()}>
-                <Download aria-hidden /> {downloading ? "Making the file…" : ready ? "Download again" : "Download the record"}
-              </Button>
-              <p role="status" className="flex items-center gap-1.5">{ready && <><Check aria-hidden className="size-4 shrink-0" /> Downloaded.</>}</p>
-            </section>
-            <form
-              aria-label="2. Delete"
-              className="space-y-2"
-              onSubmit={(e) => { e.preventDefault(); if (ready && confirmed && !pending) remove(); }}
-            >
-              <h3 className="font-medium">2. Delete</h3>
-              <Field className="gap-1">
-                <FieldLabel htmlFor="delete-metrics-confirm" className="block font-normal [overflow-wrap:anywhere]">{ready ? <>Type <span className="font-medium">{plan.confirm}</span> to confirm</> : "Download the record first."}</FieldLabel>
-                <Input id="delete-metrics-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} disabled={!ready || pending} autoComplete="off" autoCapitalize="none" spellCheck={false} className="min-h-11 sm:min-h-9" />
-              </Field>
-              <Button type="submit" variant="destructive" className={cn(TALL, "h-auto w-full whitespace-normal sm:w-auto")} disabled={!ready || !confirmed || pending}>
-                {pending ? "Working…" : `Delete ${metrics(plan.ids.length)} for good`}
-              </Button>
-            </form>
+            <RecordDeleteSteps
+              intro={<>A ZIP file with {plan.ids.length === 1 ? "its" : "their"} values and every change to them, Breakdowns, targets, Projections, questions, tasks and replies, and how {plan.ids.length === 1 ? "it is" : "each is"} set up.</>}
+              inputId="delete-metrics-confirm" inputClassName="min-h-11 sm:min-h-9" confirmWords={plan.confirm}
+              deleteLabel={`Delete ${metrics(plan.ids.length)} for good`}
+              downloading={downloading} pending={pending} ready={ready} confirmed={confirmed} typed={typed}
+              onTyped={setTyped} onDownload={() => void download()} onDelete={remove}
+            />
           </>
         )}
         {problem && <Alert variant="destructive"><AlertDescription className="[overflow-wrap:anywhere]">{problem}</AlertDescription></Alert>}

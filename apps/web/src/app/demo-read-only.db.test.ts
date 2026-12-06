@@ -419,6 +419,8 @@ const CASES: Record<string, Case> = {
   "usage-actions:archiveUnused": { blocked: (i) => [[i.ownMetric]] },
   "content/actions:revokeTickedLinks": { blocked: () => [[1]] },
   "content/actions:handOverTicked": { blocked: () => [[[{ kind: "dashboard", id: 1 }], "someone", true]] },
+  "content/actions:previewContentDeleteAction": { reads: () => [[{ kind: "deck", id: 1 }], false] },
+  "content/actions:deleteContentAction": { blocked: () => [[{ kind: "deck", id: 1 }], true, "x", "y"] },
   "content/actions:handOverEverything": { blocked: () => [["someone", "someone-else", true]] },
   "size-actions:archiveForRoom": { blocked: (i) => [[i.ownMetric]] },
   // The demo takes no value this way and keeps no message or choice, so there is nothing to refuse.

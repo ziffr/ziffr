@@ -3,6 +3,7 @@
 // core, which checks the Role, the Workspace and every id.
 import { revalidatePath } from "next/cache";
 import { bulkContentAction, type ContentBulkAnswer } from "@ziffr/core/content-bulk";
+import { deleteContent, previewContentDelete, type ContentDeletePlan, type ContentDeleteResult } from "@ziffr/core/content-delete";
 import { handOverContent, type ContentHandoverAnswer } from "@ziffr/core/content-handover";
 import { attempt } from "@/lib/action-result";
 import { currentActor } from "@/lib/viewer";
@@ -29,6 +30,20 @@ export async function handOverTicked(items: { kind: string; id: number }[], toPe
 export async function handOverEverything(fromPersonId: string, toPersonId: string, keepEditor: boolean): Promise<ContentHandoverAnswer | { error: string }> {
   return attempt(async () => {
     const r = await handOverContent(await currentActor(), { fromPersonId, toPersonId, keepEditor });
+    revalidatePath("/content");
+    return r;
+  });
+}
+
+/** What deleting the ticked items would do with this tick. Reading only. */
+export async function previewContentDeleteAction(items: { kind: string; id: number }[], viewLinks: boolean): Promise<ContentDeletePlan | { error: string }> {
+  return attempt(async () => previewContentDelete(await currentActor(), items, { viewLinks }));
+}
+
+/** Deletes the previewed items, once the record was downloaded and the words typed; the core checks all of it again. */
+export async function deleteContentAction(items: { kind: string; id: number }[], viewLinks: boolean, confirm: string, seen: string): Promise<ContentDeleteResult | { error: string }> {
+  return attempt(async () => {
+    const r = await deleteContent(await currentActor(), { items, choices: { viewLinks }, confirm, seen });
     revalidatePath("/content");
     return r;
   });

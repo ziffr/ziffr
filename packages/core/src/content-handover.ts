@@ -35,7 +35,8 @@ const NOT_YOURS = "Not found, or you may not change it.";
 const TABLE = { dashboard: "dashboards", deck: "decks" } as const;
 
 /** Which of these people are Owners of the Workspace: one lookup for all of them. */
-async function ownersAmong(ws: string, ids: string[]): Promise<Set<string>> {
+/** Which of these people are Owners of the Workspace; a failed lookup throws, it never reads as "none". */
+export async function ownersAmong(ws: string, ids: string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();
   const { data, error } = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("role", "owner").in("user_id", ids);
   // A failed lookup refuses the hand-over; it must never read as "none of them is an Owner".
