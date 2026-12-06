@@ -71,9 +71,17 @@ export async function withWorkspaceRoom<R extends { error: { code?: string } | n
 }
 
 /** The Organisation a new Workspace made by a person lands in, when it is known before the insert: the implicit one on a
- * self-hosted Installation. On a hosted one the insert makes a new Organisation that holds nothing yet, so null (no check). */
-export async function organisationOfNewWorkspace(): Promise<string | null> {
-  if (await installationIsHosted()) return null;
+ * self-hosted Installation. On a hosted one, the earliest Organisation the person administers, else null: the insert makes a new one that holds nothing yet (no check). */
+export async function organisationOfNewWorkspace(personId?: string): Promise<string | null> {
+  if (await installationIsHosted()) {
+    if (!personId) return null;
+    // A person who administers an Organisation keeps their new Workspaces in it: Workspaces never move between
+    // Organisations, so it is chosen at creation (#2103). Admins only (spec 0086): an Owner by hand-over or invitation, a
+    // Member or a Guest never lands a Workspace in someone else's Organisation. Null makes a new one.
+    const { data, error } = await db().rpc("organisation_to_join", { p_person: personId });
+    if (error) throw new Error("The Organisation could not be read.");
+    return typeof data === "string" ? data : null;
+  }
   const { data, error } = await db().from("organisations").select("id").eq("implicit", true).order("created_at").order("id").limit(1).maybeSingle();
   if (error) throw new Error("The Organisation could not be read.");
   return (data?.id as string | undefined) ?? null;
