@@ -1,6 +1,6 @@
 # 0075 Real WhatsApp: each Workspace brings its own Meta account
 
-**Status:** draft. **Tracking issue:** not opened yet; it grows out of #6.
+**Status:** building; tickets 2-7 built on branch feat/0075-whatsapp, ticket 1 (real Meta account) open (#2109). **Tracking issue:** grows out of #6.
 
 ## Problem Statement
 

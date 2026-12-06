@@ -122,11 +122,11 @@ _Avoid_: Achievement, target fulfilment, performance
 ### Input
 
 **Connector**:
-A link between Ziffr and an outside system, such as Slack, email, Telegram, WhatsApp, a ticket system or the web form, and what it can do there: receive values, send reminders, send questions and tasks, bring replies back, keep a task's status in step. Some, such as Slack, are connected per Workspace by an Owner or Admin, to one workspace of that system, and reach a person only once they are found there by their proven address or link themselves; Telegram, turned on per Workspace, reaches only those who linked their own account. A Microsoft Teams organisation is connected to a Workspace by an Owner or Admin who sends the Installation's bot a one-time code, and one organisation may be connected to several Workspaces; there a person is found by their proven address, or links their own account with a code (a Contact confirms it by email), and nobody links another person; as long as Teams is a preview it is offered only where the Installation switched it on, and nothing typed into its cards is read yet. A Member is emailed when an account of Slack, Telegram or Teams becomes theirs, and whoever such an account moves away from is emailed too.
+A link between Ziffr and an outside system, such as Slack, email, Telegram, WhatsApp, a ticket system or the web form, and what it can do there: receive values, send reminders, send questions and tasks, bring replies back, keep a task's status in step. Some, such as Slack, are connected per Workspace by an Owner or Admin, to one workspace of that system, and reach a person only once they are found there by their proven address or link themselves; Telegram, turned on per Workspace, reaches only those who linked their own account. WhatsApp is a preview, offered only where the Installation switched it on: each Workspace connects its own Meta account and number, Meta charges that account, Ziffr adds nothing and never turns to WhatsApp when another way fails, and it reaches only those who linked their own number. A Microsoft Teams organisation is connected to a Workspace by an Owner or Admin who sends the Installation's bot a one-time code, and one organisation may be connected to several Workspaces; there a person is found by their proven address, or links their own account with a code (a Contact confirms it by email), and nobody links another person; as long as Teams is a preview it is offered only where the Installation switched it on, and nothing typed into its cards is read yet. A Member is emailed when an account of Slack, Telegram or Teams becomes theirs, and whoever such an account moves away from is emailed too.
 _Avoid_: Integration, plugin, channel
 
 **Source**:
-A Connector used to receive observations, such as mail, a messenger, Slack or a web form. Programs with an Access Key and Feeds use the API Source, which a metric turns on separately from the personal form link.
+A Connector used to receive observations, such as mail, a messenger (Telegram, WhatsApp), Slack or a web form. Programs with an Access Key and Feeds use the API Source, which a metric turns on separately from the personal form link.
 _Avoid_: Input, integration
 
 **Submitter**:
@@ -970,7 +970,7 @@ One message Ziffr sends through a Connector to one person: a new question or tas
 _Avoid_: Notification, outbox item, message
 
 **Outbox**:
-Every Delivery, newest first, with what it said and where it went. An email, Slack, Teams or Telegram one also shows whether it was really sent, is waiting or failed; the other Connectors only record it.
+Every Delivery, newest first, with what it said and where it went. An email, Slack, Teams, Telegram or WhatsApp one also shows whether it was really sent, is waiting or failed; the other Connectors only record it.
 _Avoid_: Sent items, log
 
 **Tell**:

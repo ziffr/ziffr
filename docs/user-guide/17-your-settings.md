@@ -260,7 +260,13 @@ For each, pick **Email**, **Slack**, **Teams** (a [preview](16-workspace-setting
 
 If you pick nothing and the team has no default for Prompts, the default is **every way you have connected**: Slack, Teams, Telegram and email, in that order, each only where the Metric takes values by it. Connecting Slack or Telegram adds it by itself; once you pick a list of your own, only that list counts.
 
-Whoever asks you a question can still pick another way for that one message. WhatsApp and ticket systems are not live yet: Ziffr only records what it would send there, in the Outbox. See [Connecting Ziffr](04-connecting.md) for what each Connector does.
+Whoever asks you a question can still pick another way for that one message. Ticket systems are not live yet: Ziffr only records what it would send there, in the Outbox. See [Connecting Ziffr](04-connecting.md) for what each Connector does.
+
+### WhatsApp
+
+WhatsApp is a [preview](16-workspace-settings.md#whatsapp), offered only where whoever runs this Ziffr switched it on, and only once an Owner or Admin connected the Workspace's own Meta account. To get messages there, choose **Connect WhatsApp** in the WhatsApp box on **Connectors**, then **Open WhatsApp** and send the message as it is (the code is already typed) within ten minutes. Only you can connect your own number; nobody can do it for you. **Disconnect** on the same page, or `STOP ALL` in the chat, ends it.
+
+Choosing **WhatsApp** under **Where you get what** is your own choice: Ziffr never turns to WhatsApp by itself when another way fails, because **Meta charges the Workspace's WhatsApp Business account for each message** (Ziffr adds nothing). Ask an Owner or Admin before you pick it for everything. Answer by replying to the message, by number alone when only one request waits for you, or "Correction: 1234". **Stop these** under a Prompt or reminder stops requests and reminders on WhatsApp only; questions, tasks and replies still come, and the Metric owners are told. Approvals are never decided on WhatsApp: you get a link and decide in Ziffr. Meta can read the messages.
 
 ### Requests for numbers by email
 

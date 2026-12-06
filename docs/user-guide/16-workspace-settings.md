@@ -484,6 +484,24 @@ A bot cannot find anyone by email or phone number, so everyone connects their ow
 
 Telegram can read what its bots send and receive, so numbers and questions sent this way pass through Telegram's servers. The box says so as well.
 
+### WhatsApp
+
+WhatsApp is a **preview**: its box appears only where whoever runs this Ziffr switched it on, and never in the demo. Ziffr provides the connection only. Your Workspace brings its own Meta business account, WhatsApp Business account and phone number, and **Meta charges that account** for the messages. Ziffr adds nothing and states no prices; the box links Meta's price page. The steps at Meta are in the [WhatsApp guide](../guides/whatsapp.md), which also says what has not yet been tried with a real Meta account.
+
+An Owner or Admin pastes three values from Meta, the **App ID**, the **App secret** and the **System user access token**, and chooses **Connect WhatsApp**. If Ziffr needs more, it asks: the **WhatsApp Business Account ID**, the **Number to use** (if the account has several) and a six-digit **PIN** for a number not yet registered. An app and a number serve one Workspace on an Installation.
+
+| Option | Who sees it | What it does |
+| --- | --- | --- |
+| **Checklist** | Owners and Admins | Shows what is done and what is left: Meta accepts the app and the token, the number, Meta sends answers to Ziffr, the message templates, the last message sent. Each open item says what to do. |
+| **Message templates** | Owners and Admins | The three messages Ziffr asks Meta to approve (a Prompt, a reminder, news about a question, task or reply), each approved, waiting for Meta or needing attention. **Submit again** sends them again. |
+| **Allow templates Meta classes as marketing** | Owners and Admins | Off by default. Meta charges more for these, so Ziffr does not use one until you allow it. |
+| **Messages a month at most** | Owners and Admins | The most messages Ziffr sends by WhatsApp in a calendar month, 500 at first. Every message counts, hints and confirmations too. At the cap messages wait in the Outbox and the Owners and Admins are emailed once. |
+| **Disconnect WhatsApp** | Owners and Admins | After asking, deletes the credentials Ziffr kept, and queued WhatsApp messages fail with "WhatsApp is not connected". People's links are kept for the same number. |
+| **Connect WhatsApp** (below the checklist) | Everyone, once connected | Opens a chat with the Workspace's number with a one-time code typed; send it within ten minutes and reload. |
+| **Disconnect** | Everyone who is connected | Ziffr no longer reaches you on WhatsApp in this Workspace. Sending `STOP ALL` in the chat does the same. |
+
+WhatsApp is never the way Ziffr falls back to when another fails, and it is used only for people who chose it or whom the team default names. Contacts without a login link it on their personal form and confirm by email, as on Telegram. Outside the 24 hours after a person last wrote, WhatsApp only allows messages Meta approved as templates, so a message may wait for a template to be approved. WhatsApp cannot approve or send back a value: an approval task arrives with a link and is decided in Ziffr. Meta also limits how many people a business may write to in a day (250 until it verifies the business). Meta can read the messages.
+
 ### Microsoft Teams
 
 Microsoft Teams is a preview, and the box appears only where whoever runs this Ziffr switched the preview on and set up a Teams bot. Owners and Admins see it, and once an organisation is connected every member sees their own part of it (never in the demo or a Practice Workspace).
@@ -554,7 +572,7 @@ One card per **Connector**, each with what it can do (receives values, sends rem
 | **Email** | Plain emails; replying to one answers in Ziffr. When this Ziffr sends email, the card says "Sends real email". Otherwise nothing goes out and Ziffr keeps what it would send in the Outbox. Whoever runs this Ziffr sets up its mail server, in the server's settings or on the [Installation settings](18-installation-settings.md) page; the card shows the change at once. |
 | **Slack** | Direct messages from the Ziffr app; answers in the thread come back. Real once Slack is connected. |
 | **Telegram** | Messages from Ziffr's bot in Telegram; replying to one answers in Ziffr. Real once the Workspace turned Telegram on, for everyone who connected their own Telegram. |
-| **WhatsApp** | Short messages from the Ziffr business number. Not live yet: Ziffr only records what it would send. |
+| **WhatsApp** | Messages from the Workspace's own WhatsApp number, which Meta bills to its WhatsApp Business account (a [preview](#whatsapp)). Real once an Owner or Admin connected it and people linked their own WhatsApp; otherwise Ziffr only records what it would send. |
 | **Ticket system** | Tasks become tickets; comments come back, and closing a ticket marks the task done. Not live yet: Ziffr only records what it would send. |
 
 If you stopped Prompts and reminders by email, a note at the top of **Channels** offers **Get them by email again**. On a card whose Connector is only simulated, an Installation Admin, and nobody else, gets **Set it up on Installation settings**, which also leads to an [Admin Address](18-installation-settings.md#an-address-of-its-own) where there is one.
