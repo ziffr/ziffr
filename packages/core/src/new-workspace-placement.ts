@@ -48,8 +48,8 @@ export async function newWorkspacePlacement(personId: string): Promise<NewWorksp
   const mine = await administeredChoosable(personId);
   if (!mine.length) {
     // The name the new Organisation will get (the database names it the same way): the person's own display name only.
-    const { data } = await db().from("profiles").select("name").eq("id", personId).maybeSingle();
-    return { kind: "new", name: defaultOrganisationName(data?.name as string | null | undefined) };
+    const { data } = await db().from("profiles").select("name, email").eq("id", personId).maybeSingle();
+    return { kind: "new", name: defaultOrganisationName(data?.name as string | null | undefined, data?.email as string | null | undefined) };
   }
   // A trial's Workspaces are not counted against the Workspace Allowance, so a trial is never full.
   const trials = await trialSettingsInEffect();

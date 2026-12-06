@@ -326,7 +326,7 @@ describe("an Organisation Admin reads no Workspace content", () => {
   it("a Guest does not see the Organisation of a Workspace; a member sees its name only", async () => {
     const w = await ws();
     const owner = await w.person("owner"); const guest = await w.person("guest");
-    expect((await organisationOfWorkspace(w.actor(owner))).name).toBe(defaultOrganisationName((await db().from("profiles").select("name").eq("id", owner).single().throwOnError()).data!.name as string));
+    expect((await organisationOfWorkspace(w.actor(owner))).name).toBe(defaultOrganisationName(...(await (async () => { const r = (await db().from("profiles").select("name, email").eq("id", owner).single().throwOnError()).data!; return [r.name as string, r.email as string | null] as const; })())));
     await expect(organisationOfWorkspace(w.actor(guest, "guest"))).rejects.toBeInstanceOf(Forbidden);
   });
 
@@ -342,5 +342,30 @@ describe("an Organisation Admin reads no Workspace content", () => {
   it("the demo does not let a visitor write them (listed closed)", async () => {
     const { data } = await db().from("demo_closed_tables").select("table_name").in("table_name", ["organisations", "organisation_admins"]);
     expect(data).toHaveLength(2);
+  });
+});
+
+describe("the default Organisation name is clean and does not outlive the person (ticket #2123)", () => {
+  const nameFor = async (name: string | null, email: string | null) => (await db().rpc("organisation_default_name", { p_name: name, p_email: email })).data as string;
+
+  it("uses a display name, but not hidden characters, an email local part or the placeholder", async () => {
+    expect(await nameFor("Ada Lovelace", "ada@example.com")).toBe("Ada Lovelace's Organisation");
+    expect(await nameFor("Ada ‮Lovelace", null)).toBe("Your Organisation");
+    expect(await nameFor("Ada​", null)).toBe("Your Organisation");
+    expect(await nameFor("ada.lovelace", "Ada.Lovelace@example.com")).toBe("Your Organisation");
+    expect(await nameFor("New person", null)).toBe("Your Organisation");
+    expect(await nameFor("  ", null)).toBe("Your Organisation");
+  });
+
+  it("erasing a person renames an Organisation still named after them, and leaves a renamed one alone", async () => {
+    const p = await somebody();
+    const name = (await db().from("profiles").select("name").eq("id", p).single().throwOnError()).data!.name as string;
+    const named = await anOrganisation(p); const renamed = await anOrganisation(p);
+    await db().from("organisations").update({ name: `${name}'s Organisation` }).eq("id", named.id).throwOnError();
+    await db().from("organisations").update({ name: "Acme" }).eq("id", renamed.id).throwOnError();
+    await db().from("profiles").update({ name: "Deleted person", erased_at: new Date().toISOString() }).eq("id", p).throwOnError();
+    const get = async (id: string) => (await db().from("organisations").select("name").eq("id", id).single().throwOnError()).data!.name;
+    expect(await get(named.id)).toBe("Your Organisation");
+    expect(await get(renamed.id)).toBe("Acme");
   });
 });
