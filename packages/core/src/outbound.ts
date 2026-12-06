@@ -2,6 +2,7 @@
 // queued when its Connector really sends it (email once mail is set up, Slack once the workspace is connected,
 // Telegram once the workspace turned it on, Teams once it is connected to its organisation) and
 // stays in the Outbox otherwise. Each Connector sends its own; this only says which one sends which Delivery.
+import { pruneWhatsApp } from "./whatsapp-people";
 import { initialMailState, sendDelivery, sendWaiting } from "./mail";
 import { sendSlackDelivery, sendWaitingSlack, slackSends } from "./slack-send";
 import { sendTelegramDelivery, sendWaitingTelegram, telegramSends } from "./telegram-send";
@@ -47,6 +48,7 @@ export async function sendAllWaiting(limit = 50): Promise<{ sent: number; failed
   // connected (spec 0076).
   await pruneTeamsActivities();
   await pruneTeamsInstalls();
+  await pruneWhatsApp();
   const [mail, slack, teams, telegram, webhooks] = [await sendWaiting(limit), await sendWaitingSlack(limit), await sendWaitingTeams(limit), await sendWaitingTelegram(limit), await sendWaitingWebhooks(limit)];
   const all = [mail, slack, teams, telegram, webhooks];
   return { sent: all.reduce((n, r) => n + r.sent, 0), failed: all.reduce((n, r) => n + r.failed, 0) };

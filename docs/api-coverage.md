@@ -426,6 +426,8 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `disconnectWhatsApp` (whatsapp-connection.ts): the WhatsApp connection
 - `setWhatsAppCap` (whatsapp-connection.ts): the WhatsApp connection
 - `getWhatsAppStatus` (whatsapp-connection.ts): the WhatsApp connection
+- `startWhatsAppLink` (whatsapp-people.ts): a person's own WhatsApp link
+- `unlinkWhatsApp` (whatsapp-people.ts): a person's own WhatsApp link
 - `teamsConnection` (teams-connection.ts): the Teams connection
 - `startTeamsConnect` (teams-connection.ts): the Teams connection
 - `disconnectTeams` (teams-connection.ts): the Teams connection
