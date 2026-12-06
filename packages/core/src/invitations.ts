@@ -115,9 +115,9 @@ async function emailInvitation(id: number, sender: string, transport?: MailTrans
   const by = { name: inviter, email: inviterRow?.email, did: "invited you to" };
   const until = new Date(inv.expires_at).toISOString().slice(0, 10);
   const stopUrl = stopToken ? linkTo(`/api/unsubscribe/invitations/${stopToken}`) : undefined;
-  // Only the hash is kept, so a send without the secret (a resend, a released import) makes a new one: the invitation's earlier link stops working.
+  // Only the hash is kept, so a send without the secret (a resend, a released import) makes a new one: the invitation's earlier link stops working,
+  // but only once the mail has gone out and the new hash is stored (below), so a failed send leaves the earlier link valid.
   const secret = known ?? token();
-  if (!known) await db().from("invitations").update({ token_hash: hashToken(secret) }).eq("id", id);
   const join = linkTo(`/invite/${secret}`);
   const stop = stopUrl ? { label: "Do not invite me again (from any workspace on this Ziffr)", link: "Do not invite me again from any workspace on this Ziffr", url: stopUrl } : undefined;
   try {
@@ -134,6 +134,11 @@ async function emailInvitation(id: number, sender: string, transport?: MailTrans
     const action = { label: "Accept the invitation", url: join };
     const text = stop ? `${words}\n\n${stop.label}: ${stop.url}` : words;
     await sendMail({ to: inv.email, subject: trialEnds ? "You are invited to a trial of Ziffr" : "You are invited to a workspace on Ziffr", text, ...(stopUrl ? { unsubscribe: stopUrl } : {}), action, ...(await brandedParts(inv.workspace_id, { text: words, action, ...(stop ? { stop } : {}) }, by)) }, inv.workspace_id, transport);
+    if (!known) {
+      // One update, after the send: the earlier link stays valid until this new one is stored.
+      const { error: saveError } = await db().from("invitations").update({ token_hash: hashToken(secret) }).eq("id", id);
+      if (saveError) throw new Error("save");
+    }
     return true;
   } catch (e) {
     // Only the kind of failure: the server's own words may hold addresses or settings.

@@ -6,6 +6,10 @@
 alter table view_links add column token_hash text;
 alter table invitations add column token_hash text;
 
+-- The plain column must allow empty before it is emptied.
+alter table view_links alter column token drop not null;
+alter table invitations alter column token drop not null;
+
 do $$
 begin
   -- Rows of the demo are touched too (their links); the demo guard needs to know this is not a visitor.
@@ -15,8 +19,6 @@ begin
   perform set_config('ziffr.demo_seed', 'off', true);
 end $$;
 
-alter table view_links alter column token drop not null;
-alter table invitations alter column token drop not null;
 alter table view_links alter column token_hash set not null;
 alter table invitations alter column token_hash set not null;
 create unique index view_links_token_hash_key on view_links (token_hash);
