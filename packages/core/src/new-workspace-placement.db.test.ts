@@ -79,6 +79,32 @@ describe("where a new Workspace goes (#2105)", () => {
     expect(data ?? []).toHaveLength(0);
   });
 
+  it("refuses a chosen implicit Organisation, even for its admin", async () => {
+    await hostedMode();
+    const person = await somebody();
+    await made(person, "Mine");
+    const { data } = await db().from("organisations").select("id").eq("implicit", true).limit(1).single();
+    await db().from("organisation_admins").insert({ organisation_id: data!.id, person_id: person }).throwOnError();
+    cleanups.push(async () => { await db().from("organisation_admins").delete().eq("organisation_id", data!.id).eq("person_id", person); });
+    await expect(checkChosenOrganisation(person, data!.id as string)).rejects.toThrow(NOT_YOUR_ORGANISATION);
+  });
+
+  it("counts a Trial Workspace in the picker", async () => {
+    await hostedMode();
+    const person = await somebody();
+    const first = await made(person, "First");
+    const second = await createOrganisation({ personId: person }, "Second org");
+    cleanups.push(async () => { await db().from("organisations").delete().eq("id", second.id); });
+    const trial = await made(person, "Trial", second.id);
+    await db().from("workspaces").update({ trial_ends_at: new Date(Date.now() + 864e5).toISOString() }).eq("id", trial).throwOnError();
+    const p = await newWorkspacePlacement(person);
+    expect(p.kind).toBe("pick");
+    if (p.kind === "pick") {
+      expect(p.organisations.find((o) => o.id === second.id)?.workspaces).toBe(1);
+    }
+    void first;
+  });
+
   it("refuses any chosen Organisation on a self-hosted Installation", async () => {
     await expect(checkChosenOrganisation(await somebody(), randomUUID())).rejects.toThrow(NOT_YOUR_ORGANISATION);
   });

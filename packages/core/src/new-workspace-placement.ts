@@ -7,6 +7,27 @@ import { db } from "./db";
 import { installationIsHosted, organisationsAdministeredBy } from "./organisations";
 import { resolveWorkspaceAllowance } from "./workspace-allowance";
 import { trialSettingsInEffect } from "./trials";
+import { DEMO_WORKSPACE_ID } from "./team";
+
+/** The Organisations the person administers, without the implicit one (the demo's and the unowned Workspaces' home: nobody
+ * places a new Workspace there). */
+async function administeredChoosable(personId: string): Promise<{ id: string; name: string }[]> {
+  const mine = await organisationsAdministeredBy({ personId });
+  if (!mine.length) return [];
+  const { data, error } = await db().from("organisations").select("id").in("id", mine.map((o) => o.id)).eq("implicit", false);
+  if (error) throw new Error("The Organisations could not be read.");
+  const ok = new Set((data ?? []).map((r) => r.id as string));
+  return mine.filter((o) => ok.has(o.id));
+}
+
+/** The Workspaces of an Organisation the picker shows: every one but the demo and Practice Workspaces, Trial Workspaces
+ * included. Only a count, and only for an Organisation the asker administers. */
+async function shownWorkspaceCount(organisationId: string): Promise<number> {
+  const { count, error } = await db().from("workspaces").select("id", { count: "exact", head: true })
+    .eq("organisation_id", organisationId).neq("id", DEMO_WORKSPACE_ID).is("practice_for", null);
+  if (error || count === null) throw new Error("The Workspaces could not be counted.");
+  return count;
+}
 
 /** What the New-Workspace step tells this person: nothing (self-hosted), a new Organisation starts, it joins the one they
  * administer, they pick one of several (oldest first, `preselected` is the oldest), or their plan is full. */
@@ -23,19 +44,19 @@ export const NOT_YOUR_ORGANISATION = "You can only add a Workspace to an Organis
 /** Tells which case applies to this person, from the Organisations they administer (never those they are only a member of). */
 export async function newWorkspacePlacement(personId: string): Promise<NewWorkspacePlacement> {
   if (!(await installationIsHosted())) return { kind: "none" };
-  const mine = await organisationsAdministeredBy({ personId });
+  const mine = await administeredChoosable(personId);
   if (!mine.length) return { kind: "new" };
   // A trial's Workspaces are not counted against the Workspace Allowance, so a trial is never full.
   const trials = await trialSettingsInEffect();
   const rows = await Promise.all(mine.map(async (o) => {
     const { data, error } = await db().rpc("organisation_workspace_count", { p_org: o.id });
     if (error || typeof data !== "number") throw new Error("The Workspaces could not be counted.");
-    return { ...o, workspaces: data, allowance: trials ? null : await resolveWorkspaceAllowance(o.id) };
+    return { ...o, workspaces: data, shown: await shownWorkspaceCount(o.id), allowance: trials ? null : await resolveWorkspaceAllowance(o.id) };
   }));
   const open = rows.filter((r) => r.allowance === null || r.workspaces < r.allowance);
   if (!open.length) return { kind: "full", allowance: rows[0].allowance ?? 0 };
   if (open.length === 1) return { kind: "one", organisation: { id: open[0].id, name: open[0].name } };
-  return { kind: "pick", organisations: open.map((o) => ({ id: o.id, name: o.name, workspaces: o.workspaces })), preselected: open[0].id };
+  return { kind: "pick", organisations: open.map((o) => ({ id: o.id, name: o.name, workspaces: o.shown })), preselected: open[0].id };
 }
 
 /** The chosen Organisation if the person administers it on a hosted Installation, else Refused with plain words. Nothing is
@@ -43,7 +64,7 @@ export async function newWorkspacePlacement(personId: string): Promise<NewWorksp
 export async function checkChosenOrganisation(personId: string, organisationId: string): Promise<string> {
   if (typeof organisationId !== "string" || organisationId.length > 64) throw new Refused(NOT_YOUR_ORGANISATION);
   if (!(await installationIsHosted())) throw new Refused(NOT_YOUR_ORGANISATION);
-  const mine = await organisationsAdministeredBy({ personId });
+  const mine = await administeredChoosable(personId);
   if (!mine.some((o) => o.id === organisationId)) throw new Refused(NOT_YOUR_ORGANISATION);
   return organisationId;
 }

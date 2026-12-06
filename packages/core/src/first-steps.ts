@@ -70,7 +70,7 @@ const UNMARKED_FOR = 60 * 60 * 1000;
 // the person its Owner and the only one in it, with no Metric, dashboard, Contact or invitation and no saved Workspace
 // Profile, so that nothing made by hand is overwritten. It is taken up instead of making a second one, which would
 // use up one of a trial's three or be refused by the limit of one Workspace per person.
-async function leftUnmarked(personId: string, name: string): Promise<string | null> {
+async function leftUnmarked(personId: string, name: string, organisationId?: string): Promise<string | null> {
   const unread = () => new Error("The Workspace could not be created.");
   const { data: mine, error } = await db().from("memberships").select("workspace_id").eq("user_id", personId).eq("role", "owner");
   if (error) throw unread();
@@ -80,6 +80,12 @@ async function leftUnmarked(personId: string, name: string): Promise<string | nu
     .is("industry", null).is("segment", null).is("country", null).is("currency", null).is("employee_band", null).is("revenue_band", null);
   if (unfound) throw unread();
   for (const { id } of recent) {
+    // A Workspace in another Organisation than the chosen one is not taken up: the choice would be ignored.
+    if (organisationId) {
+      const { data: w, error: e } = await db().from("workspaces").select("organisation_id").eq("id", id).single();
+      if (e) throw unread();
+      if (w.organisation_id !== organisationId) continue;
+    }
     const count = (table: string) => db().from(table).select("workspace_id", { count: "exact", head: true }).eq("workspace_id", id);
     const [members, guide, ...made] = await Promise.all([
       count("memberships"),
@@ -104,7 +110,7 @@ export async function createFirstStepsWorkspace(personId: string, input: unknown
   const { data: demo, error: unread } = await db().from("memberships").select("user_id").eq("workspace_id", DEMO_WORKSPACE_ID).eq("user_id", personId).maybeSingle();
   if (unread) throw new Error("The Workspace could not be created.");
   if (demo) throw new Forbidden("The demo's people make no Workspace.");
-  const workspaceId = (await leftUnmarked(personId, answers.name)) ?? (await createWorkspace(personId, answers.name, organisationId));
+  const workspaceId = (await leftUnmarked(personId, answers.name, organisationId)) ?? (await createWorkspace(personId, answers.name, organisationId));
   const actor: Actor = { personId, workspaceId, role: "owner" };
   // The mark that this flow made it comes first: with it the Owner can come back here whatever happens next.
   const { error } = await db().from("setup_guides").upsert({ workspace_id: workspaceId, first_steps_at: new Date().toISOString() }, { onConflict: "workspace_id" });
