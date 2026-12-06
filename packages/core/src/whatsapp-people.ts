@@ -164,7 +164,9 @@ async function connect(workspaceId: string, personId: string, who: WhatsAppSende
   if (held?.length) return false;
   await db().from("whatsapp_links").delete().eq("workspace_id", workspaceId).eq("person_id", personId);
   const now = new Date().toISOString();
-  const row = await sealRow("whatsapp_links", workspaceId, { id: randomUUID(), workspace_id: workspaceId, person_id: personId, wa_id: who.waId, wa_index: current, phone: who.phone, linked_at: now, opted_in_at: now, last_inbound_at: now, confirmation_owed_at: now });
+  // The number it is made under, so connecting another number later removes it (whatsapp-connection.ts).
+  const { data: conn } = await db().from("whatsapp_connections").select("phone_number_id").eq("workspace_id", workspaceId).maybeSingle();
+  const row = await sealRow("whatsapp_links", workspaceId, { id: randomUUID(), workspace_id: workspaceId, person_id: personId, phone_number_id: conn?.phone_number_id ?? null, wa_id: who.waId, wa_index: current, phone: who.phone, linked_at: now, opted_in_at: now, last_inbound_at: now, confirmation_owed_at: now });
   const { error } = await db().from("whatsapp_links").insert(row);
   return !error;
 }

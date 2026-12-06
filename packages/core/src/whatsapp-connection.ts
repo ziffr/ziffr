@@ -37,7 +37,7 @@ export type WhatsAppConnectInput = { appId: string; appSecret: string; token: st
 /** The result of connecting: connected, or one more thing Ziffr needs to be told, with a plain sentence for it. Nothing
  * is kept until it is connected. */
 export type WhatsAppConnectResult =
-  | { result: "connected" }
+  | { result: "connected"; /** Set where the number changed: people's earlier links were removed and they must link again. */ linksRemoved?: true; say?: string }
   | { result: "needs"; needs: "waba" | "number" | "pin"; say: string; numbers?: { id: string; display: string }[] };
 
 /** One line of the checklist on the Connectors page. */
@@ -179,13 +179,25 @@ export async function connectWhatsApp(actor: Actor, input: WhatsAppConnectInput)
   const { error } = await db().from("whatsapp_connections").upsert(sealed, { onConflict: "workspace_id" });
   if (error?.code === "23505") throw new Error("That app or number is already connected to another Workspace here.");
   if (error) throw new Error("WhatsApp could not be connected. Try again in a moment.");
+  // People's links belong to the number they wrote to: another number (or account) now means they must link again, and
+  // no code, confirmation or window of the old one counts. The same number again keeps them (a reconnection).
+  const relink = await dropLinksOfOtherNumbers(actor.workspaceId, number.id);
   // An account connected before and a different one now: its subscription goes, so nothing of the old one points at Ziffr.
   if (before && before.wabaId !== wabaId) await unsubscribe(before);
   await audit(actor, { kind: "whatsapp.connected", object: { type: "workspace", id: actor.workspaceId } });
   // The templates go to Meta now; whatever Meta refuses shows on the checklist as what to fix and never fails the connection.
   try { await submitWhatsAppTemplates({ workspaceId: actor.workspaceId, appId, appSecret, token, wabaId, phoneNumberId: number.id, webhookKey, verifyToken }); } catch { /* shown on the checklist; Submit again */ }
   track(actor, "connector_connected", { kind: "whatsapp" });
-  return { result: "connected" };
+  return relink ? { result: "connected", linksRemoved: true, say: "This is a different number, so people's earlier WhatsApp links were removed. Everyone links again with a new code." } : { result: "connected" };
+}
+
+/** Removes the Workspace's links, link codes and so owed confirmations that were made under another number than the one
+ * now connected; true when any link went. A link without a number (made before it was kept) counts as another. */
+async function dropLinksOfOtherNumbers(workspaceId: string, phoneNumberId: string): Promise<boolean> {
+  const other = `phone_number_id.is.null,phone_number_id.neq.${phoneNumberId}`; // phoneNumberId is digits only (checked above)
+  const { data } = await db().from("whatsapp_links").delete().eq("workspace_id", workspaceId).or(other).select("id");
+  if (data?.length) await db().from("whatsapp_link_codes").delete().eq("workspace_id", workspaceId);
+  return !!data?.length;
 }
 
 /** Disconnects WhatsApp for an Owner or Admin: the sealed credentials are deleted and the app is unsubscribed from the

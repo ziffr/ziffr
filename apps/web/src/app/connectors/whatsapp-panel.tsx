@@ -43,7 +43,7 @@ export function WhatsAppPanel({ status, linked }: { status: WhatsAppStatus; link
     if (r.result === "needs") { setNeeds({ needs: r.needs, say: r.say, numbers: r.numbers }); return; }
     setNeeds(null);
     setV({ appId: "", appSecret: "", token: "", wabaId: "", phoneNumberId: "", pin: "" });
-    toast.success("WhatsApp is connected");
+    toast.success("WhatsApp is connected", r.linksRemoved ? { description: r.say } : undefined);
   });
   const input = "min-h-11 md:min-h-9";
   return (
@@ -96,7 +96,7 @@ export function WhatsAppPanel({ status, linked }: { status: WhatsAppStatus; link
             <Button type="submit" variant="outline" disabled={pending} className="min-h-11 md:min-h-9">Save the cap</Button>
           </form>
           <div className="mt-4">
-            <Button variant="outline" disabled={pending} className="min-h-11 md:min-h-9" onClick={async () => { if (await confirm({ title: "Disconnect WhatsApp?", description: "Ziffr forgets the app secret and the token and sends nothing by WhatsApp until it is connected again. People's links are kept for the same number.", confirmLabel: "Disconnect WhatsApp" })) run(async () => unwrap(await disconnectWhatsApp()), "WhatsApp is disconnected"); }}>Disconnect WhatsApp</Button>
+            <Button variant="outline" disabled={pending} className="min-h-11 md:min-h-9" onClick={async () => { if (await confirm({ title: "Disconnect WhatsApp?", description: "Ziffr forgets the app secret and the token and sends nothing by WhatsApp until it is connected again. People's links are kept only if the same number is connected again; another number means everyone links again.", confirmLabel: "Disconnect WhatsApp" })) run(async () => unwrap(await disconnectWhatsApp()), "WhatsApp is disconnected"); }}>Disconnect WhatsApp</Button>
           </div>
         </>
       )}

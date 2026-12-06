@@ -1,6 +1,8 @@
 // Connecting WhatsApp (spec 0075, ticket 2), against the database and a fake Graph API on this machine.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
 import { db } from "./db";
+import { sealRow } from "./sealed-columns";
 import { connectWhatsApp, disconnectWhatsApp, getWhatsAppStatus, setWhatsAppCap, whatsAppCredentials } from "./whatsapp-connection";
 import { auditRowsOf, workspace } from "./test/db-fixtures";
 import { fakeWhatsApp, type FakeAccount } from "./test/fake-whatsapp";
@@ -169,5 +171,31 @@ describe("connecting WhatsApp", () => {
     meta.fail(/DELETE .*subscribed_apps/, { status: 400, code: 190 });
     await disconnectWhatsApp(owner);
     expect(await whatsAppCredentials(w.id)).toBeNull();
+  });
+
+  it("keeps people's links when the same number is connected again, and removes them (with codes) for another number", async () => {
+    const { w, owner } = await owned();
+    const person = await w.person("member");
+    const a = meta.account();
+    await connectWhatsApp(owner, values(a));
+    const number = a.numbers[0].id;
+    const link = async () => (await db().from("whatsapp_links").select("id").eq("workspace_id", w.id)).data ?? [];
+    const addLink = async () => {
+      await db().from("whatsapp_links").insert(await sealRow("whatsapp_links", w.id, { id: randomUUID(), workspace_id: w.id, person_id: person, phone_number_id: number, wa_id: "491700000001", wa_index: "idx-1" }));
+      await db().from("whatsapp_link_codes").insert({ code_hash: "a".repeat(64), workspace_id: w.id, person_id: person, kind: "member" });
+    };
+    await addLink();
+    // Disconnect and the same number again: the link stays and no note is made.
+    await disconnectWhatsApp(owner);
+    expect(await link()).toHaveLength(1);
+    expect(await connectWhatsApp(owner, values(a))).toEqual({ result: "connected" });
+    expect(await link()).toHaveLength(1);
+    // Another number: links and pending codes go, and the result says so.
+    await disconnectWhatsApp(owner);
+    const b = meta.account();
+    const r = await connectWhatsApp(owner, values(b));
+    expect(r).toMatchObject({ result: "connected", linksRemoved: true });
+    expect(await link()).toHaveLength(0);
+    expect((await db().from("whatsapp_link_codes").select("code_hash").eq("workspace_id", w.id)).data).toEqual([]);
   });
 });
