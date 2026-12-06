@@ -320,17 +320,23 @@ describe("linking a Contact from their form", () => {
 
 describe("telling a member, and an ended trial", () => {
   const noticesOf = async (ws: string, person: string) => {
-    const { data } = await db().from("deliveries").select("id, external_ref").eq("workspace_id", ws).eq("recipient_id", person).like("external_ref", `${CONNECTION_NOTICE}:%`);
-    return (await opened("deliveries", ws, (data ?? []) as never[])) as unknown as { body: string }[];
+    const { data } = await db().from("deliveries").select("id, external_ref, subject, body").eq("workspace_id", ws).eq("recipient_id", person).like("external_ref", `${CONNECTION_NOTICE}:%`);
+    return (await opened("deliveries", ws, (data ?? []) as never[])) as unknown as { body: string; external_ref: string }[];
   };
 
   it("emails a member once when a code links their account, a link ends it with no sign-in, and a Contact gets no such notice", async () => {
     const { w, owner, conn } = await connected();
-    await send(conn, phone(), codeOf((await startWhatsAppLink(w.actor(owner, "owner"))).url));
+    const number = phone();
+    await send(conn, number, codeOf((await startWhatsAppLink(w.actor(owner, "owner"))).url));
     const mail = await noticesOf(w.id, owner);
     expect(mail).toHaveLength(1);
-    expect(mail[0].body).toContain("WhatsApp was connected to you");
+    // Neither the notice's reference nor its disconnect link carries the raw number.
+    expect(mail[0].external_ref).not.toContain(number);
+    expect(mail[0].body).not.toContain(number);
+    expect(mail[0].body).toContain("WhatsApp account: the number ending in");
     const token = /\/api\/disconnect-chat\/(\S+)$/.exec(mail[0].body)![1];
+    expect(token).not.toContain(number);
+    expect(Buffer.from(token.split(".")[0], "base64url").toString()).not.toContain(number);
     expect(await chatDisconnectView(token)).toMatchObject({ service: "whatsapp", connected: true });
     expect(await disconnectByLink(token)).toMatchObject({ service: "whatsapp" });
     expect(await linkOf(w.id, owner)).toBeNull();

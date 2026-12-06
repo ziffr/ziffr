@@ -160,7 +160,7 @@ export type WhatsAppSender = { waId: string; phone: string | null };
 
 /** Writes a link; false when the account is already another person's in the Workspace (one account is one person
  * there: it is not moved, the person who holds it disconnects it themself). A person's earlier link is replaced. */
-async function connect(workspaceId: string, personId: string, who: WhatsAppSender): Promise<Date | null> {
+async function connect(workspaceId: string, personId: string, who: WhatsAppSender): Promise<{ at: Date; index: string } | null> {
   const { current, all } = await indexesOf(workspaceId, who.waId);
   const { data: held } = await db().from("whatsapp_links").select("person_id").eq("workspace_id", workspaceId).in("wa_index", all).neq("person_id", personId).limit(1);
   if (held?.length) return null;
@@ -170,7 +170,7 @@ async function connect(workspaceId: string, personId: string, who: WhatsAppSende
   const { data: conn } = await db().from("whatsapp_connections").select("phone_number_id").eq("workspace_id", workspaceId).maybeSingle();
   const row = await sealRow("whatsapp_links", workspaceId, { id: randomUUID(), workspace_id: workspaceId, person_id: personId, phone_number_id: conn?.phone_number_id ?? null, wa_id: who.waId, wa_index: current, phone: who.phone, linked_at: now, opted_in_at: now, last_inbound_at: now, confirmation_owed_at: now });
   const { error } = await db().from("whatsapp_links").insert(row);
-  return error ? null : new Date(now);
+  return error ? null : { at: new Date(now), index: current };
 }
 
 /** Takes a message's text as a link code, once, within ten minutes, for the Workspace whose connection received it, if
@@ -186,10 +186,11 @@ export async function linkWhatsAppByCode(workspaceId: string, code: string, who:
   const kind = await belongs(workspaceId, c.person_id);
   if (!kind || !(await numberDigits(workspaceId))) return { linked: false, why: "gone" };
   if (kind === "contact") return askContactToConfirm(workspaceId, c.person_id, who);
-  const linkedAt = await connect(workspaceId, c.person_id, who);
-  if (!linkedAt) return { linked: false, why: "taken" };
+  const linked = await connect(workspaceId, c.person_id, who);
+  if (!linked) return { linked: false, why: "taken" };
   // A member is told by email, as for the other services; a Contact never gets here (they confirm by email already).
-  await tellConnected({ workspaceId, personId: c.person_id, service: "whatsapp", accountId: who.waId, account: whatsappAccountName(who.waId), by: "code", linkedAt, queue: true });
+  await tellConnected({ workspaceId, personId: c.person_id, service: "whatsapp", // The link's keyed index, never the number: the notice reference and the signed disconnect link carry this id.
+  accountId: linked.index, account: whatsappAccountName(who.waId), by: "code", linkedAt: linked.at, queue: true });
   return { linked: true };
 }
 
