@@ -505,8 +505,8 @@ async function plainWorkspace(personId: string, title: string): Promise<{ id: st
   // by create_trial_workspace, which keeps a trial's own limit of three.
   await assertMayOwnDefault(personId);
   // The Workspace Allowance (spec 0087 D9): checked before, and again by the database guard at the insert.
-  const org = await organisationOfNewWorkspace();
-  const insert = () => db().from("workspaces").insert({ name: title }).select("id").single();
+  const org = await organisationOfNewWorkspace(personId);
+  const insert = () => db().from("workspaces").insert(org ? { name: title, organisation_id: org } : { name: title }).select("id").single();
   // The People Allowance (spec 0087 D9): the Owner is counted only if new to the Organisation; checked before the Workspace is made.
   if (org) await assertPeopleRoom(org, { personId });
   const { data: ws, error } = org ? await withWorkspaceRoom(org, insert) : await insert();
