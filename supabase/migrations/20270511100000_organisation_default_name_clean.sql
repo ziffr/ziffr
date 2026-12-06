@@ -9,7 +9,7 @@ create or replace function organisation_default_name(p_name text, p_email text) 
 language sql immutable as $$
   select case
     when btrim(coalesce(p_name, '')) = '' then 'Your Organisation'
-    when p_name ~ '[\u0001-\u001f\u007f-\u009f­؀-؅؜۝܏᠎​-‏‪-‮⁠-⁯﻿￹-￻]' then 'Your Organisation'
+    when p_name ~ '[\u0001-\u001f\u007f-\u009f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]' then 'Your Organisation'
     when lower(btrim(p_name)) = 'new person' then 'Your Organisation'
     when p_email is not null and lower(btrim(p_name)) = lower(split_part(p_email, '@', 1)) then 'Your Organisation'
     else left(btrim(p_name), 60) || '''s Organisation'
