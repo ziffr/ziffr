@@ -128,9 +128,10 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const tab: Tab = TABS.some((t) => t.id === sp.tab) ? (sp.tab as Tab) : "overview";
   // Links inside a tab keep the tab; everything else about the page is in its own parameter.
   const at = (extra: Record<string, string> = {}) => `?${new URLSearchParams({ ...(tab === "overview" ? {} : { tab }), ...extra })}`;
-  const [{ metrics, series, targets: aimedTargets, condensed }, people, viewer, demo, yearStart, numberStyle, attainmentMethod, today] = await Promise.all([getAllSeries(), getProfiles(), viewerId(), isDemo(), getYearStart(), getNumberStyle(), getAttainmentMethod(), getToday()]);
+    // The acting person is read with the rest: it only names who asks, and every read below still checks what they may see.
+  const [{ metrics, series, targets: aimedTargets, condensed }, people, viewer, demo, yearStart, numberStyle, attainmentMethod, today, actor] = await Promise.all([getAllSeries(), getProfiles(), viewerId(), isDemo(), getYearStart(), getNumberStyle(), getAttainmentMethod(), getToday(), currentActor()]);
   // Where visitors may change the demo (spec 0051) a Metric is archived and brought back there too; the core refuses the seed's own.
-  const demoChanges = demo && (await visitorsMayChangeDemo());
+  const demoChangesP = demo ? visitorsMayChangeDemo() : Promise.resolve(false);
   const metric = metrics.find((m) => m.slug === slug);
   if (!metric) notFound();
   const visible = await visibleMetricIds(viewer, metrics);
@@ -162,7 +163,6 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // The analyses ready for this Metric are worked out only for its Analysis tab.
 
   if (!visible.has(metric.id)) return <NotShared metric={{ id: metric.id, name: metric.name }} owner={peopleById[metric.owner_id]} />;
-  const actor = await currentActor();
   // These reads do not depend on each other: they start together, and are awaited where the page needs them.
   const readyP = tab === "analysis" ? readyFor(actor, metric.id) : Promise.resolve([] as Awaited<ReturnType<typeof readyFor>>);
   const seriesValuesP = getSeriesValues([metric.id]);
@@ -175,7 +175,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // The reads below each check that this person sees the Metric; the answer is worked out once for all of them.
   const once = readingOnce();
   // Only Description shows the Feeds, the currency and what is asked next.
-  const [actions, extras, dashboards, shares, groups, choices, askable, profile, archivable, record, alertMe] = await once(() => Promise.all([
+  const [actions, extras, dashboards, shares, groups, choices, askable, profile, archivable, record, alertMe, guestStandIn, undo, promptWays, stops, demoChanges] = await once(() => Promise.all([
     readableActions(viewer, { metricId: metric.id }),
     metricExtras(actor, metric.id, metric.period),
     visibleDashboards(viewer),
@@ -191,9 +191,15 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     // Record a value is for someone who submits the Metric; the offer is null for everyone else (ticket #521).
     recordingOffer(actor, metric.id),
     alertMeData({ id: metric.id, name: metric.name }, demo),
+    // Independent of the rest, so they start with it instead of in a second round.
+    tab === "settings" ? guestStandIns(actor, metric.id) : Promise.resolve({} as Record<string, string>),
+    undoOfferList(actor, metric.id),
+    tab === "settings" ? nextPromptWays(actor, metric.id) : Promise.resolve({}),
+    askingStops(actor, metric.id),
+    demoChangesP,
   ]));
   const { tokens, workflows, workflowId, state: wfState, period: wfPeriod, pending, soFar = [] } = extras; 
-  const [fillIn, guestStandIn, undo] = await once(() => Promise.all([metric.formula || tab !== "settings" ? null : fillInOffer(actor, metric.id, wfPeriod), tab === "settings" ? guestStandIns(actor, metric.id) : Promise.resolve({} as Record<string, string>), undoOfferList(actor, metric.id)]));
+  const fillIn = metric.formula || tab !== "settings" ? null : await once(() => fillInOffer(actor, metric.id, wfPeriod));
   const markers = [...new Set(actions.map((a) => a.period_start))];
   // Breakdown (GLOSSARY: Breakdown): any uploaded period, the latest by default.
   // Its rows are read in the Overview's own Suspense (BreakdownAside), after the headline.
@@ -218,7 +224,6 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // Its owner and its Editors change targets, description and Sources; deleting and sharing stay the owner's.
   const canEdit = await canEditP;
   // Where each submitter's next Prompt goes and why (owner and Editors see everyone's, others only their own).
-  const [promptWays, stops] = await once(() => Promise.all([tab === "settings" ? nextPromptWays(actor, metric.id) : Promise.resolve({}), askingStops(actor, metric.id)]));
   // A Derived Metric's formula by its inputs' names, only for someone who sees every one of them.
   // Says nothing of the inputs but that their periods differ: it may be read by someone who cannot see them.
   const derivedProblem = inputsProblem(metric, named);
