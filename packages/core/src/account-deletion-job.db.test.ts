@@ -156,7 +156,7 @@ describe("the job", () => {
 
   it("decides the way again: confirmed as now, but a shared Workspace came since, so the day moves seven days out and nothing is removed", async () => {
     const w = await ws("Now to later"); const me = await w.person("member");
-    const { userId } = await signsIn(me);
+    const { userId, email } = await signsIn(me);
     await confirmed(me, "now"); // alone in the Workspace when confirmed
     await w.person("owner"); // someone else joined before the job ran
     expect(await runAccountDeletion(me)).toBe("postponed");
@@ -165,6 +165,10 @@ describe("the job", () => {
     expect(new Date(row!.run_at as string).getTime()).toBeGreaterThan(Date.now() + 6 * 86_400_000);
     expect((await db().from("memberships").select("role").eq("user_id", me)).data).toHaveLength(1);
     expect((await db().from("profiles").select("auth_user_id").eq("id", me).single()).data?.auth_user_id).toBe(userId);
+    // The email says why the day moved.
+    const { messages } = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${email}" subject:"will be deleted"`)}`)).json() as { messages: { ID: string }[] };
+    const texts = await Promise.all(messages.map(async (m) => ((await (await fetch(`${MAILPIT}/api/v1/message/${m.ID}`)).json()) as { Text: string }).Text));
+    expect(texts.some((t) => t.includes("The day moved because you share a Workspace"))).toBe(true);
   });
 
   it("a stop part-way tells the person what was done, not that nothing was removed", async () => {
