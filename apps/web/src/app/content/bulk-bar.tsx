@@ -1,15 +1,16 @@
 "use client";
 // GLOSSARY: Content, View Link. Ticking View Links, Dashboards and Decks on the Content page (spec 0084 tickets C3 and C4):
-// revoking the links together, or handing the others over. One kind of thing at a time. The checkboxes live in the server
+// making View Links for Dashboards and Decks, revoking the links together, or handing the others over. One kind of thing at a time. The checkboxes live in the server
 // page's list and are found by name, as the Metrics list does; only ids are sent and the core decides which of them the
 // person may change. Owners and Admins only: the page shows no box to anyone else.
 import { useEffect, useState, useTransition } from "react";
-import { Link2Off, Trash2, UserRoundPlus } from "lucide-react";
+import { Link2, Link2Off, Trash2, UserRoundPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { useConfirm } from "@/components/confirm-dialog";
 import type { ContentBulkResult } from "@ziffr/core/content-bulk";
 import { handOverTicked, revokeTickedLinks } from "./actions";
+import { CreateLinksDialog } from "./create-links";
 import { DeleteContentDialog } from "./delete-content";
 import { HandOverDialog, type Taker } from "./hand-over";
 
@@ -35,10 +36,12 @@ export function ContentTick({ id, name, kind }: { id: number; name: string; kind
   );
 }
 
-/** The bar at the foot of the screen while something is ticked: how many, Clear, "Revoke View Links…" and "Hand over…". */
+/** The bar at the foot of the screen while something is ticked: how many, Clear, "Make View Links…", "Revoke View Links…", "Hand over…" and "Delete…", each only when something it applies to is ticked. */
 export function ContentBulkBar({ list, takers }: { list: string; takers: Taker[] }) {
   const [ids, setIds] = useState<number[]>([]);
   const [items, setItems] = useState<{ kind: string; id: number }[]>([]);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [making, setMaking] = useState(false);
   const [handing, setHanding] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [problems, setProblems] = useState<ContentBulkResult[]>([]);
@@ -48,7 +51,10 @@ export function ContentBulkBar({ list, takers }: { list: string; takers: Taker[]
   useEffect(() => {
     const count = () => {
       setIds(boxes(LINK).filter((b) => b.checked).map((b) => Number(b.value)));
-      setItems(boxes(ITEM).filter((b) => b.checked).map((b) => { const [kind, id] = b.value.split(":"); return { kind, id: Number(id) }; }));
+      const ticked = boxes(ITEM).filter((b) => b.checked);
+      setItems(ticked.map((b) => { const [kind, id] = b.value.split(":"); return { kind, id: Number(id) }; }));
+      // The names are already on the page the person sees ("Select Sales board"); they only label the addresses afterwards.
+      setNames(Object.fromEntries(ticked.map((b) => [b.value, (b.getAttribute("aria-label") ?? "").replace(/^Select /, "")])));
     };
     count();
     document.addEventListener("change", count);
@@ -58,6 +64,7 @@ export function ContentBulkBar({ list, takers }: { list: string; takers: Taker[]
   const mixed = ids.length > 0 && items.length > 0;
   const tooMany = picked > CONTENT_BULK_MAX;
   // Only Dashboards and Decks can be handed over; the core says the rest in words, but the button waits for a clean pick.
+  const canLink = items.length > 0 && items.every((i) => i.kind === "dashboard" || i.kind === "deck");
   const canHand = items.length > 0 && items.every((i) => i.kind === "dashboard" || i.kind === "deck");
 
   async function revoke() {
@@ -80,24 +87,37 @@ export function ContentBulkBar({ list, takers }: { list: string; takers: Taker[]
 
   return (
     <>
-      <div className={picked === 0 ? "sr-only" : "stock z-30 rounded-[var(--radius-card)] p-3 text-sm shadow-lg max-md:fixed max-md:inset-x-3 max-md:bottom-[calc(3.25rem+1px+env(safe-area-inset-bottom)+0.5rem)] max-md:grid max-md:grid-cols-2 max-md:items-center max-md:gap-2 md:sticky md:bottom-3 md:mt-3 md:flex md:flex-wrap md:items-center md:gap-x-3 md:gap-y-1"}>
-        <span role="status" className="min-w-0 max-md:col-span-2">
-          <span className="font-medium">
+      <div className={picked === 0 ? "sr-only" : "stock z-30 rounded-[var(--radius-card)] p-3 text-sm shadow-lg max-md:fixed max-md:inset-x-3 max-md:bottom-[calc(3.25rem+1px+env(safe-area-inset-bottom)+0.5rem)] max-md:space-y-2 md:sticky md:bottom-3 md:mt-3 md:flex md:flex-wrap md:items-center md:gap-x-3 md:gap-y-1"}>
+        <div className="flex min-w-0 items-center gap-2">
+          <span role="status" className="min-w-0 flex-1 font-medium">
             {picked === 0 ? message : tooMany ? `${picked} selected. One go holds at most ${CONTENT_BULK_MAX}: untick some.` : mixed ? `${picked} selected. Choose View Links or Dashboards and Decks, not both.` : `${picked} selected`}
           </span>
-        </span>
-        <span className="ml-auto flex flex-wrap items-center justify-end gap-x-3 max-md:contents">
-          {picked > 0 && <Button type="button" variant="ghost" className="min-h-11 min-w-11 max-md:order-2 sm:min-h-9" onClick={() => tickAll(false)}>Clear</Button>}
-          <Button type="button" variant="outline" className="min-h-11 max-md:order-3 sm:min-h-9" disabled={ids.length === 0 || mixed || tooMany || pending} onClick={revoke}>
-            <Link2Off aria-hidden /> Revoke View Links…
-          </Button>
-          <Button type="button" variant="outline" className="min-h-11 max-md:order-4 sm:min-h-9" disabled={!canHand || mixed || tooMany || pending} onClick={() => setHanding(true)}>
-            <UserRoundPlus aria-hidden /> Hand over…
-          </Button>
-          <Button type="button" variant="outline" className="min-h-11 max-md:order-5 sm:min-h-9" disabled={items.length === 0 || mixed || tooMany || pending} onClick={() => setDeleting(true)}>
-            <Trash2 aria-hidden /> Delete…
-          </Button>
-        </span>
+          {picked > 0 && <Button type="button" variant="ghost" className="min-h-11 min-w-11 sm:min-h-9 md:hidden" onClick={() => tickAll(false)}>Clear</Button>}
+        </div>
+        {/* Each button shows only when something it applies to is ticked, so none sits grey without a reason. Two to a row on a phone. */}
+        <div className="grid grid-cols-2 gap-2 md:ml-auto md:flex md:flex-wrap md:items-center md:gap-x-3 max-md:[&>button:last-child:nth-child(odd)]:col-span-2">
+          {picked > 0 && <Button type="button" variant="ghost" className="hidden min-h-9 md:inline-flex" onClick={() => tickAll(false)}>Clear</Button>}
+          {ids.length > 0 && !mixed && (
+            <Button type="button" variant="outline" className="min-h-11 sm:min-h-9" disabled={tooMany || pending} onClick={revoke}>
+              <Link2Off aria-hidden /> Revoke View Links…
+            </Button>
+          )}
+          {canLink && !mixed && (
+            <Button type="button" variant="outline" className="min-h-11 sm:min-h-9" disabled={tooMany || pending} onClick={() => setMaking(true)}>
+              <Link2 aria-hidden /> Make View Links…
+            </Button>
+          )}
+          {canHand && !mixed && (
+            <Button type="button" variant="outline" className="min-h-11 sm:min-h-9" disabled={tooMany || pending} onClick={() => setHanding(true)}>
+              <UserRoundPlus aria-hidden /> Hand over…
+            </Button>
+          )}
+          {items.length > 0 && !mixed && (
+            <Button type="button" variant="outline" className="min-h-11 sm:min-h-9" disabled={tooMany || pending} onClick={() => setDeleting(true)}>
+              <Trash2 aria-hidden /> Delete…
+            </Button>
+          )}
+        </div>
       </div>
       {picked > 0 && <div aria-hidden className="h-40 md:hidden" />}
       {picked === 0 && (message || problems.length > 0) && (
@@ -105,6 +125,10 @@ export function ContentBulkBar({ list, takers }: { list: string; takers: Taker[]
           <p>{message}</p>
           {problems.length > 0 && <ul className="list-disc pl-5 text-muted-foreground">{problems.map((p, n) => <li key={n}>{p.message}</li>)}</ul>}
         </div>
+      )}
+      {making && (
+        <CreateLinksDialog items={items} names={names} onClose={() => { setMaking(false); tickAll(false); }}
+          onDone={(done, total) => { setMessage(`${done} of ${total} View ${total === 1 ? "Link" : "Links"} made.`); setProblems([]); }} />
       )}
       {deleting && <DeleteContentDialog items={items} onClose={() => { setDeleting(false); tickAll(false); }} />}
       {handing && (

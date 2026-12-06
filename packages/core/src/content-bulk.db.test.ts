@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
-import { CONTENT_BULK_MAX, bulkContentAction } from "./content-bulk";
+import { CONTENT_BULK_MAX, bulkContentAction, bulkCreateViewLinks } from "./content-bulk";
 import { createDashboard } from "./dashboards";
 import { createViewLink } from "./view-links";
 import { auditRowsOf, workspace } from "./test/db-fixtures";
@@ -80,5 +80,48 @@ describe("bulkContentAction", () => {
     const r = await bulkContentAction(t.w.actor(t.sara, "owner"), { action: "archive", ids: [t.one, t.one], kind: "view_link" });
     expect(r).toMatchObject({ done: 0, results: [{ id: t.one, ok: false }] });
     expect(await revoked(t.one)).toBe(false);
+  });
+});
+
+describe("bulkCreateViewLinks", () => {
+  const count = async (workspaceId: string) => (await db().from("view_links").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId)).count ?? 0;
+
+  it("makes a link for each of the actor's own items; a Member only their own; an item of someone else, a hidden one and a missing one answer alike", async () => {
+    const t = await team();
+    const { data: sara } = await db().from("dashboards").select("id").eq("workspace_id", t.w.id).eq("name", "Sara board").single();
+    const { data: ben } = await db().from("dashboards").select("id").eq("workspace_id", t.w.id).eq("name", "Ben board").single();
+    const before = await count(t.w.id);
+    const r = await bulkCreateViewLinks(t.w.actor(t.sara, "owner"), { items: [{ kind: "dashboard", id: sara!.id }, { kind: "dashboard", id: ben!.id }, { kind: "deck", id: 2000000000 }] });
+    expect(r.done).toBe(1);
+    expect(r.results[0]).toMatchObject({ ok: true });
+    expect(r.results[0].token).toMatch(/^[A-Za-z0-9_-]{20,}$/);
+    // Ben's board is private to Ben: the Owner gets the same words as for an id that is not there.
+    expect(r.results[1].message).toBe(r.results[2].message);
+    expect(JSON.stringify(r.results.slice(1))).not.toContain("Ben board");
+    expect(await count(t.w.id)).toBe(before + 1);
+    const m = await bulkCreateViewLinks(t.w.actor(t.ben, "member"), { items: [{ kind: "dashboard", id: ben!.id }, { kind: "dashboard", id: sara!.id }] });
+    expect(m.results.map((x) => x.ok)).toEqual([true, false]);
+  });
+
+  it("an Admin gets no link for an Owner's private dashboard, and the Audit Log summary holds counts only, never a token", async () => {
+    const t = await team();
+    const adm = await t.w.person("admin");
+    const { data: sara } = await db().from("dashboards").select("id").eq("workspace_id", t.w.id).eq("name", "Sara board").single();
+    const r = await bulkCreateViewLinks(t.w.actor(adm, "admin"), { items: [{ kind: "dashboard", id: sara!.id }] });
+    expect(r).toMatchObject({ done: 0, results: [{ ok: false, message: "Not found, or you may not change it." }] });
+    const rows = await auditRowsOf(t.w.id, "content.view_links_created");
+    expect(rows.length).toBe(1);
+    expect(JSON.stringify(rows[0])).not.toMatch(/token/i);
+  });
+
+  it("refuses a Guest and a key, and checks the shape", async () => {
+    const t = await team();
+    await expect(bulkCreateViewLinks(t.w.actor(t.gus, "guest"), { items: [{ kind: "dashboard", id: 1 }] })).rejects.toBeInstanceOf(Forbidden);
+    await expect(bulkCreateViewLinks({ ...t.w.actor(t.sara, "owner"), key: { id: 1 } } as never, { items: [{ kind: "dashboard", id: 1 }] })).rejects.toBeInstanceOf(Forbidden);
+    const a = t.w.actor(t.sara, "owner");
+    await expect(bulkCreateViewLinks(a, { items: [] })).rejects.toThrow();
+    await expect(bulkCreateViewLinks(a, { items: Array.from({ length: CONTENT_BULK_MAX + 1 }, (_, i) => ({ kind: "deck", id: i + 1 })) })).rejects.toThrow();
+    await expect(bulkCreateViewLinks(a, { items: [{ kind: "metric", id: 1 }] })).rejects.toThrow();
+    await expect(bulkCreateViewLinks(a, { items: [{ kind: "deck", id: "1" }] })).rejects.toThrow();
   });
 });

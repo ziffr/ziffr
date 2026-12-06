@@ -88,6 +88,7 @@ export const AUDIT_KINDS = {
   "dashboard.created": "created the dashboard",
   "dashboard.deleted": "deleted the dashboard",
   "content.handed_over": "handed over a dashboard or deck",
+  "content.view_links_created": "made View Links from Content",
   "content.deleted": "deleted a deck or deck template from Content",
   "metric.created": "created the Metric",
   "metric.deleted": "deleted the Metric",
