@@ -13,6 +13,7 @@ import * as optOut from "@ziffr/core/email-opt-out";
 import * as usageDigest from "@ziffr/core/usage-digest";
 import * as captureAddress from "@ziffr/core/capture-address";
 import * as workspace from "@ziffr/core/workspace-settings";
+import * as organisations from "@ziffr/core/organisations";
 import { offersAreOn, setAcceptsOffers as setAccepts } from "@ziffr/core/accepts-offers";
 import { refuseInDemo } from "@ziffr/core/demo";
 import * as fiscalYear from "@ziffr/core/fiscal-year";
@@ -56,6 +57,16 @@ export async function setAppearance(choice: string) {
 export async function renameWorkspace(name: string) {
   return attempt(async () => {
     await workspace.renameWorkspace(await currentActor(), name);
+    revalidatePath("/", "layout");
+  });
+}
+
+/** Renames the Organisation of the current Workspace; the core checks the person is one of its Organisation Admins, never trusting the id. */
+export async function renameOrganisation(organisationId: string, name: string) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "settings-actions:renameOrganisation");
+    await organisations.renameOrganisation(actor, organisationId, name);
     revalidatePath("/", "layout");
   });
 }

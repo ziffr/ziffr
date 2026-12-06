@@ -39,7 +39,7 @@ describe("where a new Workspace goes (#2105)", () => {
     cleanups.push(elsewhere.cleanup);
     const person = await somebody();
     await db().from("memberships").insert({ workspace_id: elsewhere.id, user_id: person, role: "member" }).throwOnError();
-    expect(await newWorkspacePlacement(person)).toEqual({ kind: "new" });
+    expect(await newWorkspacePlacement(person)).toEqual({ kind: "new", name: expect.stringMatching(/Organisation$/) });
   });
 
   it("names the one Organisation a person administers, and joins it", async () => {
