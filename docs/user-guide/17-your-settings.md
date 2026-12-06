@@ -264,9 +264,9 @@ Whoever asks you a question can still pick another way for that one message. Tic
 
 ### WhatsApp
 
-WhatsApp is a [preview](16-workspace-settings.md#whatsapp), offered only where whoever runs this Ziffr switched it on, and only once an Owner or Admin connected the Workspace's own Meta account. To get messages there, choose **Connect WhatsApp** in the WhatsApp box on **Connectors**, then **Open WhatsApp** and send the message as it is (the code is already typed) within ten minutes. Only you can connect your own number; nobody can do it for you. **Disconnect** on the same page, or `STOP ALL` in the chat, ends it.
+WhatsApp is a [preview](16-workspace-settings.md#whatsapp), offered once an Owner or Admin connected the Workspace's own Meta account. Choose **Connect WhatsApp** on **Connectors**, then **Open WhatsApp** and send the message as it is within ten minutes. Only you can connect your own number. **Disconnect**, or `STOP ALL` in the chat, ends it.
 
-Choosing **WhatsApp** under **Where you get what** is your own choice: Ziffr never turns to WhatsApp by itself when another way fails, because **Meta charges the Workspace's WhatsApp Business account for each message** (Ziffr adds nothing). Ask an Owner or Admin before you pick it for everything. Answer by replying to the message, by number alone when only one request waits for you, or "Correction: 1234". **Stop these** under a Prompt or reminder stops requests and reminders on WhatsApp only; questions, tasks and replies still come, and the Metric owners are told. Approvals are never decided on WhatsApp: you get a link and decide in Ziffr. Meta can read the messages.
+Picking **WhatsApp** under **Where you get what** is your choice alone: Ziffr never turns to it when another way fails, because **Meta charges the Workspace's WhatsApp Business account** (Ziffr adds nothing). Answer by replying, or with a number alone when one request waits. **Stop these** stops requests and reminders there only. Approvals are decided in Ziffr, never on WhatsApp.
 
 ### Requests for numbers by email
 

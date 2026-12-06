@@ -486,9 +486,9 @@ Telegram can read what its bots send and receive, so numbers and questions sent 
 
 ### WhatsApp
 
-WhatsApp is a **preview**: its box appears only where whoever runs this Ziffr switched it on, and never in the demo. Ziffr provides the connection only. Your Workspace brings its own Meta business account, WhatsApp Business account and phone number, and **Meta charges that account** for the messages. Ziffr adds nothing and states no prices; the box links Meta's price page. The steps at Meta are in the [WhatsApp guide](../guides/whatsapp.md), which also says what has not yet been tried with a real Meta account.
+WhatsApp is a **preview**: its box appears only where whoever runs this Ziffr switched it on, never in the demo. Your Workspace brings its own Meta account and number, and **Meta charges that account**; Ziffr adds nothing and states no prices. Steps at Meta, and what is not yet tried with a real account: the [WhatsApp guide](../guides/whatsapp.md).
 
-An Owner or Admin pastes three values from Meta, the **App ID**, the **App secret** and the **System user access token**, and chooses **Connect WhatsApp**. If Ziffr needs more, it asks: the **WhatsApp Business Account ID**, the **Number to use** (if the account has several) and a six-digit **PIN** for a number not yet registered. An app and a number serve one Workspace on an Installation.
+An Owner or Admin pastes the **App ID**, the **App secret** and the **System user access token** from Meta and chooses **Connect WhatsApp**. Ziffr may also ask for the **WhatsApp Business Account ID**, the **Number to use** and a six-digit **PIN**. An app and a number serve one Workspace here.
 
 | Option | Who sees it | What it does |
 | --- | --- | --- |
@@ -500,7 +500,7 @@ An Owner or Admin pastes three values from Meta, the **App ID**, the **App secre
 | **Connect WhatsApp** (below the checklist) | Everyone, once connected | Opens a chat with the Workspace's number with a one-time code typed; send it within ten minutes and reload. |
 | **Disconnect** | Everyone who is connected | Ziffr no longer reaches you on WhatsApp in this Workspace. Sending `STOP ALL` in the chat does the same. |
 
-WhatsApp is never the way Ziffr falls back to when another fails, and it is used only for people who chose it or whom the team default names. Contacts without a login link it on their personal form and confirm by email, as on Telegram. Outside the 24 hours after a person last wrote, WhatsApp only allows messages Meta approved as templates, so a message may wait for a template to be approved. WhatsApp cannot approve or send back a value: an approval task arrives with a link and is decided in Ziffr. Meta also limits how many people a business may write to in a day (250 until it verifies the business). Meta can read the messages.
+WhatsApp is never a fallback: only people who chose it get messages there. Outside 24 hours after someone last wrote, only templates Meta approved can be sent, so a message may wait. Approvals are decided in Ziffr. Meta can read the messages.
 
 ### Microsoft Teams
 
