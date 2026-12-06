@@ -10,6 +10,7 @@ import { TrialRefused } from "@ziffr/core/trials";
 import { admitCall, recordCall } from "@ziffr/core/access-log";
 import { callKind, countCall } from "@ziffr/core/usage-calls";
 import { Forbidden, scopeRefusal, type FeedActor, type KeyActor, type Scope } from "@ziffr/core/actor";
+import { readLimited } from "./limited-body";
 
 /** The stable error codes a program can handle. */
 export type ApiErrorCode = "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "unprocessable" | "locked" | "which_period" | "period_condensed" | "rate_limited" | "workspace_limit" | "internal";
@@ -132,8 +133,9 @@ const MAX_BODY = 64 * 1024;
  * else is an invalid request. */
 export async function jsonBody(req: Request, max = MAX_BODY): Promise<unknown> {
   if (!/^application\/json\b/i.test(req.headers.get("content-type") ?? "")) throw new ApiError("invalid_request", "Send JSON with \"Content-Type: application/json\".");
-  const text = await req.text();
-  if (text.length > max) throw new ApiError("invalid_request", `The body is larger than ${Math.round(max / 1024) >= 1024 ? `${max / 1024 / 1024} MB` : `${Math.round(max / 1024)} KB`}.`);
+  // Read with a byte ceiling: a too-large body is refused from its Content-Length or cut off mid-stream.
+  const text = await readLimited(req, max);
+  if (text === null) throw new ApiError("invalid_request", `The body is larger than ${Math.round(max / 1024) >= 1024 ? `${max / 1024 / 1024} MB` : `${Math.round(max / 1024)} KB`}.`);
   try { return JSON.parse(text); } catch { throw new ApiError("invalid_request", "The body is not valid JSON."); }
 }
 
