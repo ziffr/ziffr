@@ -147,7 +147,7 @@ export type ExportLabels = { person: Map<string, string>; group: Map<number, str
 const MAX_TAGS = WORKSPACE_EXPORT_LIMITS.tags;
 const KEY = /^[a-z][a-z0-9-]{0,39}$/;
 const EMAIL = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
-const SOURCES = new Set(["web_form", "mail", "slack", "teams", "telegram", "api"]);
+const SOURCES = new Set(["web_form", "mail", "slack", "teams", "telegram", "whatsapp", "api"]);
 
 /** A widget's settings as the template made them, with the View Design and Comparisons of the widget it was made from. */
 function withSource(templated: WidgetSettings, source: WidgetSettings | undefined): WidgetSettings {

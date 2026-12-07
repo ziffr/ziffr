@@ -11,6 +11,7 @@ import { forgetStoredSettings } from "./settings-in-effect";
 import { hostedInstallation, organisationIdOf, workspace } from "./test/db-fixtures";
 import { assertWorkspaceRoom } from "./workspace-allowance";
 import { syncDefaultLimit } from "./workspace-limits";
+import { claimUpload, createPlace } from "./workspace-import";
 import { closeEndedTrials, deleteExpiredTrials, endTrialNow, trialStatus } from "./trial-end";
 import { assertMayStart, createTrialWorkspace, newWorkspaceOffer, trialEndsAt } from "./trials";
 
@@ -51,6 +52,18 @@ async function setup(hosted = true) {
 }
 
 describe("an Organisation that is not paying", () => {
+  it("cannot go round the Workspace Allowance by importing a Workspace", async () => {
+    const s = await setup();
+    await db().from("organisation_admins").upsert({ organisation_id: s.org, person_id: s.owner }).throwOnError();
+    const count = async () => (await db().rpc("organisation_workspace_count", { p_org: s.org })).data;
+    await expect(createPlace(s.owner, { workspace: { name: "Imported" } } as never)).rejects.toThrow(/may hold 1 Workspace and has 1/);
+    expect(await count()).toBe(1);
+    // Where imports are offered (no Ziffr Cloud key), it is refused before the file is sent.
+    delete process.env.ZIFFR_CLOUD_KEY;
+    forgetStoredSettings();
+    await expect(claimUpload(s.owner)).rejects.toThrow(/may hold 1 Workspace and has 1/);
+  });
+
   it("is held to the numbers, a plan overrides them, and they return when it ends", async () => {
     const s = await setup();
     await assertPeopleRoom(s.org);

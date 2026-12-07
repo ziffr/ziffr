@@ -58,7 +58,7 @@ export function checkComesFrom(p: Pick<Pack, "contents">, at: (path: string, mes
 
 /** The Sources a person answers by, in the order and words a page names them. “api” is the other way in: a program, such
  * as a Feed, sends the value. */
-const ANSWERS_BY: Record<string, string> = { web_form: "web form", mail: "email", slack: "Slack", teams: "Teams", telegram: "Telegram" };
+const ANSWERS_BY: Record<string, string> = { web_form: "web form", mail: "email", slack: "Slack", teams: "Teams", telegram: "Telegram", whatsapp: "WhatsApp" };
 const SOURCES = [...Object.keys(ANSWERS_BY), "api"];
 
 /** One number of a Pack as a page lists it. `calculated` names what it is worked out from, `target` whose target it is,
@@ -180,7 +180,7 @@ function ways(n: PackNumber): { asked: string[]; system: boolean } {
   const sources = n.sources ?? SOURCES;
   const named = Object.keys(ANSWERS_BY).filter((s) => sources.includes(s));
   // Teams is still a preview (spec 0076), so it is named only where it is the one way a person has.
-  return { asked: named.filter((s) => s !== "teams" || named.length === 1).map((s) => ANSWERS_BY[s]!), system: sources.includes("api") || Boolean(n.templates?.length) };
+  return { asked: named.filter((s) => (s !== "teams" && s !== "whatsapp") || named.length === 1).map((s) => ANSWERS_BY[s]!), system: sources.includes("api") || Boolean(n.templates?.length) };
 }
 
 /** Where a number comes from, in words: the line itself, and under it how that is done. `count` is how many numbers the

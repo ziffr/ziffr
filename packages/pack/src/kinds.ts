@@ -11,7 +11,7 @@ export type Format = "number" | "currency" | "percent";
 /** Whether higher, lower or a range of values is good. */
 export type Polarity = "higher" | "lower" | "target";
 /** Where values may arrive from. */
-export type SourceId = "slack" | "mail" | "web_form" | "api" | "telegram" | "teams";
+export type SourceId = "slack" | "mail" | "web_form" | "api" | "telegram" | "teams" | "whatsapp";
 /** What a second value for the same period does. */
 export type SubmissionRule = "reject" | "overwrite" | "add" | "keep_both";
 /** Which side of the number a unit stands on. */

@@ -262,7 +262,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       period: PERIOD_START,
       value: number(`The value, with at most ${L.decimals} decimals.`),
       recordedAt: INSTANT,
-      source: { enum: ["web_form", "mail", "slack", "teams", "telegram", "api", "import"], description: "Where it arrived from; an import records every value as an Import whatever this says." },
+      source: { enum: ["web_form", "mail", "slack", "teams", "telegram", "whatsapp", "api", "import"], description: "Where it arrived from; an import records every value as an Import whatever this says." },
       submittedBy: { ...appText(L.name), minLength: 1, description: "Who submitted it, as a name, never an id." },
       enteredBy: { ...appText(L.name), minLength: 1, description: "Who entered it for the submitter (a Filled-in Value), as a name, never an id. Left out when the submitter entered it." },
       breakdown: { type: "array", maxItems: L.breakdown, items: obj({ label: { ...appText(L.label), minLength: 1 }, value: number("The part of the value."), parent: { ...appText(L.label), minLength: 1, description: "The label of the row of this Breakdown that this one is a part of: a row of the same list, at most 4 levels down; left out for a row at the top." } }, ["label", "value"]), description: "Labelled values that split the observation, each optionally a part of another row of the list (parent)." },
