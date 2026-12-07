@@ -68,6 +68,24 @@ describe("the demo's roles", () => {
     expect(metrics.filter((m) => seen.has(m.id) && ["Cash balance", "Headcount", "Closed-won value"].includes(m.name))).toEqual([]);
   });
 
+  // What each role's weekly or monthly meeting reads has to add up.
+  it("tells a story that adds up", async () => {
+    const metrics = await rows("metrics", "id, slug, total_targets");
+    const observations = (await db().from("observations").select("metric_id, period_start, value").eq("workspace_id", demo).gte("period_start", new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10)).order("period_start").limit(5000).throwOnError()).data ?? [];
+    const of = (slug: string) => new Map(observations.filter((o) => o.metric_id === metrics.find((m) => m.slug === slug)?.id).map((o) => [String(o.period_start), Number(o.value)]));
+    const leads = of("new-leads");
+    expect(leads.size).toBeGreaterThan(0);
+    for (const [month, qualified] of of("qualified-leads")) expect(qualified, month).toBeLessThan(leads.get(month)!);
+    const team = metrics.find((m) => m.slug === "team-commit")!;
+    expect(team.total_targets).toBe("parts");
+    expect((await rows("total_parts", "total_id")).filter((p) => p.total_id === team.id)).toHaveLength(2);
+    const [opened, closed, open] = ["support-tickets-weekly", "tickets-closed", "open-tickets"].map(of);
+    const weeks = [...open.keys()].slice(-4);
+    for (let i = 1; i < weeks.length; i++) expect(open.get(weeks[i]), weeks[i]).toBe(open.get(weeks[i - 1])! + opened.get(weeks[i])! - closed.get(weeks[i])!);
+    const last = [...open.keys()].at(-1);
+    for (const slug of ["support-tickets-weekly", "orders-shipped-weekly", "backlog"]) expect([...of(slug).keys()].at(-1), slug).toBe(last);
+  });
+
   it("makes each role's Deck in place of the plain one", async () => {
     const decks = await rows("decks", "name, owner_id, made");
     expect(decks).toHaveLength(DEMO_ROLES.length);
