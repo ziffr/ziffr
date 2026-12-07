@@ -44,7 +44,7 @@ beforeAll(async () => {
   // Whenever the last reset was: one skipped as too soon would leave an earlier file's demo to be taken for the seed.
   await demoOpenForVisitors();
   fromSeed = ((await db().from("dashboards").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).throwOnError()).data ?? []).map((d) => d.id as number);
-  metric = Number((await db().from("metrics").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).limit(1).single()).data?.id);
+  metric = Number((await db().from("metrics").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).eq("owner_id", "sara").order("id").limit(1).single()).data?.id);
 }, 180_000);
 
 // What the tests below make is a visitor's: the demo goes back to its seed, closed, so no other test finds it.

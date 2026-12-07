@@ -10,7 +10,7 @@ import { currentActor, viewerId } from "@/lib/viewer";
 import { deckDocuments } from "@ziffr/core/page-data";
 import { createDeck } from "@/app/deck-actions";
 import { AnsweredForm } from "@/components/answered-form";
-import { deckTemplateChoices } from "@ziffr/core/deck-templates";
+import { importSeedOf, deckTemplateChoices } from "@ziffr/core/deck-templates";
 import { NewDeckFromTemplate } from "@/components/new-deck-dialog";
 import { FromAPack } from "@/components/from-a-pack";
 import { PageHeader } from "@/components/page-header";
@@ -87,7 +87,7 @@ export default async function DecksPage() {
                   <div className="desk mb-3 aspect-video rounded-[var(--radius-control)]" aria-hidden />
                   <div className="font-medium">{d.name}</div>
                   <div className="text-xs text-muted-foreground">
-                    {d.made ? "Slides made by Ziffr" : <><span className="fig">{slides}</span> slide{slides === 1 ? "" : "s"}</>}, edited {formatDistanceToNow(new Date(d.updated_at), { addSuffix: true })}
+                    {d.made ? "Slides made by Ziffr" : importSeedOf(d.document) ? "Slides from a Deck Template" : <><span className="fig">{slides}</span> slide{slides === 1 ? "" : "s"}</>}, edited {formatDistanceToNow(new Date(d.updated_at), { addSuffix: true })}
                     {d.role !== "owner" && <span className="block">From {people[d.owner_id]?.name.split(" ")[0]}, you {d.role === "editor" ? "can edit it" : "can present it"}</span>}
                   </div>
                 </Link>

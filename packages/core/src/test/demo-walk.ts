@@ -56,7 +56,7 @@ export async function demoWalkIds(): Promise<Record<string, unknown>> {
   const dashboard = must((await db().from("dashboards").select("id").eq("workspace_id", D).eq("owner_id", "sara").order("id").limit(1).single()).data);
   const otherDashboard = await db().from("dashboards").select("id").eq("workspace_id", D).neq("owner_id", "sara").order("id").limit(1).maybeSingle();
   const widget = must((await db().from("widgets").select("id").eq("workspace_id", D).eq("dashboard_id", dashboard.id).order("id").limit(1).single()).data);
-  const deck = must((await db().from("decks").select("id").eq("workspace_id", D).order("id").limit(1).single()).data);
+  const deck = must((await db().from("decks").select("id").eq("workspace_id", D).eq("owner_id", "sara").order("id").limit(1).single()).data);
   const template = await db().from("team_templates").select("id").eq("workspace_id", D).order("id").limit(1).maybeSingle();
   const savedWidget = await db().from("widgets").select("id").eq("workspace_id", D).is("dashboard_id", null).order("id").limit(1).maybeSingle();
   const group = await db().from("groups").select("id").eq("workspace_id", D).eq("everyone", false).order("id").limit(1).maybeSingle();

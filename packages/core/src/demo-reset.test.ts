@@ -28,6 +28,7 @@ vi.mock("./db", () => ({
     }),
   }),
 }));
+vi.mock("./demo-role-packs", () => ({ seedDemoRolePacks: vi.fn(async () => {}) }));
 vi.mock("./demo-snapshots", () => ({ seedDemoSnapshots: h.snapshots }));
 vi.mock("./heads-ups", () => ({ scanWorkspace: vi.fn(async () => {}) }));
 vi.mock("./questions", () => ({ askForMissingValues: vi.fn(async () => {}), sendDueReminders: vi.fn(async () => {}) }));

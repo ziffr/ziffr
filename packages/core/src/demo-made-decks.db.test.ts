@@ -52,7 +52,7 @@ describe("a made deck in the demo", () => {
   });
 
   it("leaves a deck the seed made as it is", async () => {
-    const seeded = Number((await db().from("decks").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).order("id").limit(1).single()).data?.id);
+    const seeded = Number((await db().from("decks").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).eq("owner_id", "sara").order("id").limit(1).single()).data?.id);
     await asVisit(async () => {
       await expect(saveMadeDeck(sara, seeded, {})).rejects.toThrow(DemoShowcase);
       await expect(clearDeckAnswers(sara, seeded)).rejects.toThrow(DemoShowcase);

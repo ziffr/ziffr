@@ -62,7 +62,7 @@ beforeAll(async () => {
   // Through the walk's helper: a plain reset is refused within a minute of the last one, which on a database just started
   // leaves the seed unmarked ("starting fresh") when no earlier file of the shard has reset the demo.
   await demoOpenForVisitors();
-  metric = Number((await db().from("metrics").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).limit(1).single()).data?.id);
+  metric = Number((await db().from("metrics").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).eq("owner_id", "sara").order("id").limit(1).single()).data?.id);
 }, 180_000);
 
 // What the tests below make is a visitor's: the demo goes back to its seed, closed, so no other test finds it.
@@ -205,7 +205,7 @@ describe("a visitor's own Snapshots", () => {
 
 describe("what the seed made", () => {
   it("keeps its decks and Snapshots: refused in the demo's words, before anything is written", async () => {
-    const deck = (await db().from("decks").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).order("id").limit(1).single()).data!.id as number;
+    const deck = (await db().from("decks").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).eq("owner_id", "sara").order("id").limit(1).single()).data!.id as number;
     const snapshot = (await db().from("dashboard_snapshots").select("id, dashboard_id").eq("workspace_id", DEMO_WORKSPACE_ID).is("deleted_at", null).order("id").limit(1).maybeSingle()).data;
     await asVisit(async () => {
       await expect(decks.saveDeck(sara, deck, slideWith("Changed"))).rejects.toBeInstanceOf(DemoShowcase);
