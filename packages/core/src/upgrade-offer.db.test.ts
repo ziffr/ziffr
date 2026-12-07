@@ -44,7 +44,7 @@ describe("upgradeOffer", () => {
     await trial(w.id, 5);
     expect(await upgradeOffer(w.actor(sara), env)).toBeNull();
     const p = await workspace("Upgrade practice", { practice: true }); cleanups.push(p.cleanup);
-    const [person] = await Promise.all([p.person("owner", { id: (await db().from("workspaces").select("practice_for").eq("id", p.id).single()).data!.practice_for as string })]);
+    const person = await p.person("owner", { id: (await db().from("workspaces").select("practice_for").eq("id", p.id).single()).data!.practice_for as string });
     expect(await upgradeOffer(p.actor(person), env)).toBeNull();
     const w2 = await ws(); const eva = await w2.person("owner");
     delete process.env.ZIFFR_DEFAULT_METRICS_LIMIT; await syncDefaultLimit(true);
