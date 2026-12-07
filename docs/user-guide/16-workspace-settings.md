@@ -515,11 +515,13 @@ WhatsApp is never a fallback: only people who chose it get messages there. Outsi
 
 Microsoft Teams is a preview, and the box appears only where whoever runs this Ziffr switched the preview on and set up a Teams bot. Owners and Admins see it, and once an organisation is connected every member sees their own part of it (never in the demo or a Practice Workspace).
 
-1. **Download the app file.** Your Teams administrator uploads it in the Teams admin center (**Teams apps**, then **Manage apps**) and installs it for the people concerned. It can take some minutes to appear in Teams. The administrator uploads it again only when the box shows a new app file version.
-2. **Make a code** and, within ten minutes, send the Ziffr app in Teams the message the box shows, which starts with `connect`. The app answers that it connected. A code works once, and only while you are still an Owner or Admin.
-3. The box then says who connected and when. One Teams organisation can be connected to several Workspaces, each with a code of its own.
+Owners and Admins set it up under **Set up Teams for your workspace** (once connected: **Teams setup for your workspace**).
 
-In its private chat the app also says what to do when it is written to: that the organisation is not connected yet, or, to an account it does not know, to use **Link my Teams account**. To a known person's greeting or `help` it says what it does. These answers name no workspace, person or number, and one chat gets at most three an hour.
+1. **Add Ziffr to Teams.** **Download the app file** and upload it in Teams (**Apps**, **Manage your apps**, **Upload an app**). If Teams does not let you, your Teams administrator uploads it in the Teams admin center and installs it for the people concerned. It can take some minutes to appear. Upload it again only when the box shows a new version.
+2. **Connect it.** **Open Teams and send** opens your chat with the Ziffr app with a `connect` message typed: press send within ten minutes. Under **Teams didn't open?** you can copy the message instead. A code works once, and only while you are still an Owner or Admin.
+3. The page updates by itself and says who connected and when. Connecting also links your own Teams account, unless you had already linked one with a code; **Your Teams** names the account, and **Not me** removes it. One Teams organisation can be connected to several Workspaces, each with a code of its own.
+
+When the app is added to a chat, and to `help` or a greeting, it says what it can and cannot do: it collects numbers and is no chat assistant. To an account it does not know it says how to link, or that the organisation is not connected yet. These answers name no workspace, person or number, and one chat gets at most three an hour. A message without a number that it cannot use gets "I didn't understand that."
 
 **Disconnect Teams** makes the Workspace forget the organisation, everyone's links and any waiting code, and fails what still waits to go by Teams; the app stays until your administrator removes it.
 
@@ -544,7 +546,7 @@ An answer on a card gets a short reply from the app, or the card changes. The Te
 
 Ziffr looks for a person only among the people of the connected organisation who have the Ziffr app: a member by the address they sign in with, a Contact by the address the Workspace keeps, compared with the sign-in name Teams gives. The email address Teams gives counts too, but only when it ends in the same domain as the sign-in name, because an administrator can set it to any address. Someone Ziffr does not find this way links their account with a code. Nobody can link another person's account, Owners and Admins included.
 
-- **Your address in Teams differs.** Under **Your Teams account**, choose **Link my Teams account** and, within ten minutes, send the Ziffr app from your own account the message shown, which starts with `link`. A code works once. This link counts before any match by address. A code does not work from an account someone else in the workspace already linked with a code. **Forget me on Teams** removes it; Ziffr may then find you by your address again.
+- **Your address in Teams differs.** Under **Your Teams**, choose **Open Teams and send** (or **Link my Teams account** where Ziffr found another account by your address): Teams opens with a `link` message typed. Send it from your own account within ten minutes. A code works once. This link counts before any match by address. A code does not work from an account someone else in the workspace already linked with a code. **Not me** removes it; Ziffr may then find you by your address again.
 - **A Contact's address differs.** The Contact makes a code on their [personal form](10-metrics.md#the-personal-form-link) with **Link my Teams account**, sends it to the app, and receives an email at the address the Workspace keeps. Nothing is connected until they open its link, type the four-digit number the app showed in their chat, and press **Confirm**, within 30 minutes. Three wrong numbers end the request, and at most three such emails go out in an hour and five in a day. Removing the Ziffr app in Teams disconnects them.
 
 Your Teams administrators can change addresses and take over accounts of the organisation. Connecting it means trusting them with that, as with Slack.
