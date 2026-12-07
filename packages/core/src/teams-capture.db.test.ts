@@ -8,6 +8,7 @@ import { CAPTURE_TURNS_PER_MINUTE, takeCaptureTurn } from "./capture-limit";
 import { db } from "./db";
 import { deliverPrompt } from "./deliveries";
 import { listKeptMessages } from "./kept-messages";
+import { TEAMS_EXPLAIN_UNKNOWN } from "./teams-explain";
 import { startTeamsConnect } from "./teams-connection";
 import { receiveTeamsActivity } from "./teams-inbound";
 import { forgetTeamsPeople } from "./teams-people";
@@ -189,7 +190,7 @@ describe("a value sent to the Teams bot without being asked", () => {
     const stranger = teams.member({ tenantId: s.tenantId });
     await send(stranger, "Calories 900");
     await send({ ...stranger, userId: s.chat.userId }, "Calories 900");
-    expect(said(stranger)).toEqual([]);
+    expect(said(stranger).map((r) => r.text)).toEqual([TEAMS_EXPLAIN_UNKNOWN, TEAMS_EXPLAIN_UNKNOWN]);
     const { error } = await db().auth.admin.updateUserById(s.ann.authId, { ban_duration: "1h" });
     expect(error).toBeNull();
     const before = said(s.chat).length;

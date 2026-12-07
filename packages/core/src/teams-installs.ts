@@ -11,14 +11,19 @@ import { teamsActivitiesUrl, teamsAppNow, TeamsError, teamsMemberGone } from "./
 /** How long an install is kept while no Workspace is connected to its organisation. */
 export const TEAMS_INSTALLS_KEPT_DAYS = 90;
 
-/** Keeps an install. The service address must be the token's, and one Ziffr would send to. */
-export async function keepTeamsInstall(install: { tenantId: string; conversationId: string; userId: string; serviceUrl: string }): Promise<void> {
-  if (!teamsActivitiesUrl({ serviceUrl: install.serviceUrl, conversationId: install.conversationId })) return;
-  const { error } = await db().from("teams_installs").upsert({
+/** Keeps an install. The service address must be the token's, and one Ziffr would send to. Whether it is new. */
+export async function keepTeamsInstall(install: { tenantId: string; conversationId: string; userId: string; serviceUrl: string }): Promise<boolean> {
+  if (!teamsActivitiesUrl({ serviceUrl: install.serviceUrl, conversationId: install.conversationId })) return false;
+  const row = {
     tenant_id: install.tenantId, conversation_id: install.conversationId, teams_user_id: install.userId,
     service_url: install.serviceUrl, kept_from: new Date().toISOString(),
-  }, { onConflict: "tenant_id,conversation_id" });
+  };
+  // Inserted first, so of two events at the same moment only one finds the install new.
+  const added = await db().from("teams_installs").insert(row);
+  if (!added.error) return true;
+  const { error } = await db().from("teams_installs").upsert(row, { onConflict: "tenant_id,conversation_id" });
   if (error) throw new Error("The Teams install could not be kept.");
+  return false;
 }
 
 /** An account one table keeps for a conversation, and the service address kept with it. */

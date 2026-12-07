@@ -12,7 +12,7 @@ export type TeamsEvent =
   | { kind: "installed"; tenantId: string; conversationId: string; userId: string }
   | { kind: "removed"; tenantId: string; conversationId: string }
   /** `code` is what followed `connect`, unchecked but short; empty when nothing did. */
-  | { kind: "connect"; tenantId: string; conversationId: string; code: string }
+  | { kind: "connect"; tenantId: string; conversationId: string; userId: string | null; code: string }
   /** `userId` is who the body says sent it: Microsoft is asked about them before anything is made of it. */
   | { kind: "link"; tenantId: string; conversationId: string; userId: string; code: string }
   /** A button on a card Ziffr sent. It names the Delivery and the action; `value` and `text` are what the card's fields
@@ -92,8 +92,8 @@ export function teamsEventOf(activity: unknown): TeamsEvent | null {
     if (of(activity, "value") !== undefined || typeof text !== "string") return null;
     const found = text.length <= 200 ? /^\s*(connect|link)(?:\s+(\S{1,64}))?\s*$/i.exec(text) : null;
     const code = found?.[2] ?? "";
-    if (found?.[1].toLowerCase() === "connect") return { kind: "connect", tenantId, conversationId, code };
     const userId = id(of(of(activity, "from"), "id"), 200);
+    if (found?.[1].toLowerCase() === "connect") return { kind: "connect", tenantId, conversationId, userId, code };
     if (found) return userId ? { kind: "link", tenantId, conversationId, userId, code } : null;
     // Words that begin like a code are not a number, and are not answered: a misspelt command stays silent.
     if (!userId || /^\s*(connect|link)\b/i.test(text)) return null;

@@ -14,7 +14,7 @@ import { openNames } from "./sealed-columns";
 import { settingsInEffect } from "./settings-in-effect";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { TEAMS_NOT_CONNECTED } from "./teams-words";
-import { teamsApp, teamsId, teamsOn, type TeamsApp } from "./teams-api";
+import { teamsApp, teamsAppNow, teamsChatLink, teamsId, teamsOn, type TeamsApp } from "./teams-api";
 import { trialEnded } from "./trials";
 import { personBlocked } from "./user-block";
 import { zipFile } from "./zip";
@@ -53,9 +53,10 @@ export async function teamsConnection(actor: Actor): Promise<TeamsConnectionView
 
 /** Makes a one-time code for an Owner or Admin to send the bot. 16 characters of 32 kinds are 80 random bits; only the
  * hash is kept, and a new code ends the person's last one in this Workspace. */
-export async function startTeamsConnect(actor: Actor): Promise<{ code: string; minutes: number }> {
+export async function startTeamsConnect(actor: Actor): Promise<{ code: string; minutes: number; open: string }> {
   mayManage(actor);
-  if (!(await teamsOn())) throw new Forbidden("Microsoft Teams is not set up here.");
+  const app = await teamsAppNow();
+  if (!app) throw new Forbidden("Microsoft Teams is not set up here.");
   await assertMayLeave(actor.workspaceId, "teams");
   const bytes = randomBytes(10);
   let bits = 0, value = 0, code = "";
@@ -68,13 +69,13 @@ export async function startTeamsConnect(actor: Actor): Promise<{ code: string; m
   const { error } = await db().from("teams_connect_codes")
     .upsert({ code_hash: hashOf(code), workspace_id: actor.workspaceId, person_id: actor.personId, created_at: new Date().toISOString() }, { onConflict: "workspace_id,person_id" });
   if (error) throw new Error("The code could not be made.");
-  return { code, minutes: TEAMS_CODE_MINUTES };
+  return { code, minutes: TEAMS_CODE_MINUTES, open: teamsChatLink(app, `connect ${code}`) };
 }
 
 /** What became of a code sent to the bot. A refusal names the Workspace only so that the caller can ask whether it may
  * be answered; nothing of it goes to Teams. */
 export type TeamsRedeemed =
-  | { outcome: "connected"; workspaceId: string; workspaceName: string }
+  | { outcome: "connected"; workspaceId: string; personId: string; workspaceName: string }
   | { outcome: "refused"; workspaceId: string | null };
 
 /** Connects the organisation to the Workspace a code was made in. For the core's receiving only: the code is the whole
@@ -108,7 +109,7 @@ export async function redeemTeamsCode(sent: string, tenantId: string): Promise<T
   if (error) throw new Error("Teams could not be connected.");
   await audit({ workspaceId, personId, role }, { kind: "teams.connected", object: { type: "workspace", id: workspaceId } });
   track({ personId, workspaceId }, "connector_connected", { kind: "teams" });
-  return { outcome: "connected", workspaceId, workspaceName: workspace.data.name as string };
+  return { outcome: "connected", workspaceId, personId, workspaceName: workspace.data.name as string };
 }
 
 /** Disconnects the Workspace's Teams organisation for an Owner or Admin, and ends the codes waiting there. It works
