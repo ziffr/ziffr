@@ -9,9 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { shown, unwrap } from "@/lib/action-error";
+import type { OrganisationRename } from "@ziffr/core/organisations";
+import { dayWords } from "@ziffr/core/retention-words";
 
-/** The Organisation's name with a Save, in plain words. */
-export function OrganisationNameForm({ id, name }: { id: string; name: string }) {
+/** The Organisation's name with a Save, in plain words, and which Admin renamed it last. */
+export function OrganisationNameForm({ id, name, lastRename }: { id: string; name: string; lastRename: OrganisationRename | null }) {
   const [pending, start] = useTransition();
   const [n, setN] = useState(name);
   const save = () => start(async () => {
@@ -32,6 +34,7 @@ export function OrganisationNameForm({ id, name }: { id: string; name: string })
           <FieldLabel htmlFor="organisation-name">Organisation name</FieldLabel>
           <Input id="organisation-name" value={n} onChange={(e) => setN(e.target.value)} maxLength={80} className="h-11 text-base md:h-9 md:text-sm" />
         </Field>
+        {lastRename && <p className="text-sm text-muted-foreground">Last renamed by {lastRename.by} on {dayWords(lastRename.at.slice(0, 10))}.</p>}
       </SettingsSection>
     </form>
   );
