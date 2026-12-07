@@ -12,7 +12,7 @@ import { installationClaimed, isInstallationAdmin, recordInstallationEventStrict
 import { auditAddress } from "./installation-address";
 import {
   AUDIT_ADDRESS_KEEP_DAYS, SECOND_FACTOR_LOCK_MINUTES, SECOND_FACTOR_TRIES, SECOND_FACTOR_TRIES_PER_ADDRESS_HOUR, SECOND_FACTOR_WINDOW_MINUTES,
-  adminMfaSetting, enrolmentNeedsSignIn, secondFactorState, type AdminMfaSetting,
+  FRESH_SIGN_IN_MINUTES, adminMfaSetting, enrolmentNeedsSignIn, secondFactorState, type AdminMfaSetting,
 } from "./admin-second-factor-rules";
 
 /** What the Second Factor page shows: the setting, what the session needs, whether setting up waits for a new
@@ -40,6 +40,18 @@ export async function secondFactorStatus(actor: InstallationActor): Promise<Seco
   if (!(await mayUsePage(actor))) throw new Forbidden("Not found.");
   const setting = adminMfaSetting();
   return { setting, state: secondFactorState(actor.assurance, setting), lockedUntil: await lockedUntil(actor.personId), lastVerifiedAt: actor.assurance?.lastVerifiedAt ?? null, needsSignIn: enrolmentNeedsSignIn(actor.assurance) };
+}
+
+/** Allows the set-up of the account's first second factor, after the sign-in's age is checked: the authentication service's
+ * hook verifies a new factor only for a set-up noted here, for `FRESH_SIGN_IN_MINUTES`. False when it may not be set up:
+ * the sign-in is not fresh, the account has a factor, or the factor is not this person's own unverified one.
+ * `factorId` is the one the service answered at enrolment. */
+export async function allowSecondFactorSetup(actor: InstallationActor, factorId: string): Promise<boolean> {
+  if (!(await mayUsePage(actor))) throw new Forbidden("Not found.");
+  if (actor.assurance?.hasFactor || enrolmentNeedsSignIn(actor.assurance) || !/^[0-9a-f-]{36}$/i.test(factorId)) return false;
+  const { data, error } = await db().rpc("allow_second_factor_setup", { p_person: String(actor.personId).slice(0, 64), p_factor: factorId, p_minutes: FRESH_SIGN_IN_MINUTES });
+  if (error) throw new Error("That did not work. Try again.");
+  return data === true;
 }
 
 /** Lets one attempt with a code (a confirmation at enrolment, or a code at sign-in) begin: the attempt is written to the audit

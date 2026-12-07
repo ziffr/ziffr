@@ -1,6 +1,7 @@
 // The Second Factor of Installation Admins against the real database (spec 0084 ticket B3): who gets nothing, the lock after
 // five wrong codes, the limit per network address, the address kept only as an address, and clearing old addresses.
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
@@ -9,7 +10,7 @@ import { extendTrial } from "./installation-workspaces";
 import { makeUsageKey, revokeUsageKey } from "./installation-usage";
 import { confirmMailServerName } from "./mailbox-test";
 import { blockUser, unblockUser, endBlockedAccessAgain } from "./installation-users";
-import { beginSecondFactorAttempt, clearOldAuditAddresses, secondFactorStatus } from "./admin-second-factor";
+import { allowSecondFactorSetup, beginSecondFactorAttempt, clearOldAuditAddresses, secondFactorStatus } from "./admin-second-factor";
 
 let before: { person_id: string; added_by: string | null; added_at: string }[] = [];
 const people: string[] = [];
@@ -221,5 +222,69 @@ describe("the hook of the authentication service", () => {
   });
   it("continues for a sign-in without a profile", async () => {
     expect((await hook(randomUUID(), false)).decision).toBe("continue");
+  });
+});
+
+/** The six digits an authenticator app would show now for a base32 secret. */
+function totp(secret: string) {
+  const bits = [...secret.replace(/=+$/, "")].map((c) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0")).join("");
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => parseInt(b, 2)));
+  const step = Buffer.alloc(8);
+  step.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const mac = createHmac("sha1", key).update(step).digest();
+  return String((mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+describe("setting up a first second factor, in the authentication service too", () => {
+  const signUps: string[] = [];
+  afterEach(async () => { for (const u of signUps.splice(0)) await db().auth.admin.deleteUser(u); });
+  const fresh = () => ({ level: "aal1" as const, hasFactor: false, lastVerifiedAt: null, signedInAt: new Date().toISOString() });
+
+  /** An admin signed in at the service, with a factor enrolled and not verified; null where the stack has authenticator apps off. */
+  async function enrolling() {
+    const id = await admin();
+    const email = `${id.slice(2, 10)}@example.test`, password = randomUUID();
+    const { data } = await db().auth.admin.createUser({ email, password, email_confirm: true });
+    signUps.push(data.user!.id);
+    expect((await db().from("profiles").update({ auth_user_id: data.user!.id }).eq("id", id)).error).toBeNull();
+    const auth = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } }).auth;
+    expect((await auth.signInWithPassword({ email, password })).error).toBeNull();
+    const { data: factor, error } = await auth.mfa.enroll({ factorType: "totp" });
+    // CI's stack runs supabase/config.toml, so there it must work.
+    if (error?.code === "mfa_totp_enroll_not_enabled" && !process.env.CI) return null;
+    expect(error).toBeNull();
+    return { id, authId: data.user!.id, auth, factorId: factor!.id, secret: factor!.totp.secret };
+  }
+  const hook = async (authId: string, factorId: string) => ((await db().rpc("second_factor_verification_hook", { event: { user_id: authId, factor_id: factorId, factor_type: "totp", valid: true } })).data as { decision: string }).decision;
+
+  it("rejects a factor that was not allowed and one whose time is over, and takes an allowed one", async (ctx) => {
+    const e = await enrolling();
+    if (!e) return ctx.skip();
+    expect(await hook(e.authId, e.factorId)).toBe("reject");
+    expect(await allowSecondFactorSetup({ personId: e.id, assurance: fresh() }, e.factorId)).toBe(true);
+    expect(await hook(e.authId, e.factorId)).toBe("continue");
+    expect((await db().from("second_factor_setups").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("factor_id", e.factorId)).error).toBeNull();
+    expect(await hook(e.authId, e.factorId)).toBe("reject");
+  });
+  it("allows nothing on an old sign-in, or for another person's factor", async (ctx) => {
+    const e = await enrolling();
+    if (!e) return ctx.skip();
+    const old = { ...fresh(), signedInAt: new Date(Date.now() - 16 * 60_000).toISOString() };
+    expect(await allowSecondFactorSetup({ personId: e.id, assurance: old }, e.factorId)).toBe(false);
+    expect(await allowSecondFactorSetup({ personId: await admin(), assurance: fresh() }, e.factorId)).toBe(false);
+    await expect(allowSecondFactorSetup({ personId: `t-${randomUUID()}`, assurance: fresh() }, e.factorId)).rejects.toBeInstanceOf(Forbidden);
+    expect(await hook(e.authId, e.factorId)).toBe("reject");
+  });
+  it("asks nothing for a factor that is verified already, and allows no further one", async (ctx) => {
+    const e = await enrolling();
+    if (!e) return ctx.skip();
+    expect(await allowSecondFactorSetup({ personId: e.id, assurance: fresh() }, e.factorId)).toBe(true);
+    expect((await e.auth.mfa.challengeAndVerify({ factorId: e.factorId, code: totp(e.secret) })).error).toBeNull();
+    expect((await db().from("second_factor_setups").delete().eq("factor_id", e.factorId)).error).toBeNull();
+    expect(await hook(e.authId, e.factorId)).toBe("continue");
+    const { data: further, error } = await e.auth.mfa.enroll({ factorType: "totp", friendlyName: "Second" });
+    expect(error).toBeNull();
+    expect(await allowSecondFactorSetup({ personId: e.id, assurance: fresh() }, further!.id)).toBe(false);
+    expect(await hook(e.authId, further!.id)).toBe("reject");
   });
 });
