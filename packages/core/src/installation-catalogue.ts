@@ -109,6 +109,8 @@ export const INSTALLATION_SETTINGS: SettingDefinition[] = [
   { name: FEEDBACK_INSTALLATION_CAP.name, section: "feedback", label: FEEDBACK_INSTALLATION_CAP.label, secret: false, placeholder: String(FEEDBACK_INSTALLATION_CAP.default), help: FEEDBACK_INSTALLATION_CAP_HELP },
   { name: "ZIFFR_TIPS", section: "tips", label: "Tips by email", secret: false, choices: [{ value: "true", label: "Offered" }, { value: "false", label: "Off" }],
     help: "Offered: Home asks each Owner, Admin and Member once, after their first value, and Your channels has the switch. Only a person's own yes counts; never the demo, Guests or Contacts. Empty: off." },
+  { name: "ZIFFR_TIPS_MAIL_FROM", section: "tips", label: "Sender of Tips", secret: false, placeholder: "Ziffr Tips <tips@example.com>",
+    help: "An address only for Tips, so that a complaint about one does not hurt the emails that ask for numbers. Your mail server must be allowed to send as it. Empty: the usual sender." },
   { name: "ZIFFR_DEMO", section: "demo", label: "Offer the demo", secret: false, choices: [{ value: "1", label: "Offered on the login page" }, { value: "0", label: "Not offered" }],
     help: "Whether the login page has Try the demo." },
   { name: "ZIFFR_DEMO_CHANGES", section: "demo", label: "Visitors may change the demo", secret: false, choices: [{ value: "1", label: "Visitors may change the demo" }, { value: "0", label: "The demo is read-only" }],

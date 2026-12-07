@@ -10,7 +10,11 @@ export const tipsSwitchedOn = (settings: Record<string, string | undefined>): bo
 export type TipId = "reply" | "chat-app" | "stand-in" | "alert" | "spreadsheet" | "snapshot" | "deck" | "assistant";
 
 /** One Tip: a heading, a few sentences, one button and the screen it opens. */
-export type Tip = { id: TipId; heading: string; text: string; button: string; path: string };
+export type Tip = { id: TipId; heading: string; text: string; button: string; path: string;
+  /** A moving picture this Ziffr serves (a path below its address), with its words for those who do not see it. */
+  picture?: { path: string; alt: string };
+  /** A longer film, linked and never embedded. */
+  film?: string };
 
 /** The Tips in their fixed order. */
 export const TIPS: readonly Tip[] = [
