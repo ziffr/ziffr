@@ -109,7 +109,7 @@ async function assertOwner(actor: Actor): Promise<void> {
 
 /** When the person last signed in, asked of the sign-in service by their account (never from the browser); null if
  * unknown, which counts as too long ago. */
-async function lastSignIn(personId: string): Promise<Date | null> {
+export async function lastSignIn(personId: string): Promise<Date | null> {
   const { data: profile } = await db().from("profiles").select("auth_user_id").eq("id", personId).maybeSingle();
   if (!profile?.auth_user_id) return null;
   const { data, error } = await db().auth.admin.getUserById(profile.auth_user_id as string);

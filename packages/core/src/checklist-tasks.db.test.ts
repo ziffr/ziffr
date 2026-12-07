@@ -380,6 +380,7 @@ describe("every reader of actions.metric_id", () => {
       "period-record.ts": "reads the Actions of one Metric",
       "period-finished.ts": "reads a Workflow's Checklist Tasks by their Workflow, for their status and time only (no words, no Metric)",
       "period-timeline.ts": "reads a Workflow's Checklist Tasks by their Workflow and shows them as each viewer may read them",
+      "personal-data.ts": "an Action with no Metric names none, its words are given only where readableActions lets the person read it, and a message about it says nothing",
       "personal-webhook-hearing.ts": "an Action with no Metric is heard by no Personal Webhook",
       "questions.ts": "reads the purpose and assignee only",
       "retention-setting.ts": "reads the open Actions of one Metric; a Checklist Task is not retained away",
