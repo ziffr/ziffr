@@ -14,7 +14,6 @@ import { deliverNotice } from "./deliveries";
 import { keepTrial, trialEndsAt, trialThen } from "./trials";
 import { settingsInEffect, settingsInEffectStrict } from "./settings-in-effect";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { daysSetting } from "./installation-days";
 import { spreadsheetCells } from "./spreadsheet-cells";
 import { inCondensed, partOfCondensed, valueOfParts } from "./condensed-parts";
 import { condensedFor } from "./condensed-values";
@@ -22,6 +21,7 @@ import { NOT_FINAL_STATES, valueStateWords } from "./value-state";
 import { allRows, mustRead } from "./workspace-data";
 import type { Aggregation } from "./types";
 import { numberStyleOf } from "./workspace-settings";
+import { daysSetting, hostedByCloud } from "./installation-days";
 import { destroyWorkspaceKeys } from "./workspace-keys";
 import { endTeamsConnection } from "./teams-connection";
 import { endWhatsAppConnection } from "./whatsapp-connection";
@@ -33,17 +33,22 @@ export const TRIAL_GRACE_DAYS = 7;
 const DAY = 86_400_000;
 
 /** Where a trial stands, for the bar on every page: null outside a trial. `cancelled` is a Workspace whose Size was
- * cancelled: it closes as an ended trial does, and its screens do not say "trial". */
-export async function trialStatus(workspaceId: string, role?: WorkspaceRoleName): Promise<{ endsAt: string; daysLeft: number; ended: boolean; deletedAt: string; cancelled: boolean; keeps: boolean; ownerName: string | null } | null> {
+ * cancelled: it closes as an ended trial does, and its screens do not say "trial". `held` is an ended trial that is kept
+ * but has no room yet: it is never deleted, so `deletedAt` is null. */
+export async function trialStatus(workspaceId: string, role?: WorkspaceRoleName): Promise<{ endsAt: string; daysLeft: number; ended: boolean; held: boolean; deletedAt: string | null; cancelled: boolean; keeps: boolean; ownerName: string | null } | null> {
   const ends = await trialEndsAt(workspaceId);
   if (!ends) return null;
   const settings = await settingsInEffect();
   const left = ends.getTime() - Date.now();
+  const { cancelled, closed, held: marked } = await closingOf(workspaceId);
+  const keep = trialThen(settings) === "keep";
+  const held = left <= 0 && !cancelled && !closed && (keep || marked);
   return {
-    endsAt: ends.toISOString(), daysLeft: Math.max(0, Math.ceil(left / DAY)), ended: left <= 0, deletedAt: new Date(ends.getTime() + daysSetting("ZIFFR_TRIAL_GRACE_DAYS", settings) * DAY).toISOString(),
-    cancelled: await cancelledOf(workspaceId),
-    // Where trials are kept it becomes an ordinary Workspace at its end; a cancelled Workspace never does.
-    keeps: trialThen(settings) === "keep" && !(await cancelledOf(workspaceId)),
+    endsAt: ends.toISOString(), daysLeft: Math.max(0, Math.ceil(left / DAY)), ended: left <= 0, held,
+    deletedAt: held ? null : new Date(ends.getTime() + daysSetting("ZIFFR_TRIAL_GRACE_DAYS", settings) * DAY).toISOString(),
+    cancelled,
+    // Where trials are kept it becomes an ordinary Workspace at its end; a cancelled Workspace on hosted Ziffr never does.
+    keeps: keep && !(cancelled && hostedByCloud(process.env)),
     // Only a role that sees who else is in the Workspace is given the name; a Guest, or no role, gets none.
     ownerName: role === "owner" || role === "admin" || role === "member" ? await ownerName(workspaceId) : null,
   };
@@ -57,10 +62,10 @@ async function ownerName(workspaceId: string): Promise<string | null> {
   return data ? ((await openNames(workspaceId, [data]))[0]?.name || null) : null;
 }
 
-/** Whether the Workspace closed because its Size was cancelled, not because a trial ended. */
-async function cancelledOf(workspaceId: string): Promise<boolean> {
-  const { data } = await db().from("workspaces").select("closed_because").eq("id", workspaceId).maybeSingle();
-  return data?.closed_because === "cancelled";
+/** How the Workspace stands: closed because its Size was cancelled, closed for its deletion, or held. */
+async function closingOf(workspaceId: string): Promise<{ cancelled: boolean; closed: boolean; held: boolean }> {
+  const { data } = await db().from("workspaces").select("closed_because, trial_closed_at, trial_held_at").eq("id", workspaceId).maybeSingle();
+  return { cancelled: data?.closed_because === "cancelled", closed: !!data?.trial_closed_at, held: !!data?.trial_held_at };
 }
 
 /** The trial's Owner (a trial has one). */
@@ -126,13 +131,29 @@ export async function remindEndingTrials(now = new Date()): Promise<number> {
   return n;
 }
 
-/** Closes trials that have ended: their keys are revoked, Slack is disconnected, Telegram and Calendar Links removed. Returns
- * how many. Nothing could go out or come in after the end anyway; this tidies up what would otherwise wait for the
- * deletion. */
+/** Cuts an ended Workspace off from the outside: keys revoked, Slack, Teams and WhatsApp disconnected, Telegram, Calendar
+ * and Action links removed, open Actions closed. */
+async function disconnect(workspaceId: string, at: string): Promise<void> {
+  // The Workspace is closing: its open Actions close with their events, so external tasks do not linger.
+  await closeForSystem(workspaceId, { statuses: ["open", "answered"] }, "workspace_closing");
+  await db().from("access_keys").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null);
+  await db().from("slack_installations").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null);
+  await db().from("telegram_links").delete().eq("workspace_id", workspaceId);
+  // Logged, not thrown: the Workspaces are already marked, so the rest of this batch is never looked at again.
+  await endTeamsConnection(workspaceId).catch(() => console.error("Teams: an ended trial's connection could not be removed"));
+  await endWhatsAppConnection(workspaceId).catch(() => console.error("WhatsApp: an ended trial's connection could not be removed"));
+  // Calendar Links end with the trial (spec 0027); fetches already answer "not found" once it has ended.
+  await db().from("calendar_links").delete().eq("workspace_id", workspaceId);
+  // Action links end with it too (their hits keep no Workspace and go with the link rows).
+  await db().from("action_links").delete().eq("workspace_id", workspaceId);
+}
+
+/** Closes trials that have ended (see disconnect). Returns how many were closed or kept. Nothing could go out or come in
+ * after the end anyway; this tidies up what would otherwise wait for the deletion. */
 export async function closeEndedTrials(now = new Date()): Promise<number> {
   const at = now.toISOString();
   // Where trials are kept an ended one becomes an ordinary Workspace, the earliest first; if the setting cannot be read
-  // this throws and nothing is closed. A cancelled Workspace is closed below whatever the setting says.
+  // this throws and nothing is closed.
   const keep = trialThen(await settingsInEffectStrict()) === "keep";
   let kept = 0;
   if (keep) {
@@ -141,15 +162,21 @@ export async function closeEndedTrials(now = new Date()): Promise<number> {
       try {
         if (await keepTrial(w.id as string)) kept++;
       } catch (e) {
-        // No room under the Workspace Allowance: this one stays as it is, the rest go on.
         if ((e as Error).name !== "WorkspaceAllowanceReached") throw e;
+        // No room under the Workspace Allowance: it is held, cut off once and tried again at every run. Never marked
+        // closed, which would stop it from being kept and let it be deleted.
+        const { data: held } = await db().from("workspaces").update({ trial_held_at: at }).eq("id", w.id).is("trial_held_at", null).is("trial_closed_at", null).lte("trial_ends_at", at).select("id");
+        if (held?.length) await disconnect(w.id as string, at);
       }
     }
+    // A cancelled Workspace is closed below on hosted Ziffr whatever the setting says; elsewhere the setting keeps it.
+    if (!hostedByCloud(process.env)) return kept;
   }
   // The grace days in effect now are kept with the closing: what the Owner was told is what holds, whatever is set later.
   const grace = daysSetting("ZIFFR_TRIAL_GRACE_DAYS", await settingsInEffectStrict());
-  let promise = db().from("workspaces").update({ trial_grace_days: grace }).lte("trial_ends_at", at).is("trial_closed_at", null).is("trial_grace_days", null);
-  let close = db().from("workspaces").update({ trial_closed_at: at }).lte("trial_ends_at", at).is("trial_closed_at", null);
+  // A held trial is never closed for deletion, also if the setting goes back to "delete".
+  let promise = db().from("workspaces").update({ trial_grace_days: grace }).lte("trial_ends_at", at).is("trial_closed_at", null).is("trial_grace_days", null).is("trial_held_at", null);
+  let close = db().from("workspaces").update({ trial_closed_at: at }).lte("trial_ends_at", at).is("trial_closed_at", null).is("trial_held_at", null);
   if (keep) {
     promise = promise.not("closed_because", "is", null);
     close = close.not("closed_because", "is", null);
@@ -157,18 +184,7 @@ export async function closeEndedTrials(now = new Date()): Promise<number> {
   await promise;
   const { data } = await close.select("id");
   for (const w of data ?? []) {
-    // The Workspace is closing: its open Actions close with their events, so external tasks do not linger.
-    await closeForSystem(w.id as string, { statuses: ["open", "answered"] }, "workspace_closing");
-    await db().from("access_keys").update({ revoked_at: at }).eq("workspace_id", w.id).is("revoked_at", null);
-    await db().from("slack_installations").update({ revoked_at: at }).eq("workspace_id", w.id).is("revoked_at", null);
-    await db().from("telegram_links").delete().eq("workspace_id", w.id);
-    // Logged, not thrown: the Workspaces are already marked closed, so the rest of this batch is never looked at again.
-    await endTeamsConnection(w.id as string).catch(() => console.error("Teams: an ended trial's connection could not be removed"));
-    await endWhatsAppConnection(w.id as string).catch(() => console.error("WhatsApp: an ended trial's connection could not be removed"));
-    // Calendar Links end with the trial (spec 0027); fetches already answer "not found" once it has ended.
-    await db().from("calendar_links").delete().eq("workspace_id", w.id);
-    // Action links end with it too (their hits keep no Workspace and go with the link rows).
-    await db().from("action_links").delete().eq("workspace_id", w.id);
+    await disconnect(w.id as string, at);
     track({ personId: null, workspaceId: w.id as string }, "trial_ended", { outcome: "expired" });
   }
   return kept + (data?.length ?? 0);
@@ -218,15 +234,15 @@ export async function deleteExpiredTrials(now = new Date()): Promise<number> {
   // Fail closed: deleting needs a setting that was read and says "delete" (spec 0040: a trial an Installation chose to
   // keep is never deleted). An unreadable one throws, so a database hiccup never deletes what was meant to be kept.
   const settings = await settingsInEffectStrict();
-  // Where trials are kept, only a Workspace whose Size was cancelled is deleted here.
+  // Where trials are kept, only hosted Ziffr still deletes: a cancelled Workspace, and a trial that was closed for its
+  // deletion before the setting said "keep".
   const keep = trialThen(settings) === "keep";
   // Each trial's own grace days: those kept when it was closed, else the usual 7 for one closed before they were kept,
   // else (not closed yet) the days in effect now. Never fewer than the lowest allowed, a day, from the first query.
+  if (keep && !hostedByCloud(process.env)) return 0;
   const current = daysSetting("ZIFFR_TRIAL_GRACE_DAYS", settings);
-  let due = db().from("workspaces").select("id, trial_ends_at, trial_closed_at, trial_grace_days").lte("trial_ends_at", new Date(now.getTime() - DAY).toISOString()).is("trial_kept_at", null);
-  if (keep) due = due.not("closed_because", "is", null);
-  const { data: ended } = await due;
-  const data = (ended ?? []).filter((w) => new Date(w.trial_ends_at as string).getTime() + graceOf(w.trial_grace_days as number | null, !!w.trial_closed_at, current) * DAY <= now.getTime());
+  const { data: ended } = await db().from("workspaces").select("id, trial_ends_at, trial_closed_at, trial_grace_days, closed_because").lte("trial_ends_at", new Date(now.getTime() - DAY).toISOString()).is("trial_kept_at", null).is("trial_held_at", null);
+  const data = (ended ?? []).filter((w) => !keep || w.closed_because || w.trial_closed_at).filter((w) => new Date(w.trial_ends_at as string).getTime() + graceOf(w.trial_grace_days as number | null, !!w.trial_closed_at, current) * DAY <= now.getTime());
   let n = 0;
   // Each on its own: one that fails waits for the next run and never holds back the others.
   for (const w of data ?? []) {
@@ -334,7 +350,9 @@ export async function trialCleanup(now = new Date()): Promise<{ reminded: number
 export async function endTrialNow(actor: Actor): Promise<{ accountKept: boolean }> {
   if (actor.role !== "owner" || !(await trialEndsAt(actor.workspaceId))) throw new Forbidden("Only a trial's Owner can end it.");
   // Fail closed like the cleanup: with the setting unreadable, an ended trial might be one to keep.
-  if (trialThen(await settingsInEffectStrict()) === "keep" && !(await cancelledOf(actor.workspaceId))) throw new Forbidden("Trials are kept here, not deleted.");
+  const keep = trialThen(await settingsInEffectStrict()) === "keep";
+  const { cancelled, closed, held } = await closingOf(actor.workspaceId);
+  if (held || (keep && !(hostedByCloud(process.env) && (cancelled || closed)))) throw new Forbidden("Trials are kept here, not deleted.");
   await deleteTrial(actor.workspaceId);
   track(actor, "trial_ended", { outcome: "ended_early" });
   const { count, error } = await db().from("memberships").select("workspace_id", { count: "exact", head: true }).eq("user_id", actor.personId);

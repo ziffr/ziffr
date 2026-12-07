@@ -3,12 +3,13 @@
 // workspace made on it is one, so nothing here asks a person whether they want a trial. One trial holds up to three
 // Workspaces that end together (spec 0072); that and the cap are checked in one locked database step
 // (create_trial_workspace).
-import { organisationOfWorkspaceId, organisationsAdministeredBy } from "./organisations";
+import { installationIsHosted, organisationOfWorkspaceId, organisationsAdministeredBy } from "./organisations";
+import { freeDefault } from "./free-allowances";
 import { organisationHasPaidPlan } from "./paid-plan";
-import { organisationOfNewWorkspace, withWorkspaceRoom } from "./workspace-allowance";
+import { organisationOfNewWorkspace, resolveWorkspaceAllowance, withWorkspaceRoom } from "./workspace-allowance";
 import { db } from "./db";
 import { track } from "./analytics";
-import { Forbidden } from "./actor";
+import { Forbidden, Refused } from "./actor";
 import { hostedByCloud } from "./installation-days";
 import { settingsInEffect, settingsInEffectStrict, storedSettings } from "./settings-in-effect";
 import { trialLimitFrom, trialLimitOf } from "./trial-limits";
@@ -86,6 +87,34 @@ export class TrialRefused extends Error {
   }
 }
 
+/** Why an Organisation that is not paying may not start one more Workspace where trials are kept. Numbers only. */
+export const startRefusal = (allowance: number): string =>
+  `Without a paid plan you can have ${allowance.toLocaleString("en-US")} Workspace${allowance === 1 ? "" : "s"}, a trial included, and you have ${allowance === 1 ? "it" : "them"} already. Choose a paid plan to add another.`;
+
+/** The most Workspaces, trials included, this Organisation (null: one not made yet) may start, or null where that is not
+ * limited: only on a hosted Installation that keeps trials, for an Organisation that is not paying, so no trial is made
+ * that could never be kept. */
+export async function startAllowance(organisationId: string | null): Promise<number | null> {
+  if (!(await installationIsHosted()) || trialThen(await settingsInEffectStrict()) !== "keep") return null;
+  if (!organisationId) return freeDefault("ZIFFR_DEFAULT_WORKSPACE_ALLOWANCE");
+  return (await organisationHasPaidPlan(organisationId)) ? null : resolveWorkspaceAllowance(organisationId);
+}
+
+/** startAllowance, when the Organisation has started that many already; else null. */
+async function startFull(organisationId: string | null): Promise<number | null> {
+  const allowance = organisationId ? await startAllowance(organisationId) : null;
+  if (allowance === null) return null;
+  const { data, error } = await db().rpc("organisation_started_count", { p_org: organisationId });
+  if (error || typeof data !== "number") throw new Error("The Workspaces could not be counted.");
+  return data >= allowance ? allowance : null;
+}
+
+/** Refuses an ordinary Workspace that would leave a running trial of the Organisation without room (see startAllowance). */
+export async function assertMayStart(organisationId: string): Promise<void> {
+  const full = await startFull(organisationId);
+  if (full !== null) throw new Refused(startRefusal(full));
+}
+
 /** Makes a Trial Workspace owned by the person and returns its id; `organisationId` (already checked by the caller, checked again by the database) is the Organisation it joins. A person in no Workspace starts a trial of
  * `settings.days` days; the Owner of a running trial adds one to it, which ends when that trial does, up to three.
  * Throws TrialRefused when the cap is reached, the trial holds three, or the person belongs to a Workspace and owns no
@@ -93,8 +122,11 @@ export class TrialRefused extends Error {
 export async function createTrialWorkspace(personId: string, name: string, settings: { days: number; max: number }, organisationId?: string): Promise<string> {
   // Checked here too, so no caller of the core can make a trial on an Installation that is not hosted Ziffr.
   if (!hostedByCloud(process.env)) throw new Error("Trials exist only on hosted Ziffr.");
-  const { data, error } = await db().rpc("create_trial_workspace", { p_person: personId, p_name: name, p_days: settings.days, p_max: settings.max, ...(organisationId ? { p_org: organisationId } : {}) });
+  // The database counts again under its own lock, in the Organisation the Workspace joins.
+  const allowance = await startAllowance(organisationId ?? (await organisationOfNewWorkspace(personId)));
+  const { data, error } = await db().rpc("create_trial_workspace", { p_person: personId, p_name: name, p_days: settings.days, p_max: settings.max, ...(organisationId ? { p_org: organisationId } : {}), ...(allowance === null ? {} : { p_allowance: allowance }) });
   if (error || typeof data !== "string") throw new Error("The workspace could not be created.");
+  if (data === "allowance") throw new Refused(startRefusal(allowance as number));
   if (isRefusal(data)) throw new TrialRefused(data);
   const workspaceId = data.slice("ok:".length);
   track({ personId, workspaceId }, "trial_started");
@@ -120,14 +152,17 @@ export async function newWorkspaceOffer(personId: string): Promise<NewWorkspaceO
   // Where the new Workspace could go to a paid Organisation there is no trial to announce or refuse (#2133).
   const candidates = [await organisationOfNewWorkspace(personId), ...(await organisationsAdministeredBy({ personId })).map((o) => o.id)];
   for (const id of new Set(candidates)) if (id && (await organisationHasPaidPlan(id))) return nothing;
+  const full = await startFull(candidates[0]);
+  if (full !== null) return { refused: true, words: startRefusal(full) };
+  const then = trialThen(await settingsInEffectStrict()) === "keep" ? "your Workspace then stays" : "is then deleted";
   const { data, error } = await db().rpc("trial_workspace_place", { p_person: personId, p_max: settings.max });
   if (error || !data) throw new Error("Whether you can make a Workspace could not be read.");
   const place = data as { answer: string; ends_at: string | null; holds: number };
   if (isRefusal(place.answer)) return { refused: true, words: REFUSALS[place.answer] };
-  if (!place.ends_at) return { refused: false, words: `This is a trial. It ends after ${settings.days} ${settings.days === 1 ? "day" : "days"} and is then deleted.` };
+  if (!place.ends_at) return { refused: false, words: `This is a trial. It ends after ${settings.days} ${settings.days === 1 ? "day" : "days"} and ${then}.` };
   return {
     refused: false,
-    words: `This Workspace joins your trial, as number ${place.holds + 1} of the ${TRIAL_WORKSPACES} it may hold. It ends on ${trialDay(place.ends_at)}, when your trial does, and is then deleted.`,
+    words: `This Workspace joins your trial, as number ${place.holds + 1} of the ${TRIAL_WORKSPACES} it may hold. It ends on ${trialDay(place.ends_at)}, when your trial does, and ${then}.`,
   };
 }
 
@@ -165,9 +200,9 @@ async function trialEndsAtRead(workspaceId: string, strict: boolean): Promise<Da
   const { data, error } = await db().from("workspaces").select("trial_ends_at, closed_because").eq("id", workspaceId).maybeSingle();
   if (error && strict) throw new Error("The trial could not be read.");
   const ends = data?.trial_ends_at ? new Date(data.trial_ends_at as string) : null;
-  // Where trials are kept, one becomes ordinary the first time anything asks after its end. Never a Workspace whose Size
-  // was cancelled: that one closes and goes, whatever the setting says.
-  if (ends && !data?.closed_because && ends.getTime() <= Date.now() && trialThen(await settingsInEffect()) === "keep") {
+  // Where trials are kept, one becomes ordinary the first time anything asks after its end. Not a Workspace whose Size
+  // was cancelled on hosted Ziffr: that one closes and goes, whatever the setting says.
+  if (ends && !(data?.closed_because && hostedByCloud(process.env)) && ends.getTime() <= Date.now() && trialThen(await settingsInEffect()) === "keep") {
     try {
       await keepTrial(workspaceId);
       return null;

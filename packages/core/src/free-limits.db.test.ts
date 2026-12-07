@@ -11,11 +11,13 @@ import { forgetStoredSettings } from "./settings-in-effect";
 import { hostedInstallation, organisationIdOf, workspace } from "./test/db-fixtures";
 import { assertWorkspaceRoom } from "./workspace-allowance";
 import { syncDefaultLimit } from "./workspace-limits";
+import { closeEndedTrials, deleteExpiredTrials, endTrialNow, trialStatus } from "./trial-end";
+import { assertMayStart, createTrialWorkspace, newWorkspaceOffer, trialEndsAt } from "./trials";
 
 const NUMBERS = { ZIFFR_DEFAULT_PEOPLE_ALLOWANCE: "2", ZIFFR_DEFAULT_WORKSPACE_ALLOWANCE: "1", ZIFFR_DEFAULT_METRICS_LIMIT: "10" };
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
-  for (const name of ["ZIFFR_CLOUD_KEY", ...Object.keys(NUMBERS)]) delete process.env[name];
+  for (const name of ["ZIFFR_CLOUD_KEY", "ZIFFR_TRIAL_THEN", ...Object.keys(NUMBERS)]) delete process.env[name];
   forgetStoredSettings();
   await syncDefaultLimit(true);
   for (const c of cleanups.splice(0).reverse()) await c();
@@ -24,7 +26,7 @@ afterEach(async () => {
 async function setup(hosted = true) {
   if (hosted) cleanups.push(await hostedInstallation());
   const w = await workspace("Free");
-  await w.person("owner");
+  const owner = await w.person("owner");
   const org = await organisationIdOf(w.id);
   const profiles: string[] = [];
   cleanups.push(async () => {
@@ -45,7 +47,7 @@ async function setup(hosted = true) {
   const push = (size: string | null, paidPlan: boolean, overrides: Record<string, number> = {}) =>
     setCloudFeatureOrganisation({ cloud: true } as never, org, { size, paidPlan, overrides: Object.entries(overrides).map(([key, value]) => ({ key, value, reason: "Test", endsAt: null })) });
   const limit = async () => ((await db().rpc("workspace_limit_of", { p_workspace: w.id })).data as { metrics: number | null }[])[0]?.metrics ?? null;
-  return { w, org, join, push, limit };
+  return { w, org, owner, join, push, limit };
 }
 
 describe("an Organisation that is not paying", () => {
@@ -98,5 +100,78 @@ describe("a paying Organisation's Workspace", () => {
     await s.push(null, false);
     expect(await candidate()).toBe(true);
     expect(await claim()).toBe(true);
+  });
+});
+
+const keepTrials = () => { process.env.ZIFFR_TRIAL_THEN = "keep"; forgetStoredSettings(); };
+const row = async (id: string) => (await db().from("workspaces").select("trial_ends_at, trial_closed_at, trial_held_at").eq("id", id).maybeSingle()).data;
+const endTrial = (id: string, days: number) => db().from("workspaces").update({ trial_ends_at: new Date(Date.now() - days * 86_400_000).toISOString() }).eq("id", id).throwOnError();
+
+describe("where trials are kept", () => {
+  it("starts no more Workspaces than can be kept", async () => {
+    const s = await setup();
+    keepTrials();
+    // The Owner administers the Organisation, which holds its one Workspace.
+    await db().from("organisation_admins").upsert({ organisation_id: s.org, person_id: s.owner }).throwOnError();
+    const refusal = /Without a paid plan you can have 1 Workspace/;
+    await expect(createTrialWorkspace(s.owner, "More", { days: 30, max: 100_000 })).rejects.toThrow(refusal);
+    await expect(assertMayStart(s.org)).rejects.toThrow(refusal);
+    expect(await newWorkspaceOffer(s.owner)).toMatchObject({ refused: true, words: expect.stringMatching(refusal) });
+    // A running trial takes the place too.
+    await db().from("workspaces").update({ trial_ends_at: new Date(Date.now() + 86_400_000).toISOString() }).eq("id", s.w.id).throwOnError();
+    await expect(createTrialWorkspace(s.owner, "More", { days: 30, max: 100_000 })).rejects.toThrow(refusal);
+    await s.push(null, true);
+    await assertMayStart(s.org);
+  });
+
+  it("holds a trial there is no room for: cut off, never deleted, kept once there is room", async () => {
+    const s = await setup();
+    // A second Workspace, a trial from before the numbers applied.
+    const { data: second } = await db().from("workspaces").insert({ name: "Second", organisation_id: s.org, trial_ends_at: new Date(Date.now() - 30 * 86_400_000).toISOString() }).select("id").single().throwOnError();
+    const id = second!.id as string;
+    cleanups.push(async () => { await db().from("workspaces").delete().eq("id", id); });
+    await db().from("memberships").insert({ workspace_id: id, user_id: s.owner, role: "owner" }).throwOnError();
+    await db().from("calendar_links").delete().eq("workspace_id", id);
+    keepTrials();
+    await closeEndedTrials();
+    expect(await row(id)).toMatchObject({ trial_closed_at: null, trial_held_at: expect.any(String) });
+    expect(await trialStatus(id, "owner")).toMatchObject({ ended: true, held: true, deletedAt: null });
+    await expect(endTrialNow({ personId: s.owner, workspaceId: id, role: "owner" })).rejects.toThrow();
+    await deleteExpiredTrials();
+    expect(await row(id)).not.toBeNull();
+    // Nor if the setting goes back.
+    delete process.env.ZIFFR_TRIAL_THEN;
+    forgetStoredSettings();
+    await closeEndedTrials();
+    await deleteExpiredTrials();
+    expect(await row(id)).toMatchObject({ trial_closed_at: null });
+
+    keepTrials();
+    await s.push(null, false, { workspaces: 2 });
+    await closeEndedTrials();
+    expect(await trialEndsAt(id)).toBeNull();
+    expect(await row(id)).toMatchObject({ trial_held_at: null });
+  });
+
+  it("still deletes a trial that was closed for deletion before", async () => {
+    const s = await setup();
+    await endTrial(s.w.id, 30);
+    await db().from("workspaces").update({ trial_closed_at: new Date().toISOString(), trial_grace_days: 7 }).eq("id", s.w.id).throwOnError();
+    keepTrials();
+    expect((await trialStatus(s.w.id))?.deletedAt).not.toBeNull();
+    await deleteExpiredTrials();
+    expect(await row(s.w.id)).toBeNull();
+  });
+
+  it("keeps a cancelled Workspace on a self-hosted Installation", async () => {
+    const s = await setup(false);
+    delete process.env.ZIFFR_CLOUD_KEY;
+    keepTrials();
+    await db().from("workspaces").update({ closed_because: "cancelled", trial_ends_at: new Date(Date.now() - 30 * 86_400_000).toISOString() }).eq("id", s.w.id).throwOnError();
+    await closeEndedTrials();
+    await deleteExpiredTrials();
+    expect(await row(s.w.id)).toMatchObject({ trial_closed_at: null, trial_held_at: null });
+    // As before: it becomes ordinary the first time anything asks.
+    expect(await trialEndsAt(s.w.id)).toBeNull();
   });
 });

@@ -21,6 +21,12 @@ export async function freeAllowance(organisationId: string, setting: FreeAllowan
   const { data, error } = await db().from("organisations").select("implicit, paid_plan").eq("id", organisationId).maybeSingle();
   if (error) throw new Error("The Organisation could not be read.");
   if (!data || data.implicit || data.paid_plan) return null;
+  return freeDefault(setting);
+}
+
+/** The number a setting holds, whoever it is for, or null for none: for a hosted Installation's Organisation that does
+ * not exist yet. Settings that cannot be read throw. */
+export async function freeDefault(setting: FreeAllowanceSetting): Promise<number | null> {
   const raw = (await settingsInEffectStrict())[setting]?.trim();
   if (!raw) return null;
   if (freeAllowanceProblem(raw)) {
