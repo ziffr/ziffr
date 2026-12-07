@@ -7,7 +7,7 @@
 // Feed picked as Submitter must be a live Feed of this Workspace. Everything is made through the core operation a
 // person uses by hand, so permissions, limits and the Audit Log apply: createMetric (the Workspace Limit, the trial's
 // cap), addSubmitters and setStandIn, addFeedToMetric (which also turns the API Source on), saveWorkflow (people of
-// this Workspace only), createDashboardFromTemplate (every Metric must be seen) and share (only what the actor owns,
+// this Workspace only), createDashboardFromTemplate (every Metric must be seen), setDashboardTheme and share (only what the actor owns,
 // only with members). A Share is made only when ticked, and nobody, the actor included, is sent a Prompt unless
 // sending the first requests was chosen. A Derived Metric's formula is checked like any other. A Total is made and
 // added to as by hand, never opened. Everything asked for is checked before anything is made.
@@ -19,7 +19,7 @@ import { feedChoices, addFeedToMetric } from "./feeds";
 import { addSubmitters, createMetric, deleteMetric, metricEffects, MetricKept, SUBMITTERS_PER_CHANGE, type MetricEffects } from "./metrics";
 import { checkFormula, formulaInputs, targetInputs } from "./formula";
 import { createDashboardFromTemplate, metricChoices } from "./dashboard-templates";
-import { editableWidget, updateWidget } from "./dashboards";
+import { editableWidget, updateWidget, setDashboardTheme } from "./dashboards";
 import { feedTemplates, type FeedTemplateInfo } from "./feed-template-download";
 import { saveWorkflow, setSendSnapshot, setStandIn } from "./workflows";
 import { askForEndedPeriod } from "./workflow-engine";
@@ -214,15 +214,17 @@ async function addPeople(actor: Actor, todo: PlannedMetric[], feed: string | nul
   if (feed) for (const m of taking) await addFeedToMetric(actor, m.id, feed);
 }
 
-/** Makes the dashboards, then the Shares ticked, then gives each Send Snapshot step its dashboard, then adds the new
+/** Makes the dashboards, each in the Theme of the Pack's decks, then the Shares ticked, then gives each Send Snapshot step its dashboard, then adds the new
  * Metrics to the widgets and the Totals ticked of what was set up before. */
-async function makeDashboards(actor: Actor, b: Blueprint, ticked: ProposedShare[], record: SetupRecord, done: Progress) {
+async function makeDashboards(actor: Actor, b: Blueprint, theme: number | null, ticked: ProposedShare[], record: SetupRecord, done: Progress) {
   for (const d of b.dashboards) {
     if (done.dashboards.has(d.plan)) continue;
     await record.beat?.();
     const id = await createDashboardFromTemplate(actor, { template: d.template.id, name: d.name, fills: d.fills.map((f) => f.map((x) => (x < 0 ? done.metrics.get(x)!.id : x))) });
     done.dashboards.set(d.plan, { id, name: d.name });
     await record.made({ kind: "dashboard", key: d.key, line: d.line, id });
+    // Only here, on the dashboard just made. Looks only: a Theme removed since, or refused, leaves the team default.
+    if (theme !== null) await setDashboardTheme(actor, id, theme).catch(() => undefined);
   }
   for (const s of ticked) {
     await share(actor, s.object, s.object === "metric" ? done.metrics.get(s.plan)!.id : done.dashboards.get(s.plan)!.id, s.person, s.role);
@@ -342,7 +344,7 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
       await record!.keep(done.messages);
       return { done: false, run: { id: record!.id, step: record!.step }, made: done.metrics.size, of: b.metrics.length, tagsLeftOut: done.tagsLeftOut };
     }
-    await makeDashboards(actor, b, tickedShares(b, input?.shares), record!, done);
+    await makeDashboards(actor, b, p.theme, tickedShares(b, input?.shares), record!, done);
     await guided?.after(b, done.metrics);
     await record!.finish(done.messages);
   } catch (e) {
