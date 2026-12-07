@@ -14,20 +14,21 @@ import { JANUARY } from "./periods";
 import { itemKeys, keptManifest, storedItems } from "./packs";
 import { withSlugs } from "./pack-setup-build";
 import { completePeriods } from "./snapshot-periods";
+import { readTags } from "./tag-rows";
 import { DEMO_WORKSPACE_ID } from "./team";
 
 /** One role of the demo: whose it is, who else works in it, and which parts of which Pack it gets. */
-type Role = { pack: string; lead: string; also?: string[]; dashboard?: string; deck: string };
+type Role = { pack: string; lead: string; tag: string; also?: string[]; dashboard?: string; deck: string };
 
 /** The roles in the order they are seeded: a number two Packs share belongs to the Pack that comes first. */
 export const DEMO_ROLES: readonly Role[] = [
-  { pack: "ziffr/finance", lead: "mia", dashboard: "finance-monthly", deck: "month-end-report" },
-  { pack: "ziffr/people", lead: "priya", dashboard: "people-monthly", deck: "monthly-people-report" },
-  { pack: "ziffr/board-meeting", lead: "sara", deck: "board-meeting-slides" },
-  { pack: "ziffr/sales", lead: "anna", dashboard: "sales-monthly", deck: "monthly-sales-review" },
-  { pack: "ziffr/sales-forecast", lead: "anna", dashboard: "forecast-weekly", deck: "forecast-meeting-slides" },
-  { pack: "ziffr/fulfilment", lead: "ben", dashboard: "operations-weekly", deck: "weekly-operations-review" },
-  { pack: "ziffr/customer-support", lead: "tom", also: ["lena", "jonas"], dashboard: "support-weekly", deck: "weekly-service-review" },
+  { pack: "ziffr/finance", tag: "finance", lead: "mia", dashboard: "finance-monthly", deck: "month-end-report" },
+  { pack: "ziffr/people", tag: "operations", lead: "priya", dashboard: "people-monthly", deck: "monthly-people-report" },
+  { pack: "ziffr/board-meeting", tag: "board", lead: "sara", deck: "board-meeting-slides" },
+  { pack: "ziffr/sales", tag: "sales", lead: "anna", dashboard: "sales-monthly", deck: "monthly-sales-review" },
+  { pack: "ziffr/sales-forecast", tag: "sales", lead: "anna", dashboard: "forecast-weekly", deck: "forecast-meeting-slides" },
+  { pack: "ziffr/fulfilment", tag: "operations", lead: "ben", dashboard: "operations-weekly", deck: "weekly-operations-review" },
+  { pack: "ziffr/customer-support", tag: "customers", lead: "tom", also: ["lena", "jonas"], dashboard: "support-weekly", deck: "weekly-service-review" },
 ];
 
 /** A Pack's number the demo has already, by `pack/key`: the Pack's Dashboard and Deck draw the demo's own Metric. */
@@ -98,8 +99,12 @@ async function seed(today: string): Promise<void> {
   const bySlug = new Map((existing ?? []).map((m) => [String(m.slug), Number(m.id)]));
   // The numbers this seed made, by name: Cash balance and Headcount are in two Packs and are one Metric each.
   const byName = new Map<string, { id: number; slug: string }>();
+  // The Tags the SQL seed made; a role's new Metrics carry one of them.
+  const tagIds = new Map((await readTags(demo)).map((t) => [t.name, t.id]));
   const shares: { object_type: "metric" | "dashboard" | "deck"; object_id: number; user_id: string }[] = [];
   const homes = new Map<string, number>();
+  const madeDashboards: number[] = [];
+  const madeDecks: number[] = [];
 
   for (const role of DEMO_ROLES) {
     const bundled = bundledPacks().get(role.pack);
@@ -129,12 +134,16 @@ async function seed(today: string): Promise<void> {
       const formula = entry.formula;
       const period = entry.period as Rhythm;
       const { data } = await db().from("metrics").insert({
-        workspace_id: demo, owner_id: role.lead, slug, name, description: entry.description, unit: entry.unit, unit_position: entry.unit_position,
+        workspace_id: demo, owner_id: role.lead, slug, name,
+        // Every demo Metric says what it is and where it belongs.
+        description: `${entry.description} Northwind Goods keeps this every ${period} as part of the ${pack.name} Pack. The figures in this demo are made up.`, unit: entry.unit, unit_position: entry.unit_position,
         format: entry.format, decimals: entry.decimals, period, submission_rule: formula ? "reject" : entry.submission_rule, polarity: entry.polarity,
         target_min: entry.target_min, target_max: entry.target_max, sources: formula ? [] : ["web_form"], aggregation: entry.aggregation,
         calculation_note: "calculation_note" in entry ? entry.calculation_note : null,
       }).select("id").single().throwOnError();
       const id = Number(data!.id);
+      const tag = tagIds.get(role.tag);
+      if (tag) await db().from("metric_tags").insert({ workspace_id: demo, metric_id: id, tag_id: tag }).throwOnError();
       if (!formula && VALUES[entry.key]) {
         const rows = history(slug, entry.key, period, entry.decimals, today).map((v) => {
           const sent = new Date(`${v.start}T09:00:00Z`);
@@ -203,6 +212,7 @@ async function seed(today: string): Promise<void> {
     if (role.dashboard) {
       const t = template("dashboard", role.dashboard);
       const id = await createDashboardFromTemplate(lead, { template: Number(t.id), name: "", fills: fills("dashboard", role.dashboard) });
+      madeDashboards.push(id);
       for (const person of people) if (!homes.has(person)) homes.set(person, id);
       await writeShares((role.also ?? []).map((user_id) => ({ object_type: "dashboard" as const, object_id: id, user_id })));
     }
@@ -210,12 +220,21 @@ async function seed(today: string): Promise<void> {
     const input = { template: Number(t.id), name: "", fills: fills("deck", role.deck) };
     const described = pack.contents.decks?.find((d) => d.key === role.deck)?.template.format === "ziffr.deck-template/4";
     const deck = described ? (await makeDeckFromTemplate(lead, input)).id : await createFilledDeck(lead, input);
+    madeDecks.push(deck);
     await writeShares((role.also ?? []).map((user_id) => ({ object_type: "deck" as const, object_id: deck, user_id })));
   }
 
   await shareOverview(homes);
   for (const [person, dashboard] of homes) {
     await db().from("memberships").update({ home_dashboard_id: dashboard }).eq("workspace_id", demo).eq("user_id", person).throwOnError();
+  }
+  // Seeded content counts as made when the Generation began: only then does the reset keep its ids, so a page open on a
+  // Dashboard or Deck follows it to the new one (demo_previous_ids). Everything here was made after that moment.
+  const { data: state } = await db().from("demo_state").select("reset_at").maybeSingle().throwOnError();
+  if (state?.reset_at) {
+    for (const [table, ids] of [["dashboards", madeDashboards], ["decks", madeDecks]] as const) {
+      await db().from(table).update({ created_at: state.reset_at }).eq("workspace_id", demo).in("id", ids).throwOnError();
+    }
   }
   // The Board meeting deck takes the place of the plain deck the SQL seed makes (which stays where only SQL seeds).
   await db().from("decks").delete().eq("workspace_id", demo).like("name", "Board update, %").throwOnError();

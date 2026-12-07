@@ -19,6 +19,7 @@ describe("the demo's roles", () => {
     await resetDemoWorkspace();
     await db().rpc("demo_reset", { min_gap: "0 seconds" }).throwOnError();
     await db().rpc("prototype_seed_history").throwOnError();
+    await db().rpc("prototype_seed_metric_words").throwOnError();
     await seedDemoRolePacks();
   }, 600_000);
 
