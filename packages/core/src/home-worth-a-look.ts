@@ -32,8 +32,8 @@ const MOST_PER_KIND = 3;
 const MAX_WORTH_DISMISSED = 1000;
 
 /** One thing worth a look: what kind, the key to dismiss it by (a Heads-up's own key, for Not useful), the Metric's name,
- * a sentence and where Look leads. */
-export type WorthItem = { kind: "target" | "alert" | "heads-up"; key: string; title: string; words: string; look: string };
+ * a sentence and where Look leads (`phoneLook`: where it leads on a phone instead, for a Heads-up about one Metric). */
+export type WorthItem = { kind: "target" | "alert" | "heads-up"; key: string; title: string; words: string; look: string; phoneLook?: string };
 
 /** The list Home draws. */
 export type WorthALook = { items: WorthItem[] };
@@ -86,7 +86,7 @@ async function candidates(actor: Actor): Promise<{ target: Candidate[]; alert: C
   for (const h of mineHeads?.items ?? []) {
     if (h.takeaway.kind !== "answer" || !h.takeaway.sentence) continue;
     const named = h.named.filter(Boolean);
-    heads.push({ kind: "heads-up", key: h.key, title: named.map((n) => n.name).join(" and "), words: h.takeaway.sentence, look: named.length === 1 ? `/metrics/${encodeURIComponent(named[0].slug)}` : "/analyze" });
+    heads.push({ kind: "heads-up", key: h.key, title: named.map((n) => n.name).join(" and "), words: h.takeaway.sentence, look: `/analyze?headsup=${encodeURIComponent(h.key)}`, ...(named.length === 1 && { phoneLook: `/metrics/${encodeURIComponent(named[0].slug)}` }) });
   }
   return { target, alert, heads };
 }

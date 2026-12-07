@@ -519,6 +519,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `metricSeriesFor` (access.ts): a Metric's page reads the series of the Metric and its inputs as the person sees them, by the rule of `allSeriesFor`; a program reads one Metric's values through the API
 - `listHeadsUpsWith` (heads-ups.ts): the same list with the Metrics' names, which `myHeadsUps` reads for the API's Heads-ups list and the page; the plain `listHeadsUps` carries the same rules
 - `offeredNow` (heads-up-offered.ts): the Offered Metrics a Heads-up list or scan may name now, read through `readOfferedMetrics`; reached through `myHeadsUps` with an audience (the page: members; the API list: beyond), never by itself
+- `headsUpOnCanvas` (heads-up-canvas.ts): what the Analyze page shows for Look on a Heads-up, found among the person's `myHeadsUps` only; a program has the Heads-ups list and runs the question itself
 - `otherNamesOfMetrics` (submitted-names.ts): the Metric page reads the Other Names for its form; a program reads them on the Metric (`other_names`)
 - `auditLog` (audit-log.ts): the Audit Log page and its export
 - `exportAuditLog` (audit-log.ts): the Audit Log page and its export
