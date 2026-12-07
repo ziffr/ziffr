@@ -2,4 +2,4 @@
 "@ziffr/web": minor
 ---
 
-Sales Pack: the Monthly sales review is now a deck Ziffr makes itself, so it opens, presents and downloads as PowerPoint without the slide editor.
+The report and review decks of the Agency, Customer support, Finance, Fulfilment, Online shop, People, SaaS metrics, Sales and Sports club Packs are now decks Ziffr makes itself, so they open, present and download as PowerPoint without the slide editor.
