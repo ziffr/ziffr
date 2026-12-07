@@ -1,6 +1,6 @@
-// What the Teams app says about itself, so a private chat is not met with silence (ticket #2169, spec 0076; GLOSSARY:
-// Connector, Quick add): where its organisation is not connected, where it does not know the account, and to a greeting
-// or a call for help from an account it knows.
+// What the Teams app says about itself, so a private chat is not met with silence (tickets #2169, #2170, spec 0076;
+// GLOSSARY: Connector, Quick add): when it is added, where its organisation is not connected, where it does not know the
+// account, and to a greeting or a call for help.
 // Security: the body of a request is not signed, so these words name no Workspace, person or number. They go only to
 // the private chat the activity came from, at the service address the token names (sendTeams), and at most
 // TEAMS_EXPLAINS_PER_HOUR times to one chat, whoever the body says wrote. Nothing is sent for a Practice Workspace or
@@ -22,13 +22,17 @@ export const TEAMS_EXPLAINS_PER_HOUR = 3;
 export const TEAMS_EXPLAIN_NOT_CONNECTED = "Hello! This Teams organisation is not connected to Ziffr yet. An Owner or Admin can connect it in Ziffr, under Connectors.";
 
 /** What the app says to an account it does not know. */
-export const TEAMS_EXPLAIN_UNKNOWN = "Hello! I don’t know yet who you are in Ziffr. In Ziffr, open Connectors, choose “Link my Teams account” and send me the message shown there. If you only have a personal form link, the same button is on that form.";
+export const TEAMS_EXPLAIN_UNKNOWN = "Hello! I don’t know yet who you are in Ziffr. In Ziffr, open Connectors and, under Microsoft Teams, choose “Open Teams and send”. If you only have a personal form link, choose “Link my Teams account” on that form.";
 
-/** What the app says it does, to a person who is only asked. */
-export const TEAMS_EXPLAIN_ASKS = "Hello! I ask you for your numbers here, and you answer on the card.";
-
-/** What the app says it does, to a person who may also send a value unasked. */
-export const TEAMS_EXPLAIN_TAKES = `${TEAMS_EXPLAIN_ASKS} You can also send me a value without being asked, such as “Orders 128”.`;
+/** The greeting: what the app can and cannot do. `takes` says a value may be sent unasked. */
+export const teamsGreeting = (takes: boolean): string => [
+  "Hi, I’m Ziffr. I collect your numbers. I’m not a chat assistant.",
+  "I can:",
+  "• ask you for a number and record your answer",
+  ...(takes ? ["• record one you send me, like Orders 128"] : []),
+  "• send you reminders, questions and tasks",
+  "I can’t answer questions about your numbers. For that, open Ziffr, or connect Claude or ChatGPT to it.",
+].join("\n");
 
 // Only a whole message of these words: one with a number or a name in it may be a value, and goes on as one.
 const GREETING = /^\/?(?:(?:hi|hello|hey|hallo|moin|good (?:morning|afternoon|evening))(?:[\s,]+(?:there|ziffr))?[\s,!.]*)?(?:(?:help(?: me)?|start|\?|(?:how can you|can you) help(?: me)?|what can you do|what do you do|who are you|how does (?:this|it) work)[\s!.?]*)?$/i;
@@ -53,17 +57,31 @@ async function mayExplain(activityKey: string, conversationId: string): Promise<
   return false;
 }
 
-/** Answers an account nobody is linked to: the organisation is not connected, or the account is not known. Nothing
- * where every Workspace connected to the organisation holds messages back. */
-export async function explainTeamsToStranger(request: TeamsRequest, from: TeamsFrom, activityKey: string): Promise<void> {
-  const { data, error } = await db().from("teams_connections").select("workspace_id").eq("tenant_id", from.tenantId).limit(100);
+/** The Workspaces an organisation is connected to that send by Teams; null when it is connected to none. */
+async function sendingFor(tenantId: string): Promise<string[] | null> {
+  const { data, error } = await db().from("teams_connections").select("workspace_id").eq("tenant_id", tenantId).limit(100);
   if (error) throw new Error("The Teams connection could not be read.");
-  let words = TEAMS_EXPLAIN_NOT_CONNECTED;
-  if (data.length) {
-    const held = await Promise.all(data.map((c) => heldBack(c.workspace_id as string, "teams")));
-    if (held.every(Boolean)) return;
-    words = TEAMS_EXPLAIN_UNKNOWN;
-  }
+  if (!data.length) return null;
+  const ids = data.map((c) => c.workspace_id as string);
+  const held = await Promise.all(ids.map((id) => heldBack(id, "teams")));
+  return ids.filter((_, i) => !held[i]);
+}
+
+/** Greets a chat the app was just added to. Nothing where every connected Workspace holds messages back. */
+export async function greetTeamsInstall(request: TeamsRequest, from: TeamsFrom, activityKey: string): Promise<void> {
+  const sending = await sendingFor(from.tenantId);
+  if (sending && !sending.length) return;
+  const takes = !sending || (await Promise.all(sending.map(quickAddOf))).some(Boolean);
+  if (await mayExplain(activityKey, from.conversationId)) await sendTeams(request, from.conversationId, teamsWords(teamsGreeting(takes)));
+}
+
+/** Answers an account nobody is linked to: the organisation is not connected, or the account is not known; a call for
+ * help gets the greeting first. Nothing where every Workspace connected to the organisation holds messages back. */
+export async function explainTeamsToStranger(request: TeamsRequest, from: TeamsFrom, activityKey: string, text = ""): Promise<void> {
+  const sending = await sendingFor(from.tenantId);
+  if (sending && !sending.length) return;
+  const next = sending ? TEAMS_EXPLAIN_UNKNOWN : TEAMS_EXPLAIN_NOT_CONNECTED;
+  const words = isTeamsGreeting(text) && /help/i.test(text) ? `${teamsGreeting(true)}\n\n${next}` : next;
   if (await mayExplain(activityKey, from.conversationId)) await sendTeams(request, from.conversationId, teamsWords(words));
 }
 
@@ -77,5 +95,5 @@ export async function explainTeamsToPerson(request: TeamsRequest, from: TeamsFro
     sends = true;
     takes ||= await quickAddOf(l.workspace_id);
   }
-  if (sends && (await mayExplain(activityKey, from.conversationId))) await sendTeams(request, from.conversationId, teamsWords(takes ? TEAMS_EXPLAIN_TAKES : TEAMS_EXPLAIN_ASKS));
+  if (sends && (await mayExplain(activityKey, from.conversationId))) await sendTeams(request, from.conversationId, teamsWords(teamsGreeting(takes)));
 }

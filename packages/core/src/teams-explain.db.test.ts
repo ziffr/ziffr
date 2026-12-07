@@ -5,10 +5,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { startTeamsConnect } from "./teams-connection";
 import {
-  isTeamsGreeting, TEAMS_EXPLAIN_ASKS, TEAMS_EXPLAIN_NOT_CONNECTED, TEAMS_EXPLAIN_TAKES, TEAMS_EXPLAIN_UNKNOWN, TEAMS_EXPLAINS_PER_HOUR,
+  isTeamsGreeting, TEAMS_EXPLAIN_NOT_CONNECTED, TEAMS_EXPLAIN_UNKNOWN, TEAMS_EXPLAINS_PER_HOUR, teamsGreeting,
 } from "./teams-explain";
 import { receiveTeamsActivity } from "./teams-inbound";
 import { forgetTeamsPeople, startTeamsLink } from "./teams-people";
+import { TEAMS_NOT_UNDERSTOOD } from "./teams-replies";
 import { rowsOf, workspace } from "./test/db-fixtures";
 import { fakeTeams, TEAMS_SERVICE_URL } from "./test/fake-teams";
 import { setQuickAdd } from "./workspace-settings";
@@ -64,14 +65,15 @@ describe("the Teams app explains itself", () => {
   it("tells an unknown account of a connected organisation how to link, naming nothing", async () => {
     const { tenantId } = await setup();
     const stranger = teams.member({ tenantId });
-    await send(stranger, "how can you help me?");
-    expect(said(stranger)).toEqual([TEAMS_EXPLAIN_UNKNOWN]);
+    await send(stranger, "good morning");
+    await send(stranger, "help");
+    expect(said(stranger)).toEqual([TEAMS_EXPLAIN_UNKNOWN, `${teamsGreeting(true)}\n\n${TEAMS_EXPLAIN_UNKNOWN}`]);
   });
 
   it("tells a known person what it does, and still records a value", async () => {
     const { chat, m, before } = await setup();
     await send(chat, "Hello!");
-    expect(said(chat).slice(before)).toEqual([TEAMS_EXPLAIN_TAKES]);
+    expect(said(chat).slice(before)).toEqual([teamsGreeting(true)]);
     await send(chat, "Orders 128");
     expect(await rowsOf("observations", { metric_id: m.id })).toHaveLength(1);
     // What became of the value follows, as it did before.
@@ -82,8 +84,27 @@ describe("the Teams app explains itself", () => {
     const { w, sara, chat, before } = await setup();
     await setQuickAdd(w.actor(sara), false);
     await send(chat, "help");
-    expect(said(chat).slice(before)).toEqual([TEAMS_EXPLAIN_ASKS]);
+    expect(said(chat).slice(before)).toEqual([teamsGreeting(false)]);
     expect((await db().from("teams_links").select("person_id").eq("workspace_id", w.id)).data).toHaveLength(1);
+  });
+
+  it("greets once when the app is added, not again for the second event or an upgrade", async () => {
+    const chat = teams.member({ tenantId: randomUUID() });
+    organisations.push(chat.tenantId);
+    const added = (change: Record<string, unknown>) => receiveTeamsActivity({ serviceUrl: TEAMS_SERVICE_URL }, teams.activity({
+      conversation: { id: chat.conversationId, tenantId: chat.tenantId, conversationType: "personal" }, from: { id: chat.userId }, text: undefined, ...change,
+    }));
+    await added({ type: "installationUpdate", action: "add" });
+    await added({ type: "conversationUpdate", membersAdded: [{ id: `28:${teams.appId}` }] });
+    await added({ type: "installationUpdate", action: "add-upgrade" });
+    expect(said(chat)).toEqual([teamsGreeting(true)]);
+  });
+
+  it("says it did not understand words without a number, and records nothing", async () => {
+    const { chat, m, before } = await setup();
+    await send(chat, "how are sales going?");
+    expect(said(chat).slice(before)).toEqual([TEAMS_NOT_UNDERSTOOD]);
+    expect(await rowsOf("observations", { metric_id: m.id })).toHaveLength(0);
   });
 
   it("knows a greeting from a value", () => {

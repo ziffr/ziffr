@@ -63,7 +63,8 @@ async function connected() {
   const owner = await w.person("owner");
   const tenantId = organisation();
   const admin = teams.member({ tenantId });
-  await send(admin, { text: `connect ${(await startTeamsConnect(w.actor(owner))).code}` });
+  // Sent from an account Microsoft does not name, so the Owner starts unlinked (linking on connect: teams-connection).
+  await send(admin, { from: { id: "29:unnamed" }, text: `connect ${(await startTeamsConnect(w.actor(owner))).code}` });
   /** A member who proved an address by signing in. */
   const signedIn = async (email: string) => {
     const person = await w.person("member");
@@ -270,13 +271,13 @@ describe("a member's own code", () => {
     expect(JSON.stringify(await rowsOf("teams_link_codes", { workspace_id: w.id }))).not.toContain(code);
     const mine = teams.member({ tenantId, email: address("other") });
     await send(mine, { text: `link ${code.toLowerCase()}` });
-    expect(said(mine)).toEqual([expect.stringContaining("Linked: you are")]);
+    expect(said(mine)).toEqual([expect.stringContaining("You’re set")]);
     expect(await linksOf(w.id)).toEqual([expect.objectContaining({ person_id: ann, teams_user_id: mine.userId, matched_by: "code" })]);
-    expect(await myTeamsLink(w.actor(ann))).toEqual({ linked: "code" });
+    expect(await myTeamsLink(w.actor(ann))).toMatchObject({ linked: "code", linkedAt: expect.any(String), account: { name: expect.any(String) } });
     // The code overrides the address match.
     expect(await teamsAccountFor(w.id, ann)).toMatchObject({ userId: mine.userId, by: "code" });
     // The Owner's page and actions reach only the Owner's own link.
-    expect(await myTeamsLink(w.actor(owner))).toEqual({ linked: null });
+    expect(await myTeamsLink(w.actor(owner))).toEqual({ linked: null, linkedAt: null, account: null });
     await unlinkTeams(w.actor(owner));
     expect(await linksOf(w.id)).toHaveLength(1);
     const second = teams.member({ tenantId });

@@ -42,6 +42,9 @@ export const TEAMS_TOO_OLD = "This message is too old to act on.";
 /** What the bot says to anything typed that it does not take. It names no Workspace and no Metric. */
 export const TEAMS_TYPED_HINT = "I take a plain number only while exactly one request for a number is open for you. Please answer with the fields on the request’s card.";
 
+/** What the app says to words it cannot make anything of. */
+export const TEAMS_NOT_UNDERSTOOD = "I didn’t understand that. Type help to see what I can do.";
+
 /** What the bot says once someone stopped these messages. */
 export const TEAMS_STOPPED = "Stopped: no more requests for numbers or reminders in Teams from this workspace. Turn them on again on the Connectors page in Ziffr.";
 
@@ -209,9 +212,11 @@ async function about(ws: string, metricId: number, period: string): Promise<stri
 export async function takeTeamsTyped(request: TeamsRequest, event: Extract<TeamsEvent, { kind: "typed" }>, activityKey: string, effects: SubmissionEffects = submissionEffects): Promise<void> {
   const links = await teamsLinksOf(event);
   // An account nobody is linked to is told only what to do about that.
-  if (!links.length) return explainTeamsToStranger(request, event, activityKey);
+  if (!links.length) return explainTeamsToStranger(request, event, activityKey, event.text);
   // Before capture: a greeting is no value, and is answered with what the app does (teams-explain.ts).
   if (isTeamsGreeting(event.text)) return explainTeamsToPerson(request, event, activityKey, links);
+  // Own words without a single digit hold no value: said so, rather than read as one.
+  if (event.own && !/\p{Nd}/u.test(event.text)) return hint(request, event, activityKey, links, TEAMS_NOT_UNDERSTOOD);
   const found = PLAIN_NUMBER.test(event.text) ? await onlyOpen(links) : null;
   if (!found || !(await itsOwn(found.delivery, event)) || (await personBlocked(found.delivery.recipient_id))) {
     if (await takeUnaskedTeams(request, event, links, activityKey, effects)) return;
@@ -228,12 +233,12 @@ export async function takeTeamsTyped(request: TeamsRequest, event: Extract<Teams
   await say(request, d, event, answer);
 }
 
-/** Asks a linked account to use the card, at most ten times a minute, and only while one of its Workspaces sends. */
-async function hint(request: TeamsRequest, from: TeamsFrom, activityKey: string, links: TeamsLink[]): Promise<void> {
+/** Tells a linked account why nothing was taken (to use the card, unless told otherwise), at most ten times a minute, and only while one of its Workspaces sends. */
+async function hint(request: TeamsRequest, from: TeamsFrom, activityKey: string, links: TeamsLink[], words: string = TEAMS_TYPED_HINT): Promise<void> {
   if (await teamsToldEnough(activityKey, from)) return;
   for (const l of links) {
     if ((await teamsTenantOf(l.workspace_id)) !== from.tenantId) continue;
     if ((await heldBack(l.workspace_id, "teams", { recipientId: l.person_id })) || (await sendingHeldBack(l.workspace_id, l.person_id))) continue;
-    return sendTeams(request, from.conversationId, teamsWords(TEAMS_TYPED_HINT));
+    return sendTeams(request, from.conversationId, teamsWords(words));
   }
 }

@@ -2,8 +2,8 @@
 // request with a token; it is checked as Microsoft documents it before anything of the request is read. Each activity
 // is then claimed once, before anything else, so a repeated one changes nothing; only a hash of its ids is kept for
 // that, for 31 days. Acted on: installing and removing the app, `connect <code>`, `link <code>`, answers to a request
-// (teams-replies.ts), values sent unasked with their buttons (teams-capture.ts), and greetings or messages from
-// unknown accounts with an explanation (teams-explain.ts). The token covers the sender, the
+// (teams-replies.ts), values sent unasked with their buttons (teams-capture.ts), and a new install, greetings or
+// messages from unknown accounts with an explanation (teams-explain.ts). The token covers the sender, the
 // bot and the service address, not the body, so what an activity says is only as trustworthy as the connection it
 // came over: no identity in it proves anything, and answers go only to the token's address.
 import { createHash, createPublicKey, verify } from "node:crypto";
@@ -14,8 +14,9 @@ import { of, teamsEventOf } from "./teams-activity";
 import { sendTeamsActivity, teamsAppNow, teamsSigningKey, TeamsError } from "./teams-api";
 import { pressedTeamsCapture } from "./teams-capture";
 import { redeemTeamsCode } from "./teams-connection";
+import { greetTeamsInstall } from "./teams-explain";
 import { forgetTeamsInstall, keepTeamsInstall } from "./teams-installs";
-import { linkTeamsByCode, TEAMS_LINK_REFUSED, teamsLinkWords } from "./teams-people";
+import { linkTeamsByCode, linkTeamsConnector, TEAMS_LINK_REFUSED, teamsLinkWords, teamsSetWords } from "./teams-people";
 import { takeTeamsCard, takeTeamsTyped } from "./teams-replies";
 
 /** The largest request the bot takes. */
@@ -88,13 +89,17 @@ export const TEAMS_CODE_REFUSED = "That code did not work. A code works once, fo
 export const teamsConnectedWords = (workspaceName: string) =>
   `Connected. This Teams organisation is now connected to the Ziffr Workspace “${workspaceName.replace(/[\u0000-\u001f\u007f]+/g, " ").slice(0, 120)}”.`;
 
-/** Answers `connect <code>`: connects, and says in one line what came of it. Nothing is answered where the Workspace
- * the code was made in holds messages back. */
-async function connect(request: TeamsRequest, conversationId: string, tenantId: string, code: string): Promise<void> {
+/** Answers `connect <code>`: connects, links whoever made the code to the account that sent it, and says what came of
+ * it. Nothing is answered where the Workspace the code was made in holds messages back. */
+async function connect(request: TeamsRequest, { conversationId, tenantId, userId, code }: { conversationId: string; tenantId: string; userId: string | null; code: string }): Promise<void> {
   const result = await redeemTeamsCode(code, tenantId);
   // Asked before anything is sent about a Workspace: a Practice Workspace and the demo send nothing.
   if (result.workspaceId && (await heldBack(result.workspaceId, "teams"))) return;
-  await say(request, conversationId, result.outcome === "connected" ? teamsConnectedWords(result.workspaceName) : TEAMS_CODE_REFUSED);
+  if (result.outcome !== "connected") return say(request, conversationId, TEAMS_CODE_REFUSED);
+  // Connected whatever comes of the link: the person can still link under Connectors.
+  const set = userId ? await linkTeamsConnector(result.workspaceId, result.personId, { serviceUrl: request.serviceUrl, tenantId, conversationId, userId })
+    .catch((e: unknown) => { console.error(`Teams: who connected could not be linked (${e instanceof TeamsError ? e.code : "error"})`); return null; }) : null;
+  await say(request, conversationId, set ? teamsSetWords(set) : teamsConnectedWords(result.workspaceName));
 }
 
 /** One line back to the conversation that wrote: to the token's service address, never one the body names; plain text,
@@ -144,17 +149,22 @@ export async function receiveTeamsActivity(request: TeamsRequest, activity: unkn
   }
   if (event.kind === "connect" || event.kind === "link") {
     // The code is used up whatever happens next, so a failure here is logged by its code and not asked for again.
-    await (event.kind === "connect" ? connect(request, event.conversationId, event.tenantId, event.code) : link(request, event))
+    await (event.kind === "connect" ? connect(request, event) : link(request, event))
       .catch((e: unknown) => console.error(`Teams: a ${event.kind} message could not be answered (${e instanceof TeamsError ? e.code : "error"})`));
     return { outcome: "handled" };
   }
+  let added = false;
   try {
-    if (event.kind === "installed") await keepTeamsInstall({ ...event, serviceUrl: request.serviceUrl });
+    if (event.kind === "installed") added = await keepTeamsInstall({ ...event, serviceUrl: request.serviceUrl });
     else await forgetTeamsInstall(event);
   } catch (e) {
     // Nothing was done, so the claim is given up: Teams may send it again, and a removal must not be lost to that.
     await db().from("teams_activities").delete().eq("activity_key", key);
     throw e;
+  }
+  // Greeted only when the install is new: Teams tells of one install twice, and of every upgrade.
+  if (added && event.kind === "installed") {
+    await greetTeamsInstall(request, event, key).catch((e: unknown) => console.error(`Teams: a new install could not be greeted (${e instanceof TeamsError ? e.code : "error"})`));
   }
   return { outcome: "handled" };
 }

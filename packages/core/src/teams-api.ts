@@ -72,6 +72,12 @@ export function teamsApp(env: Settings): TeamsApp | null {
   return { appId: appId.toLowerCase(), secret, tenantId: tenantId.toLowerCase() };
 }
 
+/** A link that opens the private chat with the app in Teams, with a message typed for the person to send. It goes to
+ * Microsoft with the message in its address, which may then carry a one-time code: the same code the message itself
+ * would take to Microsoft. */
+export const teamsChatLink = (app: Pick<TeamsApp, "appId">, message: string): string =>
+  `https://teams.microsoft.com/l/chat/0/0?users=28:${encodeURIComponent(app.appId)}&message=${encodeURIComponent(message)}`;
+
 /** The bot in effect now; null when Teams is off. */
 export const teamsAppNow = async (): Promise<TeamsApp | null> => teamsApp(await settingsInEffect());
 

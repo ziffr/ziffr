@@ -8,7 +8,9 @@ import { DemoReadOnly } from "./demo";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { disconnectTeams, startTeamsConnect, teamsAppFile, teamsConnection, TEAMS_CODE_MINUTES } from "./teams-connection";
 import { receiveTeamsActivity, TEAMS_CODE_REFUSED } from "./teams-inbound";
+import { teamsGreeting } from "./teams-explain";
 import { pruneTeamsInstalls } from "./teams-installs";
+import { startTeamsLink } from "./teams-people";
 import { workspace } from "./test/db-fixtures";
 import { fakeTeams, TEAMS_SERVICE_URL } from "./test/fake-teams";
 
@@ -53,7 +55,44 @@ const ageInstalls = async (tenantId: string, days: number) => {
   if (error) throw error;
 };
 
+const linksOf = async (workspaceId: string) => (await db().from("teams_links").select("person_id, teams_user_id, matched_by").eq("workspace_id", workspaceId)).data!;
+
 describe("connecting a Teams organisation", () => {
+  it("also links whoever made the code to the account that sent it, once Microsoft confirms the account", async () => {
+    const { w, owner, actor } = await owned();
+    const member = teams.member({ tenantId: randomUUID() });
+    const c = chat(member.tenantId);
+    const from = { conversation: { ...c.conversation, id: member.conversationId }, from: { id: member.userId } };
+    await c.send({ ...from, text: `connect ${(await startTeamsConnect(actor)).code}` });
+    expect(await linksOf(w.id)).toEqual([{ person_id: owner, teams_user_id: member.userId, matched_by: "code" }]);
+
+    // A later connect from another account of the organisation does not move the link.
+    const other = teams.member({ tenantId: member.tenantId });
+    await c.send({ conversation: { ...c.conversation, id: other.conversationId }, from: { id: other.userId }, text: `connect ${(await startTeamsConnect(actor)).code}` });
+    expect(await linksOf(w.id)).toEqual([{ person_id: owner, teams_user_id: member.userId, matched_by: "code" }]);
+  });
+
+  it("never takes an account someone else linked with their code", async () => {
+    const { w, actor } = await owned();
+    const holder = await w.person("member");
+    const member = teams.member({ tenantId: randomUUID() });
+    const c = chat(member.tenantId);
+    const mine = { conversation: { ...c.conversation, id: member.conversationId }, from: { id: member.userId } };
+    await c.send({ from: { id: "29:unnamed" }, text: `connect ${(await startTeamsConnect(actor)).code}` });
+    await c.send({ ...mine, text: `link ${(await startTeamsLink(w.actor(holder))).code}` });
+    await c.send({ ...mine, text: `connect ${(await startTeamsConnect(actor)).code}` });
+    expect(await linksOf(w.id)).toEqual([{ person_id: holder, teams_user_id: member.userId, matched_by: "code" }]);
+  });
+
+  it("links nobody when Microsoft does not know the account the body names", async () => {
+    const { w, actor } = await owned();
+    const c = chat();
+    await c.send({ from: { id: `29:${randomUUID()}` }, text: `connect ${(await startTeamsConnect(actor)).code}` });
+    expect(await connectionsOf(w.id)).toHaveLength(1);
+    expect(await linksOf(w.id)).toEqual([]);
+    expect(answers(c)).toEqual([expect.stringContaining("Connected.")]);
+  });
+
   it("connects with a fresh code, once, and says who connected and when", async () => {
     const { w, owner, actor } = await owned();
     const { code, minutes } = await startTeamsConnect(actor);
@@ -211,7 +250,8 @@ describe("installing and removing the app", () => {
 
     expect(await c.send({ type: "installationUpdate", action: "remove", text: undefined })).toEqual({ outcome: "handled" });
     expect(await installsOf(c.tenantId)).toEqual([]);
-    expect(answers(c)).toEqual([]);
+    // Added, it was greeted once; nothing is said when it is removed.
+    expect(answers(c)).toEqual([teamsGreeting(true)]);
   });
 
   it("deletes what was kept after 90 days, unless the organisation is connected, and counts again once it no longer is", async () => {
