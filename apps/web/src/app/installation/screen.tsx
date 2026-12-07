@@ -4,6 +4,8 @@
 // server, only whether one is set and at most its last four characters; the core checks every change again.
 import { useEffect, useState, useTransition } from "react";
 import { NativeSelect } from "@/components/ui/native-select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { MAILBOX_ALONE_GAP, repliesStanding, type RepliesWay } from "@/lib/replies-standing";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -46,7 +48,12 @@ function Standing({ section }: { section: SectionView }) {
   // A section with a reason below it (a bot Telegram cannot send answers through, say) is not merely unset.
   // The demo not offered is a choice, not a fault.
   const word = section.working ? "Working" : !section.ready ? "Set on the server for now" : section.id === "demo" ? "Off" : section.detail ? "Not working" : "Not set up";
-  return <span className={section.working ? "pressed text-xs" : "inline-flex items-center rounded-[var(--radius-control)] border border-[var(--border)] px-1.5 text-xs text-[var(--foreground)]"}>{word}</span>;
+  return <StandingWord word={word} working={section.working} />;
+}
+
+/** The word itself, pressed where it works. */
+function StandingWord({ word, working }: { word: string; working: boolean }) {
+  return <span className={working ? "pressed text-xs" : "inline-flex items-center rounded-[var(--radius-control)] border border-[var(--border)] px-1.5 text-xs text-[var(--foreground)]"}>{word}</span>;
 }
 
 /** What the Replies section shows beside its form: the replies domain's MX records now, and the latest test. */
@@ -55,10 +62,14 @@ type RepliesView = { mx: MxView | null; test: ReplyTestStatus };
 /** The sections of the settings that a page holds, in the order of `ids`, each with the extra data it needs. The
  * server page loads only the data of the sections it shows (spec 0084 B1); every section still gets no secret value. */
 export function SettingsSections({ ids, view, limits, replies, usage, feedback }: { ids: string[]; view: InstallationSettingsView; feedback?: { at: string; words: string }[]; limits?: WorkspaceLimitRow[]; replies?: RepliesView; usage?: { key: UsageKeyInfo | null; days: UsageDay[]; leaveOut: { workspaceId: string; name: string }[] } }) {
-  const shown = ids.flatMap((id) => view.sections.filter((s) => s.id === id));
+  // The Mailbox has no section of its own on the page: it is one of the two ways inside Replies by email (#2186).
+  const mailbox = view.sections.find((s) => s.id === "mailbox");
+  const shown = ids.flatMap((id) => view.sections.filter((s) => s.id === id && !(id === "mailbox" && ids.includes("replies"))));
   return (
     <div className="phone-fields min-w-0 space-y-12">
-      {shown.map((s) => <Section key={s.id} mailServer={s.id === "mailbox" ? view.mailServerName : undefined} feedback={s.id === "feedback" ? feedback : undefined} section={s} canSeal={view.canSeal} slack={s.id === "slack" ? view.slack : undefined} siteUrl={view.siteUrl} limits={s.id === "limits" ? limits : undefined} replies={s.id === "replies" ? replies : undefined} mailboxSet={view.sections.some((x) => x.id === "mailbox" && x.working)} usage={s.id === "usage" && usage ? { key: usage.key, days: usage.days, workspaces: usage.leaveOut } : undefined} />)}
+      {shown.map((s) => s.id === "replies" && replies && mailbox
+        ? <RepliesByEmail key={s.id} section={s} mailbox={mailbox} replies={replies} view={view} />
+        : <Section key={s.id} feedback={s.id === "feedback" ? feedback : undefined} section={s} canSeal={view.canSeal} slack={s.id === "slack" ? view.slack : undefined} siteUrl={view.siteUrl} limits={s.id === "limits" ? limits : undefined} usage={s.id === "usage" && usage ? { key: usage.key, days: usage.days, workspaces: usage.leaveOut } : undefined} />)}
     </div>
   );
 }
@@ -117,7 +128,7 @@ export function AdminsSection({ admins }: { admins: InstallationAdminRow[] }) {
 
 /** One section: what it is for, how it stands, and its form when the page can set it up yet. Slack gets its steps
  * around the form: make the app from the manifest, then what Slack has checked and what comes next. */
-function Section({ section, canSeal, slack, siteUrl, limits, replies, usage, feedback, mailServer, mailboxSet }: { mailboxSet?: boolean; feedback?: { at: string; words: string }[]; section: SectionView; canSeal: boolean; slack?: SlackSetupView; siteUrl: string | null; limits?: WorkspaceLimitRow[]; replies?: RepliesView; usage?: { key: UsageKeyInfo | null; days: UsageDay[]; workspaces: { workspaceId: string; name: string }[] }; mailServer?: MailServerNameView }) {
+function Section({ section, canSeal, slack, siteUrl, limits, usage, feedback }: { feedback?: { at: string; words: string }[]; section: SectionView; canSeal: boolean; slack?: SlackSetupView; siteUrl: string | null; limits?: WorkspaceLimitRow[]; usage?: { key: UsageKeyInfo | null; days: UsageDay[]; workspaces: { workspaceId: string; name: string }[] } }) {
   return (
     <section id={section.id} aria-labelledby={`${section.id}-heading`} className="scroll-mt-20 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -134,12 +145,76 @@ function Section({ section, canSeal, slack, siteUrl, limits, replies, usage, fee
       {usage ? null : section.ready
         ? <SectionForm section={section} canSeal={canSeal} />
         : <p className="max-w-[62ch] text-sm">This page cannot set it up yet. Until it can, it is set in the server&apos;s environment, as the self-hosting guide says.</p>}
-      {mailServer && <MailServerName name={mailServer} />}
       {slack && <SlackChecked slack={slack} section={section} />}
       {limits && <WorkspaceLimits rows={limits} pinned={section.settings.some((x) => x.source === "cloud")} />}
       {section.settings.some((x) => x.name === "ZIFFR_FEEDBACK_MODE") && <p className="text-sm"><a href={panelPath("feedback")} className="underline underline-offset-2">Feedback waiting for review</a></p>}
       {feedback && <FeedbackWords words={feedback} />}
-      {replies && <RepliesSetup replies={replies} section={section} siteUrl={siteUrl} canSeal={canSeal} mailboxSet={mailboxSet} />}
+    </section>
+  );
+}
+
+/** What saving the other way would change, said before anything is saved. The Mailbox wins wherever it is set up
+ * (`replyAddress`), while forwarded replies are still taken as long as the domain and secret are saved. */
+function switchingWords(way: RepliesWay, replies: SectionView, mailbox: SectionView): string | null {
+  if (way === "mailbox" && replies.working && !mailbox.working) return "Replies come by forwarding now. Once the mailbox's address, host, user and password are saved, emails sent from then on are answered to the mailbox. Keep the forwarding settings: replies to earlier emails still arrive through them. Replies by mailbox wait for the person to confirm them until you confirm the mail server's name.";
+  if (way === "forward" && mailbox.working) return "A mailbox is set up, and it wins: emails are answered to the mailbox, whatever is saved here. To change to forwarding, save the domain and signing secret, then remove the mailbox's values under A mailbox. Replies to emails already sent to the mailbox are then no longer read. Replies forwarded to the domain are taken either way.";
+  return null;
+}
+
+/** One choice of the two ways, with the whole row as its target. */
+function WayChoice({ value, title, note }: { value: RepliesWay; title: string; note: string }) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--radius-control)] border border-border p-3 has-[[data-checked]]:border-primary">
+      <RadioGroupItem value={value} className="mt-0.5" />
+      <span className="min-w-0"><span className="block font-medium">{title}</span><span className="block text-xs text-muted-foreground">{note}</span></span>
+    </label>
+  );
+}
+
+/** Replies by email: one status, a choice between the Mailbox and the signed forward, and only the chosen one's
+ * fields and test. Choosing saves, removes and changes nothing; both stay mounted so typed text is not lost. */
+function RepliesByEmail({ section, mailbox, replies, view }: { section: SectionView; mailbox: SectionView; replies: RepliesView; view: InstallationSettingsView }) {
+  const standing = repliesStanding(section, mailbox);
+  const [way, setWay] = useState<RepliesWay>(standing.way);
+  const mailWorks = view.sections.some((s) => s.id === "mail" && s.working);
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  const switching = switchingWords(way, section, mailbox);
+  // The core's warning about senders where replies work; where they do not, what the chosen way still needs.
+  const detail = standing.working ? section.detail
+    : standing.word === "Off" ? "Replies by email are off. Start with A mailbox."
+    : !mailWorks ? "Needs Mail first: replies answer emails Ziffr sent."
+    : way === "mailbox" ? mailbox.detail : section.detail;
+  return (
+    <section id="replies" aria-labelledby="replies-heading" className="scroll-mt-20 space-y-3">
+      {/* Old links to the Mailbox's own section land here. */}
+      <span id="mailbox" className="block scroll-mt-20" />
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 id="replies-heading" className="text-lg font-medium">{section.title}</h2>
+        <StandingWord word={standing.word} working={standing.working} />
+      </div>
+      <p className="max-w-[62ch] text-sm text-muted-foreground">{section.purpose}</p>
+      {detail && <p className="max-w-[62ch] text-sm">{detail}</p>}
+      <RadioGroup aria-label="How replies come back" value={way} onValueChange={(v) => setWay(v === "forward" ? "forward" : "mailbox")} className="max-w-xl text-sm">
+        <WayChoice value="mailbox" title="A mailbox" note="Simple, recommended if you host Ziffr yourself. Ziffr reads one mailbox that is only for it." />
+        <WayChoice value="forward" title="Forwarding by a mail provider" note="Advanced. Your provider forwards each reply to Ziffr, signed." />
+      </RadioGroup>
+      {switching && <p role="status" className="max-w-[62ch] text-sm">{switching}</p>}
+      <div hidden={way !== "mailbox"} className="space-y-3">
+        <p className="max-w-[62ch] text-sm text-muted-foreground">{mailbox.purpose}</p>
+        {!section.working && <p className="max-w-[62ch] text-sm">{MAILBOX_ALONE_GAP}</p>}
+        <SectionForm section={mailbox} canSeal={view.canSeal} />
+        <Button type="button" variant="outline" disabled={pending || !mailWorks || !mailbox.working}
+          onClick={() => start(async () => { await report(receiveTestEmail(), "Arrived."); router.refresh(); })}>
+          Receive a test email
+        </Button>
+        <p className="max-w-[62ch] text-xs text-muted-foreground">Sends the saved mailbox a message and reads it back. It is offered once mail and the mailbox are saved.</p>
+        {view.mailServerName && (mailbox.working || view.mailServerName.confirmed) && <MailServerName name={view.mailServerName} />}
+      </div>
+      <div hidden={way !== "forward"} className="space-y-3">
+        <SectionForm section={section} canSeal={view.canSeal} />
+        <RepliesSetup replies={replies} section={section} siteUrl={view.siteUrl} canSeal={view.canSeal} mailboxSet={mailbox.working} />
+      </div>
     </section>
   );
 }
@@ -257,13 +332,6 @@ function SectionForm({ section, canSeal }: { section: SectionView; canSeal: bool
               title={Object.keys(changes).length ? "Save first" : undefined}
               onClick={() => start(async () => { await report(sendTestEmail(), "Sent."); router.refresh(); })}>
               Send a test email
-            </Button>
-          )}
-          {section.id === "mail" && (
-            <Button type="button" variant="outline" disabled={pending || !section.working || Object.keys(changes).length > 0}
-              title={Object.keys(changes).length ? "Save first" : undefined}
-              onClick={() => start(async () => { await report(receiveTestEmail(), "Arrived."); router.refresh(); })}>
-              Receive a test email
             </Button>
           )}
           {section.id === "telegram" && section.settings.some((x) => x.source !== "none") && (
@@ -415,7 +483,7 @@ function RepliesSetup({ replies, section, siteUrl, canSeal, mailboxSet }: { mail
         <li>Test it: Ziffr emails you, you reply, and the reply comes back through the provider.</li>
       </ol>
       {/* With a mailbox set up, Receive a test email in Mail is the test (spec 0083); this one is for the signed forward. */}
-      {mailboxSet ? <p className="text-muted-foreground">A mailbox is set up for replies, so test it with Receive a test email under Mail. This test is for the signed forward only.</p> : section.working ? <ReplyTest initial={replies.test} /> : <p className="text-muted-foreground">The test is offered once mail, the domain and the signing secret are set.</p>}
+      {mailboxSet ? <p className="text-muted-foreground">A mailbox is set up for replies, so test it with Receive a test email under A mailbox. This test is for forwarding only.</p> : section.working ? <ReplyTest initial={replies.test} /> : <p className="text-muted-foreground">The test is offered once mail, the domain and the signing secret are set.</p>}
     </div>
   );
 }
@@ -426,7 +494,7 @@ function replyTestWords(s: ReplyTestStatus): string | null {
   if (s.state === "expired") return "The last test ran out after thirty minutes without a reply. Start a new one.";
   if (s.state !== "received") return null;
   const from = s.fromAdmin ? "from your address" : "but not from the address it went to, so a real reply like it would be refused";
-  const vouched = s.vouched ? "Your provider vouched for the sender." : s.vouchingAsked ? "Your provider did not vouch for the sender, so a real reply like it would wait for the person to confirm it by email: confirm the mail server's name under Mailbox for replies (or set ZIFFR_MAILBOX_AUTHSERV_ID on the server)." : "Nobody vouched for the sender: no provider is named to, so real replies wait for the person to confirm them by email.";
+  const vouched = s.vouched ? "Your provider vouched for the sender." : s.vouchingAsked ? "Your provider did not vouch for the sender, so a real reply like it would wait for the person to confirm it by email: check Provider that vouches for senders against the name your provider writes." : "Nobody vouched for the sender: no provider is named to, so real replies wait for the person to confirm them by email.";
   return `Your reply arrived, signed, ${from}. ${vouched}`;
 }
 

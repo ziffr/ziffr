@@ -6,6 +6,7 @@ import { installationHealth, SENDING_LATE_MINUTES } from "@ziffr/core/installati
 import { installationSettingsView } from "@ziffr/core/installation-settings";
 import { RelativeTime } from "@/components/relative-time";
 import { panelPageActor, ziffrVersion } from "@/lib/installation";
+import { repliesStanding } from "@/lib/replies-standing";
 import { PanelBadge } from "../panel-list";
 import { PanelShell } from "../panel-nav";
 import { panelPath, sectionPath } from "@/lib/panel-routes";
@@ -13,13 +14,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 const CHANNEL: Record<string, string> = { email: "Email", slack: "Slack", teams: "Teams", telegram: "Telegram" };
 // The settings that say whether messages can leave at all.
-const CONNECTIONS = ["mail", "mailbox", "telegram", "slack"];
+const CONNECTIONS = ["mail", "replies", "telegram", "slack"];
 const LINK = "underline underline-offset-2 max-md:-my-3 max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center";
 
 export default async function HealthPage() {
   const actor = await panelPageActor("/installation/health");
   const [health, view] = await Promise.all([installationHealth(actor), installationSettingsView(actor)]);
   const version = ziffrVersion();
+  const mailbox = view.sections.find((s) => s.id === "mailbox");
   return (
     <PanelShell current="health" title="Health" sub="Whether this Ziffr does its own work: counts and times from what it records, nothing of any Workspace. Only Installation Admins see this page.">
       <div className="max-w-2xl space-y-10 text-sm">
@@ -34,7 +36,7 @@ export default async function HealthPage() {
             {view.sections.filter((s) => CONNECTIONS.includes(s.id)).map((s) => (
               <li key={s.id} className="flex flex-wrap items-center gap-2">
                 <Link href={sectionPath(s.id) ?? panelPath("connections")} className={LINK}>{s.title}</Link>
-                <PanelBadge>{s.id === "mailbox" ? (s.working ? "Set up" : "Not set up") : s.working ? "Working" : "Not set up or not working"}</PanelBadge>
+                <PanelBadge>{s.id === "replies" && mailbox ? repliesStanding(s, mailbox).word : s.working ? "Working" : "Not set up or not working"}</PanelBadge>
               </li>
             ))}
           </ul>

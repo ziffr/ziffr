@@ -18,8 +18,8 @@ export type SettingsSection = { id: SettingsSectionId; title: string; purpose: s
 /** The sections, in the order the page shows them. */
 export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "mail", title: "Mail", purpose: "Every email Ziffr sends: sign-in links, requests for values, reminders, replies and invitations. Sign-in links go through it where Supabase Auth hands them to Ziffr, as Docker sets up.", ready: true },
-  { id: "replies", title: "Replies by email", purpose: "People answer a request for a value, a question or a task by replying to its email. Your inbound mail provider takes the replies and forwards each one to Ziffr, signed.", ready: true },
-  { id: "mailbox", title: "Mailbox for replies", purpose: "One ordinary mailbox only for Ziffr, such as ziffr@company.com, that replies can come back to instead of through a provider that forwards them. Ziffr will read it over IMAP with TLS; the password is sealed and never shown again. Replies go to the mailbox's address with a plus and a code before the @.", ready: true },
+  { id: "replies", title: "Replies by email", purpose: "People answer a Prompt, a question or a task by replying to its email. The replies come back in one of two ways.", ready: true },
+  { id: "mailbox", title: "Mailbox for replies", purpose: "One ordinary mailbox only for Ziffr, such as ziffr@company.com, that replies come back to. Ziffr reads it over IMAP with TLS; the password is sealed and never shown again. Replies go to the mailbox's address with a plus and a code before the @.", ready: true },
   { id: "telegram", title: "Telegram", purpose: "A bot that asks for values and takes the answers in Telegram. Each Workspace turns it on for itself.", ready: true },
   { id: "slack", title: "Slack", purpose: "Ziffr's Slack app, which Workspaces connect to their Slack with one click.", ready: true },
   { id: "teams", title: "Microsoft Teams", purpose: "A bot of your own in Microsoft Teams that asks for values and takes the answers there. Each Workspace connects its own Teams organisation.", ready: true },
