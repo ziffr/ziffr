@@ -1,25 +1,29 @@
 // Making and changing a deck Ziffr makes (GLOSSARY: Deck, Deck Description; spec 0069). The owner and Editors change
 // the design, show or hide slides, write own headlines and answers and clear them; the name, Theme and footer are saved
-// as for every deck (decks.ts). A deck is made only from Metrics its maker sees. Every function takes the Actor first.
+// as for every deck (decks.ts). A deck is made only from Metrics its maker sees, and a Widget added to one brings only
+// Metrics the person adding it sees. Every function takes the Actor first.
 import type { DeckDescription, SlideDescription } from "@ziffr/pack/deck-description";
 import { checkDescribedDeckTemplateFileValue } from "@ziffr/pack/described-deck-template";
 import { visibleDashboards, visibleMetricIds } from "./access";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { templateSlots } from "./dashboard-template-file";
 import { db } from "./db";
-import { changedDescription, clearedDescription, describedFrom, descriptionAfterDeletion, type DeckChange } from "./deck-edits";
-import { describedDeck } from "./deck-form";
+import { specFrom } from "./dashboards";
+import { changedDescription, clearedDescription, describedFrom, descriptionAfterDeletion, descriptionAround, descriptionWithSlide, widgetSlide, type DeckChange } from "./deck-edits";
+import { describedDeck, isDescribed } from "./deck-form";
 import { NOT_A_MADE_DECK } from "./deck-read";
 import { describeFromTemplate, type DeckMakingNote } from "./deck-template-slides";
 import { deckName, deckRole, setDeckFontSet, setDeckTheme } from "./decks";
 import { refuseInDemo } from "./demo";
 import { refuseSeeded } from "./demo-seeded-rows";
 import { chargeVisitorDeckGrowth } from "./demo-visitor-deck";
+import { visitorSharedStaysSeen } from "./demo-visitor-sharing";
 import { visitorOptionalText } from "./demo-visitor-words";
 import { MADE_DECKS_ON } from "./made-decks-on";
 import { deckWithout } from "./metric-delete-rules";
 import { assertSeesForCopy, COPY_REFUSED } from "./offered-copies";
 import { recordedWidgets } from "./tag-widgets";
+import { assertSeesMetrics } from "./sharing";
 import { fillsComplete } from "./team-templates";
 import { ensureBaseline, recordVersion } from "./versions";
 import { widgetMetricIds } from "./widget-metrics";
@@ -100,6 +104,53 @@ export async function makeDeckFromDashboard(actor: Actor, dashboardId: number, o
   // A typed name goes through the demo's text rules; the dashboard's was checked when it was written.
   const name = opts.name === undefined ? deckName(actor, dashboard.name, true) : deckName(actor, opts.name);
   return insertMadeDeck(actor, name, document);
+}
+
+/** A Widget as the one slide it adds. The actor opens the Widget (specFrom) and sees every Metric it draws; a Widget of
+ * "all Metrics tagged X" gives the Metrics they see now and follows the Tag no more. Only ids and the Widget's title go
+ * onto the slide: no number and no setting. */
+async function slideFromWidget(actor: Actor, widgetId: number, slideId: string) {
+  if (!Number.isSafeInteger(widgetId) || widgetId <= 0) throw new Forbidden();
+  const spec = await specFrom(actor, { type: "widget", id: widgetId });
+  const [widget] = await recordedWidgets(actor, [{ ...spec, id: widgetId } as unknown as Widget]);
+  const ids = widgetMetricIds(widget.metric_ids ?? [], widget.settings);
+  // Checked again on the list as it is stored: a Share of the deck opens exactly these.
+  await assertSeesMetrics(actor, ids);
+  return { title: spec.title, slide: widgetSlide({ template: widget.template, title: spec.title }, ids, slideId) };
+}
+
+/** Whether a deck the actor has a role on holds a description instead of drawn slides, so that "Add to deck" takes the
+ * made-deck way. False for a deck they have no role on: the other way refuses them. */
+export async function holdsDescription(actor: Actor, id: number): Promise<boolean> {
+  if (!Number.isSafeInteger(id) || !(await deckRole(actor, id))) return false;
+  const { data } = await db().from("decks").select("document").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  return isDescribed(data?.document);
+}
+
+/** Adds a Widget as a new slide at the end of a made deck (spec 0069). Owner and Editors only; never a deck the demo came
+ * with. Everyone the deck is shared with then sees the slide's Metrics, as with any slide; a View Link made before keeps
+ * to the slides it had. */
+export async function addWidgetToMadeDeck(actor: Actor, id: number, widgetId: number): Promise<void> {
+  assertCan(actor, "create");
+  const { description } = await writableDeck(actor, id);
+  // A random id: that of a slide removed earlier may still be on a View Link's list, which must not show this one.
+  const { slide } = await slideFromWidget(actor, widgetId, `sl_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`);
+  const next = descriptionWithSlide(description, slide);
+  // A deck that is shared shows only Metrics its recipients see (spec 0051, ticket 11).
+  await visitorSharedStaysSeen(actor, "deck", id, slide.metrics);
+  // The message gives the slide a Version of its own.
+  await store(actor, id, description, next, "Added a slide");
+}
+
+/** Makes a new deck, owned by the actor, holding one Widget as its slide, named after the Widget. A refused Widget leaves
+ * no deck behind. Answers the deck's id. */
+export async function makeDeckFromWidget(actor: Actor, widgetId: number): Promise<number> {
+  assertCan(actor, "create");
+  if (!MADE_DECKS_ON) refuseInDemo(actor);
+  if (!MADE_DECKS_ON) throw new Forbidden();
+  const { title, slide } = await slideFromWidget(actor, widgetId, "sl_widget");
+  // The title was checked when it was written (or is the seed's).
+  return insertMadeDeck(actor, deckName(actor, title || "New deck", true), descriptionAround(slide));
 }
 
 /** Writes a new made deck, owned by the actor. One insert with its slides: a refused or failed deck leaves no empty one

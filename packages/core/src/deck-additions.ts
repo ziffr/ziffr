@@ -3,21 +3,22 @@
 // as from the Pool. Every function takes the Actor first. Security: the person must be able to open the widget's
 // dashboard (or own the saved widget), change the deck (its owner or an Editor), and see every Metric the copy
 // draws; a deck shows its Metrics to everyone it is shared with. The deck editor places the copy and saves the deck,
-// and saveDeck checks the Metrics again.
+// and saveDeck checks the Metrics again. A deck Ziffr makes is offered here too and written by deck-write.ts.
 import { recordedWidgets } from "./tag-widgets";
 import { db } from "./db";
 import { assertCan, can, Forbidden, Refused, type Actor } from "./actor";
 import { visibleDecks } from "./access";
 import { specFrom } from "./dashboards";
 import { createDeck, NOT_FOR_THE_EDITOR } from "./decks";
-import { isDescribed } from "./deck-form";
+import { describedDeck, isDescribed } from "./deck-form";
 import { refuseSeeded } from "./demo-seeded-rows";
 import type { Widget } from "./types";
 
 /** A slide of a deck, by its shape id and the name the editor gave it ("Slide 3"), in reading order. */
 export type DeckSlide = { id: string; name: string };
-/** A deck a person may add a widget to, with its slides. */
-export type DeckTarget = { id: number; name: string; slides: DeckSlide[] };
+/** A deck a person may add a widget to, with its slides. A deck Ziffr makes (`made`) offers none: a widget is always a
+ * new slide at its end, and it takes no Snapshot. */
+export type DeckTarget = { id: number; name: string; made: boolean; slides: DeckSlide[] };
 /** What the deck editor places: the copy of the widget, and the slide it goes on (null: a new slide at the end). */
 export type DeckAddition = { widget: Pick<Widget, "template" | "metric_ids" | "settings" | "title">; slide: string | null };
 
@@ -49,10 +50,15 @@ export async function deckTargets(actor: Actor): Promise<DeckTarget[]> {
   if (!can(actor, "create")) return [];
   const editable = (await visibleDecks(actor.workspaceId, actor.personId)).filter((d) => d.role === "owner" || d.role === "editor").slice(0, MAX_DECKS);
   if (!editable.length) return [];
-  const { data } = await db().from("decks").select("id, document").eq("workspace_id", actor.workspaceId).in("id", editable.map((d) => d.id));
-  const docs = new Map((data ?? []).map((d) => [d.id as number, d.document]));
-  // A deck Ziffr makes takes no Widget (spec 0069), so it is not offered.
-  return editable.filter((d) => !isDescribed(docs.get(d.id))).map((d) => ({ id: d.id, name: d.name, slides: slidesOf(docs.get(d.id)).slice(0, MAX_SLIDES) }));
+  const { data } = await db().from("decks").select("id, document, made").eq("workspace_id", actor.workspaceId).in("id", editable.map((d) => d.id));
+  const rows = new Map((data ?? []).map((d) => [d.id as number, d]));
+  return editable.flatMap((d) => {
+    const row = rows.get(d.id);
+    const described = describedDeck(row?.document, row?.made);
+    // A description Ziffr cannot read takes nothing.
+    if (described === null) return [];
+    return [{ id: d.id, name: d.name, made: !!described, slides: described ? [] : slidesOf(row?.document).slice(0, MAX_SLIDES) }];
+  });
 }
 
 /** What adding widget `widgetId` to deck `deckId` places, on slide `slide` or a new one: refused unless the actor may

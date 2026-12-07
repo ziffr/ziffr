@@ -91,7 +91,9 @@ A deck, made or drawn, has its fonts picked apart from its colours: **Fonts** st
 
 The **PowerPoint or Keynote** file of a deck that Ziffr makes uses Arial and Georgia, which any computer has, so there the fonts change only serif or sans: **Editorial** is Georgia throughout, **Classic** has Georgia headlines, every other Font Set is Arial.
 
-A made deck has no Versions panel yet, takes no Widget or Snapshot, and is not carried by a [Workspace Export](16-workspace-settings.md#from-a-workspace-export).
+A made deck has no Versions panel yet, takes no Snapshot, and is not carried by a [Workspace Export](16-workspace-settings.md#from-a-workspace-export).
+
+**Adding a Widget.** From a dashboard or a story, choose **Add to…** → **Deck…** in a Widget's **⋯** menu and pick a made deck, or **New deck**. The Widget becomes a new slide at the end (before **About these slides**), and the deck opens. One or two Metrics make a chart slide, a chart each, as a line where the Widget draws a line; three to twelve Metrics, or a table or scoreboard Widget, make a table slide. The Widget's title becomes the slide's headline; without a title, or with one longer than 140 characters, Ziffr writes it. The slide takes the Metrics and the title only, not the Widget's other settings. A Widget that follows a Tag brings the Metrics you see now, and the slide does not follow the Tag. A Note Widget, a Widget with more than twelve Metrics, and a deck that has 40 slides already are refused. You need to own the deck or be its Editor, and to see every Metric of the Widget. Everyone the deck is shared with then sees the slide and its Metrics; a View Link made earlier does not show it. A new deck is named after the Widget and has a cover, this slide and **About these slides**.
 
 ### Saving a made deck as a Deck Template
 
@@ -209,7 +211,7 @@ Pointing at a template or saved Widget for a moment shows its Preview beside the
 
 You can only place Metrics you may see. Everyone you share the deck with can see the Metrics its slides draw live, in Widgets, Slide Elements and the values of text boxes; what a slide keeps from a Snapshot is not opened by the share.
 
-Only a drawn deck takes a Widget this way. From a dashboard or a story, without opening the deck first: open a Widget's or a Finding's **⋯** menu and choose **Add to…** → **Deck…**. A panel opens beside the page: pick a deck you own or may edit (or **New deck**), then a slide, or **New slide at the end**, which gets the Widget's name as its title. The deck opens on that slide with the copy in the first free space, and is saved. A deck you may only view is not offered. Only your own choice in the menu adds it, once: opening the deck again, or a link someone sends you, adds nothing.
+For a made deck see [Adding a Widget](#changing-a-made-deck). On a drawn deck, from a dashboard or a story, without opening the deck first: open a Widget's or a Finding's **⋯** menu and choose **Add to…** → **Deck…**. A panel opens beside the page: pick a drawn deck you own or may edit, then a slide, or **New slide at the end**, which gets the Widget's name as its title. The deck opens on that slide with the copy in the first free space, and is saved. A deck you may only view is not offered. Only your own choice in the menu adds it, once: opening the deck again, or a link someone sends you, adds nothing.
 
 ### Slide Elements
 

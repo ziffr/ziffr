@@ -2,7 +2,7 @@
 // Description; spec 0069).
 import { checkDeckDescription } from "@ziffr/pack/deck-description";
 import { describe, expect, it, vi } from "vitest";
-import { changedDescription, describedFrom, descriptionAfterDeletion } from "./deck-edits";
+import { changedDescription, describedFrom, descriptionAfterDeletion, descriptionAround, descriptionWithSlide, widgetSlide } from "./deck-edits";
 import { deckWithout } from "./metric-delete-rules";
 
 vi.mock("./made-decks-on", () => ({ MADE_DECKS_ON: true }));
@@ -43,5 +43,29 @@ describe("a made deck's description after a Metric's deletion", () => {
       ["cover", [], null, []],
       ["about", [], null, []],
     ]);
+  });
+});
+
+describe("the slide a Widget becomes", () => {
+  const of = (template: string, ids: number[], title: string | null = null) => widgetSlide({ template, title }, ids, "sl_new");
+
+  it("is a chart of 1 or 2 Metrics, else a table, with the Widget's title as headline where one holds it", () => {
+    expect(of("number", [11], " Revenue ")).toMatchObject({ type: "chart", metrics: [11], options: {}, headline: "Revenue" });
+    expect(of("line", [11, 22])).toMatchObject({ type: "chart", options: { form: "line" }, headline: null });
+    expect(of("table", [11])).toMatchObject({ type: "table" });
+    expect(of("matrix", [11, 22, 33])).toMatchObject({ type: "table", metrics: [11, 22, 33] });
+    for (const title of ["x".repeat(141), "two\nlines"]) expect(of("line", [11], title).headline).toBeNull();
+  });
+
+  it("is none without a Metric or with more than a slide lists", () => {
+    expect(() => of("note", [])).toThrow(/no Metric/);
+    expect(() => of("table", Array.from({ length: 13 }, (_, i) => i + 1))).toThrow(/12 Metrics at most/);
+  });
+
+  it("goes before the about slide, or at the end where there is none, and stands in a new deck of its own", () => {
+    const slide = of("line", [33]);
+    expect(descriptionWithSlide(made, slide).slides.slice(-2).map((s) => s.type)).toEqual(["chart", "about"]);
+    expect(descriptionWithSlide({ ...made, slides: made.slides.slice(0, -1) }, slide).slides.at(-1)).toEqual(slide);
+    expect(descriptionAround(slide).slides.map((s) => s.type)).toEqual(["cover", "chart", "about"]);
   });
 });

@@ -5,6 +5,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { deckAddition, deckTargets, newDeckFor, slidesOf } from "./deck-additions";
 import { saveDeck } from "./decks";
+import { placeWidget } from "./dashboards";
+import { visibleTags } from "./tag-sight";
+import { setMetricTags } from "./tags";
+import { addWidgetToMadeDeck, holdsDescription, makeDeckFromWidget } from "./deck-write";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -39,7 +43,7 @@ async function setUp() {
 describe("adding a widget to a deck", () => {
   it("lists the decks the person may change, with their slides in reading order", async () => {
     const { w, ben, ann, gus, deck } = await setUp();
-    expect(await deckTargets(w.actor(ben, "member"))).toEqual([{ id: deck, name: "Board", slides: [{ id: "shape:a", name: "Title" }, { id: "shape:b", name: "Results" }] }]);
+    expect(await deckTargets(w.actor(ben, "member"))).toEqual([{ id: deck, name: "Board", made: false, slides: [{ id: "shape:a", name: "Title" }, { id: "shape:b", name: "Results" }] }]);
     expect(await deckTargets(w.actor(ann, "member"))).toEqual([]);
     expect(await deckTargets(w.actor(gus, "guest"))).toEqual([]);
   });
@@ -92,6 +96,73 @@ describe("adding a widget to a deck", () => {
     const { data: row } = await db().from("decks").select("name, owner_id").eq("id", made).single();
     expect(row).toEqual({ name: "Revenue by month", owner_id: ben });
     expect((await deckAddition(w.actor(ben, "member"), made, shown)).slide).toBeNull();
+  });
+});
+
+type Stored = { format: string; slides: { id: string; type: string; metrics: number[]; headline: string | null; options: object }[] };
+const stored = async (id: number) => (await db().from("decks").select("document").eq("id", id).single()).data!.document as Stored;
+
+describe("adding a widget to a deck Ziffr makes (spec 0069)", () => {
+  it("makes a deck holding the slide, offers it, and puts the next one before the about slide", async () => {
+    const { w, ben, shown, revenue } = await setUp();
+    const actor = w.actor(ben, "member");
+    const made = await makeDeckFromWidget(actor, shown);
+    expect((await db().from("decks").select("name, owner_id, made").eq("id", made).single()).data).toEqual({ name: "Revenue by month", owner_id: ben, made: true });
+    expect((await stored(made)).slides.map((s) => s.type)).toEqual(["cover", "chart", "about"]);
+    expect(await deckTargets(actor)).toContainEqual({ id: made, name: "Revenue by month", made: true, slides: [] });
+    expect(await holdsDescription(actor, made)).toBe(true);
+    await addWidgetToMadeDeck(actor, made, shown);
+    const slides = (await stored(made)).slides;
+    expect(slides.map((s) => s.type)).toEqual(["cover", "chart", "chart", "about"]);
+    expect(slides[2]).toMatchObject({ metrics: [revenue.id], headline: "Revenue by month", options: { form: "line" } });
+    expect(slides[2].id).not.toBe(slides[1].id);
+  });
+
+  it("refuses a Viewer, a Guest, an unseen Metric and a widget they may not open, and changes nothing then", async () => {
+    const { w, sara, ben, ann, gus, shown } = await setUp();
+    const made = await makeDeckFromWidget(w.actor(sara), shown);
+    await db().from("shares").insert([
+      { workspace_id: w.id, object_type: "deck", object_id: made, user_id: ben, role: "editor" },
+      { workspace_id: w.id, object_type: "deck", object_id: made, user_id: ann, role: "viewer" },
+    ]);
+    const before = await stored(made);
+    await expect(addWidgetToMadeDeck(w.actor(ann, "member"), made, shown)).rejects.toThrow();
+    await expect(addWidgetToMadeDeck(w.actor(gus, "guest"), made, shown)).rejects.toThrow();
+    const payroll = await w.metric(await w.person("owner"), { name: "Bonus pool" });
+    const pool = async (owner: string) => (await db().from("widgets").insert({ owner_id: owner, dashboard_id: null, saved: true, template: "line", metric_ids: [payroll.id], settings: {}, title: "Bonus", x: 0, y: 0, w: 6, h: 4, workspace_id: w.id }).select("id").single()).data!.id as number;
+    const hidden = await pool(ben);
+    await expect(addWidgetToMadeDeck(w.actor(ben, "member"), made, hidden)).rejects.toThrow();
+    await expect(addWidgetToMadeDeck(w.actor(ben, "member"), made, await pool(sara))).rejects.toThrow();
+    expect(await stored(made)).toEqual(before);
+    const count = async () => (await db().from("decks").select("id", { count: "exact", head: true }).eq("workspace_id", w.id)).count;
+    const decks = await count();
+    await expect(makeDeckFromWidget(w.actor(ben, "member"), hidden)).rejects.toThrow();
+    await expect(makeDeckFromWidget(w.actor(gus, "guest"), shown)).rejects.toThrow();
+    expect(await count()).toBe(decks);
+    // The Editor may add what they may open.
+    await addWidgetToMadeDeck(w.actor(ben, "member"), made, shown);
+    expect((await stored(made)).slides).toHaveLength(before.slides.length + 1);
+  });
+
+  it("adds a Tag widget as the Metrics the person sees, and keeps to the slide limit", async () => {
+    const { w, sara, shown, revenue } = await setUp();
+    const actor = w.actor(sara);
+    const made = await makeDeckFromWidget(actor, shown);
+    const costs = await w.metric(sara, { name: "Costs" });
+    const margin = await w.metric(sara, { name: "Margin" });
+    for (const m of [revenue, costs, margin]) await setMetricTags(actor, m.id, ["money"]);
+    const money = (await visibleTags(actor))[0].id;
+    const { data: sales } = await db().from("dashboards").insert({ name: "Money", owner_id: sara, workspace_id: w.id }).select("id").single();
+    const tagged = await placeWidget(actor, sales!.id, { type: "spec", template: "matrix", metricIds: [], settings: { tagSource: { id: money } }, title: "Money" });
+    await addWidgetToMadeDeck(actor, made, tagged);
+    const slide = (await stored(made)).slides.at(-2)!;
+    expect(slide.type).toBe("table");
+    expect([...slide.metrics].sort()).toEqual([revenue.id, costs.id, margin.id].sort());
+
+    const full = await stored(made);
+    const slides = Array.from({ length: 40 }, (_, i) => ({ ...full.slides[1], id: `sl_x${i}` }));
+    await db().from("decks").update({ document: { ...full, slides } }).eq("id", made);
+    await expect(addWidgetToMadeDeck(actor, made, shown)).rejects.toThrow(/40 slides at most/);
   });
 });
 
