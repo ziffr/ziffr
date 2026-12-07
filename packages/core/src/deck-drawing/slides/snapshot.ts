@@ -8,8 +8,8 @@ export const snapshot: SlideType = {
   id: "snapshot",
   section: "Slides",
   agenda: false,
-  /** The sentence, and no source: nothing of the Snapshot is left to name. */
-  fill: () => ({ headline: "This Snapshot was deleted.", source: "", cannot: "This Snapshot was deleted." }),
+  /** The sentence. Every slide names a source, and nothing of the Snapshot is left to name but Ziffr. */
+  fill: () => ({ headline: "This Snapshot was deleted.", source: "Ziffr", cannot: "This Snapshot was deleted." }),
   /** Draws nothing under the sentence. */
   draw: () => [],
 };
