@@ -70,3 +70,9 @@ describe("the button", () => {
     expect(aroundAction("No address", url)).toEqual({ before: "No address", after: "" });
   });
 });
+
+describe("the button of a kept trial's reminder", () => {
+  it("names the Workspace settings", () => {
+    expect(buttonTo("https://app.example/settings/workspace", ["https://app.example"]).label).toBe("Open Workspace settings");
+  });
+});

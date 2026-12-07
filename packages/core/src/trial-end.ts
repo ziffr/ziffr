@@ -4,6 +4,7 @@
 // the checks in trials.ts); a week later it is deleted with everything in it, and its Owner too when it was their only
 // workspace, so the Installation keeps no address of someone who is gone. The Owner may end it at once. A scheduler
 // calls trialCleanup (POST /api/jobs/trial-cleanup); each step claims its rows first, so two runs never do one twice.
+// Where trials are kept nothing is deleted and the reminders are others (trial-kept-reminders.ts).
 import { closeForSystem } from "./system-closes";
 import { sendWebhooksNow } from "./webhook-send";
 import { db } from "./db";
@@ -22,6 +23,7 @@ import { allRows, mustRead } from "./workspace-data";
 import type { Aggregation } from "./types";
 import { numberStyleOf } from "./workspace-settings";
 import { daysSetting, hostedByCloud } from "./installation-days";
+import { remindKeptTrials } from "./trial-kept-reminders";
 import { destroyWorkspaceKeys } from "./workspace-keys";
 import { endTeamsConnection } from "./teams-connection";
 import { endWhatsAppConnection } from "./whatsapp-connection";
@@ -89,8 +91,8 @@ const REMINDERS = [
 export async function remindEndingTrials(now = new Date()): Promise<number> {
   // Read strictly before anything is claimed: a reminder with the wrong words is never sent again.
   const settings = await settingsInEffectStrict();
-  // A trial that an Installation keeps is not deleted, so none of these words would be true.
-  if (trialThen(settings) === "keep") return 0;
+  // A trial that an Installation keeps is not deleted, so none of these words would be true: it has two of its own.
+  if (trialThen(settings) === "keep") return remindKeptTrials(settings, now);
   const grace = daysSetting("ZIFFR_TRIAL_GRACE_DAYS", settings);
   let n = 0;
   // Nearest first: a trial that is claimed by one is never claimed by a farther one in the same run.
