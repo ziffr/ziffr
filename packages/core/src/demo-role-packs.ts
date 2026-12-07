@@ -16,6 +16,7 @@ import { withSlugs } from "./pack-setup-build";
 import { completePeriods } from "./snapshot-periods";
 import { readTags } from "./tag-rows";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { workspaceToday } from "./workspace-clock";
 
 /** One role of the demo: whose it is, who else works in it, and which parts of which Pack it gets. */
 type Role = { pack: string; lead: string; tag: string; also?: string[]; dashboard?: string; deck: string };
@@ -84,8 +85,8 @@ function history(slug: string, key: string, period: Rhythm, decimals: number, to
 }
 
 /** Seeds the roles' Packs into the demo Workspace; part of the reset, so it may write the demo. */
-export function seedDemoRolePacks(today = new Date().toISOString().slice(0, 10)): Promise<void> {
-  return seedingDemo(() => seed(today));
+export function seedDemoRolePacks(today?: string): Promise<void> {
+  return seedingDemo(async () => seed(today ?? (await workspaceToday(DEMO_WORKSPACE_ID))));
 }
 
 async function seed(today: string): Promise<void> {
