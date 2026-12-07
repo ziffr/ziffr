@@ -6,6 +6,7 @@ import { shown, unwrap } from "@/lib/action-error";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -49,8 +50,8 @@ export function SendChoices({ viewer, mine, team, usable }: { viewer: string; mi
         </NativeSelect>
         <FieldDescription>Whoever asks can pick another way for one message.{usable.includes("whatsapp") ? ` ${WHATSAPP_COST_NOTICE}` : ""}</FieldDescription>
       </Field>
-      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">Choose by type instead</summary>
+      <details className="group" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-medium [&::-webkit-details-marker]:hidden"><ChevronRight aria-hidden className="size-4 group-open:rotate-90" />Choose by type instead</summary>
         <div className="grid gap-3 pt-1 sm:grid-cols-2">
           {KINDS.map((kind) => kind === "reminder" ? (
             <Field key={kind} className="sm:col-span-2">
