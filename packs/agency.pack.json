@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/agency",
   "name": "Agency or freelancer",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "summary": "Billable hours, utilisation, revenue, the effective hourly rate, open invoices and pipeline, with a monthly dashboard, a monthly business review deck and a Workflow that asks for hours on Fridays.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.21",
+  "ziffr": ">=0.23",
   "audience": {
     "industries": [
       "agency",
@@ -66,7 +66,9 @@
     "metrics": [
       {
         "key": "billable-hours",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Billable hours",
@@ -95,7 +97,9 @@
       },
       {
         "key": "utilisation",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Billable utilisation",
@@ -126,7 +130,9 @@
       },
       {
         "key": "revenue",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Revenue",
@@ -152,7 +158,9 @@
       },
       {
         "key": "hourly-rate",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Effective hourly rate",
@@ -181,7 +189,9 @@
       },
       {
         "key": "open-invoices",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Open invoices",
@@ -207,7 +217,9 @@
       },
       {
         "key": "pipeline",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Pipeline value",
@@ -351,7 +363,7 @@
       {
         "key": "monthly-business-review",
         "template": {
-          "format": "ziffr.deck-template/2",
+          "format": "ziffr.deck-template/4",
           "name": "Monthly business review",
           "description": "A cover and five slides for the month: headline figures, revenue and rate, utilisation, money still to come, highlights and risks.",
           "slots": [
@@ -382,1113 +394,111 @@
           ],
           "slides": [
             {
-              "cover": true,
-              "shapes": [
-                {
-                  "shape": "element",
-                  "x": 0,
-                  "y": 0,
-                  "w": 780,
-                  "h": 720,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 780,
-                  "y": 0,
-                  "w": 500,
-                  "h": 720,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 64,
-                  "y": 210,
-                  "w": 96,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "grey"
-                },
-                {
-                  "shape": "box",
-                  "x": 64,
-                  "y": 530,
-                  "w": 122,
-                  "h": 96,
-                  "fill": "none",
-                  "color": "grey"
-                },
-                {
-                  "shape": "box",
-                  "x": 170,
-                  "y": 512,
-                  "w": 122,
-                  "h": 96,
-                  "fill": "none",
-                  "color": "grey"
-                },
-                {
-                  "shape": "box",
-                  "x": 276,
-                  "y": 494,
-                  "w": 122,
-                  "h": 96,
-                  "fill": "none",
-                  "color": "grey"
-                },
-                {
-                  "shape": "box",
-                  "x": 382,
-                  "y": 476,
-                  "w": 122,
-                  "h": 96,
-                  "fill": "none",
-                  "color": "grey"
-                },
-                {
-                  "shape": "box",
-                  "x": 488,
-                  "y": 458,
-                  "w": 122,
-                  "h": 96,
-                  "fill": "none",
-                  "color": "grey"
-                },
-                {
-                  "shape": "box",
-                  "x": 594,
-                  "y": 440,
-                  "w": 122,
-                  "h": 96,
-                  "fill": "none",
-                  "color": "grey"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 234,
-                  "w": 652,
-                  "h": 134,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Monthly business",
-                      "review"
-                    ],
-                    "font": "heading",
-                    "size": 58,
-                    "line": 1.1,
-                    "tone": "cover-text"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 390,
-                  "w": 652,
-                  "h": 24,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{period} · For the partners and the team"
-                    ],
-                    "size": 20,
-                    "tone": "cover-text",
-                    "opacity": 0.82,
-                    "empty": "For the partners and the team"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 649,
-                  "w": 652,
-                  "h": 15,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      ""
-                    ],
-                    "size": 12,
-                    "tone": "cover-text",
-                    "opacity": 0.7,
-                    "foot": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 836,
-                  "y": 56,
-                  "w": 388,
-                  "h": 608,
-                  "element": {
-                    "kind": "list",
-                    "title": "Agenda",
-                    "items": [
-                      {
-                        "text": "Headline figures"
-                      },
-                      {
-                        "text": "Revenue and rate"
-                      },
-                      {
-                        "text": "Utilisation"
-                      },
-                      {
-                        "text": "Money to come"
-                      },
-                      {
-                        "text": "Highlights and risks"
-                      }
-                    ]
-                  }
-                }
+              "type": "cover"
+            },
+            {
+              "type": "table",
+              "slots": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "options": {
+                "cards": 4,
+                "periods": 12,
+                "repeat": "first"
+              },
+              "kicker": "Headline figures",
+              "says": "Revenue of {value:0}, {change:0}"
+            },
+            {
+              "type": "chart",
+              "slots": [
+                0,
+                2
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "ask": "Why"
+              },
+              "kicker": "Revenue and rate",
+              "says": "Revenue of {value:0} at {value:1} an hour",
+              "questions": [
+                "Which projects earned above or below the rate?"
               ]
             },
             {
-              "shapes": [
-                {
-                  "shape": "box",
-                  "x": 0,
-                  "y": 2,
-                  "w": 1280,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "grey"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 960,
-                  "h": 29,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Headline figures · {period}"
-                    ],
-                    "lead": "Agency",
-                    "leadTone": "ink",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Headline figures"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Revenue of {latest}, {change prev} on the month before"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "How did the month go?"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr · {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "strong": true
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 356,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    1
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 648,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    2
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 940,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    3
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 290,
-                  "w": 1152,
-                  "h": 370,
-                  "element": {
-                    "kind": "metric-table",
-                    "periods": 12
-                  },
-                  "slots": [
-                    0,
-                    1,
-                    2,
-                    4,
-                    5,
-                    3
-                  ]
-                }
+              "type": "chart",
+              "slots": [
+                4,
+                1
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "leadLast": true,
+                "ask": "What to watch"
+              },
+              "kicker": "Utilisation",
+              "says": "Billable utilisation of {value:1}, {change:1}",
+              "questions": [
+                "Who is overbooked, and who has room?"
               ]
             },
             {
-              "shapes": [
-                {
-                  "shape": "box",
-                  "x": 0,
-                  "y": 2,
-                  "w": 1280,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "grey"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 960,
-                  "h": 29,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Revenue and rate · {period}"
-                    ],
-                    "lead": "Agency",
-                    "leadTone": "ink",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Revenue and rate"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Revenue of {latest 1} at {latest 2} an hour"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "What does an hour of work earn?"
-                  },
-                  "slots": [
-                    0,
-                    2
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr · {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 160,
-                  "w": 760,
-                  "h": 490,
-                  "element": {
-                    "kind": "columns",
-                    "periods": 12
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 160,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 288,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    2
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 224,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 444,
-                  "w": 304,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Why"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "ink"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "grey"
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 470,
-                  "w": 304,
-                  "h": 168,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Which projects earned above or below the rate?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
-                }
+              "type": "chart",
+              "slots": [
+                3,
+                5
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "ask": "What to watch"
+              },
+              "kicker": "Money to come",
+              "says": "Pipeline of {value:0}, open invoices of {value:1}",
+              "questions": [
+                "Which offers and invoices do we follow up?"
               ]
             },
             {
-              "shapes": [
-                {
-                  "shape": "box",
-                  "x": 0,
-                  "y": 2,
-                  "w": 1280,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "grey"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 960,
-                  "h": 29,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Utilisation · {period}"
-                    ],
-                    "lead": "Agency",
-                    "leadTone": "ink",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Utilisation"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Billable utilisation of {latest}, {change} on the month before"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "How much of our time is paid?"
-                  },
-                  "slots": [
-                    1
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr · {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 160,
-                  "w": 760,
-                  "h": 490,
-                  "element": {
-                    "kind": "columns",
-                    "periods": 12
-                  },
-                  "slots": [
-                    4
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 160,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    1
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 288,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the week before",
-                    "signal": true
-                  },
-                  "slots": [
-                    4
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 224,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 444,
-                  "w": 304,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What to watch"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "ink"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "grey"
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 470,
-                  "w": 304,
-                  "h": 168,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Who is overbooked, and who has room?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
-                }
-              ]
-            },
-            {
-              "shapes": [
-                {
-                  "shape": "box",
-                  "x": 0,
-                  "y": 2,
-                  "w": 1280,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "grey"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 960,
-                  "h": 29,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Money to come · {period}"
-                    ],
-                    "lead": "Agency",
-                    "leadTone": "ink",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Money to come"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Pipeline of {latest 1}, open invoices of {latest 2}"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "What is still to come in?"
-                  },
-                  "slots": [
-                    3,
-                    5
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr · {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 160,
-                  "w": 760,
-                  "h": 490,
-                  "element": {
-                    "kind": "columns",
-                    "periods": 12
-                  },
-                  "slots": [
-                    3
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 160,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    3
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 288,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    5
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 224,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 444,
-                  "w": 304,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What to watch"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "ink"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "grey"
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 470,
-                  "w": 304,
-                  "h": 168,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Which offers and invoices do we follow up?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
-                }
-              ]
-            },
-            {
-              "shapes": [
-                {
-                  "shape": "box",
-                  "x": 0,
-                  "y": 2,
-                  "w": 1280,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "grey"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 960,
-                  "h": 29,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Highlights and risks · {period}"
-                    ],
-                    "lead": "Agency",
-                    "leadTone": "ink",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Highlights and risks"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Highlights, risks, and what we do next"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr · {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 150,
-                  "w": 552,
-                  "h": 300,
-                  "element": {
-                    "kind": "list",
-                    "title": "Highlights",
-                    "items": [
-                      {
-                        "text": "Which work are we proud of?"
-                      },
-                      {
-                        "text": "Which client grew or joined?"
-                      },
-                      {
-                        "text": "What should we do more of?"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 664,
-                  "y": 150,
-                  "w": 552,
-                  "h": 300,
-                  "element": {
-                    "kind": "list",
-                    "title": "Risks",
-                    "items": [
-                      {
-                        "text": "Which projects may overrun?"
-                      },
-                      {
-                        "text": "Which clients are at risk?"
-                      },
-                      {
-                        "text": "What would reduce the risk?"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 466,
-                  "w": 1152,
-                  "h": 186,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 64,
-                  "y": 466,
-                  "w": 1152,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "grey"
-                },
-                {
-                  "shape": "element",
-                  "x": 92,
-                  "y": 486,
-                  "w": 1096,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Next steps"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "cover-text"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 92,
-                  "y": 514,
-                  "w": 1096,
-                  "h": 124,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What do we do, who does it, and by when?"
-                    ],
-                    "size": 20,
-                    "line": 1.5,
-                    "tone": "cover-text"
-                  }
-                }
+              "type": "review",
+              "slots": [
+                0,
+                1
+              ],
+              "options": {
+                "left": "Highlights",
+                "right": "Risks",
+                "next": "Next steps"
+              },
+              "kicker": "Highlights and risks",
+              "says": "Highlights, risks, and what we do next",
+              "questions": [
+                "Which work are we proud of?",
+                "Which client grew or joined?",
+                "What should we do more of?",
+                "Which projects may overrun?",
+                "Which clients are at risk?",
+                "What would reduce the risk?",
+                "What do we do, who does it, and by when?"
               ]
             }
-          ]
+          ],
+          "design": "kicker",
+          "accent": "slate",
+          "art": "frames",
+          "topic": "Agency",
+          "subtitle": "For the partners and the team",
+          "about": false
         }
       }
     ],
