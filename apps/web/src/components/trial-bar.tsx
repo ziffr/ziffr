@@ -37,6 +37,7 @@ export function TrialEndedForMembers({ owner, cancelled }: { owner: string | nul
     <div className="mx-auto mt-16 max-w-md text-sm">
       <h1 className="text-[length:var(--text-2xl)] leading-tight">{cancelled ? "This Workspace is closed" : "This trial has ended"}</h1>
       <p className="mt-2 text-muted-foreground">{trialEndedMemberWords(owner)}</p>
+      <p className="mt-4"><a href="/my-data" className="inline-flex min-h-11 items-center underline">Download my data</a></p>
     </div>
   );
 }
@@ -62,6 +63,7 @@ export function TrialEnded({ deletedAt, cancelled, isOwner, only, workspaceExpor
         {isOwner && <a href="/try/download" className="inline-flex h-9 items-center rounded-[var(--radius-control)] border border-input px-3 font-medium hover:bg-muted">Download your values</a>}
         {isOwner && deletedAt !== null && <EndTrialButton only={only} label="Delete it now" />}
       </div>
+      <p className="mt-4"><a href="/my-data" className="inline-flex min-h-11 items-center underline">Download my data</a></p>
     </div>
   );
 }

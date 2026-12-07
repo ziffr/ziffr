@@ -61,7 +61,7 @@ function dropStaleSession<T extends NextResponse>(req: NextRequest, res: T): T {
 
 // The headers only this file sets, which the app then believes. Every one is removed first, so a browser cannot set it.
 // The matcher at the end names each too.
-const OWN_HEADERS = ["x-ziffr-view-link", "x-ziffr-no-count", "x-ziffr-first-steps", "x-ziffr-use-pack", "x-ziffr-phone-block"];
+const OWN_HEADERS = ["x-ziffr-view-link", "x-ziffr-no-count", "x-ziffr-first-steps", "x-ziffr-use-pack", "x-ziffr-phone-block", "x-ziffr-my-data"];
 
 // The files the matcher's first entry leaves out. A path that ends like one can still render a page.
 const FILES = /^\/(?:_next\/static|_next\/image|favicon\.ico|flags\/|fonts\/|manifest\.webmanifest$|sw\.js$|offline\.html$|.*\.(?:svg|png|jpg|jpeg|webp|ico)$)/;
@@ -141,6 +141,8 @@ async function handle(req: NextRequest) {
   }
   // First Steps (spec 0067) has a frame of its own: the root layout learns it from a header only this sets.
   if (path === "/first-steps") headers.set("x-ziffr-first-steps", "1");
+  // And Download my data, which also opens without a Workspace and after an ended trial.
+  if (path === "/my-data") headers.set("x-ziffr-my-data", "1");
   // So has "Use this pack" (spec 0068).
   if (path.startsWith("/use-pack/")) headers.set("x-ziffr-use-pack", "1");
   // /v/ (a View Link) and /r (a Recipient's page, spec 0081) get the page and nothing of the app around it: the Recipient is no
@@ -236,5 +238,6 @@ export const config = {
     { source: "/:path*", has: [{ type: "header", key: "x-ziffr-first-steps" }] },
     { source: "/:path*", has: [{ type: "header", key: "x-ziffr-use-pack" }] },
     { source: "/:path*", has: [{ type: "header", key: "x-ziffr-phone-block" }] },
+    { source: "/:path*", has: [{ type: "header", key: "x-ziffr-my-data" }] },
   ],
 };

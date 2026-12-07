@@ -116,6 +116,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       }>{children}</Plain>
     );
   }
+  // Download my data stands alone: it must open without a Workspace and after an ended trial, and reads none.
+  if ((await headers()).get("x-ziffr-my-data")) {
+    return <Plain bare appearance={await appearanceForPerson(null)} actions={null}>{children}</Plain>;
+  }
   // Signed out, or signed in without a workspace yet: the page (login, welcome, a form link) and only the name.
   const demo = await isDemo();
   const user = demo ? null : await sessionUser();

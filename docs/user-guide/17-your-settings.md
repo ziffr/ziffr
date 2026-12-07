@@ -215,6 +215,14 @@ Under your profile, **Your limits** lets you choose how much of this Workspace y
 
 Your changes show in the Workspace's Audit Log, which Owners and Admins read. The demo has no limits to set.
 
+### Download my data
+
+**Download my data** gives you one file (JSON, a text format) with what this Ziffr keeps about you in every Workspace: your profile and contact details, your roles and Groups, your settings, the values, notes, questions and replies you wrote, the messages Ziffr sent you, your Access Keys, connected assistants and Webhooks (never their secrets), and what you did.
+
+It holds nothing about other people. What you cannot see today, such as a Metric no longer shared with you or a Workspace you left, appears only as a date and what you did. The file itself lists what it leaves out and why.
+
+It asks for a sign-in from the last 10 minutes and can be made three times an hour. Nobody else can get it for you, and no key or assistant can. Without a Workspace, or after a trial has ended, use the **Download my data** link on the screen you see. Keep the file private.
+
 ### Delete your account
 
 At the bottom of your profile, **Delete your account** removes your sign-in and your details. "Account" here is you, never a Workspace. The card first lists each Workspace you are in and what happens: you leave it, and one where nobody else is an Owner, Admin or Member goes with you (a Workspace you are only a Guest in is never deleted; you just leave it). Once the deletion has started running, **Keep my account** no longer works and says so.
