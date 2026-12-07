@@ -7,7 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sampleCanvasData } from "@ziffr/core/sample-data";
 
-const deckChoices = vi.fn(async () => [{ id: 3, name: "Board deck", slides: [{ id: "s1", name: "Intro" }] }]);
+const deckChoices = vi.fn(async () => ({ decks: [{ id: 3, name: "Board deck", made: false, slides: [{ id: "s1", name: "Intro" }] }], newDeckIsMade: true }));
 vi.mock("@/app/convert-actions", () => ({ addToDeck: vi.fn(), deckChoices: () => deckChoices() }));
 vi.mock("@/app/template-actions", () => ({ saveSlideLayout: vi.fn(), saveTemplate: vi.fn() }));
 vi.mock("@/app/deck-workflow-template-actions", () => ({ saveAsDeckTemplate: vi.fn() }));
@@ -52,7 +52,7 @@ describe("Add to deck in the side panel", () => {
     expect(title()).toBe("Add to deck");
     // A choice: a bottom sheet on a phone (spec 0055).
     expect(panel()!.dataset.short).toBe("true");
-    expect(panel()!.textContent).toContain("A copy of this widget goes on the slide you pick.");
+    expect(panel()!.textContent).toContain("This widget goes on a slide of the deck you pick");
     expect(panel()!.textContent).toContain("Board deck");
     expect(deckChoices).toHaveBeenCalledTimes(1);
   });

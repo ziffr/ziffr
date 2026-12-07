@@ -203,7 +203,7 @@ Under **Add to…**:
 | Option | Who sees it | What it does |
 | --- | --- | --- |
 | **Dashboard** | When you may change another dashboard | Lists your other dashboards; choose one to place a copy on it. |
-| **Deck…** | Everyone except Guests | Places a copy on a slide of a deck you own or may edit, or of a new deck named after the Widget: a panel beside the page lets you pick the deck, then a slide or **New slide at the end**. The deck opens on that slide; **Go back** in the message returns here. The copy draws only Metrics you see, and changing it leaves this Widget as it is. Also on a Finding of a story. |
+| **Deck…** | Everyone except Guests | Puts the Widget on a slide of a deck you own or may edit, or of a new deck named after the Widget: a panel beside the page lets you pick. A [deck Ziffr makes](14-decks-and-themes.md#changing-a-made-deck), which a new deck is, gets a new slide of the Widget's Metrics at its end. On a drawn deck you also pick a slide or **New slide at the end**; it opens on that slide with a copy of the Widget, and **Go back** in the message returns here. You need to see every Metric of the Widget, and this Widget stays as it is. Also on a Finding of a story. |
 
 On a Metric's page, **⋯** → **Add to dashboard** lists your dashboards the same way and ends with **New dashboard with this Metric**, which makes a dashboard named for the Metric, puts the Metric on it and opens it (not offered to Guests).
 

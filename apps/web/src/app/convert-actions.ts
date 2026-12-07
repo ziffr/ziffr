@@ -10,7 +10,8 @@ import { attempt } from "@/lib/action-result";
 import { attemptAsVisitor } from "@/lib/demo-write";
 import { deckSeed } from "@ziffr/core/conversions";
 import { createDeck } from "@ziffr/core/decks";
-import { makeDeckFromDashboard } from "@ziffr/core/deck-write";
+import { addWidgetToMadeDeck, holdsDescription, makeDeckFromDashboard, makeDeckFromWidget } from "@ziffr/core/deck-write";
+import { MADE_DECKS_ON } from "@ziffr/core/made-decks-on";
 import { DEMO_WORKSPACE_ID } from "@ziffr/core/team";
 import { newDeckFromSnapshot, snapshotAddition } from "@ziffr/core/deck-snapshots";
 import type { Actor } from "@ziffr/core/actor";
@@ -68,21 +69,39 @@ export async function makeDeck(sourceId: number) {
   });
 }
 
-/** The decks the viewer may add a widget to, with their slides, for "Add to deck…". */
+/** Whether a new deck for a widget is one Ziffr makes. The demo keeps drawn decks until made decks are opened to its
+ * visits. */
+const newWidgetDeckIsMade = (actor: Actor) => MADE_DECKS_ON && actor.workspaceId !== DEMO_WORKSPACE_ID;
+
+/** The decks the viewer may add a widget to, with their slides, for "Add to deck…", and what a new one would be. */
 export async function deckChoices() {
-  return attempt(async () => deckTargets(await currentActor()));
+  return attempt(async () => {
+    const actor = await currentActor();
+    return { decks: await deckTargets(actor), newDeckIsMade: newWidgetDeckIsMade(actor) };
+  });
 }
 
-/** Adds a widget to a deck (or a new one, `deckId` null) and opens the deck, which places the copy on `slide` or a
- * new slide. The core checks the viewer may open the widget, change the deck and see every Metric, here and again
+/** Adds a widget to a deck (or a new one, `deckId` null) and opens the deck. A deck Ziffr makes gets a new slide at the
+ * end here; a drawn deck places the copy on `slide` or a new slide when it opens. The core checks the viewer may open the widget, change the deck and see every Metric, here and again
  * when the deck is opened and saved. */
 export async function addToDeck(widgetId: number, deckId: number | null, slide: string | null) {
   return attemptAsVisitor("convert-actions:addToDeck", async () => {
     const actor = await currentActor();
+    if (deckId === null && newWidgetDeckIsMade(actor)) return openSlides(await makeDeckFromWidget(actor, Number(widgetId)));
+    if (deckId !== null && (await holdsDescription(actor, Number(deckId)))) {
+      await addWidgetToMadeDeck(actor, Number(deckId), Number(widgetId));
+      return openSlides(Number(deckId));
+    }
     const id = deckId === null ? await newDeckFor(actor, Number(widgetId)) : Number(deckId);
     const added = await deckAddition(actor, id, Number(widgetId), slide);
     return openWith(actor.personId, id, { widgetId: Number(widgetId), slide: added.slide });
   });
+}
+
+/** Opens a made deck's slides after a change to them. */
+function openSlides(deckId: number): never {
+  revalidatePath("/", "layout");
+  redirect(`/decks/${deckId}/slides`);
 }
 
 /** Clears what Add to deck… asked for, once the deck editor placed the copy: the request is used once. */
