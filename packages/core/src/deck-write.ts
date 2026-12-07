@@ -132,7 +132,8 @@ async function insertMadeDeck(actor: Actor, name: string, document: DeckDescript
  * told or shown that they did not have. None of the old deck's words are copied. Answers the new deck's id. */
 export async function makeDeckAgain(actor: Actor, deckId: number): Promise<number> {
   assertCan(actor, "create");
-  if (!MADE_DECKS_ON) refuseInDemo(actor);
+  // Not open to the demo's visitors yet: refused before anything is read.
+  refuseInDemo(actor);
   if (!MADE_DECKS_ON || !Number.isSafeInteger(deckId) || !(await deckRole(actor, deckId))) throw new Forbidden();
   const { data } = await db().from("decks").select("name, document, made, theme_id").eq("id", deckId).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!data || describedDeck(data.document, data.made) !== undefined) throw new Forbidden();
