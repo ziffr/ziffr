@@ -14,7 +14,7 @@ import { finishTask, postReply } from "./threads";
 import { changeActionState } from "./action-state";
 import { FROM_APP, type ChangeSource } from "./webhook-events";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { CONNECTOR_IDS, type ConnectorId, type PreferenceKind } from "./connectors/index";
+import { CONNECTOR_IDS, choosable, type ConnectorId, type PreferenceKind } from "./connectors/index";
 import type { ActionKind, Period } from "./types";
 import { periodStart } from "./periods";
 import { yearStartFor } from "./fiscal-year";
@@ -103,7 +103,7 @@ export async function markTaskDone(actor: Actor, actionId: number, source: Chang
  * reminders; every other kind has one way. */
 export async function setPreference(actor: Actor, personId: string | null, kind: PreferenceKind, connector: ConnectorId | ConnectorId[] | null) {
   const ways = connector === null ? [] : Array.isArray(connector) ? connector : [connector];
-  const valid = ways.every((c) => CONNECTOR_IDS.includes(c)) && new Set(ways).size === ways.length && ways.length <= (kind === "reminder" ? MAX_PROMPT_WAYS : 1);
+  const valid = ways.every(choosable) && new Set(ways).size === ways.length && ways.length <= (kind === "reminder" ? MAX_PROMPT_WAYS : 1);
   if (!KINDS.includes(kind) || !valid) throw new Forbidden();
   // The team's default changes what every visitor is shown, so in the demo a visit sets only its own person's way (spec 0051, ticket 11).
   if (personId === null && inDemoVisit(actor)) throw new DemoTextRefused(DEMO_METRIC_WORDS.everyone);

@@ -1,5 +1,6 @@
 // Your profile (spec 0006, ticket #94; GLOSSARY: Workspace, Contact, Demo Mode): the name and colour others see you
 // by. A profile is one per person, so a change shows in every workspace they belong to.
+import { choosable } from "./connectors/index";
 import { Forbidden, type Actor } from "./actor";
 import { APPEARANCES, parseAppearance, type Appearance } from "./appearance";
 import { db } from "./db";
@@ -94,7 +95,8 @@ export async function myDeliverySettings(actor: Actor) {
     db().from("away").select("starts, ends").eq("user_id", actor.personId).maybeSingle(),
     db().from("usage_digest_opt_outs").select("person_id").eq("person_id", actor.personId).maybeSingle(),
   ]);
-  const rows = (r: { kind: unknown; connector: unknown }[] | null) => (r ?? []).map((p) => ({ kind: String(p.kind), connector: String(p.connector) }));
+  // A stored ticket system choice reads as not set (connectors/index.ts).
+  const rows = (r: { kind: unknown; connector: unknown }[] | null) => (r ?? []).filter((p) => choosable(p.connector)).map((p) => ({ kind: String(p.kind), connector: String(p.connector) }));
   return {
     mine: rows(mine),
     team: rows(team),

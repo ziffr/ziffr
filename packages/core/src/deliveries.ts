@@ -7,8 +7,9 @@ import { nameHider } from "./hide-names";
 import { peopleToHide } from "./submissions";
 import { randomBytes } from "node:crypto";
 import { db } from "./db";
+import { DEMO_WORKSPACE_ID } from "./team";
 import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
-import { CONNECTORS, CONNECTOR_IDS, PREFERENCE_KIND, type ConnectorId, type DeliveryKind } from "./connectors/index";
+import { CONNECTORS, CONNECTOR_IDS, PREFERENCE_KIND, choosable, type ConnectorId, type DeliveryKind } from "./connectors/index";
 import { FORM_LINK, inboundEnabled, initialMailState } from "./mail";
 import { appendedLink, unlinked } from "./mail-links";
 import { initialDeliveryState, sendQueuedNow } from "./outbound";
@@ -41,7 +42,8 @@ export const refFor = (actionId: number) => `ZIF-${actionId}`;
 export async function connectorFor(ws: string, recipientId: string, kind: DeliveryKind, actionId: number | null): Promise<ConnectorId> {
   if (actionId && PREFERENCE_KIND[kind] === "update") {
     const { data: earlier } = await db().from("deliveries").select("connector").eq("action_id", actionId).eq("recipient_id", recipientId).order("id").limit(1);
-    if (earlier?.[0]) return earlier[0].connector as ConnectorId;
+    // An earlier ticket sent nothing, so what follows it goes where the person is reached now. The demo keeps its examples.
+    if (earlier?.[0] && (ws === DEMO_WORKSPACE_ID || choosable(earlier[0].connector))) return earlier[0].connector as ConnectorId;
   }
   return (await waysFor(ws, recipientId, kind))[0];
 }
@@ -54,7 +56,11 @@ export async function waysFor(ws: string, recipientId: string, kind: DeliveryKin
     db().from("delivery_preferences").select("connector").eq("kind", PREFERENCE_KIND[kind]).eq("user_id", recipientId).eq("workspace_id", ws).order("position"),
     db().from("delivery_preferences").select("connector").eq("kind", PREFERENCE_KIND[kind]).is("user_id", null).eq("workspace_id", ws).order("position"),
   ]);
-  const list = (mine?.length ? mine : teams ?? []).map((r) => r.connector as ConnectorId);
+  // A stored ticket system choice counts as not set (it never sent anything), so the next choice applies and the message
+  // is not lost. The demo keeps its own: its Outbox shows ticket examples.
+  const counted = (rows: { connector: unknown }[] | null) => (rows ?? []).map((r) => r.connector as ConnectorId).filter((c) => ws === DEMO_WORKSPACE_ID || choosable(c));
+  const own = counted(mine);
+  const list = own.length ? own : counted(teams);
   // Nobody has chosen, and the team has not either: a Prompt goes by every way that reaches the person (prompt-route.ts
   // leaves out what the Metric refuses or what does not reach them), so connecting Slack or Telegram adds it by itself. WhatsApp never does: only a person or the team chooses it.
   return list.length ? list : kind === "prompt" ? offeredWays(FALLBACK_WAYS) : ["email"];

@@ -1,5 +1,6 @@
 // What the web app's pages read (spec 0001: one core). Every loader takes the Actor first, reads one Workspace only,
 // and returns only what that person may see; pages render it and query nothing themselves.
+import { choosable } from "./connectors/index";
 import { track } from "./analytics";
 import { mayReadMessage } from "./total-views";
 import { withoutUnseenInputs } from "./formula";
@@ -110,7 +111,7 @@ export async function connectorsView(actor: Actor) {
   // A form link in an older Prompt's text opens its recipient's form: only they see it.
   const shown = visible.map((d) => (d.recipient_id === actor.personId ? d : { ...d, body: String(d.body).replace(/\S*\/submit\/tk-[A-Za-z0-9_-]+/g, "[their personal form link]") }));
   // A Guest sees their own Delivery Preferences and the team default, not every member's (rule 3).
-  const prefsShown = (prefs ?? []).filter((p) => actor.role !== "guest" || p.user_id === null || p.user_id === actor.personId);
+  const prefsShown = (prefs ?? []).filter((p) => choosable(p.connector) && (actor.role !== "guest" || p.user_id === null || p.user_id === actor.personId));
   return { prefs: prefsShown, deliveries: await withoutOthersNames(actor, shown), tokens: own, isAdmin: await isAdmin(actor) };
 }
 
