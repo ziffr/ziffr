@@ -5,7 +5,7 @@
 import { useId, useRef, useState } from "react";
 import { Area, Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
 import { axisLabels, compactValue, formatValue, health, niceAxis } from "@ziffr/core/format";
-import { formatOutput } from "@ziffr/core/design-analysis";
+import { axisUnit, formatOutput } from "@ziffr/core/design-analysis";
 import { rangeFigures } from "@ziffr/core/mark-figures";
 import { drawnOutputs } from "@ziffr/core/analysis-recipe";
 import { commonPeriod } from "@ziffr/core/correlation";
@@ -97,8 +97,9 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
     domain = axis.domain;
   } else if (part.scale === "tight") domain = ["dataMin", "dataMax"];
 
-  const labels = axis ? new Map(axis.ticks.map((t, i) => [t, axisLabels(m, axis!.ticks, axis!.step, data.numberStyle)[i]])) : null;
-  const axisText = (x: number) => labels?.get(x) ?? compactValue(m, x, data.numberStyle);
+  const unit = axisUnit(drawnOutputs(v.analysis), marks.map((k) => k.show));
+  const labels = axis && unit === "metric" ? new Map(axis.ticks.map((t, i) => [t, axisLabels(m, axis!.ticks, axis!.step, data.numberStyle)[i]])) : null;
+  const axisText = (x: number) => labels?.get(x) ?? (unit === "metric" ? compactValue(m, x, data.numberStyle) : formatOutput(unit, m, x, data.numberStyle));
   const byPeriod = new Map(pts.map((p) => [p.period, p]));
   const label = (p: string) => { const x = byPeriod.get(p); return x ? v.name(x) : periodLabel(p, v.by, data.yearStart); };
   const status = (p: { value: number } | undefined) => health(v.goal(p as never), p?.value);

@@ -1,6 +1,7 @@
 // A /2 Analysis Recipe in a View Design and in a Pack (spec 0041, ticket 8; GLOSSARY: Analysis Recipe, View Design, Pack):
 // marks draw the series and values it gives, a table or a Takeaway is named as not drawn yet, the design's checks name a
 // recipe's mistakes as they do for /1, and a Pack that holds a /2 recipe checks and installs as a design that draws it.
+import { axisUnit } from "./design-analysis";
 import { describe, expect, it } from "vitest";
 import type { AnalysisRecipe2 } from "./analysis-recipe";
 import { chargedOnce, designRecipe, designRun, drawnPart, drawRecipe, newRecipeBudget } from "./design-analysis";
@@ -257,5 +258,14 @@ describe("a widget's work is charged to the page once", () => {
     const budget = { left: 1, exact: 1 };
     expect(chargedOnce(budget, "k", () => 5)).toBe(5);
     expect(chargedOnce(budget, "k", () => 6)).toBe(5);
+  });
+});
+
+describe("axisUnit", () => {
+  const outputs = [{ step: "growth", unit: "percent" as const }, { step: "smooth", unit: "percent" as const }];
+  it("is the recipe's unit only when every mark shows an output of that unit", () => {
+    expect(axisUnit(outputs, ["recipe.growth", "recipe.smooth"])).toBe("percent");
+    expect(axisUnit(outputs, ["values", "recipe.smooth"])).toBe("metric");
+    expect(axisUnit(outputs, [])).toBe("metric");
   });
 });
