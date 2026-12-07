@@ -33,7 +33,7 @@ export type TipChoiceFrom = "home" | "settings";
 /** The acting person's choice: whether Tips are for them at all, and their answer (null: never answered). */
 export type TipChoice = { offered: boolean; wants: boolean | null };
 
-async function read<T>(query: PromiseLike<{ data: T | null; error: unknown }>): Promise<T | null> {
+async function read<R extends { data: unknown; error: unknown }>(query: PromiseLike<R>): Promise<R["data"]> {
   const { data, error } = await query;
   if (error) throw new ServerFault(FAILED);
   return data;
