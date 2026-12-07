@@ -7,6 +7,7 @@ import { db } from "./db";
 import { deliverPrompt } from "./deliveries";
 import { submitValue } from "./submissions";
 import { startTeamsConnect } from "./teams-connection";
+import { TEAMS_EXPLAIN_UNKNOWN } from "./teams-explain";
 import { receiveTeamsActivity } from "./teams-inbound";
 import { forgetTeamsPeople, teamsOptBackIn, teamsOptedOut } from "./teams-people";
 import { TEAMS_APPROVAL_DONE, TEAMS_REPLIES_PER_DELIVERY, TEAMS_STOPPED, TEAMS_TOO_OLD, TEAMS_TYPED_HINT } from "./teams-replies";
@@ -206,13 +207,14 @@ describe("a number typed to the Teams bot", () => {
     expect(hints.length).toBeLessThanOrEqual(10);
   });
 
-  it("is not answered from an account nobody is linked to", async () => {
+  it("takes nothing from an account nobody is linked to, and tells it only how to link", async () => {
     const { chat, m, prompt, tenantId } = await setup();
     await prompt();
     const stranger = teams.member({ tenantId });
     await send(stranger, { text: "14" });
     await send({ ...stranger, userId: chat.userId }, { text: "14" });
     expect(await values(m.id)).toEqual([]);
-    expect(posted(stranger)).toEqual([]);
+    expect(posted(stranger)).toHaveLength(2);
+    for (const said of posted(stranger)) expect(JSON.parse(said).text).toBe(TEAMS_EXPLAIN_UNKNOWN);
   });
 });

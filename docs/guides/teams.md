@@ -10,7 +10,7 @@ If your Connectors page has no Microsoft Teams box, this Ziffr has no Teams bot 
 
 1. Open **Connectors** and, in the **Microsoft Teams** box, choose **Download the app file**.
 2. Your Teams administrator uploads it in the Teams admin center (**Teams apps**, then **Manage apps**) and installs it for the people concerned. It can take some minutes to appear in Teams. The file holds no secret and nothing about your Workspace.
-3. Choose **Make a code** and, within ten minutes, send the Ziffr app in Teams the message the box shows, which starts with `connect`. The app answers that it connected. A code works once.
+3. Choose **Open Teams and send**: Teams opens the chat with the Ziffr app with a `connect` message typed. Press send within ten minutes (or copy the message from **Teams didn't open?**). The app answers and the page updates by itself. Your own account is linked too only if Teams knows the sending account by the address you sign in with; otherwise you link it like everyone else, under **Connectors**. A code works once.
 
 The box then says who connected and when. **Disconnect Teams** ends it; the app stays installed in Teams until your administrator removes it. The administrator uploads the app file again only when the box shows a new app file version.
 
