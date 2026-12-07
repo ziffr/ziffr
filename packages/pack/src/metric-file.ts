@@ -75,7 +75,7 @@ export const METRIC_FILE_SCHEMA: Schema = {
     targetMin: bound("lower end"),
     targetMax: bound("upper end"),
     attainmentMethod: { enum: [...ATTAINMENT_METHODS], description: "How its Attainment is computed; left out, the Workspace's way." },
-    sources: { type: "array", maxItems: 6, items: { enum: ["web_form", "mail", "slack", "teams", "telegram", "api"] }, description: "Where its values may arrive from; left out, every Source." },
+    sources: { type: "array", maxItems: 7, items: { enum: ["web_form", "mail", "slack", "teams", "telegram", "whatsapp", "api"] }, description: "Where its values may arrive from; left out, every Source." },
     formula: { type: "string", maxLength: FORMULA_LIMITS.length, pattern: "^[a-z0-9{}()+\\-*/. ]*$", description: "a formula of + - * /, brackets, numbers, {key} of another entry and target({key}) for its target, such as “{revenue} / {orders}”" },
   },
   required: ["format", "name", "period", "aggregation", "polarity"],

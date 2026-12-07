@@ -9,7 +9,7 @@
 // throws on a label it does not hold and never falls back to the label itself. Nothing from the file reaches a query
 // as anything but a bound value; its names and titles are kept as data (the pages escape them, the emails quote them
 // after fixed text). The job runs only on an Installation that is not hosted Ziffr, for a person who may make a
-// Workspace, one at a time per person and two at a time on an Installation; the file is read from a temporary file the
+// Workspace and has room for one where they are not paying, one at a time per person and two at a time on an Installation; the file is read from a temporary file the
 // upload route wrote within the size limit, which is deleted however the job ends.
 import { refuseNewWorkspaceInDemoOnly } from "./demo-only";
 import { createReadStream } from "node:fs";
@@ -17,7 +17,7 @@ import { readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { db } from "./db";
-import type { Actor } from "./actor";
+import { Refused, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { hostedByCloud } from "./installation-days";
 import { settingsInEffect } from "./settings-in-effect";
@@ -51,7 +51,9 @@ import type { WorkspaceExportReaderLimits, WorkspaceExportRecord, HeaderRecord, 
 import type { WorkflowConfig } from "./types";
 import { cleanOtherNames } from "./other-names";
 import { fontSet } from "./font-sets";
-import { organisationOfNewWorkspace, withWorkspaceRoom } from "./workspace-allowance";
+import { assertWorkspaceRoom, organisationOfNewWorkspace, withWorkspaceRoom } from "./workspace-allowance";
+import { installationIsHosted } from "./organisations";
+import { assertMayStart } from "./trials";
 import { assertPeopleRoom, PEOPLE_ALLOWANCE_CODE } from "./people-allowance";
 
 /** The most imports running on one Installation at once: each holds a file open and writes for minutes. */
@@ -145,6 +147,8 @@ const statusOf = (r: JobRow): ImportStatus => ({
 function wordsOf(e: unknown): string | null {
   if (e instanceof ImportProblem) return `${e.line ? `Line ${e.line}: ` : ""}${e.message}`;
   if (e instanceof WorkspaceExportProblem) return e.message;
+  // The Workspace and People Allowances refuse in the words a person gets when starting a Workspace.
+  if (e instanceof Refused) return e.message;
   if (e instanceof Error && e.message && (Object.getPrototypeOf(e) === Error.prototype || ["Forbidden", "LimitReached", "MetricKept", "DefaultWorkspaceTaken", "WorkflowRefused"].includes(e.name))) return e.message;
   return null;
 }
@@ -161,6 +165,14 @@ export async function claimUpload(personId: string): Promise<string> {
   if (!importOffered()) throw new Error("A new Workspace on hosted Ziffr is a trial: import a Workspace Export on an Installation of your own.");
   await assertMayOwnDefault(personId);
   await endStaleImports();
+  // On a hosted Installation a person at their allowance is refused before the file is sent; createPlace checks again.
+  if (await installationIsHosted()) {
+    const org = await organisationOfNewWorkspace(personId);
+    if (org) {
+      await assertMayStart(org);
+      await assertWorkspaceRoom(org);
+    }
+  }
   // Claimed in one locked database step with the limits, so people starting at once cannot all pass them.
   const { data, error } = await db().rpc("start_workspace_import", { p_person: personId }).single<{ job: string | null; refused: string | null }>();
   if (error) throw new Error("The import could not be started.");
@@ -371,8 +383,11 @@ async function checkPass(path: string, limits: WorkspaceExportReaderLimits, job:
  * marks it as that person's Practice Workspace, which only the insert can (spec 0063). */
 export async function createPlace(personId: string, header: HeaderRecord, practiceFor?: string): Promise<string> {
   // A Practice Workspace is never counted; any other imported Workspace is, so the Workspace Allowance is checked (spec 0087 D9).
-  const insert = () => db().from("workspaces").insert({ name: header.workspace.name, importing_at: new Date().toISOString(), ...(practiceFor ? { practice_for: practiceFor } : {}) }).select("id").single();
-  const org = practiceFor ? null : await organisationOfNewWorkspace();
+  // It lands where a Workspace the person starts would, so an import never goes round an allowance with a new Organisation.
+  const org = practiceFor ? null : await organisationOfNewWorkspace(personId);
+  const insert = () => db().from("workspaces").insert({ name: header.workspace.name, importing_at: new Date().toISOString(), ...(org ? { organisation_id: org } : {}), ...(practiceFor ? { practice_for: practiceFor } : {}) }).select("id").single();
+  // As when starting one: a running trial's place counts where trials are kept (nothing on a self-hosted Installation).
+  if (org) await assertMayStart(org);
   // The People Allowance (spec 0087 D9): the importing Owner is counted only if new to the Organisation.
   if (org) await assertPeopleRoom(org, { personId });
   const { data: ws, error } = org ? await withWorkspaceRoom(org, insert) : await insert();

@@ -8,6 +8,7 @@ export const SOURCES: { id: SourceId; label: string; simulated: boolean; identit
   { id: "mail", label: "Mail", simulated: true, identity: "Mail address" },
   { id: "teams", label: "Teams", simulated: false, identity: "Teams account found by address or code" },
   { id: "telegram", label: "Telegram", simulated: false, identity: "Connected Telegram account" },
+  { id: "whatsapp", label: "WhatsApp", simulated: false, identity: "Linked WhatsApp number" },
   { id: "web_form", label: "Web form", simulated: false, identity: "Personal form link" },
   { id: "api", label: "API and Feeds", simulated: false, identity: "Access Key or Feed Key" },
 ];

@@ -1,13 +1,13 @@
-// The words of the "Activating your Size" page and its timing (GLOSSARY: Size, Feature Access). Pure, so the page's client
+// The words of the "Activating your plan" page and its timing (GLOSSARY: plan, Feature Access). Pure, so the page's client
 // part may import it; the read that feeds it is plan-status.ts.
 
-/** The Size an Organisation holds now, as Ziffr Cloud pushed it. `endsAt` is the latest end date Feature Access carries for it
+/** The plan an Organisation holds now, as Ziffr Cloud pushed it. `endsAt` is the latest end date Feature Access carries for it
  * (null: none), and may include days of grace after a period or a trial, so it is no more than "access is set until". */
 export type PlanStatus = { active: boolean; size: string | null; endsAt: string | null };
 
 /** How often the page asks again, in milliseconds. */
 export const ACTIVATING_POLL_MS = 2000;
-/** How long it asks before it says the Size can take a few minutes, in milliseconds. */
+/** How long it asks before it says the plan can take a few minutes, in milliseconds. */
 export const ACTIVATING_GIVE_UP_MS = 60_000;
 
 /** What the page tells the person. `trial` is only a hint from the address and decides words, never access. */
@@ -24,18 +24,18 @@ export function activatingWords(input: { status: PlanStatus | null; trial: boole
     if (trial) {
       return {
         headline: "Your 14-day trial is active",
-        lines: [...(status.size ? [`Size: ${status.size}.`] : []), ...(until ? [until] : []), "Your card is charged when the trial ends, unless you cancel before."],
+        lines: [...(status.size ? [`Plan: ${status.size}.`] : []), ...(until ? [until] : []), "Your card is charged when the trial ends, unless you cancel before."],
         showLink: true,
       };
     }
-    return { headline: "Your Size is active", lines: [...(status.size ? [`Size: ${status.size}.`] : []), ...(until ? [until] : [])], showLink: true };
+    return { headline: "Your plan is active", lines: [...(status.size ? [`Plan: ${status.size}.`] : []), ...(until ? [until] : [])], showLink: true };
   }
   if (gaveUp) {
     return {
       headline: "Your payment is received",
-      lines: ["Your Size can take a few minutes. You do not need to pay again. We tell you by email when it is ready."],
+      lines: ["Your plan can take a few minutes. You do not need to pay again. We tell you by email when it is ready."],
       showLink: false,
     };
   }
-  return { headline: "Activating your Size", lines: ["This takes a moment. You can stay on this page."], showLink: false };
+  return { headline: "Activating your plan", lines: ["This takes a moment. You can stay on this page."], showLink: false };
 }

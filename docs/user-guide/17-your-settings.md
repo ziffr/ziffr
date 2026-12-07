@@ -9,6 +9,8 @@ This chapter covers what is yours rather than the team's: signing in, the demo, 
 
 The page **Sign in to Ziffr** opens whenever you are not signed in, with **Try the demo** below the form where your Ziffr offers it. It follows your Appearance.
 
+On hosted Ziffr, **Try the demo** is a button under the form, and **User guide** and the legal links are at the foot of the form. On a wide screen a dark panel beside the form shows what Ziffr does, with a dashboard, a slide and a question with its reply, all with made-up figures; on a phone the form comes first and the panel follows below. A Ziffr that someone runs themselves, and the demo, show no panel.
+
 Where the Ziffr has set it up, a short check against bots by Cloudflare sits above the button; the email link and any other way to sign in work once it has passed. If the check fails or Cloudflare cannot be reached, no link is sent, and a new check appears for the next try.
 
 On a Ziffr that offers **Trial Workspaces**, the page is the same, with one line under the heading: a new address gets an account from the same link, and after signing in you start your trial (see [On a Ziffr that offers trials](16-workspace-settings.md#on-a-ziffr-that-offers-trials)). While all new trials are taken, the page says so instead, and whoever has a trial still signs in to it. A Ziffr without trials has no such line.
@@ -112,7 +114,7 @@ Two Metrics you can see may have the same name. Their results then say whose eac
 
 Add a period and Ziffr finds that Metric's value for it: "churn march 2026", "revenue Q3", "visits last week" or, in German, "Besuche KW 46". Ziffr reads the period the way it reads replies, in the Workspace's Answer Languages and with its Fiscal Year (see [Workspace settings](16-workspace-settings.md)). The result, marked **Value**, opens the Period Record: that value, how it came to be, and the Threads about it. A period is only found when it is one of the Metric's own periods ("March 2026" for a monthly Metric, not "2026"), and has begun.
 
-**Pages.** Every page you can open is found by its name and by plain words: "invite" finds Members and Groups, "webhook" finds Webhooks, "approval" finds Actions and Workflows, "retention" and "limit" find Size and Retention. You are only offered pages your role can open; a Guest, for example, is not offered Webhooks or the Audit log.
+**Pages.** Every page you can open is found by its name and by plain words: "invite" finds Members and Groups, "webhook" finds Webhooks, "approval" finds Actions and Workflows, "retention" and "limit" find Plan. You are only offered pages your role can open; a Guest, for example, is not offered Webhooks or the Audit log.
 
 **People and Groups.** Members and Contacts are found by name and lead to Members and Groups. A Guest finds only themselves and the Groups they are in, never other members.
 

@@ -1,4 +1,4 @@
-// POST /settings/size/handover (spec 0029, ticket #267): hands an Owner over to Ziffr Cloud to change the Size or see
+// POST /settings/size/handover (spec 0029, ticket #267): hands an Owner over to Ziffr Cloud to change the plan or see
 // billing and invoices. The core checks that they are an Owner of the Workspace, signed in as themselves, and signs a
 // token that works for five minutes. The page opens Ziffr Cloud with the token in the address FRAGMENT (#handover=...),
 // which a browser never sends to a server, so it never sits in a server log or a Referer, and never in a query string. Only from this app's own pages (the Origin), never cached.
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
 <script>${SCRIPT}</script></body></html>`;
     return new Response(page, { status: 200, headers: { ...HEADERS, "content-security-policy": csp() } });
   } catch (e) {
-    if (e instanceof Forbidden) return new Response(e.message === "Forbidden" ? "Only the Billing Owner changes the Size." : e.message, { status: 403, headers: { "cache-control": "no-store" } });
+    if (e instanceof Forbidden) return new Response(e.message === "Forbidden" ? "Only the Billing Owner changes the plan." : e.message, { status: 403, headers: { "cache-control": "no-store" } });
     throw e;
   }
 }

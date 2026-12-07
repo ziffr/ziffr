@@ -22,7 +22,7 @@ export function BillingSection({ me, billingOwner, pending, owners }: { me: stri
   const mine = billingOwner?.id === me;
   const offeredToMe = pending?.id === me;
   return (
-    <SettingsSection id="billing" className="scroll-mt-20" title="Billing" description="The Billing Owner is the Owner whose account pays for this Workspace's features. Only they change the Size. It moves only when the Owner who gets it accepts.">
+    <SettingsSection id="billing" className="scroll-mt-20" title="Billing" description="The Owner who pays for this Workspace. Only they change the plan.">
       <p className="text-sm">
         {billingOwner ? <>Billing Owner: <span className="font-medium">{mine ? "you" : billingOwner.name}</span>.</> : "This Workspace has no Billing Owner. Features that need a plan are off until an Owner takes billing over."}
       </p>
@@ -42,7 +42,7 @@ export function BillingSection({ me, billingOwner, pending, owners }: { me: stri
       {(mine || !billingOwner) && others.length > 0 && (
         <div className="flex flex-wrap items-end gap-2 pt-2">
           <label className="grid gap-1 text-sm" htmlFor="billing-offer">
-            Offer billing to another Owner
+            Offer billing to another Owner (it moves when they accept)
             <NativeSelect id="billing-offer" value={to} onChange={(e) => setTo(e.target.value)} className="w-full min-w-48">{others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</NativeSelect>
           </label>
           <Button size="sm" variant="outline" disabled={busy || !to} onClick={() => run(() => offerBillingTo(to), "Offer sent")}>Offer billing</Button>

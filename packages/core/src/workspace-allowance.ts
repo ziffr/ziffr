@@ -91,7 +91,7 @@ export async function organisationOfNewWorkspace(personId?: string): Promise<str
   return (data?.id as string | undefined) ?? null;
 }
 
-/** Every Organisation's stored allowance again, after a Size changed (the Organisations on it get new numbers). */
+/** Every Organisation's stored allowance again, after a plan changed (the Organisations on it get new numbers). */
 export async function refreshWorkspaceAllowanceForSize(size: string): Promise<void> {
   await eachOrganisationOnSize(size, async (id) => { await refreshWorkspaceAllowance(id); });
 }

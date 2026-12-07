@@ -94,7 +94,7 @@ describe("the run", () => {
     expect((audit ?? []).some((a) => String(a.kind).startsWith("workspace.deleted"))).toBe(true);
   });
 
-  it("ends the request instead of deleting a Workspace with a paid Size", async () => {
+  it("ends the request instead of deleting a Workspace with a paid plan", async () => {
     const w = await ws(); const owner = await w.person("owner");
     await requestWorkspaceDeletion(w.actor(owner), "Acme Ltd");
     await db().from("workspace_limits").upsert({ workspace_id: w.id, set_by: "cloud" }).throwOnError();
@@ -104,7 +104,7 @@ describe("the run", () => {
     expect((await db().from("workspaces").select("id").eq("id", w.id).maybeSingle()).data).not.toBeNull();
   });
 
-  it("the database step itself refuses a paid Size, under its lock", async () => {
+  it("the database step itself refuses a paid plan, under its lock", async () => {
     const w = await ws(); const owner = await w.person("owner");
     await requestWorkspaceDeletion(w.actor(owner), "Acme Ltd");
     await db().from("workspace_limits").upsert({ workspace_id: w.id, set_by: "cloud" }).throwOnError();

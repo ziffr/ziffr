@@ -58,13 +58,13 @@ export function AddLine({ installId, repeat, name, viewer, practice = false }: {
 }
 
 /** What making `n` Metrics does to the Workspace's limit, said before the button is pressed: it fits, it goes over the
- * Size within the room and its days over, or it does not fit. Numbers only; the core checks again on Set up. */
+ * plan within the room and its days over, or it does not fit. Numbers only; the core checks again on Set up. */
 function Fit({ room, n }: { room: PackSetupRoom; n: number }) {
-  const where = room.label ? `Size ${room.label}` : "the limit";
-  const way = <>Untick some, archive Metrics, or <Link href="/settings/workspace#size" className="underline">change the Size</Link>.</>;
+  const where = room.label ? `the ${room.label} plan` : "the limit";
+  const way = <>Untick some, archive Metrics, or <Link href="/settings/plan" className="underline">change the plan</Link>.</>;
   if (n === 0) return <p className="text-xs text-muted-foreground">{room.left.toLocaleString("en-US")} of {room.limit.toLocaleString("en-US")} Metrics left in {where}.</p>;
   if (n > room.allowed) return <p role="alert" className="font-medium">Makes {n} Metric{n === 1 ? "" : "s"}, but only {room.allowed} fit now ({room.left.toLocaleString("en-US")} of {room.limit.toLocaleString("en-US")} left in {where}). {way}</p>;
-  if (n > room.left) return <p role="status" className="text-xs">Makes {n} Metric{n === 1 ? "" : "s"}: {n - room.left} more than {where} holds ({room.left.toLocaleString("en-US")} of {room.limit.toLocaleString("en-US")} left). The Workspace may be over its limit for {room.graceDays} days; after that new Metrics wait. <Link href="/settings/workspace#size" className="underline">Size and usage</Link></p>;
+  if (n > room.left) return <p role="status" className="text-xs">Makes {n} Metric{n === 1 ? "" : "s"}: {n - room.left} more than {where} holds ({room.left.toLocaleString("en-US")} of {room.limit.toLocaleString("en-US")} left). The Workspace may be over its limit for {room.graceDays} days; after that new Metrics wait. <Link href="/settings/plan" className="underline">See your plan</Link></p>;
   return <p className="text-xs text-muted-foreground">Makes {n} Metric{n === 1 ? "" : "s"}: {room.left - n} of {room.limit.toLocaleString("en-US")} left in {where} afterwards.</p>;
 }
 
@@ -254,7 +254,7 @@ function SetUpForm({ options, viewer, adding, practice = false, onClose }: { opt
       </div>
       {options.refusal && <p role="alert" className="font-medium">{options.refusal}</p>}
       {options.room && !options.refusal && <Fit room={options.room} n={count} />}
-      {options.room && options.refusal && <p className="text-xs"><Link href="/settings/workspace#size" className="underline">Size and usage</Link></p>}
+      {options.room && options.refusal && <p className="text-xs"><Link href="/settings/plan" className="underline">See your plan</Link></p>}
 
       {options.overview && <PackNumbersView overview={options.overview} included={false} />}
 

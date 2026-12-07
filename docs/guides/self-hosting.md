@@ -44,6 +44,7 @@ Ziffr is a Next.js app on top of a Supabase project (Postgres and its sign-in se
 | A scheduler | Calls two jobs, hourly and every few minutes | yes, for Workflows to run and email to be retried |
 | A mailbox for replies | One IMAP mailbox only for Ziffr, for replies by email (or, as the advanced option, a domain whose mail is forwarded to Ziffr) | optional |
 | A Slack app | Made from the manifest in the [Slack](slack.md) guide, for messages and answers on Slack | optional |
+| A Microsoft Teams bot (preview) | An Azure Bot as the [Microsoft Teams](teams.md) guide says | optional |
 | A Telegram bot | Made with @BotFather as the [Telegram](telegram.md) guide says, for messages and answers by Telegram. Ziffr's [logo and chat pictures](../brand/README.md) are there to upload | optional |
 
 Ziffr keeps everything in Postgres. The server makes outgoing connections only to Supabase and to your SMTP server, and to Slack and Telegram once you set them up.
@@ -231,7 +232,7 @@ Self-hosted Ziffr has no limits unless you set one (spec 0029). A **Workspace Li
 
 - **Over the limit** a Workspace keeps working and every value keeps arriving. The first Metric over the limit starts 14 days in which it may hold 10 % more (at least one); after that no new Metric can be made until it holds fewer than the limit. The database enforces it for every way a Metric is made, so the API, the MCP Server, Feeds, Packs and the forms are all refused alike.
 - **`ZIFFR_DEFAULT_LIMIT_PER_PERSON`** (default 3, unset where you do not set a default limit) caps how many Workspaces on the default limit one person may own.
-- **Hosted Ziffr only:** `ZIFFR_CLOUD_KEY` and `ZIFFR_CLOUD_URL` let a billing service set limits through a signed API and hand Owners over to it. Leave both unset and neither exists: the endpoints answer 404 and no screen mentions a Size or a price. The API is in the [reference](../reference/cloud-api.md); set `ZIFFR_SITE_URL` too, since the Owners' handover names it.
+- **Hosted Ziffr only:** `ZIFFR_CLOUD_KEY` and `ZIFFR_CLOUD_URL` let a billing service set limits through a signed API and hand Owners over to it. Leave both unset and neither exists: the endpoints answer 404 and no screen mentions a Plan or a price. The API is in the [reference](../reference/cloud-api.md); set `ZIFFR_SITE_URL` too, since the Owners' handover names it.
 - **Hosted only, Organisations without a paid plan:** `ZIFFR_DEFAULT_WORKSPACE_ALLOWANCE` and `ZIFFR_DEFAULT_PEOPLE_ALLOWANCE` (the Installation must also be set as hosted) cap the Workspaces and the people of an Organisation that nobody granted anything. A grant or a paid plan overrides them and the default Workspace Limit; when the plan ends they apply again. Nobody and nothing is removed, only another one waits. With `ZIFFR_TRIAL_THEN` set to `keep`, an ended trial stays as a Workspace under these limits (the earliest made first, as far as the Workspace Allowance goes). An Organisation without a paid plan then starts no more Workspaces, trials included, than that allowance. An ended trial there is no room for is cut off (keys, Slack, Telegram and the like) and never deleted. Trials already closed for deletion when you switch to `keep` are still deleted. Set `ZIFFR_LIMIT_GRACE_DAYS` to 0 for a Metric limit without the 14 days' extra room.
 - Workspaces deleted for being unused are in their own section below. Trials are hosted Ziffr's ([below](#trials-are-hosted-ziffrs)).
 
@@ -364,6 +365,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_TRIAL_LIMIT_WEBHOOKS` | Webhooks | `2` | The Webhooks one trial may hold, Workspace and personal together. 0: trials cannot add any. 0 to 10; empty: 2. |
 | `ZIFFR_TRIAL_LIMIT_WEBHOOK_SENDS_PER_DAY` | Webhook sends a trial makes a day | `200` | The sends a trial's Webhooks make in 24 hours; past it they wait for tomorrow. 10 to 1,000; empty: 200. |
 | `ZIFFR_TRIAL_LIMIT_VIEW_LINKS` | View Links that work | `5` | The View Links that work at the same time in one trial. 0: trials cannot make any. 0 to 20; empty: 5. |
+| `ZIFFR_TRIAL_LIMIT_RELEASE_RECIPIENTS` | Recipients of Release Lists | `5` | The Recipients one trial may tell across all its Release Lists. 0: trials have no Release Lists. 0 to 25; empty: 5. |
 
 **Usage**
 
@@ -421,6 +423,7 @@ A Trial Workspace is something hosted Ziffr (ziffr.net) offers, not something an
 | `ZIFFR_TRIAL_LIMIT_WEBHOOKS` | Webhooks | 0 to 10 | 2 |
 | `ZIFFR_TRIAL_LIMIT_WEBHOOK_SENDS_PER_DAY` | Webhook sends a trial makes a day | 10 to 1,000 | 200 |
 | `ZIFFR_TRIAL_LIMIT_VIEW_LINKS` | View Links that work | 0 to 20 | 5 |
+| `ZIFFR_TRIAL_LIMIT_RELEASE_RECIPIENTS` | Recipients of Release Lists | 0 to 25 | 5 |
 
 ## Running a public demo that visitors may change
 

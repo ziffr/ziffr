@@ -6,7 +6,7 @@ import { trialLimitsInEffect } from "./trial-limits-in-effect";
 import { trialSettingsInEffect, trialThen } from "./trials";
 
 /** A new trial in numbers. `keeps`: at its end it becomes an ordinary Workspace; else it is deleted after `graceDays`. */
-export type TrialWelcome = { days: number; metrics: number; people: number; messagesPerDay: number; graceDays: number; keeps: boolean };
+export type TrialWelcome = { days: number; metrics: number; people: number; messagesPerDay: number; releaseRecipients: number; graceDays: number; keeps: boolean };
 
 /** The trial as set now, or null where there are no trials or their settings cannot be read. Whether this person's
  * next Workspace is a trial at all is newWorkspaceOffer's to say; ask this only when it is. */
@@ -16,7 +16,7 @@ export async function trialWelcome(): Promise<TrialWelcome | null> {
     if (!offered) return null;
     const [limits, settings] = await Promise.all([trialLimitsInEffect(), settingsInEffect()]);
     return {
-      days: offered.days, metrics: limits.metrics, people: limits.people, messagesPerDay: limits.messagesPerDay,
+      days: offered.days, metrics: limits.metrics, people: limits.people, messagesPerDay: limits.messagesPerDay, releaseRecipients: limits.releaseRecipients,
       graceDays: daysSetting("ZIFFR_TRIAL_GRACE_DAYS", settings), keeps: trialThen(settings) === "keep",
     };
   } catch {

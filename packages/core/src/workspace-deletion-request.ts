@@ -2,7 +2,7 @@
 // Owner of the Workspace (from its settings), or an Installation Admin (core only for now), types the Workspace's name and
 // asks. The request waits seven days, which no one shortens (the table forbids it); every Owner is emailed at once and a
 // day before, with how to take the Workspace Export and how to cancel, and any Owner may cancel. The job decides
-// again on the day (still requested, not the demo or a Practice Workspace, no Size paid through Ziffr Cloud) and then
+// again on the day (still requested, not the demo or a Practice Workspace, no plan paid through Ziffr Cloud) and then
 // destroys the Workspace Key first and deletes the Workspace. The Installation's audit keeps its id, never its name, and
 // the operator never receives an export or any content: the emails name only the Workspace to its own Owners.
 // Security: the typed name is compared on the server with an attempt cap per person; ids are validated; nothing here
@@ -37,7 +37,7 @@ async function whyNot(workspaceId: string): Promise<string | null> {
   if (await isPracticeWorkspace(workspaceId)) return "A Practice Workspace is deleted with Start over, not here.";
   const { data, error } = await db().from("workspace_limits").select("set_by").eq("workspace_id", workspaceId).maybeSingle();
   if (error) throw new ServerFault(FAILED);
-  if (data?.set_by === "cloud") return "This Workspace has a paid Size. Cancel the Size first, then ask again.";
+  if (data?.set_by === "cloud") return "This Workspace has a paid plan. Cancel the plan first, then ask again.";
   return null;
 }
 
@@ -179,7 +179,7 @@ export async function sendWorkspaceDeletionReminders(): Promise<number> {
 export type WorkspaceDeletionRun = "deleted" | "refused" | "failed" | "busy" | "none";
 
 /** Runs one due request: decides again (the database also does, under the Workspace's lock), then deletes with the key
- * destroyed first. A request the Workspace can no longer take (a paid Size appeared) ends and is audited by id. */
+ * destroyed first. A request the Workspace can no longer take (a paid plan appeared) ends and is audited by id. */
 export async function runWorkspaceDeletion(workspaceId: string): Promise<WorkspaceDeletionRun> {
   const now = Date.now();
   const lapsed = new Date(now - RUN_LEASE_MINUTES * 60_000).toISOString();

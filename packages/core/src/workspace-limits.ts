@@ -1,7 +1,7 @@
-// Workspace Limits (GLOSSARY: Workspace Limit, Size, Archived Metric; spec 0029, ticket #265): the most Metrics a
+// Workspace Limits (GLOSSARY: Workspace Limit, plan, Archived Metric; spec 0029, ticket #265): the most Metrics a
 // Workspace may hold, unlimited unless someone sets it. The rule over the limit lives here and, with the same
 // numbers, in the database's trigger metrics_within_limit; a database test runs both on one table of cases.
-// The open code knows a Size only as a limit with a name (`label`); prices and payments are Ziffr Cloud's (ADR 0013).
+// The open code knows a plan only as a limit with a name (`label`); prices and payments are Ziffr Cloud's (ADR 0013).
 import { can, type Actor } from "./actor";
 import { db } from "./db";
 import { daysSetting } from "./installation-days";
@@ -73,16 +73,16 @@ export function nextGraceOn(lastGrace: Date | null, now: Date, every = GRACE_EVE
   return on.getTime() > now.getTime() ? on : null;
 }
 
-/** A Workspace's limit: how many Metrics, and the name to show (a Size, such as "Small"); null when it has none. */
+/** A Workspace's limit: how many Metrics, and the name to show (a plan, such as "Small"); null when it has none. */
 export type WorkspaceLimit = { metrics: number; label: string | null };
 
 /** The words for a Metric refused by the limit, the same in the app, the API and the MCP Server. The date of the next
  * grace is in them for everyone who is refused: it says only when a rule lets go, nothing about the Workspace's data. */
 export function limitRefusal(count: number, limit: WorkspaceLimit, graceOn: Date | null = null, graceDays = GRACE_DAYS): string {
   const holds = `This Workspace holds ${count.toLocaleString("en-US")} Metric${count === 1 ? "" : "s"}`;
-  const what = limit.label ? `its Size ${limit.label}` : "its limit";
+  const what = limit.label ? `its ${limit.label} plan` : "its limit";
   const allows = count > limit.metrics ? `, more than the ${limit.metrics.toLocaleString("en-US")} ${what} allows` : `, as many as ${what} allows`;
-  const change = limit.label ? "ask an Owner to change the Size" : "ask whoever runs this Ziffr to raise the limit";
+  const change = limit.label ? "ask an Owner to change the plan" : "ask whoever runs this Ziffr to raise the limit";
   const grace = graceOn ? ` The Workspace had its ${graceDays} days over the limit recently; the next ones are possible from ${graceOn.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}.` : "";
   return `${holds}${allows}.${grace} Archive a Metric, or ${change}.`;
 }
@@ -241,7 +241,7 @@ export async function oneDefaultPerPerson(env: Settings = process.env): Promise<
 /** Thrown when a person who already owns a Workspace on the default limit makes another; its message is for people. */
 export class DefaultWorkspaceTaken extends Error {
   constructor() {
-    super("You already own a Workspace on this Ziffr's default limit. Each person gets one: change its Size for more room, or ask to join another Workspace.");
+    super("You already own a Workspace on this Ziffr's default limit. Each person gets one: change its plan for more room, or ask to join another Workspace.");
     this.name = "DefaultWorkspaceTaken";
   }
 }

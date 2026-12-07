@@ -19,7 +19,7 @@ A Pack may carry a **Pack Guide**: what it is for, what you need, the first step
 A Pack may bring **one logo**, shown with the author's name on the Packs page and the Marketplace.
 
 - **Formats:** PNG, JPEG or plain SVG, as a base64 data address in the manifest's `logo`.
-- **Size:** at most 128,000 bytes and 512 pixels on each side. A mark does not need more, and the Marketplace lists many Packs at once.
+- **Plan:** at most 128,000 bytes and 512 pixels on each side. A mark does not need more, and the Marketplace lists many Packs at once.
 - **Plain SVG:** no script, event handlers, links, styles, entities, foreign content or `<!DOCTYPE>`. Ziffr reads the SVG strictly and writes it out again; that written-out form is what is kept and shown.
 - **Export as Pack** lets you take the logo of one of your Themes or upload a picture. Themes that use that logo carry `"logo": "pack"`; a Theme with another logo keeps it out of the file, since a Pack has one logo.
 - **It stays yours.** A Pack's license covers its contents, not your trademark. Put in only a logo you may share; someone else's logo in a Pack is a reason to take it down from the Marketplace.

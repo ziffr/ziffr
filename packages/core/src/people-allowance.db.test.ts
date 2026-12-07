@@ -178,7 +178,7 @@ describe("the People Allowance", () => {
     expect(await refusal(colleague)).toBe("sent");
   });
 
-  it("a Size push reaches every Organisation on it, page by page, and rewrites only what changed", async () => {
+  it("a plan push reaches every Organisation on it, page by page, and rewrites only what changed", async () => {
     const s = await setup();
     const size = `sz${randomUUID().slice(0, 8)}`;
     process.env.ZIFFR_CLOUD_KEY = KEY;

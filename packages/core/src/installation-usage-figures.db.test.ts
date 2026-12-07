@@ -1,5 +1,5 @@
 // The Installation figures #365 left out (spec 0031, #389), against the real database: call counters, sign-ups and
-// activity, trials, Sizes and deletions, values by Feed and by connected assistant, the rebuilt states of a missed day,
+// activity, trials, plans and deletions, values by Feed and by connected assistant, the rebuilt states of a missed day,
 // and the small-number rule for the new splits. Counts are compared as differences, since the database is shared.
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
@@ -94,7 +94,7 @@ describe("events nothing recorded before", () => {
     await db().from("workspaces").update({ trial_ends_at: null, trial_kept_at: new Date().toISOString() }).eq("id", id);
     expect(Number((await rollup(today(), w.id)).trials_started) - before).toBe(1);
   });
-  it("counts a Size booked by Ziffr Cloud, not one an Installation Admin set, and not a change of nothing", async () => {
+  it("counts a plan booked by Ziffr Cloud, not one an Installation Admin set, and not a change of nothing", async () => {
     const w = await ws();
     const total = async () => Number((await rollup(today())).sizes_booked);
     const before = await total();

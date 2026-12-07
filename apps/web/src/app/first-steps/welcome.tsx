@@ -25,6 +25,9 @@ function afterwards(t: TrialWelcome): string {
   return `The trial ends after ${days(t.days)}. ${gone} Upgrade before it is deleted and everything is kept.`;
 }
 
+const releaseWords = (n: number) =>
+  n > 0 ? `So are Release Lists, to send chosen numbers to up to ${n} ${n === 1 ? "person" : "people"} outside your Workspace. ` : "";
+
 /** The welcome page. */
 export function Welcome({ trial, onStart }: { trial: TrialWelcome | null; onStart: () => void }) {
   return (
@@ -41,7 +44,7 @@ export function Welcome({ trial, onStart }: { trial: TrialWelcome | null; onStar
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-sm text-muted-foreground">Dashboards, decks, shared view links and a connected AI assistant are included. {afterwards(trial)}</p>
+          <p className="mt-3 text-sm text-muted-foreground">Dashboards, decks, shared view links and a connected AI assistant are included. {releaseWords(trial.releaseRecipients)}{afterwards(trial)}</p>
         </section>
       )}
       <section className="mb-8">

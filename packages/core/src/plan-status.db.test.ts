@@ -1,4 +1,4 @@
-// The Size an Organisation holds, read for the "Activating your Size" page (GLOSSARY: Size, Feature Access), against the real database.
+// The plan an Organisation holds, read for the "Activating your plan" page (GLOSSARY: plan, Feature Access), against the real database.
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
@@ -12,7 +12,7 @@ const cleanups: (() => Promise<void>)[] = [];
 let size: string;
 beforeEach(async () => {
   process.env.ZIFFR_CLOUD_KEY = "k".repeat(40);
-  size = `Size ${randomUUID().slice(0, 8)}`;
+  size = `plan ${randomUUID().slice(0, 8)}`;
   await db().from("installation_settings").upsert({ name: "ZIFFR_HOSTED", value: "true" }).throwOnError();
 });
 afterEach(async () => {
@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 describe("organisationPlanStatus", () => {
-  it("is inactive until Ziffr Cloud pushes a Size, then names it and its end date, and is closed to Guests", async () => {
+  it("is inactive until Ziffr Cloud pushes a plan, then names it and its end date, and is closed to Guests", async () => {
     const w = await workspace("Plan status"); cleanups.push(w.cleanup);
     const member = await w.person("member");
     const org = (await db().from("workspaces").select("organisation_id").eq("id", w.id).single().throwOnError()).data!.organisation_id as string;

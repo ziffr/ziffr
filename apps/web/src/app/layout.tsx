@@ -165,7 +165,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     demo ? false : isPracticeWorkspace(workspaceId).catch(() => false),
     // A Trial Workspace (spec 0021): its days left on every page, and once it has ended, only the screen that says so.
     demo ? null : trialStatus(workspaceId, actor.role),
-    // Over the Workspace Limit (spec 0029): Owners and Admins see it on every page, with a way to Size and usage.
+    // Over the Workspace Limit (spec 0029): Owners and Admins see it on every page, with a way to the Plan page.
     !demo && (role === "owner" || role === "admin") ? sizeAndUsage(actor).then(overLimitBanner) : null,
     // The upgrade box: only the person who may buy is given anything (the core checks); a failed read shows no box.
     demo ? null : upgradeOffer(actor).catch(() => null),
@@ -256,7 +256,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <PrefsScope visit={visitPrefs}>
         <PackOffers may={mayAddPack(actor)}>
         {/* What the menus list, not who may see what (phone-block.ts): the same reading of the request as the notice, so the first paint is right. */}
-        <AppShell phoneBlock={{ on: phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK), phone: isPhone(asks.get("sec-ch-ua-mobile"), asks.get("user-agent")) }} workspace={workspaceTree(role, packs)} settings={settingsGroups(role, packs, releaseLists)} pinned={pinned} due={due} dashboardsHref={dashboardsHref ?? undefined} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={collapsed} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>} upgrade={upgrade}>
+        <AppShell phoneBlock={{ on: phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK), phone: isPhone(asks.get("sec-ch-ua-mobile"), asks.get("user-agent")) }} workspace={workspaceTree(role, packs, demo)} settings={settingsGroups(role, packs, releaseLists, demo)} pinned={pinned} due={due} dashboardsHref={dashboardsHref ?? undefined} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={collapsed} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>} upgrade={upgrade}>
           {trial?.ended ? (role === "owner" || role === "admin" ? <TrialEnded deletedAt={trial.deletedAt} cancelled={trial.cancelled} isOwner={role === "owner"} only={workspaces.length <= 1} workspaceExport={role === "owner" ? await workspaceExportState(actor, { sessionStartedAt: await sessionStartedAt() }).catch(() => null) : null} /> : <TrialEndedForMembers owner={trial.ownerName} cancelled={trial.cancelled} />) : children}
         </AppShell>
         </PackOffers>
@@ -301,7 +301,7 @@ function Plain({ appearance, actions, lines, children, bare }: { appearance: App
       </head>
       <body className="min-h-screen bg-background font-sans antialiased">
         {!bare && (
-          <header className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-6">
+          <header className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-6 [body:has([data-auth-split])_&]:hidden">
             {/* A page in the signed-out frame (AuthShell) shows the wordmark itself, above its card. */}
             <span className="flex [body:has([data-auth-shell])_&]:hidden"><Wordmark className="h-7" /></span>
             <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-3">{actions}</div>
@@ -310,9 +310,9 @@ function Plain({ appearance, actions, lines, children, bare }: { appearance: App
         {lines}
         {/* Pages that open a panel at the side, such as the Installation's Announcements, need its provider here too. */}
         <SlideOverProvider>
-          {bare ? children : <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">{children}</main>}
+          {bare ? children : <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 [body:has([data-auth-split])_&]:max-w-none [body:has([data-auth-split])_&]:p-0">{children}</main>}
         </SlideOverProvider>
-        <LegalFooter />
+        <LegalFooter className="[body:has([data-auth-split])_&]:hidden" />
         <Toaster />
         <ServiceWorker />
       </body>

@@ -176,7 +176,7 @@ export function trialThen(env: Record<string, string | undefined>): "delete" | "
   throw new Error("ZIFFR_TRIAL_THEN must be delete or keep.");
 }
 
-/** Turns a Trial Workspace into an ordinary one now, because its Owner subscribed to a Size: its trial's day becomes a
+/** Turns a Trial Workspace into an ordinary one now, because its Owner subscribed to a plan: its trial's day becomes a
  * record, its keys and View Links get back the end dates they were made with, and the Workspace Limit settles
  * (spec 0029, spec 0040). True for the call that did it. */
 export async function keepTrial(workspaceId: string, opts: { subscribed?: boolean } = {}): Promise<boolean> {
@@ -188,7 +188,7 @@ export async function keepTrial(workspaceId: string, opts: { subscribed?: boolea
   return data === true;
 }
 
-/** When a workspace's trial ends, or null when it is not a Trial Workspace. A Workspace whose Size was cancelled has
+/** When a workspace's trial ends, or null when it is not a Trial Workspace. A Workspace whose plan was cancelled has
  * the day it was closed. Where trials are kept (ZIFFR_TRIAL_THEN=keep) one that has ended
  * becomes ordinary the first time anything asks. */
 export async function trialEndsAt(workspaceId: string): Promise<Date | null> {
@@ -200,7 +200,7 @@ async function trialEndsAtRead(workspaceId: string, strict: boolean): Promise<Da
   const { data, error } = await db().from("workspaces").select("trial_ends_at, closed_because").eq("id", workspaceId).maybeSingle();
   if (error && strict) throw new Error("The trial could not be read.");
   const ends = data?.trial_ends_at ? new Date(data.trial_ends_at as string) : null;
-  // Where trials are kept, one becomes ordinary the first time anything asks after its end. Not a Workspace whose Size
+  // Where trials are kept, one becomes ordinary the first time anything asks after its end. Not a Workspace whose plan
   // was cancelled on hosted Ziffr: that one closes and goes, whatever the setting says.
   if (ends && !(data?.closed_because && hostedByCloud(process.env)) && ends.getTime() <= Date.now() && trialThen(await settingsInEffect()) === "keep") {
     try {

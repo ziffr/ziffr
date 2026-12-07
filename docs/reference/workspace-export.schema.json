@@ -716,6 +716,7 @@
             "slack",
             "teams",
             "telegram",
+            "whatsapp",
             "api",
             "import"
           ],
