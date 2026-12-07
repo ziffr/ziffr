@@ -13,6 +13,7 @@ import { opened } from "./test/db-fixtures";
 import { headsUpJob, listHeadsUps, resetHeadsUpBudget, scanWorkspace } from "./heads-ups";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
+import { getMetrics } from "./workspace-data";
 
 const cleanups: (() => Promise<void>)[] = [];
 beforeEach(() => resetHeadsUpBudget());
@@ -549,7 +550,8 @@ describe("Heads-ups about one Metric (spec 0041, ticket 15)", () => {
     const { ids, owner, mine } = await room();
     const key = `direction-change:${ids.Signups}`;
     expect(await headsUpOnCanvas(owner, key)).toMatchObject({ ids: [ids.Signups], entry: "change-point", answer: { about: ["Signups"], done: { ok: true, entry: "change-point" } } });
-    expect((await worthALook(owner)).items.find((i) => i.key === key)!.look).toBe(`/analyze?headsup=${encodeURIComponent(key)}`);
+    const { slug } = (await getMetrics(owner.workspaceId)).find((m) => m.id === ids.Signups)!;
+    expect((await worthALook(owner)).items.find((i) => i.key === key)).toMatchObject({ look: `/analyze?headsup=${encodeURIComponent(key)}`, phoneLook: `/metrics/${slug}` });
     expect(await headsUpOnCanvas(mine, key)).toBeNull();
   }, 60_000);
 

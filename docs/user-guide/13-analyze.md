@@ -117,7 +117,7 @@ Ziffr looks again every few hours and says nothing when nothing stands out: then
 
 Under each Heads-up in the panel:
 
-- **Look** puts its Metrics first on the canvas (what was there stays), chooses the question that fits and shows the answer under the canvas, with the Heads-up's own sentence above it. The question looks at all the values you have, so its answer can read differently from what was new. **Look** on [Home](07-getting-started.md#home) does the same. In the demo nothing is saved.
+- **Look** puts its Metrics first on the canvas (what was there stays), chooses the question that fits and shows the answer under the canvas, with the Heads-up's own sentence above it. The question looks at all the values you have, so its answer can read differently from what was new. **Look** on [Home](07-getting-started.md#home) does the same. On a phone, **Look** on a Heads-up about one Metric opens that Metric's page instead. In the demo nothing is saved.
 - **Not useful** hides that Heads-up for you, for good. Nobody else's list changes.
 - **Mute** and the name of a Metric hide every Heads-up about that Metric, in the list and by message. You can undo it under **Your Deliveries**, where the muted Metrics are listed.
 
