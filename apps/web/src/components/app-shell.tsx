@@ -231,12 +231,12 @@ function WorkspaceSwitcher({ account }: { account: Account | null }) {
   const { collapsed } = useSidebar();
   const [pending, start] = useTransition();
   const current = account?.workspaces.find((w) => w.id === account.current);
-  const name = account ? (current?.name ?? "Workspace") : "The demo";
+  const name = account ? (current?.name ?? "Workspace") : "Northwind Goods";
   const tile = <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">{account ? name[0]?.toUpperCase() : <FlaskConical className="size-3.5" />}</span>;
   const label = (
     <span className={cn("min-w-0 flex-1 text-left leading-tight", collapsed && "sr-only")}>
       <span className="block truncate text-[13px] font-medium">{name}</span>
-      <span className="block truncate text-xs text-muted-foreground">{account ? "Ziffr" : "Read-only, shared"}</span>
+      <span className="block truncate text-xs text-muted-foreground">{account ? "Ziffr" : "Shared demo"}</span>
     </span>
   );
   const frame = "flex h-10 w-full items-center gap-2 rounded-md px-1.5 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring";

@@ -14,6 +14,8 @@ import { JANUARY } from "./periods";
 import { itemKeys, keptManifest, storedItems } from "./packs";
 import { withSlugs } from "./pack-setup-build";
 import { completePeriods } from "./snapshot-periods";
+import { entryTotal } from "./pack-setup-totals";
+import { firstValueMark } from "./total-rules";
 import { readTags } from "./tag-rows";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspaceToday } from "./workspace-clock";
@@ -37,7 +39,6 @@ const HAVE: Record<string, string> = {
   "ziffr/finance/revenue": "revenue",
   "ziffr/board-meeting/revenue": "revenue",
   "ziffr/finance/gross-margin": "gross-margin",
-  "ziffr/sales/new-leads": "new-leads-weekly",
   "ziffr/fulfilment/orders-shipped": "orders-shipped-weekly",
   "ziffr/customer-support/tickets-opened": "support-tickets-weekly",
 };
@@ -48,17 +49,27 @@ const VALUES: Record<string, [now: number, trend: number, wobble: number]> = {
   cogs: [61000, 0.2, 0.05], "operating-costs": [46000, 0.12, 0.04], cash: [212000, 0.35, 0.05], "open-invoices": [38000, 0.1, 0.15],
   "overdue-invoices": [7400, -0.3, 0.2], headcount: [27, 0.35, 0], hires: [2, 0, 0.6], leavers: [1, 0, 0.6], "open-roles": [4, 0, 0.35],
   "time-to-hire": [38, -0.2, 0.1], "absence-rate": [3.4, 0, 0.18], engagement: [74, 0.08, 0.03], runway: [15, 0.2, 0.05],
-  "qualified-leads": [64, 0.3, 0.12], "deals-won": [18, 0.3, 0.18], "deals-lost": [27, 0, 0.15], "won-value": [86000, 0.35, 0.14],
+  "new-leads": [136, 0.3, 0.07], "qualified-leads": [64, 0.3, 0.1], "deals-won": [18, 0.3, 0.18], "deals-lost": [27, 0, 0.15], "won-value": [86000, 0.35, 0.14],
   "pipeline-value": [340000, 0.25, 0.08], "sales-cycle": [34, -0.18, 0.08],
-  commit: [62000, 0.2, 0.08], "team-commit": [124000, 0.2, 0.06], "team-best-case": [168000, 0.18, 0.07], "team-closed": [71000, 0.2, 0.1], "team-pipeline": [390000, 0.22, 0.06],
+  commit: [124000, 0.1, 0.04], "best-case": [124000, 0.1, 0.04], "closed-quarter": [124000, 0.1, 0.04], pipeline: [124000, 0.1, 0.04],
   "on-time": [95.6, 0.04, 0.015], backlog: [118, -0.3, 0.14], "stock-value": [184000, 0.1, 0.05], "stock-outs": [3, -0.3, 0.5],
   output: [2150, 0.15, 0.07], "defect-rate": [1.6, -0.25, 0.15], downtime: [6, -0.2, 0.35],
-  "tickets-closed": [96, 0.15, 0.1], "open-tickets": [44, -0.2, 0.14], "old-tickets": [8, -0.3, 0.3], "first-response": [3.2, -0.3, 0.14],
+  "tickets-closed": [210, 0, 0], "open-tickets": [92, -0.2, 0.08], "old-tickets": [8, -0.3, 0.3], "first-response": [3.2, -0.3, 0.14],
   "resolution-time": [19, -0.2, 0.12], csat: [89, 0.05, 0.025], "reopen-rate": [4.1, -0.2, 0.18],
 };
 
-/** The salespeople's regions the forecast Pack's per-salesperson number is kept for. */
-const COMMITS = ["North", "South"];
+/** The regions the forecast Pack's per-salesperson numbers are kept for, with each one's quota of the quarter and its
+ * share of the team's commit. Together about three months of the Sales Pack's closed-won value. */
+const REGIONS = [{ name: "North", quota: 140000, share: 1.05 }, { name: "South", quota: 130000, share: 0.95 }];
+
+/** The demo's own weekly numbers, and what they were in the weeks after the story's last one (16 Nov 2026): without
+ * them "Weekly numbers" and the Packs' charts would end weeks apart. As in the history, refunds follow the tickets of the
+ * week before (the story's peak among them) and trial sign-ups follow the new leads. */
+const SINCE_THE_STORY: Record<string, number[]> = {
+  "orders-shipped-weekly": [428, 441, 452], "support-tickets-weekly": [232, 214, 206],
+  "refunds-weekly": [3260, 2380, 2170], "new-leads-weekly": [31, 35, 32],
+  "cancellations-weekly": [33, 30, 32], "trial-signups-weekly": [139, 151, 146],
+};
 
 /** How many complete periods of history each rhythm gets: about two years. */
 const HISTORY = { month: 24, week: 60, quarter: 8 } as const;
@@ -75,13 +86,72 @@ type Entry = ReturnType<typeof storedItems>["catalog"][number];
 type Rhythm = keyof typeof HISTORY;
 
 /** The values of one Metric, oldest first, ending with the last complete period before `today`. */
-function history(slug: string, key: string, period: Rhythm, decimals: number, today: string) {
+function history(slug: string, key: string, period: Rhythm, decimals: number, today: string): { start: string; value: number }[] {
+  // Won value is the deals won at about 4,800 each, so the average deal size stays believable.
+  if (key === "won-value") {
+    return history("deals-won", "deals-won", period, 0, today).map((v, i) => ({ start: v.start, value: Math.round(v.value * 4800 * (1 + 0.07 * wobble(slug, i))) }));
+  }
   const [now, trend, shake] = VALUES[key];
   const periods = completePeriods(period, today, HISTORY[period], JANUARY).reverse();
   return periods.map((p, i) => ({
     start: p.start,
     value: Number(Math.max(0, now * (1 - trend * (1 - i / Math.max(1, periods.length - 1))) * (1 + shake * wobble(slug, i))).toFixed(decimals)),
   }));
+}
+
+/** One region's weekly forecast figure. All four come from the same commit, so closed grows through the quarter and
+ * stays under the commit, the best case stays above it, and the pipeline is about three times what is still missing. */
+function forecast(region: (typeof REGIONS)[number], key: string, today: string) {
+  return history(`commit-${region.name}`, "commit", "week", 0, today).map(({ start, value }, i) => {
+    const commit = value * region.share;
+    const day = new Date(`${start}T00:00:00Z`);
+    const quarter = Date.UTC(day.getUTCFullYear(), day.getUTCMonth() - (day.getUTCMonth() % 3), 1);
+    const week = Math.min(13, Math.max(1, Math.floor((day.getTime() - quarter) / 604_800_000) + 1));
+    const closed = commit * 0.94 * (week / 13);
+    const of: Record<string, number> = { commit, "best-case": commit * 1.17, "closed-quarter": closed, pipeline: (region.quota - closed) * (3.3 + 0.35 * wobble(`pipeline-${region.name}`, i)) };
+    return { start, value: Math.round(of[key]) };
+  });
+}
+
+/** Tickets closed and open, week by week from the demo's own tickets opened: open is last week's open plus opened less
+ * closed, so a peak leaves a backlog that the team works off in the weeks after. */
+function tickets(opened: { start: string; value: number }[], today: string) {
+  const level = new Map(history("open-tickets", "open-tickets", "week", 0, today).map((v) => [v.start, v.value]));
+  const out = { "tickets-closed": [] as { start: string; value: number }[], "open-tickets": [] as { start: string; value: number }[] };
+  let open: number | undefined;
+  for (const { start, value } of opened) {
+    const usual = level.get(start);
+    if (usual === undefined) continue;
+    open ??= usual;
+    // The team closes about 250 a week at most, besides what it works off.
+    const closed = Math.max(0, Math.round(Math.min(value, 250) + (open - usual) * 0.6));
+    open += value - closed;
+    out["tickets-closed"].push({ start, value: closed });
+    out["open-tickets"].push({ start, value: open });
+  }
+  return out;
+}
+
+/** Records the demo's own weekly numbers up to the last complete week, and returns the tickets opened. */
+async function bringUpToDate(today: string) {
+  const weeks = completePeriods("week", today, HISTORY.week, JANUARY).map((p) => p.start).reverse();
+  let opened: { start: string; value: number }[] = [];
+  for (const [slug, since] of Object.entries(SINCE_THE_STORY)) {
+    const { data: metric } = await db().from("metrics").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).eq("slug", slug).single().throwOnError();
+    const id = Number(metric!.id);
+    const { data } = await db().from("observations").select("period_start, value, submitter_id, source").eq("workspace_id", DEMO_WORKSPACE_ID).eq("metric_id", id).gte("period_start", weeks[0]).order("period_start").throwOnError();
+    const rows = (data ?? []).map((o) => ({ start: String(o.period_start), value: Number(o.value) }));
+    const last = data?.at(-1);
+    if (!last) throw new Error(`The demo has no values of ${slug}`);
+    const missing = weeks.filter((w) => w > String(last.period_start)).map((start, i) => ({ start, value: since[i] ?? Math.round(since.at(-1)! * (1 + 0.03 * wobble(slug, i))) }));
+    if (missing.length) {
+      const at = (start: string, days: number) => new Date(Math.min(Date.parse(`${start}T10:00:00Z`) + days * 86_400_000, Date.now())).toISOString();
+      await db().from("observations").insert(missing.map((v) => ({ workspace_id: DEMO_WORKSPACE_ID, metric_id: id, period_start: v.start, value: v.value, submitter_id: last.submitter_id, source: last.source, created_at: at(v.start, 7) }))).throwOnError();
+      await db().from("period_states").upsert(missing.map((v) => ({ workspace_id: DEMO_WORKSPACE_ID, metric_id: id, period_start: v.start, state: "locked", updated_at: at(v.start, 9) })), { onConflict: "metric_id,period_start", ignoreDuplicates: true }).throwOnError();
+    }
+    if (slug === "support-tickets-weekly") opened = [...rows, ...missing];
+  }
+  return opened;
 }
 
 /** Seeds the roles' Packs into the demo Workspace; part of the reset, so it may write the demo. */
@@ -106,6 +176,7 @@ async function seed(today: string): Promise<void> {
   const homes = new Map<string, number>();
   const madeDashboards: number[] = [];
   const madeDecks: number[] = [];
+  const support = tickets(await bringUpToDate(today), today);
 
   for (const role of DEMO_ROLES) {
     const bundled = bundledPacks().get(role.pack);
@@ -130,9 +201,10 @@ async function seed(today: string): Promise<void> {
     const slugs = new Map<string, string>();
     const calculated: { id: number; formula: string }[] = [];
 
-    const make = async (entry: Entry, name: string, slug: string) => {
-      // A Total has no lines to add up here (the demo has no salespeople to ask), so it keeps values of its own.
-      const formula = entry.formula;
+    const make = async (entry: Entry, name: string, slug: string, own?: { start: string; value: number }[]) => {
+      // A Total takes no values: it is marked as the core marks one, and its list is written below.
+      const total = entryTotal(entry);
+      const formula = total ? "{-}" : entry.formula;
       const period = entry.period as Rhythm;
       const { data } = await db().from("metrics").insert({
         workspace_id: demo, owner_id: role.lead, slug, name,
@@ -140,13 +212,18 @@ async function seed(today: string): Promise<void> {
         description: `${entry.description} Northwind Goods keeps this every ${period} as part of the ${pack.name} Pack. The figures in this demo are made up.`, unit: entry.unit, unit_position: entry.unit_position,
         format: entry.format, decimals: entry.decimals, period, submission_rule: formula ? "reject" : entry.submission_rule, polarity: entry.polarity,
         target_min: entry.target_min, target_max: entry.target_max, sources: formula ? [] : ["web_form"], aggregation: entry.aggregation,
+        ...(total ? { formula, total_targets: total.targets, inputs_checked: true } : {}),
         calculation_note: "calculation_note" in entry ? entry.calculation_note : null,
       }).select("id").single().throwOnError();
       const id = Number(data!.id);
       const tag = tagIds.get(role.tag);
       if (tag) await db().from("metric_tags").insert({ workspace_id: demo, metric_id: id, tag_id: tag }).throwOnError();
-      if (!formula && VALUES[entry.key]) {
-        const rows = history(slug, entry.key, period, entry.decimals, today).map((v) => {
+      if (total) {
+        // The seed writes the list itself: createTotal refuses the demo to everyone, and that stays so.
+        const first = firstValueMark(period, JANUARY);
+        await db().from("total_parts").insert((ids.get(total.of) ?? []).map((part) => ({ total_id: id, part_id: part, workspace_id: demo, first_period: first }))).throwOnError();
+      } else if (!formula && VALUES[entry.key]) {
+        const rows = (own ?? support[entry.key as keyof typeof support] ?? history(slug, entry.key, period, entry.decimals, today)).map((v) => {
           const sent = new Date(`${v.start}T09:00:00Z`);
           sent.setUTCDate(sent.getUTCDate() + (period === "week" ? 7 : period === "month" ? 32 : 93));
           return { workspace_id: demo, metric_id: id, period_start: v.start, value: v.value, submitter_id: role.lead, source: "web_form", created_at: new Date(Math.min(sent.getTime(), Date.now())).toISOString() };
@@ -164,15 +241,14 @@ async function seed(today: string): Promise<void> {
         if (!id) throw new Error(`The demo has no Metric ${have}`);
         ids.set(entry.key, [id]);
         slugs.set(entry.key, have);
+      } else if (pack.id === "ziffr/sales-forecast" && ["commit", "best-case", "closed-quarter", "pipeline"].includes(entry.key)) {
+        // One per region; before the look-up by name, because the Sales Pack has a monthly Pipeline value of its own.
+        const lines: number[] = [];
+        for (const region of REGIONS) lines.push(await make(entry, `${entry.name}, ${region.name}`, `${entry.key}-${region.name.toLowerCase()}`, forecast(region, entry.key, today)));
+        ids.set(entry.key, lines);
       } else if (made) {
         ids.set(entry.key, [made.id]);
         slugs.set(entry.key, made.slug);
-      } else if (pack.id === "ziffr/sales-forecast" && entry.key === "commit") {
-        const lines: number[] = [];
-        for (const region of COMMITS) lines.push(await make(entry, `${entry.name}, ${region}`, `commit-${region.toLowerCase()}`));
-        ids.set(entry.key, lines);
-      } else if (pack.id === "ziffr/sales-forecast" && ["best-case", "closed-quarter", "pipeline"].includes(entry.key)) {
-        continue; // Only the team's figures are on the Pack's Dashboard and Deck.
       } else {
         const slug = bySlug.has(entry.key) ? `${pack.id.split("/")[1]}-${entry.key}` : entry.key;
         const id = await make(entry, entry.name, slug);
@@ -187,11 +263,11 @@ async function seed(today: string): Promise<void> {
     for (const c of calculated) {
       await db().from("metrics").update({ formula: withSlugs(c.formula, (key) => slugs.get(key) ?? key) }).eq("id", c.id).eq("workspace_id", demo).throwOnError();
     }
-    // The forecast's quota is the Target Series of the team's commit.
-    const teamCommit = pack.id === "ziffr/sales-forecast" ? ids.get("team-commit")?.[0] : undefined;
-    if (teamCommit) {
+    // The forecast's quota is each region's Target Series; the team's is theirs added up.
+    if (pack.id === "ziffr/sales-forecast") {
       const weeks = completePeriods("week", today, HISTORY.week, JANUARY).map((p) => p.start);
-      await db().from("series_values").insert(weeks.map((start) => ({ workspace_id: demo, metric_id: teamCommit, kind: "target", period_start: start, value: 135000 }))).throwOnError();
+      const targets = (ids.get("commit") ?? []).flatMap((metric_id, i) => weeks.map((start) => ({ workspace_id: demo, metric_id, kind: "target", period_start: start, value: REGIONS[i].quota })));
+      await db().from("series_values").insert(targets).throwOnError();
     }
 
     for (const metric of [...ids.values()].flat()) for (const person of new Set([...people, "sara"])) shares.push({ object_type: "metric", object_id: metric, user_id: person });
