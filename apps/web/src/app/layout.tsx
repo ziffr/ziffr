@@ -301,7 +301,7 @@ function Plain({ appearance, actions, lines, children, bare }: { appearance: App
       </head>
       <body className="min-h-screen bg-background font-sans antialiased">
         {!bare && (
-          <header className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-6">
+          <header className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-6 [body:has([data-auth-split])_&]:hidden">
             {/* A page in the signed-out frame (AuthShell) shows the wordmark itself, above its card. */}
             <span className="flex [body:has([data-auth-shell])_&]:hidden"><Wordmark className="h-7" /></span>
             <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-3">{actions}</div>
@@ -310,9 +310,9 @@ function Plain({ appearance, actions, lines, children, bare }: { appearance: App
         {lines}
         {/* Pages that open a panel at the side, such as the Installation's Announcements, need its provider here too. */}
         <SlideOverProvider>
-          {bare ? children : <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">{children}</main>}
+          {bare ? children : <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 [body:has([data-auth-split])_&]:max-w-none [body:has([data-auth-split])_&]:p-0">{children}</main>}
         </SlideOverProvider>
-        <LegalFooter />
+        <LegalFooter className="[body:has([data-auth-split])_&]:hidden" />
         <Toaster />
         <ServiceWorker />
       </body>
