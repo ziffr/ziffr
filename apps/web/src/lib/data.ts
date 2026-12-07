@@ -7,7 +7,7 @@ import { cache } from "react";
 import { currentActor, currentWorkspaceId } from "./viewer";
 import * as data from "@ziffr/core/workspace-data";
 import { peopleIn } from "@ziffr/core/submissions";
-import { allSeriesFor, peopleFor } from "@ziffr/core/access";
+import { allSeriesFor, metricSeriesFor, peopleFor } from "@ziffr/core/access";
 import { yearStartOf } from "@ziffr/core/fiscal-year";
 import { attainmentMethodOf, numberStyleOf } from "@ziffr/core/workspace-settings";
 import type { Profile } from "@ziffr/core/types";
@@ -44,6 +44,8 @@ export const getLastValues = async (metricId: number, n: number) => data.getLast
  * with `points`, only each series' last periods. */
 export const getAllSeries = (opts?: { points?: number }) => allSeries(opts?.points ?? 0);
 const allSeries = cache(async (points: number) => allSeriesFor(await currentActor(), points ? { points } : {}));
+/** The current workspace's Metrics, with series only for this one and what it is computed from (the core's metricSeriesFor). */
+export const getMetricSeries = cache(async (slug: string) => metricSeriesFor(await currentActor(), slug));
 /** Target Series and Projections of the current workspace. */
 export const getSeriesValues = async (metricIds: number[]) => data.getSeriesValues(await currentWorkspaceId(), metricIds);
 /** Today's date in the current workspace's time zone. */

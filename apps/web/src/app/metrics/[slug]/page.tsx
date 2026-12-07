@@ -5,7 +5,7 @@ import { tagsLeftOffEntry } from "@ziffr/core/pack-tags";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { Lock, Sigma } from "lucide-react";
-import { getAllSeries, getAttainmentMethod, getLastValues, getNumberStyle, getProfiles, getSeriesValues, getToday, getYearStart } from "@/lib/data";
+import { getAllSeries, getAttainmentMethod, getLastValues, getMetricSeries, getNumberStyle, getProfiles, getSeriesValues, getToday, getYearStart } from "@/lib/data";
 import { ATTAINMENT_METHOD_LABEL, methodFor } from "@ziffr/core/attainment-method";
 import { ComparisonsCard } from "./comparisons-card";
 import { resolverFrom } from "@ziffr/core/compare";
@@ -129,7 +129,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // Links inside a tab keep the tab; everything else about the page is in its own parameter.
   const at = (extra: Record<string, string> = {}) => `?${new URLSearchParams({ ...(tab === "overview" ? {} : { tab }), ...extra })}`;
     // The acting person is read with the rest: it only names who asks, and every read below still checks what they may see.
-  const [{ metrics, series, targets: aimedTargets, condensed }, people, viewer, demo, yearStart, numberStyle, attainmentMethod, today, actor] = await Promise.all([getAllSeries(), getProfiles(), viewerId(), isDemo(), getYearStart(), getNumberStyle(), getAttainmentMethod(), getToday(), currentActor()]);
+  // Only the Analysis tab sets this Metric against the others; every other tab reads this one's values and inputs only.
+  const [{ metrics, series, targets: aimedTargets, condensed }, people, viewer, demo, yearStart, numberStyle, attainmentMethod, today, actor] = await Promise.all([tab === "analysis" ? getAllSeries() : getMetricSeries(slug), getProfiles(), viewerId(), isDemo(), getYearStart(), getNumberStyle(), getAttainmentMethod(), getToday(), currentActor()]);
   // Where visitors may change the demo (spec 0051) a Metric is archived and brought back there too; the core refuses the seed's own.
   const demoChangesP = demo ? visitorsMayChangeDemo() : Promise.resolve(false);
   const metric = metrics.find((m) => m.slug === slug);
@@ -304,7 +305,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           <OpenQuestions metric={shown} open={open} people={peopleById} yearStart={yearStart} className="md:hidden" />
           {kind.total && <TotalPanel metric={shown} data={kind.total} values={all} yearStart={yearStart} numberStyle={numberStyle} periods={periodChoices(metric.period, yearStart, today)} />}
           <Suspense fallback={<div className="stock h-48 rounded-[var(--radius-card)]" aria-hidden />}>
-          {/* Reads its own series, so the headline and the chart are on screen while it works out. */}
+          {/* Its own component, so the headline and the chart are not held up by working the Comparisons out. */}
           <ComparisonsCard slug={slug} targets={tSeries} full={Boolean(sp.full)} toDateHref={view({ full: null })} fullHref={view({ full: "1" })} />
           </Suspense>
         </>
