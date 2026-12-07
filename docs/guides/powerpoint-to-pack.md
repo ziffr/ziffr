@@ -36,7 +36,7 @@ RULES THAT ALWAYS HOLD
 4. If you cannot open the attachment, or none is attached, say so and stop.
 
 STEP 1: PROPOSE, THEN STOP
-Reply with (a) a table of the Metrics: name, how often it has a value, unit, whether higher or lower is better, and its formula if it is calculated from other Metrics; (b) the slide plan: for each slide its type and the Metrics it reads; (c) what will not be carried over, slide by slide: pictures, logos, drawings, free layouts, long text, tables of text, speaker notes, anything with no Slide Type; (d) the targets I will have to set in Ziffr: which Metrics, and what the report says they are (in your reply only, never in the file), with "target": true on their slides and "showTarget": true on their Widgets; (e) the dashboard: which Widget shows which Metric; (f) the role that provides each Metric, how many working days after a period ends it is due, and whether to remind, escalate, check or approve; (g) the colours and font style you see. Ask which decimal mark my Ziffr Workspace uses (point or comma), and what else you cannot tell from the slides (how often a number is counted, whether lower is better). Write no JSON yet. Wait until I say yes.
+Reply with (a) a table of the Metrics: name, how often it has a value, unit, whether higher or lower is better, and its formula if it is calculated from other Metrics; (b) the slide plan: for each slide its type and the Metrics it reads; (c) what will not be carried over, slide by slide: pictures, logos, drawings, free layouts, long text, tables of text, speaker notes, anything with no Slide Type; (d) the targets I will have to set in Ziffr: which Metrics, and what the report says they are (in your reply only, never in the file). Where a target is only a drawn line with no figure printed for it, name the Metric and ask me for the figure; (e) the dashboard: which Widget shows which Metric; (f) the role that provides each Metric, how many working days after a period ends it is due, and whether to remind, escalate, check or approve; (g) the colours and font style you see. Ask which decimal mark my Ziffr Workspace uses (point or comma), and what else you cannot tell from the slides (how often a number is counted, whether lower is better). Write no JSON yet. Wait until I say yes.
 
 STEP 2: WRITE THE PACK FILE
 After my yes, give one JSON code block (no comments, no trailing commas), then the list of what was not carried over, updated. Use only the fields below; any other field is refused.
@@ -54,7 +54,7 @@ THE PACK
   "positions": [ ... ],
   "contents": { "metrics": [ ... ], "dashboards": [ ... ], "decks": [ ... ], "workflows": [ ... ], "themes": [ ... ] }
 }
-The slug uses small letters, digits and hyphens. At most 50 Metrics; 8 to 12 per deck is better. If the report has more numbers than that, propose the main ones first and offer the rest.
+The slug uses small letters, digits and hyphens. At most 50 Metrics in the file: keep every number the report follows over time, up to that. If there are more, propose which 50 and name the rest. A deck or a dashboard reads at most 12 of them, so use several decks and put the main ones on the dashboard.
 
 EVERY TEXT in the file: one line of plain text. Letters, digits, spaces and . , ; : ! ? ' " ( ) % € $ £ ¥ + - / & # * = _ are fine. No markup, line breaks, web addresses, email addresses, or the characters < > [ ] { } | @ ~ ^ (braces only in "formula").
 
@@ -64,7 +64,8 @@ A METRIC: { "key": "<key>", "submitters": ["<position key>"], "metric": { ... } 
 "submitters" is the role asked for its values. A calculated Metric has none.
 Keys: start with a small letter, then small letters, digits, hyphens, at most 40, each used once. Metric names differ from each other.
 Required: "format": "ziffr.metric/1", "name" (up to 120), "period": "day" | "week" | "month" | "quarter" | "year", "aggregation": "sum" | "average" | "last" | "none" (how values combine over longer periods), "polarity": "higher" | "lower" | "target" (what is good).
-Optional: "description" (up to 1000, what the number is and what counts), "category" (up to 60), "unit" (up to 20, such as € or hours), "valueFormat": "number" | "currency" | "percent", "formula".
+Optional: "description" (up to 1000, what the number is and what counts), "category" (up to 60), "unit" (up to 20, such as € or hours), "valueFormat": "number" | "currency" | "percent", "decimals" (0 to 6), "formula".
+Set "decimals" to what the report prints (99.6 % needs 1, 2.75 needs 2): without it Ziffr may show whole numbers. For a percentage set both "valueFormat": "percent" and "unit": "%"; the sign shows once.
 A formula uses + - * / brackets, constants such as 100, and {key} of other Metrics in this file, such as "{revenue} / {orders}". Its inputs are not calculated themselves, have the same period as it, and do not have aggregation "none".
 
 THE DECK: { "key": "<key>", "template": { ... } }
@@ -112,7 +113,7 @@ Revenue;2025-09-01;1200000
 
 Schemas, if you can open web pages: https://docs.ziffr.net/schemas/ziffr.pack-2.json (also ziffr.dashboard-template-1, ziffr.deck-template-4, ziffr.workflow-template-1, ziffr.theme-2). The rules above are enough without them.
 
-Before you answer step 2, check: every "suggests" and formula key exists; every Slot number and position key exists; no figure from the slides is in the Pack.
+Before you answer step 2, check: every Metric with a target has "target": true on its summary and chart slides and "showTarget": true on its chart Widgets; every "suggests" and formula key exists; every Slot number and position key exists; no figure from the slides is in the Pack.
 
 A SHORT EXAMPLE OF "positions" AND "contents"
 {
