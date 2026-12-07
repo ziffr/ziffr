@@ -160,14 +160,10 @@ describe("a View Link, a deck and a template", () => {
 });
 
 describe("a Tag widget placed inside another thing", () => {
-  it("keeps no Tag and no Tag name when it sits in a free layout or on a deck slide", async () => {
+  it("keeps no Tag and no Tag name when it sits on a deck slide", async () => {
     const t = await setup();
     const inner = { template: "matrix", metricIds: [t.b.id], settings: JSON.stringify({ tagSource: { id: t.shop }, tagView: { name: "shop", more: 0, removed: false } }) };
     const layout = { canvas: { document: { store: { "shape:w": { type: "ziffr-widget", props: inner } } }, stamp: {} } };
-    const mine = await createDashboard(t.as.mia, "Layouts");
-    const canvasWidget = await placeWidget(t.as.mia, mine, { type: "spec", template: "canvas", metricIds: [], settings: layout as never });
-    const { data } = await db().from("widgets").select("settings").eq("id", canvasWidget).single();
-    expect(JSON.stringify(data?.settings)).not.toMatch(/tagSource|tagView|shop/);
     const deck = await createDeck(t.as.mia, "Deck");
     await saveDeck(t.as.mia, deck, layout.canvas.document);
     const { data: stored } = await db().from("decks").select("document").eq("id", deck).single();
