@@ -39,7 +39,7 @@ describe("upgradeOffer", () => {
     expect(await upgradeOffer(w.actor(sara), {})).toBeNull();
   });
 
-  it("says nothing for a bought Size, a Practice Workspace or no default limit", async () => {
+  it("says nothing for a bought plan, a Practice Workspace or no default limit", async () => {
     const w = await ws(); const sara = await w.person("owner");
     await size(w.id);
     expect(await upgradeOffer(w.actor(sara), env)).toBeNull();

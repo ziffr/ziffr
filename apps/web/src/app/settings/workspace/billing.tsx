@@ -22,7 +22,7 @@ export function BillingSection({ me, billingOwner, pending, owners }: { me: stri
   const mine = billingOwner?.id === me;
   const offeredToMe = pending?.id === me;
   return (
-    <SettingsSection id="billing" className="scroll-mt-20" title="Billing" description="The Billing Owner is the Owner whose account pays for this Workspace's features. Only they change the Size. It moves only when the Owner who gets it accepts.">
+    <SettingsSection id="billing" className="scroll-mt-20" title="Billing" description="The Billing Owner is the Owner whose account pays for this Workspace's features. Only they change the plan. It moves only when the Owner who gets it accepts.">
       <p className="text-sm">
         {billingOwner ? <>Billing Owner: <span className="font-medium">{mine ? "you" : billingOwner.name}</span>.</> : "This Workspace has no Billing Owner. Features that need a plan are off until an Owner takes billing over."}
       </p>

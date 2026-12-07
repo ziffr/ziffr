@@ -47,7 +47,7 @@ export function TrialEnded({ deletedAt, cancelled, isOwner, only, workspaceExpor
     <div className="mx-auto mt-16 max-w-md text-sm">
       <h1 className="text-[length:var(--text-2xl)] leading-tight">{cancelled ? "This Workspace is closed" : "This trial has ended"}</h1>
       <p className="mt-2 text-muted-foreground">
-        {cancelled ? "Its Size was cancelled. " : ""}Nothing is sent or taken any more, and its keys have stopped.{" "}
+        {cancelled ? "Its plan was cancelled. " : ""}Nothing is sent or taken any more, and its keys have stopped.{" "}
         {deletedAt === null ? "Nothing is deleted. It opens again when there is room for one more Workspace, or with a paid plan." : <>On {deletedAt.slice(0, 10)} it is deleted with everything in it{isOwner && only ? ", and your account with it" : ""}.{isOwner && !only ? " Your account stays as long as you belong to another Workspace." : ""}</>}
       </p>
       <p className="mt-4">{isOwner ? "To keep your numbers, download them now. " : "The Owner can download the numbers. "}To use Ziffr for real, run it yourself: <a href="https://github.com/ziffr/ziffr" className="underline">github.com/ziffr/ziffr</a>.</p>

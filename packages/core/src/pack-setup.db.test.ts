@@ -159,7 +159,7 @@ describe("the Workspace Limit", () => {
     expect((await packSetupOptions(w.actor(sara), install)).refusal).toMatch(/holds 2 Metrics/);
   });
 
-  it("tells the form what a set-up would do to the Size, and agrees with what Set up then refuses", async () => {
+  it("tells the form what a set-up would do to the plan, and agrees with what Set up then refuses", async () => {
     const { w, sara, install } = await withPack("online-shop");
     const asked = async (n: number) => {
       const keys = (await packSetupOptions(w.actor(sara), install)).entries.filter((e) => !e.derived).slice(0, n).map((e) => e.key);

@@ -1,5 +1,5 @@
 // The Ziffr Cloud API and the handover for Owners (spec 0029, ticket #267; ADR 0013; GLOSSARY: Ziffr Cloud, Workspace
-// Limit, Size). Hosted Ziffr's billing service sets each Workspace's limit through /api/cloud/v1 and nothing else: it
+// Limit, plan). Hosted Ziffr's billing service sets each Workspace's limit through /api/cloud/v1 and nothing else: it
 // reads a Workspace's count of Metrics, limit and trial dates, never a name, Metric, value or person, and it cannot
 // make, delete or stop anything but new Metrics. Every call is signed with a key derived from ZIFFR_CLOUD_KEY, which
 // lives only in the server's environment. Without it the API answers 404 and the handover buttons do not show.
@@ -116,7 +116,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** Thrown for a Workspace that does not exist (or is the demo): the API answers 404. */
 export class CloudNotFound extends Error {}
 
-/** Thrown for a call the Workspace's state refuses (cancelling a trial or a Workspace without a Size Ziffr Cloud sold,
+/** Thrown for a call the Workspace's state refuses (cancelling a trial or a Workspace without a plan Ziffr Cloud sold,
  * reopening one that was not cancelled): the API answers 409. */
 export class CloudConflict extends Error {}
 
@@ -154,7 +154,7 @@ export async function cloudLimits(caller: CloudCaller, page: { after?: string | 
 
 /** What Ziffr Cloud sets: `metrics` (1 to 1,000,000, or null to fall back to the Installation's default, which also
  * drops its label and coming change), the name to show, an optional coming change, and `endTrial` to turn a Trial
- * Workspace into an ordinary one at once (an Owner booked a Size during the trial). Checked by the route's
+ * Workspace into an ordinary one at once (an Owner booked a plan during the trial). Checked by the route's
  * schema; checked again here. */
 export type CloudLimitInput = { metrics: number | null; label?: string | null; next?: { label: string; on: string } | null; endTrial?: boolean };
 
@@ -186,12 +186,12 @@ export async function setCloudLimit(caller: CloudCaller, workspaceId: string, in
     details: { from_limit: before.limit, from_label: before.label, to_limit: metrics, to_label: metrics === null ? null : label, by: "cloud", default: metrics === null },
   }, "Ziffr Cloud");
   await recordServiceEvent("Ziffr Cloud", metrics === null ? "workspace_limit.removed" : "workspace_limit.set", before.id);
-  // Booking a Size during the trial ends it at once (spec 0029): the Workspace becomes ordinary with this limit.
+  // Booking a plan during the trial ends it at once (spec 0029): the Workspace becomes ordinary with this limit.
   if (endsTrial) await keepTrial(before.id, { subscribed: true });
   return cloudWorkspace(caller, before.id);
 }
 
-/** Ziffr Cloud tells that a Workspace's Size was cancelled, or its payment failed for good (spec 0040): the Workspace
+/** Ziffr Cloud tells that a Workspace's plan was cancelled, or its payment failed for good (spec 0040): the Workspace
  * closes as an ended trial does, read-only for the grace days with the Workspace Export offered, then it is deleted.
  * Only a Workspace whose limit Ziffr Cloud set can be closed so: a trial, the demo and any other is refused
  * (CloudConflict, 409). A second call changes nothing. The Workspace's Audit Log and the Installation's audit record it.
@@ -220,7 +220,7 @@ export async function reopenCloudWorkspace(caller: CloudCaller, workspaceId: str
   return cloudWorkspace(caller, before.id);
 }
 
-/** Where an Owner is handed over to: changing the Size, or billing and invoices. */
+/** Where an Owner is handed over to: changing the plan, or billing and invoices. */
 export type HandoverPurpose = "size" | "billing";
 
 /** A handover for an Owner: the Ziffr Cloud page to open and the signed token. The token goes in that address's FRAGMENT
@@ -232,7 +232,7 @@ export async function handover(actor: Actor, purpose: HandoverPurpose, env: Env 
   const url = cloudUrl(env);
   const key = derived(env, "ziffr/cloud-handover/v1");
   if (!url || !key) throw new Forbidden();
-  if (actor.key || actor.workspaceId === DEMO_WORKSPACE_ID || actor.role !== "owner") throw new Forbidden("Only Owners change the Size.");
+  if (actor.key || actor.workspaceId === DEMO_WORKSPACE_ID || actor.role !== "owner") throw new Forbidden("Only Owners change the plan.");
   if (purpose !== "size" && purpose !== "billing") throw new Forbidden();
   await assertMayLeave(actor.workspaceId, "billing");
   const [{ data: m }, { data: w }, { data: p }] = await Promise.all([
@@ -241,14 +241,14 @@ export async function handover(actor: Actor, purpose: HandoverPurpose, env: Env 
     db().from("profiles").select("id, email, auth_user_id").eq("id", actor.personId).maybeSingle(),
   ]);
   // Checked against the database too: the role an Actor carries is the one the session found a moment ago.
-  if (m?.role !== "owner" || !w) throw new Forbidden("Only Owners change the Size.");
-  // Only the Billing Owner's account pays, so only they change the Size or open billing (owner decision 2026-12-03). With
+  if (m?.role !== "owner" || !w) throw new Forbidden("Only Owners change the plan.");
+  // Only the Billing Owner's account pays, so only they change the plan or open billing (owner decision 2026-12-03). With
   // none (never recorded, or they stopped being an Owner) nobody may, until an Owner takes billing over by consent.
   const payer = await billingOwnerOf(actor.workspaceId);
-  if (!payer) throw new Forbidden("This Workspace has no Billing Owner. An Owner must first take billing over: open Workspace, General, Billing and press Take over billing.");
-  if (payer !== actor.personId) throw new Forbidden("Only the Billing Owner changes the Size or opens billing. Ask them, or ask them to offer billing to you. If they cannot be reached, another Owner can change their role under Workspace, Members and Groups; then take over billing under Workspace, General, Billing.");
+  if (!payer) throw new Forbidden("This Workspace has no Billing Owner. An Owner must first take billing over: open Workspace, Plan, Billing and press Take over billing.");
+  if (payer !== actor.personId) throw new Forbidden("Only the Billing Owner changes the plan or opens billing. Ask them, or ask them to offer billing to you. If they cannot be reached, another Owner can change their role under Workspace, Members and Groups; then take over billing under Workspace, Plan, Billing.");
   // Only an address a way of signing in proved: Ziffr Cloud sends invoices there.
-  if (!p?.auth_user_id || !p.email) throw new Forbidden("Sign in with your email address to change the Size.");
+  if (!p?.auth_user_id || !p.email) throw new Forbidden("Sign in with your email address to change the plan.");
   const aud = siteOrigin(env);
   if (!aud) throw new Forbidden("This Installation has no address set (ZIFFR_SITE_URL).");
   const organisationName = String((w as unknown as { organisations: { name: string | null } | null }).organisations?.name ?? "").trim().slice(0, 80);
@@ -278,7 +278,7 @@ function siteOrigin(env: Env): string | null {
 /** A day written YYYY-MM-DD that is a real day of a year from 2000 to 2999. */
 const isDay = (s: string) => /^[2]\d{3}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 
-/** Whether an Owner sees Change Size and Billing and invoices: only where Ziffr Cloud is set up. */
+/** Whether an Owner sees Change plan and Billing and invoices: only where Ziffr Cloud is set up. */
 export function handoverOffered(actor: Pick<Actor, "role" | "workspaceId">, env: Env = process.env): boolean {
   return cloudUrl(env) !== null && actor.role === "owner" && actor.workspaceId !== DEMO_WORKSPACE_ID;
 }

@@ -1,4 +1,4 @@
-// A running trial in the Workspace's settings (GLOSSARY: Trial Workspace, Workspace Export): when it ends, and quiet links
+// A running trial on the Plan page (GLOSSARY: Trial Workspace, Workspace Export): when it ends, and quiet links
 // to Try it and to the two downloads. Shown to its Owner only; each link's own page or file checks that again.
 import Link from "next/link";
 

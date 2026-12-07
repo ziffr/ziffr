@@ -1,6 +1,6 @@
 // The allowances of an Organisation that is not paying, on a hosted Installation (GLOSSARY: Workspace Allowance, People Allowance,
 // Organisation). The numbers are Installation Settings, never code: unset is no limit. They are the last word only: a grant Ziffr
-// Cloud pushed (an override or a Size) wins, and an Organisation with a paid plan never gets them. A self-hosted Installation
+// Cloud pushed (an override or a plan) wins, and an Organisation with a paid plan never gets them. A self-hosted Installation
 // and the implicit Organisation (the demo's) never get them either. Only numbers and two flags are read here: no content.
 import { db } from "./db";
 import { installationIsHosted } from "./organisations";

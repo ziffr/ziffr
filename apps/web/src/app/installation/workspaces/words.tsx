@@ -3,11 +3,11 @@
 import type { InstallationWorkspace } from "@ziffr/core/installation-workspaces";
 import { PanelBadge, PanelDay, WORKSPACE_KIND } from "../panel-list";
 
-/** The kind of a Workspace as badges: a Size shows its name. */
+/** The kind of a Workspace as badges: a plan shows its name. */
 export function KindBadges({ workspace: w }: { workspace: InstallationWorkspace }) {
   return (
     <>
-      <PanelBadge tone={w.kind === "closed" || w.kind === "trial_ended" ? "alert" : "neutral"}>{w.kind === "size" && w.label ? `Size ${w.label}` : WORKSPACE_KIND[w.kind]}</PanelBadge>
+      <PanelBadge tone={w.kind === "closed" || w.kind === "trial_ended" ? "alert" : "neutral"}>{w.kind === "size" && w.label ? `${w.label} plan` : WORKSPACE_KIND[w.kind]}</PanelBadge>
       {w.closedByAdmin && <PanelBadge tone="alert">Closed by an Installation Admin</PanelBadge>}
     </>
   );

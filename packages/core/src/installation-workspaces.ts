@@ -20,8 +20,8 @@ export const WORKSPACES_PER_PAGE = 50;
 /** The most days an extension adds, and how far from today a trial may then end: the longest a trial may last. */
 export const TRIAL_EXTEND_MAX_DAYS = 30;
 
-/** What a Workspace is: an ordinary one, one with a Size Ziffr Cloud sold, a running trial, a trial that ended, or
- * one closed because its Size was cancelled. */
+/** What a Workspace is: an ordinary one, one with a plan Ziffr Cloud sold, a running trial, a trial that ended, or
+ * one closed because its plan was cancelled. */
 export type WorkspaceKind = "workspace" | "size" | "trial" | "trial_ended" | "closed";
 
 /** One Workspace as the panel lists it: the limit's row, with its kind, Owners, counts and dates. `deletedAt` is the

@@ -56,7 +56,7 @@ describe("the end of a trial", () => {
     const deletedOn = new Date(new Date(ws!.trial_ends_at as string).getTime() + (ws!.trial_grace_days as number) * 86_400_000);
     for (const d of all) {
       expect(d.body).toContain("two ways on");
-      expect(d.body).toContain("Subscribe to a Size");
+      expect(d.body).toContain("Subscribe to a plan");
       expect(d.body).toContain("Workspace Export");
       expect(d.body).toContain("/settings/export");
     }

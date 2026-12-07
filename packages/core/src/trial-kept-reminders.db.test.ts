@@ -52,8 +52,8 @@ describe("the reminders of a kept trial", () => {
     expect(last.subject).toBe("Last day of your Ziffr trial");
     expect(first.body).toContain("nothing gets deleted");
     expect(first.body).toContain("• 1 Workspace\n• 10 Metrics\n• 2 people");
-    expect(first.body).toContain("choose Change Size");
-    expect(first.body).toMatch(/\/settings\/workspace$/);
+    expect(first.body).toContain("choose Change plan");
+    expect(first.body).toMatch(/\/settings\/plan$/);
   });
 
   it("leaves out a line with no limit, and the whole list when there is none", async () => {

@@ -3,7 +3,7 @@
 // the page can list them and a test can check every range and default; the value in effect is read in
 // sending-limit.ts. Every lower bound is above zero on purpose: no setting switches a safeguard off, and a value
 // outside its range is refused where it is saved and ignored where it is read from the environment.
-// The same for every Size and never set by Ziffr Cloud (ADR 0013). Lowering one never deletes or switches off what
+// The same for every plan and never set by Ziffr Cloud (ADR 0013). Lowering one never deletes or switches off what
 // exists; only what is new waits.
 
 /** The keys of the sending limits, as the code that uses one names it. */

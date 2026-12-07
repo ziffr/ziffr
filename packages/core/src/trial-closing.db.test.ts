@@ -92,7 +92,7 @@ describe("Ziffr Cloud's cancel", () => {
     // Told first: the notice left before the Workspace closed, with the day and the export.
     const notices = await opened("deliveries", w.id, (await db().from("deliveries").select("id, subject, body, last_error").eq("workspace_id", w.id).eq("kind", "notice").eq("recipient_id", owner)).data);
     expect(notices).toHaveLength(1);
-    expect(notices[0].subject).toBe("Your Ziffr Size was cancelled");
+    expect(notices[0].subject).toBe("Your Ziffr plan was cancelled");
     expect(notices[0].body).toContain("Workspace Export");
     expect(notices[0].body).toContain("/settings/export");
     // Not held back by the closing that follows it.
@@ -139,7 +139,7 @@ describe("Ziffr Cloud's cancel", () => {
     await db().from("installation_audit_events").delete().eq("subject", w.id);
   });
 
-  it("refuses a trial, a Workspace Ziffr Cloud sold no Size of, and the demo; answers 404 for one that does not exist", async () => {
+  it("refuses a trial, a Workspace Ziffr Cloud sold no plan of, and the demo; answers 404 for one that does not exist", async () => {
     const { w } = await trial(48);
     await expect(cancelCloudWorkspace({ cloud: true }, w.id)).rejects.toBeInstanceOf(CloudConflict);
     expect((await row(w.id)).trial_closed_at).toBeNull();
@@ -215,7 +215,7 @@ describe("one default Workspace per person", () => {
     made.push(await createWorkspace(sara, "Third"));
     process.env.ZIFFR_DEFAULT_METRICS_LIMIT = "10"; forgetStoredSettings(); await syncDefaultLimit(true);
     await expect(createWorkspace(sara, "Fourth")).rejects.toBeInstanceOf(DefaultWorkspaceTaken);
-    // A Workspace with a limit of its own (a Size) does not count.
+    // A Workspace with a limit of its own (a plan) does not count.
     for (const id of [w.id, ...made]) await db().from("workspace_limits").insert({ workspace_id: id, metrics: 50, set_by: "cloud" });
     made.push(await createWorkspace(sara, "Fifth"));
   });

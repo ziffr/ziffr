@@ -1,5 +1,5 @@
-// Metric limits through the resolver against the real database (spec 0087 ticket 1b; GLOSSARY: Workspace Limit, Metric Pool, Size,
-// Organisation): a pushed workspace_metrics or metric_pool becomes the stored copy the triggers read, -1 beats a Size that sets a limit,
+// Metric limits through the resolver against the real database (spec 0087 ticket 1b; GLOSSARY: Workspace Limit, Metric Pool, plan,
+// Organisation): a pushed workspace_metrics or metric_pool becomes the stored copy the triggers read, -1 beats a plan that sets a limit,
 // a grant replaces the limit Ziffr Cloud set on a Workspace and a limit set by hand can only lower it, a pool from the resolver goes
 // away with its grant but one from the pool route stays, a stale stored limit never refuses what is allowed now, and with nothing
 // pushed nothing is stored. Limits are set the way production sets them, through a Cloud push, never by writing the stored copy
@@ -57,9 +57,9 @@ describe("the Workspace Limit from a push", () => {
     await expect(createMetric(w.actor(owner), { name: "Three" }, quiet())).rejects.toThrow(/This Workspace holds 2 Metrics/);
   });
 
-  it("is beaten by a pushed -1 over a Size that sets a limit", async () => {
+  it("is beaten by a pushed -1 over a plan that sets a limit", async () => {
     const { w, org } = await setup();
-    const size = `Size ${randomUUID().slice(0, 8)}`;
+    const size = `plan ${randomUUID().slice(0, 8)}`;
     await setCloudFeatureSize(caller, { size, values: { workspace_metrics: 1 } });
     cleanups.push(async () => { await db().from("feature_access_sizes").delete().eq("size", size); });
     await push(org, [], size);
@@ -71,9 +71,9 @@ describe("the Workspace Limit from a push", () => {
     expect((await limitOf(w.id))?.metrics).toBe(0);
   });
 
-  it("is rewritten when the Size it comes from changes", async () => {
+  it("is rewritten when the plan it comes from changes", async () => {
     const { w, org } = await setup();
-    const size = `Size ${randomUUID().slice(0, 8)}`;
+    const size = `plan ${randomUUID().slice(0, 8)}`;
     cleanups.push(async () => { await db().from("feature_access_sizes").delete().eq("size", size); });
     await setCloudFeatureSize(caller, { size, values: { workspace_metrics: 4 } });
     await push(org, [], size);
