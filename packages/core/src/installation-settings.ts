@@ -11,7 +11,7 @@ import { demoChangesInEffect } from "./demo-reset-decision";
 import { trialSettings } from "./trials";
 import { TRIAL_LIMITS, trialLimitProblem } from "./trial-limits";
 import { trialLimitEnvironment } from "./trial-limits-in-effect";
-import { composed, headerSafe, inboundEnabled, isAddress, mailEnabled, smtpOptions, smtpTransportWith, type MailTransport } from "./mail";
+import { composed, forwardEnabled, headerSafe, isAddress, mailEnabled, smtpOptions, smtpTransportWith, type MailTransport } from "./mail";
 import { confirmedMailServerName, mailboxAddressProblem, mailboxConfigured, mailboxFrom, mailboxKey, mailboxHostProblem, mailboxLoginProblem, mailboxPortProblem, MAILBOX_PRIVATE_HOST } from "./mailbox";
 import { checkedMailHost, MailHostError, privateMailHost, privateMailHostsAllowed } from "./mail-hosts";
 import { secretsKey, sealSecret } from "./secrets";
@@ -196,13 +196,14 @@ function problemOf(check: () => unknown): string | null {
 export const AUTHSERV_WARNING = "Replies by email need confirmation until a provider vouches for senders: Ziffr holds each reply and emails the person a one-time link to confirm it, so a forged sender changes nothing. Set the provider that vouches for senders to take vouched-for replies at once. Approvals are never taken by email without it.";
 
 /** The same warning where replies come from a mailbox: the name that counts is the one confirmed for the mailbox (#1830). */
-export const MAILBOX_AUTHSERV_WARNING = "Replies by email need confirmation until the mailbox's mail server is named: Ziffr holds each reply and emails the person a one-time link to confirm it, so a forged sender changes nothing. Send the test message and press Confirm this name under Mailbox for replies (or set ZIFFR_MAILBOX_AUTHSERV_ID on the server) to take vouched-for replies at once. Approvals are never taken by email without it.";
+export const MAILBOX_AUTHSERV_WARNING = "Replies by email need confirmation until the mailbox's mail server is named: Ziffr holds each reply and emails the person a one-time link to confirm it, so a forged sender changes nothing. Send the test message and press Confirm this name under A mailbox (or set ZIFFR_MAILBOX_AUTHSERV_ID on the server) to take vouched-for replies at once. Approvals are never taken by email without it.";
 
 /** Whether a section works with these settings, for the dot next to its title. */
 async function sectionWorks(id: SettingsSectionId, settings: Record<string, string | undefined>): Promise<{ working: boolean; detail: string | null }> {
   if (id === "mail") return { working: mailEnabled(settings), detail: null };
   if (id === "replies") {
-    if (inboundEnabled(settings)) {
+    // This section holds the forwarding settings; the Mailbox has its own below.
+    if (forwardEnabled(settings)) {
       return { working: true, detail: mailboxConfigured(settings) ? (confirmedMailServerName(settings, MAILBOX_AUTHSERV_SETTING, MAILBOX_AUTHSERV_FOR_SETTING) ? null : MAILBOX_AUTHSERV_WARNING) : settings.ZIFFR_INBOUND_AUTHSERV_ID ? null : AUTHSERV_WARNING };
     }
     const some = ["ZIFFR_INBOUND_DOMAIN", "ZIFFR_INBOUND_SECRET"].some((n) => settings[n]);
@@ -210,7 +211,7 @@ async function sectionWorks(id: SettingsSectionId, settings: Record<string, stri
     return { working: false, detail: mailEnabled(settings) ? "Needs both the domain for replies and the signing secret." : "Needs Mail first: replies answer emails Ziffr sent." };
   }
   if (id === "mailbox") {
-    if (mailboxConfigured(settings)) return { working: true, detail: "Saved. Ziffr does not read the mailbox yet." };
+    if (mailboxConfigured(settings)) return { working: true, detail: mailEnabled(settings) && !confirmedMailServerName(settings, MAILBOX_AUTHSERV_SETTING, MAILBOX_AUTHSERV_FOR_SETTING) ? MAILBOX_AUTHSERV_WARNING : null };
     if (!["ZIFFR_MAILBOX_ADDRESS", "ZIFFR_MAILBOX_HOST", "ZIFFR_MAILBOX_USER", "ZIFFR_MAILBOX_PASSWORD"].some((n) => settings[n])) return { working: false, detail: null };
     return { working: false, detail: secretsKey(settings) ? "Needs the address, host, user and password." : "Needs the address, host, user and password, and ZIFFR_SECRETS_KEY on the server to seal the password." };
   }

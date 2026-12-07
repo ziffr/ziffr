@@ -7,7 +7,6 @@
 // Key through /api/v1 (as a program or an assistant makes them), a value is given through the form link in the email.
 // Run by docker/e2e-test.sh, never by hand:  node docker/e2e-drive.mjs <command>  (settings in ZIFFR_E2E_* variables).
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
-import { randomBytes } from "node:crypto";
 import net from "node:net";
 import tls from "node:tls";
 
@@ -31,8 +30,6 @@ const save = () => writeFileSync(STATE_FILE, JSON.stringify(state, null, 2), { m
 class Broke extends Error {}
 const must = (ok, what) => { if (!ok) throw new Broke(what); };
 const say = (s) => console.log(`     ${s}`);
-/** The signing secret for replies, made fresh for this run (a fixed one in the file would be flagged as a leaked secret). */
-const INBOUND_SECRET = randomBytes(24).toString("hex");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // --- A browser's cookies ---------------------------------------------------------------------------------------------
@@ -334,8 +331,8 @@ async function seedLight() {
 const settingOk = (r, what) => must(r.value && !r.value.error, `${what}: ${JSON.stringify(r.value)}`);
 const saveSmtp = (url) => action("/installation/connections", "saveInstallationSettings", ["mail", { ZIFFR_SMTP_URL: url, ZIFFR_MAIL_FROM: "Ziffr E2E <ziffr-e2e@example.test>" }]);
 
-/** Step 3, after the mail: the mailbox on the settings page, a wrong password named in plain words, then the right one; and the
- * inbound domain and secret. GreenMail writes no Authentication-Results of its own, so the test's vouched-for message carries
+/** Step 3, after the mail: the mailbox on the settings page, a wrong password named in plain words, then the right one. No inbound
+ * domain or secret is saved: a mailbox alone must put reply addresses on emails (#2193). GreenMail writes no Authentication-Results of its own, so the test's vouched-for message carries
  * one by VOUCHING_SERVER (as a real mail server's would); that name is confirmed to the app by ZIFFR_MAILBOX_AUTHSERV_ID in the
  * app container's environment (docker/e2e-test.sh), the only way a mailbox reply is vouched for without a confirmation on the page. */
 async function mailboxSettings() {
@@ -346,8 +343,6 @@ async function mailboxSettings() {
   say('wrong mailbox password: Receive a test email says "The mailbox did not accept the user or password."');
   r = await action("/installation/connections", "saveInstallationSettings", ["mailbox", { ZIFFR_MAILBOX_PASSWORD: BOX_PASSWORD }]);
   settingOk(r, "putting the right mailbox password back was refused");
-  r = await action("/installation/connections", "saveInstallationSettings", ["replies", { ZIFFR_INBOUND_DOMAIN: "e2e.test", ZIFFR_INBOUND_SECRET: INBOUND_SECRET }]);
-  settingOk(r, "saving the inbound domain and secret was refused");
 }
 
 /** Step 4b, first: Receive a test email, sent through the test's own SMTP port into the mailbox; its message is deleted again. */

@@ -2,9 +2,28 @@
 import { describe, expect, it } from "vitest";
 import { MAILBOX_SCAN_LIMIT, mailboxFailureWords } from "./mailbox-client";
 import { heldVerdict, mailboxTokens, pendingVerdict } from "./mailbox";
+import { forwardEnabled, inboundEnabled, replyAddress } from "./mail";
 
 const T = "a1B2c3D4".repeat(4); // 32 characters of the token alphabet
 const BOX = "ziffr@mail.example.test";
+
+describe("a mailbox with no forwarding settings", () => {
+  const mail = { ZIFFR_SMTP_URL: "smtp://mail.example.test:25", ZIFFR_MAIL_FROM: "ziffr@example.test", ZIFFR_SITE_URL: "https://z.example.test" };
+  const mailbox = { ZIFFR_MAILBOX_ADDRESS: BOX, ZIFFR_MAILBOX_HOST: "imap.example.test", ZIFFR_MAILBOX_USER: "z", ZIFFR_MAILBOX_PASSWORD: "p" };
+
+  it("brings replies back, at the mailbox's plus address, with the signed forward still off", () => {
+    expect(inboundEnabled({ ...mail, ...mailbox })).toBe(true);
+    expect(forwardEnabled({ ...mail, ...mailbox })).toBe(false);
+    expect(replyAddress(T, { ...mail, ...mailbox })).toBe(`ziffr+${T}@mail.example.test`);
+  });
+  it("needs mail and a complete mailbox", () => {
+    expect(inboundEnabled(mailbox)).toBe(false);
+    expect(inboundEnabled({ ...mail, ...mailbox, ZIFFR_MAILBOX_PASSWORD: "" })).toBe(false);
+  });
+  it("makes no address at an empty domain", () => {
+    expect(() => replyAddress(T, mail)).toThrow();
+  });
+});
 
 describe("mailboxTokens", () => {
   it("takes the text after the last plus when the rest is the mailbox exactly", () => {

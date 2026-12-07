@@ -10,7 +10,7 @@ import type { InboundEmail } from "./inbound-email";
 import { assertInstallationAdmin, isInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { MAILBOX_AUTHSERV_FOR_SETTING, MAILBOX_AUTHSERV_SETTING } from "./installation-catalogue";
 import { saveInstallationSettings } from "./installation-settings";
-import { composed, inboundEnabled, isAddress, replyAddress, smtpTransportWith, type MailTransport } from "./mail";
+import { composed, forwardEnabled, isAddress, replyAddress, smtpTransportWith, type MailTransport } from "./mail";
 import { confirmedMailServerName, mailboxConfigured } from "./mailbox";
 import { settingSources, settingsInEffect } from "./settings-in-effect";
 
@@ -63,7 +63,7 @@ export async function inboundMx(actor: InstallationActor, lookup: (domain: strin
 export async function startReplyTest(actor: InstallationActor, transport?: MailTransport): Promise<{ to: string }> {
   await assertInstallationAdmin(actor);
   const settings = await settingsInEffect();
-  if (!inboundEnabled(settings)) throw new Error("Set up mail, the domain for replies and the signing secret first.");
+  if (!forwardEnabled(settings)) throw new Error("Set up mail, the domain for replies and the signing secret first.");
   const { data: me } = await db().from("profiles").select("email").eq("id", actor.personId).maybeSingle();
   const to = (me?.email as string | null) ?? null;
   if (!isAddress(to)) throw new Error("Your account has no proven email address to send the test to.");
