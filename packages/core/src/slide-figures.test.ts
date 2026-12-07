@@ -68,6 +68,15 @@ describe("how a slide writes numbers", () => {
   });
 });
 
+describe("a unit that is a word", () => {
+  const sessions = metric(7, "Sessions", { unit: "sessions", format: "number" });
+  it("keeps the letter of scale with the number", () => {
+    expect(writeSlideValue(sessions, 27_900, scaleOf(27_900), data)).toBe("28k sessions");
+    expect(writeSlideValue(sessions, -2_000, scaleOf(27_900), data, { change: true })).toBe("−2k sessions");
+    expect(writeSlideValue(sessions, 815, scaleOf(815), data)).toBe("815 sessions");
+  });
+});
+
 describe("a quarter's weeks", () => {
   it("counts the weeks that begin in the quarter", () => {
     expect(quarterWeeks("2026-11-23", "week", 1)).toEqual({ quarter: "Q4", week: 8, weeks: 13 });
