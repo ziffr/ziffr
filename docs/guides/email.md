@@ -75,7 +75,7 @@ Providers such as Gmail keep deleted mail in Trash for their own period. Ziffr c
 - "The mailbox could not be read." Anything else.
 - Only in **Receive a test email**: "Set up the mailbox first", "Set the mail server and a sender first", "The mail server or the mailbox refused an address with a plus", and "The test email did not arrive in time" (the mailbox may refuse plus addresses, put such mail elsewhere, or be slow).
 
-For now a mailbox alone does not put a reply address on outgoing emails: save `ZIFFR_INBOUND_DOMAIN` and `ZIFFR_INBOUND_SECRET` too (below). With a mailbox set up, the addresses are the mailbox's.
+Mail and the mailbox are all it takes: no inbound domain or signing secret. With a mailbox set up, emails are answered to the mailbox.
 
 ### With a signed forward (advanced)
 
@@ -111,7 +111,7 @@ The mailbox is not needed here. Each email gets a reply address of its own, `rep
   - a message it has already taken;
   - replies after 30 days.
 
-**Values sent without being asked.** A Member can make an address of their own, `add+<secret>@<your inbound domain>`, under Your channels ([spec 0077](../specs/0077-quick-add.md)). It needs nothing more than the setup above: route every address of the inbound domain to the same endpoint. A message counts only from the address the Workspace keeps for that person. With `ZIFFR_INBOUND_AUTHSERV_ID` set and the sender vouched for, it is taken at once; unvouched, it is held until the person confirms it. Ziffr keeps only a hash of the secret; your mail provider sees the full address, so treat its logs as private.
+**Values sent without being asked.** A Member can make an address of their own, `add+<secret>@<your inbound domain>`, under Your channels ([spec 0077](../specs/0077-quick-add.md)). They need the signed forward (a mailbox does not take them), and nothing more than the setup above: route every address of the inbound domain to the same endpoint. A message counts only from the address the Workspace keeps for that person. With `ZIFFR_INBOUND_AUTHSERV_ID` set and the sender vouched for, it is taken at once; unvouched, it is held until the person confirms it. Ziffr keeps only a hash of the secret; your mail provider sees the full address, so treat its logs as private.
 
 ### A forwarder on Cloudflare Email Routing
 

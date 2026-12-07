@@ -5,7 +5,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { NativeSelect } from "@/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { MAILBOX_ALONE_GAP, repliesStanding, type RepliesWay } from "@/lib/replies-standing";
+import { repliesStanding, type RepliesWay } from "@/lib/replies-standing";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -174,14 +174,14 @@ function WayChoice({ value, title, note }: { value: RepliesWay; title: string; n
 /** Replies by email: one status, a choice between the Mailbox and the signed forward, and only the chosen one's
  * fields and test. Choosing saves, removes and changes nothing; both stay mounted so typed text is not lost. */
 function RepliesByEmail({ section, mailbox, replies, view }: { section: SectionView; mailbox: SectionView; replies: RepliesView; view: InstallationSettingsView }) {
-  const standing = repliesStanding(section, mailbox);
-  const [way, setWay] = useState<RepliesWay>(standing.way);
   const mailWorks = view.sections.some((s) => s.id === "mail" && s.working);
+  const standing = repliesStanding(section, mailbox, mailWorks);
+  const [way, setWay] = useState<RepliesWay>(standing.way);
   const [pending, start] = useTransition();
   const router = useRouter();
   const switching = switchingWords(way, section, mailbox);
   // The core's warning about senders where replies work; where they do not, what the chosen way still needs.
-  const detail = standing.working ? section.detail
+  const detail = standing.working ? (standing.word === "Working by mailbox" ? mailbox.detail : section.detail)
     : standing.word === "Off" ? "Replies by email are off. Start with A mailbox."
     : !mailWorks ? "Needs Mail first: replies answer emails Ziffr sent."
     : way === "mailbox" ? mailbox.detail : section.detail;
@@ -202,7 +202,6 @@ function RepliesByEmail({ section, mailbox, replies, view }: { section: SectionV
       {switching && <p role="status" className="max-w-[62ch] text-sm">{switching}</p>}
       <div hidden={way !== "mailbox"} className="space-y-3">
         <p className="max-w-[62ch] text-sm text-muted-foreground">{mailbox.purpose}</p>
-        {!section.working && <p className="max-w-[62ch] text-sm">{MAILBOX_ALONE_GAP}</p>}
         <SectionForm section={mailbox} canSeal={view.canSeal} />
         <Button type="button" variant="outline" disabled={pending || !mailWorks || !mailbox.working}
           onClick={() => start(async () => { await report(receiveTestEmail(), "Arrived."); router.refresh(); })}>

@@ -13,7 +13,7 @@ import { withActionLink } from "./internal/action-link-mail";
 import { withApprovalNote } from "./internal/approval-note";
 import { STOPPED_REASON } from "./prompt-route";
 import { checkedMailHost } from "./mail-hosts";
-import { MAILBOX_IS_READ, mailboxReplyAddressIf } from "./mailbox";
+import { MAILBOX_IS_READ, mailboxConfigured, mailboxReplyAddressIf } from "./mailbox";
 import { effectiveLimit } from "./limits";
 import { assertMayLeave, heldBack, isPracticeWorkspace, neverRouted, PRACTICE_HELD } from "./practice";
 import { sendingLimit } from "./sending-limit";
@@ -218,19 +218,33 @@ export async function sendMail(mail: OutgoingMail, workspaceId: string | null, t
   return (await transport(composed({ to: mail.to, subject: headerSafe(mail.subject), text: String(mail.text), ...(mail.html ? { html: mail.html } : {}), ...(mail.logo ? { logo: mail.logo } : {}), ...(mail.fromName ? { fromName: mail.fromName } : {}), ...(mail.replyTo ? { replyTo: mail.replyTo } : {}), ...(mail.unsubscribe ? { unsubscribe: mail.unsubscribe } : {}), ...(mail.action ? { action: mail.action } : {}) }))).messageId;
 }
 
-/** Whether replies by email come back into Ziffr with these settings (spec 0004, ticket #73): sending works,
+/** Whether the signed forward is set up with these settings (spec 0004, ticket #73): sending works,
  * ZIFFR_INBOUND_DOMAIN names the domain replies go to, and ZIFFR_INBOUND_SECRET (32 characters or more) signs what
- * the provider forwards. Pass the settings in effect (or use inboundOn). */
-export function inboundEnabled(env: Settings): boolean {
+ * the provider forwards. What only the forward can do asks this: its endpoint, its test and Quick add addresses. */
+export function forwardEnabled(env: Settings): boolean {
   return mailEnabled(env) && /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(env.ZIFFR_INBOUND_DOMAIN ?? "") && (env.ZIFFR_INBOUND_SECRET ?? "").length >= 32;
+}
+
+/** Whether replies by email come back into Ziffr with these settings, by either way: sending works, and a Mailbox is
+ * set up and read (spec 0083) or the signed forward is. Pass the settings in effect (or use inboundOn). */
+export function inboundEnabled(env: Settings): boolean {
+  return mailEnabled(env) && ((MAILBOX_IS_READ && mailboxConfigured(env)) || forwardEnabled(env));
 }
 
 /** Whether replies by email come back now, by the settings in effect. */
 export const inboundOn = async (): Promise<boolean> => inboundEnabled(await settingsInEffect());
 
+/** Whether the signed forward is set up now, by the settings in effect. */
+export const forwardOn = async (): Promise<boolean> => forwardEnabled(await settingsInEffect());
+
 /** The reply address of a Delivery's token: at the Mailbox where one is set and read (spec 0083), else at the replies domain of
- * these settings. */
-export const replyAddress = (token: string, settings: Settings) => mailboxReplyAddressIf(MAILBOX_IS_READ, token, settings) ?? `reply+${token}@${String(settings.ZIFFR_INBOUND_DOMAIN).toLowerCase()}`;
+ * these settings. Throws where there is neither, so no address is ever made at an empty domain. */
+export function replyAddress(token: string, settings: Settings): string {
+  const atMailbox = mailboxReplyAddressIf(MAILBOX_IS_READ, token, settings);
+  if (atMailbox) return atMailbox;
+  if (!settings.ZIFFR_INBOUND_DOMAIN) throw new Error("No address for replies is set up.");
+  return `reply+${token}@${settings.ZIFFR_INBOUND_DOMAIN.toLowerCase()}`;
+}
 
 /** The state a new Delivery starts in with these settings: queued when it will really be emailed, else it stays in
  * the Outbox. */

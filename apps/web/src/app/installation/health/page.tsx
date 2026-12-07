@@ -36,7 +36,7 @@ export default async function HealthPage() {
             {view.sections.filter((s) => CONNECTIONS.includes(s.id)).map((s) => (
               <li key={s.id} className="flex flex-wrap items-center gap-2">
                 <Link href={sectionPath(s.id) ?? panelPath("connections")} className={LINK}>{s.title}</Link>
-                <PanelBadge>{s.id === "replies" && mailbox ? repliesStanding(s, mailbox).word : s.working ? "Working" : "Not set up or not working"}</PanelBadge>
+                <PanelBadge>{s.id === "replies" && mailbox ? repliesStanding(s, mailbox, view.sections.some((x) => x.id === "mail" && x.working)).word : s.working ? "Working" : "Not set up or not working"}</PanelBadge>
               </li>
             ))}
           </ul>

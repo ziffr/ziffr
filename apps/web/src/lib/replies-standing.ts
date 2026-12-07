@@ -6,17 +6,14 @@ import type { SectionView } from "@ziffr/core/installation-settings";
 /** The two ways replies come back. */
 export type RepliesWay = "mailbox" | "forward";
 
-/** Said where a Mailbox is the way but the forwarding settings are missing: Ziffr puts a reply address on its emails
- * only with a domain for replies and a signing secret saved (`inboundEnabled`), also when the address then used is the
- * Mailbox's. Delete this, and its uses, once a Mailbox alone switches replies on. */
-export const MAILBOX_ALONE_GAP = "For now a mailbox alone does not switch replies on: Ziffr puts a reply address on its emails only when a domain for replies and a signing secret are saved too, under Forwarding by a mail provider. With a mailbox saved, those addresses are the mailbox's.";
-
 const anySet = (s: SectionView) => s.settings.some((x) => !x.confirmedOnly && (x.source === "page" || x.source === "server" || x.source === "cloud"));
 
-/** The status of the whole section. `replies.working` is the core's word on whether emails get a reply address at
- * all; a Mailbox that is set up wins over the forwarding domain for that address. `way` is the one to show first. */
-export function repliesStanding(replies: SectionView, mailbox: SectionView): { word: "Off" | "Not working" | "Working by mailbox" | "Working by forwarding"; working: boolean; way: RepliesWay } {
-  if (replies.working) return mailbox.working ? { word: "Working by mailbox", working: true, way: "mailbox" } : { word: "Working by forwarding", working: true, way: "forward" };
+/** The status of the whole section. Either way is enough once mail works; a Mailbox that is set up wins over the
+ * forwarding domain for the reply address. `replies.working` says the signed forward is set up, mail included;
+ * `mailbox.working` says the Mailbox is, whatever mail does. `way` is the one to show first. */
+export function repliesStanding(replies: SectionView, mailbox: SectionView, mailWorks: boolean): { word: "Off" | "Not working" | "Working by mailbox" | "Working by forwarding"; working: boolean; way: RepliesWay } {
+  if (mailWorks && mailbox.working) return { word: "Working by mailbox", working: true, way: "mailbox" };
+  if (replies.working) return { word: "Working by forwarding", working: true, way: "forward" };
   const forwardOnly = !anySet(mailbox) && anySet(replies);
   return { word: anySet(mailbox) || anySet(replies) ? "Not working" : "Off", working: false, way: forwardOnly ? "forward" : "mailbox" };
 }

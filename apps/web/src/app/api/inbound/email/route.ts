@@ -3,7 +3,7 @@
 // HMAC-SHA256 of "<timestamp>.<body>" with ZIFFR_INBOUND_SECRET, compared in constant time. Without inbound mail set
 // up, unsigned, stale or too large, it answers 404 or 413 and reads nothing; the core decides the rest.
 import { inboundSigned, MAX_INBOUND_BYTES, parseInbound, receiveEmail } from "@ziffr/core/inbound-email";
-import { inboundOn } from "@ziffr/core/mail";
+import { forwardOn } from "@ziffr/core/mail";
 
 const answer = (status: number, body?: unknown) => (body === undefined ? new Response(null, { status, headers: { "cache-control": "no-store" } }) : Response.json(body, { status, headers: { "cache-control": "no-store" } }));
 
@@ -33,7 +33,8 @@ async function readLimited(req: Request): Promise<Uint8Array | null> {
 
 /** Takes one forwarded email. */
 export async function POST(req: Request) {
-  if (!(await inboundOn())) return answer(404);
+  // Closed without the forward's own domain and secret, also where a Mailbox takes replies.
+  if (!(await forwardOn())) return answer(404);
   const body = await readLimited(req);
   if (!body) return answer(413);
   if (!(await signed(req, body))) return answer(404);
