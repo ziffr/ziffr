@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/people",
   "name": "People and HR",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "summary": "Headcount, hires, leavers, open roles, time to hire, absence and engagement, with attrition worked out, a monthly dashboard, a monthly people report deck and a Workflow that asks HR for the month's figures.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.21",
+  "ziffr": ">=0.23",
   "audience": {
     "functions": [
       "people"
@@ -61,7 +61,9 @@
     "metrics": [
       {
         "key": "headcount",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Headcount",
@@ -90,7 +92,9 @@
       },
       {
         "key": "hires",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Hires",
@@ -117,7 +121,9 @@
       },
       {
         "key": "leavers",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Leavers",
@@ -145,7 +151,9 @@
       },
       {
         "key": "open-roles",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Open roles",
@@ -172,7 +180,9 @@
       },
       {
         "key": "time-to-hire",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Time to hire",
@@ -201,7 +211,9 @@
       },
       {
         "key": "absence-rate",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Absence rate",
@@ -232,7 +244,9 @@
       },
       {
         "key": "engagement",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Engagement score",
@@ -410,7 +424,7 @@
       {
         "key": "monthly-people-report",
         "template": {
-          "format": "ziffr.deck-template/2",
+          "format": "ziffr.deck-template/4",
           "name": "Monthly people report",
           "description": "A cover and five slides for the month: headline figures, the team, hiring, absence and engagement, highlights and risks.",
           "slots": [
@@ -449,1119 +463,112 @@
           ],
           "slides": [
             {
-              "cover": true,
-              "shapes": [
-                {
-                  "shape": "element",
-                  "x": 0,
-                  "y": 0,
-                  "w": 780,
-                  "h": 720,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 780,
-                  "y": 0,
-                  "w": 500,
-                  "h": 720,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 64,
-                  "y": 210,
-                  "w": 96,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "violet"
-                },
-                {
-                  "shape": "box",
-                  "x": 64,
-                  "y": 470,
-                  "w": 140,
-                  "h": 140,
-                  "fill": "none",
-                  "color": "violet",
-                  "geo": "ellipse"
-                },
-                {
-                  "shape": "box",
-                  "x": 166,
-                  "y": 470,
-                  "w": 140,
-                  "h": 140,
-                  "fill": "none",
-                  "color": "violet",
-                  "geo": "ellipse"
-                },
-                {
-                  "shape": "box",
-                  "x": 268,
-                  "y": 470,
-                  "w": 140,
-                  "h": 140,
-                  "fill": "none",
-                  "color": "violet",
-                  "geo": "ellipse"
-                },
-                {
-                  "shape": "box",
-                  "x": 370,
-                  "y": 470,
-                  "w": 140,
-                  "h": 140,
-                  "fill": "none",
-                  "color": "violet",
-                  "geo": "ellipse"
-                },
-                {
-                  "shape": "box",
-                  "x": 472,
-                  "y": 470,
-                  "w": 140,
-                  "h": 140,
-                  "fill": "none",
-                  "color": "violet",
-                  "geo": "ellipse"
-                },
-                {
-                  "shape": "box",
-                  "x": 574,
-                  "y": 470,
-                  "w": 140,
-                  "h": 140,
-                  "fill": "none",
-                  "color": "violet",
-                  "geo": "ellipse"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 234,
-                  "w": 652,
-                  "h": 134,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Monthly people",
-                      "report"
-                    ],
-                    "font": "heading",
-                    "size": 58,
-                    "line": 1.1,
-                    "tone": "cover-text"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 390,
-                  "w": 652,
-                  "h": 24,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{period} · For the management team"
-                    ],
-                    "size": 20,
-                    "tone": "cover-text",
-                    "opacity": 0.82,
-                    "empty": "For the management team"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 649,
-                  "w": 652,
-                  "h": 15,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      ""
-                    ],
-                    "size": 12,
-                    "tone": "cover-text",
-                    "opacity": 0.7,
-                    "foot": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 836,
-                  "y": 56,
-                  "w": 388,
-                  "h": 608,
-                  "element": {
-                    "kind": "list",
-                    "title": "Agenda",
-                    "items": [
-                      {
-                        "text": "Headline figures"
-                      },
-                      {
-                        "text": "The team"
-                      },
-                      {
-                        "text": "Hiring"
-                      },
-                      {
-                        "text": "Absence and engagement"
-                      },
-                      {
-                        "text": "Highlights and risks"
-                      }
-                    ]
-                  }
-                }
+              "type": "cover"
+            },
+            {
+              "type": "table",
+              "slots": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              "options": {
+                "cards": 4,
+                "periods": 12
+              },
+              "kicker": "Headline figures",
+              "says": "Headcount of {value:0}, {change:0}"
+            },
+            {
+              "type": "chart",
+              "slots": [
+                0,
+                4,
+                5
+              ],
+              "options": {
+                "periods": 12,
+                "side": 2,
+                "ask": "Why"
+              },
+              "kicker": "The team",
+              "says": "Headcount of {value:0}, hires: {value:1}, leavers: {value:2}",
+              "questions": [
+                "Why did people leave, and what did new people join for?"
               ]
             },
             {
-              "shapes": [
-                {
-                  "shape": "box",
-                  "x": 0,
-                  "y": 2,
-                  "w": 1280,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "violet"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 960,
-                  "h": 29,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Headline figures · {period}"
-                    ],
-                    "lead": "People",
-                    "leadTone": "ink",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Headline figures"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Headcount of {latest}, {change} on the month before"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "How is the team doing?"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr · {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "strong": true
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 356,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    1
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 648,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    2
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 940,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    3
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 290,
-                  "w": 1152,
-                  "h": 370,
-                  "element": {
-                    "kind": "metric-table",
-                    "periods": 12
-                  },
-                  "slots": [
-                    4,
-                    5,
-                    6,
-                    7
-                  ]
-                }
+              "type": "chart",
+              "slots": [
+                6,
+                3
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "leadLast": true,
+                "ask": "What to watch"
+              },
+              "kicker": "Hiring",
+              "says": "Open roles: {value:1}, time to hire: {value:0}",
+              "questions": [
+                "Which roles are hard to fill, and what would help?"
               ]
             },
             {
-              "shapes": [
-                {
-                  "shape": "box",
-                  "x": 0,
-                  "y": 2,
-                  "w": 1280,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "violet"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 960,
-                  "h": 29,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  The team · {period}"
-                    ],
-                    "lead": "People",
-                    "leadTone": "ink",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  The team"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Headcount of {latest 1}, hires: {latest 2}, leavers: {latest 3}"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "Who joined and who left?"
-                  },
-                  "slots": [
-                    0,
-                    4,
-                    5
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr · {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 160,
-                  "w": 760,
-                  "h": 490,
-                  "element": {
-                    "kind": "columns",
-                    "periods": 12
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 160,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    4
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 288,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    5
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 224,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 444,
-                  "w": 304,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Why"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "ink"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "violet"
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 470,
-                  "w": 304,
-                  "h": 168,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Why did people leave, and what did new people join for?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
-                }
+              "type": "chart",
+              "slots": [
+                2,
+                7
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "ask": "Why"
+              },
+              "kicker": "Absence and engagement",
+              "says": "Absence at {value:0}, engagement at {value:1}",
+              "questions": [
+                "What do people tell us, and what do we change?"
               ]
             },
             {
-              "shapes": [
-                {
-                  "shape": "box",
-                  "x": 0,
-                  "y": 2,
-                  "w": 1280,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "violet"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 960,
-                  "h": 29,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Hiring · {period}"
-                    ],
-                    "lead": "People",
-                    "leadTone": "ink",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Hiring"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Open roles: {latest 1}, time to hire: {latest 2}"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "How is hiring going?"
-                  },
-                  "slots": [
-                    3,
-                    6
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr · {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 160,
-                  "w": 760,
-                  "h": 490,
-                  "element": {
-                    "kind": "columns",
-                    "periods": 12
-                  },
-                  "slots": [
-                    6
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 160,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    3
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 288,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    6
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 224,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 444,
-                  "w": 304,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What to watch"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "ink"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "violet"
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 470,
-                  "w": 304,
-                  "h": 168,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Which roles are hard to fill, and what would help?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
-                }
-              ]
-            },
-            {
-              "shapes": [
-                {
-                  "shape": "box",
-                  "x": 0,
-                  "y": 2,
-                  "w": 1280,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "violet"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 960,
-                  "h": 29,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Absence and engagement · {period}"
-                    ],
-                    "lead": "People",
-                    "leadTone": "ink",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Absence and engagement"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Absence at {latest 1}, attrition at {latest 2}"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "How well are people?"
-                  },
-                  "slots": [
-                    2,
-                    1
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr · {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 160,
-                  "w": 760,
-                  "h": 490,
-                  "element": {
-                    "kind": "columns",
-                    "periods": 12
-                  },
-                  "slots": [
-                    2
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 160,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    2
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 288,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the quarter before",
-                    "signal": true
-                  },
-                  "slots": [
-                    7
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 224,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 444,
-                  "w": 304,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Why"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "ink"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "violet"
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 470,
-                  "w": 304,
-                  "h": 168,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What do people tell us, and what do we change?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
-                }
-              ]
-            },
-            {
-              "shapes": [
-                {
-                  "shape": "box",
-                  "x": 0,
-                  "y": 2,
-                  "w": 1280,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "violet"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 960,
-                  "h": 29,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Highlights and risks · {period}"
-                    ],
-                    "lead": "People",
-                    "leadTone": "ink",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Highlights and risks"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Highlights, risks, and what we do next"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr · {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 150,
-                  "w": 552,
-                  "h": 300,
-                  "element": {
-                    "kind": "list",
-                    "title": "Highlights",
-                    "items": [
-                      {
-                        "text": "What are we proud of?"
-                      },
-                      {
-                        "text": "Who joined or grew into a new role?"
-                      },
-                      {
-                        "text": "What should we keep doing?"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 664,
-                  "y": 150,
-                  "w": 552,
-                  "h": 300,
-                  "element": {
-                    "kind": "list",
-                    "title": "Risks",
-                    "items": [
-                      {
-                        "text": "Where is the team stretched?"
-                      },
-                      {
-                        "text": "Which roles are a risk if empty?"
-                      },
-                      {
-                        "text": "What would reduce the risk?"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 466,
-                  "w": 1152,
-                  "h": 186,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 64,
-                  "y": 466,
-                  "w": 1152,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "violet"
-                },
-                {
-                  "shape": "element",
-                  "x": 92,
-                  "y": 486,
-                  "w": 1096,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Decisions needed"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "cover-text"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 92,
-                  "y": 514,
-                  "w": 1096,
-                  "h": 124,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What needs a decision, from whom, and by when?"
-                    ],
-                    "size": 20,
-                    "line": 1.5,
-                    "tone": "cover-text"
-                  }
-                }
+              "type": "review",
+              "slots": [
+                0,
+                1
+              ],
+              "options": {
+                "left": "Highlights",
+                "right": "Risks",
+                "next": "Decisions needed"
+              },
+              "kicker": "Highlights and risks",
+              "says": "Highlights, risks, and what we do next",
+              "questions": [
+                "What are we proud of?",
+                "Who joined or grew into a new role?",
+                "What should we keep doing?",
+                "Where is the team stretched?",
+                "Which roles are a risk if empty?",
+                "What would reduce the risk?",
+                "What needs a decision, from whom, and by when?"
               ]
             }
-          ]
+          ],
+          "design": "kicker",
+          "accent": "violet",
+          "art": "rings",
+          "topic": "People",
+          "subtitle": "For the management team",
+          "about": false
         }
       }
     ],
