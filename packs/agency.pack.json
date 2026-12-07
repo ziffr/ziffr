@@ -418,62 +418,56 @@
                 {
                   "shape": "box",
                   "x": 64,
-                  "y": 510,
-                  "w": 112,
-                  "h": 112,
-                  "fill": "solid",
-                  "color": "grey",
-                  "geo": "hexagon"
+                  "y": 530,
+                  "w": 122,
+                  "h": 96,
+                  "fill": "none",
+                  "color": "grey"
                 },
                 {
                   "shape": "box",
-                  "x": 168,
-                  "y": 462,
-                  "w": 112,
-                  "h": 112,
-                  "fill": "solid",
-                  "color": "grey",
-                  "geo": "hexagon"
+                  "x": 170,
+                  "y": 512,
+                  "w": 122,
+                  "h": 96,
+                  "fill": "none",
+                  "color": "grey"
                 },
                 {
                   "shape": "box",
-                  "x": 272,
-                  "y": 510,
-                  "w": 112,
-                  "h": 112,
-                  "fill": "solid",
-                  "color": "grey",
-                  "geo": "hexagon"
+                  "x": 276,
+                  "y": 494,
+                  "w": 122,
+                  "h": 96,
+                  "fill": "none",
+                  "color": "grey"
                 },
                 {
                   "shape": "box",
-                  "x": 376,
-                  "y": 462,
-                  "w": 112,
-                  "h": 112,
-                  "fill": "solid",
-                  "color": "grey",
-                  "geo": "hexagon"
+                  "x": 382,
+                  "y": 476,
+                  "w": 122,
+                  "h": 96,
+                  "fill": "none",
+                  "color": "grey"
                 },
                 {
                   "shape": "box",
-                  "x": 480,
-                  "y": 510,
-                  "w": 112,
-                  "h": 112,
-                  "fill": "solid",
-                  "color": "grey",
-                  "geo": "hexagon"
+                  "x": 488,
+                  "y": 458,
+                  "w": 122,
+                  "h": 96,
+                  "fill": "none",
+                  "color": "grey"
                 },
                 {
                   "shape": "box",
-                  "x": 600,
-                  "y": 486,
-                  "w": 116,
-                  "h": 116,
-                  "fill": "solid",
-                  "color": "grey",
-                  "geo": "diamond"
+                  "x": 594,
+                  "y": 440,
+                  "w": 122,
+                  "h": 96,
+                  "fill": "none",
+                  "color": "grey"
                 },
                 {
                   "shape": "element",

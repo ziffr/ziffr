@@ -477,202 +477,282 @@
                 {
                   "shape": "box",
                   "x": 64,
-                  "y": 600,
-                  "w": 100,
-                  "h": 28,
-                  "fill": "solid",
-                  "color": "blue",
-                  "geo": "oval"
+                  "y": 592,
+                  "w": 12,
+                  "h": 34,
+                  "fill": "none",
+                  "color": "blue"
+                },
+                {
+                  "shape": "element",
+                  "x": 66,
+                  "y": 588,
+                  "w": 14,
+                  "h": 42,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
                 },
                 {
                   "shape": "box",
-                  "x": 64,
+                  "x": 114,
+                  "y": 574,
+                  "w": 12,
+                  "h": 52,
+                  "fill": "none",
+                  "color": "blue"
+                },
+                {
+                  "shape": "element",
+                  "x": 116,
                   "y": 570,
-                  "w": 100,
-                  "h": 28,
-                  "fill": "solid",
-                  "color": "blue",
-                  "geo": "oval"
+                  "w": 14,
+                  "h": 60,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
                 },
                 {
                   "shape": "box",
-                  "x": 192,
-                  "y": 600,
-                  "w": 100,
-                  "h": 28,
-                  "fill": "solid",
-                  "color": "blue",
-                  "geo": "oval"
+                  "x": 164,
+                  "y": 582,
+                  "w": 12,
+                  "h": 44,
+                  "fill": "none",
+                  "color": "blue"
+                },
+                {
+                  "shape": "element",
+                  "x": 166,
+                  "y": 578,
+                  "w": 14,
+                  "h": 52,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
                 },
                 {
                   "shape": "box",
-                  "x": 192,
-                  "y": 570,
-                  "w": 100,
-                  "h": 28,
-                  "fill": "solid",
-                  "color": "blue",
-                  "geo": "oval"
+                  "x": 214,
+                  "y": 560,
+                  "w": 12,
+                  "h": 66,
+                  "fill": "none",
+                  "color": "blue"
+                },
+                {
+                  "shape": "element",
+                  "x": 216,
+                  "y": 556,
+                  "w": 14,
+                  "h": 74,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
                 },
                 {
                   "shape": "box",
-                  "x": 192,
-                  "y": 540,
-                  "w": 100,
-                  "h": 28,
-                  "fill": "solid",
-                  "color": "blue",
-                  "geo": "oval"
+                  "x": 264,
+                  "y": 546,
+                  "w": 12,
+                  "h": 80,
+                  "fill": "none",
+                  "color": "blue"
+                },
+                {
+                  "shape": "element",
+                  "x": 266,
+                  "y": 542,
+                  "w": 14,
+                  "h": 88,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
                 },
                 {
                   "shape": "box",
-                  "x": 320,
-                  "y": 600,
-                  "w": 100,
-                  "h": 28,
-                  "fill": "solid",
-                  "color": "blue",
-                  "geo": "oval"
+                  "x": 314,
+                  "y": 554,
+                  "w": 12,
+                  "h": 72,
+                  "fill": "none",
+                  "color": "blue"
+                },
+                {
+                  "shape": "element",
+                  "x": 316,
+                  "y": 550,
+                  "w": 14,
+                  "h": 80,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
                 },
                 {
                   "shape": "box",
-                  "x": 320,
-                  "y": 570,
-                  "w": 100,
-                  "h": 28,
-                  "fill": "solid",
-                  "color": "blue",
-                  "geo": "oval"
+                  "x": 364,
+                  "y": 530,
+                  "w": 12,
+                  "h": 96,
+                  "fill": "none",
+                  "color": "blue"
+                },
+                {
+                  "shape": "element",
+                  "x": 366,
+                  "y": 526,
+                  "w": 14,
+                  "h": 104,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
                 },
                 {
                   "shape": "box",
-                  "x": 320,
-                  "y": 540,
-                  "w": 100,
-                  "h": 28,
-                  "fill": "solid",
-                  "color": "blue",
-                  "geo": "oval"
+                  "x": 414,
+                  "y": 514,
+                  "w": 12,
+                  "h": 112,
+                  "fill": "none",
+                  "color": "blue"
                 },
                 {
-                  "shape": "box",
-                  "x": 320,
+                  "shape": "element",
+                  "x": 416,
                   "y": 510,
-                  "w": 100,
-                  "h": 28,
-                  "fill": "solid",
-                  "color": "blue",
-                  "geo": "oval"
+                  "w": 14,
+                  "h": 120,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
                 },
                 {
                   "shape": "box",
-                  "x": 448,
-                  "y": 600,
-                  "w": 100,
-                  "h": 28,
-                  "fill": "solid",
-                  "color": "blue",
-                  "geo": "oval"
+                  "x": 464,
+                  "y": 524,
+                  "w": 12,
+                  "h": 102,
+                  "fill": "none",
+                  "color": "blue"
+                },
+                {
+                  "shape": "element",
+                  "x": 466,
+                  "y": 520,
+                  "w": 14,
+                  "h": 110,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
                 },
                 {
                   "shape": "box",
-                  "x": 448,
-                  "y": 570,
-                  "w": 100,
-                  "h": 28,
-                  "fill": "solid",
-                  "color": "blue",
-                  "geo": "oval"
+                  "x": 514,
+                  "y": 498,
+                  "w": 12,
+                  "h": 128,
+                  "fill": "none",
+                  "color": "blue"
+                },
+                {
+                  "shape": "element",
+                  "x": 516,
+                  "y": 494,
+                  "w": 14,
+                  "h": 136,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
                 },
                 {
                   "shape": "box",
-                  "x": 448,
-                  "y": 540,
-                  "w": 100,
-                  "h": 28,
-                  "fill": "solid",
-                  "color": "blue",
-                  "geo": "oval"
-                },
-                {
-                  "shape": "box",
-                  "x": 448,
-                  "y": 510,
-                  "w": 100,
-                  "h": 28,
-                  "fill": "solid",
-                  "color": "blue",
-                  "geo": "oval"
-                },
-                {
-                  "shape": "box",
-                  "x": 448,
+                  "x": 564,
                   "y": 480,
-                  "w": 100,
-                  "h": 28,
-                  "fill": "solid",
-                  "color": "blue",
-                  "geo": "oval"
+                  "w": 12,
+                  "h": 146,
+                  "fill": "none",
+                  "color": "blue"
+                },
+                {
+                  "shape": "element",
+                  "x": 566,
+                  "y": 476,
+                  "w": 14,
+                  "h": 154,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
                 },
                 {
                   "shape": "box",
-                  "x": 576,
-                  "y": 600,
-                  "w": 100,
-                  "h": 28,
-                  "fill": "solid",
-                  "color": "blue",
-                  "geo": "oval"
+                  "x": 614,
+                  "y": 488,
+                  "w": 12,
+                  "h": 138,
+                  "fill": "none",
+                  "color": "blue"
+                },
+                {
+                  "shape": "element",
+                  "x": 616,
+                  "y": 484,
+                  "w": 14,
+                  "h": 146,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
                 },
                 {
                   "shape": "box",
-                  "x": 576,
-                  "y": 570,
-                  "w": 100,
-                  "h": 28,
-                  "fill": "solid",
-                  "color": "blue",
-                  "geo": "oval"
+                  "x": 664,
+                  "y": 462,
+                  "w": 12,
+                  "h": 164,
+                  "fill": "none",
+                  "color": "blue"
+                },
+                {
+                  "shape": "element",
+                  "x": 666,
+                  "y": 458,
+                  "w": 14,
+                  "h": 172,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
                 },
                 {
                   "shape": "box",
-                  "x": 576,
-                  "y": 540,
-                  "w": 100,
-                  "h": 28,
-                  "fill": "solid",
-                  "color": "blue",
-                  "geo": "oval"
+                  "x": 714,
+                  "y": 446,
+                  "w": 12,
+                  "h": 180,
+                  "fill": "none",
+                  "color": "blue"
                 },
                 {
-                  "shape": "box",
-                  "x": 576,
-                  "y": 510,
-                  "w": 100,
-                  "h": 28,
-                  "fill": "solid",
-                  "color": "blue",
-                  "geo": "oval"
-                },
-                {
-                  "shape": "box",
-                  "x": 576,
-                  "y": 480,
-                  "w": 100,
-                  "h": 28,
-                  "fill": "solid",
-                  "color": "blue",
-                  "geo": "oval"
-                },
-                {
-                  "shape": "box",
-                  "x": 576,
-                  "y": 450,
-                  "w": 100,
-                  "h": 28,
-                  "fill": "solid",
-                  "color": "blue",
-                  "geo": "oval"
+                  "shape": "element",
+                  "x": 716,
+                  "y": 442,
+                  "w": 14,
+                  "h": 188,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
                 },
                 {
                   "shape": "element",
