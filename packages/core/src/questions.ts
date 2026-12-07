@@ -14,7 +14,7 @@ import { finishTask, postReply } from "./threads";
 import { changeActionState } from "./action-state";
 import { FROM_APP, type ChangeSource } from "./webhook-events";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { CONNECTOR_IDS, choosable, type ConnectorId, type PreferenceKind } from "./connectors/index";
+import { choosable, type ConnectorId, type PreferenceKind } from "./connectors/index";
 import type { ActionKind, Period } from "./types";
 import { periodStart } from "./periods";
 import { yearStartFor } from "./fiscal-year";
@@ -56,7 +56,7 @@ export async function ask(actor: Actor, input: AskInput): Promise<number> {
     read_group_id: group ? input.readGroupId : null,
   }]).catch((e) => { throw e instanceof Forbidden ? e : new Error("The question could not be sent."); }) as { id: number }[];
   // The assignee hears it where they want to, or where the asker chose for this one message.
-  const via = input.via && CONNECTOR_IDS.includes(input.via) ? input.via : null;
+  const via = input.via && (ws === DEMO_WORKSPACE_ID || choosable(input.via)) ? input.via : null;
   await deliver({ kind, actionId: data.id, senderId: actor.personId, recipientId: input.assigneeId, via });
   return data.id;
 }

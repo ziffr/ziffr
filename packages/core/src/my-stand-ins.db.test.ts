@@ -4,7 +4,7 @@ import { db } from "./db";
 import { waysFor } from "./deliveries";
 import { myStandIns } from "./my-stand-ins";
 import { myDeliverySettings } from "./profile";
-import { setPreference } from "./questions";
+import { ask, setPreference } from "./questions";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -35,5 +35,13 @@ describe("the ticket system as a Delivery Preference", () => {
     await db().from("delivery_preferences").insert({ workspace_id: w.id, user_id: ben, kind: "task", connector: "tickets", position: 0 });
     expect(await waysFor(w.id, ben, "task")).toEqual(["slack"]);
     expect((await myDeliverySettings(w.actor(ben, "member"))).mine).toEqual([]);
+  });
+
+  it("cannot be picked for one message either", async () => {
+    const w = await ws(); const owner = await w.person("owner"); const ben = await w.person("member");
+    const metric = await w.metric(owner, { name: "Orders" });
+    const id = await ask(w.actor(owner), { metricId: metric.id, period: "2026-01-01", assigneeId: ben, kind: "task", text: "Look into it", via: "tickets" });
+    const { data } = await db().from("deliveries").select("connector").eq("action_id", id).eq("recipient_id", ben);
+    expect(data).toEqual([{ connector: "email" }]);
   });
 });

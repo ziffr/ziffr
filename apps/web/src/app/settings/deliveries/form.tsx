@@ -31,6 +31,8 @@ export function SendChoices({ viewer, mine, team, usable }: { viewer: string; mi
   const of = (list: Pref[], kind: PreferenceKind) => list.filter((p) => p.kind === kind).map((p) => p.connector as ConnectorId);
   const choices = (chosen: string | undefined) => [...usable, ...(chosen && chosen !== "mixed" && !usable.includes(chosen as ConnectorId) ? [chosen as ConnectorId] : [])];
   const options = (chosen: string | undefined) => choices(chosen).map((c) => <option key={c} value={c}>{CONNECTORS[c].label}{usable.includes(c) ? "" : " (not connected)"}</option>);
+  // The cost note only where WhatsApp is what a kind goes by now: the own choice, else the team's.
+  const byWhatsApp = KINDS.some((k) => (of(mine, k).length ? of(mine, k) : of(team, k)).includes("whatsapp"));
   const save = (changes: [PreferenceKind, ConnectorId | ConnectorId[] | null][]) => start(async () => {
     try {
       for (const [kind, value] of changes) unwrap(await setPreference(viewer, kind, value));
@@ -48,7 +50,7 @@ export function SendChoices({ viewer, mine, team, usable }: { viewer: string; mi
           {one === "mixed" && <option value="mixed" disabled>Different for each type</option>}
           {options(one)}
         </NativeSelect>
-        <FieldDescription>Whoever asks can pick another way for one message.{usable.includes("whatsapp") ? ` ${WHATSAPP_COST_NOTICE}` : ""}</FieldDescription>
+        <FieldDescription>Whoever asks can pick another way for one message.{byWhatsApp ? ` ${WHATSAPP_COST_NOTICE}` : ""}</FieldDescription>
       </Field>
       <details className="group" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-medium [&::-webkit-details-marker]:hidden"><ChevronRight aria-hidden className="size-4 group-open:rotate-90" />Choose by type instead</summary>
@@ -56,7 +58,7 @@ export function SendChoices({ viewer, mine, team, usable }: { viewer: string; mi
           {KINDS.map((kind) => kind === "reminder" ? (
             <Field key={kind} className="sm:col-span-2">
               <FieldLabel>{LABELS[kind]}</FieldLabel>
-              <PromptWays only={usable} offerTeams={false} offerWhatsApp={usable.includes("whatsapp")} label={LABELS[kind]} list={of(mine, kind)} teamDefault={of(team, kind)} disabled={pending} onChange={(next) => save([[kind, next]])} />
+              <PromptWays only={usable} offerTeams={false} offerWhatsApp={false} label={LABELS[kind]} list={of(mine, kind)} teamDefault={of(team, kind)} disabled={pending} onChange={(next) => save([[kind, next]])} />
               <FieldDescription>Up to three ways at once. The first answer counts, and reminders go by the first way only.</FieldDescription>
             </Field>
           ) : (

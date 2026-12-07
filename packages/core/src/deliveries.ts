@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import { db } from "./db";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
-import { CONNECTORS, CONNECTOR_IDS, PREFERENCE_KIND, choosable, type ConnectorId, type DeliveryKind } from "./connectors/index";
+import { CONNECTORS, PREFERENCE_KIND, choosable, type ConnectorId, type DeliveryKind } from "./connectors/index";
 import { FORM_LINK, inboundEnabled, initialMailState } from "./mail";
 import { appendedLink, unlinked } from "./mail-links";
 import { initialDeliveryState, sendQueuedNow } from "./outbound";
@@ -114,7 +114,7 @@ export async function deliver(input: { kind: DeliveryKind; actionId: number; sen
   // as written and kept, reads "Someone" for the sender.
   const { data: member } = await db().from("memberships").select("role").eq("workspace_id", a.workspace_id).eq("user_id", recipient.id).maybeSingle();
   const sender: Profile = member?.role === "guest" ? { ...named, name: "Someone" } : named;
-  const via = input.via && CONNECTOR_IDS.includes(input.via) ? input.via : await connectorFor(a.workspace_id, recipient.id, input.kind, a.id);
+  const via = input.via && (a.workspace_id === DEMO_WORKSPACE_ID || choosable(input.via)) ? input.via : await connectorFor(a.workspace_id, recipient.id, input.kind, a.id);
   const c = CONNECTORS[via];
   // The Metric's name is sealed, so it is read on its own and opened rather than embedded in the Action. A Checklist Task
   // (spec 0045) has no Metric: it is about its Workflow and period, and the message says so where a Metric's name would be.
@@ -204,7 +204,7 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   // The person's chosen ways count only where the Metric accepts answers; else the first way both allow that reaches
   // them (prompt-route.ts). With none, the Prompt waits in the Outbox and the owner is told, never sent elsewhere.
   // An explicit way (ask me now) is one way; the person's list is every way they chose, at once.
-  const chosen = input.via && CONNECTOR_IDS.includes(input.via) ? [input.via] : await waysFor(metric.workspace_id, person.id, "prompt");
+  const chosen = input.via && (metric.workspace_id === DEMO_WORKSPACE_ID || choosable(input.via)) ? [input.via] : await waysFor(metric.workspace_id, person.id, "prompt");
   const accepts = offeredWays(metric.sources as SourceId[]);
   const plan = await planPrompt(metric.workspace_id, person.id, accepts, chosen, true);
   if (!plan.routes.length) return input.quietly ? false : keepNotSent({ metric: { id: metric.id, name: metric.name, slug: metric.slug as string, ownerId: metric.owner_id as string, workspaceId: metric.workspace_id }, person: person as Profile, tokenId: token.id, chosen: chosen[0], question, reason: notSentReason(accepts, plan.mailReplies, plan.reach) });
