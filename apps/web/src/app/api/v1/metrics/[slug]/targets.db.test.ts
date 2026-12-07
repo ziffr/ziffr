@@ -1,6 +1,6 @@
 // Changing a Metric's targets through the API (ticket #211; GLOSSARY: Target Range, Target Series, Projection):
 // PATCH /metrics/{slug}, and GET and POST /metrics/{slug}/target-series and /projections. Writing needs metrics:edit
-// and a creator who owns the Metric or is its Editor, never a Guest; reading needs metrics:read and a visible Metric.
+// and a creator who owns the Metric or is its Editor; a Guest has no key; reading needs metrics:read and a visible Metric.
 import { afterEach, describe, expect, it } from "vitest";
 import { createAccessKey } from "@ziffr/core/access-keys";
 import { share } from "@ziffr/core/sharing";
@@ -124,16 +124,16 @@ describe("targets through the API", () => {
 
   it("refuses a key whose creator is now a Guest, even for their own Metric", async () => {
     const { w, ben, mine, writer } = await setup();
-    // A Guest owns nothing: the Metric is Ben's no more, but he edits it through a Share; as a Guest he still changes nothing.
+    // A Guest owns nothing: the Metric is Ben's no more, but he edits it through a Share; as a Guest their key works no longer.
     const sara = await w.person("owner");
     await changeRows("metrics", { id: mine.id }, { owner_id: sara });
     await share(w.actor(sara), "metric", mine.id, ben, "editor");
     await w.setRole(ben, "guest");
     const r = await patch(mine.slug, writer, { target_min: 1 });
-    expect(r.status).toBe(403);
-    expect((await r.json()).error.message).toMatch(/may not change Metrics/);
-    expect((await setTargets(mine.slug, writer, [{ period: "2027-01-01", value: 1 }])).status).toBe(403);
-    expect((await setProjections(mine.slug, writer, [{ period: month(1), value: 1 }])).status).toBe(403);
+    expect(r.status).toBe(401);
+    expect((await setTargets(mine.slug, writer, [{ period: "2027-01-01", value: 1 }])).status).toBe(401);
+    expect((await setProjections(mine.slug, writer, [{ period: month(1), value: 1 }])).status).toBe(401);
+    expect((await getMetrics(w.id)).find((m) => m.id === mine.id)?.target_min).toBeNull();
   });
 
   it("reads and changes the Unusual Value check of a Workflow the key's creator owns", async () => {

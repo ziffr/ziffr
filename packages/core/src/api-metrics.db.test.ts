@@ -116,6 +116,9 @@ describe("createMetricWithKey", () => {
     const { secret } = await keyFor(w, ben);
     await db().from("memberships").update({ role: "guest" }).eq("workspace_id", w.id).eq("user_id", ben);
     expect(await actorForKey(secret)).toBeNull();
+    // The core refuses a Guest on its own too, should one ever be handed a key's Actor.
+    const guestKey: KeyActor = { personId: gus, workspaceId: w.id, role: "guest", key: { id: "0", scopes: ["metrics:write"] } };
+    await expect(createMetricWithKey(guestKey, { name: "X" }, fx())).rejects.toEqual(forbidden);
     const demoKey: KeyActor = { personId: "sara", workspaceId: DEMO_WORKSPACE_ID, role: "owner", key: { id: "0", scopes: ["metrics:write"] } };
     await expect(createMetricWithKey(demoKey, { name: "X" }, fx())).rejects.toEqual(forbidden);
     const { data } = await db().from("metrics").select("id").eq("workspace_id", w.id);

@@ -64,7 +64,7 @@ describe("which keys may hold the scopes", () => {
     expect(() => checkKeyRequest(w.actor(ben, "member"), ["shares:write"], date)).not.toThrow();
     expect(() => checkKeyRequest(w.actor(ben, "member"), ["groups:write"], date)).toThrow(/cannot manage groups/);
     expect(() => checkKeyRequest(w.actor(ben, "member"), ["people:write"], date)).toThrow(/cannot invite or remove people/);
-    expect(() => checkKeyRequest(w.actor(gia, "guest"), ["shares:write"], date)).toThrow(/cannot share/);
+    expect(() => checkKeyRequest(w.actor(gia, "guest"), ["shares:write"], date)).toThrow(/Guest creates nothing/);
     // An assistant's connection (OAuth) is checked with forAssistant: even an Owner's choice cannot include them.
     for (const s of ["shares:write", "groups:write", "people:write"] as Scope[]) {
       expect(() => checkKeyRequest(w.actor(sara), ["metrics:read", s], date, { assistant: true })).toThrow(/cannot be allowed/);
