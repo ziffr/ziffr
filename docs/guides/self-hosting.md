@@ -101,6 +101,7 @@ Set these where the app runs. `.env.example` has them all with a comment each.
 | `ZIFFR_DEMO_ONLY` | `1` makes this Ziffr a public demo and nothing else: nobody signs in or makes an account, and the sign-in page offers only the demo |
 | `ZIFFR_DEMO_ADDRESS_KEY` | Only where visitors may change the demo (`ZIFFR_DEMO_CHANGES`, in effect only with `ZIFFR_DEMO_ONLY=1`): a secret of at least 32 characters (`openssl rand -hex 32`) under which changes are counted per network address. See [Running a public demo that visitors may change](#running-a-public-demo-that-visitors-may-change) |
 | `ZIFFR_FEEDBACK_PROMPT` | `true` to ask signed-in people now and then whether they like Ziffr (with a link to the repository on GitHub), `false` never; off unless set, on for hosted Ziffr; or choose on the Installation settings page |
+| `ZIFFR_TIPS` | `true` to offer Tips by email to people who say yes; off unless set; or choose on the Installation settings page |
 | `ZIFFR_FEEDBACK_PER_DAY` | The most feedback the whole Installation takes in 24 hours, central version (ziffr.net) only; 20 to 100,000, `200` unless set; or choose on the Installation settings page |
 | `ZIFFR_USER_GUIDE_URL` | Where the app's "User guide" link leads, if your team keeps its guide elsewhere; without it, Ziffr's own guide at `/guide` ([user guide](../user-guide/README.md)) |
 | `ZIFFR_USER_GUIDE_DIR` | A folder of guide chapters other than `docs/user-guide`, such as a translated copy, optional |
@@ -393,6 +394,12 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_FEEDBACK_PROMPT` | Ask people whether they like Ziffr | `true`, `false` | A small card, at most three times per person, after they have submitted values on a few different days; never in the demo, for Guests or on View Links. Empty: on for hosted Ziffr, off everywhere else. |
 | `ZIFFR_FEEDBACK_MODE` | Feedback from people | `direct`, `review` | The central version (ziffr.net) only. Post directly (the default): each feedback is filed on GitHub as it arrives. Review first: each waits in the review queue until a maintainer approves it, edits it or rejects it with a reason. A change applies to new feedback; what already waits stays waiting. |
 | `ZIFFR_FEEDBACK_PER_DAY` | Feedback the whole Installation takes a day | `200` | The most feedback all people together may send in 24 hours, in the central version (ziffr.net) only. Over it, new feedback is refused with a plain message until the day has passed, so many new accounts cannot fill the queue before real feedback is read. 20 to 100,000; empty: 200. |
+
+**Tips**
+
+| Setting | On the page | Example or choices | What it does |
+| --- | --- | --- | --- |
+| `ZIFFR_TIPS` | Tips by email | `true`, `false` | Offered: Home asks each Owner, Admin and Member once, after their first value, and Your channels has the switch. Only a person's own yes counts; never the demo, Guests or Contacts. Empty: off. |
 
 **Demo**
 

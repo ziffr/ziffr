@@ -7,7 +7,7 @@ import { TRIAL_LIMITS } from "./trial-limits";
 import { SLIDE_EDITOR_KEY_MAX } from "./slide-editor-license";
 
 /** A section of the Installation Settings page. */
-export type SettingsSectionId = "mail" | "replies" | "mailbox" | "telegram" | "slack" | "teams" | "slides" | "limits" | "sending" | "keep" | "marketplace" | "bots" | "trial_limits" | "trials" | "demo" | "usage" | "feedback";
+export type SettingsSectionId = "mail" | "replies" | "mailbox" | "telegram" | "slack" | "teams" | "slides" | "limits" | "sending" | "keep" | "marketplace" | "bots" | "trial_limits" | "trials" | "demo" | "usage" | "feedback" | "tips";
 
 /** One setting: its environment variable, its words on the page, and whether its value is a secret. */
 export type SettingDefinition = { name: string; section: SettingsSectionId; label: string; help: string; secret: boolean; placeholder?: string; choices?: { value: string; label: string }[]; /** The longest value taken, where the usual 1000 characters are too few. */ maxLength?: number; /** Set only by a button of its own, never typed: the page shows no field for it and a save refuses it. */ confirmedOnly?: boolean };
@@ -33,6 +33,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "trials", title: "Trials", purpose: "What happens when a trial ends, and whether trials may have Webhooks. Whether trials are offered at all, for how long and how many at once is set under Trial Limits: with a number of days there, every Workspace made here is a trial.", ready: true },
   { id: "usage", title: "Usage", purpose: "What this Installation is used for, as daily counts: Workspaces, people, Metrics, values by Source, calls and what was opened. Never a Workspace's or a Metric's name, a person or a value. A Usage Key lets a program read the counts and nothing else. Nothing leaves this Installation, except product analytics where its operator has set them up (see below).", ready: true },
   { id: "feedback", title: "Feedback", purpose: "Whether Ziffr now and then asks signed-in people if they like it, and points those who do to the repository on GitHub, where they can star it themselves. Nothing is sent to GitHub. What people say is missing is kept without their name and shown below to Installation Admins only.", ready: true },
+  { id: "tips", title: "Tips", purpose: "Tips are short emails, to people who said yes, about one thing Ziffr can do that they have not used. Off until you switch them on: while off, nobody is asked, nobody sees the switch and no Tip is sent.", ready: true },
   { id: "demo", title: "Demo", purpose: "Whether the login page offers the demo: a made-up company anyone can look around without an account, where nothing is saved unless a demo-only Ziffr lets visitors try the everyday work.", ready: true },
 ];
 
@@ -106,6 +107,8 @@ export const INSTALLATION_SETTINGS: SettingDefinition[] = [
   { name: "ZIFFR_FEEDBACK_MODE", section: "feedback", label: "Feedback from people", secret: false, choices: [{ value: "direct", label: "Post directly" }, { value: "review", label: "Review first" }],
     help: "The central version (ziffr.net) only. Post directly (the default): each feedback is filed on GitHub as it arrives. Review first: each waits in the review queue until a maintainer approves it, edits it or rejects it with a reason. A change applies to new feedback; what already waits stays waiting." },
   { name: FEEDBACK_INSTALLATION_CAP.name, section: "feedback", label: FEEDBACK_INSTALLATION_CAP.label, secret: false, placeholder: String(FEEDBACK_INSTALLATION_CAP.default), help: FEEDBACK_INSTALLATION_CAP_HELP },
+  { name: "ZIFFR_TIPS", section: "tips", label: "Tips by email", secret: false, choices: [{ value: "true", label: "Offered" }, { value: "false", label: "Off" }],
+    help: "Offered: Home asks each Owner, Admin and Member once, after their first value, and Your channels has the switch. Only a person's own yes counts; never the demo, Guests or Contacts. Empty: off." },
   { name: "ZIFFR_DEMO", section: "demo", label: "Offer the demo", secret: false, choices: [{ value: "1", label: "Offered on the login page" }, { value: "0", label: "Not offered" }],
     help: "Whether the login page has Try the demo." },
   { name: "ZIFFR_DEMO_CHANGES", section: "demo", label: "Visitors may change the demo", secret: false, choices: [{ value: "1", label: "Visitors may change the demo" }, { value: "0", label: "The demo is read-only" }],

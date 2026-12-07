@@ -45,7 +45,7 @@ export default async function FeatureAccessPage() {
         ))}
       </ul>
       <div className="mt-12">
-        <SettingsBody actor={actor} ids={["slides", "marketplace", "bots", "demo", "feedback"]} />
+        <SettingsBody actor={actor} ids={["slides", "marketplace", "bots", "demo", "tips", "feedback"]} />
       </div>
     </PanelShell>
   );

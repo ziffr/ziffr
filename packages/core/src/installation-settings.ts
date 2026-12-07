@@ -9,6 +9,7 @@ import { slideEditorLicenseKey } from "./slide-editor-license";
 import { db } from "./db";
 import { demoChangesInEffect } from "./demo-reset-decision";
 import { trialSettings } from "./trials";
+import { tipsSwitchedOn } from "./tips-list";
 import { TRIAL_LIMITS, trialLimitProblem } from "./trial-limits";
 import { trialLimitEnvironment } from "./trial-limits-in-effect";
 import { composed, forwardEnabled, headerSafe, isAddress, mailEnabled, smtpOptions, smtpTransportWith, type MailTransport } from "./mail";
@@ -140,6 +141,7 @@ const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_TURNSTILE_SECRET: (v) => (/^[A-Za-z0-9_-]{10,200}$/.test(v) ? null : "The secret key is letters, digits, - and _, as Cloudflare shows it."),
   ZIFFR_TRIAL_THEN: (v) => (v === "delete" || v === "keep" ? null : "Pick what happens when a trial ends."),
   ZIFFR_TRIAL_WEBHOOKS: (v) => (v === "true" || v === "false" ? null : "Pick whether trials may have Webhooks."),
+  ZIFFR_TIPS: (v) => (v === "true" || v === "false" ? null : "Pick whether Tips are offered."),
   ZIFFR_FEEDBACK_PROMPT: (v) => (v === "true" || v === "false" ? null : "Pick whether people are asked."),
   ZIFFR_FEEDBACK_MODE: (v) => (v === "direct" || v === "review" ? null : "Pick whether feedback is posted directly or reviewed first."),
   ZIFFR_FEEDBACK_PER_DAY: (v) => feedbackInstallationCapProblem(v),
@@ -259,6 +261,9 @@ async function sectionWorks(id: SettingsSectionId, settings: Record<string, stri
     if (settings.ZIFFR_DEMO_ONLY === "1") return { working: true, detail: `This Ziffr is a public demo and nothing else (ZIFFR_DEMO_ONLY on the server): nobody signs in here.${demoChangesInEffect(settings) ? " Visitors may change the demo; it starts fresh every 15 minutes." : ""}` };
     if (settings.ZIFFR_DEMO_CHANGES === "1") return { working: false, detail: "Only a Ziffr that is a demo and nothing else lets visitors change the demo." };
     return settings.ZIFFR_DEMO !== "0" ? { working: true, detail: "The login page offers Try the demo." } : { working: false, detail: "The login page does not offer the demo." };
+  }
+  if (id === "tips") {
+    return tipsSwitchedOn(settings) ? { working: true, detail: mailEnabled(settings) ? "People are asked whether they want Tips." : "People are asked whether they want Tips. Needs Mail to send any." } : { working: false, detail: "Nobody is asked." };
   }
   if (id === "feedback") {
     const on = feedbackPromptOn(settings, hostedByCloud(settings));

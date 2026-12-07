@@ -426,6 +426,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "heads-up-actions:setHeadsUpChoices",
     "heads-up-actions:unmuteHeadsUpMetric",
     "worth-a-look-actions:dismissWorthALook",
+    // The demo sends no Tips and asks nobody (spec 0091).
+    "tip-actions:chooseTips",
     "snapshot-actions:setAutoSnapshots",
     "tell-actions:setTellStopped",
     "workflow-actions:runTodayNow",

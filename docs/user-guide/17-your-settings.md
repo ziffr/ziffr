@@ -304,6 +304,10 @@ Under **What else Ziffr tells you** you choose whether Ziffr shows you the [Head
 
 Owners also find **Unused items, once a month by email** here. It is ticked at first. It is the monthly usage email described under Usage in [Workspace settings](16-workspace-settings.md), and it is one setting for all the workspaces you own, not one per workspace. **Unsubscribe from this digest** at the foot of every such email does the same with no sign-in. Admins, Members and Guests never get the email and do not see the box.
 
+### Tips by email
+
+Under **What else Ziffr tells you**, **Tips by email** says whether you want Tips: now and then, one short mail about something Ziffr can do that you have not used, more at first and fewer later. It is off until you say yes, here or on the card Home shows once, and only you can switch it on. It is one choice for you, in all your Workspaces, and does not change how you are asked for numbers. You see it only where whoever runs this Ziffr has switched [Tips](18-installation-settings.md#tips) on, if you are an Owner, Admin or Member of a Workspace; never in the demo.
+
 ### Send a value
 
 Under **Send numbers to Ziffr**, **Send a value** opens the page for sending a value without being asked (see [Sending a value unasked](10-metrics.md#sending-a-value-unasked)). The Schedule has the same button. It appears where the Workspace has **Quick add** on. You can also send a value unasked in your private chat with the Ziffr app in Slack, Telegram or Teams (see [Quick add](16-workspace-settings.md#quick-add)).

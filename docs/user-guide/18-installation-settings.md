@@ -14,7 +14,7 @@ A list on the left of every page, in groups, leads to the others. On a phone it 
 - **Overview** (`/installation`): **Needs you**, a list of what wants attention (mail not working, messages late or failed, background jobs that failed, trials ending within 7 days, people who signed up over a day ago and never signed in, and account deletions waiting or failed, which open the matching filter of Workspaces or Users), each item opening the exact field or page, then headline numbers (Users, Workspaces, active Workspaces, trials running, values of the day) with a small trend each, from the [Usage](#usage) totals and a line on [Health](#health).
 - People: [**Users**](#users), everyone who signed up, [**Workspaces**](#workspaces), with giving a trial more days, and [**Deletions**](#deletions).
 - Money: **Trials and limits** (Trial Limits, [Trials](#trials) and [Workspace Limits](#workspace-limits)) and [**Usage**](#usage).
-- Configure: **Connections** ([Mail](#mail), [Replies by email](#replies-by-email), [Telegram](#telegram), [Slack](#slack), [Teams](#microsoft-teams)), **Messaging limits** ([Sending limits](#sending-limits) and [how long logs are kept](#how-long-logs-are-kept)), [**Announcements**](#announcements) and [**Feature access**](#feature-access), which also holds the small switches: the [Slide editor](#slide-editor), the [Marketplace](#marketplace), [Check against bots](#check-against-bots), the [Demo](#demo) and the Feedback prompt.
+- Configure: **Connections** ([Mail](#mail), [Replies by email](#replies-by-email), [Telegram](#telegram), [Slack](#slack), [Teams](#microsoft-teams)), **Messaging limits** ([Sending limits](#sending-limits) and [how long logs are kept](#how-long-logs-are-kept)), [**Announcements**](#announcements) and [**Feature access**](#feature-access), which also holds the small switches: the [Slide editor](#slide-editor), the [Marketplace](#marketplace), [Check against bots](#check-against-bots), the [Demo](#demo), [Tips](#tips) and the Feedback prompt.
 - Security: **Administrators** ([Other Installation Admins](#other-installation-admins)), **Second factor** ([Second factor](#second-factor)), **Encryption and keys** ([Encryption](#encryption)) and the [**Practice Workspace**](#practice-workspace).
 - [**Audit**](#changes) (the Changes list), [**Health**](#health) and, only in the central version (ziffr.net), [**Feedback**](#feedback), the review queue.
 
@@ -406,6 +406,10 @@ Every Workspace has a **Workspace Key** of its own, kept only wrapped under this
 - **Change key**, on each Workspace in the list, makes a new key version current for that Workspace: after an incident, or when its Owner asks, never on a schedule. A second click confirms. The new version takes over after about ten minutes, so that every running server has it first; then new values are sealed with it and the job seals what was written before again under it, a little at a time. The old version shows as retired until the job has moved everything and a quarter of an hour has passed, then it is destroyed. The change is recorded under Changes by the Workspace's id, and in the Workspace's own Audit Log.
 
 The page shows counts and version numbers only, never a key, not even in wrapped form. Back up `ZIFFR_SECRETS_KEY` apart from the database: without it, the database holds nothing readable of any Workspace.
+
+## Tips
+
+Tips are short emails about one thing Ziffr can do that a person has not used yet. They are off on every Ziffr until you choose **Offered** for **Tips by email** (or set `ZIFFR_TIPS=true` on the server). While off, nobody is asked, nobody sees the switch, no new yes is taken and no Tip is sent. While offered, each Owner, Admin and Member is asked once on Home after their first value, and only their own yes counts; they find the switch under [Your channels](17-your-settings.md#tips-by-email). Tips need [Mail](#mail). Check what your law asks before you switch them on.
 
 ## Demo
 
