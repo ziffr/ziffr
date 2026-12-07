@@ -315,7 +315,7 @@ A Widget that takes a list of Metrics, such as the Correlation matrix, can show 
 
 Press **Save template**. You find it under **The team's templates** in **Add widget**, under **Templates** in a deck's Pool, and in **Change view**. Widget Templates from a Pack are listed beside them, under the Pack's name.
 
-The same panel saves a slide as a layout and a deck as a Deck Template. There it also leaves out numbers typed into text boxes, unless you tick to keep them (see [Saving a slide as a layout](14-decks-and-themes.md#saving-a-slide-as-a-layout)).
+The same panel saves a slide as a layout and a deck as a Deck Template. There it also leaves out numbers typed into text boxes, unless you tick to keep them (see [Saving a slide as a layout](14-decks-and-themes.md#saving-a-slide-as-a-layout)). A deck Ziffr made has a panel like it, where the typed words are headlines, and numbers and names in the other words (see [Saving a made deck](14-decks-and-themes.md#saving-a-made-deck-as-a-deck-template)).
 
 ## Findings
 
