@@ -220,9 +220,9 @@ To connect Slack workspaces other than the one that owns the app, turn on **Mana
 
 ## Microsoft Teams
 
-Microsoft Teams is a preview that is still being built. Its section appears on this page only where the server has `ZIFFR_TEAMS_PREVIEW=1` set. Ziffr then connects organisations and sends its messages there; answers on a card are not taken yet. One bot serves the whole Installation; each Workspace then connects its own Teams organisation on its Connectors page (see [Microsoft Teams](16-workspace-settings.md#microsoft-teams)).
+Microsoft Teams is a preview that is still being built. Its section appears on this page only where the server has `ZIFFR_TEAMS_PREVIEW=1` set. Ziffr then connects organisations, sends its messages there and takes the answers. One bot serves the whole Installation; each Workspace then connects its own Teams organisation on its Connectors page (see [Microsoft Teams](16-workspace-settings.md#microsoft-teams)).
 
-Make an Azure Bot with an app registration, then copy three things into the fields and choose **Save**:
+Make an Azure Bot with an app registration (steps and costs: the [Microsoft Teams guide](../guides/teams.md)), then copy three things into the fields and choose **Save**:
 
 - **App ID**: the Application (client) ID of the app registration behind your Azure Bot.
 - **Client secret**: a client secret of that app registration, its value, not its Secret ID. It expires on the date you chose for it, and Teams stops working then until you save a new one.

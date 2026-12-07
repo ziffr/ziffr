@@ -49,7 +49,7 @@ describe("nothing set up on the Installation", () => {
     expect(h).toContain('href="/paste-values"');
     expect(h).toContain("No way of asking reaches you on this Ziffr yet.");
     expect(buttons(h)).toContain("Go on");
-    expect(h).toContain("https://docs.ziffr.net/self-hosting/slack/");
+    expect(h).toContain("https://docs.ziffr.net/connect/slack/");
     expect(h).not.toContain("Open Installation settings");
   });
   it("links the Installation settings page for an Installation Admin only", () => {
