@@ -409,7 +409,7 @@ The page shows counts and version numbers only, never a key, not even in wrapped
 
 ## Tips
 
-Tips are short emails about one thing Ziffr can do that a person has not used yet. They are off on every Ziffr until you choose **Offered** for **Tips by email** (or set `ZIFFR_TIPS=true` on the server). While off, nobody is asked, nobody sees the switch, no new yes is taken and no Tip is sent. While offered, each Owner, Admin and Member is asked once on Home after their first value, and only their own yes counts; they find the switch under [Your channels](17-your-settings.md#tips-by-email). Tips need [Mail](#mail). Check what your law asks before you switch them on.
+Tips are short emails about one thing Ziffr can do that a person has not used yet. They are off on every Ziffr until you choose **Offered** for **Tips by email** (or set `ZIFFR_TIPS=true` on the server). While off, nobody is asked, nobody sees the switch, no new yes is taken and no Tip is sent. While offered, each Owner, Admin and Member is asked once on Home after their first value, and only their own yes counts; they find the switch under [Your channels](17-your-settings.md#tips-by-email). Tips need [Mail](#mail), and the server's [scheduled jobs](../guides/jobs.md) send them: Docker Compose calls them in the daytime; elsewhere add `POST /api/jobs/tips` to your scheduler. **Sender of Tips** (`ZIFFR_TIPS_MAIL_FROM`) is optional: an address only for Tips, so that complaints about them do not hurt the delivery of the emails that ask for numbers. Your mail server must be allowed to send as it; empty means the usual sender. Ziffr keeps no list of addresses that bounced, so watch your mail provider for that. Check what your law asks before you switch Tips on.
 
 ## Demo
 
