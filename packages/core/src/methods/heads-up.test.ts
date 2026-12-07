@@ -159,6 +159,15 @@ describe("pairs a scan did not get to are not pairs looked at, but count in both
 
 
 describe("a pair that has started moving together", () => {
+  it("says which Metric moved first and by how many periods: the higher id where the delay is negative, the lower where there is none", () => {
+    const who = (r: PairRow) => headsUpsFrom([r], names(1, 2), ctx).map((h) => ("lead" in h ? [h.kind, h.lead, h.lag] : []));
+    for (const [lag, lead, by] of [[2, 1, 2], [-3, 2, 3], [0, 1, 0]]) {
+      expect(who(row(1, 2, { full: win({ lag }) }))).toEqual([["moving-together", lead, by]]);
+      // A pair that stopped says the delay of the link it had before, not of the whole period.
+      expect(who(row(1, 2, { full: win({ lag: 1, meets: false }), before: before({ lag }) }))).toEqual([["stopped-moving-together", lead, by]]);
+    }
+  });
+
   it("is reported with its sentence in the leader's order, its strength, what it was compared on, the footer once, and the numbers the job used", () => {
     const [up] = headsUpsFrom([row(1, 2, { full: win({ lag: 2, r: 0.95, n: 24, nEff: 20, pDelays: 1e-7, p: 1e-6, tries: 5, rFirst: 0.96, nFirst: 12, rSecond: 0.94, nSecond: 12 }) }), ...crowd(2).slice(1)], names(1, 2), ctx);
     expect(up.key).toBe("moving-together:1:2");
