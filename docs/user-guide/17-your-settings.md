@@ -9,6 +9,8 @@ This chapter covers what is yours rather than the team's: signing in, the demo, 
 
 The page **Sign in to Ziffr** opens whenever you are not signed in, with **Try the demo** below the form where your Ziffr offers it. It follows your Appearance.
 
+On hosted Ziffr, **Try the demo** is a button under the form, and **User guide** and the legal links are at the foot of the form. On a wide screen a dark panel beside the form shows what Ziffr does, with a dashboard, a slide and a question with its reply, all with made-up figures; on a phone the form comes first and the panel follows below. A Ziffr that someone runs themselves, and the demo, show no panel.
+
 Where the Ziffr has set it up, a short check against bots by Cloudflare sits above the button; the email link and any other way to sign in work once it has passed. If the check fails or Cloudflare cannot be reached, no link is sent, and a new check appears for the next try.
 
 On a Ziffr that offers **Trial Workspaces**, the page is the same, with one line under the heading: a new address gets an account from the same link, and after signing in you start your trial (see [On a Ziffr that offers trials](16-workspace-settings.md#on-a-ziffr-that-offers-trials)). While all new trials are taken, the page says so instead, and whoever has a trial still signs in to it. A Ziffr without trials has no such line.
