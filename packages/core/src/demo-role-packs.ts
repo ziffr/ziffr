@@ -62,9 +62,14 @@ const VALUES: Record<string, [now: number, trend: number, wobble: number]> = {
  * share of the team's commit. Together about three months of the Sales Pack's closed-won value. */
 const REGIONS = [{ name: "North", quota: 140000, share: 1.05 }, { name: "South", quota: 130000, share: 0.95 }];
 
-/** The demo's weekly numbers a Pack draws, and what they were in the weeks after the story's last one (16 Nov 2026):
- * without them the Pack's charts would end weeks apart. */
-const SINCE_THE_STORY: Record<string, number[]> = { "orders-shipped-weekly": [428, 441, 452], "support-tickets-weekly": [232, 214, 206] };
+/** The demo's own weekly numbers, and what they were in the weeks after the story's last one (16 Nov 2026): without
+ * them "Weekly numbers" and the Packs' charts would end weeks apart. As in the history, refunds follow the tickets of the
+ * week before (the story's peak among them) and trial sign-ups follow the new leads. */
+const SINCE_THE_STORY: Record<string, number[]> = {
+  "orders-shipped-weekly": [428, 441, 452], "support-tickets-weekly": [232, 214, 206],
+  "refunds-weekly": [3260, 2380, 2170], "new-leads-weekly": [31, 35, 32],
+  "cancellations-weekly": [33, 30, 32], "trial-signups-weekly": [139, 151, 146],
+};
 
 /** How many complete periods of history each rhythm gets: about two years. */
 const HISTORY = { month: 24, week: 60, quarter: 8 } as const;
@@ -127,7 +132,7 @@ function tickets(opened: { start: string; value: number }[], today: string) {
   return out;
 }
 
-/** Records the demo's weekly numbers a Pack draws up to the last complete week, and returns the tickets opened. */
+/** Records the demo's own weekly numbers up to the last complete week, and returns the tickets opened. */
 async function bringUpToDate(today: string) {
   const weeks = completePeriods("week", today, HISTORY.week, JANUARY).map((p) => p.start).reverse();
   let opened: { start: string; value: number }[] = [];

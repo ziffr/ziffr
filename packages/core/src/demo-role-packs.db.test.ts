@@ -5,6 +5,9 @@ import { resetDemoWorkspace } from "./demo-reset";
 import { DEMO_ROLES, seedDemoRolePacks } from "./demo-role-packs";
 import { getMetrics } from "./workspace-data";
 import { visibleMetricIds } from "./access";
+import { JANUARY } from "./periods";
+import { completePeriods } from "./snapshot-periods";
+import { workspaceToday } from "./workspace-clock";
 import { DEMO_WORKSPACE_ID as demo } from "./team";
 
 const rows = async (table: string, columns: string) => ((await db().from(table).select(columns).eq("workspace_id", demo).throwOnError()).data ?? []) as unknown as Record<string, unknown>[];
@@ -82,8 +85,19 @@ describe("the demo's roles", () => {
     const [opened, closed, open] = ["support-tickets-weekly", "tickets-closed", "open-tickets"].map(of);
     const weeks = [...open.keys()].slice(-4);
     for (let i = 1; i < weeks.length; i++) expect(open.get(weeks[i]), weeks[i]).toBe(open.get(weeks[i - 1])! + opened.get(weeks[i])! - closed.get(weeks[i])!);
-    const last = [...open.keys()].at(-1);
-    for (const slug of ["support-tickets-weekly", "orders-shipped-weekly", "backlog"]) expect([...of(slug).keys()].at(-1), slug).toBe(last);
+  });
+
+  // No weekly number is left open on purpose: the demo's open periods are monthly (Gross margin, Return rate).
+  it("runs every weekly number on a Dashboard to the last complete week", async () => {
+    const last = completePeriods("week", await workspaceToday(demo), 1, JANUARY)[0].start;
+    const shown = new Set((await rows("widgets", "dashboard_id, metric_ids")).filter((w) => w.dashboard_id).flatMap((w) => w.metric_ids as number[]));
+    // A calculated number and a Total take no values of their own; their inputs are the Pack's, seeded with the rest.
+    const weekly = (await rows("metrics", "id, slug, period, formula")).filter((m) => m.period === "week" && !m.formula && shown.has(Number(m.id)));
+    expect(weekly.map((m) => m.slug)).toContain("refunds-weekly");
+    for (const m of weekly) {
+      const { data } = await db().from("observations").select("period_start").eq("workspace_id", demo).eq("metric_id", Number(m.id)).order("period_start", { ascending: false }).limit(1).throwOnError();
+      expect(data?.[0]?.period_start, String(m.slug)).toBe(last);
+    }
   });
 
   it("makes each role's Deck in place of the plain one", async () => {
