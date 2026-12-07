@@ -8,7 +8,7 @@ import { db } from "./db";
 import { saveSeriesRows } from "./metrics";
 import { share } from "./sharing";
 import { storeCondensed, workspace } from "./test/db-fixtures";
-import { withInputs } from "./workspace-data";
+import { getMetrics, withInputs } from "./workspace-data";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -52,7 +52,9 @@ describe("metricSeriesFor", () => {
       const full = await allSeriesFor(actor);
       for (const m of [s.revenue, s.gap, s.twice, s.total, s.over]) {
         const one = await metricSeriesFor(actor, m.slug);
-        const needed = withInputs(full.metrics, [m.id]);
+        // From the Workspace's own list: a reader's list names only the parts of a Total they see, while the read
+        // (like the full one) works from every part.
+        const needed = withInputs(await getMetrics(s.w.id), [m.id]);
         expect(of(one, needed)).toEqual(of(full, needed));
         expect(one.metrics).toEqual(full.metrics);
         // Nothing of any other Metric: no series, no target, no Condensed Value.
