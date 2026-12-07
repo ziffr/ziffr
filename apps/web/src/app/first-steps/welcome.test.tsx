@@ -10,6 +10,7 @@ describe("Welcome", () => {
   it("welcomes without a trial block where there is no trial", () => {
     expect(html(null)).toContain("Set up my Ziffr");
     expect(html(null)).not.toContain("trial:");
+    expect(html(null)).not.toContain("trying");
   });
 
   it("says the trial's numbers and that it is deleted after the grace days", () => {
