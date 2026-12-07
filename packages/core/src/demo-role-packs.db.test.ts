@@ -46,6 +46,15 @@ describe("the demo's roles", () => {
     }
   });
 
+  it("shows every role's Dashboard and Deck to Sara, where visitors start", async () => {
+    const shares = (await rows("shares", "object_type, object_id, user_id")).filter((s) => s.user_id === "sara");
+    for (const [table, type] of [["dashboards", "dashboard"], ["decks", "deck"]] as const) {
+      const theirs = (await rows(table, "id, owner_id")).filter((d) => d.owner_id !== "sara" && d.owner_id !== "ben");
+      expect(theirs.length).toBeGreaterThan(0);
+      expect(theirs.filter((d) => !shares.some((s) => s.object_type === type && s.object_id === d.id))).toEqual([]);
+    }
+  });
+
   it("gives the Guest nothing new", async () => {
     const mine = (await rows("shares", "object_type, user_id")).filter((s) => s.user_id === "greta").map((s) => s.object_type).sort();
     expect(mine).toEqual(["dashboard", "metric", "metric"]);

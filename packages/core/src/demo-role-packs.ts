@@ -194,7 +194,7 @@ async function seed(today: string): Promise<void> {
       await db().from("series_values").insert(weeks.map((start) => ({ workspace_id: demo, metric_id: teamCommit, kind: "target", period_start: start, value: 135000 }))).throwOnError();
     }
 
-    for (const metric of [...ids.values()].flat()) for (const person of people) shares.push({ object_type: "metric", object_id: metric, user_id: person });
+    for (const metric of [...ids.values()].flat()) for (const person of new Set([...people, "sara"])) shares.push({ object_type: "metric", object_id: metric, user_id: person });
 
     const { data: templates } = await db().from("team_templates").select("id, kind, pack_key, name").eq("workspace_id", demo).eq("pack_install_id", Number(install)).throwOnError();
     const template = (kind: "dashboard" | "deck", key: string) => {
@@ -210,19 +210,21 @@ async function seed(today: string): Promise<void> {
     await writeShares(shares.splice(0));
 
     const lead = actorOf(role.lead);
+    // Visitors start as Sara, the Founder: every role's Dashboard and Deck is shared with her, so it is seen without switching.
+    const readers = [...(role.also ?? []), ...(role.lead === "sara" ? [] : ["sara"])];
     if (role.dashboard) {
       const t = template("dashboard", role.dashboard);
       const id = await createDashboardFromTemplate(lead, { template: Number(t.id), name: "", fills: fills("dashboard", role.dashboard) });
       madeDashboards.push(id);
       for (const person of people) if (!homes.has(person)) homes.set(person, id);
-      await writeShares((role.also ?? []).map((user_id) => ({ object_type: "dashboard" as const, object_id: id, user_id })));
+      await writeShares(readers.map((user_id) => ({ object_type: "dashboard" as const, object_id: id, user_id })));
     }
     const t = template("deck", role.deck);
     const input = { template: Number(t.id), name: "", fills: fills("deck", role.deck) };
     const described = pack.contents.decks?.find((d) => d.key === role.deck)?.template.format === "ziffr.deck-template/4";
     const deck = described ? (await makeDeckFromTemplate(lead, input)).id : await createFilledDeck(lead, input);
     madeDecks.push(deck);
-    await writeShares((role.also ?? []).map((user_id) => ({ object_type: "deck" as const, object_id: deck, user_id })));
+    await writeShares(readers.map((user_id) => ({ object_type: "deck" as const, object_id: deck, user_id })));
   }
 
   await shareOverview(homes);
