@@ -575,7 +575,7 @@ beforeAll(async () => {
   await demoFullSeed();
   ids = (await demoWalkIds()) as Ids;
   before = await demoFingerprint();
-});
+}, 120_000); // A full seed makes every role's Deck, close to the default 10 s on a busy runner.
 
 afterAll(async () => {
   // Whatever any action did, the demo is as it was.
