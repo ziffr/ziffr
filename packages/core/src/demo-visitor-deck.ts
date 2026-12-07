@@ -1,5 +1,5 @@
 // The words and shapes a visitor of the demo puts on a deck (GLOSSARY: Demo Mode, Deck, Widget; spec 0051, ticket 10). A deck's
-// store is a tldraw document, a large JSON of free text and shapes, and the next visitor sees it: in a demo visit every record
+// store is an old-editor document, a large JSON of free text and shapes, and the next visitor sees it: in a demo visit every record
 // is rebuilt from what is known to be safe before it is saved. Only the kinds of shape a slide holds stay (no picture, video,
 // embed or link preview: those come from outside the demo), every word goes through the text rules (the cleaned text is what is
 // saved), a widget's settings through the widget rules, and every other string must be a short token (an id, a colour, a font),
@@ -30,12 +30,12 @@ const SHAPES = ["frame", "text", "geo", "note", "arrow", "line", "draw", "highli
 /** What comes from outside the demo: refused with its own words. */
 const OUTSIDE_SHAPES = ["image", "video", "embed", "bookmark"];
 const RECORDS = ["document", "page", "shape", "binding"];
-/** The nodes and marks of a rich text (tldraw's editor); anything else is not kept, and a link mark goes. */
+/** The nodes and marks of a rich text (the old editor's); anything else is not kept, and a link mark goes. */
 const NODES = ["doc", "paragraph", "text", "hardBreak", "bulletList", "orderedList", "listItem", "heading"];
 const MARKS = ["bold", "italic", "code", "strike"];
 /** An id, an index, a colour, a font, a size: the strings a record is made of apart from its words. */
 const TOKEN = /^[A-Za-z0-9_:#-]{0,64}$/;
-/** A drawing's path: base64, as tldraw writes it. */
+/** A drawing's path: base64, as the old editor wrote it. */
 const PATH = /^[A-Za-z0-9+/=]{0,40000}$/;
 const KEY = /^[A-Za-z0-9_$-]{1,64}$/;
 /** The most records, array items and depth a deck of the demo has: far above any slide, and a bound on the walk. */

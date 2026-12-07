@@ -1,5 +1,5 @@
 // Every path a View Design can sit on in widget settings is checked (spec 0024, #148): a widget's own, the widget a
-// Free layout starts from, widgets on an artboard or a slide, as objects or as the text tldraw keeps, at any depth.
+// Free layout starts from, widgets on an artboard or a slide, as objects or as the text the old editor kept, at any depth.
 import { describe, expect, it } from "vitest";
 import { BUILT_IN_DESIGNS } from "./built-in-designs";
 import { assertSettingsDesigns, assertWidgetDesigns, checkedDesignSetting, MAX_WIDGET_NESTING } from "./widget-designs";

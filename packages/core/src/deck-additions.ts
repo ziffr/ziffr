@@ -25,7 +25,7 @@ export type DeckAddition = { widget: Pick<Widget, "template" | "metric_ids" | "s
 const MAX_DECKS = 30;
 /** Most slides listed per deck in the menu: a longer deck is still offered, its later slides through New slide. */
 const MAX_SLIDES = 60;
-/** How a slide's id looks: a tldraw shape id. Anything else from a browser is not one. */
+/** How a slide's id looks: a shape id of the old editor. Anything else from a browser is not one. */
 const SLIDE_ID = /^shape:[A-Za-z0-9_-]{1,64}$/;
 
 /** A deck's slides from its stored document: the frames of its page, top to bottom, then left to right. */

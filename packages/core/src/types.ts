@@ -295,7 +295,7 @@ export type WidgetSettings = {
   note?: string;
   /** Whether a Note Widget is drawn highlighted, as a callout. */
   noteHighlight?: boolean;
-  /** Free layout: a tldraw document with its artboard, and the latest period per metric when it was drawn. */
+  /** Free layout: an old-editor document with its artboard, and the latest period per metric when it was drawn. */
   canvas?: { document: unknown; stamp: Record<string, string> } | null;
   /** Draws only the Metric periods complete by this day (yyyy-mm-dd): a deck made from a Snapshot (spec 0013). */
   asOf?: string | null;

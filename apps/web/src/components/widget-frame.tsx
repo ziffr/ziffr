@@ -87,7 +87,6 @@ type Props = {
 
 type Panel = "history" | "ask" | "story" | "title" | "versions" | null;
 
-// The layout editor pulls in tldraw, so it loads only when opened.
 /** What a slope chart can compare, as the Compare menu words it. */
 const SLOPE_WAYS: [SlopeChoice, string][] = [["auto", "What I placed"], ["previous", "Rows against the period before"], ["year", "Rows against a year earlier"], ["metrics", "Several Metrics"]];
 

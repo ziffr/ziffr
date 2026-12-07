@@ -128,7 +128,7 @@ export function themeVars(t: ThemeTokens, dark?: ThemeDarkColours | null): Recor
 /** Stylesheets for the theme's web fonts. */
 export const fontHrefs = (t: ThemeTokens) => [...new Set([t.fontHeading, t.fontBody, t.fontFigures].map((f) => fontOf(f)?.href).filter(Boolean) as string[])];
 
-/** Is a theme light? Decides things like the tldraw canvas mode. */
+/** Is a theme light? Decides things like a canvas mode. */
 export function isDark(t: ThemeTokens) {
   const n = parseInt(t.surface.slice(1), 16);
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];

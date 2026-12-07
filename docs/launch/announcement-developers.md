@@ -53,6 +53,6 @@ What to expect: the first pull request asks you to accept the [CLA](https://gith
 
 ## Where it stands
 
-Ziffr is at 0.x: used and tested, but names and settings may still change between versions. Not there yet: WhatsApp and ticket systems are simulated Connectors, and the slide editor needs a license key from tldraw on an `https://` address.
+Ziffr is at 0.x: used and tested, but names and settings may still change between versions. Not there yet: WhatsApp and ticket systems are simulated Connectors.
 
 **[Repository](https://github.com/ziffr/ziffr)** · **[Demo](https://demo.ziffr.net)** · **[Contributing](https://github.com/ziffr/ziffr/blob/main/CONTRIBUTING.md)**

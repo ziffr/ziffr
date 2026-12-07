@@ -2,7 +2,7 @@
 // a saved widget, a Free layout and the widget it starts from, a deck's slides), every design in them is checked
 // like a file brought in.
 // Security: settings come from browsers, and widgets nest: a Free layout keeps the widget it starts from
-// (`canvasSeed`) and a tldraw document of widgets, each with settings of its own. Every path a design can sit on is
+// (`canvasSeed`) and an old-editor document of widgets, each with settings of its own. Every path a design can sit on is
 // walked here, so the renderer only ever sees checked designs, however the settings arrived. Pure.
 import { checkedElement } from "./slide-element";
 import { checkViewDesignValue } from "./view-design";
@@ -34,13 +34,13 @@ export function assertSettingsDesigns(settings: unknown, depth = 0): void {
   assertWidgetDesigns(s.canvas?.document, depth + 1);
 }
 
-/** Checks every widget's designs in a tldraw document (a deck, a slide layout, or a Free layout's artboard). */
+/** Checks every widget's designs in an old-editor document (a deck, a slide layout, or a Free layout's artboard). */
 export function assertWidgetDesigns(doc: unknown, depth = 0): void {
   if (!doc || typeof doc !== "object") return;
   if (depth > MAX_WIDGET_NESTING) throw new Error("This widget nests other widgets too deeply.");
   const walk = (v: unknown, d: number): void => {
     if (!v || typeof v !== "object") return;
-    // tldraw keeps shapes a few levels deep: a document nested deeper is refused, so no widget can hide from the check.
+    // The old editor kept shapes a few levels deep: a document nested deeper is refused, so no widget can hide from the check.
     if (d > 40) throw new Error("This document is nested too deeply.");
     if (Array.isArray(v)) return v.forEach((x) => walk(x, d + 1));
     const r = v as { type?: unknown; props?: { settings?: unknown } };
