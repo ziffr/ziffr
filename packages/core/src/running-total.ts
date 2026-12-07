@@ -11,6 +11,7 @@
 //   bound, each period; with a range or nothing there is no target, and the chart says "No target set".
 // - A period that is still running is drawn but not compared: the comparison is made at the last whole period.
 import { parseISO, addYears, format } from "date-fns";
+import { limitText } from "./compare";
 import { latestOfEach } from "./display-periods";
 import { formatPercent, formatValue } from "./format";
 import type { NumberStyle } from "./number-style";
@@ -75,6 +76,9 @@ function standing(metric: Metric, total: number, plan: number, style: NumberStyl
   if (ahead) return { words: `ahead of target by ${size}`, on: true };
   const share = plan > 0 ? formatPercent((total / plan) * 100, style, 0) : null;
   if (metric.polarity === "target") return { words: `${size} ${gap > 0 ? "above" : "below"} target`, on: false };
+  // Lower is better and behind means over the limit: said as such, not as a share of it (#2184).
+  const over = limitText(metric, total, { max: plan }, style);
+  if (over) return { words: `${over}, ${size} behind`, on: false };
   return { words: share ? `${share} of target, ${size} behind` : `${size} behind target`, on: false };
 }
 
