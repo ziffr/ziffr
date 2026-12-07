@@ -109,7 +109,7 @@ The mailbox is not needed here. Each email gets a reply address of its own, `rep
   - a message it has already taken;
   - replies after 30 days.
 
-**Values sent without being asked.** A Member can make an address of their own, `add+<secret>@<your inbound domain>`, under Your Deliveries ([spec 0077](../specs/0077-quick-add.md)). It needs nothing more than the setup above: route every address of the inbound domain to the same endpoint. A message counts only from the address the Workspace keeps for that person. With `ZIFFR_INBOUND_AUTHSERV_ID` set and the sender vouched for, it is taken at once; unvouched, it is held until the person confirms it. Ziffr keeps only a hash of the secret; your mail provider sees the full address, so treat its logs as private.
+**Values sent without being asked.** A Member can make an address of their own, `add+<secret>@<your inbound domain>`, under Your channels ([spec 0077](../specs/0077-quick-add.md)). It needs nothing more than the setup above: route every address of the inbound domain to the same endpoint. A message counts only from the address the Workspace keeps for that person. With `ZIFFR_INBOUND_AUTHSERV_ID` set and the sender vouched for, it is taken at once; unvouched, it is held until the person confirms it. Ziffr keeps only a hash of the secret; your mail provider sees the full address, so treat its logs as private.
 
 ### A forwarder on Cloudflare Email Routing
 
@@ -153,7 +153,7 @@ Every email Ziffr sends has an HTML part and a plain-text part. In the HTML part
 
 Every Prompt and reminder email has a one-click link, worded at the foot of the email and also in the `List-Unsubscribe` header that mail clients show. Using it stops Prompts and reminders by email for that person in that workspace, and the owners of the Metrics they are asked for are told which of their numbers it concerns. Questions, tasks and replies in their Threads keep coming. Only the person turns them on again, one of three ways:
 
-- Signed in: **Your Deliveries**, the Connectors page, or a Metric they send values for.
+- Signed in: **Your channels**, the Connectors page, or a Metric they send values for.
 - **Undo** on the page that has just stopped them (`undoEmailStop`): a secret made by that stop alone, valid 30 minutes and once. A link used again gets none.
 - The email the Metric's owner may have sent to them (`email-resume.ts`, `/api/unsubscribe/again/{token}`): a notice Delivery under the usual sending limits and trial, Practice, demo and Blocked rules, at most once in 30 days per person and Workspace, only to the mailbox they unsubscribed from. Its link is made as it is sent (only its hash is kept), has no reply address, works once for seven days and only on the page's button.
 

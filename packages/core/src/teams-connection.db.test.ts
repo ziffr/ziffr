@@ -188,14 +188,14 @@ describe("connecting a Teams organisation", () => {
     for (const name of ["manifest.json", "color.png", "outline.png"]) expect(file.includes(name)).toBe(true);
     expect(file.includes(teams.secret)).toBe(false);
 
-    const preview = process.env.ZIFFR_TEAMS_PREVIEW;
-    delete process.env.ZIFFR_TEAMS_PREVIEW;
+    const appId = process.env.ZIFFR_TEAMS_APP_ID;
+    delete process.env.ZIFFR_TEAMS_APP_ID;
     try {
       expect(await teamsAppFile(actor, icons)).toBeNull();
       expect(await teamsConnection(actor)).toMatchObject({ enabled: false });
       await expect(startTeamsConnect(actor)).rejects.toThrow(/not set up/);
     } finally {
-      process.env.ZIFFR_TEAMS_PREVIEW = preview;
+      process.env.ZIFFR_TEAMS_APP_ID = appId;
     }
   });
 });

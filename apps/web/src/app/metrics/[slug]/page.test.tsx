@@ -36,6 +36,8 @@ vi.mock("@ziffr/core/page-data", () => ({ metricExtras: async () => ({ tokens: [
 vi.mock("@ziffr/core/analysis-picker", () => ({ readyFor: async () => [] }));
 vi.mock("@ziffr/core/access-keys", () => ({ submittingKeyNames: async () => ({}) }));
 vi.mock("@ziffr/core/feeds", () => ({ feedChoices: async () => [], feedNames: async () => ({}) }));
+// Whether Teams is offered is read from the Installation Settings; there is no bot here.
+vi.mock("@ziffr/core/teams-api", async (original) => ({ ...(await original()), teamsOffered: async () => false }));
 vi.mock("@ziffr/core/ask-now", () => ({ canAskNow: async () => false }));
 vi.mock("@ziffr/core/workspace-settings", () => ({ workspaceProfile: async () => ({ currency: "EUR" }) }));
 vi.mock("@ziffr/core/archived-metrics", () => ({ canArchiveMetric: async () => false }));

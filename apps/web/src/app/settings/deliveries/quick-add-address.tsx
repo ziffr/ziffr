@@ -6,12 +6,11 @@ import { shown, unwrap } from "@/lib/action-error";
 import { useState, useTransition } from "react";
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
-import { SettingsSection } from "@/components/page-templates";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/confirm-dialog";
 import { createQuickAddAddress, removeQuickAddAddress } from "@/app/settings-actions";
 
-/** "Send a value by email": the switch for one's own address. `why` says why none can be made now. */
+/** The "By email" row: the switch for one's own address. `why` says why none can be made now. */
 export function QuickAddAddress({ has, available, why }: { has: boolean; available: boolean; why: string }) {
   const [pending, start] = useTransition();
   const [address, setAddress] = useState<string | null>(null);
@@ -32,27 +31,25 @@ export function QuickAddAddress({ has, available, why }: { has: boolean; availab
   const copy = () => { void navigator.clipboard?.writeText(address!).then(() => toast.success("Copied"), () => toast.error("Not copied", { description: "Select it and copy by hand." })); };
 
   return (
-    <SettingsSection
-      title="Send a value by email"
-      description="Get an address of your own. Write a value such as “Calories 900” in a new email to it, from the address Ziffr has for you. Ziffr answers by email. Sometimes it first sends you a link to confirm."
-      footer={!available && !has ? undefined : (
-        <>
+    <li className="space-y-2 py-2 text-sm">
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-3">
+        <span className="min-w-0"><span className="font-medium">By email</span><span className="block text-muted-foreground">{has ? "You have an address. If you no longer know it, replace it." : "Get an address of your own"}</span></span>
+        <span className="flex flex-wrap gap-2">
           {!has && available && <Button type="button" variant="outline" className="max-md:min-h-11" disabled={pending} onClick={make}>Make my address</Button>}
           {has && available && <Button type="button" variant="outline" className="max-md:min-h-11" disabled={pending} onClick={() => void replace()}>Replace address</Button>}
           {has && <Button type="button" variant="outline" className="max-md:min-h-11" disabled={pending} onClick={() => void remove()}>Remove address</Button>}
-        </>
-      )}
-    >
-      {address ? (
+        </span>
+      </div>
+      {address && (
         <div className="space-y-2 rounded-[var(--radius-control)] border border-border p-3">
-          <p className="text-sm font-medium">Your address</p>
-          <p className="select-all break-all font-mono text-sm">{address}</p>
-          <p className="text-sm text-muted-foreground">Save it in your contacts now: Ziffr shows it only this once. Keep it to yourself.</p>
+          <p className="font-medium">Your address</p>
+          <p className="select-all break-all font-mono">{address}</p>
+          <p className="text-muted-foreground">Save it in your contacts now: Ziffr shows it only this once. Keep it to yourself. Write a value such as “Calories 900” in a new email to it, from the address Ziffr has for you. Ziffr answers by email, and sometimes first sends you a link to confirm.</p>
           <Button type="button" variant="outline" className="max-md:min-h-11" onClick={copy}><Copy aria-hidden /> Copy</Button>
         </div>
-      ) : has ? <p className="text-sm">You have an address. If you no longer know it, replace it.</p> : null}
-      {why && <p className="text-sm">{why}</p>}
+      )}
+      {why && <p>{why}</p>}
       {dialog}
-    </SettingsSection>
+    </li>
   );
 }

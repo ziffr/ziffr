@@ -44,7 +44,7 @@ Ziffr is a Next.js app on top of a Supabase project (Postgres and its sign-in se
 | A scheduler | Calls two jobs, hourly and every few minutes | yes, for Workflows to run and email to be retried |
 | A mailbox for replies | One IMAP mailbox only for Ziffr, for replies by email (or, as the advanced option, a domain whose mail is forwarded to Ziffr) | optional |
 | A Slack app | Made from the manifest in the [Slack](slack.md) guide, for messages and answers on Slack | optional |
-| A Microsoft Teams bot (preview) | An Azure Bot as the [Microsoft Teams](teams.md) guide says | optional |
+| A Microsoft Teams bot | An Azure Bot as the [Microsoft Teams](teams.md) guide says | optional |
 | A Telegram bot | Made with @BotFather as the [Telegram](telegram.md) guide says, for messages and answers by Telegram. Ziffr's [logo and chat pictures](../brand/README.md) are there to upload | optional |
 
 Ziffr keeps everything in Postgres. The server makes outgoing connections only to Supabase and to your SMTP server, and to Slack and Telegram once you set them up.
@@ -281,6 +281,18 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_SLACK_CLIENT_ID` | Client ID | `1234567890.1234567890` | On the app's Basic Information page in Slack, under App Credentials. |
 | `ZIFFR_SLACK_CLIENT_SECRET` | Client Secret | secret | Under App Credentials too: choose Show and copy it. |
 | `ZIFFR_SLACK_SIGNING_SECRET` | Signing Secret | secret | Under App Credentials too. Slack signs every request it sends Ziffr with it. |
+
+<!-- vale Ziffr.Terms = NO -->
+
+**Microsoft Teams**
+
+| Setting | On the page | Example or choices | What it does |
+| --- | --- | --- | --- |
+| `ZIFFR_TEAMS_APP_ID` | App ID | `00000000-0000-0000-0000-000000000000` | The Application (client) ID of the app registration behind your Azure Bot. |
+| `ZIFFR_TEAMS_APP_SECRET` | Client secret | secret | A client secret of that app registration: its value, not its Secret ID. It expires on the date you chose for it. |
+| `ZIFFR_TEAMS_TENANT_ID` | Tenant ID | `00000000-0000-0000-0000-000000000000` | The Directory (tenant) ID of the organisation the app registration belongs to. |
+
+<!-- vale Ziffr.Terms = YES -->
 
 **Slide editor**
 

@@ -7,15 +7,16 @@ import { nameHider } from "./hide-names";
 import { peopleToHide } from "./submissions";
 import { randomBytes } from "node:crypto";
 import { db } from "./db";
+import { DEMO_WORKSPACE_ID } from "./team";
 import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
-import { CONNECTORS, CONNECTOR_IDS, PREFERENCE_KIND, type ConnectorId, type DeliveryKind } from "./connectors/index";
+import { CONNECTORS, PREFERENCE_KIND, choosable, type ConnectorId, type DeliveryKind } from "./connectors/index";
 import { FORM_LINK, inboundEnabled, initialMailState } from "./mail";
 import { appendedLink, unlinked } from "./mail-links";
 import { initialDeliveryState, sendQueuedNow } from "./outbound";
 import { holdFor } from "./quiet-hours";
 import { planPrompt, stoppedWays } from "./prompt-reach";
 import { FALLBACK_WAYS, NOT_SENT, notSentReason } from "./prompt-route";
-import { offeredWays } from "./teams-api";
+import { offeredWays, teamsOffered } from "./teams-api";
 import { settingsInEffect, type Settings } from "./settings-in-effect";
 import { slackEscape } from "./connectors/slack";
 import type { Period, Profile, SourceId } from "./types";
@@ -41,7 +42,8 @@ export const refFor = (actionId: number) => `ZIF-${actionId}`;
 export async function connectorFor(ws: string, recipientId: string, kind: DeliveryKind, actionId: number | null): Promise<ConnectorId> {
   if (actionId && PREFERENCE_KIND[kind] === "update") {
     const { data: earlier } = await db().from("deliveries").select("connector").eq("action_id", actionId).eq("recipient_id", recipientId).order("id").limit(1);
-    if (earlier?.[0]) return earlier[0].connector as ConnectorId;
+    // An earlier ticket sent nothing, so what follows it goes where the person is reached now. The demo keeps its examples.
+    if (earlier?.[0] && (ws === DEMO_WORKSPACE_ID || choosable(earlier[0].connector))) return earlier[0].connector as ConnectorId;
   }
   return (await waysFor(ws, recipientId, kind))[0];
 }
@@ -54,10 +56,14 @@ export async function waysFor(ws: string, recipientId: string, kind: DeliveryKin
     db().from("delivery_preferences").select("connector").eq("kind", PREFERENCE_KIND[kind]).eq("user_id", recipientId).eq("workspace_id", ws).order("position"),
     db().from("delivery_preferences").select("connector").eq("kind", PREFERENCE_KIND[kind]).is("user_id", null).eq("workspace_id", ws).order("position"),
   ]);
-  const list = (mine?.length ? mine : teams ?? []).map((r) => r.connector as ConnectorId);
+  // A stored ticket system choice counts as not set (it never sent anything), so the next choice applies and the message
+  // is not lost. The demo keeps its own: its Outbox shows ticket examples.
+  const counted = (rows: { connector: unknown }[] | null) => (rows ?? []).map((r) => r.connector as ConnectorId).filter((c) => ws === DEMO_WORKSPACE_ID || choosable(c));
+  const own = counted(mine);
+  const list = own.length ? own : counted(teams);
   // Nobody has chosen, and the team has not either: a Prompt goes by every way that reaches the person (prompt-route.ts
   // leaves out what the Metric refuses or what does not reach them), so connecting Slack or Telegram adds it by itself. WhatsApp never does: only a person or the team chooses it.
-  return list.length ? list : kind === "prompt" ? offeredWays(FALLBACK_WAYS) : ["email"];
+  return list.length ? list : kind === "prompt" ? offeredWays(FALLBACK_WAYS, await teamsOffered(ws)) : ["email"];
 }
 
 /** One figure a run is about to ask one person for, with everything its message needs, collected so that the run can put
@@ -108,7 +114,7 @@ export async function deliver(input: { kind: DeliveryKind; actionId: number; sen
   // as written and kept, reads "Someone" for the sender.
   const { data: member } = await db().from("memberships").select("role").eq("workspace_id", a.workspace_id).eq("user_id", recipient.id).maybeSingle();
   const sender: Profile = member?.role === "guest" ? { ...named, name: "Someone" } : named;
-  const via = input.via && CONNECTOR_IDS.includes(input.via) ? input.via : await connectorFor(a.workspace_id, recipient.id, input.kind, a.id);
+  const via = input.via && (a.workspace_id === DEMO_WORKSPACE_ID || choosable(input.via)) ? input.via : await connectorFor(a.workspace_id, recipient.id, input.kind, a.id);
   const c = CONNECTORS[via];
   // The Metric's name is sealed, so it is read on its own and opened rather than embedded in the Action. A Checklist Task
   // (spec 0045) has no Metric: it is about its Workflow and period, and the message says so where a Metric's name would be.
@@ -198,8 +204,8 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   // The person's chosen ways count only where the Metric accepts answers; else the first way both allow that reaches
   // them (prompt-route.ts). With none, the Prompt waits in the Outbox and the owner is told, never sent elsewhere.
   // An explicit way (ask me now) is one way; the person's list is every way they chose, at once.
-  const chosen = input.via && CONNECTOR_IDS.includes(input.via) ? [input.via] : await waysFor(metric.workspace_id, person.id, "prompt");
-  const accepts = offeredWays(metric.sources as SourceId[]);
+  const chosen = input.via && (metric.workspace_id === DEMO_WORKSPACE_ID || choosable(input.via)) ? [input.via] : await waysFor(metric.workspace_id, person.id, "prompt");
+  const accepts = offeredWays(metric.sources as SourceId[], await teamsOffered(metric.workspace_id));
   const plan = await planPrompt(metric.workspace_id, person.id, accepts, chosen, true);
   if (!plan.routes.length) return input.quietly ? false : keepNotSent({ metric: { id: metric.id, name: metric.name, slug: metric.slug as string, ownerId: metric.owner_id as string, workspaceId: metric.workspace_id }, person: person as Profile, tokenId: token.id, chosen: chosen[0], question, reason: notSentReason(accepts, plan.mailReplies, plan.reach) });
   // A reminder goes only by the first way; the first Prompt, by all of them.

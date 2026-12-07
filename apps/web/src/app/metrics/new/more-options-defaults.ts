@@ -44,7 +44,7 @@ export function nonDefaultOptions(v: MoreOptionValues, sourceLabels: Record<stri
   if (v.submission_rule !== MORE_DEFAULTS.submission_rule) out.push(`Second value: ${RULE_LABEL[v.submission_rule as SubmissionRule] ?? v.submission_rule}`);
   if (v.aggregation !== MORE_DEFAULTS.aggregation) out.push(`Aggregation: ${AGGREGATION_LABEL[v.aggregation] ?? v.aggregation}`);
   const same = v.sources.length === MORE_DEFAULTS.sources.length && MORE_DEFAULTS.sources.every((s) => v.sources.includes(s));
-  // Teams and WhatsApp are named only where the page offers them (previews, specs 0076 and 0075); the form keeps them, unseen.
+  // Teams and WhatsApp are named only where the page offers them (specs 0076 and 0075); the form keeps them, unseen.
   const named = v.sources.filter((s) => (s !== "teams" && s !== "whatsapp") || s in sourceLabels);
   if (!same) out.push(`Sources: ${named.length ? named.map((s) => sourceLabels[s] ?? s).join(", ") : "none"}`);
   if (v.attainment_method !== MORE_DEFAULTS.attainment_method) out.push(`Attainment: ${attainmentLabel || v.attainment_method}`);

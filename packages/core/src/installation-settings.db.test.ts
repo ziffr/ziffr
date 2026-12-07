@@ -26,7 +26,7 @@ import type { OutgoingMail } from "./mail";
 
 const SMTP = process.env.TEST_SMTP_URL ?? "smtp://127.0.0.1:55425";
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:55424";
-const KEYS = ["ZIFFR_CLOUD_KEY", "ZIFFR_TURNSTILE_SITE_KEY", "ZIFFR_TURNSTILE_SECRET", "ZIFFR_TRIAL_MAX", "ZIFFR_DEMO", "ZIFFR_DEMO_DEFAULT", "ZIFFR_DEMO_ONLY", "ZIFFR_SMTP_URL", "ZIFFR_SMTP_URL_DEFAULT", "ZIFFR_MAIL_FROM", "ZIFFR_MAIL_FROM_DEFAULT", "ZIFFR_SITE_URL", "ZIFFR_INBOUND_DOMAIN", "ZIFFR_INBOUND_SECRET", "ZIFFR_SECRETS_KEY", "ZIFFR_INSTALLATION_ADMINS", "ZIFFR_TRIAL_DAYS", "ZIFFR_TRIAL_WEBHOOKS", "ZIFFR_ALLOW_PRIVATE_MAIL_HOST", "ZIFFR_TEAMS_PREVIEW", "ZIFFR_TEAMS_APP_ID", "ZIFFR_TEAMS_APP_SECRET", "ZIFFR_TEAMS_TENANT_ID"];
+const KEYS = ["ZIFFR_CLOUD_KEY", "ZIFFR_TURNSTILE_SITE_KEY", "ZIFFR_TURNSTILE_SECRET", "ZIFFR_TRIAL_MAX", "ZIFFR_DEMO", "ZIFFR_DEMO_DEFAULT", "ZIFFR_DEMO_ONLY", "ZIFFR_SMTP_URL", "ZIFFR_SMTP_URL_DEFAULT", "ZIFFR_MAIL_FROM", "ZIFFR_MAIL_FROM_DEFAULT", "ZIFFR_SITE_URL", "ZIFFR_INBOUND_DOMAIN", "ZIFFR_INBOUND_SECRET", "ZIFFR_SECRETS_KEY", "ZIFFR_INSTALLATION_ADMINS", "ZIFFR_TRIAL_DAYS", "ZIFFR_TRIAL_WEBHOOKS", "ZIFFR_ALLOW_PRIVATE_MAIL_HOST", "ZIFFR_TEAMS_APP_ID", "ZIFFR_TEAMS_APP_SECRET", "ZIFFR_TEAMS_TENANT_ID"];
 const savedEnv: Record<string, string | undefined> = {};
 let savedAdmins: Record<string, unknown>[] = [];
 let savedSettings: Record<string, unknown>[] = [];
@@ -107,15 +107,13 @@ describe("who may see and change Installation Settings", () => {
     await expect(installationSettingsView(owner)).rejects.toThrow(/Only Installation Admins/);
     await expect(saveInstallationSettings(owner, "mail", { ZIFFR_MAIL_FROM: "Ziffr <z@example.test>" })).rejects.toThrow(/Only Installation Admins/);
     await expect(sendTestEmail(owner)).rejects.toThrow(/Only Installation Admins/);
-    expect((await installationSettingsView(a)).sections.map((s) => s.id)).toEqual(["mail", "replies", "mailbox", "telegram", "slack", "slides", "limits", "sending", "keep", "marketplace", "bots", "usage", "feedback", "demo"]);
+    expect((await installationSettingsView(a)).sections.map((s) => s.id)).toEqual(["mail", "replies", "mailbox", "telegram", "slack", "teams", "slides", "limits", "sending", "keep", "marketplace", "bots", "usage", "feedback", "demo"]);
   });
 
-  it("offers Microsoft Teams only with its preview switch, and never returns its secret", async () => {
+  it("shows the Microsoft Teams section without any switch, and never returns its secret", async () => {
     const a = await admin();
     const values = { ZIFFR_TEAMS_APP_ID: randomUUID(), ZIFFR_TEAMS_APP_SECRET: "teams-secret-never-returned", ZIFFR_TEAMS_TENANT_ID: randomUUID() };
-    await expect(saveInstallationSettings(a, "teams", values)).rejects.toThrow(/cannot be set up here yet/);
-    expect((await installationSettingsView(a)).sections.map((s) => s.id)).not.toContain("teams");
-    process.env.ZIFFR_TEAMS_PREVIEW = "1";
+    expect((await installationSettingsView(a)).sections.map((s) => s.id)).toContain("teams");
     await expect(saveInstallationSettings(a, "teams", { ZIFFR_TEAMS_TENANT_ID: "common" })).rejects.toThrow(/Tenant ID/);
     await saveInstallationSettings(a, "teams", values);
     const view = await installationSettingsView(a);

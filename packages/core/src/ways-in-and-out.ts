@@ -77,7 +77,7 @@ export type CardInput = {
 };
 
 const PICKABLE = ["email", "slack", "telegram"] as const;
-// This step offers no Teams (spec 0076, a preview), so Microsoft is not asked about anyone for it.
+// This step offers no Teams (spec 0076), so Microsoft is not asked about anyone for it.
 const NOT_TEAMS = { slack: true, teams: false };
 const manages = (role: WorkspaceRoleName) => role === "owner" || role === "admin";
 

@@ -345,6 +345,8 @@ export type CanvasData = {
   openActions: Record<number, number>;
   /** Set where this server offers Teams (spec 0076): only then does a view name it among a Metric's Sources. */
   teamsOffered?: boolean;
+  /** Set only in the demo: its one-off messages may still go to the made-up ticket system. */
+  ticketsOffered?: boolean;
   /** Submitters per metric id (from Tokens). */
   submitters: Record<number, string[]>;
   /** Target Series and Projections per metric id (GLOSSARY). */

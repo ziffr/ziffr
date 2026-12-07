@@ -43,7 +43,7 @@ import { StatusDot } from "@/components/status";
 import { SaveTemplateDialog } from "@/components/save-template-dialog";
 import { WidgetKeepMenu, type KeepMenuKit } from "@/components/widget-keep-menu";
 import { AddToDeckDialog } from "@/components/add-to-deck-dialog";
-import { CONNECTORS, CONNECTOR_IDS, type ConnectorId } from "@ziffr/core/connectors/index";
+import { CHOOSABLE_CONNECTOR_IDS, CONNECTORS, CONNECTOR_IDS, type ConnectorId } from "@ziffr/core/connectors/index";
 import { useSlotFill } from "@/components/slot-dialog";
 import { WidgetTitleEditor } from "./widget-title-editor";
 import { ReadOnlyFrame, frameTitle, NOTE_HEADING, type FrameWidget } from "./read-only-frame";
@@ -593,8 +593,8 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
           <FieldLabel htmlFor={`${fieldId}-via`}>Send via</FieldLabel>
           <NativeSelect id={`${fieldId}-via`} value={via} onChange={(e) => setVia(e.target.value as ConnectorId | "")} className="w-full">
             <NativeSelectOption value="">{others.find((p) => p.id === assignee)?.name.split(" ")[0] ?? "Their"}&rsquo;s choice</NativeSelectOption>
-            {/* Teams is still a preview (spec 0076), so it is not picked for one message here yet. */}
-            {CONNECTOR_IDS.filter((c) => c !== "teams").map((c) => <NativeSelectOption key={c} value={c}>{CONNECTORS[c].label}</NativeSelectOption>)}
+            {/* Teams is not among the ways picked for one message here (spec 0076). */}
+            {(data.ticketsOffered ? CONNECTOR_IDS : CHOOSABLE_CONNECTOR_IDS).filter((c) => c !== "teams").map((c) => <NativeSelectOption key={c} value={c}>{CONNECTORS[c].label}</NativeSelectOption>)}
           </NativeSelect>
         </Field>
       </div>

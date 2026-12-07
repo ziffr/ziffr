@@ -3,14 +3,14 @@
 // settings in effect and the checks the delivery queue and the API use (mailEnabled, slackSends, teamsSends, telegramOnIn, the
 // demo and trial rules), so the explanation can never say "real" while the queue keeps a message back. Every page that sets
 // expectations reads this; none writes its own list. It holds no workspace data beyond whether Slack, Teams or Telegram is on.
-// Teams is listed only while the server offers it (spec 0076, ZIFFR_TEAMS_PREVIEW).
+// Teams is listed only where there is a Teams bot, and in the demo as an example (spec 0076).
 import type { Actor } from "./actor";
 import { db } from "./db";
 import { inboundEnabled, mailEnabled } from "./mail";
 import { settingsInEffect, settingsInEffectStrict, type Settings } from "./settings-in-effect";
 import { slackEnabled } from "./slack-api";
 import { slackSends } from "./slack-send";
-import { teamsApp, teamsPreview } from "./teams-api";
+import { teamsApp } from "./teams-api";
 import { teamsSends } from "./teams-send";
 import { telegramEnabled } from "./telegram-api";
 import { telegramOnIn } from "./telegram-connection";
@@ -38,8 +38,9 @@ const way = (w: Way, state: WayState["state"], reason: string, limit: string | n
  * unless others are given. */
 export async function whatWorksHere(actor: Pick<Actor, "workspaceId">, given?: Settings): Promise<WayState[]> {
   const env = given ?? (await settingsInEffect());
-  // While Teams is being built, a server without the preview switch does not mention it.
-  const listed = (all: WayState[]) => all.filter((w) => w.way !== "teams" || teamsPreview(env));
+  // Without a bot Teams is not mentioned; the demo shows it as an example.
+  const teams = actor.workspaceId === DEMO_WORKSPACE_ID || teamsApp(env) !== null;
+  const listed = (all: WayState[]) => all.filter((w) => w.way !== "teams" || teams);
   if (actor.workspaceId === DEMO_WORKSPACE_ID) {
     const sim = "The demo sends nothing: messages appear in the Outbox, and you answer them in the simulator.";
     return listed([
@@ -57,7 +58,7 @@ export async function whatWorksHere(actor: Pick<Actor, "workspaceId">, given?: S
     const gone = "This trial has ended: nothing is sent or taken any more.";
     return listed(WAYS.map((w) => way(w, "off", gone)));
   }
-  const toTeam = trial ? `To you and the colleagues who accepted their invitation, never to Contacts: at most ${limits.messagesPerDay} messages a day over ${teamsPreview(env) ? "email, Slack, Teams and Telegram" : "email, Slack and Telegram"} together.` : null;
+  const toTeam = trial ? `To you and the colleagues who accepted their invitation, never to Contacts: at most ${limits.messagesPerDay} messages a day over ${teams ? "email, Slack, Teams and Telegram" : "email, Slack and Telegram"} together.` : null;
   const [slackOn, teamsConnected, telegramOn, whatsappOn] = await Promise.all([slackSends(actor.workspaceId), teamsSends(actor.workspaceId), telegramOnIn(actor.workspaceId), whatsAppSends(actor.workspaceId)]);
   return listed([
     mailEnabled(env) ? way("email", "real", trial ? "Sent to the address each person signed in with." : "Sent to each person's own address.", toTeam)
@@ -67,8 +68,7 @@ export async function whatWorksHere(actor: Pick<Actor, "workspaceId">, given?: S
     !slackEnabled(env) ? way("slack", "simulated", "This Ziffr has no Slack app, so Slack messages stay in the Outbox. Whoever runs it can set one up on its Installation settings page.")
       : slackOn ? way("slack", "real", trial ? "Direct messages to you and your colleagues in your Slack workspace." : "Direct messages in your Slack workspace.", toTeam)
         : way("slack", "off", "Not connected yet: an Owner or Admin connects a Slack workspace on the Connectors page."),
-    !teamsApp(env) ? way("teams", "simulated", "This Ziffr has no Teams bot, so Teams messages stay in the Outbox. Whoever runs it can set one up on its Installation settings page.")
-      : teamsConnected ? way("teams", "real", "Private messages from Ziffr's bot to people of your organisation who have its app.", toTeam)
+    teamsConnected ? way("teams", "real", "Private messages from Ziffr's bot to people of your organisation who have its app.", toTeam)
         : way("teams", "off", "Not connected yet: an Owner or Admin connects Teams on the Connectors page."),
     !telegramEnabled(env) ? way("telegram", "simulated", "This Ziffr has no Telegram bot, so Telegram messages stay in the Outbox. Whoever runs it can add one on its Installation settings page.")
       : telegramOn ? way("telegram", "real", "Messages from the bot once each person connects their Telegram on the Connectors page.", toTeam)

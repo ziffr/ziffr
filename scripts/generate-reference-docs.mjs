@@ -69,8 +69,7 @@ function refusalCodes() {
 async function settings() {
   const cat = await import(pathToFileURL(path.join(ROOT, "packages/core/src/installation-catalogue.ts")).href);
   // Trials are hosted Ziffr's (spec 0040): self-hosters' reference and .env.example do not list their settings.
-  // Teams is a preview (spec 0076): not listed until it is finished.
-  const unlisted = ["trials", "teams"];
+  const unlisted = ["trials"];
   return { sections: cat.SETTINGS_SECTIONS.filter((s) => !unlisted.includes(s.id)), all: cat.INSTALLATION_SETTINGS.filter((s) => !unlisted.includes(s.section)) };
 }
 
@@ -85,7 +84,9 @@ export async function blocks() {
 
   const settingsTable = st.sections.map((sec) => {
     const rows = st.all.filter((s) => s.section === sec.id).map((s) => `| \`${s.name}\` | ${cell(s.label)} | ${s.secret ? "secret" : s.choices ? s.choices.map((c) => `\`${c.value}\``).join(", ") : s.placeholder ? `\`${cell(s.placeholder)}\`` : ""} | ${cell(s.help)} |`);
-    return `**${sec.title}**\n\n| Setting | On the page | Example or choices | What it does |\n| --- | --- | --- | --- |\n${rows.join("\n")}`;
+    const table = `**${sec.title}**\n\n| Setting | On the page | Example or choices | What it does |\n| --- | --- | --- | --- |\n${rows.join("\n")}`;
+    // "Tenant" is Microsoft's own name for its organisations, as Azure shows it, not Ziffr's Workspace.
+    return sec.id === "teams" ? `<!-- vale Ziffr.Terms = NO -->\n\n${table}\n\n<!-- vale Ziffr.Terms = YES -->` : table;
   }).join("\n\n");
 
   const sendingTable = `| Setting | Safeguard | Range | Normal | What it does, and when to change it |\n| --- | --- | --- | --- | --- |\n` + st.all.filter((s) => s.section === "sending").map((s) => {
