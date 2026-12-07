@@ -275,6 +275,15 @@ describe("long units on an axis (#2196)", () => {
 });
 
 describe("targetAxis (#2196)", () => {
+  it("adds a step only for a target open to one side that is the very edge", () => {
+    const cases: [number, number, number | null, number | null][] = [
+      [-10, -5, null, null], [5, 10, null, null],
+      [0, 100, 100, 100], [0, 100, 0, 0],
+      [0, 100, 50, null], [0, 100, null, 50],
+      [0, 100, 0, null], [0, 100, null, 100],
+    ];
+    for (const [lo, hi, min, max] of cases) expect(targetAxis(lo, hi, min, max), `${lo} ${hi} ${min} ${max}`).toEqual(niceAxis(lo, hi));
+  });
   it("ticks reach a target above or below every value", () => {
     expect(targetAxis(7200, 7900, 10_000, null).ticks).toEqual([7000, 8000, 9000, 10_000, 11_000]);
     expect(targetAxis(80, 90, null, 20).domain[0]).toBeLessThan(20);

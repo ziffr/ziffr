@@ -229,8 +229,8 @@ export function attainmentText(a: number, style: NumberStyle, digits = 0): strin
  * well under its limit reads as far over it (#2184). Words only: Attainment, sorting, Alerts and the API keep their
  * number. Null for every other Metric or target, which keep their own words. */
 export function limitText(metric: Pick<Metric, "polarity">, value: number, t: { max: number | null }, style: NumberStyle, digits = 0): string | null {
-  const max = t.max === null ? null : Number(t.max);
-  if (metric.polarity !== "lower" || max === null || !(max > 0) || !Number.isFinite(max) || !Number.isFinite(value)) return null;
+  const max = Number(t.max); // no limit (null) reads as 0, which is refused like any limit not above zero
+  if (metric.polarity !== "lower" || !(max > 0) || !Number.isFinite(max) || !Number.isFinite(value)) return null;
   const under = difference(max, value);
   if (under === 0) return "on target";
   return `${formatPercent(percentOf(Math.abs(under), max), style, digits)} ${under > 0 ? "below" : "above"} target`;
