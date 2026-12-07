@@ -11,6 +11,10 @@ describe("the demo walk's id-free fingerprint", () => {
     expect(withoutIdsAndTimes({ config: { widgets: [{ metricId: 3, title: "A", takenAt: "x" }], metric_ids: [1, 2] } })).toEqual({ config: { widgets: [{ title: "A" }] } });
   });
 
+  it("hides the Metric ids a made deck's slide lists, not how many there are", () => {
+    expect(withoutIdsAndTimes({ metrics: [3, 4] })).toEqual({ metrics: ["id", "id"] });
+  });
+
   it("makes two seeds with different ids and a different order compare equal, and a changed value differ", () => {
     const a = [{ id: 1, name: "A", v: 1 }, { id: 2, name: "B", v: 2 }];
     const b = [{ id: 40, name: "B", v: 2 }, { id: 41, name: "A", v: 1 }];
