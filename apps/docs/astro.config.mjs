@@ -29,6 +29,8 @@ const brandPictures = [
 
 export default defineConfig({
   site,
+  // These pages moved to their own section; apps already released link the old addresses.
+  redirects: { "/self-hosting/slack": "/connect/slack/", "/self-hosting/telegram": "/connect/telegram/" },
   integrations: [
     starlight({
       title: next ? "Ziffr docs (next)" : "Ziffr docs",
@@ -46,6 +48,7 @@ export default defineConfig({
       sidebar: [
         { label: "Getting started", items: [{ autogenerate: { directory: "getting-started" } }] },
         { label: "User guide", items: [{ autogenerate: { directory: "user-guide" } }] },
+        { label: "Connect Slack, Teams, Telegram and WhatsApp", items: [{ autogenerate: { directory: "connect" } }] },
         { label: "Self-hosting", items: [{ autogenerate: { directory: "self-hosting" } }] },
         { label: "API", items: [{ label: "Guide", items: [{ autogenerate: { directory: "api" } }] }, ...openAPISidebarGroups] },
         { label: "SDK", items: [{ autogenerate: { directory: "sdk" } }] },

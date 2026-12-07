@@ -1,12 +1,12 @@
 "use client";
 // Asks the server again every 2 seconds for 60 seconds, then stops and shows the words for "still not here". It only
-// refreshes the page, which reads the Size again on the server; nothing it holds decides access.
+// refreshes the page, which reads the plan again on the server; nothing it holds decides access.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ACTIVATING_GIVE_UP_MS, ACTIVATING_POLL_MS, type ActivatingWords } from "@ziffr/core/activating-words";
 
-/** The words and, once the Size is there, a link on to the Workspaces. */
+/** The words and, once the plan is there, a link on to the Workspaces. */
 export function ActivatingPoller({ done, waiting, gaveUp }: { done: boolean; waiting: ActivatingWords; gaveUp: ActivatingWords }) {
   const router = useRouter();
   const [expired, setExpired] = useState(false);

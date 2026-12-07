@@ -1,4 +1,4 @@
-// How many Metrics may be made one after another (spec 0030 "Set up fits the Size"; GLOSSARY: Workspace Limit): the
+// How many Metrics may be made one after another (spec 0030 "Set up fits the plan"; GLOSSARY: Workspace Limit): the
 // pure rule applied to each in turn, the first one over the limit starting the grace as the database does.
 import { describe, expect, it } from "vitest";
 import { GRACE_DAYS, GRACE_EVERY_DAYS, limitRule, metricsAllowed } from "./workspace-limits";
@@ -9,7 +9,7 @@ const days = (n: number) => new Date(now.getTime() - n * 86_400_000);
 
 describe("metricsAllowed", () => {
   it("is the cap with no limit", () => expect(metricsAllowed(500, null, null, now, null, grace, 50)).toBe(50));
-  it("is what the Size holds plus its room, when no grace has run", () => {
+  it("is what the plan holds plus its room, when no grace has run", () => {
     expect(metricsAllowed(38, 50, null, now, null, grace, 50)).toBe(12 + 5); // 50 + 10 % = 55
     expect(metricsAllowed(0, 50, null, now, null, grace, 50)).toBe(50);
     expect(metricsAllowed(1, 1, null, now, null, grace, 50)).toBe(1); // a limit of 1 has room for 2

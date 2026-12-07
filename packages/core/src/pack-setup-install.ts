@@ -30,9 +30,9 @@ export type InstalledForSetup = {
   workflows: Map<string, TemplateRow>;
 };
 
-/** The count, limit, what is left and what may be made now, as the set-up form shows it. `left` is what the Size still
+/** The count, limit, what is left and what may be made now, as the set-up form shows it. `left` is what the plan still
  * holds; `allowed` is how many may be made now at all, the room and grace of spec 0029 included. A trial's cap is a
- * limit with no Size name. The core checks again when a set-up is asked for: these numbers are only for reading. */
+ * limit with no plan name. The core checks again when a set-up is asked for: these numbers are only for reading. */
 export type PackSetupRoom = { count: number; limit: number; label: string | null; left: number; allowed: number; graceDays: number };
 
 /** Refuses anyone but a person who is an Owner or Admin of a Workspace that is not the demo: setting up creates Metrics

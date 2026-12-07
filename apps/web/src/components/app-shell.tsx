@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, Suspense, use, useEffect, useRef, useState, useTransition } from "react";
-import { Activity, BarChart3, BellRing, Blocks, Bot, Mail, Palette, UserRound, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, FlaskConical, Hash, House, KeyRound, ListChecks, LayoutDashboard, LogOut, MessageSquarePlus, MoreHorizontal, Package, Plug, Plus, Presentation, Rss, ScrollText, Search, Settings2, ShieldCheck, Users, Webhook, Workflow } from "lucide-react";
+import { Activity, BarChart3, CreditCard, BellRing, Blocks, Bot, Mail, Palette, UserRound, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, FlaskConical, Hash, House, KeyRound, ListChecks, LayoutDashboard, LogOut, MessageSquarePlus, MoreHorizontal, Package, Plug, Plus, Presentation, Rss, ScrollText, Search, Settings2, ShieldCheck, Users, Webhook, Workflow } from "lucide-react";
 import { INSTALLATION, MAIN, PhoneSignOut, PhoneWorkspaceSwitch, WorkspaceChoices, YOU, type Account, type NavItem } from "@/components/nav-parts";
 import { PinnedDashboards, type Pinned } from "@/components/pinned-dashboards";
 import { useShownPins } from "@/components/demo-visit-prefs";
@@ -48,6 +48,7 @@ const ICONS: Record<string, React.ReactNode> = {
   "/settings/webhooks": <Webhook aria-hidden />,
   "/changes": <Activity aria-hidden />,
   "/settings/usage": <BarChart3 aria-hidden />,
+  "/settings/plan": <CreditCard aria-hidden />,
   "/audit": <ScrollText aria-hidden />,
   "/settings/profile": <UserRound aria-hidden />,
   "/settings/deliveries": <Mail aria-hidden />,
@@ -195,7 +196,7 @@ function ShellSearch({ account }: { account: Account | null }) {
 function WorkspaceGroup({ workspace, settings, path }: { workspace: TreeLink[]; settings: { links: TreeLink[] }[]; path: string }) {
   const { collapsed } = useSidebar();
   const inSettingsPage = inSettings(path, settings);
-  const rowOn = (l: TreeLink) => (l.label === "Settings" ? inSettingsPage : onPage(path, l.href));
+  const rowOn = (l: TreeLink) => (l.label === "Settings" ? inSettingsPage && !workspace.some((o) => o.href !== l.href && onPage(path, o.href)) : onPage(path, l.href));
   const inside = workspace.some(rowOn);
   const [chosen, setChosen] = useState<boolean | null>(null);
   const open = chosen ?? inside;

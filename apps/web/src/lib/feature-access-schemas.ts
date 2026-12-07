@@ -12,14 +12,14 @@ const Value = z.union([z.boolean(), z.number().int().min(-1).max(1_000_000_000)]
 const Catalogue = z.number().int().min(1).max(1_000_000_000).nullable().optional();
 const fits = (key: keyof typeof FEATURES, value: boolean | number) => (FEATURES[key].kind === "flag" ? typeof value === "boolean" : typeof value === "number");
 
-/** PUT body for one Size: its name and the values it gives (any subset of the keys). */
+/** PUT body for one plan: its name and the values it gives (any subset of the keys). */
 export const Size = z.object({
   size: plain(60),
   catalogue: Catalogue,
   values: z.partialRecord(Key, Value).refine((v) => Object.entries(v).every(([k, x]) => fits(k as keyof typeof FEATURES, x as boolean | number)), "A value does not fit its key.").refine((v) => Object.keys(v).length <= 50),
 }).strict();
 
-/** PUT body for one account (and, as `OrganisationAccess` below, for one Organisation): its Size and its overrides (each key at most once). */
+/** PUT body for one account (and, as `OrganisationAccess` below, for one Organisation): its plan and its overrides (each key at most once). */
 export const Account = z.object({
   account: z.string().min(1).max(200),
   size: plain(60).nullable(),
@@ -28,5 +28,5 @@ export const Account = z.object({
 }).strict();
 
 
-/** PUT body for one Organisation (Cloud API v2, spec 0086 step 2): its Size and overrides, the shapes of an account's push. */
+/** PUT body for one Organisation (Cloud API v2, spec 0086 step 2): its plan and overrides, the shapes of an account's push. */
 export const OrganisationAccess = Account.omit({ account: true }).extend({ paidPlan: z.boolean().optional() });

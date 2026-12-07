@@ -41,7 +41,7 @@ describe("Packs in the sidebar", () => {
     await show(true);
     const r = rows(sidebar());
     expect(r.indexOf("Packs")).toBe(r.indexOf("Connectors") + 1);
-    expect(r.indexOf("Settings")).toBe(r.indexOf("Packs") + 1);
+    expect(r.slice(r.indexOf("Packs") + 1, r.indexOf("Settings") + 1)).toEqual(["Plan", "Settings"]);
     expect(sidebar().querySelector('a[href="/settings/packs"]')).not.toBeNull();
     expect(marked()).toEqual(["Packs"]);
     expect(settingsList()).toBeNull();

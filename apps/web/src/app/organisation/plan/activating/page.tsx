@@ -1,6 +1,6 @@
-// "Activating your Size" (spec 0003 of Ziffr Cloud, section 6; GLOSSARY: Size, Feature Access, Organisation): the page the
+// "Activating your plan" (spec 0003 of Ziffr Cloud, section 6; GLOSSARY: plan, Feature Access, Organisation): the page the
 // payment provider's success address opens after someone paid or started a trial. It grants nothing and trusts nothing in its
-// address: `session` is ignored and `trial` only chooses the words. It reads the Size Ziffr Cloud pushed for the
+// address: `session` is ignored and `trial` only chooses the words. It reads the plan Ziffr Cloud pushed for the
 // signed-in person's Organisation (a read any member may make) and asks again until it arrives or a minute has passed.
 import { Forbidden } from "@ziffr/core/actor";
 import { activatingWords, type PlanStatus } from "@ziffr/core/activating-words";
@@ -20,7 +20,7 @@ export default async function ActivatingPage({ searchParams }: { searchParams: P
   try {
     status = await organisationPlanStatus(actor);
   } catch (e) {
-    if (e instanceof Forbidden) return <FormPage title="Activating your Size"><p className="text-sm">Only members of this Organisation can see this. Ask an Owner.</p></FormPage>;
+    if (e instanceof Forbidden) return <FormPage title="Activating your plan"><p className="text-sm">Only members of this Organisation can see this. Ask an Owner.</p></FormPage>;
     throw e;
   }
   const waiting = activatingWords({ status, trial, gaveUp: false });

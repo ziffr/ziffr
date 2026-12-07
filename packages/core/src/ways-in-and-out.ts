@@ -29,11 +29,11 @@ export type CardWay = (typeof WAY_CARDS)[number];
 /** Where a person is sent for the words and steps of a missing way: the Installation settings page, and the guides. Fixed
  * addresses, never taken from input. */
 export const INSTALLATION_PAGE = "/installation";
-/** The self-hosting guides on the docs site, by what is missing. */
+/** The setup guides on the docs site, by what is missing. */
 export const HOW_TO = {
   mail: "https://docs.ziffr.net/self-hosting/email/",
-  slack: "https://docs.ziffr.net/self-hosting/slack/",
-  telegram: "https://docs.ziffr.net/self-hosting/telegram/",
+  slack: "https://docs.ziffr.net/connect/slack/",
+  telegram: "https://docs.ziffr.net/connect/telegram/",
 } as const;
 
 /** What a card offers to press. `link-slack` makes a one-time code, `connect-telegram` a one-time link. */

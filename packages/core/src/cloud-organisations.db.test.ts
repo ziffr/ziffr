@@ -25,7 +25,7 @@ let size: string;
 // Hosted, so each Workspace gets an Organisation of its own (a self-hosted Installation has the one implicit Organisation).
 beforeEach(async () => {
   process.env.ZIFFR_CLOUD_KEY = KEY;
-  size = `Size ${randomUUID().slice(0, 8)}`;
+  size = `plan ${randomUUID().slice(0, 8)}`;
   await db().from("installation_settings").upsert({ name: "ZIFFR_HOSTED", value: "true" }).throwOnError();
 });
 afterEach(async () => {
@@ -70,7 +70,7 @@ describe("Feature Access by Organisation", () => {
     expect(await featureAccess(actor, "release_lists")).toMatchObject({ value: false, source: "default" });
     await setCloudFeatureAccount(caller, { account: owner, size, overrides: [] });
     expect(await featureAccess(actor, "release_lists")).toMatchObject({ value: true, source: "size" });
-    // Pushed for the Organisation: it wins, even over the account's Size.
+    // Pushed for the Organisation: it wins, even over the account's plan.
     const org = await orgOf(w.id);
     await setCloudFeatureOrganisation(caller, org, { size: null, overrides: [] });
     expect(await featureAccess(actor, "release_lists")).toMatchObject({ value: false, source: "default" });
@@ -110,7 +110,7 @@ describe("Feature Access by Organisation", () => {
 });
 
 describe("what Ziffr Cloud pushes and reads by Organisation", () => {
-  it("replaces Size and overrides, reads them back and lists them by id", async () => {
+  it("replaces plan and overrides, reads them back and lists them by id", async () => {
     const w = await ws();
     const org = await orgOf(w.id);
     expect(await getCloudFeatureOrganisation(caller, org)).toEqual({ organisation: org, set: false, size: null, overrides: [], catalogue: null, paidPlan: false });

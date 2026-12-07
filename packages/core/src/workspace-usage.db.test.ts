@@ -1,4 +1,4 @@
-// Size and usage against the real database (spec 0029, ticket #266): the numbers Owners and Admins see, the note near
+// Plan and usage against the real database (spec 0029, ticket #266): the numbers Owners and Admins see, the note near
 // the limit, the banner while over, and the Owners' two emails, each once per time over the limit.
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
@@ -21,8 +21,8 @@ async function setup(n: number, limit: number | null, label: string | null = "Sm
 }
 const notices = async (wsId: string) => opened("deliveries", wsId, (await db().from("deliveries").select("id, recipient_id, subject").eq("workspace_id", wsId).eq("kind", "notice").order("id")).data, { dropId: true });
 
-describe("Size and usage", () => {
-  it("shows Owners and Admins the Size, the count, the grace and a coming change; never Members or Guests", async () => {
+describe("Plan and usage", () => {
+  it("shows Owners and Admins the plan, the count, the grace and a coming change; never Members or Guests", async () => {
     const { w, sara, adam, ben } = await setup(21, 20);
     const u = await sizeAndUsage(w.actor(adam, "admin"));
     expect(u).toMatchObject({ metrics: 21, limit: 20, label: "Small", room: 22, waiting: false, next: { label: "Team", on: "2026-12-01" } });
@@ -34,10 +34,10 @@ describe("Size and usage", () => {
     expect(await metricsOfLimit(w.actor(ben, "member"))).toEqual({ metrics: 21, limit: 20 });
     const gus = await w.person("guest");
     expect(await metricsOfLimit(w.actor(gus, "guest"))).toEqual({ metrics: 0, limit: null });
-    expect(overLimitBanner(u)).toMatch(/^This Workspace holds 21 Metrics, more than the 20 its Size Small allows\. New Metrics can be made until \d+ \w+ \d{4}\./);
+    expect(overLimitBanner(u)).toMatch(/^This Workspace holds 21 Metrics, more than the 20 its Small plan allows\. New Metrics can be made until \d+ \w+ \d{4}\./);
     await db().from("workspaces").update({ over_limit_since: new Date(Date.now() - (GRACE_DAYS + 1) * DAY).toISOString() }).eq("id", w.id);
     const u2 = await sizeAndUsage(w.actor(sara));
-    expect(overLimitBanner(u2)).toBe("This Workspace holds 21 Metrics, more than the 20 its Size Small allows. New Metrics wait now; the next 14 days over the limit are possible from " + dayWords(u2.nextGraceOn!) + ". Everything else keeps working.");
+    expect(overLimitBanner(u2)).toBe("This Workspace holds 21 Metrics, more than the 20 its Small plan allows. New Metrics wait now; the next 14 days over the limit are possible from " + dayWords(u2.nextGraceOn!) + ". Everything else keeps working.");
   });
 
   it("without a limit shows only the count, and says nothing near or over", async () => {

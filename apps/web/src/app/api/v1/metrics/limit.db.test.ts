@@ -24,7 +24,7 @@ describe("the Workspace Limit through the API", () => {
 
     const refused = await create(new Request("http://ziffr.test/api/v1/metrics", { method: "POST", headers, body: JSON.stringify({ name: "C" }) }), undefined as never);
     expect(refused.status).toBe(403);
-    expect(await refused.json()).toEqual({ error: { code: "workspace_limit", message: "This Workspace holds 1 Metric, as many as its Size Free allows. Archive a Metric, or ask an Owner to change the Size.", count: 1, limit: 1 } });
+    expect(await refused.json()).toEqual({ error: { code: "workspace_limit", message: "This Workspace holds 1 Metric, as many as its Free plan allows. Archive a Metric, or ask an Owner to change the plan.", count: 1, limit: 1 } });
     expect(await getMetrics(w.id)).toHaveLength(2);
 
     const back = await restore(new Request(`http://ziffr.test/api/v1/metrics/${a.slug}/restore`, { method: "POST", headers }), { params: Promise.resolve({ slug: a.slug }) });

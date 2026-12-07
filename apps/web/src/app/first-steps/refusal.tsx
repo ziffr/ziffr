@@ -17,7 +17,7 @@ export function Refusal({ words, context, upgrade = false }: { words: string; co
     <GuidedFrame steps={[]} current={-1} answers={[]} ways={way} onBack={null}>
       {context.joinable.length > 0 && <div className="mb-8"><AskToJoin workspaces={context.joinable} /></div>}
       <ScreenHeading title="New Workspace">{words}</ScreenHeading>
-      {upgrade && <FullLoadLink href="/settings/workspace" className={cn(buttonVariants({ variant: "outline" }), TAP, "mt-4")}>See your plan</FullLoadLink>}
+      {upgrade && <FullLoadLink href="/settings/plan" className={cn(buttonVariants({ variant: "outline" }), TAP, "mt-4")}>See your plan</FullLoadLink>}
     </GuidedFrame>
   );
 }

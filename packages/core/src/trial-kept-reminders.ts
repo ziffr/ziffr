@@ -25,7 +25,7 @@ const REMINDERS = [
 type Claimed = { id: string; trial_ends_at: string; organisation_id: string; created_at: string };
 
 /** What is true of this Workspace once its trial ends, or null when no reminder is due: its Organisation pays, it has a
- * bought Size, or somebody is deleting it. A failed read throws. */
+ * bought plan, or somebody is deleting it. A failed read throws. */
 async function factsOf(w: Claimed, owner: string, settings: Settings): Promise<KeptTrialFacts | null> {
   const [paid, paying, own, deletion] = await Promise.all([
     organisationHasPaidPlan(w.organisation_id),
@@ -50,7 +50,7 @@ async function factsOf(w: Claimed, owner: string, settings: Settings): Promise<K
     people,
     // As keep_trial decides it: with no room for one more Workspace the ended trial is held, not opened.
     paused: workspaces !== null && Number(held.data) + 1 > workspaces,
-    // Only whoever may buy is told how (the condition of Change Size).
+    // Only whoever may buy is told how (the condition of Change plan).
     upgrade: hosted && (await billingOwnerOf(w.id)) === owner,
   };
 }
@@ -84,7 +84,7 @@ export async function remindKeptTrials(settings: Settings, now = new Date()): Pr
         if (!facts) continue;
         told.add(`${owner} ${w.trial_ends_at}`);
         const { subject, text } = keptTrialEndsWords(facts, r.last);
-        await deliverEmailNotice(w.id, { recipientId: owner, subject, text, link: "/settings/workspace" });
+        await deliverEmailNotice(w.id, { recipientId: owner, subject, text, link: "/settings/plan" });
         n++;
       } catch (e) {
         console.error(`Reminder for trial ${w.id} could not be sent: ${(e as Error).message}`);

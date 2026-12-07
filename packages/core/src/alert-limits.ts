@@ -1,4 +1,4 @@
-// Alert limits (GLOSSARY: Alert; spec 0032, "Limits"): abuse safeguards against spam, the same at every Size and
+// Alert limits (GLOSSARY: Alert; spec 0032, "Limits"): abuse safeguards against spam, the same at every plan and
 // never a price. One file so the numbers can be tuned in one place.
 
 import { sendingLimitDefault } from "./sending-limits";
