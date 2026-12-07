@@ -1,14 +1,16 @@
 // The review slide (spec 0069; GLOSSARY: Slide Type, Slide): two columns of numbered questions, as highlights and risks,
-// over a band that asks what comes next. Each question's typed answer stands under it. Visibility: it reads no figure;
-// a slide that lists Metrics is shown only to someone who has all of them. Pure.
+// over a band that asks what comes next. Each question's typed answer stands under it. Visibility: it reads no figure but a card's;
+// a slide that lists Metrics is shown only to someone who has all of them. With `figures`, one column of questions stands
+// beside cards of its listed Metrics. Pure.
 import type { Obj } from "../objects";
 import type { Region, SlideSource, SlideType } from "../slide-type";
-import { listedData, NOT_THERE, sourceOf } from "./listed";
+import { card, standingOf, type Standing } from "./board";
+import { listedData, nameOf, NOT_THERE, sourceOf } from "./listed";
 
 type Asked = { question: string; text: string };
 
 /** What a review slide shows: the two columns and the band. */
-export type ReviewContent = { left: string; right: string; next: string; columns: [Asked[], Asked[]]; last: Asked | null };
+export type ReviewContent = { left: string; right: string; next: string; columns: [Asked[], Asked[]]; last: Asked | null; cards?: { name: string; standing: Standing | null }[] };
 
 const heading = (slide: SlideSource, key: string, otherwise: string) => {
   const typed = slide.options[key];
@@ -58,6 +60,10 @@ export const review: SlideType<ReviewContent> = {
       columns: [rest.slice(0, half), rest.slice(half)],
       last: all.at(-1) ?? null,
     };
+    if (slide.options.figures === true && listed.metrics.length) {
+      content.columns = [rest, []];
+      content.cards = listed.metrics.slice(0, 2).map((m) => ({ name: nameOf(m), standing: standingOf(m, listed.data) }));
+    }
     return { headline, source, content };
   },
   /** Two columns over the band. */
@@ -70,8 +76,12 @@ export const review: SlideType<ReviewContent> = {
     const inner = w - 56;
     const { last } = content;
     return [
-      ...column(region, x, y + 26, each, high, content.left, content.columns[0]),
-      ...column(region, x + each + 48, y + 26, each, high, content.right, content.columns[1]),
+      ...(content.cards
+        ? [
+            ...column(region, x, y + 10, w - 392, h - band - 66, content.left, content.columns[0]),
+            ...content.cards.flatMap((c, i) => card(region, { x: x + w - 344, y: y + 16 + i * 128, w: 344, h: 112 }, c.standing, c.name)),
+          ]
+        : [...column(region, x, y + 26, each, high, content.left, content.columns[0]), ...column(region, x + each + 48, y + 26, each, high, content.right, content.columns[1])]),
       pen.rect({ x, y: top, w, h: band }, "cover"),
       pen.rect({ x, y: top, w, h: 4 }, "coveraccent"),
       pen.text({ x: x + 28, y: top + 22, w: inner, h: 20 }, [content.next], { size: 13, bold: true, color: "covertext", caps: true, track: 0.12, wrap: false }),

@@ -149,7 +149,7 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
   const sections = [...new Set(content.map((s) => s.type.section))];
   // A kicker design's agenda names each slide's own words, as many as the cover holds.
   const kickers = [...new Set(content.filter((s) => s.type.agenda !== false).map((s) => s.source.kicker ?? s.type.section))];
-  const agenda = design.id === "kicker" ? kickers.slice(0, 6).map((section) => ({ section, headline: "" })) : agendaOf(content);
+  const agenda = design.id === "kicker" ? kickers.slice(0, 7).map((section) => ({ section, headline: "" })) : agendaOf(content);
 
   // Content slides are numbered as they are drawn: one that goes on to a second slide takes two numbers.
   let number = 0;

@@ -13,7 +13,7 @@ import { listedData, nameOf, NOT_THERE, sourceOf } from "./listed";
 export type ChartContent = { charts: Trend[]; detail?: ChartDetail; board?: Board };
 
 /** A large chart beside figure cards and a question; `side` is how many cards there are. */
-type Board = { slide: SlideSource; data: CanvasData; metric: Metric; part?: Metric; cards: { name: string; standing: Standing | null }[] };
+type Board = { slide: SlideSource; data: CanvasData; metric: Metric; part?: Metric; cards: { name: string; standing: Standing | null }[]; over?: boolean };
 
 const SIDE = 344;
 
@@ -67,11 +67,24 @@ export const chartSlide: SlideType<ChartContent> = {
       const why = charted.length === 1 || (charted.length === 2 && slide.options.part === true) ? refusal({ ...slide, options: { ...slide.options } }, charted) : "A chart beside figure cards shows one Metric, or one with a part.";
       if (why) return { headline: cannotHeadline("chart", nameOf(metrics[0]!)), source, cannot: why };
       const [metric, part] = charted as [Metric, Metric?];
-      const shown = [...(slide.options.lead === true ? [metric] : []), ...beside.slice(beside.length - side)].slice(0, 2);
+      const own = slide.options.lead === true ? [metric] : [];
+      const others = beside.slice(beside.length - side);
+      const shown = (slide.options.leadLast === true ? [...others, ...own] : [...own, ...others]).slice(0, 2);
       const headline = headlineOf(subjectOf(charted.slice(0, 1)), listed.data, deck.today);
       if (!trendOf(metric, listed.data, { count: 2, line: false, target: false }).spec) return { headline, source, cannot: `No value of ${nameOf(metric)} to chart yet.` };
       const cards = shown.map((m) => ({ name: nameOf(m), standing: standingOf(m, listed.data) }));
       return { headline, source, content: { charts: [], board: { slide, data: listed.data, metric, part, cards } } };
+    }
+    // A bridge: what is added to the first Metric and, last, what is taken from it, as cards over its chart.
+    if (slide.options.bridge === true && metrics.length > 2) {
+      const [metric, ...moves] = metrics as [Metric, ...Metric[]];
+      const headline = headlineOf(subjectOf([metric]), listed.data, deck.today);
+      if (!trendOf(metric, listed.data, { count: 2, line: false, target: false }).spec) return { headline, source, cannot: `No value of ${nameOf(metric)} to chart yet.` };
+      const cards = [
+        ...moves.map((m, i) => ({ name: `${i === moves.length - 1 ? "Minus" : "Plus"}: ${nameOf(m)}`, standing: standingOf(m, listed.data) })),
+        { name: nameOf(metric), standing: standingOf(metric, listed.data) },
+      ];
+      return { headline, source, content: { charts: [], board: { slide, data: listed.data, metric, cards, over: true } } };
     }
     const why = refusal(slide, metrics);
     if (why) return { headline: cannotHeadline("chart", nameOf(metrics[0]!)), source, cannot: why };
@@ -89,6 +102,13 @@ export const chartSlide: SlideType<ChartContent> = {
   /** The charts side by side. */
   draw({ charts, detail, board }, region) {
     const { x, y, w, h } = region;
+    if (board?.over) {
+      const each = (w - 16 * (board.cards.length - 1)) / board.cards.length;
+      return [
+        ...board.cards.flatMap((c, i) => card(region, { x: x + i * (each + 16), y, w: each, h: 112 }, c.standing, c.name, i === board.cards.length - 1)),
+        ...(boardChart(region, { x, y: y + 136, w, h: h - 148 }, board.slide, board.data, board.metric) ?? []),
+      ];
+    }
     if (board) {
       const question = board.slide.answers?.[0];
       const beside = board.cards.length || question ? SIDE + 48 : 0;

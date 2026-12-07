@@ -11,7 +11,7 @@ import { checkFormat, parseJson, type FormatCheck, type Schema } from "./json-ch
 import { itemKey, PLAIN, plainText, textPasses } from "./file-text.js";
 import { refusedOutsidePack, TEMPLATE_SLOTS, type DashboardTemplateFile } from "./dashboard-template-file.js";
 import { checkDeckTemplateFileValue, DECK_TEMPLATE_LIMITS, deckTemplateReferences, type DeckTemplateFile } from "./deck-template-file.js";
-import { chartMetricsProblem, DECK_DESCRIPTION_LIMITS, DECK_DESIGNS, DECK_EMPHASES, DECK_ACCENTS, DECK_COVER_ARTS, isTypedLine, saysProblem, SLIDE_METRICS, SLIDE_TYPE_RULES, SLIDE_TYPES, type DeckAccent, type DeckCoverArt, type DeckDesign, type DeckEmphasis, type SlideOptions, type SlideType } from "./deck-description.js";
+import { chartMetricsProblem, DECK_DESCRIPTION_LIMITS, DECK_DESIGNS, DECK_EMPHASES, DECK_ACCENTS, DECK_COVER_ARTS, isTypedLine, saysProblem, tableCardsProblem, SLIDE_METRICS, SLIDE_TYPE_RULES, SLIDE_TYPES, type DeckAccent, type DeckCoverArt, type DeckDesign, type DeckEmphasis, type SlideOptions, type SlideType } from "./deck-description.js";
 
 /** The format that lists Slide Types and Slots, from which Ziffr makes a deck. */
 export const DECK_TEMPLATE_FORMAT_4 = "ziffr.deck-template/4";
@@ -155,7 +155,8 @@ function meaning(t: DescribedDeckTemplateFile, at: (path: string, message: strin
       const said = saysProblem(s.says, slots.length) ?? (textPasses(PLAIN, s.says.replace(/[{}]/g, "")) ? null : "must be plain text, without markup or web addresses.");
       if (said) at(`${here}.says`, said);
     }
-    if (s.type === "table" && s.options?.cards !== undefined && s.options.cards >= slots.length) at(`${here}.options.cards`, "must leave at least one Slot for the table.");
+    const rows = s.type === "table" ? tableCardsProblem(s.options ?? {}, slots.length) : null;
+    if (rows) at(`${here}.options.cards`, rows);
     if (s.type === "chart") {
       const wrong = chartMetricsProblem(s.options ?? {}, slots.length);
       if (wrong) at(`${here}.${wrong.field === "metrics" ? "slots" : wrong.field}`, wrong.message.replace("Metrics", "Slots"));

@@ -60,9 +60,9 @@ export type SummarySlideOptions = { periods?: number; target?: boolean; form?: S
  * With `side`, the last so many Metrics are figure cards beside one large chart, under which the slide's question
  * stands, headed by `ask`; `lead` gives the charted Metric a card too, `rest` names what a part leaves over, and
  * the last `reads` Metrics are not shown: a card's formula reads them. */
-export type ChartSlideOptions = { periods?: number; target?: boolean; form?: SlideChartForm; part?: boolean; reference?: boolean; side?: number; lead?: boolean; rest?: string; ask?: string; reads?: number };
+export type ChartSlideOptions = { periods?: number; target?: boolean; form?: SlideChartForm; part?: boolean; reference?: boolean; side?: number; lead?: boolean; rest?: string; ask?: string; reads?: number; leadLast?: boolean; bridge?: boolean };
 /** `table`: how many periods each trend shows. With `cards`, the first so many Metrics are figure cards over it. */
-export type TableSlideOptions = { periods?: number; cards?: number };
+export type TableSlideOptions = { periods?: number; cards?: number; repeat?: "first" | "last"; ask?: string };
 /** `review`: the headings of its two columns and of the band under them. */
 export type ReviewSlideOptions = { left?: string; right?: string; next?: string };
 /** `gap-table`: with `total`, the first Metric is a Total and the others are its parts; else two Breakdowns. */
@@ -117,11 +117,18 @@ const TYPES: Record<SlideType, SlideTypeRule> = {
     answers: L.answers,
     options: {
       ...chartOptions, part: flag("The next Metric fills part of each column."), reference: flag("One more Metric draws a reference line."),
-      side: count(L.side, "The last so many Metrics are figure cards beside the chart."), lead: flag("The charted Metric has a figure card too."),
+      side: count(L.side, "The last so many Metrics are figure cards beside the chart."), lead: flag("The charted Metric has a figure card too."), leadLast: flag("With “lead”: the charted Metric's card stands after the others."),
+      bridge: flag("Figure cards over the chart: the listed Metrics after the first are added to it, the last is taken from it."),
       reads: count(L.reads, "The last so many Metrics are not shown; a figure's formula reads them."), rest: label("What the part leaves over is called."), ask: label("The heading over the question beside the chart."),
     },
   },
-  table: { description: "One row per Metric: latest, before, change, trend, on or off target.", metrics: [1, L.metrics], options: { periods, cards: count(L.cards, "The first so many Metrics are figure cards over the table.") } },
+  table: { description: "One row per Metric: latest, before, change, trend, on or off target.", metrics: [1, L.metrics], answers: 1,
+    options: {
+      periods, cards: count(L.cards, "The first so many Metrics are figure cards over the table."),
+      repeat: { enum: ["first", "last"], description: "The Metrics of the cards have a row too, before or after the others." },
+      ask: label("The heading over the question under a table with cards."),
+    },
+  },
   "gap-table": { description: "Two Breakdowns, or a Total and its parts, with the difference.", metrics: [2, L.metrics], options: { total: flag("The first Metric is a Total and the others are its parts.") } },
   bridge: { description: "The change since the period before, a step per part. The first Metric is the one bridged.", metrics: [1, L.metrics] },
   mosaic: { description: "A Breakdown with parents as columns as wide as their share.", metrics: [1, 1] },
@@ -132,7 +139,7 @@ const TYPES: Record<SlideType, SlideTypeRule> = {
   questions: { description: "Up to 3 questions with typed answers.", metrics: [0, L.metrics], answers: L.answers },
   review: {
     description: "Typed answers in two columns, with the last one in a band under them.", metrics: [0, L.metrics], answers: L.reviewAnswers,
-    options: { left: label("The left column's heading."), right: label("The right column's heading."), next: label("The band's heading.") },
+    options: { left: label("The left column's heading."), right: label("The right column's heading."), next: label("The band's heading."), figures: flag("One column of questions beside figure cards of up to 2 listed Metrics.") },
   },
   definitions: { description: "Each Metric and how it is calculated.", metrics: [1, L.metrics] },
   about: { description: "About these slides, written by Ziffr: always the last slide, never changed or hidden.", metrics: [0, 0] },
@@ -264,16 +271,28 @@ function meaning(d: DeckDescription, at: (path: string, message: string) => void
       if (a.writtenOn !== null && !isDay(a.writtenOn)) at(`${here}.answers[${k}].writtenOn`, `“${a.writtenOn}” is not a day of the calendar.`);
     });
     if (s.type === "chart") chartMeaning(s, here, at);
-    if (s.type === "table" && s.options.cards !== undefined && s.options.cards >= s.metrics.length) at(`${here}.options.cards`, "must leave at least one Metric for the table.");
+    const rows = s.type === "table" ? tableCardsProblem(s.options, s.metrics.length) : null;
+    if (rows) at(`${here}.options.cards`, rows);
     const said = s.says === undefined ? null : saysProblem(s.says, s.metrics.length);
     if (said) at(`${here}.says`, said);
     if (s.type === "gap-table" && !s.options.total && s.metrics.length !== 2) at(`${here}.metrics`, "must list 2 Metrics, unless the option “total” is on.");
   });
 }
 
+/** What is wrong with the figure cards of a table of `count` Metrics. */
+export function tableCardsProblem({ cards, repeat }: TableSlideOptions, count: number): string | null {
+  if (cards === undefined || cards < count || (repeat !== undefined && cards === count)) return null;
+  return "must leave at least one Metric for the table.";
+}
+
 /** What is wrong with a chart of `count` Metrics under these options: its Metrics are one each of up to 2 charts, or
  * those of one chart with a filled part or a reference line. */
-export function chartMetricsProblem({ part, reference, form, side, lead, rest, ask, reads }: ChartSlideOptions, count: number): { field: "options.part" | "options.side" | "metrics"; message: string } | null {
+export function chartMetricsProblem({ part, reference, form, side, lead, rest, ask, reads, leadLast, bridge }: ChartSlideOptions, count: number): { field: "options.part" | "options.side" | "metrics"; message: string } | null {
+  if (bridge) {
+    if (part || reference || form === "line" || side !== undefined || lead || rest !== undefined) return { field: "options.side", message: "cannot be set with “bridge”, which draws columns under its own cards." };
+    return count >= 3 && count <= L.cards ? null : { field: "metrics", message: `must list 3 to ${L.cards} Metrics: the one bridged, those added and the one taken away.` };
+  }
+  if (leadLast && !lead) return { field: "options.side", message: "needs “lead” for “leadLast” to place its card." };
   if (rest !== undefined && !part) return { field: "options.part", message: "must be on for “rest” to name what it leaves over." };
   if (side === undefined && (lead || ask !== undefined || reads !== undefined)) return { field: "options.side", message: "is needed for “lead”, “ask” and “reads”." };
   if (side !== undefined || rest !== undefined) {
