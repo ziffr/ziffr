@@ -8,7 +8,7 @@ import { Forbidden, type Actor } from "./actor";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
 import { readDeck } from "./deck-read";
-import { createFilledDeck, deckTemplateSeed, importSeedOf } from "./deck-templates";
+import { deckTemplateSeed, importSeedOf } from "./deck-templates";
 import { makeDeckFromTemplate } from "./deck-write";
 import { bundledPacks, installIncludedPack } from "./included-packs";
 import { addSubmitters } from "./metrics";
@@ -24,10 +24,6 @@ import { getMetrics } from "./workspace-data";
 vi.mock("./metrics", async (original) => {
   const real = await original<typeof import("./metrics")>();
   return { ...real, addSubmitters: vi.fn(real.addSubmitters) };
-});
-vi.mock("./deck-templates", async (original) => {
-  const real = await original<typeof import("./deck-templates")>();
-  return { ...real, createFilledDeck: vi.fn(real.createFilledDeck) };
 });
 vi.mock("./deck-write", async (original) => {
   const real = await original<typeof import("./deck-write")>();
