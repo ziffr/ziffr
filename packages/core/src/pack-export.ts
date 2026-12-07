@@ -32,6 +32,7 @@ import { cleanLogo, logoProblem, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
 import { fontSet } from "./font-sets";
 import { TAGS_SINCE, typedPackTags } from "@ziffr/pack/pack-tag";
 import { MADE_FOR_SINCE } from "@ziffr/pack";
+import { checkDescribedDeckTemplateFileValue, DECK_TEMPLATE_FORMAT_4, DESCRIBED_DECKS_SINCE } from "@ziffr/pack/described-deck-template";
 import type { DashboardTemplateBody, DeckTemplateBody, Metric, SlideShape, Slot, ThemeSlides, ThemeTokens, WidgetSettings, WorkflowTemplateBody } from "./types";
 import type { FormatCheck } from "./json-check";
 
@@ -101,13 +102,12 @@ export async function exportOptions(actor: Actor): Promise<ExportOptions> {
   const [metrics, cat, tpl, des, thm] = await Promise.all([
     seenMetrics(actor),
     db().from("catalog_metrics").select("id, name, category").eq("workspace_id", ws).order("name"),
-    db().from("team_templates").select("id, kind, name, slideTypes:body->made->>format").eq("workspace_id", ws).in("kind", ["dashboard", "deck", "workflow"]).order("name"),
+    db().from("team_templates").select("id, kind, name").eq("workspace_id", ws).in("kind", ["dashboard", "deck", "workflow"]).order("name"),
     db().from("view_designs").select("id, name").eq("workspace_id", ws).order("name"),
     db().from("themes").select("id, name, slides").eq("workspace_id", ws).order("name"),
   ]);
   const opt = (rows: { id: unknown; name: unknown }[] | null, detail: (r: Record<string, unknown>) => string = () => "") => (rows ?? []).map((r) => ({ id: Number(r.id), name: String(r.name), detail: detail(r as Record<string, unknown>) }));
-  // A Deck Template that lists Slide Types cannot be put into a Pack yet (spec 0069, second release): not offered.
-  const of = (kind: string) => (tpl.data ?? []).filter((r) => r.kind === kind && !r.slideTypes);
+  const of = (kind: string) => (tpl.data ?? []).filter((r) => r.kind === kind);
   return {
     metrics: [...metrics.values()].sort((a, b) => a.name.localeCompare(b.name)).map((m) => ({ id: m.id, name: m.name, detail: m.total ? "Total" : m.formula ? "Derived Metric" : `by ${m.period}` })),
     catalog: opt(cat.data, (r) => String(r.category)),
@@ -318,11 +318,14 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
       if (keep(file, checkDashboardTemplateFileValue(file), name, leftOut)) { dashboards.push({ key, template: file }); sources.set(key, `dashboard:${r.id}`); noteFonts(body, name, leftOut); }
     } else if (r.kind === "deck" && ids("decks").includes(Number(r.id))) {
       const body = r.body as DeckTemplateBody;
+      const theme = body.themeId ? themeKey.get(Number(body.themeId)) : undefined;
       if (body.made) {
-        leftOut.push({ name, why: "A Deck Template that lists Slide Types cannot be put into a Pack yet." });
+        // A `theme` the stored file names is a key of the Pack it came from; this Pack names its own Theme or none.
+        const { theme: _theme, description: _description, ...made } = body.made; // eslint-disable-line @typescript-eslint/no-unused-vars
+        const file = { ...made, ...head, slots: slotsOf(r.slots as Slot[]), ...(theme ? { theme } : {}) };
+        if (keep(file, checkDescribedDeckTemplateFileValue(file), name, leftOut)) { decks.push({ key, template: file }); sources.set(key, `deck:${r.id}`); noteFonts(body, name, leftOut); }
         continue;
       }
-      const theme = body.themeId ? themeKey.get(Number(body.themeId)) : undefined;
       const file = deckFile({ ...head, slots: slotsOf(r.slots as Slot[]), ...(theme ? { theme } : {}), slides: body.slides.map((s) => ({ ...(s.cover ? { cover: true } : {}), shapes: s.shapes.flatMap((sh) => slideShapeOf(sh, designKey)) })) });
       if (keep(file, checkDeckTemplateFileValue(file), name, leftOut)) { decks.push({ key, template: file }); sources.set(key, `deck:${r.id}`); noteFonts(body, name, leftOut); }
     } else if (r.kind === "workflow" && ids("workflows").includes(Number(r.id))) {
@@ -370,11 +373,12 @@ function widgetFile(head: { name: string; description?: string }, slots: WidgetT
 /** Raises a Pack to the format and Ziffr its content needs, and never lowers either: Pack Tags, `madeFor` and a
  * ziffr.theme/3 Theme need the first Ziffr that reads them, and a Widget Template needs ziffr.pack/4 and the first
  * Ziffr that reads that. */
-export function holdToContent(pack: { format: string; ziffr?: string; tags?: string[]; madeFor?: string[]; contents: { widgets?: unknown[]; themes?: object[] } }): void {
+export function holdToContent(pack: { format: string; ziffr?: string; tags?: string[]; madeFor?: string[]; contents: { widgets?: unknown[]; themes?: object[]; decks?: { template: unknown }[] } }): void {
   const atLeast = (since: string) => { if (!pack.ziffr || versionBelow(pack.ziffr, since)) pack.ziffr = `>=${since}`; };
   if (pack.tags !== undefined) atLeast(TAGS_SINCE);
   if (pack.madeFor !== undefined) atLeast(MADE_FOR_SINCE);
   if (holdsTheme3(pack.contents.themes)) atLeast(THEME_3_SINCE);
+  if (pack.contents.decks?.some((d) => (d.template as { format?: string } | null)?.format === DECK_TEMPLATE_FORMAT_4)) atLeast(DESCRIBED_DECKS_SINCE);
   if (!pack.contents.widgets?.length) return;
   pack.format = PACK_FORMAT_4;
   atLeast(WIDGETS_SINCE);
