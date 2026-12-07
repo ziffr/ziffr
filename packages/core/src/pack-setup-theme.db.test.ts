@@ -17,6 +17,10 @@ async function withPack() {
   const sara = await w.person("owner");
   const install = await installPackFile(w.actor(sara), readFileSync(repoFile("packs/saas-metrics.pack.json"), "utf8"), { unsigned: true, assistantTexts: true });
   const { data: decks } = await db().from("team_templates").select("id, body").eq("workspace_id", w.id).eq("pack_install_id", install).eq("kind", "deck").order("id");
+  // This Pack's Theme carries its author's logo, which a Set up never applies: take it off for the other cases.
+  const themeId = (decks![0]!.body as { themeId: number }).themeId;
+  const { error } = await db().from("themes").update({ slides: {} }).eq("id", themeId);
+  if (error) throw new Error(error.message);
   return { w, sara, install, decks: decks! as { id: number; body: { themeId: number | null } }[] };
 }
 type Packed = Awaited<ReturnType<typeof withPack>>;
