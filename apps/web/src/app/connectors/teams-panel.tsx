@@ -87,7 +87,7 @@ export function TeamsPanel({ connection, link, stopped }: { connection: TeamsCon
     </div>
   );
 
-  const upload = <p className="mt-1 text-muted-foreground">In Teams: Apps, Manage your apps, Upload an app. If Teams does not let you, your Teams administrator uploads it in the Teams admin center. It can take some minutes to appear.</p>;
+  const upload = <p className="mt-1 text-muted-foreground">In Teams: Apps, Manage your apps, Upload an app. If Teams does not let you, your Teams administrator uploads it in the Teams admin center (Teams apps, then Manage apps) and installs it for the people concerned. It can take some minutes to appear.</p>;
 
   return (
     <section aria-labelledby="teams-h" className="stock mb-12 rounded-[var(--radius-card)] p-4 text-sm">
