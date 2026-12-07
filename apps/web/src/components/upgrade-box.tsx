@@ -12,8 +12,8 @@ const words = (offer: UpgradeOffer) =>
     : { title: "Free", line: `${offer.metrics} of ${offer.limit} ${offer.limit === 1 ? "Metric" : "Metrics"}`, filled: offer.limit > 0 ? Math.min(1, offer.metrics / offer.limit) : 1 };
 
 /** The bar under the words: how much of the trial or of the limit is used; the words beside it say the same. */
-function Bar({ filled }: { filled: number }) {
-  return <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-primary/20"><span className="block h-full rounded-full bg-primary" style={{ width: `${Math.round(filled * 100)}%` }} /></span>;
+function Bar({ filled, track = "bg-primary/20", fill = "bg-primary" }: { filled: number; track?: string; fill?: string }) {
+  return <span aria-hidden className={cn("block h-1.5 overflow-hidden rounded-full", track)}><span className={cn("block h-full rounded-full", fill)} style={{ width: `${Math.round(filled * 100)}%` }} /></span>;
 }
 
 /** The form of "Change Size", with the box's own button. */
@@ -32,15 +32,16 @@ export function SidebarUpgrade({ offer, collapsed }: { offer: UpgradeOffer; coll
   if (collapsed) {
     return (
       <Handover>
-        <Button type="submit" variant="ghost" size="icon-sm" className="w-full" aria-label={`Upgrade: ${title}, ${line}`} title={`Upgrade: ${title}, ${line}`}><CircleArrowUp aria-hidden /></Button>
+        <Button type="submit" variant="ghost" size="icon-sm" className="w-full hover:bg-sidebar-accent hover:text-sidebar-accent-foreground dark:hover:bg-sidebar-accent" aria-label={`Upgrade: ${title}, ${line}`} title={`Upgrade: ${title}, ${line}`}><CircleArrowUp aria-hidden /></Button>
       </Handover>
     );
   }
   return (
-    <div className="mb-1 flex flex-col gap-2 rounded-lg border border-primary/20 bg-primary/10 p-2.5">
+    // The sidebar is dark in both themes, where the page's primary is nearly its own colour: take the sidebar's pair.
+    <div className="mb-1 flex flex-col gap-2 rounded-lg border border-sidebar-border bg-sidebar-accent p-2.5">
       <p className="leading-tight"><span className="block text-[13px] font-semibold">{title}</span><span className="block text-xs text-muted-foreground">{line}</span></p>
-      <Bar filled={filled} />
-      <Handover><Button type="submit" size="sm" className="w-full">Upgrade</Button></Handover>
+      <Bar filled={filled} track="bg-sidebar-foreground/20" fill="bg-sidebar-foreground" />
+      <Handover><Button type="submit" size="sm" className="w-full bg-sidebar-foreground text-sidebar hover:bg-sidebar-foreground/90">Upgrade</Button></Handover>
     </div>
   );
 }
