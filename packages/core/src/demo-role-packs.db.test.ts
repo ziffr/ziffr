@@ -55,6 +55,11 @@ describe("the demo's roles", () => {
     }
   });
 
+  it("keeps the shared demo's name through a reset", async () => {
+    const { data } = await db().from("workspaces").select("name").eq("id", demo).single().throwOnError();
+    expect(data?.name).toBe("Northwind Goods (shared demo)");
+  });
+
   it("gives the Guest nothing new", async () => {
     const mine = (await rows("shares", "object_type, user_id")).filter((s) => s.user_id === "greta").map((s) => s.object_type).sort();
     expect(mine).toEqual(["dashboard", "metric", "metric"]);
