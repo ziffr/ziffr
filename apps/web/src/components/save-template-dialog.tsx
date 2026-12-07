@@ -10,10 +10,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { saveSlideLayout, saveTemplate } from "@/app/template-actions";
-import { saveAsDeckTemplate } from "@/app/deck-workflow-template-actions";
-import { deckSpecifics, RULES_FOR, slideRowNames, slideSpecifics, specifics, toDeckTemplate, toSlideLayout, toTemplate, type Choices, type Specific } from "@ziffr/core/team-templates";
-import type { CanvasData, Period, Slot, SlideShape, Widget } from "@ziffr/core/types";
+import { saveTemplate } from "@/app/template-actions";
+import { RULES_FOR, specifics, toTemplate, type Choices, type Specific } from "@ziffr/core/team-templates";
+import type { CanvasData, Period, Slot, Widget } from "@ziffr/core/types";
 import { periodLabel } from "@ziffr/core/periods";
 import { SlideOverWindow } from "./slide-over-window";
 
@@ -31,48 +30,6 @@ export function SaveTemplateDialog({ widget, data, onClose }: { widget: Widget; 
       defaultName={widget.title ?? widget.settings.kicker ?? ""}
       preview={(choices) => toTemplate(widget, data.metrics, choices)}
       submit={(x) => saveTemplate({ widgetId: widget.id, ...x })}
-      onClose={onClose}
-    />
-  );
-}
-
-/** "Save slide as layout…": every widget, text box and arrow on the slide. */
-export function SaveSlideDialog({ deckId, shapes, data, note, onClose }: { deckId: number; shapes: SlideShape[]; data: CanvasData; /** What of the slide stays behind. */ note?: string; onClose: () => void }) {
-  const items = useMemo(() => slideSpecifics(shapes), [shapes]);
-  const rows = useMemo(() => slideRowNames(shapes, data), [shapes, data]);
-  return (
-    <TemplateSaveDialog
-      kind="slide"
-      title="Save slide as layout"
-      note={note}
-      data={data}
-      items={items}
-      grain="month"
-      defaultName=""
-      preview={(choices, keep) => toSlideLayout(shapes, data.metrics, choices, [], { rows, keep })}
-      submit={(x) => saveSlideLayout({ deckId, shapes, ...x })}
-      onClose={onClose}
-    />
-  );
-}
-
-/** "Save as Deck Template…": every slide of the deck, sharing one set of Slots (spec 0030). The Preview reads the
- * slides in the editor; the core saves the deck as stored. */
-export function SaveDeckDialog({ deckId, slides, data, existing, note, onClose }: { deckId: number; slides: SlideShape[][]; data: CanvasData; existing: Mine[]; /** What of the deck stays behind. */ note?: string; onClose: () => void }) {
-  const items = useMemo(() => deckSpecifics(slides), [slides]);
-  const rows = useMemo(() => slideRowNames(slides.flat(), data), [slides, data]);
-  return (
-    <TemplateSaveDialog
-      kind="deck"
-      title="Save as Deck Template"
-      note={note}
-      data={data}
-      items={items}
-      grain="month"
-      defaultName=""
-      existing={existing}
-      preview={(choices, keep) => toDeckTemplate(slides, data.metrics, choices, [], [], { rows, keep })}
-      submit={(x) => saveAsDeckTemplate({ deckId, ...x })}
       onClose={onClose}
     />
   );

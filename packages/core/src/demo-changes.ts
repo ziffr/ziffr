@@ -34,11 +34,7 @@ const READS: readonly string[] = [
   "connector-actions:simulatePromptAnswer",
   "connector-actions:simulateReply",
   "connector-actions:simulateTicketClose",
-  "convert-actions:deckChoices",
-  "convert-actions:doneAddingToDeck",
   "dashboard-template-actions:draftDashboardTemplate",
-  "deck-actions:deckShareLeftOut",
-  "deck-actions:readDeckNumbers",
   "deck-file-actions:readDeckForFile",
   "metric-actions-actions:metricActions",
   "observation-actions:observationDetailsAction",
@@ -451,6 +447,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "made-deck-actions:clearMadeAnswers",
     "made-deck-actions:footerOfMadeDeck",
     "made-deck-actions:makeDeckFromDashboardForm",
+    "made-deck-actions:makeSlidesAgain",
     "made-deck-actions:renameMadeDeck",
     "made-deck-actions:saveMadeSlides",
     "made-deck-actions:themeOfMadeDeck",
@@ -497,7 +494,6 @@ const OPEN: readonly string[] = [
   // Ticket 10: a visitor's own decks and Snapshots (the seed's refuse, in the core and in the database).
   "deck-actions:deleteDeck",
   "deck-actions:renameDeck",
-  "deck-actions:saveDeck",
   "deck-actions:setDeckFooter",
   "snapshot-actions:deleteSnapshot",
   "snapshot-actions:editSnapshotWords",
@@ -558,11 +554,7 @@ const LIMITED: Readonly<Record<string, readonly string[]>> = {
     "canvas-actions:saveToPool",
   ],
   decks: [
-    "convert-actions:addSnapshotToDeck",
-    "convert-actions:addToDeck",
     "convert-actions:makeDeck",
-    "convert-actions:makeDeckFromSnapshot",
-    "deck-actions:createDeck",
     "deck-workflow-template-actions:createDeckFromTemplate",
   ],
   snapshots: [
@@ -570,8 +562,6 @@ const LIMITED: Readonly<Record<string, readonly string[]>> = {
   ],
   templates: [
     "dashboard-template-actions:saveAsDashboardTemplate",
-    "deck-workflow-template-actions:saveAsDeckTemplate",
-    "template-actions:saveSlideLayout",
     "template-actions:saveTemplate",
   ],
   themes: [

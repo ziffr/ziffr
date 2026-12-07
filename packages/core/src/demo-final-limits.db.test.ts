@@ -33,7 +33,7 @@ describe("an address's share of a kind", () => {
     await expect(asVisit(() => chargeCreation(demo, from("203.0.113.9"), "canvas-actions:createDashboardNamed", SECRET))).rejects.toThrow(DemoSizeRefused);
     // Another address of another network, and another kind of the same address, are not held.
     await asVisit(() => chargeCreation(demo, from("198.51.100.4"), "canvas-actions:createDashboardNamed", SECRET));
-    await asVisit(() => chargeCreation(demo, from("203.0.113.9"), "deck-actions:createDeck", SECRET));
+    await asVisit(() => chargeCreation(demo, from("203.0.113.9"), "convert-actions:makeDeck", SECRET));
   });
 });
 

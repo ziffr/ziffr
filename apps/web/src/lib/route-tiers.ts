@@ -105,7 +105,7 @@ export const ROUTE_TIERS = {
   "/themes": "phone-ok",
   "/try/n8n": "phone-ok",
 
-  "/decks/[id]": "desktop-first",
+  "/decks/[id]": "phone-ok",
   "/workflows": "desktop-first",
   "/connectors": "phone-ok",
   "/connectors/send": "desktop-first",

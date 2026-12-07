@@ -80,7 +80,7 @@ const SUMMARY_METRICS = 4;
 /** Slides a deck has whatever it shows: cover, summary and about. */
 const FRAME_SLIDES = 3;
 /** The most Metrics a made deck takes: all of them are in the table and the definitions, with room for one chart. */
-const MAX_DECK_METRICS = Math.floor((LIMITS.slides - FRAME_SLIDES - 1) / 2) * LIMITS.metrics;
+export const MAX_DECK_METRICS = Math.floor((LIMITS.slides - FRAME_SLIDES - 1) / 2) * LIMITS.metrics;
 
 /** The slides of a new deck about these Metrics, in their order: cover, summary, one chart each while there is room,
  * a table and the definitions of all of them, and about. No Metric is left out of the table or the definitions. */

@@ -17,7 +17,6 @@ import { widgetTemplatesByPack } from "@/lib/widget-template-groups";
 import { deleteSavedWidget, type DropSource } from "@/app/canvas-actions";
 import { placedAtOnce } from "@/app/gallery/widget-with";
 import { SeriesProvider, useCanvasSeries, useSeriesReady } from "@/canvas/series-store";
-import { useFreeLayouts } from "@/decks/slide-license";
 import { BesidePanel } from "@/components/beside-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -87,11 +86,10 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag }: Props
 
   const match = (...words: string[]) => words.some((w) => w.toLowerCase().includes(q.trim().toLowerCase()));
   // A free layout is offered only where this Ziffr has the key of the editor that draws it; the core refuses it elsewhere.
-  const freeLayouts = useFreeLayouts();
   const note = match(TEMPLATES.note.label, TEMPLATES.note.blurb, "text", "words");
-  const styles = TEMPLATE_GROUPS.map((g) => ({ ...g, items: builtinTemplates(freeLayouts).filter((t) => t.kind === g.kind && match(t.label, t.blurb)) })).filter((g) => g.items.length);
+  const styles = TEMPLATE_GROUPS.map((g) => ({ ...g, items: builtinTemplates().filter((t) => t.kind === g.kind && match(t.label, t.blurb)) })).filter((g) => g.items.length);
   const metrics = choices.filter((m) => match(m.name));
-  const widgets = saved.filter((w) => !gone.includes(`w${w.id}`) && (freeLayouts || w.template !== "canvas") && match(w.title ?? "", templateOf(w).label));
+  const widgets = saved.filter((w) => !gone.includes(`w${w.id}`) && w.template !== "canvas" && match(w.title ?? "", templateOf(w).label));
   const templates = data.templates.filter((t): t is WidgetTemplate => t.kind === "widget" && !gone.includes(`t${t.id}`) && match(t.name, t.description));
   const { own, packs } = widgetTemplatesByPack(templates);
   const designs = (data.designs ?? []).filter((d) => match(d.name, d.body.description ?? ""));

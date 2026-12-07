@@ -7,7 +7,6 @@ import { InviteLock, useInviteGate } from "@/components/invite-lock";
 import { told } from "@/lib/action-toast";
 import { useSlideOver } from "@/components/slide-over-host";
 import { usePanel } from "@/lib/panel-param";
-import { LeftOut, LeftOutNote, useDeckGaps } from "@/components/left-out";
 import { Avatar } from "@/components/avatar";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -68,16 +67,14 @@ function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reve
   const roleOf = (id: string) => roles[id] ?? "";
   const [groupRoles, setGroupRoles] = useState<Record<number, string>>(() => Object.fromEntries(groups.map((g) => [g.id, shares.find((s) => s.object_type === objectType && s.object_id === objectId && s.group_id === g.id)?.role ?? ""])));
   // Said beside each name before anything is shared (spec 0061).
-  const gaps = useDeckGaps(objectType === "deck" ? objectId : null);
   return (
     <div className="flex min-h-full flex-col gap-3">
         {warning && <Alert role="note">{warning}</Alert>}
-        <LeftOutNote gaps={gaps} />
         <ul className="space-y-2">
           {others.map((p) => (
             <Item key={p.id} render={<li />} size="xs" className="flex-nowrap gap-3 p-0 text-sm">
               <ItemMedia><Avatar p={p} /></ItemMedia>
-              <ItemContent className="min-w-0"><span>{p.name}<span className="block text-xs text-muted-foreground">{p.role}</span><Reveals names={reveals[p.id]} /><LeftOut gaps={gaps?.who[p.id]} /></span></ItemContent>
+              <ItemContent className="min-w-0"><span>{p.name}<span className="block text-xs text-muted-foreground">{p.role}</span><Reveals names={reveals[p.id]} /></span></ItemContent>
               <ItemActions>
               <NativeSelect
                 aria-label={`Access for ${p.name}`}
@@ -104,7 +101,7 @@ function ShareBody({ objectType, objectId, ownerId, people, shares, groups, reve
               {groups.map((g) => (
                 <Item key={g.id} render={<li />} size="xs" className="flex-nowrap gap-3 p-0 text-sm">
                   <ItemMedia><span aria-hidden className="flex size-8 items-center justify-center rounded-full border border-border text-sm font-semibold">{g.name[0]}</span></ItemMedia>
-                  <ItemContent className="min-w-0"><span>{g.name}<span className="block text-xs text-muted-foreground">{g.members.map((id) => people.find((p) => p.id === id)?.name.split(" ")[0]).filter(Boolean).join(", ")}</span><Reveals names={reveals[`g${g.id}`]} /><LeftOut gaps={gaps?.who[`g${g.id}`]} /></span></ItemContent>
+                  <ItemContent className="min-w-0"><span>{g.name}<span className="block text-xs text-muted-foreground">{g.members.map((id) => people.find((p) => p.id === id)?.name.split(" ")[0]).filter(Boolean).join(", ")}</span><Reveals names={reveals[`g${g.id}`]} /></span></ItemContent>
                   <ItemActions>
                   <NativeSelect
                     disabled={pending}

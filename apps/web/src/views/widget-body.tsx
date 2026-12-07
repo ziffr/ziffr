@@ -6,7 +6,6 @@ import { inputsProblem, targetProblem } from "@ziffr/core/formula";
 import type { CanvasData, Metric, Widget } from "@ziffr/core/types";
 import { fillSettings } from "@ziffr/core/placeholders";
 import dynamic from "next/dynamic";
-import { FreeLayout } from "@/canvas/free-layout";
 import { NoteBody } from "./note-view";
 import { OfferedTileBody } from "./offered-tile";
 import { useSeriesReady } from "@/canvas/series-store";
@@ -90,7 +89,7 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   // A widget of "all Metrics tagged X" with nothing this viewer may see says so, and nothing about what they may not (spec 0038).
   if (widget.settings.tagSource && widget.metric_ids.length === 0) return <TagEmpty view={widget.settings.tagView} />;
   if (!ready) return <div aria-busy="true" aria-label="Loading values" className="h-full min-h-16 w-full animate-pulse rounded-[var(--radius-control)] bg-muted/40" />;
-  if (widget.template === "canvas") return <FreeLayout settings={widget.settings} data={data} />;
+  if (widget.template === "canvas") return <p className="p-3 text-sm text-muted-foreground">Ziffr no longer draws free layouts. This one is kept as it is.</p>;
   // A Slide Element draws on a slide only (decks/elements); nothing else places one.
   if (widget.template === "slide") return null;
   // An Offered Metric has its own block of data (never the Workspace's Metrics), drawn as a plain tile, one per Widget.

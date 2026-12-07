@@ -8,16 +8,13 @@ import { makeDeckFromDashboardForm } from "@/app/made-deck-actions";
 import { getProfileMap } from "@/lib/data";
 import { currentActor, viewerId } from "@/lib/viewer";
 import { deckDocuments } from "@ziffr/core/page-data";
-import { createDeck } from "@/app/deck-actions";
 import { AnsweredForm } from "@/components/answered-form";
-import { importSeedOf, deckTemplateChoices } from "@ziffr/core/deck-templates";
+import { deckTemplateChoices } from "@ziffr/core/deck-templates";
 import { NewDeckFromTemplate } from "@/components/new-deck-dialog";
 import { FromAPack } from "@/components/from-a-pack";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { isDemo } from "@/lib/auth";
-import { SlideEditorOnly } from "@/decks/slide-editor-only";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Field, FieldLabel } from "@/components/ui/field";
 export default async function DecksPage() {
@@ -39,22 +36,7 @@ export default async function DecksPage() {
         {/* With no Deck Template there is no window to offer a Pack in; an empty page offers it below. */}
         {choices.templates.length > 0 ? <NewDeckFromTemplate templates={choices.templates} metrics={choices.metrics} people={Object.fromEntries(choices.templates.map((t) => [t.owner_id, { name: people[t.owner_id]?.name ?? "" }]))} /> : decks.length > 0 && <FromAPack />}
       </PageHeader>
-      {/* The two ways to start a deck stand in one grid: a label above each field, equal widths and heights, one column on a phone. */}
       <div className="mb-6 grid gap-4 sm:grid-cols-2">
-        {can(actor, "create") && (
-          // An empty deck is drawn by hand in the slide editor, so it is offered only where that can show.
-          <SlideEditorOnly>
-            <AnsweredForm action={createDeck}>
-              <Field>
-                <FieldLabel htmlFor="new-deck-name">Name of the new deck</FieldLabel>
-                <div className="flex gap-2 max-sm:flex-col">
-                  <Input id="new-deck-name" name="name" placeholder="Name of the new deck" className="min-w-0 flex-1 max-md:h-11 max-md:text-base" />
-                  <Button type="submit" className="max-md:min-h-11">New deck</Button>
-                </div>
-              </Field>
-            </AnsweredForm>
-          </SlideEditorOnly>
-        )}
         {dashboards.length > 0 && (
           <AnsweredForm action={makeDeckFromDashboardForm}>
             <Field>
@@ -78,22 +60,18 @@ export default async function DecksPage() {
         </div>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {decks.map((d) => {
-            // A deck Ziffr makes keeps its slides in a list its page reads; only the editor's are counted here.
-            const slides = d.document ? Object.values((d.document as { store?: Record<string, { typeName?: string; type?: string }> }).store ?? {}).filter((r) => r.typeName === "shape" && r.type === "frame").length : 0;
-            return (
+          {decks.map((d) => (
               <li key={d.id}>
                 <Link href={d.role === "viewer" ? `/decks/${d.id}/present` : `/decks/${d.id}`} className="stock block rounded-[var(--radius-card)] p-4 no-underline transition-[transform,box-shadow] hover:-translate-y-px hover:shadow-md">
                   <div className="desk mb-3 aspect-video rounded-[var(--radius-control)]" aria-hidden />
                   <div className="font-medium">{d.name}</div>
                   <div className="text-xs text-muted-foreground">
-                    {d.made ? "Slides made by Ziffr" : importSeedOf(d.document) ? "Slides from a Deck Template" : <><span className="fig">{slides}</span> slide{slides === 1 ? "" : "s"}</>}, edited {formatDistanceToNow(new Date(d.updated_at), { addSuffix: true })}
+                    {d.made ? "Slides made by Ziffr" : "Made with the old editor"}, edited {formatDistanceToNow(new Date(d.updated_at), { addSuffix: true })}
                     {d.role !== "owner" && <span className="block">From {people[d.owner_id]?.name.split(" ")[0]}, you {d.role === "editor" ? "can edit it" : "can present it"}</span>}
                   </div>
                 </Link>
               </li>
-            );
-          })}
+          ))}
         </ul>
       )}
     </>

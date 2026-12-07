@@ -5,8 +5,7 @@ import { toast } from "sonner";
 // The browser's own words for an image it will not take, shown as a refusal.
 import { Refused, shown } from "@/lib/action-error";
 import { ImagePlus, Trash2 } from "lucide-react";
-import { MasterArt } from "@/decks/master";
-import { SLIDE_H, SLIDE_W } from "@/decks/layouts";
+import { MasterArt, SLIDE_H, SLIDE_W } from "@/decks/master";
 import { Input } from "@/components/ui/input";
 import type { LogoPosition, SlideDesign, ThemeSlides } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";

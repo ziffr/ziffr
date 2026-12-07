@@ -24,10 +24,10 @@ const OPENED_9 = [
   "theme-actions:addStandardTheme", "theme-actions:deleteTheme", "theme-actions:duplicateTheme", "theme-actions:saveTheme", "theme-actions:setDashboardFontSet", "theme-actions:setDashboardTheme",
   "version-actions:nameVersion", "version-actions:restoreVersion", "version-actions:saveNamedVersion",
   // Ticket 10: decks and Snapshots.
-  "convert-actions:addSnapshotToDeck", "convert-actions:addToDeck", "convert-actions:makeDeck", "convert-actions:makeDeckFromSnapshot", "deck-actions:createDeck", "deck-actions:deleteDeck", "deck-actions:renameDeck",
-  "deck-actions:saveDeck", "deck-actions:setDeckFooter", "deck-workflow-template-actions:createDeckFromTemplate", "deck-workflow-template-actions:saveAsDeckTemplate",
+  "convert-actions:makeDeck", "deck-actions:deleteDeck", "deck-actions:renameDeck",
+  "deck-actions:setDeckFooter", "deck-workflow-template-actions:createDeckFromTemplate",
   "snapshot-actions:deleteSnapshot", "snapshot-actions:editSnapshotWords", "snapshot-actions:showSnapshot", "snapshot-actions:takeSnapshot",
-  "template-actions:saveSlideLayout", "theme-actions:setDeckFontSet", "theme-actions:setDeckTheme",
+  "theme-actions:setDeckFontSet", "theme-actions:setDeckTheme",
 ];
 /** What ticket 11 opened: Metrics, Targets and Projections, Tags, Questions and Tasks, Shares and Groups among the made-up people, the preferred channel. */
 const OPENED_11 = [
@@ -89,7 +89,7 @@ describe("demoAllows", () => {
     expect(demoClassOf("theme-actions:setDefaultTheme")).toEqual({ class: "blocked", reason: "changes-what-everyone-sees" });
     expect(demoClassOf("theme-actions:setDefaultFontSet")).toEqual({ class: "blocked", reason: "changes-what-everyone-sees" });
     expect(demoClassOf("pin-actions:pinDashboard")).toEqual({ class: "blocked", reason: "does-nothing" });
-    expect(demoClassOf("deck-actions:createDeck")).toEqual({ class: "limited", limit: "decks" });
+    expect(demoClassOf("convert-actions:makeDeck")).toEqual({ class: "limited", limit: "decks" });
     expect(demoClassOf("snapshot-actions:takeSnapshot")).toEqual({ class: "limited", limit: "snapshots" });
     // Ticket 10 opens no Workflow Template, no automatic Snapshot and no export record.
     expect(demoClassOf("deck-workflow-template-actions:saveAsWorkflowTemplate")).toEqual({ class: "blocked", reason: "not-yet" });

@@ -254,7 +254,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
       {slotFill.dialog}
       {snapshotEntry.dialogs}
       {newOpen && <NewDashboardDialog open onOpenChange={setNewOpen} templates={dashboardTemplates} metrics={inUse(data.metrics).map((m) => ({ id: m.id, name: m.name }))} tags={data.tags} viewer={data.viewer} numberStyle={data.numberStyle} />}
-      {makingDeck && current && <MakeDeckDialog key={current.id} source={{ dashboardId: current.id, snapshots: snapshots.filter((s) => s.shownAt) }} onClose={() => setMakingDeck(false)} />}
+      {makingDeck && current && <MakeDeckDialog key={current.id} dashboardId={current.id} onClose={() => setMakingDeck(false)} />}
       {savingTemplate && current && <SaveDashboardTemplateDialog dashboardId={current.id} dashboardName={current.name} metricName={(id) => data.metrics.find((m) => m.id === id)?.name} onClose={() => setSavingTemplate(false)} />}
       <div className="min-w-0">
 

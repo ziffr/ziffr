@@ -7,7 +7,6 @@
 import type { Actor } from "./actor";
 import { createDashboardFromTemplate } from "./dashboard-templates";
 import { db, seedingDemo } from "./db";
-import { createFilledDeck } from "./deck-templates";
 import { makeDeckFromTemplate } from "./deck-write";
 import { bundledPacks, INCLUDED } from "./included-packs";
 import { JANUARY } from "./periods";
@@ -297,8 +296,7 @@ async function seed(today: string): Promise<void> {
     }
     const t = template("deck", role.deck);
     const input = { template: Number(t.id), name: "", fills: fills("deck", role.deck) };
-    const described = pack.contents.decks?.find((d) => d.key === role.deck)?.template.format === "ziffr.deck-template/4";
-    const deck = described ? (await makeDeckFromTemplate(lead, input)).id : await createFilledDeck(lead, input);
+    const deck = (await makeDeckFromTemplate(lead, input)).id;
     madeDecks.push(deck);
     await writeShares(readers.map((user_id) => ({ object_type: "deck" as const, object_id: deck, user_id })));
   }

@@ -6,6 +6,7 @@ import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { describedDeck, describedMetricIds } from "./deck-form";
 import { inFontSet } from "./font-sets";
+import { oldDeckWords, oldSlidesFor, type OldDeckSlide } from "./old-deck";
 import { withoutUnseenInputs } from "./formula";
 import { seenList } from "./total-lists";
 import type { CanvasData } from "./types";
@@ -121,4 +122,21 @@ export async function deckMetricsToShare(actor: Actor, id: number): Promise<numb
   if (!row || row.owner_id !== actor.personId) throw new Forbidden();
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId));
   return deckMetricIds(row.document, row.made).filter((m) => seen.has(m));
+}
+
+/** A deck made with the old editor as one person reads it: its name and the typed words of the slides they may have. */
+export type OldDeck = { name: string; role: DeckAccess["role"]; slides: OldDeckSlide[]; left: number };
+
+/** An older deck for someone who opens it. Only the words leave: never the stored document, and no Metric id. A slide
+ * naming a Metric this person does not see is left out whole, and one that keeps a Snapshot's numbers goes only to the
+ * owner and Editors, who could write on it. A made deck, or no role on it, is refused. */
+export async function readOldDeck(actor: Actor, id: number): Promise<OldDeck> {
+  if (!Number.isSafeInteger(id)) throw new Forbidden();
+  const role = (await visibleDecks(actor.workspaceId, actor.personId)).find((d) => d.id === id)?.role;
+  if (!role) throw new Forbidden();
+  const { data: row } = await db().from("decks").select("name, document, made").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (!row || describedDeck(row.document, row.made) !== undefined) throw new Forbidden();
+  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId));
+  const { document, left } = oldSlidesFor(row.document as unknown, (m) => seen.has(m), role !== "viewer");
+  return { name: String(row.name), role, slides: oldDeckWords(document), left };
 }

@@ -36,8 +36,6 @@ import { tagSourceId, takesTagSource, withoutNestedTagSources } from "./tag-sour
 import { SLOPE_CHOICES } from "./view-design";
 import type { TeamTemplate, TemplateId, Widget, WidgetSettings, WidgetTemplate } from "./types";
 import { cleanNoteHeading, cleanNoteText, NOTE_HEADING_MAX, type NoteWords } from "./note-widget";
-import { slideEditorLicenseKey } from "./slide-editor-license";
-import { settingsInEffect } from "./settings-in-effect";
 import { explainedOf, markAfterRemoval } from "./canvas-roles";
 
 /** What can be dropped onto a dashboard or saved to the Pool. */
@@ -89,13 +87,10 @@ function fromBrowser(s: unknown, keep?: WidgetSettings["canvasSeed"]): WidgetSet
   return v;
 }
 
-/** What a refusal says where a Free Layout cannot be drawn. */
-const NO_FREE_LAYOUTS_HERE = "Free layouts cannot be added or changed here: this Ziffr has no license key for the slide editor. The ones already made are kept.";
-
-/** Refuses what would make or change a Free Layout where it cannot be drawn: this Ziffr has no slide editor key.
- * Showing, moving and removing one stay, so nothing is lost. */
-async function assertFreeLayouts() {
-  if (!slideEditorLicenseKey((await settingsInEffect()).ZIFFR_TLDRAW_LICENSE_KEY)) throw new Refused(NO_FREE_LAYOUTS_HERE);
+/** Refuses what would make or change a Free Layout: Ziffr no longer draws them. Showing, moving and removing one stay,
+ * so nothing is lost. */
+function refuseFreeLayout(): never {
+  throw new Refused("Ziffr no longer draws free layouts. The ones already made are kept as they are.");
 }
 
 const kept = (words: NoteWords) => {
@@ -176,7 +171,7 @@ async function fromTeamTemplate(actor: Actor, id: number, fills: number[][] | un
  * Free Layout, also a copy of one, is made only where it can be drawn. */
 export async function specFrom(actor: Actor, source: DropSource) {
   const spec = await droppedSpec(actor, source);
-  if (spec.template === "canvas") await assertFreeLayouts();
+  if (spec.template === "canvas") refuseFreeLayout();
   return spec;
 }
 
@@ -288,7 +283,7 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   const cur = await editableWidget(actor, id);
   if (patch.template && !isDashboardView(patch.template)) throw new Forbidden();
   // Where a Free Layout cannot be drawn it is kept as it is: not changed, and not turned into another view.
-  if (cur.template === "canvas" || patch.template === "canvas") await assertFreeLayouts();
+  if (cur.template === "canvas" || patch.template === "canvas") refuseFreeLayout();
   if (cur.template === "note" || patch.template === "note") return updateNote(actor, cur, patch);
   const metricIds = patch.metricIds ? ids(patch.metricIds) : undefined;
   const newSettings = patch.settings !== undefined ? visitorSettings(actor, fromBrowser(patch.settings, cur.settings?.canvasSeed)) : undefined;
@@ -318,9 +313,6 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
     update.settings = { ...TEMPLATES[patch.template].settings, ...keep, ...tag, ...(newSettings ?? {}) };
     if (patch.template === "design") update.settings = { ...designSettings((newSettings?.design ?? cur.settings.design)!.body), ...(newSettings ?? {}), design: newSettings?.design ?? cur.settings.design };
     // A free layout starts from the widget as it is, placed on the artboard when the editor first opens.
-    // A widget that already is a free layout stays as it is: starting again from itself would nest a seed in a seed, each
-    // level a longer place for its words to be sealed at (spec 0028).
-    if (patch.template === "canvas") update.settings = cur.template === "canvas" ? cur.settings : { canvasSeed: { template: cur.template, metric_ids: cur.metric_ids, settings: cur.settings }, canvas: null };
     // A composed story starts with one panel: this Metric's change on the previous year, as period bars.
     if (patch.template === "story") update.settings = { ...(update.settings as object), panels: [{ type: "period-bars", metricIds: cur.metric_ids ?? [], measure: "pct-yoy", periods: 6, highlight: "projection", projections: true }] };
   }
@@ -354,7 +346,7 @@ async function writeWidget(actor: Actor, cur: Widget, update: Record<string, unk
 /** Turns a widget into a team template, filled with these Metrics. */
 export async function applyTemplate(actor: Actor, id: number, templateId: number, fills: number[][]) {
   const cur = await editableWidget(actor, id);
-  if (cur.template === "canvas") await assertFreeLayouts();
+  if (cur.template === "canvas") refuseFreeLayout();
   if (cur.template === "note") throw new Refused("A note widget stays a note widget. Add another widget instead.");
   const w = await fromTeamTemplate(actor, templateId, fills);
   await assertVisitorRoom(actor, cur.dashboard_id, w.settings, id);

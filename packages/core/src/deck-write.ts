@@ -7,10 +7,11 @@ import { visibleDashboards, visibleMetricIds } from "./access";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { templateSlots } from "./dashboard-template-file";
 import { db } from "./db";
-import { changedDescription, clearedDescription, describedFrom, descriptionAfterDeletion, type DeckChange } from "./deck-edits";
+import { changedDescription, clearedDescription, describedFrom, descriptionAfterDeletion, MAX_DECK_METRICS, type DeckChange } from "./deck-edits";
 import { describedDeck } from "./deck-form";
+import { importSeedOf } from "./deck-templates";
 import { NOT_A_MADE_DECK } from "./deck-read";
-import { describeFromTemplate, type DeckMakingNote } from "./deck-template-slides";
+import { describeFromTemplate, NoSlide, type DeckMakingNote } from "./deck-template-slides";
 import { deckName, deckRole, setDeckTheme } from "./decks";
 import { refuseInDemo } from "./demo";
 import { refuseSeeded } from "./demo-seeded-rows";
@@ -24,10 +25,25 @@ import { fillsComplete } from "./team-templates";
 import { ensureBaseline, recordVersion } from "./versions";
 import { widgetMetricIds } from "./widget-metrics";
 import { getMetrics } from "./workspace-data";
-import type { DeckTemplateBody, Widget } from "./types";
+import type { DeckTemplateBody, Widget, Slot } from "./types";
+import { allDeckMetricIds } from "./visibility";
 import { workspaceToday } from "./workspace-clock";
 
 export type { DeckMakingNote } from "./deck-template-slides";
+
+/** What is said when an older deck names no Metric the actor sees. */
+const NOTHING_TO_MAKE = "This deck shows no Metric you can see, so there is nothing to make slides from.";
+
+/** What is said of a Deck Template drawn in the old editor that names no Metric. */
+const NOTHING_IN_TEMPLATE = "This Deck Template was drawn in the old editor and names no Metric, so there are no slides to make from it.";
+
+/** The refusal of such a template: a NoSlide, so Pack set-up passes over it and goes on. */
+class NothingInTemplate extends NoSlide {
+  constructor() {
+    super();
+    this.message = NOTHING_IN_TEMPLATE;
+  }
+}
 
 /** A made deck the actor may change: its description, and which of its slides they are sent. */
 async function writableDeck(actor: Actor, id: number) {
@@ -111,29 +127,52 @@ async function insertMadeDeck(actor: Actor, name: string, document: DeckDescript
   return data.id;
 }
 
+/** "Make the slides again": a new made deck, owned by the actor, about the Metrics an older deck names. The old deck is
+ * left as it is. The actor opens it and may create; only Metrics they see themselves go into the new one, so nothing is
+ * told or shown that they did not have. None of the old deck's words are copied. Answers the new deck's id. */
+export async function makeDeckAgain(actor: Actor, deckId: number): Promise<number> {
+  assertCan(actor, "create");
+  if (!MADE_DECKS_ON) refuseInDemo(actor);
+  if (!MADE_DECKS_ON || !Number.isSafeInteger(deckId) || !(await deckRole(actor, deckId))) throw new Forbidden();
+  const { data } = await db().from("decks").select("name, document, made, theme_id").eq("id", deckId).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (!data || describedDeck(data.document, data.made) !== undefined) throw new Forbidden();
+  const waiting = importSeedOf(data.document);
+  const named = waiting ? waiting.fills.flat() : allDeckMetricIds(data.document, false);
+  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId));
+  const ids = [...new Set(named)].filter((m) => seen.has(m));
+  if (!ids.length) throw new Refused(NOTHING_TO_MAKE);
+  // The old deck's name was checked when it was written.
+  const id = await insertMadeDeck(actor, deckName(actor, String(data.name), true), describedFrom(ids.slice(0, MAX_DECK_METRICS)));
+  if (data.theme_id) await setDeckTheme(actor, id, data.theme_id).catch(() => undefined); // a Theme removed since: the default
+  return id;
+}
+
 /** Makes a new deck, owned by the actor, from a Deck Template that lists Slide Types (ziffr.deck-template/4) with its
  * Slots filled (`fills`: Metric ids, by Slot): the whole description is written at once. The actor may create and sees
  * every Metric that fills a Slot, or nothing is made; a slide that would also read a Metric they do not see is left
  * out. It starts with the template's Theme when the Workspace still has it. Answers the deck's id and what Ziffr says
- * of the slides it did not make or cut short. Pack set-up makes its decks with this. */
+ * of the slides it did not make or cut short. Pack set-up makes its decks with this.
+ * A template drawn in the old editor (ziffr.deck-template/1 to /3) still serves: Ziffr makes its own slides about the
+ * Metrics in its Slots, and the template's words and layout are left out. One with no Slot to fill makes nothing. */
 export async function makeDeckFromTemplate(actor: Actor, input: { template: number; name?: string; fills: number[][] }): Promise<{ id: number; notes: DeckMakingNote[] }> {
   assertCan(actor, "create");
   if (!MADE_DECKS_ON) refuseInDemo(actor);
   const templateId = Number(input.template);
   if (!MADE_DECKS_ON || !Number.isSafeInteger(templateId)) throw new Forbidden();
-  const { data: row } = await db().from("team_templates").select("name, body").eq("id", templateId).eq("workspace_id", actor.workspaceId).eq("kind", "deck").maybeSingle();
+  const { data: row } = await db().from("team_templates").select("name, slots, body").eq("id", templateId).eq("workspace_id", actor.workspaceId).eq("kind", "deck").maybeSingle();
   if (!row) throw new Forbidden();
   const body = row.body as DeckTemplateBody;
   // Checked again as it is read: what is stored came from a file.
-  const file = checkDescribedDeckTemplateFileValue(body.made);
-  if (!file.ok) throw new Refused("This Deck Template does not list slides Ziffr can make.");
-  const slots = templateSlots(file.value.slots);
+  const file = body.made === undefined ? null : checkDescribedDeckTemplateFileValue(body.made);
+  if (file && !file.ok) throw new Refused("This Deck Template does not list slides Ziffr can make.");
+  const slots = file ? templateSlots(file.value.slots) : Array.isArray(row.slots) ? (row.slots as Slot[]) : [];
   const fills = Array.isArray(input.fills) ? input.fills.slice(0, slots.length).map((f) => (Array.isArray(f) ? [...new Set(f.map(Number).filter(Number.isSafeInteger))].slice(0, 50) : [])) : [];
   if (fills.length !== slots.length || !fillsComplete(slots, fills)) throw new Forbidden();
   const metrics = await getMetrics(actor.workspaceId);
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
   if (!fills.every((f) => f.every((m) => seen.has(m)))) throw new Forbidden();
-  const { document, notes } = describeFromTemplate(file.value, fills, metrics, (m) => seen.has(m));
+  if (!file && !fills.some((f) => f.length)) throw new NothingInTemplate();
+  const { document, notes } = file ? describeFromTemplate(file.value, fills, metrics, (m) => seen.has(m)) : { document: describedFrom(fills.flat().slice(0, MAX_DECK_METRICS)), notes: [] };
   const given = String(input.name ?? "").trim();
   // The template's own name was checked when it was installed; a name typed here is a visitor's words.
   const id = await insertMadeDeck(actor, deckName(actor, given || String(row.name), !given), document);

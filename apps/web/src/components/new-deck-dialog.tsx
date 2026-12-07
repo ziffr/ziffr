@@ -13,7 +13,6 @@ import { Input } from "@/components/ui/input";
 import { Field, FieldContent, FieldDescription, FieldLabel, FieldLegend, FieldSet, FieldTitle } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { TYPE_WORDS } from "@/decks/slides/type-words";
-import { useSlideEditorShows } from "@/decks/use-slide-editor";
 import { shown, unwrap } from "@/lib/action-error";
 import { LayoutTemplate } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -32,10 +31,7 @@ export function NewDeckFromTemplate({ templates, metrics, people }: { templates:
   const [name, setName] = useState("");
   const [fills, setFills] = useState<number[][]>([]);
   const [made, setMade] = useState<{ href: string; notes: DeckMakingNote[] } | null>(null);
-  // A drawn template's deck opens in the slide editor, so it is offered only where that can show.
-  const editor = useSlideEditorShows(templates.some((x) => !x.made));
-  const offered = templates.filter((x) => x.made || editor);
-  const t = offered.find((x) => x.id === picked) ?? null;
+  const t = templates.find((x) => x.id === picked) ?? null;
   const pick = (x: DeckTemplateSummary) => {
     setPicked(x.id);
     // Each Slot starts with the first Metric it was made with that this viewer sees; a Slot with none, such as a Pack's,
@@ -57,8 +53,6 @@ export function NewDeckFromTemplate({ templates, metrics, people }: { templates:
       toast.error("Not done", { description: shown(e) });
     }
   });
-  // Nothing to pick: only drawn templates, and the slide editor cannot show.
-  if (!offered.length) return null;
   return (
     <>
       <Button type="button" variant="outline" className="max-md:min-h-11" onClick={() => { setMade(null); setOpen(true); }}><LayoutTemplate aria-hidden /> From a Deck Template</Button>
@@ -87,16 +81,16 @@ export function NewDeckFromTemplate({ templates, metrics, people }: { templates:
             </Field>
             <FieldSet className="gap-0">
               <FieldLegend id={templateId} variant="label" className="mb-1">Template</FieldLegend>
-              <RadioGroup name="deck-template" aria-labelledby={templateId} value={picked} onValueChange={(v) => { const x = offered.find((o) => o.id === v); if (x) pick(x); }}>
+              <RadioGroup name="deck-template" aria-labelledby={templateId} value={picked} onValueChange={(v) => { const x = templates.find((o) => o.id === v); if (x) pick(x); }}>
                 <ul className="grid gap-2 sm:grid-cols-2">
-                  {offered.map((x) => (
+                  {templates.map((x) => (
                     <li key={x.id}>
                       <FieldLabel className="h-full">
                         <Field orientation="horizontal">
                           <RadioGroupItem value={x.id} />
                           <FieldContent>
                             <FieldTitle>{x.name}</FieldTitle>
-                            <FieldDescription>{x.description ? `${x.description} ` : ""}<span className="fig">{x.slides}</span> slide{x.slides === 1 ? "" : "s"}, by {people[x.owner_id]?.name.split(" ")[0] ?? "a former member"}.</FieldDescription>
+                            <FieldDescription>{x.description ? `${x.description} ` : ""}<span className="fig">{x.slides}</span> slide{x.slides === 1 ? "" : "s"}, by {people[x.owner_id]?.name.split(" ")[0] ?? "a former member"}.{x.made ? "" : " Drawn in the old editor: Ziffr makes its own slides from the Metrics you pick."}</FieldDescription>
                           </FieldContent>
                         </Field>
                       </FieldLabel>

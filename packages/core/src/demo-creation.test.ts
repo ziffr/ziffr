@@ -98,7 +98,7 @@ describe("chargeCreation", () => {
     counts.push(demoCreationShare(DEMO_ROW_CAPS.dashboards).address + 1);
     await expect(visit(() => chargeCreation(demo, who, "canvas-actions:createDashboardNamed", SECRET))).rejects.toThrow(demoShareWords("dashboards"));
     counts.push(1, demoCreationShare(DEMO_ROW_CAPS.decks).network + 1);
-    await expect(visit(() => chargeCreation(demo, who, "deck-actions:createDeck", SECRET))).rejects.toThrow(DemoSizeRefused);
+    await expect(visit(() => chargeCreation(demo, who, "convert-actions:makeDeck", SECRET))).rejects.toThrow(DemoSizeRefused);
   });
 
   it("costs nothing for an action that makes nothing capped or outside a visit, and refuses closed without an address", async () => {

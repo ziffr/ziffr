@@ -11,4 +11,4 @@ export const TEMPLATE_GROUPS: { kind: TemplateDef["kind"]; title: string; icon: 
 ];
 
 /** Built-in templates offered on a canvas. A free layout goes only on dashboards: a slide or a free layout already is one. */
-export const builtinTemplates = (layouts: boolean) => OFFERED_TEMPLATES.filter((t) => layouts || t.kind !== "layout");
+export const builtinTemplates = () => OFFERED_TEMPLATES.filter((t) => t.kind !== "layout");
