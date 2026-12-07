@@ -107,6 +107,7 @@ The Trial Limits are the numbers that bound every Trial Workspace (spec 0040). Z
 - `webhooks`: Webhooks, 0 to 10, default 2. Workspace and personal together; 0 switches them off for trials.
 - `webhookSendsPerDay`: Webhook sends a trial makes a day, 10 to 1,000, default 200.
 - `viewLinks`: View Links that work, 0 to 20, default 5. 0 means trials cannot make any.
+- `releaseRecipients`: Recipients of Release Lists, 0 to 25, default 5. All Release Lists of one trial together; 0 means trials have no Release Lists.
 
 A number outside its range answers 400, and nothing is saved. The changes are written in one step, together with the numbers the database reads, so two calls at once leave one of them whole. A limit Ziffr Cloud set cannot be changed from the Installation settings page, and the database refuses any change of it but this call's. A number applies to running trials at once, except `days`, which applies to trials made afterwards. Lowering one never deletes or stops what a trial has: a trial over the new number keeps what it has and cannot add more. A limit the server's environment sets wins over what is sent, and `sources` says so. The call reads and writes numbers only, and the answer holds nothing of any trial.
 

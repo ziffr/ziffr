@@ -351,6 +351,7 @@ Like Trials, this section exists only on hosted Ziffr. It lists the Trial Limits
 - **Webhooks** (0 to 10; empty: 2). Workspace and personal together; 0 switches them off for trials.
 - **Webhook sends a trial makes a day** (10 to 1,000; empty: 200).
 - **View Links that work** (0 to 20; empty: 5). 0 means trials cannot make any.
+- **Recipients of Release Lists** (0 to 25; empty: 5), counted over all Release Lists of one trial. 0 means trials have no Release Lists.
 
 Ziffr Cloud may set them too. The days a trial lasts and the days its data stays are Ziffr Cloud's alone. A limit it set shows as **Set by Ziffr Cloud** and cannot be changed here; one the server's settings file sets shows as **Set on the server**. A change applies to running trials at once, except the days, which apply to trials made afterwards. Lowering a limit never deletes or stops what a trial has: a trial over the new number keeps what it has and cannot add more.
 
