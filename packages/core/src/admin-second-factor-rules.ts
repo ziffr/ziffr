@@ -7,8 +7,35 @@ import { hostedByCloud } from "./installation-days";
 export type AdminMfaSetting = "required" | "off";
 
 /** What the session proved, as the authentication service says it (never as a browser says it): the assurance level of the
- * session, whether the account has a verified factor, and when a code was last verified (null when none was in this session). */
-export type Assurance = { level: "aal1" | "aal2"; hasFactor: boolean; lastVerifiedAt: string | null };
+ * session, whether the account has a verified factor, when a code was last verified (null when none was in this session) and
+ * when the session was signed in (missing or null counts as not recent). */
+export type Assurance = { level: "aal1" | "aal2"; hasFactor: boolean; lastVerifiedAt: string | null; signedInAt?: string | null };
+
+/** Minutes a sign-in counts as fresh for setting up the first second factor. */
+export const FRESH_SIGN_IN_MINUTES = 15;
+
+// The authentication service's names for the ways a session is signed in. A code of an authenticator app and a token
+// refresh are not among them, so neither makes an old session look new.
+const SIGN_IN_METHODS = new Set(["otp", "magiclink", "email/signup", "invite", "recovery", "oauth", "sso/saml", "password"]);
+
+/** When the session was signed in, from the `amr` claim of its verified token; null when it does not say. */
+export function signedInAtOf(amr: unknown): string | null {
+  const times = (Array.isArray(amr) ? amr : [])
+    .filter((a): a is { method: string; timestamp: number } => !!a && SIGN_IN_METHODS.has(a.method) && Number.isFinite(a.timestamp))
+    .map((a) => a.timestamp);
+  return times.length ? new Date(Math.max(...times) * 1000).toISOString() : null;
+}
+
+/** Whether the session was signed in within `FRESH_SIGN_IN_MINUTES`. A missing, unreadable or future time is not fresh. */
+export function signInIsFresh(assurance: Assurance | null | undefined, now: number = Date.now()): boolean {
+  const at = Date.parse(assurance?.signedInAt ?? "");
+  return Number.isFinite(at) && at <= now + 60_000 && now - at <= FRESH_SIGN_IN_MINUTES * 60_000;
+}
+
+/** Whether setting up a first second factor has to wait for a new sign-in: the account has none, and the sign-in is not fresh. */
+export function enrolmentNeedsSignIn(assurance: Assurance | null | undefined, now: number = Date.now()): boolean {
+  return !assurance?.hasFactor && !signInIsFresh(assurance, now);
+}
 
 /** Wrong codes one Installation Admin may enter in `SECOND_FACTOR_WINDOW_MINUTES` before their pages are locked. */
 export const SECOND_FACTOR_TRIES = 5;

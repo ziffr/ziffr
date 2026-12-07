@@ -366,6 +366,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `handOverMetric` (metric-owner.ts): handing a Metric to another Member: a person's call at the Metric's page, so a key must not change who owns a Metric
 - `createAccessKey` (access-keys.ts): Access Keys: a key must not make or end keys
 - `revokeAccessKey` (access-keys.ts): Access Keys: a key must not make or end keys
+- `revokeKeysForGuestChange` (access-keys.ts): Access Keys: part of changing a Workspace Role from or to Guest
 - `setJoinDomain` (invitations.ts): domain joining rests on the Owner's own verified address, which only a sign-in proves
 - `transferOwnership` (invitations.ts): Transfer ownership is the Owner's own act at the screen; a key must not change who runs the Workspace (spec 0071)
 - `requestWorkspaceDeletion` (workspace-deletion-request.ts): deleting the Workspace is the Owner's own act at the screen, with the name typed; a key must not delete a Workspace (spec 0084)

@@ -1,6 +1,6 @@
 // The API's core functions with an Access Key, against the real database (spec 0002, tickets #46 and #48).
 import { afterEach, describe, expect, it } from "vitest";
-import { Forbidden } from "./actor";
+import { Forbidden, type KeyActor } from "./actor";
 import { actorForKey, createAccessKey } from "./access-keys";
 import { getMetric, listGroups, listMetrics, listObservations, listPeople } from "./api";
 import { db, seedingDemo } from "./db";
@@ -107,7 +107,8 @@ describe("a Guest's key reading values (spec 0046)", () => {
     const filled = await value(w, m.id, "2026-03-01", 3, gus);
     const { error } = await db().from("observations").update({ entered_by: sara }).eq("id", filled);
     expect(error).toBeNull();
-    const key = (await actorForKey((await createAccessKey(w.actor(gus, "guest"), { name: "Guest", scopes: ["metrics:read"], expiresOn: inDays(30) })).secret))!;
+    // A Guest has no Access Key, so the reading is asked for as a Guest directly.
+    const key: KeyActor = { personId: gus, workspaceId: w.id, role: "guest", key: { id: "0", scopes: ["metrics:read"] } };
     const items = (await listObservations(key, m.slug, { limit: 10 })).items;
     const by = Object.fromEntries(items.map((i) => [i.period, i]));
     expect(by["2026-01-01"]).toMatchObject({ submitter: gus, submitter_name: expect.any(String), entered_by: null, entered_by_name: null });

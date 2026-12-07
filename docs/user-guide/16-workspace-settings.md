@@ -12,7 +12,7 @@ Everyone in the Workspace opens these pages, but what each person may change dep
 | **Owner** | Changes everything, including who else is an Owner and Domain Joining |
 | **Admin** | Changes almost everything, but cannot make or remove Owners, change an Owner's role, or switch Domain Joining |
 | **Member** | Reads most pages, sets their own Away dates and Delivery Preferences, and makes their own Access Keys |
-| **Guest** | The same as a Member, but their Access Keys cannot create anything |
+| **Guest** | The same as a Member, but creates nothing: no Access Keys and no connected assistants. Becoming a Guest revokes the ones they had |
 
 A Workspace can have several Owners, and it always keeps at least one.
 
@@ -717,7 +717,9 @@ Each key shows its name, what it may do, the day it ends (or "revoked") and, for
 | --- | --- | --- |
 | Owner | Every key in the Workspace and its Access Log | Any key |
 | Admin | Every key in the Workspace and its Access Log | Their own keys |
-| Member or Guest | Their own keys | Their own keys |
+| Member | Their own keys | Their own keys |
+
+A Guest has no Access Keys. Someone who becomes a Guest has theirs revoked.
 
 The demo has no Access Keys, because a key there would act as a made-up person for anyone.
 

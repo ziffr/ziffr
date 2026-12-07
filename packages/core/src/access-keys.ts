@@ -1,5 +1,5 @@
 // Access Keys (GLOSSARY: Access Key): created by a person for a program, bound to one Workspace, limited to scopes
-// and ending on a set day. A key acts as its creator, with the creator's current role, and can do no more than its
+// and ending on a set day. A Guest has none (a Guest creates nothing). A key acts as its creator, with the creator's current role, and can do no more than its
 // scopes allow; it stops when it ends, when it is revoked, when its creator is no longer a member or while they are a Blocked User. Only a hash of
 // the secret is stored; the secret is shown once.
 import { track } from "./analytics";
@@ -23,10 +23,11 @@ const today = () => new Date().toISOString().slice(0, 10);
 export type AccessKeyInfo = { id: number; name: string; prefix: string; scopes: string[]; expires_on: string; revoked: boolean; last_used_at: string | null; created_by: string; kind: "program" | "assistant"; created_at: string };
 
 /** What any key the actor makes may hold, checked the same for keys made on the Team page and for assistants
- * connected by OAuth (spec 0023): never by a key, never in the demo, known scopes only, never more than the role
- * allows, and an end date within a year. */
+ * connected by OAuth (spec 0023): never by a key, never for a Guest, never in the demo, known scopes only, never more
+ * than the role allows, and an end date within a year. */
 export function checkKeyRequest(actor: Actor, wanted: unknown, expiresOn: unknown, opts: { assistant?: boolean } = {}): { scopes: Scope[]; expires: string } {
   if (actor.key) throw new Forbidden("A key cannot make keys.");
+  if (actor.role === "guest") throw new Forbidden("A Guest creates nothing, so no Access Keys or connected assistants.");
   const scopes = [...new Set(Array.isArray(wanted) ? wanted : [])] as Scope[];
   if (!scopes.length || !scopes.every((s) => SCOPES.includes(s))) throw new Error("Pick what the key may do.");
   // Approving is a person's check: an assistant's connection never holds it, whatever the request says (ticket #427).
@@ -84,27 +85,45 @@ export async function revokeAccessKey(actor: Actor, id: number) {
   if (actor.role !== "owner") q = q.eq("created_by", actor.personId);
   const { data } = await q.select("id, name, created_by, kind, connection_id");
   if (!data?.length) throw new Forbidden();
-  const assistant = data[0].kind === "assistant";
-  if (assistant) await db().from("assistant_tokens").delete().eq("access_key_id", data[0].id);
-  // One Workspace of a connection ends alone; if it was the default, the default empties (the connection does not guess).
-  if (data[0].connection_id) await db().from("assistant_connections").update({ default_workspace_id: null }).eq("id", data[0].connection_id).eq("default_workspace_id", actor.workspaceId);
-  // The last live key of a connection ends the connection itself: its row closes and its refresh tokens are forgotten,
-  // so a Workspace added later cannot revive an old token.
-  if (data[0].connection_id) {
-    const { count } = await db().from("access_keys").select("id", { count: "exact", head: true }).eq("connection_id", data[0].connection_id).is("revoked_at", null);
-    if (!count) await db().rpc("end_assistant_connection", { p_connection: data[0].connection_id });
-  }
-  await audit(actor, { kind: assistant ? "assistant.disconnected" : "access_key.revoked", object: { type: "access_key", id: data[0].id, name: data[0].name }, details: { created_by: data[0].created_by } });
+  await closeRevoked(actor, data[0]);
 }
 
-/** The Actor a presented secret acts as, or null when it is unknown, wrong, revoked, ended, or its creator has left.
+type RevokedKey = { id: number; name: string; created_by: string; kind: string; connection_id: string | null };
+
+/** What follows a key's revocation in the actor's Workspace: an assistant's tokens and connection, and the Audit Log. */
+async function closeRevoked(actor: Actor, key: RevokedKey) {
+  const assistant = key.kind === "assistant";
+  if (assistant) await db().from("assistant_tokens").delete().eq("access_key_id", key.id);
+  // One Workspace of a connection ends alone; if it was the default, the default empties (the connection does not guess).
+  if (key.connection_id) await db().from("assistant_connections").update({ default_workspace_id: null }).eq("id", key.connection_id).eq("default_workspace_id", actor.workspaceId);
+  // The last live key of a connection ends the connection itself: its row closes and its refresh tokens are forgotten,
+  // so a Workspace added later cannot revive an old token.
+  if (key.connection_id) {
+    const { count } = await db().from("access_keys").select("id", { count: "exact", head: true }).eq("connection_id", key.connection_id).is("revoked_at", null);
+    if (!count) await db().rpc("end_assistant_connection", { p_connection: key.connection_id });
+  }
+  await audit(actor, { kind: assistant ? "assistant.disconnected" : "access_key.revoked", object: { type: "access_key", id: key.id, name: key.name }, details: { created_by: key.created_by } });
+}
+
+/** Revokes a person's own keys and connected assistants in the actor's Workspace, for a change of role from or to Guest
+ * (setRole): Owners and Admins only. Feed Keys act for their Feed, not for a person, and stay. */
+export async function revokeKeysForGuestChange(actor: Actor, personId: string): Promise<void> {
+  if (actor.role !== "owner" && actor.role !== "admin") throw new Forbidden();
+  const { data, error } = await db().from("access_keys").update({ revoked_at: new Date().toISOString() })
+    .eq("workspace_id", actor.workspaceId).eq("created_by", String(personId)).is("feed_id", null).is("revoked_at", null)
+    .select("id, name, created_by, kind, connection_id");
+  if (error) throw new Error("Their Access Keys could not be revoked. Try again.");
+  for (const key of data ?? []) await closeRevoked(actor, key);
+}
+
+/** The Actor a presented secret acts as, or null when it is unknown, wrong, revoked, ended, or its creator has left or is a Guest.
  * A Feed Key gives null here: it acts for no person (see actorForSecret). */
 export async function actorForKey(secret: string): Promise<KeyActor | null> {
   const a = await actorForSecret(secret);
   return a && !("feed" in a) ? a : null;
 }
 
-/** The Actor a presented secret acts as: a person's key acts for its creator while they are a member; a Feed Key
+/** The Actor a presented secret acts as: a person's key acts for its creator while they are a member and no Guest; a Feed Key
  * acts for its Feed while the Feed exists, whoever made the key (a Feed outlives its creator, spec 0012). Null when
  * the secret is unknown, wrong, revoked or ended, or in the demo. */
 export async function actorForSecret(secret: string): Promise<KeyActor | FeedActor | null> {
@@ -139,7 +158,8 @@ export async function actorOfKey(k: { id: number; workspace_id: string; created_
     return { feedId: feed.person_id, workspaceId: k.workspace_id, feed: true, key: { id: String(k.id), scopes: [FEED_SCOPE] } };
   }
   const { data: membership } = await db().from("memberships").select("role").eq("workspace_id", k.workspace_id).eq("user_id", k.created_by).maybeSingle();
-  if (!membership) return null;
+  // A Guest has no keys: one made before they became a Guest does nothing.
+  if (!membership || membership.role === "guest") return null;
   // Blocking a User also revokes their keys for good (user-block-ends.ts); this stops a key the moment they are blocked, before that has run.
   if (await personBlocked(k.created_by)) return null;
   // A look that only asks whether the key works (the Workspace list of an assistant) is not a use.

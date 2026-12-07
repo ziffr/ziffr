@@ -100,6 +100,19 @@ describe("assertInstallationAdmin with a second factor required", () => {
     await expect(installationEvents({ personId: a, assurance: aal1 })).rejects.toBeInstanceOf(Forbidden);
     await expect(assertInstallationAdmin({ personId: a, assurance: aal2 })).resolves.toBeUndefined();
   });
+  it("sets up a first second factor only on a sign-in from the last 15 minutes", async () => {
+    const a = await admin();
+    const at = (minutes: number) => ({ level: "aal1" as const, hasFactor: false, lastVerifiedAt: null, signedInAt: new Date(Date.now() - minutes * 60_000).toISOString() });
+    for (const assurance of [at(16), { ...at(0), signedInAt: null }, undefined]) {
+      expect((await secondFactorStatus({ personId: a, assurance })).needsSignIn).toBe(true);
+      expect(await beginSecondFactorAttempt({ personId: a, assurance }, "192.0.2.15")).toBe("sign-in");
+    }
+    expect((await secondFactorStatus({ personId: a, assurance: at(1) })).needsSignIn).toBe(false);
+    expect(await beginSecondFactorAttempt({ personId: a, assurance: at(1) }, "192.0.2.15")).toBe("ok");
+    // Giving the code of a factor that exists asks nothing about the age of the sign-in.
+    expect((await secondFactorStatus({ personId: a, assurance: aal1 })).needsSignIn).toBe(false);
+    expect(await beginSecondFactorAttempt({ personId: a, assurance: aal1 }, "192.0.2.15")).toBe("ok");
+  });
   it("lets an admin with no assurance through where it is off", async () => {
     const a = await admin();
     process.env.ZIFFR_ADMIN_MFA = "off";
