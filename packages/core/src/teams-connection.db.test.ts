@@ -43,7 +43,7 @@ function chat(tenantId: string = randomUUID()) {
 }
 
 /** What the bot answered in a chat, oldest first. */
-const answers = (c: ReturnType<typeof chat>) => teams.calls
+const answers = (c: { conversation: { id: string } }) => teams.calls
   .filter((call) => call.path === `/emea/v3/conversations/${encodeURIComponent(c.conversation.id)}/activities`)
   .map((call) => (JSON.parse(call.body) as { text: string }).text);
 
@@ -91,8 +91,7 @@ describe("connecting a Teams organisation", () => {
     await sendFrom(colleague, `connect ${(await startTeamsConnect(actor)).code}`);
     expect(await connectionsOf(w.id)).toHaveLength(1);
     expect(await linksOf(w.id)).toEqual([]);
-    const said = teams.calls.filter((call) => call.path.includes(encodeURIComponent(colleague.conversationId))).map((call) => (JSON.parse(call.body) as { text: string }).text);
-    expect(said).toEqual([teamsConnectedWords("Acme")]);
+    expect(answers({ conversation: { id: colleague.conversationId } })).toEqual([teamsConnectedWords("Acme")]);
   });
 
   it("never takes an account someone else linked with their code", async () => {
