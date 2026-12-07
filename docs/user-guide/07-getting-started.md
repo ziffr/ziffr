@@ -69,7 +69,7 @@ On a trial the box takes the place of the trial's line above the page: on a wide
 
 ### The welcome
 
-Before your first question, a welcome page says what Ziffr does and where you find things (**Home**, **Metrics**, **Dashboards and Decks**, **Schedule**). Where your new Workspace is a trial, it also says how many days it lasts, how many Metrics, people and messages a day it holds, and what happens at its end. **Set up my Ziffr** starts the questions. The welcome is for your first Workspace only.
+Before your first question, a welcome page says what Ziffr does and where you find things (**Home**, **Metrics**, **Dashboards and Decks**, **Schedule**). Where your new Workspace is a trial, it also says how many days it lasts, how many Metrics, people and messages a day it holds, and what happens at its end; if the trial has [Release Lists](20-release-lists.md), it also says to how many people outside your Workspace they can send. **Set up my Ziffr** starts the questions. The welcome is for your first Workspace only.
 
 ### The questions
 
