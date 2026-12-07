@@ -28,6 +28,8 @@ export type InstalledForSetup = {
   entries: Map<string, EntryRow>;
   dashboards: Map<string, TemplateRow>;
   workflows: Map<string, TemplateRow>;
+  /** The one Theme its Deck Templates name, which a dashboard made from it takes; null when they name none or differ. */
+  theme: number | null;
 };
 
 /** The count, limit, what is left and what may be made now, as the set-up form shows it. `left` is what the plan still
@@ -52,7 +54,7 @@ export async function installedForSetup(actor: Actor, installId: number): Promis
   if (!install) throw new Forbidden();
   const [{ data: entries }, { data: templates }] = await Promise.all([
     db().from("catalog_metrics").select("id, pack_key, name, description, calculation_note, unit, unit_position, format, decimals, period, submission_rule, polarity, target_min, target_max, sources, aggregation, formula, tags, total").eq("workspace_id", ws).eq("pack_install_id", installId).order("id"),
-    db().from("team_templates").select("id, kind, pack_key, name, slots, body").eq("workspace_id", ws).eq("pack_install_id", installId).in("kind", ["dashboard", "workflow"]).order("id"),
+    db().from("team_templates").select("id, kind, pack_key, name, slots, body").eq("workspace_id", ws).eq("pack_install_id", installId).in("kind", ["dashboard", "workflow", "deck"]).order("id"),
   ]);
   const byKey = <T extends { pack_key: string }>(rows: T[]) => new Map(rows.filter((r) => typeof r.pack_key === "string").map((r) => [r.pack_key, r]));
   const tpl = (templates ?? []) as TemplateRow[];
@@ -65,7 +67,14 @@ export async function installedForSetup(actor: Actor, installId: number): Promis
     entries: byKey((entries ?? []) as EntryRow[]),
     dashboards: byKey(tpl.filter((t) => t.kind === "dashboard")),
     workflows: byKey(tpl.filter((t) => t.kind === "workflow")),
+    theme: themeOfDecks((templates ?? []).filter((t) => t.kind === "deck")),
   };
+}
+
+/** The one Theme these Deck Templates name, or null. A deck that names none follows the team default and has no say. */
+function themeOfDecks(decks: { body: unknown }[]): number | null {
+  const named = new Set(decks.map((d) => (d.body as { themeId?: unknown } | null)?.themeId).filter((id): id is number => Number.isSafeInteger(id)));
+  return named.size === 1 ? [...named][0]! : null;
 }
 
 /** The templates a Pack's manifest names, read defensively: it was checked when installed, but it is a stored document. */
