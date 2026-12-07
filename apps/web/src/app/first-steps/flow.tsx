@@ -12,6 +12,7 @@ import { Refusal } from "./refusal";
 import { SCREENS } from "./screens/registry";
 import type { FirstStepsContext } from "./screens/types";
 import { Shell } from "./shell";
+import { Welcome } from "./welcome";
 
 const never = () => () => {};
 
@@ -52,7 +53,11 @@ function Flow({ context }: { context: FirstStepsContext }) {
   const [answers, setAnswers] = useState(() => loadDraft(key) ?? fresh());
   // Once the Workspace exists, the sets follow whom it says it is for, not a changed answer that is not saved yet.
   const sets = offersSets(made ? made.answers.who : answers.who);
-  const screen = screenFor(useSearchParams().get("step"), answers.who, made?.resume ?? null, sets);
+  const step = useSearchParams().get("step");
+  const screen = screenFor(step, answers.who, made?.resume ?? null, sets);
+  // A newcomer is welcomed before the first question; not who has a Workspace already, nor who has answered before.
+  const newcomer = made === null && !context.hasWorkspace;
+  const welcome = newcomer && step === null && !answers.who;
   const { confirm, dialog } = useConfirm();
 
   // A page the browser brings back from its memory may show the Workspace as not made yet: load it anew.
@@ -102,8 +107,10 @@ function Flow({ context }: { context: FirstStepsContext }) {
 
   const Screen = SCREENS[screen];
   return (
-    <Shell screen={screen} answers={answers} made={made !== null} home={context.hasWorkspace} onBack={screen === "who" ? null : back} onStartOver={() => void startOver()} onSignOut={forget} onLater={() => away("/")}>
-      <Screen key={screen} context={context} answers={answers} update={update} go={go} next={next} leave={leave} />
+    <Shell screen={welcome ? "welcome" : screen} welcomed={newcomer} answers={answers} made={made !== null} home={context.hasWorkspace} onBack={welcome || (screen === "who" && !(newcomer && depth() === 1)) ? null : back} onStartOver={() => void startOver()} onSignOut={forget} onLater={() => away("/")}>
+      {welcome
+        ? <Welcome trial={context.trial ?? null} onStart={() => go("who")} />
+        : <Screen key={screen} context={context} answers={answers} update={update} go={go} next={next} leave={leave} />}
       {dialog}
     </Shell>
   );
