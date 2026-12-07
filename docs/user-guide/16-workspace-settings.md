@@ -704,7 +704,7 @@ In a **Trial Workspace**, at most two Access Keys work at a time, and none works
 | **Until** | The last day the key works, through the end of that day in UTC. At most a year ahead. |
 | **Create key** | Makes the key |
 
-The last three change who sees what, so only a key you make here can hold them: a connected assistant is never offered them. The secret is shown once: copy it now, it is not shown again. Give it only to the program that needs it.
+The last three change who sees what, so only a key you make here can hold them: a connected assistant is never offered them. The secret is shown once: copy it now, it is not shown again. Give a key only what its program needs, one key per program. Keep it secret, and revoke it if in doubt.
 
 ### The list of keys
 
@@ -749,7 +749,7 @@ Under **New Feed**, type a name, ideally the system it brings values from, such 
 
 Each Feed lists its keys with name, the start of the key, and the day it ends or "revoked". **Recent calls** opens its Access Log; the bin icon revokes it.
 
-To make a key, type a **Key name** (such as "Nightly run"; if you leave it empty, Ziffr names it after the Feed), pick **Until** (at most a year ahead) and choose **Create Feed Key**. The secret is shown once. Copy it and give it to whoever runs the Feed.
+To make a key, type a **Key name** (such as "Nightly run"; if you leave it empty, Ziffr names it after the Feed), pick **Until** (at most a year ahead) and choose **Create Feed Key**. The secret is shown once. Copy it and give it to whoever runs the Feed. Keep a Feed Key secret, and revoke it if in doubt.
 
 Only Owners and Admins see Feed Keys and their Access Logs.
 
