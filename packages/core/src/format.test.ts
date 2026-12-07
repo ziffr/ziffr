@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { axisLabels, compactValue, formatChange, MAX_AXIS_TICKS, MINUS, niceAxis, formatDate, formatNumber, formatPercent, formatValue, targetStatus, targetText, type ValueUnit } from "./format";
+import { axisLabels, compactValue, formatChange, MAX_AXIS_TICKS, MINUS, niceAxis, formatDate, formatNumber, formatPercent, formatValue, longUnit, tickUnit, targetAxis, targetStatus, targetText, type ValueUnit } from "./format";
 import { NUMBER_STYLES, type NumberStyle } from "./number-style";
 import { readNumber } from "./numbers";
 import { metric } from "./test/fixtures";
@@ -255,5 +255,32 @@ describe("RULE_PLAIN", () => {
       add: "a new value is added to it",
       keep_both: "a new value is kept next to it",
     });
+  });
+});
+
+describe("long units on an axis (#2196)", () => {
+  it("keeps signs and short codes on every tick", () => {
+    for (const unit of ["", "%", "€", "$", "CHF ", "pts"]) {
+      const m = { unit, unit_position: "after" as const, decimals: 0 };
+      expect(longUnit(m)).toBe("");
+      expect(tickUnit(m)).toBe(m);
+    }
+  });
+  it("leaves a unit in words off the ticks, to be written once", () => {
+    const m = { unit: "per 100,000 miles", unit_position: "after" as const, decimals: 1 };
+    expect(longUnit(m)).toBe("per 100,000 miles");
+    expect(axisLabels(tickUnit(m), [0, 0.5, 1], 0.5, "1,234.5")).toEqual(["0.0", "0.5", "1.0"]);
+  });
+});
+
+describe("targetAxis (#2196)", () => {
+  it("ticks reach a target above or below every value", () => {
+    expect(targetAxis(7200, 7900, 10_000, null).ticks).toEqual([7000, 8000, 9000, 10_000, 11_000]);
+    expect(targetAxis(80, 90, null, 20).domain[0]).toBeLessThan(20);
+  });
+  it("leaves an axis alone when the band has height", () => {
+    expect(targetAxis(82, 85, null, 90)).toEqual(niceAxis(82, 90));
+    expect(targetAxis(1, 5, null, null)).toEqual(niceAxis(1, 5));
+    expect(targetAxis(94, 99, 95, 100)).toEqual(niceAxis(94, 100));
   });
 });

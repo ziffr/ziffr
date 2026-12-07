@@ -8,7 +8,7 @@ import { noValuesWords } from "@ziffr/core/total-rules";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useTakeawayHost } from "./takeaway-host";
-import { compactValue, formatNumber, formatValue, health } from "@ziffr/core/format";
+import { compactValue, formatNumber, formatValue, health, longUnit, MINUS, tickUnit } from "@ziffr/core/format";
 import { basisLabel, commonPeriod, comparedBy, correlate, periodCountLabel, periodWord, rankCorrelations, strength, type BasisChoice, type Correlation } from "@ziffr/core/correlation";
 import { correlationTakeaway, driversTakeaway, sayIn } from "@ziffr/core/takeaways/takeaway";
 import { TakeawayView } from "@/components/takeaway-view";
@@ -340,7 +340,7 @@ function TextView({ style, pieces, v }: { style?: TextStyle; pieces: Piece[]; v:
   // Words are React text: markup in them is shown as the characters it is made of, never run.
   const body = pieces.map((p, i) => {
     if (typeof p === "string") return <span key={i}>{say(p, v)}</span>;
-    const value = textValue(p.show, v);
+    const value = style === "headline" && (p.show === "latest.value" || p.show === "forecast.value") && longUnit(v.m) ? headlineValue(p.show, v) : textValue(p.show, v);
     if (value === null || value === "") return null;
     return (
       <span key={i}>
@@ -355,6 +355,18 @@ function TextView({ style, pieces, v }: { style?: TextStyle; pieces: Piece[]; v:
   // A value under a gauge that fills a large card grows with the card's width, so it stays in proportion (#778).
   if (style === "value" && v.roomy) return <div className={cn(STYLE.value, ROOMY_VALUE)}>{body}</div>;
   return <div className={style ? STYLE[style] : undefined}>{body}</div>;
+}
+
+/** A headline figure whose unit is long: the unit small beside the number, on a line of its own where there is no room,
+ * so the figure never wraps over what stands under it (#2196). Read as the one text it always was. */
+function headlineValue(show: "latest.value" | "forecast.value", v: DesignValues): ReactNode {
+  const value = show === "latest.value" ? v.last?.value : v.fc?.[v.fc.length - 1]?.value;
+  if (value === undefined) return textValue(show, v);
+  const number = formatValue(tickUnit(v.m), value, v.data.numberStyle);
+  const unit = <span className="inline-block text-[length:max(0.35em,var(--text-sm))] leading-tight tracking-normal">{longUnit(v.m)}</span>;
+  if (v.m.unit_position !== "before") return <>{number} {unit}</>;
+  const sign = number.startsWith(MINUS) ? MINUS : "";
+  return <>{sign}{unit} {number.slice(sign.length)}</>;
 }
 
 /** A value a text shows, written by the core: formatValue in the Number Style, pointName, the correlation's words. */
