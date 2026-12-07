@@ -7,7 +7,7 @@ import { formulaInputs, targetInputs } from "./formula";
 import { buildSeries } from "./series";
 import { withheldDerived } from "./derived-owner";
 import { asTotals, totalParts } from "./total-parts";
-import type { TotalsReader } from "./totals";
+import type { TotalsRead, TotalsReader } from "./totals";
 import { normalizeMetric } from "./metric-row";
 import { nestRows } from "./breakdown-parts";
 import type { Action, BreakdownRow, Metric, Observation, Point } from "./types";
@@ -148,14 +148,19 @@ const TARGETS_UNREAD = "Targets could not be read. Try again in a moment.";
 
 /** A workspace's Metrics and their plotted series, with the Target Series and Condensed Values of the Metrics a formula
  * reads the target of (what resolverFrom needs besides). With `points`, each series holds only its last periods, for
- * lists; the inputs of Derived Metrics are then still read in full, so a derived series ends as it would otherwise. */
-export async function getAllSeries(ws: string, opts: { points?: number; reader?: TotalsReader } = {}) {
+ * lists; the inputs of Derived Metrics are then still read in full, so a derived series ends as it would otherwise.
+ * With `slugs`, every Metric still comes back but only those named and what they are computed from have a series (and
+ * targets and Condensed Values), so one Metric's page does not read the values of all the others. */
+export async function getAllSeries(ws: string, opts: { points?: number; reader?: TotalsReader; slugs?: readonly string[] } = {}) {
   const metrics = await getMetrics(ws);
-  const targets = await formulaTargets(ws, metrics, metrics.map((m) => m.id));
+  // Slugs come from an address: they are only matched against the Metrics read here, never put in a filter.
+  const only = opts.slugs && withInputs(metrics, metrics.filter((m) => opts.slugs!.includes(m.slug)).map((m) => m.id));
+  const targets = await formulaTargets(ws, metrics, only ?? metrics.map((m) => m.id));
   const aimed = Object.keys(targets).map(Number);
   // A function-level import: condensed-values.ts reads through this module.
   const condensed = aimed.length ? await (await import("./condensed-values")).condensedFor(ws, aimed) : {};
   const totals = opts.reader && (await totalParts(ws, metrics, opts.reader));
+  if (only) return { metrics, series: await seriesOnly(ws, metrics, only, targets, totals), targets, condensed };
   if (!opts.points) return { metrics, series: buildSeries(metrics, await getLatestObservations(ws), targets, totals), targets, condensed };
   const inputs = new Set(withInputs(metrics, metrics.filter((m) => m.formula).map((m) => m.id)));
   const rest = metrics.filter((m) => !m.formula && !inputs.has(m.id)).map((m) => m.id);
@@ -166,6 +171,17 @@ export async function getAllSeries(ws: string, opts: { points?: number; reader?:
   const series = buildSeries(metrics, [...recent, ...full], targets, totals);
   for (const slug of Object.keys(series)) series[slug] = series[slug].slice(-opts.points);
   return { metrics, series, targets, condensed };
+}
+
+// The series of the Metrics `ids` (already with their inputs) and of no other. A formula or Total outside them would be
+// worked out from part of its inputs, so its series and added-up targets are taken out again.
+async function seriesOnly(ws: string, metrics: Metric[], ids: number[], targets: Record<number, Point[]>, totals?: TotalsRead) {
+  const series = buildSeries(metrics, ids.length ? await getLatestObservations(ws, { metricIds: ids }) : [], targets, totals);
+  for (const m of metrics.filter((x) => !ids.includes(x.id))) {
+    delete series[m.slug];
+    delete totals?.aims?.[m.id];
+  }
+  return series;
 }
 
 /** The plotted series of some Metrics only, read with what the Derived ones among them are computed from; optionally

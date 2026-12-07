@@ -353,7 +353,7 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
 /** The Workspace's Metrics and series (getAllSeries) as one person reads them: each Total worked out for what they see,
  * with its added-up targets where it takes them, and why it shows them no number. A Total's list names only the Metrics
  * they see. */
-export async function allSeriesFor(actor: Actor, opts: { points?: number } = {}) {
+export async function allSeriesFor(actor: Actor, opts: { points?: number; slugs?: readonly string[] } = {}) {
   const ws = actor.workspaceId;
   const metrics = await getMetrics(ws);
   if (!metrics.some((m) => m.total)) return getAllSeries(ws, opts);
@@ -365,6 +365,13 @@ export async function allSeriesFor(actor: Actor, opts: { points?: number } = {})
   const slugs = new Set(out.metrics.filter((m) => sees(m.id)).map((m) => m.slug));
   const named = out.metrics.map((m) => (m.total ? withoutUnseenInputs([m], slugs)[0] : m));
   return { ...out, metrics: await withTotalNotes(ws, named, sees), targets: { ...out.targets, ...aims } };
+}
+
+/** What one Metric's page reads (allSeriesFor, by the same rules): every Metric of the Workspace, but series, targets and
+ * Condensed Values only of this one and what it is computed from. Like allSeriesFor it does not say whether the person
+ * sees the Metric: the page asks visibleMetricIds before it shows a number. */
+export async function metricSeriesFor(actor: Actor, slug: string) {
+  return allSeriesFor(actor, { slugs: [slug] });
 }
 
 /** What sharing these metrics would show each person or Group that they cannot see on their own: they don't
