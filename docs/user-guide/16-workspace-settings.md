@@ -584,6 +584,8 @@ One card per **Connector**, each with what it can do (receives values, sends rem
 | **WhatsApp** | Messages from the Workspace's own WhatsApp number, which Meta bills to its WhatsApp Business account (a [preview](#whatsapp)). Real once an Owner or Admin connected it and people linked their own WhatsApp; otherwise Ziffr only records what it would send. |
 | **Ticket system** | Tasks become tickets; comments come back, and closing a ticket marks the task done. Not live yet: Ziffr only records what it would send. |
 
+The cards for Slack, Microsoft Teams, Telegram and WhatsApp each have **How to set up**, which opens that app's page in the documentation ([Slack](../guides/slack.md), [Microsoft Teams](../guides/teams.md), [Telegram](../guides/telegram.md), [WhatsApp](../guides/whatsapp.md)) in a new tab. It says first what an Owner or Admin does, then what whoever runs Ziffr does once.
+
 If you stopped Prompts and reminders by email, a note at the top of **Channels** offers **Get them by email again**. On a card whose Connector is only simulated, an Installation Admin, and nobody else, gets **Set it up on Installation settings**, which also leads to an [Admin Address](18-installation-settings.md#an-address-of-its-own) where there is one.
 
 ### Who gets what, where
