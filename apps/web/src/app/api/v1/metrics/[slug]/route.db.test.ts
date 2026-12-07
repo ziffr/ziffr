@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createAccessKey } from "@ziffr/core/access-keys";
 import { workspace } from "@ziffr/core/test/db-fixtures";
+import { setMetricSources } from "@ziffr/core/metrics";
 import { GET as metric } from "./route";
 import { GET as metrics } from "../route";
 import { GET as observations } from "./observations/route";
@@ -36,6 +37,16 @@ describe("read endpoints", () => {
     expect(gone.status).toBe(404);
     expect(await gone.json()).toEqual({ error: { code: "not_found", message: "Not found." } });
     expect((await metric(req("/api/v1/metrics/Bad%20Slug", key), ctx("Bad Slug"))).status).toBe(400);
+  });
+  it("describe and list a Metric with every Source the app can set", async () => {
+    // A Source missing from the answer's schema turns the whole answer into a 400, as WhatsApp did after its upgrade.
+    const { key, m, w, ben } = await setup();
+    const all = ["web_form", "mail", "slack", "teams", "telegram", "whatsapp", "api"];
+    expect(await setMetricSources(w.actor(ben, "member"), m.id, all)).toHaveLength(all.length);
+    const one = await metric(req(`/api/v1/metrics/${m.slug}`, key), ctx(m.slug));
+    expect(one.status).toBe(200);
+    expect(((await one.json()) as { sources: string[] }).sources.sort()).toEqual([...all].sort());
+    expect((await metrics(req("/api/v1/metrics", key), undefined as never)).status).toBe(200);
   });
   it("show a Metric's Retention and the one waiting, read only, and nothing about who confirmed it", async () => {
     const { key, m, w, ben } = await setup();

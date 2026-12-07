@@ -393,11 +393,12 @@ export async function setCloudFeatureOrganisation(caller: CloudCaller, organisat
   });
   if (error) throw new Error("The Organisation could not be saved.");
   await recordServiceEvent("Ziffr Cloud", "feature_access.organisation_set", id);
-  await (await import("./workspace-allowance")).refreshWorkspaceAllowance(id);
   await (await import("./metric-limit-grants")).refreshMetricLimits(id);
-  await (await import("./people-allowance")).refreshPeopleAllowance(id);
-  // Last, so converted trials settle on the new limits. Every push settles a paid Organisation again (#2133).
+  // After the Metric limits, so converted trials settle on the new limits. Every push settles a paid Organisation again (#2133).
   await (await import("./paid-plan")).applyPaidPlan(id, input.paidPlan);
+  // Last: the free allowances depend on whether the plan is paid.
+  await (await import("./workspace-allowance")).refreshWorkspaceAllowance(id);
+  await (await import("./people-allowance")).refreshPeopleAllowance(id);
   return getCloudFeatureOrganisation(caller, id);
 }
 

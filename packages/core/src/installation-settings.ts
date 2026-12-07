@@ -20,6 +20,7 @@ import { callTelegram, TELEGRAM_TOKEN, TelegramError, telegramEnabled, telegramP
 import { slackEnabled } from "./slack-api";
 import { teamsApp, teamsId, teamsPreview } from "./teams-api";
 import { slackCreateAppLink, slackEventsCheckedAt } from "./slack-setup";
+import { freeAllowanceProblem } from "./free-allowances";
 import { defaultLimitFrom, limitLabel, limitNumber, syncDefaultLimit } from "./workspace-limits";
 import { marketplaceConfig, marketplaceUrlProblem, MARKETPLACE_DEFAULT_URL } from "./marketplace";
 import { feedbackInstallationCapProblem } from "./feedback-rules";
@@ -133,6 +134,8 @@ const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_TEAMS_TENANT_ID: (v) => (teamsId(v) ? null : "The Tenant ID has 36 letters, digits and dashes, such as 00000000-0000-0000-0000-000000000000."),
   ZIFFR_DEFAULT_METRICS_LIMIT: (v) => problemOf(() => limitNumber(v)),
   ZIFFR_DEFAULT_LIMIT_LABEL: (v) => problemOf(() => limitLabel(v)),
+  ZIFFR_DEFAULT_WORKSPACE_ALLOWANCE: freeAllowanceProblem,
+  ZIFFR_DEFAULT_PEOPLE_ALLOWANCE: freeAllowanceProblem,
   ZIFFR_TURNSTILE_SITE_KEY: (v) => (/^[A-Za-z0-9_-]{10,100}$/.test(v) ? null : "The site key is letters, digits, - and _, as Cloudflare shows it, such as 0x4AAAAAAA…."),
   ZIFFR_TURNSTILE_SECRET: (v) => (/^[A-Za-z0-9_-]{10,200}$/.test(v) ? null : "The secret key is letters, digits, - and _, as Cloudflare shows it."),
   ZIFFR_TRIAL_THEN: (v) => (v === "delete" || v === "keep" ? null : "Pick what happens when a trial ends."),

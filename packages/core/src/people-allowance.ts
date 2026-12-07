@@ -9,6 +9,7 @@
 // anything but numbers. While the allowance is "no limit" (every Organisation until spec 0087 ticket 8) nothing is ever refused.
 import { Refused } from "./actor";
 import { db } from "./db";
+import { freeAllowance } from "./free-allowances";
 import { eachOrganisationOnSize, organisationFeatureAccess, resolveFeature, withoutCloud } from "./feature-access";
 import { cloudEnabled } from "./cloud-api";
 
@@ -38,11 +39,14 @@ export class PeopleAllowanceReached extends Refused {
 /** Whether a role is one that counts: Owner, Admin or Member. A Guest never does. */
 export const countsAsPerson = (role: string): boolean => role === "owner" || role === "admin" || role === "member";
 
-/** The allowance an Organisation has now, resolved from what Ziffr Cloud pushed for it (or no limit): null is no limit. */
+/** The allowance an Organisation has now, resolved from what Ziffr Cloud pushed for it, else the Installation's allowance
+ * for an Organisation that is not paying (or no limit): null is no limit. */
 export async function resolvePeopleAllowance(organisationId: string, now = new Date()): Promise<number | null> {
   const a = cloudEnabled()
     ? ((await organisationFeatureAccess(organisationId, "people", now)) ?? resolveFeature("people", { size: null, override: null }, now))
     : withoutCloud("people", now);
+  // Nothing granted: the Installation's number for an Organisation that is not paying, if it set one (free-allowances.ts).
+  if (a.source === "default") return (await freeAllowance(organisationId, "ZIFFR_DEFAULT_PEOPLE_ALLOWANCE")) ?? (a.value as number | null);
   return typeof a.value === "number" ? a.value : null;
 }
 

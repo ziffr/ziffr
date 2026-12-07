@@ -27,7 +27,7 @@ import { workingPeriod } from "./workflow-rules";
 import { STARTER_THEME } from "./standard-themes";
 import { workspaceLook } from "./workspace-look";
 import { publicLook } from "./brand-logo";
-import { createTrialWorkspace, trialSettingsInEffect } from "./trials";
+import { assertMayStart, createTrialWorkspace, trialSettingsInEffect } from "./trials";
 import { organisationHasPaidPlan, settlePaidPlanOfWorkspace } from "./paid-plan";
 import { assertMayOwnDefault } from "./workspace-limits";
 import { stripOutsideContent, widgetWithoutOutside } from "./deck-content";
@@ -516,6 +516,8 @@ async function plainWorkspace(personId: string, title: string, chosen?: string, 
   if (!paid) await assertMayOwnDefault(personId);
   // The Workspace Allowance (spec 0087 D9): checked before, and again by the database guard at the insert.
   const org = chosen ?? (await organisationOfNewWorkspace(personId));
+  // Where trials are kept, a running trial's place counts too.
+  if (org && !paid) await assertMayStart(org);
   const insert = () => db().from("workspaces").insert(org ? { name: title, organisation_id: org } : { name: title }).select("id").single();
   // The People Allowance (spec 0087 D9): the Owner is counted only if new to the Organisation; checked before the Workspace is made.
   if (org) await assertPeopleRoom(org, { personId });
