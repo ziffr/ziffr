@@ -156,7 +156,7 @@ Only an Owner of a Workspace can add this Pack, because it holds a Theme. An Adm
 3. Look at the Preview, tick **I add a file the Marketplace did not check.** and, if Ziffr lists words aimed at assistants, read them and tick that too.
 4. Choose **Use this pack**. The [guided set-up](../user-guide/19-packs.md#use-this-pack) asks who has each role and makes the Metrics, the first dashboard, the deck and the Workflow. **Ready to start?** shows who is asked and when. Read it: its button can send the first request at once. To paste past values yourself, choose **I do**; you can change who submits later.
 
-The deck uses the Theme. A dashboard does not take it by itself: choose it in the dashboard's theme picker if you want it. For your logo, open **Themes**, edit the Theme and choose **Add logo**.
+The deck uses the Theme, and so does the dashboard the set-up makes. A dashboard you already had keeps its look: choose the Theme in its theme picker if you want it there. For your logo, open **Themes**, edit the Theme and choose **Add logo**.
 
 ## Paste the past values
 
