@@ -4,6 +4,7 @@
 // deleted, its key destroyed first, and a person whose only Workspace it was goes with their sign-in, as with trials.
 // Never a trial, never the demo, never a Workspace with a limit of its own. One sign-in or one value stops it. The
 // database decides each step under the Workspace's lock (claim_unused_warning, delete_unused_workspace).
+// A Workspace of a paying Organisation is never warned about or deleted (the database functions spare it).
 import { Forbidden, type Actor } from "./actor";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";

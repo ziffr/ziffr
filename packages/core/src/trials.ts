@@ -131,13 +131,10 @@ export async function newWorkspaceOffer(personId: string): Promise<NewWorkspaceO
   };
 }
 
-/** What becomes of a trial at its end on an Installation that is NOT hosted Ziffr (spec 0029, ZIFFR_TRIAL_THEN): "delete"
- * (the default) or "keep", which turns it into an ordinary Workspace on the default limit. Trials exist only on hosted Ziffr
- * now and there is no Free Size there: on hosted Ziffr this is always "delete". It is still read elsewhere so that a trial
- * that exists on an Installation that chose "keep" never changes its fate (spec 0040). A value that is set but neither
- * throws: an operator must never delete Workspaces they meant to keep. */
+/** What becomes of a trial at its end (ZIFFR_TRIAL_THEN): "delete" (the default) or "keep", which turns it into an
+ * ordinary Workspace on the limits of an Organisation that is not paying. A value that is set but neither throws: an
+ * operator must never delete Workspaces they meant to keep. */
 export function trialThen(env: Record<string, string | undefined>): "delete" | "keep" {
-  if (hostedByCloud(process.env)) return "delete";
   const raw = env.ZIFFR_TRIAL_THEN?.trim().toLowerCase();
   if (!raw || raw === "delete") return "delete";
   if (raw === "keep") return "keep";
@@ -157,7 +154,7 @@ export async function keepTrial(workspaceId: string, opts: { subscribed?: boolea
 }
 
 /** When a workspace's trial ends, or null when it is not a Trial Workspace. A Workspace whose Size was cancelled has
- * the day it was closed. Where an old trial is kept (ZIFFR_TRIAL_THEN=keep, never on hosted Ziffr) one that has ended
+ * the day it was closed. Where trials are kept (ZIFFR_TRIAL_THEN=keep) one that has ended
  * becomes ordinary the first time anything asks. */
 export async function trialEndsAt(workspaceId: string): Promise<Date | null> {
   return trialEndsAtRead(workspaceId, false);
@@ -165,11 +162,12 @@ export async function trialEndsAt(workspaceId: string): Promise<Date | null> {
 
 /** trialEndsAt, but a failed read throws instead of reading as "not a trial": for what must fail closed. */
 async function trialEndsAtRead(workspaceId: string, strict: boolean): Promise<Date | null> {
-  const { data, error } = await db().from("workspaces").select("trial_ends_at").eq("id", workspaceId).maybeSingle();
+  const { data, error } = await db().from("workspaces").select("trial_ends_at, closed_because").eq("id", workspaceId).maybeSingle();
   if (error && strict) throw new Error("The trial could not be read.");
   const ends = data?.trial_ends_at ? new Date(data.trial_ends_at as string) : null;
-  // Where an old trial is kept (never on hosted Ziffr), it becomes ordinary the first time anything asks after its end.
-  if (ends && ends.getTime() <= Date.now() && trialThen(await settingsInEffect()) === "keep") {
+  // Where trials are kept, one becomes ordinary the first time anything asks after its end. Never a Workspace whose Size
+  // was cancelled: that one closes and goes, whatever the setting says.
+  if (ends && !data?.closed_because && ends.getTime() <= Date.now() && trialThen(await settingsInEffect()) === "keep") {
     try {
       await keepTrial(workspaceId);
       return null;
