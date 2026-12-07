@@ -31,9 +31,11 @@ export default async function AnalyzePage({ searchParams }: { searchParams: Prom
   // was there stays after them. The core looks the key up among this person's own Heads-ups only; any other is as if it were not there.
   const heads = sp.headsup ? await headsUpOnCanvas(actor, sp.headsup) : null;
   const withHeads = (ids: number[]) => (heads ? [...heads.ids, ...ids.filter((i) => !heads.ids.includes(i))] : ids);
-  if (heads && !demo) await canvasSet(actor, withHeads(before.ids), heads.ids[0]).catch(() => {});
+  // The save is refused as a whole when the canvas still holds a Metric the person has lost; the Heads-up's Metrics are then drawn for
+  // this visit only (what is read below is still only what they see).
+  const unsaved = heads && !demo ? await canvasSet(actor, withHeads(before.ids), heads.ids[0]).then(() => false, () => true) : false;
   const state = (wanted !== null || heads) && !demo ? await canvasState(actor) : before;
-  const canvas = demo ? withHeads(wanted !== null && !state.ids.includes(wanted) ? [...state.ids, wanted] : state.ids) : state.ids;
+  const canvas = demo ? withHeads(wanted !== null && !state.ids.includes(wanted) ? [...state.ids, wanted] : state.ids) : unsaved ? withHeads(state.ids) : state.ids;
   // The series of what is on the canvas, of Metrics the person sees; analyses of other Metrics fetch theirs.
   const data = await getCanvasData(viewer, canvas);
   const onCanvas = canvas.filter((id) => data.metrics.some((m) => m.id === id));
