@@ -25,8 +25,12 @@ describe("the documented Pack with a deck Ziffr makes", () => {
   it("the prompt names every Slide Type, and its example makes a Pack that passes", () => {
     for (const type of listed) expect(prompt).toContain(`\n${type}: `);
     const frame = prompt.split("THE PACK\n")[1]!.split("\nThe slug")[0]!;
-    const contents = prompt.split('A SHORT EXAMPLE OF "contents"\n')[1]!;
-    const pack = frame.replace("<short-slug>", "review").replace(/<[^>"]+>/g, "Review").replace('{ "metrics": [ ... ], "decks": [ ... ] }', () => contents);
+    const example = JSON.parse(prompt.split('A SHORT EXAMPLE OF "positions" AND "contents"\n')[1]!);
+    const filled = frame.replace("<short-slug>", "review").replace(/<[^>"]+>/g, "Review").split('  "positions"')[0]!;
+    const pack = JSON.stringify({ ...JSON.parse(`${filled.trimEnd().replace(/,$/, "")}}`), ...example });
+    // The frame lists every part the example shows, and the past values stay out of the file.
+    for (const part of Object.keys(example.contents)) expect(frame).toContain(`"${part}": [ ... ]`);
+    expect(prompt).toContain("STEP 3: PAST VALUES, APART FROM THE PACK");
     expect(checkPack(pack)).toMatchObject({ ok: true });
   });
 });
