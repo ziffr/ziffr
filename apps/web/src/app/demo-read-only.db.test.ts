@@ -85,6 +85,7 @@ const CASES: Record<string, Case> = {
   "auth-actions:sendSignInLink": { outside: "signing in, not the demo Workspace" },
   "auth-actions:signInWith": { outside: "signing in, not the demo Workspace" },
   "auth-actions:signInAgainForExport": { outside: "signs the Owner out to sign in again before a Workspace Export; the demo cannot be exported" },
+  "auth-actions:signInAgainForMyData": { outside: "signs the person out to sign in again before downloading their data; the demo offers no download" },
   "auth-actions:signOut": { outside: "signing out, not the demo Workspace" },
   "workspace-import-actions:openImported": { outside: "opens a Workspace of one's own that an import made, never the demo" },
   "first-steps/actions:makeWorkspace": { outside: "First Steps makes a Workspace of one's own, never the demo" },

@@ -125,6 +125,8 @@ Where the server sets `ZIFFR_ADMIN_MFA=required` (always on Ziffr's own hosted s
 
 Five wrong codes within ten minutes lock that admin's pages for fifteen minutes, and one network address may try 20 codes an hour. Every code tried, every lock and every code that worked is a line in the Audit, with the person and the connecting address only; addresses are cleared from lines older than 90 days. There are no recovery codes yet: someone who loses their app asks the person who runs the server.
 
+The Audit also records that a person [downloaded their own data](17-your-settings.md#download-my-data), never what was in the file.
+
 ## Sessions at the Admin Address
 
 Deleting, closing and reopening a Workspace, deleting an account, blocking and unblocking a User (and ending what a blocked User made), giving a trial more days, making or revoking a Usage Key, confirming the mail server's name, changing a Workspace Limit or key, an Announcement, a setting, the licence, and adding or removing an Installation Admin ask for a code given in the last 10 minutes, where a second factor is required. If yours is older, the action says so and nothing is lost: open **Second factor**, give a new code under **New code for deleting, closing and other changes**, and do it again. The time is kept by the server, not your browser.

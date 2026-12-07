@@ -65,7 +65,7 @@ On a trial the box takes the place of the trial's line above the page: on a wide
 
 ## First Steps
 
-**First Steps** is the guided start of a new Workspace: two questions, then a ready-made set, in two chapters, **Your Workspace** and **Your numbers**. A panel at the side (a bar at the top on a phone) shows the chapters and your answers so far. It works from start to end on a phone, and takes about two minutes. Starting one more Workspace (**New workspace**), you can leave with **Back to Home** until it is made; for your first one, that place holds **Sign out**.
+**First Steps** is the guided start of a new Workspace: two questions, then a ready-made set, in two chapters, **Your Workspace** and **Your numbers**. A panel at the side (a bar at the top on a phone) shows the chapters and your answers so far. It works from start to end on a phone, and takes about two minutes. Starting one more Workspace (**New workspace**), you can leave with **Back to Home** until it is made; for your first one, that place holds **Sign out**, beside [**Download my data**](17-your-settings.md#download-my-data).
 
 ### The welcome
 
