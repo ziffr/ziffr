@@ -2,6 +2,7 @@
 // table under them, the chart beside a column of cards and a question, the stacked chart, and the headline a Deck
 // Template words around a Metric's figures. Visibility: every function reads only the data it is given, which
 // `listedData` has cut to the slide's Metrics, so no word or figure comes from another. Pure.
+import { ROOM } from "../measure";
 import { writeNumber } from "@ziffr/figures";
 import { summary } from "../../compare";
 import { latestOfEach, resolverFrom } from "../../display-periods";
@@ -21,11 +22,14 @@ const scaleOf = (largest: number): Scale => (largest >= 1e6 ? { by: 1e6, letter:
 
 const percent = (text: string) => text.replace(/(\d)%$/, "$1 %");
 
+/** A unit that is a word, such as "sessions": the thousand or million mark stays with the number, not with the word. */
+const isWord = (unit: string) => /^[a-z]{3,}/.test(unit);
+
 /** A number in this scale with its unit, as "342 k€" or "1.29 M€". */
 function scaled(metric: Metric, data: CanvasData, value: number, { by, letter }: Scale, change = false): string {
   if (!letter) return percent(writeNumber(value, metric.decimals, data.numberStyle, { unit: metric.unit, side: metric.unit_position, change }));
   const number = writeNumber(value / by, by === 1e6 ? 2 : 0, data.numberStyle, { change });
-  return metric.unit_position === "before" && metric.unit ? `${metric.unit}${number} ${letter}` : `${number} ${letter}${metric.unit}`;
+  return metric.unit_position === "before" && metric.unit ? `${metric.unit}${number} ${letter}` : isWord(metric.unit) ? `${number}${letter} ${metric.unit}` : `${number} ${letter}${metric.unit}`;
 }
 
 /** A Metric's newest value and its change, as a card and a worded headline write them. */
@@ -77,11 +81,15 @@ export function card(region: Region, box: Box, standing: Standing | null, name: 
   const { x, y, w, h } = box;
   const words: Role = dark ? "covertext" : "ink";
   const line = standing?.delta ? `${standing.delta} ${standing.since}` : "";
+  // A long value or change line is set smaller before it would run out of its card or be cut off.
+  const value = standing?.value ?? "–";
+  const large = ([40, 32, 26] as const).find((size) => measure.width(value, { size, bold: true, face: "head" }) <= w - 32) ?? 22;
+  const small = ([13, 12] as const).find((size) => measure.width(line, { size, bold: true }) <= (w - 32) * ROOM) ?? 11;
   return [
     pen.rect(box, dark ? "cover" : "canvas"),
     pen.text({ x: x + 20, y: y + 10, w: w - 32, h: 20 }, [measure.fit(name, w - 32, { size: 13 }, 1)], { size: 13, color: dark ? "covertext" : "muted", wrap: false }),
-    pen.text({ x: x + 20, y: y + 32, w: w - 32, h: 52 }, [standing?.value ?? "–"], { size: 40, color: words, bold: true, face: "head", wrap: false }),
-    ...(line ? [pen.text({ x: x + 20, y: y + h - 28, w: w - 32, h: 20 }, [measure.fit(line, w - 32, { size: 13, bold: true }, 1)], { size: 13, bold: true, color: dark ? "covertext" : standing!.tone, wrap: false })] : []),
+    pen.text({ x: x + 20, y: y + 32, w: w - 32, h: 52 }, [value], { size: large, color: words, bold: true, face: "head", wrap: false }),
+    ...(line ? [pen.text({ x: x + 20, y: y + h - 28, w: w - 32, h: 20 }, [measure.fit(line, w - 32, { size: small, bold: true }, 1)], { size: small, bold: true, color: dark ? "covertext" : standing!.tone, wrap: false })] : []),
   ];
 }
 
@@ -202,7 +210,7 @@ export function boardChart(region: Region, box: Box, slide: SlideSource, data: C
   if (!periods.length) return null;
   const { by, letter } = scaleOf(Math.max(...values.map((v) => Math.abs(v ?? 0))));
   const written = (v: number | null) => (v === null ? null : writeNumber(v / by, by === 1e6 ? 2 : by === 1e3 ? 0 : metric.decimals, data.numberStyle, {}));
-  const unit = metric.unit_position === "after" ? `${letter}${metric.unit === "%" ? "%" : metric.unit}` : `${metric.unit}${letter}`;
+  const unit = isWord(metric.unit) && letter ? `${letter === "k" ? "thousand" : "million"} ${metric.unit}` : metric.unit_position === "after" ? `${letter}${metric.unit === "%" ? "%" : metric.unit}` : `${metric.unit}${letter}`;
   // A unit that is only a word the name already says ("leads") is left out of the title.
   const said = !unit || nameOf(metric).toLowerCase().includes(unit.toLowerCase());
   const categories = periods.map((p) => periodLabel(p, metric.period, data.yearStart, true).replaceAll(" ", " "));

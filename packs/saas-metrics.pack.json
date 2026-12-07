@@ -1130,7 +1130,7 @@
           ],
           "theme": "saas",
           "design": "kicker",
-          "art": "rings",
+          "art": "steps",
           "topic": "SaaS metrics",
           "subtitle": "For the management team",
           "about": false
@@ -1334,7 +1334,7 @@
           ],
           "theme": "saas",
           "design": "kicker",
-          "art": "rings",
+          "art": "steps",
           "topic": "SaaS metrics",
           "subtitle": "Report to the board",
           "about": false
