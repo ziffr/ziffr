@@ -372,12 +372,12 @@
               "suggests": "pipeline"
             },
             {
-              "label": "Open invoices",
-              "suggests": "open-invoices"
-            },
-            {
               "label": "Billable hours",
               "suggests": "billable-hours"
+            },
+            {
+              "label": "Open invoices",
+              "suggests": "open-invoices"
             }
           ],
           "slides": [
@@ -397,17 +397,6 @@
                 },
                 {
                   "shape": "element",
-                  "x": 0,
-                  "y": 0,
-                  "w": 780,
-                  "h": 720,
-                  "element": {
-                    "kind": "art",
-                    "art": "rings-trend"
-                  }
-                },
-                {
-                  "shape": "element",
                   "x": 780,
                   "y": 0,
                   "w": 500,
@@ -418,15 +407,73 @@
                   }
                 },
                 {
-                  "shape": "element",
+                  "shape": "box",
                   "x": 64,
-                  "y": 209,
-                  "w": 56,
+                  "y": 210,
+                  "w": 96,
                   "h": 4,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover-accent"
-                  }
+                  "fill": "solid",
+                  "color": "grey"
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 510,
+                  "w": 112,
+                  "h": 112,
+                  "fill": "solid",
+                  "color": "grey",
+                  "geo": "hexagon"
+                },
+                {
+                  "shape": "box",
+                  "x": 168,
+                  "y": 462,
+                  "w": 112,
+                  "h": 112,
+                  "fill": "solid",
+                  "color": "grey",
+                  "geo": "hexagon"
+                },
+                {
+                  "shape": "box",
+                  "x": 272,
+                  "y": 510,
+                  "w": 112,
+                  "h": 112,
+                  "fill": "solid",
+                  "color": "grey",
+                  "geo": "hexagon"
+                },
+                {
+                  "shape": "box",
+                  "x": 376,
+                  "y": 462,
+                  "w": 112,
+                  "h": 112,
+                  "fill": "solid",
+                  "color": "grey",
+                  "geo": "hexagon"
+                },
+                {
+                  "shape": "box",
+                  "x": 480,
+                  "y": 510,
+                  "w": 112,
+                  "h": 112,
+                  "fill": "solid",
+                  "color": "grey",
+                  "geo": "hexagon"
+                },
+                {
+                  "shape": "box",
+                  "x": 600,
+                  "y": 486,
+                  "w": 116,
+                  "h": 116,
+                  "fill": "solid",
+                  "color": "grey",
+                  "geo": "diamond"
                 },
                 {
                   "shape": "element",
@@ -516,6 +563,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "grey"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -527,7 +583,7 @@
                       "  /  Headline figures · {period}"
                     ],
                     "lead": "Agency",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -660,65 +716,33 @@
                   "x": 64,
                   "y": 290,
                   "w": 1152,
-                  "h": 220,
+                  "h": 370,
                   "element": {
                     "kind": "metric-table",
                     "periods": 12
                   },
                   "slots": [
+                    0,
+                    1,
+                    2,
                     4,
-                    5
+                    5,
+                    3
                   ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 534,
-                  "w": 1152,
-                  "h": 118,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 84,
-                  "y": 552,
-                  "w": 1112,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What stands out"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "accent"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 84,
-                  "y": 578,
-                  "w": 1112,
-                  "h": 62,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Which client or project shaped the month?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
                 }
               ]
             },
             {
               "shapes": [
+                {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "grey"
+                },
                 {
                   "shape": "element",
                   "x": 64,
@@ -731,7 +755,7 @@
                       "  /  Revenue and rate · {period}"
                     ],
                     "lead": "Agency",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -870,8 +894,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "grey"
                 },
                 {
                   "shape": "element",
@@ -894,6 +927,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "grey"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -905,7 +947,7 @@
                       "  /  Utilisation · {period}"
                     ],
                     "lead": "Agency",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -984,7 +1026,7 @@
                     "periods": 12
                   },
                   "slots": [
-                    5
+                    4
                   ]
                 },
                 {
@@ -1014,7 +1056,7 @@
                     "signal": true
                   },
                   "slots": [
-                    5
+                    4
                   ]
                 },
                 {
@@ -1043,8 +1085,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "grey"
                 },
                 {
                   "shape": "element",
@@ -1067,6 +1118,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "grey"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -1078,7 +1138,7 @@
                       "  /  Money to come · {period}"
                     ],
                     "lead": "Agency",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1108,7 +1168,7 @@
                   },
                   "slots": [
                     3,
-                    4
+                    5
                   ]
                 },
                 {
@@ -1188,7 +1248,7 @@
                     "signal": true
                   },
                   "slots": [
-                    4
+                    5
                   ]
                 },
                 {
@@ -1217,8 +1277,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "grey"
                 },
                 {
                   "shape": "element",
@@ -1241,6 +1310,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "grey"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -1252,7 +1330,7 @@
                       "  /  Highlights and risks · {period}"
                     ],
                     "lead": "Agency",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1370,6 +1448,15 @@
                     "kind": "box",
                     "fill": "cover"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 466,
+                  "w": 1152,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "grey"
                 },
                 {
                   "shape": "element",

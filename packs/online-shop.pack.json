@@ -409,17 +409,6 @@
                 },
                 {
                   "shape": "element",
-                  "x": 0,
-                  "y": 0,
-                  "w": 780,
-                  "h": 720,
-                  "element": {
-                    "kind": "art",
-                    "art": "rings-trend"
-                  }
-                },
-                {
-                  "shape": "element",
                   "x": 780,
                   "y": 0,
                   "w": 500,
@@ -430,15 +419,89 @@
                   }
                 },
                 {
-                  "shape": "element",
+                  "shape": "box",
                   "x": 64,
-                  "y": 209,
-                  "w": 56,
+                  "y": 210,
+                  "w": 96,
                   "h": 4,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover-accent"
-                  }
+                  "fill": "solid",
+                  "color": "light-violet"
+                },
+                {
+                  "shape": "box",
+                  "x": 94,
+                  "y": 474,
+                  "w": 60,
+                  "h": 52,
+                  "fill": "solid",
+                  "color": "light-violet",
+                  "geo": "ellipse"
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 500,
+                  "w": 120,
+                  "h": 126,
+                  "fill": "solid",
+                  "color": "light-violet"
+                },
+                {
+                  "shape": "box",
+                  "x": 261,
+                  "y": 444,
+                  "w": 75,
+                  "h": 52,
+                  "fill": "solid",
+                  "color": "light-violet",
+                  "geo": "ellipse"
+                },
+                {
+                  "shape": "box",
+                  "x": 224,
+                  "y": 470,
+                  "w": 150,
+                  "h": 156,
+                  "fill": "solid",
+                  "color": "light-violet"
+                },
+                {
+                  "shape": "box",
+                  "x": 440,
+                  "y": 496,
+                  "w": 52,
+                  "h": 52,
+                  "fill": "solid",
+                  "color": "light-violet",
+                  "geo": "ellipse"
+                },
+                {
+                  "shape": "box",
+                  "x": 414,
+                  "y": 522,
+                  "w": 104,
+                  "h": 104,
+                  "fill": "solid",
+                  "color": "light-violet"
+                },
+                {
+                  "shape": "box",
+                  "x": 591,
+                  "y": 462,
+                  "w": 67,
+                  "h": 52,
+                  "fill": "solid",
+                  "color": "light-violet",
+                  "geo": "ellipse"
+                },
+                {
+                  "shape": "box",
+                  "x": 558,
+                  "y": 488,
+                  "w": 134,
+                  "h": 138,
+                  "fill": "solid",
+                  "color": "light-violet"
                 },
                 {
                   "shape": "element",
@@ -528,6 +591,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-violet"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -539,7 +611,7 @@
                       "  /  Headline figures · {period}"
                     ],
                     "lead": "Online shop",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -672,65 +744,33 @@
                   "x": 64,
                   "y": 290,
                   "w": 1152,
-                  "h": 220,
+                  "h": 370,
                   "element": {
                     "kind": "metric-table",
                     "periods": 12
                   },
                   "slots": [
                     4,
-                    5
+                    5,
+                    0,
+                    1,
+                    2,
+                    3
                   ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 534,
-                  "w": 1152,
-                  "h": 118,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 84,
-                  "y": 552,
-                  "w": 1112,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What stands out"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "accent"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 84,
-                  "y": 578,
-                  "w": 1112,
-                  "h": 62,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What was different this week: a campaign, a price, a stock gap?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
                 }
               ]
             },
             {
               "shapes": [
+                {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-violet"
+                },
                 {
                   "shape": "element",
                   "x": 64,
@@ -743,7 +783,7 @@
                       "  /  Revenue and orders · {period}"
                     ],
                     "lead": "Online shop",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -882,8 +922,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-violet"
                 },
                 {
                   "shape": "element",
@@ -906,6 +955,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-violet"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -917,7 +975,7 @@
                       "  /  Traffic and conversion · {period}"
                     ],
                     "lead": "Online shop",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1056,8 +1114,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-violet"
                 },
                 {
                   "shape": "element",
@@ -1080,6 +1147,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-violet"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -1091,7 +1167,7 @@
                       "  /  Returns · {period}"
                     ],
                     "lead": "Online shop",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1229,8 +1305,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-violet"
                 },
                 {
                   "shape": "element",
@@ -1253,6 +1338,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-violet"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -1264,7 +1358,7 @@
                       "  /  Next week · {period}"
                     ],
                     "lead": "Online shop",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1382,6 +1476,15 @@
                     "kind": "box",
                     "fill": "cover"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 466,
+                  "w": 1152,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-violet"
                 },
                 {
                   "shape": "element",

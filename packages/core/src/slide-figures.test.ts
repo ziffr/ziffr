@@ -60,6 +60,10 @@ describe("how a slide writes numbers", () => {
     expect(writeSlideValue(share, 4, scaleOf(94), data, { change: true })).toBe("+4 pts");
     expect(writeSlideValue(share, 1, scaleOf(94), data, { between: true })).toBe("1 pt");
     expect(writeSlideValue(share, 94, scaleOf(94), data)).toBe("94 %");
+    const members = { ...share, unit: "members", decimals: 0 };
+    expect(writeSlideValue(members, 1, scaleOf(412), data, { change: true })).toBe("+1");
+    expect(writeSlideValue(members, 2, scaleOf(412), data, { change: true })).toBe("+2 members");
+    expect(writeSlideValue(members, 1, scaleOf(1), data)).toBe("1 members");
   });
 
   it("writes a multiple together with its ×, whether it counts × or times", () => {

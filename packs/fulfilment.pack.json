@@ -467,17 +467,6 @@
                 },
                 {
                   "shape": "element",
-                  "x": 0,
-                  "y": 0,
-                  "w": 780,
-                  "h": 720,
-                  "element": {
-                    "kind": "art",
-                    "art": "rings-trend"
-                  }
-                },
-                {
-                  "shape": "element",
                   "x": 780,
                   "y": 0,
                   "w": 500,
@@ -488,15 +477,185 @@
                   }
                 },
                 {
-                  "shape": "element",
+                  "shape": "box",
                   "x": 64,
-                  "y": 209,
-                  "w": 56,
+                  "y": 210,
+                  "w": 96,
                   "h": 4,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover-accent"
-                  }
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 536,
+                  "w": 80,
+                  "h": 72,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 94,
+                  "y": 536,
+                  "w": 20,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 152,
+                  "y": 536,
+                  "w": 80,
+                  "h": 72,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 182,
+                  "y": 536,
+                  "w": 20,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 240,
+                  "y": 536,
+                  "w": 80,
+                  "h": 72,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 270,
+                  "y": 536,
+                  "w": 20,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 108,
+                  "y": 458,
+                  "w": 80,
+                  "h": 72,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 138,
+                  "y": 458,
+                  "w": 20,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 196,
+                  "y": 458,
+                  "w": 80,
+                  "h": 72,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 226,
+                  "y": 458,
+                  "w": 20,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 392,
+                  "y": 536,
+                  "w": 80,
+                  "h": 72,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 422,
+                  "y": 536,
+                  "w": 20,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 480,
+                  "y": 536,
+                  "w": 80,
+                  "h": 72,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 510,
+                  "y": 536,
+                  "w": 20,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 436,
+                  "y": 458,
+                  "w": 80,
+                  "h": 72,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 466,
+                  "y": 458,
+                  "w": 20,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 600,
+                  "y": 536,
+                  "w": 80,
+                  "h": 72,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 630,
+                  "y": 536,
+                  "w": 20,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 614,
+                  "w": 652,
+                  "h": 14,
+                  "fill": "solid",
+                  "color": "yellow",
+                  "geo": "oval"
                 },
                 {
                   "shape": "element",
@@ -586,6 +745,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -597,7 +765,7 @@
                       "  /  Headline figures · {period}"
                     ],
                     "lead": "Operations",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -747,6 +915,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -758,7 +935,7 @@
                       "  /  Delivery · {period}"
                     ],
                     "lead": "Operations",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -897,8 +1074,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "yellow"
                 },
                 {
                   "shape": "element",
@@ -921,6 +1107,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -932,7 +1127,7 @@
                       "  /  Stock · {period}"
                     ],
                     "lead": "Operations",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1071,8 +1266,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "yellow"
                 },
                 {
                   "shape": "element",
@@ -1095,6 +1299,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -1106,7 +1319,7 @@
                       "  /  Production · {period}"
                     ],
                     "lead": "Operations",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1245,8 +1458,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "yellow"
                 },
                 {
                   "shape": "element",
@@ -1269,6 +1491,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -1280,7 +1511,7 @@
                       "  /  Next week · {period}"
                     ],
                     "lead": "Operations",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1398,6 +1629,15 @@
                     "kind": "box",
                     "fill": "cover"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 466,
+                  "w": 1152,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "yellow"
                 },
                 {
                   "shape": "element",

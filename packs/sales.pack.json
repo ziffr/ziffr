@@ -476,17 +476,6 @@
                 },
                 {
                   "shape": "element",
-                  "x": 0,
-                  "y": 0,
-                  "w": 780,
-                  "h": 720,
-                  "element": {
-                    "kind": "art",
-                    "art": "rings-trend"
-                  }
-                },
-                {
-                  "shape": "element",
                   "x": 780,
                   "y": 0,
                   "w": 500,
@@ -497,15 +486,79 @@
                   }
                 },
                 {
-                  "shape": "element",
+                  "shape": "box",
                   "x": 64,
-                  "y": 209,
-                  "w": 56,
+                  "y": 210,
+                  "w": 96,
                   "h": 4,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover-accent"
-                  }
+                  "fill": "solid",
+                  "color": "orange"
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 450,
+                  "w": 420,
+                  "h": 36,
+                  "fill": "solid",
+                  "color": "orange"
+                },
+                {
+                  "shape": "box",
+                  "x": 110,
+                  "y": 496,
+                  "w": 328,
+                  "h": 36,
+                  "fill": "solid",
+                  "color": "orange"
+                },
+                {
+                  "shape": "box",
+                  "x": 156,
+                  "y": 542,
+                  "w": 236,
+                  "h": 36,
+                  "fill": "solid",
+                  "color": "orange"
+                },
+                {
+                  "shape": "box",
+                  "x": 202,
+                  "y": 588,
+                  "w": 144,
+                  "h": 36,
+                  "fill": "solid",
+                  "color": "orange"
+                },
+                {
+                  "shape": "box",
+                  "x": 526,
+                  "y": 570,
+                  "w": 44,
+                  "h": 44,
+                  "fill": "solid",
+                  "color": "orange",
+                  "geo": "ellipse"
+                },
+                {
+                  "shape": "box",
+                  "x": 588,
+                  "y": 570,
+                  "w": 44,
+                  "h": 44,
+                  "fill": "solid",
+                  "color": "orange",
+                  "geo": "ellipse"
+                },
+                {
+                  "shape": "box",
+                  "x": 650,
+                  "y": 570,
+                  "w": 44,
+                  "h": 44,
+                  "fill": "solid",
+                  "color": "orange",
+                  "geo": "ellipse"
                 },
                 {
                   "shape": "element",
@@ -595,6 +648,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "orange"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -606,7 +668,7 @@
                       "  /  Headline figures · {period}"
                     ],
                     "lead": "Sales",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -757,6 +819,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "orange"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -768,7 +839,7 @@
                       "  /  Closed business · {period}"
                     ],
                     "lead": "Sales",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -907,8 +978,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "orange"
                 },
                 {
                   "shape": "element",
@@ -931,6 +1011,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "orange"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -942,7 +1031,7 @@
                       "  /  Pipeline · {period}"
                     ],
                     "lead": "Sales",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1080,8 +1169,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "orange"
                 },
                 {
                   "shape": "element",
@@ -1104,6 +1202,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "orange"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -1115,7 +1222,7 @@
                       "  /  Leads and conversion · {period}"
                     ],
                     "lead": "Sales",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1259,8 +1366,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "orange"
                 },
                 {
                   "shape": "element",
@@ -1283,6 +1399,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "orange"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -1294,7 +1419,7 @@
                       "  /  Highlights and risks · {period}"
                     ],
                     "lead": "Sales",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1412,6 +1537,15 @@
                     "kind": "box",
                     "fill": "cover"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 466,
+                  "w": 1152,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "orange"
                 },
                 {
                   "shape": "element",

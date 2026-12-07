@@ -478,17 +478,6 @@
                 },
                 {
                   "shape": "element",
-                  "x": 0,
-                  "y": 0,
-                  "w": 780,
-                  "h": 720,
-                  "element": {
-                    "kind": "art",
-                    "art": "rings-trend"
-                  }
-                },
-                {
-                  "shape": "element",
                   "x": 780,
                   "y": 0,
                   "w": 500,
@@ -499,15 +488,163 @@
                   }
                 },
                 {
-                  "shape": "element",
+                  "shape": "box",
                   "x": 64,
-                  "y": 209,
-                  "w": 56,
+                  "y": 210,
+                  "w": 96,
                   "h": 4,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover-accent"
-                  }
+                  "fill": "solid",
+                  "color": "light-blue"
+                },
+                {
+                  "shape": "box",
+                  "x": 104,
+                  "y": 524,
+                  "w": 30,
+                  "h": 24,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "triangle"
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 446,
+                  "w": 250,
+                  "h": 84,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 149,
+                  "y": 480,
+                  "w": 16,
+                  "h": 16,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "ellipse"
+                },
+                {
+                  "shape": "box",
+                  "x": 181,
+                  "y": 480,
+                  "w": 16,
+                  "h": 16,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "ellipse"
+                },
+                {
+                  "shape": "box",
+                  "x": 213,
+                  "y": 480,
+                  "w": 16,
+                  "h": 16,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "ellipse"
+                },
+                {
+                  "shape": "box",
+                  "x": 558,
+                  "y": 582,
+                  "w": 30,
+                  "h": 24,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "triangle"
+                },
+                {
+                  "shape": "box",
+                  "x": 338,
+                  "y": 504,
+                  "w": 280,
+                  "h": 84,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 438,
+                  "y": 538,
+                  "w": 16,
+                  "h": 16,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "ellipse"
+                },
+                {
+                  "shape": "box",
+                  "x": 470,
+                  "y": 538,
+                  "w": 16,
+                  "h": 16,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "ellipse"
+                },
+                {
+                  "shape": "box",
+                  "x": 502,
+                  "y": 538,
+                  "w": 16,
+                  "h": 16,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "ellipse"
+                },
+                {
+                  "shape": "box",
+                  "x": 250,
+                  "y": 604,
+                  "w": 30,
+                  "h": 24,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "triangle"
+                },
+                {
+                  "shape": "box",
+                  "x": 150,
+                  "y": 556,
+                  "w": 150,
+                  "h": 54,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 185,
+                  "y": 575,
+                  "w": 16,
+                  "h": 16,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "ellipse"
+                },
+                {
+                  "shape": "box",
+                  "x": 217,
+                  "y": 575,
+                  "w": 16,
+                  "h": 16,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "ellipse"
+                },
+                {
+                  "shape": "box",
+                  "x": 249,
+                  "y": 575,
+                  "w": 16,
+                  "h": 16,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "ellipse"
                 },
                 {
                   "shape": "element",
@@ -597,6 +734,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-blue"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -608,7 +754,7 @@
                       "  /  Headline figures · {period}"
                     ],
                     "lead": "Customer support",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -758,6 +904,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-blue"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -769,7 +924,7 @@
                       "  /  Ticket volume · {period}"
                     ],
                     "lead": "Customer support",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -908,8 +1063,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-blue"
                 },
                 {
                   "shape": "element",
@@ -932,6 +1096,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-blue"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -943,7 +1116,7 @@
                       "  /  Speed · {period}"
                     ],
                     "lead": "Customer support",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1082,8 +1255,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-blue"
                 },
                 {
                   "shape": "element",
@@ -1106,6 +1288,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-blue"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -1117,7 +1308,7 @@
                       "  /  Quality · {period}"
                     ],
                     "lead": "Customer support",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1256,8 +1447,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-blue"
                 },
                 {
                   "shape": "element",
@@ -1280,6 +1480,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-blue"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -1291,7 +1500,7 @@
                       "  /  Next week · {period}"
                     ],
                     "lead": "Customer support",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1409,6 +1618,15 @@
                     "kind": "box",
                     "fill": "cover"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 466,
+                  "w": 1152,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-blue"
                 },
                 {
                   "shape": "element",

@@ -386,17 +386,6 @@
                 },
                 {
                   "shape": "element",
-                  "x": 0,
-                  "y": 0,
-                  "w": 780,
-                  "h": 720,
-                  "element": {
-                    "kind": "art",
-                    "art": "rings-trend"
-                  }
-                },
-                {
-                  "shape": "element",
                   "x": 780,
                   "y": 0,
                   "w": 500,
@@ -407,15 +396,172 @@
                   }
                 },
                 {
-                  "shape": "element",
+                  "shape": "box",
                   "x": 64,
-                  "y": 209,
-                  "w": 56,
+                  "y": 210,
+                  "w": 48,
                   "h": 4,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover-accent"
-                  }
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 112,
+                  "y": 210,
+                  "w": 48,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-blue"
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 504,
+                  "w": 104,
+                  "h": 100,
+                  "fill": "solid",
+                  "color": "yellow",
+                  "geo": "star"
+                },
+                {
+                  "shape": "box",
+                  "x": 196,
+                  "y": 480,
+                  "w": 104,
+                  "h": 100,
+                  "fill": "solid",
+                  "color": "yellow",
+                  "geo": "star"
+                },
+                {
+                  "shape": "box",
+                  "x": 328,
+                  "y": 456,
+                  "w": 104,
+                  "h": 100,
+                  "fill": "solid",
+                  "color": "yellow",
+                  "geo": "star"
+                },
+                {
+                  "shape": "box",
+                  "x": 460,
+                  "y": 480,
+                  "w": 104,
+                  "h": 100,
+                  "fill": "solid",
+                  "color": "yellow",
+                  "geo": "star"
+                },
+                {
+                  "shape": "box",
+                  "x": 592,
+                  "y": 504,
+                  "w": 104,
+                  "h": 100,
+                  "fill": "solid",
+                  "color": "yellow",
+                  "geo": "star"
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 600,
+                  "w": 52,
+                  "h": 34,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "triangle"
+                },
+                {
+                  "shape": "box",
+                  "x": 130,
+                  "y": 600,
+                  "w": 52,
+                  "h": 34,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "triangle"
+                },
+                {
+                  "shape": "box",
+                  "x": 196,
+                  "y": 600,
+                  "w": 52,
+                  "h": 34,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "triangle"
+                },
+                {
+                  "shape": "box",
+                  "x": 262,
+                  "y": 600,
+                  "w": 52,
+                  "h": 34,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "triangle"
+                },
+                {
+                  "shape": "box",
+                  "x": 328,
+                  "y": 600,
+                  "w": 52,
+                  "h": 34,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "triangle"
+                },
+                {
+                  "shape": "box",
+                  "x": 394,
+                  "y": 600,
+                  "w": 52,
+                  "h": 34,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "triangle"
+                },
+                {
+                  "shape": "box",
+                  "x": 460,
+                  "y": 600,
+                  "w": 52,
+                  "h": 34,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "triangle"
+                },
+                {
+                  "shape": "box",
+                  "x": 526,
+                  "y": 600,
+                  "w": 52,
+                  "h": 34,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "triangle"
+                },
+                {
+                  "shape": "box",
+                  "x": 592,
+                  "y": 600,
+                  "w": 52,
+                  "h": 34,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "triangle"
+                },
+                {
+                  "shape": "box",
+                  "x": 658,
+                  "y": 600,
+                  "w": 52,
+                  "h": 34,
+                  "fill": "solid",
+                  "color": "light-blue",
+                  "geo": "triangle"
                 },
                 {
                   "shape": "element",
@@ -505,6 +651,24 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 640,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 640,
+                  "y": 2,
+                  "w": 640,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-blue"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -516,7 +680,7 @@
                       "  /  Headline figures · {period}"
                     ],
                     "lead": "Sports club",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -671,8 +835,26 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 534,
+                  "w": 576,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 640,
+                  "y": 534,
+                  "w": 576,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-blue"
                 },
                 {
                   "shape": "element",
@@ -695,6 +877,24 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 640,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 640,
+                  "y": 2,
+                  "w": 640,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-blue"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -706,7 +906,7 @@
                       "  /  Membership · {period}"
                     ],
                     "lead": "Sports club",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -845,8 +1045,26 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 172,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 1044,
+                  "y": 426,
+                  "w": 172,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-blue"
                 },
                 {
                   "shape": "element",
@@ -869,6 +1087,24 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 640,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 640,
+                  "y": 2,
+                  "w": 640,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-blue"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -880,7 +1116,7 @@
                       "  /  Training · {period}"
                     ],
                     "lead": "Sports club",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1018,8 +1254,26 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 172,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 1044,
+                  "y": 426,
+                  "w": 172,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-blue"
                 },
                 {
                   "shape": "element",
@@ -1042,6 +1296,24 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 640,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 640,
+                  "y": 2,
+                  "w": 640,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-blue"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -1053,7 +1325,7 @@
                       "  /  Fees and volunteers · {period}"
                     ],
                     "lead": "Sports club",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1192,8 +1464,26 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 172,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 1044,
+                  "y": 426,
+                  "w": 172,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-blue"
                 },
                 {
                   "shape": "element",
@@ -1216,6 +1506,24 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 640,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 640,
+                  "y": 2,
+                  "w": 640,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-blue"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -1227,7 +1535,7 @@
                       "  /  What comes next · {period}"
                     ],
                     "lead": "Sports club",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1345,6 +1653,24 @@
                     "kind": "box",
                     "fill": "cover"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 466,
+                  "w": 576,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "yellow"
+                },
+                {
+                  "shape": "box",
+                  "x": 640,
+                  "y": 466,
+                  "w": 576,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-blue"
                 },
                 {
                   "shape": "element",

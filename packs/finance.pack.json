@@ -456,17 +456,6 @@
                 },
                 {
                   "shape": "element",
-                  "x": 0,
-                  "y": 0,
-                  "w": 780,
-                  "h": 720,
-                  "element": {
-                    "kind": "art",
-                    "art": "rings-trend"
-                  }
-                },
-                {
-                  "shape": "element",
                   "x": 780,
                   "y": 0,
                   "w": 500,
@@ -477,15 +466,213 @@
                   }
                 },
                 {
-                  "shape": "element",
+                  "shape": "box",
                   "x": 64,
-                  "y": 209,
-                  "w": 56,
+                  "y": 210,
+                  "w": 96,
                   "h": 4,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover-accent"
-                  }
+                  "fill": "solid",
+                  "color": "blue"
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 600,
+                  "w": 100,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 570,
+                  "w": 100,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 192,
+                  "y": 600,
+                  "w": 100,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 192,
+                  "y": 570,
+                  "w": 100,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 192,
+                  "y": 540,
+                  "w": 100,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 320,
+                  "y": 600,
+                  "w": 100,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 320,
+                  "y": 570,
+                  "w": 100,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 320,
+                  "y": 540,
+                  "w": 100,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 320,
+                  "y": 510,
+                  "w": 100,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 448,
+                  "y": 600,
+                  "w": 100,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 448,
+                  "y": 570,
+                  "w": 100,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 448,
+                  "y": 540,
+                  "w": 100,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 448,
+                  "y": 510,
+                  "w": 100,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 448,
+                  "y": 480,
+                  "w": 100,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 576,
+                  "y": 600,
+                  "w": 100,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 576,
+                  "y": 570,
+                  "w": 100,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 576,
+                  "y": 540,
+                  "w": 100,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 576,
+                  "y": 510,
+                  "w": 100,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 576,
+                  "y": 480,
+                  "w": 100,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "blue",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 576,
+                  "y": 450,
+                  "w": 100,
+                  "h": 28,
+                  "fill": "solid",
+                  "color": "blue",
+                  "geo": "oval"
                 },
                 {
                   "shape": "element",
@@ -575,6 +762,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "blue"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -586,7 +782,7 @@
                       "  /  Headline figures · {period}"
                     ],
                     "lead": "Finance",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -736,6 +932,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "blue"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -747,7 +952,7 @@
                       "  /  Revenue and margin · {period}"
                     ],
                     "lead": "Finance",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -886,8 +1091,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "blue"
                 },
                 {
                   "shape": "element",
@@ -910,6 +1124,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "blue"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -921,7 +1144,7 @@
                       "  /  Costs and result · {period}"
                     ],
                     "lead": "Finance",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1060,8 +1283,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "blue"
                 },
                 {
                   "shape": "element",
@@ -1084,6 +1316,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "blue"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -1095,7 +1336,7 @@
                       "  /  Cash and invoices · {period}"
                     ],
                     "lead": "Finance",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1233,8 +1474,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "blue"
                 },
                 {
                   "shape": "element",
@@ -1257,6 +1507,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "blue"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -1268,7 +1527,7 @@
                       "  /  Highlights and risks · {period}"
                     ],
                     "lead": "Finance",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1386,6 +1645,15 @@
                     "kind": "box",
                     "fill": "cover"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 466,
+                  "w": 1152,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "blue"
                 },
                 {
                   "shape": "element",

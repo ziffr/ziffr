@@ -464,17 +464,6 @@
                 },
                 {
                   "shape": "element",
-                  "x": 0,
-                  "y": 0,
-                  "w": 780,
-                  "h": 720,
-                  "element": {
-                    "kind": "art",
-                    "art": "rings-trend"
-                  }
-                },
-                {
-                  "shape": "element",
                   "x": 780,
                   "y": 0,
                   "w": 500,
@@ -485,15 +474,133 @@
                   }
                 },
                 {
-                  "shape": "element",
+                  "shape": "box",
                   "x": 64,
-                  "y": 209,
-                  "w": 56,
+                  "y": 210,
+                  "w": 96,
                   "h": 4,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover-accent"
-                  }
+                  "fill": "solid",
+                  "color": "violet"
+                },
+                {
+                  "shape": "box",
+                  "x": 86,
+                  "y": 478,
+                  "w": 52,
+                  "h": 52,
+                  "fill": "solid",
+                  "color": "violet",
+                  "geo": "ellipse"
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 538,
+                  "w": 96,
+                  "h": 88,
+                  "fill": "solid",
+                  "color": "violet",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 196,
+                  "y": 450,
+                  "w": 52,
+                  "h": 52,
+                  "fill": "solid",
+                  "color": "violet",
+                  "geo": "ellipse"
+                },
+                {
+                  "shape": "box",
+                  "x": 174,
+                  "y": 510,
+                  "w": 96,
+                  "h": 116,
+                  "fill": "solid",
+                  "color": "violet",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 306,
+                  "y": 470,
+                  "w": 52,
+                  "h": 52,
+                  "fill": "solid",
+                  "color": "violet",
+                  "geo": "ellipse"
+                },
+                {
+                  "shape": "box",
+                  "x": 284,
+                  "y": 530,
+                  "w": 96,
+                  "h": 96,
+                  "fill": "solid",
+                  "color": "violet",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 416,
+                  "y": 442,
+                  "w": 52,
+                  "h": 52,
+                  "fill": "solid",
+                  "color": "violet",
+                  "geo": "ellipse"
+                },
+                {
+                  "shape": "box",
+                  "x": 394,
+                  "y": 502,
+                  "w": 96,
+                  "h": 124,
+                  "fill": "solid",
+                  "color": "violet",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 526,
+                  "y": 464,
+                  "w": 52,
+                  "h": 52,
+                  "fill": "solid",
+                  "color": "violet",
+                  "geo": "ellipse"
+                },
+                {
+                  "shape": "box",
+                  "x": 504,
+                  "y": 524,
+                  "w": 96,
+                  "h": 102,
+                  "fill": "solid",
+                  "color": "violet",
+                  "geo": "oval"
+                },
+                {
+                  "shape": "box",
+                  "x": 636,
+                  "y": 454,
+                  "w": 52,
+                  "h": 52,
+                  "fill": "solid",
+                  "color": "violet",
+                  "geo": "ellipse"
+                },
+                {
+                  "shape": "box",
+                  "x": 614,
+                  "y": 514,
+                  "w": 96,
+                  "h": 112,
+                  "fill": "solid",
+                  "color": "violet",
+                  "geo": "oval"
                 },
                 {
                   "shape": "element",
@@ -583,6 +690,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "violet"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -594,7 +710,7 @@
                       "  /  Headline figures · {period}"
                     ],
                     "lead": "People",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -744,6 +860,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "violet"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -755,7 +880,7 @@
                       "  /  The team · {period}"
                     ],
                     "lead": "People",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -895,8 +1020,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "violet"
                 },
                 {
                   "shape": "element",
@@ -919,6 +1053,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "violet"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -930,7 +1073,7 @@
                       "  /  Hiring · {period}"
                     ],
                     "lead": "People",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1069,8 +1212,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "violet"
                 },
                 {
                   "shape": "element",
@@ -1093,6 +1245,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "violet"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -1104,7 +1265,7 @@
                       "  /  Absence and engagement · {period}"
                     ],
                     "lead": "People",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1243,8 +1404,17 @@
                     "tracking": 0.1,
                     "caps": true,
                     "weight": 700,
-                    "tone": "accent"
+                    "tone": "ink"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "violet"
                 },
                 {
                   "shape": "element",
@@ -1267,6 +1437,15 @@
             {
               "shapes": [
                 {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "violet"
+                },
+                {
                   "shape": "element",
                   "x": 64,
                   "y": 36,
@@ -1278,7 +1457,7 @@
                       "  /  Highlights and risks · {period}"
                     ],
                     "lead": "People",
-                    "leadTone": "accent",
+                    "leadTone": "ink",
                     "tone": "muted",
                     "size": 12,
                     "tracking": 0.1,
@@ -1396,6 +1575,15 @@
                     "kind": "box",
                     "fill": "cover"
                   }
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 466,
+                  "w": 1152,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "violet"
                 },
                 {
                   "shape": "element",

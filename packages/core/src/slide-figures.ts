@@ -67,6 +67,8 @@ export function writeSlideValue(m: Metric, v: number | null | undefined, scale: 
   // A multiple, whether its Metric counts "times" or "×", is written as people write one on a slide: "2.3×".
   if (unit === "×" || unit === "times") return `${writeNumber(n, decimals, data.numberStyle, { suffix: s.suffix, ...(opts.change ? { change: true } : {}) })}×`;
   if (!s.suffix && !opts.change) return formatValue(m, v, data.numberStyle);
+  // A change of one drops a word unit ("+1", never "+1 members"): the value beside it says what is counted.
+  if (opts.change && !s.suffix && isWord(unit) && Math.abs(Number(n.toFixed(decimals))) === 1) return writeNumber(n, decimals, data.numberStyle, { change: true });
   // A letter of scale belongs to the number before a word: "28k sessions", never "28 ksessions".
   if (s.suffix && isWord(unit)) return writeNumber(n, decimals, data.numberStyle, { suffix: s.suffix, unit, side: "after", ...(opts.change ? { change: true } : {}) });
   const before = m.unit_position === "before";
