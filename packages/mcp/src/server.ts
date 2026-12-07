@@ -31,7 +31,7 @@ const slugOrWords = {
 };
 const ONE_METRIC = "Nothing was recorded. Name each Metric with slug or metric_words, exactly one of the two.";
 const eitherOr = (v: { slug?: string; metric_words?: string }) => (v.slug === undefined) !== (v.metric_words === undefined);
-const sources = z.array(z.enum(["web_form", "mail", "slack", "teams", "telegram", "api"])).min(1).max(6);
+const sources = z.array(z.enum(["web_form", "mail", "slack", "teams", "telegram", "whatsapp", "api"])).min(1).max(7);
 // Sources and Submitters (ticket #217). Naming a Submitter reaches a person with a Prompt, so at most 20 at a time.
 const submitterIds = z.array(z.string().min(1).max(64)).max(20);
 // A value's parts, as one value or each of several carries them.

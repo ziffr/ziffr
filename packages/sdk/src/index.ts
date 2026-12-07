@@ -81,7 +81,7 @@ export type MetricDetail = Metric & {
 export type Retention = { keep_months: number; then: "condense"; into: "week" | "month" | "quarter" | "year" } | { keep_months: number; then: "delete" };
 
 /** A Source (GLOSSARY: Source): a way values may arrive at a Metric. */
-export type Source = "web_form" | "mail" | "slack" | "teams" | "telegram" | "api";
+export type Source = "web_form" | "mail" | "slack" | "teams" | "telegram" | "whatsapp" | "api";
 
 /** One of a Metric's Submitters: a person, a Contact or a Feed, by id and name. */
 export type Submitter = { id: string; name: string; kind: "person" | "contact" | "feed" };
