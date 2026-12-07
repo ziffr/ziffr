@@ -106,7 +106,7 @@ export const chartSlide: SlideType<ChartContent> = {
       const each = (w - 16 * (board.cards.length - 1)) / board.cards.length;
       return [
         ...board.cards.flatMap((c, i) => card(region, { x: x + i * (each + 16), y, w: each, h: 112 }, c.standing, c.name, i === board.cards.length - 1)),
-        ...(boardChart(region, { x, y: y + 136, w, h: h - 148 }, board.slide, board.data, board.metric) ?? []),
+        ...(boardChart(region, { x, y: y + 136, w, h: h - 148 }, board.slide, board.data, board.metric, board.part) ?? []),
       ];
     }
     if (board) {

@@ -177,8 +177,8 @@ describe("a deck description", () => {
     expect(changed("questions", { answers: [{ ...answer, writtenOn: "2028-02-29" }] })).toBe("");
   });
 
-  it("takes answers only on question, chart and review slides", () => {
-    for (const type of SLIDE_TYPES.filter((t) => t !== "questions" && t !== "chart" && t !== "review" && t !== "about")) {
+  it("takes answers only on question, chart, table and review slides", () => {
+    for (const type of SLIDE_TYPES.filter((t) => t !== "questions" && t !== "chart" && t !== "review" && t !== "table" && t !== "about")) {
       expect(changed(type, { answers: [answer] }), type).toContain("slides[0].answers");
     }
   });
