@@ -67,13 +67,13 @@ export function AwayDates({ userId, current, can }: { userId: string; current?: 
   const [ends, setEnds] = useState(current?.ends ?? "");
   const [pending, start] = useTransition();
   const save = (s: string, e: string) => start(async () => { try { unwrap(await setAway(userId, s || null, e || null)); if (s && e) toast.success("Away dates saved"); } catch (err) { toast.error("Not saved", { description: shown(err) }); } });
-  const field = "h-8 w-auto px-1.5 text-xs md:text-xs";
+  const field = "h-11 w-auto px-2.5 text-base md:h-9 md:text-sm";
   return (
     <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
       <Input type="date" lang="en-GB" aria-label="Away from" value={starts} disabled={!can || pending} onChange={(e) => { setStarts(e.target.value); if (ends && e.target.value) save(e.target.value, ends); }} className={field} />
       to
       <Input type="date" lang="en-GB" aria-label="Away until" value={ends} min={starts || undefined} disabled={!can || pending} onChange={(e) => { setEnds(e.target.value); if (starts && e.target.value) save(starts, e.target.value); }} className={field} />
-      {can && (starts || ends) && <Button type="button" variant="link" size="text" onClick={() => { setStarts(""); setEnds(""); save("", ""); }}>Clear</Button>}
+      {can && (starts || ends) && <Button type="button" variant="link" size="text" className="max-md:min-h-11" onClick={() => { setStarts(""); setEnds(""); save("", ""); }}>Clear</Button>}
       {can && <span className="basis-full">Saved as soon as both dates are picked.</span>}
     </span>
   );

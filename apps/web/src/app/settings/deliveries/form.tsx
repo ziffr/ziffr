@@ -1,103 +1,104 @@
 "use client";
-// Your Delivery Preferences, email and Away dates (spec 0006, ticket #95). The core lets a person set only their own.
+// How Ziffr reaches you (spec 0006, ticket #95; GLOSSARY: Delivery Preference, Channel): one channel for everything or
+// one for each kind, the notice for someone who stopped requests by email, and the monthly unused email. The core lets a
+// person set only their own.
 import { shown, unwrap } from "@/lib/action-error";
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { SettingsSection } from "@/components/page-templates";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { NativeSelect } from "@/components/ui/native-select";
 import { setPreference } from "@/app/connector-actions";
 import { setEmailReminders, setUsageDigestOn } from "@/app/settings-actions";
-import { AwayDates } from "@/app/team/screen";
 import { PromptWays } from "@/app/connectors/prompt-ways";
-import { CONNECTORS, CONNECTOR_IDS, type ConnectorId, type PreferenceKind } from "@ziffr/core/connectors/index";
+import { CONNECTORS, type ConnectorId, type PreferenceKind } from "@ziffr/core/connectors/index";
+import { WHATSAPP_COST_NOTICE } from "@ziffr/core/whatsapp-cost-notice";
+import { everything, KINDS, teamDefaultLabel, type Pref } from "./channels";
 
-const KINDS: { id: PreferenceKind; label: string }[] = [
-  { id: "question", label: "Questions" },
-  { id: "task", label: "Tasks" },
-  { id: "reminder", label: "Prompts and reminders" },
-  { id: "update", label: "Replies and updates" },
-];
+const LABELS: Record<PreferenceKind, string> = { reminder: "Requests for numbers", question: "Questions", task: "Tasks", update: "Replies and updates" };
+const failed = (err: unknown) => toast.error("Not saved", { description: shown(err) });
 
-type Pref = { kind: string; connector: string };
-
-/** Your own Delivery Preferences, the switch for email, and your Away dates. `email` says whether Ziffr sends email. */
-export function DeliveriesForm({ viewer, mine, team, optedOut, away, email, usageDigest, offerTeams, offerWhatsApp }: { viewer: string; mine: Pref[]; team: Pref[]; optedOut: boolean; away: { starts: string; ends: string } | null; email: boolean; usageDigest: { on: boolean } | null; offerTeams: boolean; offerWhatsApp: boolean }) {
+/** "Send everything to" and, folded away, the choice for each kind. `usable` are the channels connected for you; a way
+ * already stored stays in its list even when it is not. */
+export function SendChoices({ viewer, mine, team, usable }: { viewer: string; mine: Pref[]; team: Pref[]; usable: ConnectorId[] }) {
+  const router = useRouter();
   const [pending, start] = useTransition();
-  const [stopped, setStopped] = useState(optedOut);
-  const [digestOn, setDigestOn] = useState(usageDigest?.on ?? false);
-  const teamFor = (k: PreferenceKind) => (team.find((p) => p.kind === k)?.connector ?? "email") as ConnectorId;
-  const failed = (err: unknown) => toast.error("Not saved", { description: shown(err) });
+  const one = everything(mine);
+  const [open, setOpen] = useState(one === "mixed");
+  const of = (list: Pref[], kind: PreferenceKind) => list.filter((p) => p.kind === kind).map((p) => p.connector as ConnectorId);
+  const choices = (chosen: string | undefined) => [...usable, ...(chosen && chosen !== "mixed" && !usable.includes(chosen as ConnectorId) ? [chosen as ConnectorId] : [])];
+  const options = (chosen: string | undefined) => choices(chosen).map((c) => <option key={c} value={c}>{CONNECTORS[c].label}{usable.includes(c) ? "" : " (not connected)"}</option>);
+  const save = (changes: [PreferenceKind, ConnectorId | ConnectorId[] | null][]) => start(async () => {
+    try {
+      for (const [kind, value] of changes) unwrap(await setPreference(viewer, kind, value));
+      toast.success("Saved");
+    } catch (err) { failed(err); }
+    router.refresh();
+  });
   return (
-    <>
-      <SettingsSection title="Where you get what" description="The team default covers what you leave open. Whoever asks can pick another way for one message.">
-        <div className="grid gap-3 sm:grid-cols-2">
-          {KINDS.map((k) => k.id === "reminder" ? (
-            <Field key={k.id}>
-              <FieldLabel>{k.label}</FieldLabel>
-              <PromptWays
-                offerTeams={offerTeams} offerWhatsApp={offerWhatsApp} label={k.label} list={mine.filter((p) => p.kind === k.id).map((p) => p.connector as ConnectorId)} teamDefault={team.some((p) => p.kind === k.id) ? team.filter((p) => p.kind === k.id).map((p) => p.connector as ConnectorId) : []} disabled={pending}
-                onChange={(next) => start(async () => { try { unwrap(await setPreference(viewer, k.id, next)); toast.success("Saved"); } catch (err) { failed(err); } })}
-              />
+    <div className="space-y-3">
+      <Field>
+        <FieldLabel htmlFor="send-all">Send everything to</FieldLabel>
+        <NativeSelect id="send-all" className="w-full" disabled={pending} value={one}
+          onChange={(e) => { const c = e.target.value as ConnectorId | ""; save(KINDS.map((k) => [k, c ? (k === "reminder" ? [c] : c) : null])); }}>
+          <option value="">{teamDefaultLabel(team)}</option>
+          {one === "mixed" && <option value="mixed" disabled>Different for each type</option>}
+          {options(one)}
+        </NativeSelect>
+        <FieldDescription>Whoever asks can pick another way for one message.{usable.includes("whatsapp") ? ` ${WHATSAPP_COST_NOTICE}` : ""}</FieldDescription>
+      </Field>
+      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">Choose by type instead</summary>
+        <div className="grid gap-3 pt-1 sm:grid-cols-2">
+          {KINDS.map((kind) => kind === "reminder" ? (
+            <Field key={kind} className="sm:col-span-2">
+              <FieldLabel>{LABELS[kind]}</FieldLabel>
+              <PromptWays only={usable} offerTeams={false} offerWhatsApp={usable.includes("whatsapp")} label={LABELS[kind]} list={of(mine, kind)} teamDefault={of(team, kind)} disabled={pending} onChange={(next) => save([[kind, next]])} />
+              <FieldDescription>Up to three ways at once. The first answer counts, and reminders go by the first way only.</FieldDescription>
             </Field>
           ) : (
-            <Field key={k.id}>
-              <FieldLabel htmlFor={`where-${k.id}`}>{k.label}</FieldLabel>
-              <NativeSelect
-                id={`where-${k.id}`}
-                defaultValue={mine.find((p) => p.kind === k.id)?.connector ?? ""}
-                disabled={pending}
-                onChange={(e) => start(async () => { try { unwrap(await setPreference(viewer, k.id, (e.target.value || null) as ConnectorId | null)); toast.success("Saved"); } catch (err) { failed(err); } })}
-                className="w-full"
-              >
-                <option value="">Team default ({CONNECTORS[teamFor(k.id)].label})</option>
-                {CONNECTOR_IDS.filter((c) => c !== "teams" || offerTeams || mine.some((p) => p.kind === k.id && p.connector === c)).map((c) => <option key={c} value={c}>{CONNECTORS[c].label}</option>)}
+            <Field key={kind}>
+              <FieldLabel htmlFor={`where-${kind}`}>{LABELS[kind]}</FieldLabel>
+              <NativeSelect id={`where-${kind}`} className="w-full" disabled={pending} value={of(mine, kind)[0] ?? ""} onChange={(e) => save([[kind, (e.target.value || null) as ConnectorId | null]])}>
+                <option value="">Team default ({CONNECTORS[of(team, kind)[0] ?? "email"].label})</option>
+                {options(of(mine, kind)[0])}
               </NativeSelect>
             </Field>
           ))}
         </div>
-        <FieldDescription>A Prompt can go by up to three ways at once. The first answer counts; the other messages say where it was answered, and reminders go by the first way only.</FieldDescription>
-      </SettingsSection>
+      </details>
+    </div>
+  );
+}
 
-      <SettingsSection title="Requests for numbers by email">
-        <label className="flex min-h-11 items-start gap-3 text-sm">
-          <Checkbox
-            className="mt-0.5"
-            checked={!stopped}
-            disabled={pending || (!email && !stopped)}
-            onCheckedChange={(on) => start(async () => { try { unwrap(await setEmailReminders(on)); setStopped(!on); toast.success(on ? "You get them by email again" : "Stopped by email"); } catch (err) { failed(err); } })}
-          />
-          <span>
-            Send me Prompts and reminders by email in this workspace
-            <span className="block text-muted-foreground">Questions, tasks and replies keep coming. When you stop, the owners of the Metrics you submit to are told once.</span>
-          </span>
-        </label>
-        {stopped && <p role="status" className="text-sm font-medium">You are not asked for numbers by email in this workspace. Tick the box to get the requests again.</p>}
-        {!email && <p className="text-sm text-muted-foreground">This Ziffr sends no email{stopped ? "; you stopped it before." : "."}</p>}
-      </SettingsSection>
+/** Shown only to someone who stopped requests for numbers by email, with the way back. `email` says whether Ziffr sends email. */
+export function EmailStopped({ email }: { email: boolean }) {
+  const [pending, start] = useTransition();
+  const [back, setBack] = useState(false);
+  if (back) return null;
+  return (
+    <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-border bg-muted p-3 text-sm">
+      <p className="min-w-0">You stopped requests for numbers by email.{email ? "" : " This Ziffr sends no email."}</p>
+      <Button type="button" variant="outline" className="max-md:min-h-11" disabled={pending}
+        onClick={() => start(async () => { try { unwrap(await setEmailReminders(true)); setBack(true); toast.success("You get them by email again"); } catch (err) { failed(err); } })}>Get them again</Button>
+    </div>
+  );
+}
 
-      {usageDigest && (
-        <SettingsSection title="Unused Metrics by email">
-          <label className="flex min-h-11 items-start gap-3 text-sm">
-            <Checkbox
-              className="mt-0.5"
-              checked={digestOn}
-              disabled={pending}
-              onCheckedChange={(on) => start(async () => { try { unwrap(await setUsageDigestOn(on)); setDigestOn(on); toast.success(on ? "You get the monthly email again" : "Stopped"); } catch (err) { failed(err); } })}
-            />
-            <span>
-              Email me when Metrics, dashboards or decks go unused
-              <span className="block text-muted-foreground">One email a month at most, only when something is unused, to Owners. It counts and names, never shows values, and links to Usage. It applies to every workspace of yours.</span>
-            </span>
-          </label>
-          {!email && <p className="text-sm text-muted-foreground">This Ziffr sends no email.</p>}
-        </SettingsSection>
-      )}
-
-      <SettingsSection title="Away" description="While you are away, Prompts meant for you go to your Stand-in.">
-        <AwayDates userId={viewer} current={away ?? undefined} can />
-      </SettingsSection>
-    </>
+/** The monthly email to Owners about unused Metrics, dashboards and decks. */
+export function UsageDigest({ on, email }: { on: boolean; email: boolean }) {
+  const [pending, start] = useTransition();
+  const [checked, setChecked] = useState(on);
+  return (
+    <label className="flex min-h-11 items-start gap-3 text-sm">
+      <Checkbox className="mt-0.5" checked={checked} disabled={pending}
+        onCheckedChange={(next) => start(async () => { try { unwrap(await setUsageDigestOn(next)); setChecked(next); toast.success(next ? "You get the monthly email again" : "Stopped"); } catch (err) { failed(err); } })} />
+      <span>
+        Unused items, once a month by email
+        <span className="block text-muted-foreground">Names metrics, dashboards and decks nobody opens. Owners only. It applies to every workspace of yours.{email ? "" : " This Ziffr sends no email."}</span>
+      </span>
+    </label>
   );
 }
