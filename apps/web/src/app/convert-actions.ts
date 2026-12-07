@@ -10,27 +10,34 @@ import { attempt } from "@/lib/action-result";
 import { attemptAsVisitor } from "@/lib/demo-write";
 import { deckSeed } from "@ziffr/core/conversions";
 import { createDeck } from "@ziffr/core/decks";
-import { addWidgetToMadeDeck, holdsDescription, makeDeckFromDashboard, makeDeckFromWidget } from "@ziffr/core/deck-write";
+import { addSnapshotToMadeDeck, addWidgetToMadeDeck, holdsDescription, makeDeckFromDashboard, makeDeckFromWidget, makeMadeDeckFromSnapshot } from "@ziffr/core/deck-write";
 import { MADE_DECKS_ON } from "@ziffr/core/made-decks-on";
 import { DEMO_WORKSPACE_ID } from "@ziffr/core/team";
 import { newDeckFromSnapshot, snapshotAddition } from "@ziffr/core/deck-snapshots";
 import type { Actor } from "@ziffr/core/actor";
 import { deckAddition, deckTargets, newDeckFor } from "@ziffr/core/deck-additions";
 
-/** Starts a deck with a Snapshot's kept numbers (spec 0061) and opens it; the deck editor places its slides. */
+/** Starts a deck with a Snapshot's kept numbers (specs 0061 and 0069) and opens it: Ziffr makes it, except in the demo,
+ * whose drawn deck gets its slides from the deck editor. */
 export async function makeDeckFromSnapshot(snapshotId: number) {
   return attemptAsVisitor("convert-actions:makeDeckFromSnapshot", async () => {
     const actor = await currentActor();
+    if (newDeckIsMade(actor)) return openSlides(await makeMadeDeckFromSnapshot(actor, Number(snapshotId)));
     const id = await newDeckFromSnapshot(actor, Number(snapshotId));
     return openWithSnapshot(actor, id, Number(snapshotId));
   });
 }
 
-/** Adds a shown Snapshot's slides to a deck (or a new one, `deckId` null) and opens it, which places them at the end.
- * The core checks both ends, here and again when the deck is opened. */
+/** Adds a shown Snapshot's slides to a deck (or a new one, `deckId` null) and opens it. A deck Ziffr makes gets them at
+ * the end here; a drawn deck places them when it opens. The core checks both ends. */
 export async function addSnapshotToDeck(snapshotId: number, deckId: number | null) {
   return attemptAsVisitor("convert-actions:addSnapshotToDeck", async () => {
     const actor = await currentActor();
+    if (deckId === null && newDeckIsMade(actor)) return openSlides(await makeMadeDeckFromSnapshot(actor, Number(snapshotId)));
+    if (deckId !== null && (await holdsDescription(actor, Number(deckId)))) {
+      await addSnapshotToMadeDeck(actor, Number(deckId), Number(snapshotId));
+      return openSlides(Number(deckId));
+    }
     const id = deckId === null ? await newDeckFromSnapshot(actor, Number(snapshotId)) : Number(deckId);
     return openWithSnapshot(actor, id, Number(snapshotId));
   });
@@ -69,15 +76,15 @@ export async function makeDeck(sourceId: number) {
   });
 }
 
-/** Whether a new deck for a widget is one Ziffr makes. The demo keeps drawn decks until made decks are opened to its
+/** Whether a new deck for a widget or a Snapshot is one Ziffr makes. The demo keeps drawn decks until made decks are opened to its
  * visits. */
-const newWidgetDeckIsMade = (actor: Actor) => MADE_DECKS_ON && actor.workspaceId !== DEMO_WORKSPACE_ID;
+const newDeckIsMade = (actor: Actor) => MADE_DECKS_ON && actor.workspaceId !== DEMO_WORKSPACE_ID;
 
-/** The decks the viewer may add a widget to, with their slides, for "Add to deck…", and what a new one would be. */
+/** The decks the viewer may add a widget or a Snapshot to, with their slides, for "Add to deck…", and what a new one would be. */
 export async function deckChoices() {
   return attempt(async () => {
     const actor = await currentActor();
-    return { decks: await deckTargets(actor), newDeckIsMade: newWidgetDeckIsMade(actor) };
+    return { decks: await deckTargets(actor), newDeckIsMade: newDeckIsMade(actor) };
   });
 }
 
@@ -87,7 +94,7 @@ export async function deckChoices() {
 export async function addToDeck(widgetId: number, deckId: number | null, slide: string | null) {
   return attemptAsVisitor("convert-actions:addToDeck", async () => {
     const actor = await currentActor();
-    if (deckId === null && newWidgetDeckIsMade(actor)) return openSlides(await makeDeckFromWidget(actor, Number(widgetId)));
+    if (deckId === null && newDeckIsMade(actor)) return openSlides(await makeDeckFromWidget(actor, Number(widgetId)));
     if (deckId !== null && (await holdsDescription(actor, Number(deckId)))) {
       await addWidgetToMadeDeck(actor, Number(deckId), Number(widgetId));
       return openSlides(Number(deckId));

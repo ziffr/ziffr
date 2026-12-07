@@ -50,6 +50,8 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
   const [pending, start] = useTransition();
   const [deleting, setDeleting] = useState(false);
   const showLinks = useShowViewLinks();
+  // The slides a View Link leaves out, which its panel says (spec 0061).
+  const parts = description.slides.filter((s) => s.type === "snapshot").length;
   const { confirm, dialog } = useConfirm();
   const [design, setDesign] = useState(description.design);
   const [emphasis, setEmphasis] = useState(description.emphasis);
@@ -125,7 +127,7 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
             <ShareSheet objectType="deck" objectId={id} name={name} {...sharing} />
           </div>
         )}
-        {sharing && <Button type="button" variant="outline" className="min-h-11" onClick={() => showLinks("deck", id)}>View links</Button>}
+        {sharing && <Button type="button" variant="outline" className="min-h-11" onClick={() => (parts ? showLinks("deck", id, undefined, parts) : showLinks("deck", id))}>View links</Button>}
         {asTemplate && <Button type="button" variant="outline" className="min-h-11" onClick={() => (unsaved ? toast.error("Save your changes first", { description: "A Deck Template is made from the deck as saved." }) : setSavingTemplate(true))}>Save as Deck Template…</Button>}
         {asTemplate && savingTemplate && <SaveMadeDeckDialog deckId={id} description={description} {...asTemplate} onClose={() => setSavingTemplate(false)} />}
         <Link href={`/decks/${id}/print`} onClick={leave("print")} className={ACTION}>Print or PDF</Link>
@@ -134,7 +136,7 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
       </div>
 
       {offeredGone > 0 && <p className="mb-4 rounded-[var(--radius-control)] border border-dashed border-[var(--border)] p-3 text-sm">{offeredGone === 1 ? "1 slide shows" : `${offeredGone} slides show`} a Metric that is no longer available.</p>}
-      {leftOut - offeredGone > 0 && <p className="mb-4 rounded-[var(--radius-control)] border border-dashed border-[var(--border)] p-3 text-sm">{leftOut - offeredGone === 1 ? "1 slide is left out" : `${leftOut - offeredGone} slides are left out`}: it shows a Metric you cannot see.</p>}
+      {leftOut - offeredGone > 0 && <p className="mb-4 rounded-[var(--radius-control)] border border-dashed border-[var(--border)] p-3 text-sm">{leftOut - offeredGone === 1 ? "1 slide is left out" : `${leftOut - offeredGone} slides are left out`}: it shows a Metric or a Snapshot you cannot see.</p>}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-sm">

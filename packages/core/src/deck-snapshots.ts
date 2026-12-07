@@ -8,7 +8,7 @@
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { getGroups, visibilityOfMany, visibleDecks } from "./access";
 import { createDeck, NOT_FOR_THE_EDITOR } from "./decks";
-import { isDescribed } from "./deck-form";
+import { describedDeck, isDescribed } from "./deck-form";
 import { deletedKept } from "./deleted-metrics";
 import { db } from "./db";
 import { refuseSeeded } from "./demo-seeded-rows";
@@ -179,7 +179,11 @@ export async function deckShareGaps(actor: Actor, deckId: number): Promise<DeckS
   if (!Number.isSafeInteger(deckId)) throw new Forbidden();
   const { data: deck } = await db().from("decks").select("owner_id, document, made").eq("id", deckId).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!deck || deck.owner_id !== actor.personId) throw new Forbidden();
-  const shapes = keptShapes(deck.document);
+  // A deck Ziffr makes names its Snapshot Parts in its description.
+  const described = describedDeck(deck.document, deck.made);
+  const shapes: KeptShape[] = described === undefined
+    ? keptShapes(deck.document)
+    : (described?.slides ?? []).flatMap((s) => (s.type === "snapshot" ? [{ id: s.id, slideId: s.id, snapshotId: s.snapshot.id, part: s.snapshot.part, metricIds: [] }] : []));
   const none: DeckShareGaps = { who: {}, unnamed: 0 };
   if (!shapes.length) return none;
   const ids = [...new Set(shapes.flatMap((s) => (s.snapshotId === null ? [] : [s.snapshotId])))].slice(0, SNAPSHOT_PART_LIMITS.snapshots);

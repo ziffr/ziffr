@@ -464,7 +464,7 @@ A part of a slide that draws itself in the deck's Theme and fills its words from
 _Avoid_: Block, component, shape (for this)
 
 **Snapshot Part**:
-One part of a dashboard's shown Snapshot on a deck's slide: one Widget as the Snapshot kept it, or the **opening part** with the dashboard's name, the period and the Snapshot's introduction. The deck stores only which Snapshot and which part; each person sees it only if the Snapshot itself would show it to them, so a deck's Share opens nothing through it, and View Links leave it out. A slide that holds one, or was made from a Snapshot, **keeps numbers**: every Widget and Slide Element on it that draws numbers draws that Snapshot's.
+One part of a dashboard's shown Snapshot on a deck's slide: one Widget as the Snapshot kept it, or the **opening part** with the dashboard's name, the period and the Snapshot's introduction. The deck stores only which Snapshot and which part; each person sees it only if the Snapshot itself would show it to them, so a deck's Share opens nothing through it, and View Links leave it out. A slide that holds one, or was made from a Snapshot, **keeps numbers**: every Widget and Slide Element on it that draws numbers draws that Snapshot's. On a deck Ziffr makes, a part is a slide of its own, of the Slide Type for a Snapshot: it lists no Metric, and a person who may not see it does not get the slide.
 _Avoid_: Embed, frozen widget, imported slide
 
 **Theme**:

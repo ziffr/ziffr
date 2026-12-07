@@ -37,7 +37,8 @@ export function toDescribedTemplate(description: DeckDescription, opts: { names?
     return opts.keep ? text : t.text;
   };
 
-  const shown = description.slides.filter((s) => !s.hidden && s.type !== "about");
+  // A Snapshot Part never goes into a Deck Template: its numbers are only for who may open the Snapshot (spec 0061).
+  const shown = description.slides.filter((s): s is SlideDescription & { snapshot?: never } => !s.hidden && s.type !== "about" && s.type !== "snapshot");
   const slides: DescribedTemplateSlide[] = [];
   let unasked = 0;
   for (const s of shown) {
@@ -84,7 +85,9 @@ export function toDescribedTemplate(description: DeckDescription, opts: { names?
     return { label, multiple: false, exampleIds: [id] };
   });
 
-  const hidden = description.slides.filter((s) => s.hidden && s.type !== "about").length;
+  const parts = description.slides.filter((s) => s.type === "snapshot").length;
+  if (parts) notices.push(parts === 1 ? "The slide of a Snapshot is left out: a Deck Template keeps no Snapshot." : `The ${parts} slides of Snapshots are left out: a Deck Template keeps no Snapshot.`);
+  const hidden = description.slides.filter((s) => s.hidden && s.type !== "about" && s.type !== "snapshot").length;
   if (hidden) notices.push(hidden === 1 ? "The hidden slide is left out." : `The ${hidden} hidden slides are left out.`);
   if (description.slides.some((s) => s.answers.some((a) => a.text))) notices.push("Answers are never kept in a Deck Template. Its questions are.");
   if (unasked) notices.push("A slide of questions without a question is left out.");

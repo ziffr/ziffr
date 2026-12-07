@@ -209,7 +209,9 @@ async function madeDeckView(obj: DeckRow, allowed?: number[], allowedSlides?: st
   const description = describedDeck(obj.document, obj.made);
   if (!description || allowedSlides === null) return null;
   const ws = obj.workspace_id;
-  const asked = description.slides.filter((s) => !s.hidden && (!allowedSlides || allowedSlides.includes(s.id)));
+  // A Snapshot Part never goes out through a link: someone with one sees no Snapshot's numbers (spec 0061). It lists no
+  // Metric, so the rule below would let it pass: it is left out by name here.
+  const asked = description.slides.filter((s) => s.type !== "snapshot" && !s.hidden && (!allowedSlides || allowedSlides.includes(s.id)));
   const full = await getCanvasData(ws, obj.owner_id, { seriesOf: [...new Set(asked.flatMap((s) => s.metrics))] });
   const seen = new Set(full.metrics.map((m) => m.id).filter((m) => !allowed || allowed.includes(m)));
   // Offered Metrics a slide lists: only while the Offer's beyond-members switch is on (spec 0088 D1), as `beyond`, and only those the link was made with.

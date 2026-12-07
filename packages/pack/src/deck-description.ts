@@ -83,6 +83,7 @@ export type SlideOptions = {
   questions: NoSlideOptions;
   review: ReviewSlideOptions;
   definitions: NoSlideOptions;
+  snapshot: NoSlideOptions;
   about: NoSlideOptions;
 };
 
@@ -142,6 +143,7 @@ const TYPES: Record<SlideType, SlideTypeRule> = {
     options: { left: label("The left column's heading."), right: label("The right column's heading."), next: label("The band's heading."), figures: flag("One column of questions beside figure cards of up to 2 listed Metrics.") },
   },
   definitions: { description: "Each Metric and how it is calculated.", metrics: [1, L.metrics] },
+  snapshot: { description: "A Snapshot Part: drawn from the numbers a Snapshot keeps, for whoever may open them. It lists no Metric.", metrics: [0, 0] },
   about: { description: "About these slides, written by Ziffr: always the last slide, never changed or hidden.", metrics: [0, 0] },
 };
 
@@ -159,6 +161,10 @@ export const SLIDE_METRICS: Readonly<Record<SlideType, { min: number; max: numbe
 /** A question on a slide with what a person typed under it. `writtenOn` is the day, as 2026-11-27, or null. */
 export type SlideAnswer = { question: string; text: string; writtenOn: string | null };
 
+/** Which Snapshot Part a `snapshot` slide draws: the Snapshot and the Widget it kept. Ids only, so the stored deck holds
+ * no name, number or Metric of the Snapshot (spec 0061). */
+export type SlideSnapshot = { id: number; part: number };
+
 /** One slide of a deck description. Naming the type, as in `SlideDescription<"chart">`, narrows its options. */
 export type SlideDescription<T extends SlideType = SlideType> = {
   [K in T]: {
@@ -175,7 +181,7 @@ export type SlideDescription<T extends SlideType = SlideType> = {
     says?: string;
     hidden: boolean;
     answers: SlideAnswer[];
-  };
+  } & (K extends "snapshot" ? { snapshot: SlideSnapshot } : { snapshot?: never });
 }[T];
 
 /** A deck description: what is stored of a deck Ziffr makes. The slides stand in the order of the list. */
@@ -205,6 +211,8 @@ export const isTypedLine = (text: string): boolean => TYPED_LINE.test(text);
 const object = (description: string, properties: Record<string, Schema>, optional: Record<string, Schema> = {}): Schema => ({ type: "object", description, properties: { ...properties, ...optional }, required: Object.keys(properties), additionalProperties: false });
 const orNull = (s: Schema, description: string): Schema => ({ description, oneOf: [{ type: "null" }, s] });
 
+const positive: Schema = { type: "integer", minimum: 1, maximum: 2_147_483_647 };
+
 function slideSchema(type: SlideType): Schema {
   const rule = TYPES[type];
   const [min, max] = rule.metrics;
@@ -220,7 +228,8 @@ function slideSchema(type: SlideType): Schema {
     headline: fixed ? { type: "null" } : orNull(oneLine(L.headline, headlineWords), "The person's own headline; null for Ziffr's."),
     hidden: fixed ? { type: "boolean", const: false } : { type: "boolean" },
     answers: { type: "array", maxItems: rule.answers ?? 0, items: { $ref: "#/$defs/answer" } },
-  }, fixed ? {} : {
+    ...(type === "snapshot" ? { snapshot: object("The Snapshot Part drawn.", { id: positive, part: positive }) } : {}),
+  }, fixed || type === "snapshot" ? {} : {
     kicker: oneLine(L.kicker, headlineWords),
     says: oneLine(L.headline, "a headline with {value:N} and {change:N} for the figures of the slide's Metrics"),
   });
