@@ -6,7 +6,8 @@
 //  1. Workspace content (names, numbers, words in a Workspace) only as far as they may see it TODAY. Otherwise the line
 //     is a date and a fact.
 //  2. Nothing about other people: no names, addresses or words of theirs. Messages Ziffr sent carry text only for the
-//     kinds Ziffr words itself, with links, addresses and other people's names taken out.
+//     kinds Ziffr words itself, with links, addresses and other people's names taken out. One exception to "no words of
+//     theirs": a request for a number (a Prompt) may contain a question an Owner wrote, and it is part of that text.
 // No secret, hash, token or link is ever selected into the file. It is built in memory and never stored.
 import { Forbidden, SCOPE_LABEL, type Scope } from "./actor";
 import { readableActions, visibleDashboards, visibleMetricIdsStrict } from "./access";
@@ -53,7 +54,7 @@ type Query = { order: (column: string) => Query; range: (from: number, to: numbe
 
 const NOT_INCLUDED = [
   { what: "Passwords, sign-in codes, second-factor secrets, key secrets and their hashes, form links, one-time links, calendar and capture addresses, Webhook addresses and secrets", why: "They are secrets. Handing them out would let whoever holds this file act as you." },
-  { what: "Names, addresses and messages of other people", why: "They are their personal data, not yours. In messages Ziffr sent you, their names read as [another person]." },
+  { what: "Names, addresses and messages of other people", why: "They are their personal data, not yours. In messages Ziffr sent you, their names read as [another person]. A request Ziffr sent you may contain a question an Owner wrote; it stays in the text of that request." },
   { what: "Names and numbers of Metrics you cannot see today, and of Workspaces you are no longer in, are closed or have ended", why: "That content belongs to the Workspace. You get the date and what you did." },
   { what: "The text of messages that pass on someone else's words (questions, replies, tasks, decisions, reminders, combined requests, digests)", why: "It holds other people's words. You get the date and the channel, and the subject where you can see what it is about." },
   { what: "The content you own or can see in a Workspace (Metrics, dashboards, decks, Workflows) and the rows of a Breakdown", why: "It belongs to the Workspace. Download values from the Metrics page, or ask the Workspace's Owner for a Workspace Export." },
@@ -146,6 +147,10 @@ async function otherNames(personId: string): Promise<Map<string, { others: strin
 /** Message kinds whose text Ziffr words itself, about the person's own figures. */
 const OWN_TEXT_KINDS = new Set(["prompt", "alert", "heads_up", "filled_in", "test"]);
 
+/** The columns of a sent message that the file and the check of what it may say need; the table also holds the sender,
+ * reply codes and provider ids, which are never read. */
+const DELIVERY_COLUMNS = "id, created_at, connector, kind, subject, body, combined, prompt_id, action_id, filled_in_observation_id, form_token_id, alert_metric_id, heads_up_metric_a, heads_up_metric_b, snapshot_dashboard_id, tell_workflow_id";
+
 /** Everything about one Workspace the person is or was tied to. */
 async function workspaceData(budget: Budget, ws: string, personId: string, label: string, names: { others: string[]; complete: boolean }, own: string[]): Promise<Out> {
   const sight = await sightIn(ws, personId);
@@ -188,7 +193,7 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
   const openAsked = new Map((await opened("actions", ws, askedRows.filter((r) => readable(r.id))) ?? []).map((r) => [r.id, r]));
 
   // Messages Ziffr sent them. Which Metrics a message is about decides whether its words may be given.
-  const sent = await rows(budget, "messages from Ziffr", mine("deliveries", "recipient_id"));
+  const sent = await rows(budget, "messages from Ziffr", mine("deliveries", "recipient_id", DELIVERY_COLUMNS));
   const linked = async (table: "prompts" | "actions" | "observations" | "tokens", ids: unknown[]) => {
     const map = new Map<number, unknown>();
     const wanted = [...new Set(ids.filter((i): i is number => typeof i === "number"))];
