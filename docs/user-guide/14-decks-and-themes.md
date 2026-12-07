@@ -91,7 +91,11 @@ A deck, made or drawn, has its fonts picked apart from its colours: **Fonts** st
 
 The **PowerPoint or Keynote** file of a deck that Ziffr makes uses Arial and Georgia, which any computer has, so there the fonts change only serif or sans: **Editorial** is Georgia throughout, **Classic** has Georgia headlines, every other Font Set is Arial.
 
-A made deck has no Versions panel yet, cannot be saved as a Deck Template or put into a Pack, takes no Widget or Snapshot, and is not carried by a [Workspace Export](16-workspace-settings.md#from-a-workspace-export).
+A made deck has no Versions panel yet, takes no Widget or Snapshot, and is not carried by a [Workspace Export](16-workspace-settings.md#from-a-workspace-export).
+
+### Saving a made deck as a Deck Template
+
+On a deck of your own, choose **Save as Deck Template…** at the top, after saving your changes. Every Metric becomes a Slot, one for each however many slides show it. Name the Slots; the whole team reads these names. The template keeps the design, the slides that show, their questions and the deck's Theme and Fonts. It keeps no number, no answer and no hidden slide. Your own headlines, and numbers, Metric names and Breakdown row names typed into other words, are left out unless you tick to keep them. The footer is not carried. You can do this only when you see every Metric of the deck, hidden slides included. A [Pack](19-packs.md) can take a made deck, and then keeps none of the typed words.
 
 ### Compact
 

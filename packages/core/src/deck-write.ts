@@ -11,7 +11,7 @@ import { changedDescription, clearedDescription, describedFrom, descriptionAfter
 import { describedDeck } from "./deck-form";
 import { NOT_A_MADE_DECK } from "./deck-read";
 import { describeFromTemplate, type DeckMakingNote } from "./deck-template-slides";
-import { deckName, deckRole, setDeckTheme } from "./decks";
+import { deckName, deckRole, setDeckFontSet, setDeckTheme } from "./decks";
 import { refuseInDemo } from "./demo";
 import { refuseSeeded } from "./demo-seeded-rows";
 import { chargeVisitorDeckGrowth } from "./demo-visitor-deck";
@@ -138,5 +138,6 @@ export async function makeDeckFromTemplate(actor: Actor, input: { template: numb
   // The template's own name was checked when it was installed; a name typed here is a visitor's words.
   const id = await insertMadeDeck(actor, deckName(actor, given || String(row.name), !given), document);
   if (body.themeId) await setDeckTheme(actor, id, body.themeId).catch(() => undefined); // a Theme removed since: the default
+  if (body.fontSet) await setDeckFontSet(actor, id, body.fontSet).catch(() => undefined); // fonts no longer offered: the Theme's
   return { id, notes };
 }
