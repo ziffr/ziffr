@@ -123,7 +123,11 @@ _Avoid_: Achievement, target fulfilment, performance
 
 **Connector**:
 A link between Ziffr and an outside system, such as Slack, email, Telegram, WhatsApp, a ticket system or the web form, and what it can do there: receive values, send reminders, send questions and tasks, bring replies back, keep a task's status in step. Some, such as Slack, are connected per Workspace by an Owner or Admin, to one workspace of that system, and reach a person only once they are found there by their proven address or link themselves; Telegram, turned on per Workspace, reaches only those who linked their own account. WhatsApp is a preview, offered only where the Installation switched it on: each Workspace connects its own Meta account and number, Meta charges that account, Ziffr adds nothing and never turns to WhatsApp when another way fails, and it reaches only those who linked their own number. A Microsoft Teams organisation is connected to a Workspace by an Owner or Admin who sends the Installation's bot a one-time code, and one organisation may be connected to several Workspaces; there a person is found by their proven address, or links their own account with a code (a Contact confirms it by email), and nobody links another person; as long as Teams is a preview it is offered only where the Installation switched it on, and nothing typed into its cards is read yet. A Member is emailed when an account of Slack, Telegram or Teams becomes theirs, and whoever such an account moves away from is emailed too.
-_Avoid_: Integration, plugin, channel
+_Avoid_: Integration, plugin, channel (for the link itself; see Channel)
+
+**Channel**:
+One way Ziffr reaches a person, as they read it on Your channels: email, Slack, Telegram, Microsoft Teams or WhatsApp, each connected, to be connected, or not set up in the Workspace. It is a Connector seen from the person's side; only a connected one can be chosen in a Delivery Preference.
+_Avoid_: Integration, way (in a heading or a list of them)
 
 **Source**:
 A Connector used to receive observations, such as mail, a messenger (Telegram, WhatsApp), Slack or a web form. Programs with an Access Key and Feeds use the API Source, which a metric turns on separately from the personal form link.
@@ -951,7 +955,7 @@ _Avoid_: inbox, reply account
 The two tests on the Installation settings page (spec 0083): **Send a test email** (a message to the Installation Admin's own address through the mail server) and **Receive a test email** (a message to the mailbox with a plus address of its own, read back over IMAP and deleted). Both answer in plain words, record nothing in a Workspace, and allow three a minute; Installation Health keeps the last success and last failure of each. **Receive a test email** also shows the name the mailbox's mail server wrote in `Authentication-Results`; an Installation Admin confirms it with **Confirm this name**, and only then the sender check for replies by mailbox uses it (without one, replies are held). Only the name the latest successful test found can be confirmed, and changing the mailbox host or address clears it.
 
 **Quick add address**:
-A person's own secret email address for **Quick add** by email, which they make, replace or remove under **Your Deliveries**. Ziffr shows it once and keeps only its hash. It is a filter, not a proof: a message counts only when it is written to it alone, from the address the Workspace keeps for that person; one the receiving provider does not vouch for waits as a **Held Reply**. Whatever Ziffr writes about it goes to the address on file. Members only, never in the demo or a Practice Workspace.
+A person's own secret email address for **Quick add** by email, which they make, replace or remove under **Your channels**. Ziffr shows it once and keeps only its hash. It is a filter, not a proof: a message counts only when it is written to it alone, from the address the Workspace keeps for that person; one the receiving provider does not vouch for waits as a **Held Reply**. Whatever Ziffr writes about it goes to the address on file. Members only, never in the demo or a Practice Workspace.
 _Avoid_: inbox address, personal alias, magic address
 
 **Remembered Choice**:
@@ -983,7 +987,7 @@ A person's own standing request, on one Metric they may see, to be told through 
 _Avoid_: Notification, subscription, trigger, watch, threshold
 
 **Delivery Preference**:
-Where a person wants to get questions, tasks, reminders and replies. The team sets a default; whoever sends may choose another for one message. For Prompts it is an ordered list of up to three ways, used all at once; every other kind has one way.
+Where a person wants to get questions, tasks, reminders and replies. The team sets a default; whoever sends may choose another for one message. For Prompts it is an ordered list of up to three ways, used all at once; every other kind has one way. The ticket system cannot be chosen, and a choice of it made earlier counts as not set.
 _Avoid_: Notification settings, routing
 
 **Usage**:

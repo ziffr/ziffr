@@ -1,5 +1,5 @@
 "use client";
-// GLOSSARY: Contact, Away. Contacts (people without a login) and the Away dates of a person, shared with Your Deliveries.
+// GLOSSARY: Contact, Away. Contacts (people without a login) and the Away dates of a person, shared with Your channels.
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";

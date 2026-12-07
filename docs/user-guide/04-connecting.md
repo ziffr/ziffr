@@ -76,7 +76,7 @@ A **Connector** links Ziffr to an outside service people already use. Through it
 - **Microsoft Teams** is a preview: it is offered only where whoever runs this Ziffr switched it on, and an Owner or Admin connects it to a Workspace once ([Microsoft Teams](16-workspace-settings.md#microsoft-teams)).
 - **WhatsApp** is a preview, offered only where whoever runs this Ziffr switched it on. An Owner or Admin connects the Workspace's own Meta account ([WhatsApp](16-workspace-settings.md#whatsapp)), and people link their own WhatsApp. Meta charges your WhatsApp Business account; Ziffr adds nothing. Steps at Meta: the [WhatsApp guide](../guides/whatsapp.md). Without a connection WhatsApp only fills the Outbox. **Ticket systems** are not live yet. Their Connectors are there so you can try how it would work: the Connectors page lets you play the other side.
 
-Each person sets a **Delivery Preference** under **Your Deliveries**: where they want to receive questions, tasks, reminders and replies. The team sets a default, and whoever sends a question can choose another channel for that one message.
+Each person sets a **Delivery Preference** under **Your channels**: where they want to receive questions, tasks, reminders and replies. The team sets a default, and whoever sends a question can choose another channel for that one message.
 
 The Outbox shows the newest 20 messages and a **Show older** button for the rest. A Guest sees on Connectors only the Channels page, with their own chat-account links, and the Outbox, not the Workspace's channel cards. Everything Ziffr sends shows up in the **Outbox**, newest first, with what it said, where it went and, for email and Slack, whether it was really sent.
 

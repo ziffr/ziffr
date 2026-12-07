@@ -218,7 +218,7 @@ Your time zone, the hour at which Ziffr asks for values and sends reminders each
 
 Under **Workspace → Workflows**, create a Workflow such as "Monthly numbers": when to ask, when to remind, on which working day a value is due, who is asked when it is late, what counts as unusual, and who approves. Then assign it to your Metrics.
 
-From now on, Ziffr sends the Prompts by itself. Each person chooses under **Your Deliveries** (their own menu at the bottom of the sidebar) whether they get them by email, on Slack or on Telegram, and enters the dates they are Away.
+From now on, Ziffr sends the Prompts by itself. Each person chooses under **Your channels** (their own menu at the bottom of the sidebar) whether they get them by email, on Slack or on Telegram, and enters the dates they are Away.
 
 ### Build a dashboard
 
@@ -280,6 +280,6 @@ From 640 pixels wide, such as on a laptop, the note is not shown.
 | Make slides | **Decks** |
 | Find out what drives a number | **Analyze** |
 | Invite someone | **Workspace → Members and Groups** |
-| Choose how Ziffr reaches me, or say I am away | Your own menu in the sidebar → **Your Deliveries** |
+| Choose how Ziffr reaches me, or say I am away | Your own menu in the sidebar → **Your channels** |
 | Change my name | Your own menu in the sidebar → **Your profile** |
 | See who changed access | **Workspace → Audit log** (Owners and Admins) |
