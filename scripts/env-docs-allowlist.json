@@ -24,7 +24,6 @@
   "ZIFFR_LEGAL": "Not a variable: a constant in the core that holds hosted Ziffr's legal links.",
   "ZIFFR_MAILBOX_AUTHSERV_FOR": "Not set by operators: written only by the Confirm this name button on the Installation settings page, it holds which mailbox the confirmed mail server name belongs to (spec 0083).",
   "ZIFFR_MAILPIT_URL": "Dev and CI only: where docker/smoke-test.sh finds the Mailpit inbox of the test stack.",
-  "ZIFFR_MASTER": "Not a variable: the name of a slide master in an exported deck file.",
   "ZIFFR_NOPE": "Test only: an example of a name that is not a setting.",
   "ZIFFR_OFFERS": "Build gate for spec 0088 (Offered Metrics), set in installation_settings and not on the settings page: shows the Accepts Offers switch until Offers can be made; removed when the feature is switched on for everyone.",
   "ZIFFR_PPTX_OUT": "CI only: a folder the deck file test writes its sample files to, which scripts/pptx-validate.sh then checks.",
