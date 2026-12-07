@@ -81,6 +81,7 @@ const BUTTONS: [RegExp, string][] = [
   [/^\/metrics\/[^/?#]/, "Open the Metric"],
   [/^\/workflows/, "Open the Workflow"],
   [/^\/settings\/usage/, "Open the Usage page"],
+  [/^\/settings\/workspace$/, "Open Workspace settings"],
   [/^\/settings\/(export|workspace\/download)/, "Download your data"],
   [/^\/(\?panel=feedback)$/, "Open My feedback"],
   [/^\/$/, "Open Ziffr"],
