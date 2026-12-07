@@ -4,7 +4,7 @@
 // compared with the sign-in name Teams gives for the people who have the app, and the email address on that name's
 // domain (teamsAddresses).
 // Nobody maps another person: every function a page calls links the actor, or the Contact whose own form it is, and an
-// account is linked only from a message it sent.
+// account is linked only from a message it sent, or by the person's own address.
 // Security: the Bot Connector token does not sign a request's body, so neither an activity's ids nor a kept install is
 // proof of who a person is. Microsoft is asked about every account before anything is made of it, only at the fixed
 // Bot Connector host, and its answer must name the same account and the connected organisation. No page is told an
@@ -362,23 +362,35 @@ async function teamsSet(workspaceId: string, personId: string): Promise<TeamsSet
   return { workspaceName: String(workspace?.name ?? "Ziffr"), personName: String(person ?? "you"), takes };
 }
 
-/** Links whoever made a `connect` code, to the account that sent it (ticket #2170). For the core's receiving only, after
- * the code was taken and the organisation connected. Security: the code may have been sent by someone else, and which
- * account sent it is said by an unsigned body, so the same holds as for `link`: Microsoft is asked about the account at
- * the token's address, it must be of that organisation, an account someone else linked by a code stays theirs, and the
- * person is emailed and sees the account under Connectors with "Not me". Also a link the person made by a code before
- * is never moved by this. Null when nothing is linked to this account. */
+/** Links whoever made a `connect` code to the account that sent it, only when that account carries the address they
+ * proved by signing in (ticket #2170). For the core's receiving only, after the code was taken and the organisation
+ * connected. Security: the code may have been sent by anyone who was shown it, so sending it proves nothing about being
+ * its maker. Microsoft is asked about the account at the token's address, it must be of that organisation and carry the
+ * maker's address, and the link is kept as a match by address, which ends when the address changes. It touches only the
+ * maker's own row: nobody else's link is removed, and a link the maker made by a code is never moved. Null when nothing
+ * links the maker to this account. */
 export async function linkTeamsConnector(workspaceId: string, personId: string, from: TeamsAccount): Promise<TeamsSet | null> {
   const tenantId = from.tenantId.toLowerCase();
   const app = await teamsAppNow();
   if (!app || (await teamsTenantOf(workspaceId)) !== tenantId) return null;
   if ((await heldBack(workspaceId, "teams", { recipientId: personId })) || !(await isMember(workspaceId, personId)) || (await personBlocked(personId))) return null;
+  const address = (await verifiedSignInAddress(personId))?.trim().toLowerCase();
+  if (!address) return null;
   const confirmed = await teamsMember(app, from);
-  if (!confirmed || confirmed.userId !== from.userId || confirmed.tenantId !== tenantId) return null;
-  const { data: own, error } = await db().from("teams_links").select("teams_user_id, matched_by").eq("workspace_id", workspaceId).eq("person_id", personId).maybeSingle();
-  if (error) throw new Error("The Teams link could not be read.");
+  if (!confirmed || confirmed.userId !== from.userId || confirmed.tenantId !== tenantId || !confirmed.addresses.includes(address)) return null;
+  const { data: own, error: unread } = await db().from("teams_links").select("teams_user_id, matched_by").eq("workspace_id", workspaceId).eq("person_id", personId).maybeSingle();
+  if (unread) throw new Error("The Teams link could not be read.");
   if (own?.matched_by === "code") return own.teams_user_id === from.userId ? teamsSet(workspaceId, personId) : null;
-  return linkMember(workspaceId, personId, { ...from, tenantId }, confirmed.name);
+  const linkedAt = new Date();
+  const { error, changed } = await keepMatch({
+    workspace_id: workspaceId, person_id: personId, tenant_id: tenantId, teams_user_id: from.userId, conversation_id: from.conversationId,
+    service_url: from.serviceUrl, matched_by: "email", address_mark: (await teamsAddressMarks(workspaceId, address))[0], linked_at: linkedAt.toISOString(),
+  });
+  // 23505: one account is one person here, and someone else holds this one.
+  if (error?.code === "23505") return null;
+  if (error) throw new Error("The Teams link could not be made.");
+  if (changed) await tellConnected({ workspaceId, personId, service: "teams", accountId: `${tenantId}:${from.userId}`, account: teamsAccountName(confirmed.name), by: "email", linkedAt, queue: true });
+  return teamsSet(workspaceId, personId);
 }
 
 /** What the bot answers to a code that links nothing: the same whatever the reason. */

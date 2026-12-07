@@ -7,10 +7,10 @@ import { db } from "./db";
 import { DemoReadOnly } from "./demo";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { disconnectTeams, startTeamsConnect, teamsAppFile, teamsConnection, TEAMS_CODE_MINUTES } from "./teams-connection";
-import { receiveTeamsActivity, TEAMS_CODE_REFUSED } from "./teams-inbound";
+import { receiveTeamsActivity, TEAMS_CODE_REFUSED, teamsConnectedWords } from "./teams-inbound";
 import { teamsGreeting } from "./teams-explain";
 import { pruneTeamsInstalls } from "./teams-installs";
-import { startTeamsLink } from "./teams-people";
+import { startTeamsLink, teamsAccountFor } from "./teams-people";
 import { workspace } from "./test/db-fixtures";
 import { fakeTeams, TEAMS_SERVICE_URL } from "./test/fake-teams";
 
@@ -58,29 +58,50 @@ const ageInstalls = async (tenantId: string, days: number) => {
 const linksOf = async (workspaceId: string) => (await db().from("teams_links").select("person_id, teams_user_id, matched_by").eq("workspace_id", workspaceId)).data!;
 
 describe("connecting a Teams organisation", () => {
-  it("also links whoever made the code to the account that sent it, once Microsoft confirms the account", async () => {
-    const { w, owner, actor } = await owned();
-    const member = teams.member({ tenantId: randomUUID() });
-    const c = chat(member.tenantId);
-    const from = { conversation: { ...c.conversation, id: member.conversationId }, from: { id: member.userId } };
-    await c.send({ ...from, text: `connect ${(await startTeamsConnect(actor)).code}` });
-    expect(await linksOf(w.id)).toEqual([{ person_id: owner, teams_user_id: member.userId, matched_by: "code" }]);
+  /** An Owner who proved an address by signing in. */
+  async function signedInOwner() {
+    const made = await owned();
+    const email = `owner-${randomUUID().slice(0, 8)}@example.test`;
+    const { data, error } = await db().auth.admin.createUser({ email, email_confirm: true });
+    if (error) throw error;
+    cleanups.push(async () => { await db().auth.admin.deleteUser(data.user.id); });
+    await db().from("profiles").update({ auth_user_id: data.user.id }).eq("id", made.owner);
+    return { ...made, email };
+  }
+  /** Sends the bot a message from an account Microsoft knows. */
+  const sendFrom = (who: ReturnType<typeof teams.member>, text: string) =>
+    chat(who.tenantId).send({ conversation: { id: who.conversationId, tenantId: who.tenantId, conversationType: "personal" }, from: { id: who.userId }, text });
+
+  it("links whoever made the code when the sending account carries their sign-in address", async () => {
+    const { w, owner, actor, email } = await signedInOwner();
+    const member = teams.member({ tenantId: randomUUID(), userPrincipalName: email.toUpperCase() });
+    await sendFrom(member, `connect ${(await startTeamsConnect(actor)).code}`);
+    expect(await linksOf(w.id)).toEqual([{ person_id: owner, teams_user_id: member.userId, matched_by: "email" }]);
+    expect(await teamsAccountFor(w.id, owner)).toMatchObject({ userId: member.userId, by: "email" });
 
     // A later connect from another account of the organisation does not move the link.
     const other = teams.member({ tenantId: member.tenantId });
-    await c.send({ conversation: { ...c.conversation, id: other.conversationId }, from: { id: other.userId }, text: `connect ${(await startTeamsConnect(actor)).code}` });
-    expect(await linksOf(w.id)).toEqual([{ person_id: owner, teams_user_id: member.userId, matched_by: "code" }]);
+    await sendFrom(other, `connect ${(await startTeamsConnect(actor)).code}`);
+    expect(await linksOf(w.id)).toEqual([{ person_id: owner, teams_user_id: member.userId, matched_by: "email" }]);
+  });
+
+  it("does not link a colleague who sends the maker's code, only connects the organisation", async () => {
+    const { w, actor } = await signedInOwner();
+    const colleague = teams.member({ tenantId: randomUUID(), userPrincipalName: `colleague-${randomUUID().slice(0, 8)}@example.test` });
+    await sendFrom(colleague, `connect ${(await startTeamsConnect(actor)).code}`);
+    expect(await connectionsOf(w.id)).toHaveLength(1);
+    expect(await linksOf(w.id)).toEqual([]);
+    const said = teams.calls.filter((call) => call.path.includes(encodeURIComponent(colleague.conversationId))).map((call) => (JSON.parse(call.body) as { text: string }).text);
+    expect(said).toEqual([teamsConnectedWords("Acme")]);
   });
 
   it("never takes an account someone else linked with their code", async () => {
-    const { w, actor } = await owned();
+    const { w, actor, email } = await signedInOwner();
     const holder = await w.person("member");
-    const member = teams.member({ tenantId: randomUUID() });
-    const c = chat(member.tenantId);
-    const mine = { conversation: { ...c.conversation, id: member.conversationId }, from: { id: member.userId } };
-    await c.send({ from: { id: "29:unnamed" }, text: `connect ${(await startTeamsConnect(actor)).code}` });
-    await c.send({ ...mine, text: `link ${(await startTeamsLink(w.actor(holder))).code}` });
-    await c.send({ ...mine, text: `connect ${(await startTeamsConnect(actor)).code}` });
+    const member = teams.member({ tenantId: randomUUID(), userPrincipalName: email });
+    await chat(member.tenantId).connect((await startTeamsConnect(actor)).code);
+    await sendFrom(member, `link ${(await startTeamsLink(w.actor(holder))).code}`);
+    await sendFrom(member, `connect ${(await startTeamsConnect(actor)).code}`);
     expect(await linksOf(w.id)).toEqual([{ person_id: holder, teams_user_id: member.userId, matched_by: "code" }]);
   });
 

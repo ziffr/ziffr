@@ -109,7 +109,7 @@ export function TeamsPanel({ connection, link, stopped }: { connection: TeamsCon
             </li>
             <li>
               <span className="font-medium">Connect it</span>
-              <p className="mt-1 mb-2 text-muted-foreground">Teams opens with the message ready. Just press send. This also links your own account.</p>
+              <p className="mt-1 mb-2 text-muted-foreground">Teams opens with the message ready. Just press send. Your own account is linked too if Teams knows you by the email address you sign in with.</p>
               {send("connect", "Open Teams and send")}
             </li>
           </ol>

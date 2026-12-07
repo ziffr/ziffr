@@ -1,6 +1,6 @@
 // What the Teams app says about itself, so a private chat is not met with silence (tickets #2169, #2170, spec 0076;
-// GLOSSARY: Connector, Quick add): when it is added, where its organisation is not connected, where it does not know the
-// account, and to a greeting or a call for help.
+// GLOSSARY: Connector, Quick add): when it is added, where it does not know the account, and to a greeting or a call for
+// help.
 // Security: the body of a request is not signed, so these words name no Workspace, person or number. They go only to
 // the private chat the activity came from, at the service address the token names (sendTeams), and at most
 // TEAMS_EXPLAINS_PER_HOUR times to one chat, whoever the body says wrote. Nothing is sent for a Practice Workspace or
@@ -18,11 +18,9 @@ import { quickAddOf } from "./workspace-settings";
 /** How often an hour one chat is told what the app is. */
 export const TEAMS_EXPLAINS_PER_HOUR = 3;
 
-/** What the app says while no Workspace is connected to the organisation. */
-export const TEAMS_EXPLAIN_NOT_CONNECTED = "Hello! This Teams organisation is not connected to Ziffr yet. An Owner or Admin can connect it in Ziffr, under Connectors.";
-
-/** What the app says to an account it does not know. */
-export const TEAMS_EXPLAIN_UNKNOWN = "Hello! I don’t know yet who you are in Ziffr. In Ziffr, open Connectors and, under Microsoft Teams, choose “Open Teams and send”. If you only have a personal form link, choose “Link my Teams account” on that form.";
+/** What the app says to an account it does not know, also where no Workspace is connected to the organisation: one text,
+ * so nobody can tell from it whether an organisation uses Ziffr. */
+export const TEAMS_EXPLAIN_UNKNOWN = "Hello! I don’t know yet who you are in Ziffr. In Ziffr, open Connectors and, under Microsoft Teams, choose “Open Teams and send”. If you only have a personal form link, choose “Link my Teams account” on that form. If you find no Microsoft Teams there, ask an Owner or Admin.";
 
 /** The greeting: what the app can and cannot do. `takes` says a value may be sent unasked. */
 export const teamsGreeting = (takes: boolean): string => [
@@ -75,13 +73,12 @@ export async function greetTeamsInstall(request: TeamsRequest, from: TeamsFrom, 
   if (await mayExplain(activityKey, from.conversationId)) await sendTeams(request, from.conversationId, teamsWords(teamsGreeting(takes)));
 }
 
-/** Answers an account nobody is linked to: the organisation is not connected, or the account is not known; a call for
- * help gets the greeting first. Nothing where every Workspace connected to the organisation holds messages back. */
+/** Answers an account nobody is linked to, the same whether or not its organisation is connected; a call for help gets
+ * the greeting first. Nothing where every Workspace connected to the organisation holds messages back. */
 export async function explainTeamsToStranger(request: TeamsRequest, from: TeamsFrom, activityKey: string, text = ""): Promise<void> {
   const sending = await sendingFor(from.tenantId);
   if (sending && !sending.length) return;
-  const next = sending ? TEAMS_EXPLAIN_UNKNOWN : TEAMS_EXPLAIN_NOT_CONNECTED;
-  const words = isTeamsGreeting(text) && /help/i.test(text) ? `${teamsGreeting(true)}\n\n${next}` : next;
+  const words = isTeamsGreeting(text) && /help/i.test(text) ? `${teamsGreeting(true)}\n\n${TEAMS_EXPLAIN_UNKNOWN}` : TEAMS_EXPLAIN_UNKNOWN;
   if (await mayExplain(activityKey, from.conversationId)) await sendTeams(request, from.conversationId, teamsWords(words));
 }
 

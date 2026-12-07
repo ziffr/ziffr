@@ -87,10 +87,10 @@ export const TEAMS_CODE_REFUSED = "That code did not work. A code works once, fo
 
 /** What the bot says once it connected. It names the Workspace, to whoever sent that Workspace's code. */
 export const teamsConnectedWords = (workspaceName: string) =>
-  `Connected. This Teams organisation is now connected to the Ziffr Workspace “${workspaceName.replace(/[\u0000-\u001f\u007f]+/g, " ").slice(0, 120)}”.`;
+  `Connected. This Teams organisation is now connected to the Ziffr Workspace “${workspaceName.replace(/[\u0000-\u001f\u007f]+/g, " ").slice(0, 120)}”. Each person links their own account in Ziffr, under Connectors.`;
 
-/** Answers `connect <code>`: connects, links whoever made the code to the account that sent it, and says what came of
- * it. Nothing is answered where the Workspace the code was made in holds messages back. */
+/** Answers `connect <code>`: connects, links whoever made the code where the sending account carries their sign-in
+ * address, and says what came of it. Nothing is answered where the Workspace the code was made in holds messages back. */
 async function connect(request: TeamsRequest, { conversationId, tenantId, userId, code }: { conversationId: string; tenantId: string; userId: string | null; code: string }): Promise<void> {
   const result = await redeemTeamsCode(code, tenantId);
   // Asked before anything is sent about a Workspace: a Practice Workspace and the demo send nothing.

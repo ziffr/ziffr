@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { startTeamsConnect } from "./teams-connection";
 import {
-  isTeamsGreeting, TEAMS_EXPLAIN_NOT_CONNECTED, TEAMS_EXPLAIN_UNKNOWN, TEAMS_EXPLAINS_PER_HOUR, teamsGreeting,
+  isTeamsGreeting, TEAMS_EXPLAIN_UNKNOWN, TEAMS_EXPLAINS_PER_HOUR, teamsGreeting,
 } from "./teams-explain";
 import { receiveTeamsActivity } from "./teams-inbound";
 import { forgetTeamsPeople, startTeamsLink } from "./teams-people";
@@ -49,10 +49,10 @@ async function setup() {
 }
 
 describe("the Teams app explains itself", () => {
-  it("says the organisation is not connected, three times an hour to one chat whoever the body names", async () => {
+  it("answers an organisation that is not connected like an unknown account, three times an hour to one chat whoever the body names", async () => {
     const chat = teams.member({ tenantId: randomUUID() });
     for (let i = 0; i < TEAMS_EXPLAINS_PER_HOUR + 2; i++) await send({ ...chat, userId: `29:${randomUUID()}` }, "hello");
-    expect(said(chat)).toEqual(Array(TEAMS_EXPLAINS_PER_HOUR).fill(TEAMS_EXPLAIN_NOT_CONNECTED));
+    expect(said(chat)).toEqual(Array(TEAMS_EXPLAINS_PER_HOUR).fill(TEAMS_EXPLAIN_UNKNOWN));
   });
 
   it("says nothing outside a private chat", async () => {

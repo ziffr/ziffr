@@ -63,8 +63,8 @@ async function connected() {
   const owner = await w.person("owner");
   const tenantId = organisation();
   const admin = teams.member({ tenantId });
-  // Sent from an account Microsoft does not name, so the Owner starts unlinked (linking on connect: teams-connection).
-  await send(admin, { from: { id: "29:unnamed" }, text: `connect ${(await startTeamsConnect(w.actor(owner))).code}` });
+  // The Owner proved no address, so they start unlinked (linking on connect: teams-connection).
+  await send(admin, { text: `connect ${(await startTeamsConnect(w.actor(owner))).code}` });
   /** A member who proved an address by signing in. */
   const signedIn = async (email: string) => {
     const person = await w.person("member");
