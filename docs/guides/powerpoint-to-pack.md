@@ -20,7 +20,7 @@ What you get is built new in Ziffr, not a copy of your slides:
 1. Start a new chat, attach the PowerPoint or PDF and paste the whole prompt.
 2. Read the proposal. Change what is wrong, answer its questions, then say yes.
 3. Save the JSON it writes as a file whose name ends in `.pack.json`, and read it before you share it with anyone.
-4. [Add it to Ziffr](#add-the-file-to-ziffr), then [paste the past values](#paste-the-past-values). If Ziffr lists problems, paste them back to the assistant and ask for a corrected file.
+4. [Add it to Ziffr](#add-the-file-to-ziffr), [paste the past values](#paste-the-past-values) and [set the targets](#set-the-targets). If Ziffr lists problems, paste them back to the assistant and ask for a corrected file.
 
 ## The prompt
 
@@ -66,6 +66,7 @@ Keys: start with a small letter, then small letters, digits, hyphens, at most 40
 Required: "format": "ziffr.metric/1", "name" (up to 120), "period": "day" | "week" | "month" | "quarter" | "year", "aggregation": "sum" | "average" | "last" | "none" (how values combine over longer periods), "polarity": "higher" | "lower" | "target" (what is good).
 Optional: "description" (up to 1000, what the number is and what counts), "category" (up to 60), "unit" (up to 20, such as € or hours), "valueFormat": "number" | "currency" | "percent", "decimals" (0 to 6), "formula".
 Set "decimals" to what the report prints (99.6 % needs 1, 2.75 needs 2): without it Ziffr may show whole numbers. For a percentage set both "valueFormat": "percent" and "unit": "%"; the sign shows once.
+Keep "unit" to one short sign or word (%, €, hours, miles, rides): it is written beside every figure and axis label. What a figure is counted per (per hour, per 100,000 miles) goes in the "name", not in the unit.
 A formula uses + - * / brackets, constants such as 100, and {key} of other Metrics in this file, such as "{revenue} / {orders}". Its inputs are not calculated themselves, have the same period as it, and do not have aggregation "none".
 
 THE DECK: { "key": "<key>", "template": { ... } }
@@ -149,7 +150,7 @@ A SHORT EXAMPLE OF "positions" AND "contents"
 
 Only an Owner of a Workspace can add this Pack, because it holds a Theme. An Admin can add it after you delete `"themes"` from `contents` and the `"theme"` line of each deck. Members and Guests cannot add Packs, and the demo takes no files.
 
-1. Open **Packs** in the sidebar, then **Find a Pack**. At its end, under **Add a Pack from a file**, choose **Choose a Pack file…** (at most 1 MiB).
+1. Open **Packs** in the sidebar's **Workspace** group, then **Find a Pack**. (A new account may start in a short introduction with no sidebar: choose **Finish later**.) At its end, under **Add a Pack from a file**, choose **Choose a Pack file…** (at most 1 MiB).
 2. Ziffr checks the whole file. If something is wrong it lists every problem with its line and installs nothing.
 3. Look at the Preview, tick **I add a file the Marketplace did not check.** and, if Ziffr lists words aimed at assistants, read them and tick that too.
 4. Choose **Use this pack**. The [guided set-up](../user-guide/19-packs.md#use-this-pack) asks who has each role and makes the Metrics, the first dashboard, the deck and the Workflow. **Ready to start?** shows who is asked and when. Read it: its button can send the first request at once. To paste past values yourself, choose **I do**; you can change who submits later.
@@ -158,10 +159,14 @@ The deck uses the Theme. A dashboard does not take it by itself: choose it in th
 
 ## Paste the past values
 
-Choose **Paste values** on the Metrics list, paste the table and check what Ziffr read before you save. Only someone who submits a Metric can paste into it. Tick **Record as history** (for a Metric's owner, or an Owner or Admin who submits it): old values then get no unusual-value check and ask nobody for approval. One paste takes up to 2,000 values; split a longer table and repeat the first line. More in [Paste values](../user-guide/10-metrics.md#paste-values-from-a-spreadsheet).
+Choose **Paste values** on the Metrics list, paste the table, choose **Read the paste** and check what Ziffr read before you save. Only someone who submits a Metric can paste into it. Tick **Record as history** (for a Metric's owner, or an Owner or Admin who submits it): old values then get no unusual-value check and ask nobody for approval. One paste takes up to 2,000 values; split a longer table and repeat the first line. More in [Paste values](../user-guide/10-metrics.md#paste-values-from-a-spreadsheet).
 
 Compare a few numbers with your report: an assistant can misread a table or a chart.
 
 Then enter or send new values. The Pack file states the license `CC-BY-4.0`: whoever you give it to may reuse it and names you. Change `author` to your name first if you share it.
 
 The full steps are in the user guide under [Installing from a file](../user-guide/19-packs.md#installing-from-a-file).
+
+## Set the targets
+
+The Pack file carries no targets, so set the ones the assistant listed. Open a Metric, choose **Edit** and fill in **Target from** where higher is better, or **Target to** where lower is better, then save.
