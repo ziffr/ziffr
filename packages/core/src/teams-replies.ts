@@ -19,6 +19,7 @@ import { submissionEffects, type SubmissionEffects } from "./submissions";
 import type { TeamsEvent } from "./teams-activity";
 import { takeUnaskedTeams, teamsLinksOf, type TeamsLink } from "./teams-capture";
 import { teamsTenantOf } from "./teams-confirm";
+import { explainTeamsToPerson, explainTeamsToStranger, isTeamsGreeting } from "./teams-explain";
 import type { TeamsRequest } from "./teams-inbound";
 import { teamsAccountFor } from "./teams-people";
 import { replaceTeamsCard } from "./teams-replace";
@@ -201,13 +202,16 @@ async function about(ws: string, metricId: number, period: string): Promise<stri
   return [w?.name, metric?.name, when].filter(Boolean).join(", ");
 }
 
-/** Anything typed to the bot that is no command. A plain number is taken as the answer when exactly one request is
+/** Anything typed to the bot that is no command. An account nobody is linked to, and a greeting or call for help, get
+ * an explanation. A plain number is taken as the answer when exactly one request is
  * open for the person, and the answer names the Workspace, Metric and period. Anything else from a linked account is a
  * value sent unasked where a Workspace takes one; otherwise the account is asked to use the card. */
 export async function takeTeamsTyped(request: TeamsRequest, event: Extract<TeamsEvent, { kind: "typed" }>, activityKey: string, effects: SubmissionEffects = submissionEffects): Promise<void> {
   const links = await teamsLinksOf(event);
-  // An account nobody is linked to is told nothing.
-  if (!links.length) return;
+  // An account nobody is linked to is told only what to do about that.
+  if (!links.length) return explainTeamsToStranger(request, event, activityKey);
+  // Before capture: a greeting is no value, and is answered with what the app does (teams-explain.ts).
+  if (isTeamsGreeting(event.text)) return explainTeamsToPerson(request, event, activityKey, links);
   const found = PLAIN_NUMBER.test(event.text) ? await onlyOpen(links) : null;
   if (!found || !(await itsOwn(found.delivery, event)) || (await personBlocked(found.delivery.recipient_id))) {
     if (await takeUnaskedTeams(request, event, links, activityKey, effects)) return;

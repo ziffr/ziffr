@@ -519,6 +519,8 @@ Microsoft Teams is a preview, and the box appears only where whoever runs this Z
 2. **Make a code** and, within ten minutes, send the Ziffr app in Teams the message the box shows, which starts with `connect`. The app answers that it connected. A code works once, and only while you are still an Owner or Admin.
 3. The box then says who connected and when. One Teams organisation can be connected to several Workspaces, each with a code of its own.
 
+In its private chat the app also says what to do when it is written to: that the organisation is not connected yet, or, to an account it does not know, to use **Link my Teams account**. To a known person's greeting or `help` it says what it does. These answers name no workspace, person or number, and one chat gets at most three an hour.
+
 **Disconnect Teams** makes the Workspace forget the organisation, everyone's links and any waiting code, and fails what still waits to go by Teams; the app stays until your administrator removes it.
 
 #### What Ziffr sends by Teams

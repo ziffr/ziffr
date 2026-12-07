@@ -2,7 +2,8 @@
 // request with a token; it is checked as Microsoft documents it before anything of the request is read. Each activity
 // is then claimed once, before anything else, so a repeated one changes nothing; only a hash of its ids is kept for
 // that, for 31 days. Acted on: installing and removing the app, `connect <code>`, `link <code>`, answers to a request
-// (teams-replies.ts) and values sent unasked with their buttons (teams-capture.ts). The token covers the sender, the
+// (teams-replies.ts), values sent unasked with their buttons (teams-capture.ts), and greetings or messages from
+// unknown accounts with an explanation (teams-explain.ts). The token covers the sender, the
 // bot and the service address, not the body, so what an activity says is only as trustworthy as the connection it
 // came over: no identity in it proves anything, and answers go only to the token's address.
 import { createHash, createPublicKey, verify } from "node:crypto";
