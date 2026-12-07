@@ -179,7 +179,8 @@ const list = (names: string[], word = "and") => (names.length < 2 ? names.join("
 function ways(n: PackNumber): { asked: string[]; system: boolean } {
   const sources = n.sources ?? SOURCES;
   const named = Object.keys(ANSWERS_BY).filter((s) => sources.includes(s));
-  // Teams is still a preview (spec 0076), so it is named only where it is the one way a person has.
+  // Teams needs a bot of the Installation's own and WhatsApp is a preview (specs 0076, 0075), so each is named only where
+  // it is the one way a person has.
   return { asked: named.filter((s) => (s !== "teams" && s !== "whatsapp") || named.length === 1).map((s) => ANSWERS_BY[s]!), system: sources.includes("api") || Boolean(n.templates?.length) };
 }
 

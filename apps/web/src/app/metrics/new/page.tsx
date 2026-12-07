@@ -44,7 +44,7 @@ import { formulaChoices } from "@ziffr/core/derived-metrics";
 import { workspaceProfile } from "@ziffr/core/workspace-settings";
 import { INDUSTRY_LABEL } from "@ziffr/core/workspace-profile";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
-import { teamsPreview } from "@ziffr/core/teams-api";
+import { teamsOffered } from "@ziffr/core/teams-api";
 import { whatsAppPreviewOn } from "@ziffr/core/whatsapp-connection";
 
 const RULE_HINT: Record<SubmissionRule, string> = {
@@ -72,8 +72,8 @@ const BLANK: MetricDescription = {
 };
 
 
-/** Whether a Source has a box here: Teams and WhatsApp are previews (specs 0076 and 0075). */
-const offered = (id: SourceId) => (id !== "teams" || teamsPreview()) && (id !== "whatsapp" || whatsAppPreviewOn());
+/** Whether a Source has a box here: Teams only where offered (spec 0076), WhatsApp while a preview (spec 0075). */
+const offeredWith = (teams: boolean) => (id: SourceId) => (id !== "teams" || teams) && (id !== "whatsapp" || whatsAppPreviewOn());
 
 export default async function NewMetricPage({ searchParams }: { searchParams: Promise<{ catalog?: string; scratch?: string; copy?: string; derived?: string; add?: string }> }) {
   const sp = await searchParams;
@@ -85,6 +85,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
   const copy = sp.copy ? await draftOrNull(Number(sp.copy)) : null;
   if (sp.copy && !copy) notFound();
 
+  const offered = offeredWith(await teamsOffered((await currentActor()).workspaceId));
   // Near the Workspace Limit, everyone sees how many it holds of how many (spec 0029), on the Catalog and the form.
   const note = nearLimitNote(await metricsOfLimit(await currentActor()));
   // "Add up Metrics", within "Calculated from other Metrics": a Total, which keeps a list instead of a formula.

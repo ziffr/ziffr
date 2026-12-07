@@ -12,7 +12,7 @@ Everyone in the Workspace opens these pages, but what each person may change dep
 | **Owner** | Changes everything, including who else is an Owner and Domain Joining |
 | **Admin** | Changes almost everything, but cannot make or remove Owners, change an Owner's role, or switch Domain Joining |
 | **Member** | Reads most pages, sets their own Away dates and Delivery Preferences, and makes their own Access Keys |
-| **Guest** | The same as a Member, but their Access Keys cannot create anything |
+| **Guest** | The same as a Member, but creates nothing: no Access Keys and no connected assistants. Becoming a Guest revokes the ones they had |
 
 A Workspace can have several Owners, and it always keeps at least one.
 
@@ -196,7 +196,7 @@ A new Organisation is called "<your name>'s Organisation". While nobody has rena
 
 ### Quiet hours
 
-On the same page as the Workspace's time, Owners and Admins can set the default **Quiet hours** for everyone who has set none of their own: the hours (such as 19:00 until 07:00) and the whole days (such as Saturday and Sunday) when Ziffr sends no request for numbers, reminder, Alert or Heads-up message. They wait and go out when the quiet hours end. The default is read in the Workspace's time zone; people can set their own, in their own time zone, under **Your Deliveries**. **Remove** takes the default away. It is recorded in the **Audit Log**.
+On the same page as the Workspace's time, Owners and Admins can set the default **Quiet hours** for everyone who has set none of their own: the hours (such as 19:00 until 07:00) and the whole days (such as Saturday and Sunday) when Ziffr sends no request for numbers, reminder, Alert or Heads-up message. They wait and go out when the quiet hours end. The default is read in the Workspace's time zone; people can set their own, in their own time zone, under **Your channels**. **Remove** takes the default away. It is recorded in the **Audit Log**.
 
 ### Workspace time
 
@@ -340,7 +340,7 @@ An Owner can delete the Workspace under **Settings**, **Workspace**, **Delete th
 
 ### In the demo
 
-The demo's sidebar has the same user menu at the bottom as any Workspace: **My schedule**, **Profile**, **Deliveries** and **Alerts** open from it, so a visitor does not have to find them in the side list. Under **Dashboards** the demo's sidebar shows a few pinned dashboards (where the demo is read-only, pinning is off there, so they stay as they are; where visitors may change it, pins and your main dashboard are kept in your own browser). A change the demo refuses says "The demo can't be changed." with **Try it with a trial of your own** beside it.
+The demo's sidebar has the same user menu at the bottom as any Workspace: **My schedule**, **Profile**, **Your channels** and **Alerts** open from it, so a visitor does not have to find them in the side list. Under **Dashboards** the demo's sidebar shows a few pinned dashboards (where the demo is read-only, pinning is off there, so they stay as they are; where visitors may change it, pins and your main dashboard are kept in your own browser). A change the demo refuses says "The demo can't be changed." with **Try it with a trial of your own** beside it.
 
 In the demo nobody changes these settings, also where visitors may change the rest of it (they would change what every visitor sees): the page shows them without the controls and says "The demo can't be changed." The demo has no Workspace time: its date is the pretend date on the Workflows page. Its year starts in January, it writes numbers as 1,234.5, and it computes Attainment by ratio.
 
@@ -429,7 +429,7 @@ Domain Joining is off by default and does not work for public mail providers.
 
 A **Group** is a named set of people, such as Management or Sales. You share things with a Group, or limit a question's Thread to one, and whoever joins the Group later gets the same.
 
-**Away.** The dates a person is not available, from and to. While someone is **Away**, Prompts meant for them go to their **Stand-in**. Each person sets their own dates in their panel on **People** or under **Your Deliveries**, and Ziffr saves them as soon as both dates are picked. Owners and Admins can set them for anyone. **Clear** removes them. The person's row shows "Away" with the dates while they apply.
+**Away.** The dates a person is not available, from and to. While someone is **Away**, Prompts meant for them go to their **Stand-in**. Each person sets their own dates in their panel on **People** or under **Your channels**, and Ziffr saves them as soon as both dates are picked. Owners and Admins can set them for anyone. **Clear** removes them. The person's row shows "Away" with the dates while they apply.
 
 **Groups tab.** It lists each Group with the number of people in it. **Everyone in the workspace** comes first and is fixed: all members except Guests, kept up to date by Ziffr. Choose a Group to open its people beside the page. Owners and Admins:
 
@@ -513,11 +513,15 @@ WhatsApp is never a fallback: only people who chose it get messages there. Outsi
 
 ### Microsoft Teams
 
-Microsoft Teams is a preview, and the box appears only where whoever runs this Ziffr switched the preview on and set up a Teams bot. Owners and Admins see it, and once an organisation is connected every member sees their own part of it (never in the demo or a Practice Workspace).
+The box appears only where whoever runs this Ziffr set up a Teams bot. Owners and Admins see it, and once an organisation is connected every member sees their own part of it (never in the demo or a Practice Workspace).
 
-1. **Download the app file.** Your Teams administrator uploads it in the Teams admin center (**Teams apps**, then **Manage apps**) and installs it for the people concerned. It can take some minutes to appear in Teams. The administrator uploads it again only when the box shows a new app file version.
-2. **Make a code** and, within ten minutes, send the Ziffr app in Teams the message the box shows, which starts with `connect`. The app answers that it connected. A code works once, and only while you are still an Owner or Admin.
-3. The box then says who connected and when. One Teams organisation can be connected to several Workspaces, each with a code of its own.
+Owners and Admins set it up under **Set up Teams for your workspace** (once connected: **Teams setup for your workspace**).
+
+1. **Add Ziffr to Teams.** **Download the app file** and upload it in Teams (**Apps**, **Manage your apps**, **Upload an app**). If Teams does not let you, your Teams administrator uploads it in the Teams admin center and installs it for the people concerned. It can take some minutes to appear. Upload it again only when the box shows a new version.
+2. **Connect it.** **Open Teams and send** opens your chat with the Ziffr app with a `connect` message typed: press send within ten minutes. Under **Teams didn't open?** you can copy the message instead. A code works once, and only while you are still an Owner or Admin.
+3. The page updates by itself and says who connected and when. Connecting also links your own Teams account when the account that sent the message has the address you sign in with, unless you had already linked one with a code; **Your Teams** names the account, and **Not me** removes it. Otherwise connecting only connects the organisation, and each person links their own account. Sending someone else's code never links the sender. One Teams organisation can be connected to several Workspaces, each with a code of its own.
+
+When the app is added to a chat, and to `help` or a greeting, it says what it can and cannot do: it collects numbers and is no chat assistant. To an account it does not know it says how to link, in the same words whether or not the organisation is connected. These answers name no workspace, person or number, and one chat gets at most three an hour. A message without a number that it cannot use gets "I didn't understand that."
 
 **Disconnect Teams** makes the Workspace forget the organisation, everyone's links and any waiting code, and fails what still waits to go by Teams; the app stays until your administrator removes it.
 
@@ -542,7 +546,7 @@ An answer on a card gets a short reply from the app, or the card changes. The Te
 
 Ziffr looks for a person only among the people of the connected organisation who have the Ziffr app: a member by the address they sign in with, a Contact by the address the Workspace keeps, compared with the sign-in name Teams gives. The email address Teams gives counts too, but only when it ends in the same domain as the sign-in name, because an administrator can set it to any address. Someone Ziffr does not find this way links their account with a code. Nobody can link another person's account, Owners and Admins included.
 
-- **Your address in Teams differs.** Under **Your Teams account**, choose **Link my Teams account** and, within ten minutes, send the Ziffr app from your own account the message shown, which starts with `link`. A code works once. This link counts before any match by address. A code does not work from an account someone else in the workspace already linked with a code. **Forget me on Teams** removes it; Ziffr may then find you by your address again.
+- **Your address in Teams differs.** Under **Your Teams**, choose **Open Teams and send** (or **Link my Teams account** where Ziffr found another account by your address): Teams opens with a `link` message typed. Send it from your own account within ten minutes. A code works once. This link counts before any match by address. A code does not work from an account someone else in the workspace already linked with a code. **Not me** removes it; Ziffr may then find you by your address again.
 - **A Contact's address differs.** The Contact makes a code on their [personal form](10-metrics.md#the-personal-form-link) with **Link my Teams account**, sends it to the app, and receives an email at the address the Workspace keeps. Nothing is connected until they open its link, type the four-digit number the app showed in their chat, and press **Confirm**, within 30 minutes. Three wrong numbers end the request, and at most three such emails go out in an hour and five in a day. Removing the Ziffr app in Teams disconnects them.
 
 Your Teams administrators can change addresses and take over accounts of the organisation. Connecting it means trusting them with that, as with Slack.
@@ -582,7 +586,7 @@ One card per **Connector**, each with what it can do (receives values, sends rem
 | **Slack** | Direct messages from the Ziffr app; answers in the thread come back. Real once Slack is connected. |
 | **Telegram** | Messages from Ziffr's bot in Telegram; replying to one answers in Ziffr. Real once the Workspace turned Telegram on, for everyone who connected their own Telegram. |
 | **WhatsApp** | Messages from the Workspace's own WhatsApp number, which Meta bills to its WhatsApp Business account (a [preview](#whatsapp)). Real once an Owner or Admin connected it and people linked their own WhatsApp; otherwise Ziffr only records what it would send. |
-| **Ticket system** | Tasks become tickets; comments come back, and closing a ticket marks the task done. Not live yet: Ziffr only records what it would send. |
+| **Ticket system** | Not live yet, and not a choice for anyone's messages. The demo shows examples of it in its Outbox. |
 
 The cards for Slack, Microsoft Teams, Telegram and WhatsApp each have **How to set up**, which opens that app's page in the documentation ([Slack](../guides/slack.md), [Microsoft Teams](../guides/teams.md), [Telegram](../guides/telegram.md), [WhatsApp](../guides/whatsapp.md)) in a new tab. It says first what an Owner or Admin does, then what whoever runs Ziffr does once.
 
@@ -595,7 +599,7 @@ The **Who gets what** tab: a table of **Delivery Preferences**: one row per pers
 On a phone each person is a card, with the four choices under their name.
 
 - The first row, **Team default**, covers everyone who leaves a column open. Only Owners and Admins change it. Without a team default, Ziffr uses email.
-- Your own row is marked "you". Change it here or under **Your Deliveries**. Everyone else's row is greyed out.
+- Your own row is marked "you". Change it here or under **Your channels**. Everyone else's row is greyed out.
 - Under **Prompts and reminders** a person can pick up to three ways, in order: the first select is the first way, the others are **Also by**. A Prompt goes by every way in the list at once and the first answer counts; reminders go by the first way only. The team default can be a list too. Where there is neither, the column reads "Default: every way you've connected".
 - A Prompt goes by your choice only where the Metric accepts answers: its **Values arrive by** list decides. Otherwise it goes by the first way both allow where you can be reached, in the order Slack, Telegram, email, and nothing is sent elsewhere if none reaches you: the Prompt waits in the **Outbox** as "Not sent" and the Metric's owner is told once. The Metric page shows where each person's next Prompt goes ("By Slack and email").
 - Replies about a question or task stay where it started, so a ticket collects its comments. Whoever asks a question can pick another way for that one message.
@@ -717,7 +721,9 @@ Each key shows its name, what it may do, the day it ends (or "revoked") and, for
 | --- | --- | --- |
 | Owner | Every key in the Workspace and its Access Log | Any key |
 | Admin | Every key in the Workspace and its Access Log | Their own keys |
-| Member or Guest | Their own keys | Their own keys |
+| Member | Their own keys | Their own keys |
+
+A Guest has no Access Keys. Someone who becomes a Guest has theirs revoked.
 
 The demo has no Access Keys, because a key there would act as a made-up person for anyone.
 
@@ -823,7 +829,7 @@ If you want these figures as Metrics of their own, with a dashboard, Targets and
 
 ### The monthly email
 
-Owners (not Admins) get one plain-text email a month about the same lists, in the first days of the month, only when something is unused. It says how many dashboards, decks and Metrics were not opened for 90 days, how many Metrics have no values and how many Submitters have sent none, names at most five of each ("and 3 more") and links to this page. It holds no values, no counts per item and no answers, and it names only what that Owner sees on the page. It is never sent for the demo, for a trial, for a workspace still within its first 90 days of counting, or when nothing is unused, and never twice in a month. Each Owner can switch it off under **Your Deliveries** (one setting for all their workspaces, see [Your settings](17-your-settings.md)) or with the unsubscribe link in the email, which needs no sign-in. Where Ziffr sends no email, nothing is sent. Self-hosters with Docker Compose get it from the clock; others call `POST /api/jobs/usage-digest` daily ([jobs](../guides/jobs.md)).
+Owners (not Admins) get one plain-text email a month about the same lists, in the first days of the month, only when something is unused. It says how many dashboards, decks and Metrics were not opened for 90 days, how many Metrics have no values and how many Submitters have sent none, names at most five of each ("and 3 more") and links to this page. It holds no values, no counts per item and no answers, and it names only what that Owner sees on the page. It is never sent for the demo, for a trial, for a workspace still within its first 90 days of counting, or when nothing is unused, and never twice in a month. Each Owner can switch it off under **Your channels** (one setting for all their workspaces, see [Your settings](17-your-settings.md)) or with the unsubscribe link in the email, which needs no sign-in. Where Ziffr sends no email, nothing is sent. Self-hosters with Docker Compose get it from the clock; others call `POST /api/jobs/usage-digest` daily ([jobs](../guides/jobs.md)).
 
 ## Audit log
 

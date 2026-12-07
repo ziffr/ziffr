@@ -44,7 +44,7 @@ Ziffr is a Next.js app on top of a Supabase project (Postgres and its sign-in se
 | A scheduler | Calls two jobs, hourly and every few minutes | yes, for Workflows to run and email to be retried |
 | A mailbox for replies | One IMAP mailbox only for Ziffr, for replies by email (or, as the advanced option, a domain whose mail is forwarded to Ziffr) | optional |
 | A Slack app | Made from the manifest in the [Slack](slack.md) guide, for messages and answers on Slack | optional |
-| A Microsoft Teams bot (preview) | An Azure Bot as the [Microsoft Teams](teams.md) guide says | optional |
+| A Microsoft Teams bot | An Azure Bot as the [Microsoft Teams](teams.md) guide says | optional |
 | A Telegram bot | Made with @BotFather as the [Telegram](telegram.md) guide says, for messages and answers by Telegram. Ziffr's [logo and chat pictures](../brand/README.md) are there to upload | optional |
 
 Ziffr keeps everything in Postgres. The server makes outgoing connections only to Supabase and to your SMTP server, and to Slack and Telegram once you set them up.
@@ -114,7 +114,7 @@ Set these where the app runs. `.env.example` has them all with a comment each.
 | `ZIFFR_ADMIN_URL` | An address of its own for the Installation settings, such as `https://admin.example.com`, optional: they then answer only there ([how](#an-address-of-its-own-for-the-installation-settings)) |
 | `ZIFFR_JOB_SECRET` | The secret your scheduler sends to the jobs, at least 32 characters ([jobs](jobs.md)) |
 | `ZIFFR_INBOUND_DOMAIN`, `ZIFFR_INBOUND_SECRET`, `ZIFFR_INBOUND_AUTHSERV_ID` | Replies by email by the signed forward, the advanced option ([email](email.md#with-a-signed-forward-advanced)). Without `ZIFFR_INBOUND_AUTHSERV_ID`, no provider vouches for senders, so each reply is held until the person confirms it with a one-time link emailed to the address on file (a forged sender never sees the link); the Installation Settings page says so while it is empty |
-| `ZIFFR_ADMIN_MFA` | `required` makes every Installation Admin set up an authenticator app and give a code before any page of the panel opens; `off` (the default) does not. Always required on Ziffr's hosted service. The Docker setup turns authenticator apps on in the sign-in service either way, with the hook that counts wrong codes there too; on a hosted Supabase project switch on the "MFA verification attempt" hook (function `second_factor_verification_hook`) under Authentication > Hooks, or the lock covers only Ziffr's own code page |
+| `ZIFFR_ADMIN_MFA` | `required` makes every Installation Admin set up an authenticator app and give a code before any page of the panel opens; `off` (the default) does not. Always required on Ziffr's hosted service. The Docker setup turns authenticator apps on in the sign-in service either way, with the hook that counts wrong codes there too and takes a first set-up only when Ziffr allowed it after a fresh sign-in; on a hosted Supabase project switch on the "MFA verification attempt" hook (function `second_factor_verification_hook`) under Authentication > Hooks, or both rules hold only on Ziffr's own pages |
 | `ZIFFR_PROXY_HOPS` | How many proxies in front of Ziffr add to `X-Forwarded-For` (usually `1`). Lets the sign-in limit count per network address; without it only the per-address limits apply. Action links (answer or approve from a message) then count only per link, not per address: set it so a client that guesses codes is also stopped by its address. A public demo that visitors may change needs it, and `ZIFFR_DEMO_ADDRESS_KEY` beside it: see [Running a public demo that visitors may change](#running-a-public-demo-that-visitors-may-change). Also lets the Webhook inbound gate count failed requests per address and remember real senders: without it a flood of failed requests past 600 a minute locks out the real sender until it stops |
 | `ZIFFR_REMOTE_MCP` | The remote MCP Server at `<ZIFFR_SITE_URL>/mcp`, for assistants such as Claude.ai. On by default where `ZIFFR_SITE_URL` is https, off otherwise; `1` turns it on, `0` off. Never in a demo-only Ziffr |
 | `ZIFFR_TELEGRAM_BOT_TOKEN` (with `ZIFFR_SECRETS_KEY`) | Telegram, optional ([Telegram](telegram.md)); Telegram sends answers to `ZIFFR_SITE_URL`, which must be https |
@@ -281,6 +281,18 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_SLACK_CLIENT_ID` | Client ID | `1234567890.1234567890` | On the app's Basic Information page in Slack, under App Credentials. |
 | `ZIFFR_SLACK_CLIENT_SECRET` | Client Secret | secret | Under App Credentials too: choose Show and copy it. |
 | `ZIFFR_SLACK_SIGNING_SECRET` | Signing Secret | secret | Under App Credentials too. Slack signs every request it sends Ziffr with it. |
+
+<!-- vale Ziffr.Terms = NO -->
+
+**Microsoft Teams**
+
+| Setting | On the page | Example or choices | What it does |
+| --- | --- | --- | --- |
+| `ZIFFR_TEAMS_APP_ID` | App ID | `00000000-0000-0000-0000-000000000000` | The Application (client) ID of the app registration behind your Azure Bot. |
+| `ZIFFR_TEAMS_APP_SECRET` | Client secret | secret | A client secret of that app registration: its value, not its Secret ID. It expires on the date you chose for it. |
+| `ZIFFR_TEAMS_TENANT_ID` | Tenant ID | `00000000-0000-0000-0000-000000000000` | The Directory (tenant) ID of the organisation the app registration belongs to. |
+
+<!-- vale Ziffr.Terms = YES -->
 
 **Slide editor**
 

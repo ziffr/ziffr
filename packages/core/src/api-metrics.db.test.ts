@@ -112,10 +112,13 @@ describe("createMetricWithKey", () => {
     const { key: reader } = await keyFor(w, ben, "member", ["metrics:read"]);
     await expect(createMetricWithKey(reader, { name: "X" }, fx())).rejects.toEqual(forbidden);
     await expect(keyFor(w, gus, "guest")).rejects.toEqual(forbidden);
-    expect((await keyFor(w, gus, "guest", ["metrics:read"])).key).toBeTruthy();
+    await expect(keyFor(w, gus, "guest", ["metrics:read"])).rejects.toEqual(forbidden);
     const { secret } = await keyFor(w, ben);
     await db().from("memberships").update({ role: "guest" }).eq("workspace_id", w.id).eq("user_id", ben);
-    await expect(createMetricWithKey((await actorForKey(secret))!, { name: "X" }, fx())).rejects.toEqual(forbidden);
+    expect(await actorForKey(secret)).toBeNull();
+    // The core refuses a Guest on its own too, should one ever be handed a key's Actor.
+    const guestKey: KeyActor = { personId: gus, workspaceId: w.id, role: "guest", key: { id: "0", scopes: ["metrics:write"] } };
+    await expect(createMetricWithKey(guestKey, { name: "X" }, fx())).rejects.toEqual(forbidden);
     const demoKey: KeyActor = { personId: "sara", workspaceId: DEMO_WORKSPACE_ID, role: "owner", key: { id: "0", scopes: ["metrics:write"] } };
     await expect(createMetricWithKey(demoKey, { name: "X" }, fx())).rejects.toEqual(forbidden);
     const { data } = await db().from("metrics").select("id").eq("workspace_id", w.id);
@@ -216,7 +219,7 @@ describe("the Unusual Value check with a key", () => {
   });
 
   it("is never given to a Guest's key", () => {
-    expect(() => checkKeyRequest({ personId: "g", workspaceId: "w", role: "guest" }, ["metrics:read", "metrics:edit"], new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10))).toThrow(/cannot change Metrics/);
+    expect(() => checkKeyRequest({ personId: "g", workspaceId: "w", role: "guest" }, ["metrics:read", "metrics:edit"], new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10))).toThrow(/Guest creates nothing/);
   });
 });
 
@@ -279,7 +282,7 @@ describe("Sources and Submitters with a key", () => {
     await expect(setSubmittersWithKey({ ...key, role: "guest" }, mine.slug, { add: [ann] }, effects)).rejects.toThrow(/may not change Metrics/);
     // Sources through the same Metric patch as targets.
     expect((await updateMetricWithKey(key, mine.slug, { sources: ["mail"] })).sources).toEqual(["mail"]);
-    // With the Teams preview off, naming every other stored Source keeps a stored `teams`.
+    // Without a Teams bot, naming every other stored Source keeps a stored `teams`.
     await db().from("metrics").update({ sources: ["mail", "teams"] }).eq("id", mine.id);
     expect((await updateMetricWithKey(key, mine.slug, { sources: ["mail"] })).sources).toEqual(["mail", "teams"]);
     expect((await updateMetricWithKey(key, mine.slug, { sources: ["slack"] })).sources).toEqual(["slack"]);

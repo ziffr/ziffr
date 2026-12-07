@@ -5,6 +5,9 @@ import { resetDemoWorkspace } from "./demo-reset";
 import { DEMO_ROLES, seedDemoRolePacks } from "./demo-role-packs";
 import { getMetrics } from "./workspace-data";
 import { visibleMetricIds } from "./access";
+import { JANUARY } from "./periods";
+import { completePeriods } from "./snapshot-periods";
+import { workspaceToday } from "./workspace-clock";
 import { DEMO_WORKSPACE_ID as demo } from "./team";
 
 const rows = async (table: string, columns: string) => ((await db().from(table).select(columns).eq("workspace_id", demo).throwOnError()).data ?? []) as unknown as Record<string, unknown>[];
@@ -55,12 +58,46 @@ describe("the demo's roles", () => {
     }
   });
 
+  it("keeps the shared demo's name through a reset", async () => {
+    const { data } = await db().from("workspaces").select("name").eq("id", demo).single().throwOnError();
+    expect(data?.name).toBe("Northwind Goods (shared demo)");
+  });
+
   it("gives the Guest nothing new", async () => {
     const mine = (await rows("shares", "object_type, user_id")).filter((s) => s.user_id === "greta").map((s) => s.object_type).sort();
     expect(mine).toEqual(["dashboard", "metric", "metric"]);
     const metrics = await getMetrics(demo);
     const seen = await visibleMetricIds(demo, "greta", metrics);
     expect(metrics.filter((m) => seen.has(m.id) && ["Cash balance", "Headcount", "Closed-won value"].includes(m.name))).toEqual([]);
+  });
+
+  // What each role's weekly or monthly meeting reads has to add up.
+  it("tells a story that adds up", async () => {
+    const metrics = await rows("metrics", "id, slug, total_targets");
+    const observations = (await db().from("observations").select("metric_id, period_start, value").eq("workspace_id", demo).gte("period_start", new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10)).order("period_start").limit(5000).throwOnError()).data ?? [];
+    const of = (slug: string) => new Map(observations.filter((o) => o.metric_id === metrics.find((m) => m.slug === slug)?.id).map((o) => [String(o.period_start), Number(o.value)]));
+    const leads = of("new-leads");
+    expect(leads.size).toBeGreaterThan(0);
+    for (const [month, qualified] of of("qualified-leads")) expect(qualified, month).toBeLessThan(leads.get(month)!);
+    const team = metrics.find((m) => m.slug === "team-commit")!;
+    expect(team.total_targets).toBe("parts");
+    expect((await rows("total_parts", "total_id")).filter((p) => p.total_id === team.id)).toHaveLength(2);
+    const [opened, closed, open] = ["support-tickets-weekly", "tickets-closed", "open-tickets"].map(of);
+    const weeks = [...open.keys()].slice(-4);
+    for (let i = 1; i < weeks.length; i++) expect(open.get(weeks[i]), weeks[i]).toBe(open.get(weeks[i - 1])! + opened.get(weeks[i])! - closed.get(weeks[i])!);
+  });
+
+  // No weekly number is left open on purpose: the demo's open periods are monthly (Gross margin, Return rate).
+  it("runs every weekly number on a Dashboard to the last complete week", async () => {
+    const last = completePeriods("week", await workspaceToday(demo), 1, JANUARY)[0].start;
+    const shown = new Set((await rows("widgets", "dashboard_id, metric_ids")).filter((w) => w.dashboard_id).flatMap((w) => w.metric_ids as number[]));
+    // A calculated number and a Total take no values of their own; their inputs are the Pack's, seeded with the rest.
+    const weekly = (await rows("metrics", "id, slug, period, formula")).filter((m) => m.period === "week" && !m.formula && shown.has(Number(m.id)));
+    expect(weekly.map((m) => m.slug)).toContain("refunds-weekly");
+    for (const m of weekly) {
+      const { data } = await db().from("observations").select("period_start").eq("workspace_id", demo).eq("metric_id", Number(m.id)).order("period_start", { ascending: false }).limit(1).throwOnError();
+      expect(data?.[0]?.period_start, String(m.slug)).toBe(last);
+    }
   });
 
   it("makes each role's Deck in place of the plain one", async () => {

@@ -82,13 +82,13 @@ export function targetNote(metric: Metric, period: string | undefined, series: b
 
 /** What stands in place of the chart while there is no value to draw. `problem` is why a formula's inputs cannot be
  * combined; `seen` the Metrics this person sees. */
-export function NoValues({ metric, problem, seen, aimed, offer }: { metric: Metric; problem: string | null; seen: Metric[]; aimed: Record<number, Point[]>; /** Set for someone who submits the Metric. */ offer?: RecordingOffer | null }) {
+export function NoValues({ metric, teams, problem, seen, aimed, offer }: { metric: Metric; /** Whether Teams is offered here. */ teams: boolean; problem: string | null; seen: Metric[]; aimed: Record<number, Point[]>; /** Set for someone who submits the Metric. */ offer?: RecordingOffer | null }) {
   const box = "rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-10 text-center text-sm text-muted-foreground";
   // A Derived Metric whose inputs cannot be combined says why, instead of an empty chart (spec 0022).
   if (problem) return <div role="status" className={box}>{problem}</div>;
   if (metric.total || metric.reads_total) return <div role="status" className={box}>{noValuesWords(metric)}</div>;
   if (metric.formula) return <div role="status" className={box}>No values yet. {targetProblem(metric, seen, aimed) ?? "It has one for each period in which every Metric it is calculated from has a value."}</div>;
-  const how = <>They arrive by {offeredWays(metric.sources).map((s) => SOURCE_LABEL[s]).join(" or ")}. <Link href="?tab=settings" className="inline-flex min-h-11 items-center underline sm:min-h-0">See who submits</Link>.</>;
+  const how = <>They arrive by {offeredWays(metric.sources, teams).map((s) => SOURCE_LABEL[s]).join(" or ")}. <Link href="?tab=settings" className="inline-flex min-h-11 items-center underline sm:min-h-0">See who submits</Link>.</>;
   if (!offer) return <div className={box}>No values yet. {how}</div>;
   return (
     <div className={cn(box, "flex flex-col items-center gap-3 max-sm:p-5")}>

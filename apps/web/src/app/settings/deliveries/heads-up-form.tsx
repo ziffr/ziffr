@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
 import { setHeadsUpChoices, unmuteHeadsUpMetric } from "@/app/heads-up-actions";
-import { SettingsSection } from "@/components/page-templates";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 
@@ -21,16 +20,16 @@ export function HeadsUpForm({ show, byMessage, muted, canEdit }: { show: boolean
     catch (e) { undo(); toast.error("Not saved", { description: shown(e) }); }
   });
   return (
-    <SettingsSection title="Heads-ups" description="Ziffr looks through the Metrics you may see and tells you, in plain words, when two of them start moving together or stop. Nothing is told when there is nothing to say.">
+    <div className="space-y-3">
       <label className="flex min-h-11 items-start gap-3 text-sm">
         <Checkbox className="mt-0.5" checked={shownOn} disabled={pending || !canEdit}
           onCheckedChange={(on) => { setShown(on); save({ show: on }, on ? "Heads-ups are shown again" : "Heads-ups are off for you", () => setShown(!on)); }} />
-        <span>Show me Heads-ups under Analyze<span className="block text-muted-foreground">When you turn this off you also get none by message.</span></span>
+        <span>Heads-ups<span className="block text-muted-foreground">Things Ziffr notices, such as a trend turning around or a target slipping out of reach. Shown under Analyze.</span></span>
       </label>
       <label className="flex min-h-11 items-start gap-3 text-sm">
         <Checkbox className="mt-0.5" checked={told} disabled={pending || !canEdit || !shownOn}
           onCheckedChange={(on) => { setTold(on); save({ byMessage: on }, on ? "You will be told by message" : "No more messages", () => setTold(!on)); }} />
-        <span>Also tell me by message<span className="block text-muted-foreground">The strongest ones, at most 3 a week, by the way you get replies and updates. The rest wait under Analyze.</span></span>
+        <span>Also send me the strongest ones<span className="block text-muted-foreground">At most 3 a week, where you get replies and updates.</span></span>
       </label>
       {muted.length > 0 && (
         <div className="space-y-1">
@@ -39,13 +38,13 @@ export function HeadsUpForm({ show, byMessage, muted, canEdit }: { show: boolean
             {muted.map((m) => (
               <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
                 <span className="min-w-0 [overflow-wrap:anywhere]">{m.name}</span>
-                <Button variant="outline" size="sm" disabled={pending || !canEdit} onClick={() => start(async () => { try { unwrap(await unmuteHeadsUpMetric(m.id)); toast.success(`${m.name} is not muted any more`); router.refresh(); } catch (e) { toast.error("Not saved", { description: shown(e) }); } })}>Hear about it again</Button>
+                <Button variant="outline" size="sm" className="max-md:min-h-11" disabled={pending || !canEdit} onClick={() => start(async () => { try { unwrap(await unmuteHeadsUpMetric(m.id)); toast.success(`${m.name} is not muted any more`); router.refresh(); } catch (e) { toast.error("Not saved", { description: shown(e) }); } })}>Hear about it again</Button>
               </li>
             ))}
           </ul>
         </div>
       )}
       {!canEdit && <p className="text-sm text-muted-foreground">Heads-up choices can&apos;t be changed in the demo.</p>}
-    </SettingsSection>
+    </div>
   );
 }

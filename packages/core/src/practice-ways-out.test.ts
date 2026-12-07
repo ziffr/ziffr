@@ -49,6 +49,7 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/teams-replies.ts": "say() and hint() ask heldBack, and whether sending is held back, in the Workspace they answer about, before they send",
   "packages/core/src/teams-say.ts": "the send itself, to the account that wrote: every caller of sendTeams is a way out of its own below and asks first",
   "packages/core/src/teams-capture.ts": "answer() asks mayAnswer and whether sending is held back before each message; a notice goes only through answer(); nothing is recorded for a sender nothing may be sent to",
+  "packages/core/src/teams-explain.ts": "explaining itself asks heldBack of every Workspace connected to the organisation, or of the linked person and whether sending is held back; only fixed words go, and where none is connected there is no Workspace",
   // WhatsApp. A Workspace connects its own number, and never in a Practice Workspace.
   "packages/core/src/whatsapp-api.ts": "the call itself; connectWhatsApp asks assertMayLeave first, sendWhatsAppDelivery asks heldBack with the very recipient, and the template calls need a connection no Practice Workspace can make",
   // Requests.

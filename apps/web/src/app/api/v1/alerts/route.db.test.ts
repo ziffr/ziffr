@@ -143,11 +143,17 @@ describe("Alerts over HTTP", () => {
     expect((await create(k.req("POST", "/alerts", { metric: cash.slug, condition: { kind: "below", value: "ten" } }), undefined)).status).toBe(422);
   });
 
-  it("lets a Guest who sees a Metric make an Alert on it, and holds nothing for the creator who is no longer in the Workspace", async () => {
-    const { w, gia, cash } = await setup();
-    const k = await keyFor(w, gia, "guest");
-    expect((await create(k.req("POST", "/alerts", { metric: cash.slug, condition: { kind: "at_or_above", value: "1.5" } }), undefined)).status).toBe(201);
-    await w.dropMember(gia);
+  // A Guest has no Access Key; that a Guest sets Alerts on Metrics shared with them is proven in the core's alerts.db.test.ts.
+  it("gives a Guest no key, and answers no call for a creator who became a Guest or left the Workspace", async () => {
+    const { w, ben, gia, cash } = await setup();
+    await expect(keyFor(w, gia, "guest")).rejects.toThrow(/Guest creates nothing/);
+    const k = await keyFor(w, ben, "member");
+    const body = { metric: cash.slug, condition: { kind: "at_or_above", value: "1.5" } };
+    expect((await create(k.req("POST", "/alerts", body), undefined)).status).toBe(201);
+    await w.setRole(ben, "guest");
+    expect((await create(k.req("POST", "/alerts", body), undefined)).status).toBe(401);
+    expect((await list(k.req("GET", "/alerts"), undefined)).status).toBe(401);
+    await w.dropMember(ben);
     expect((await list(k.req("GET", "/alerts"), undefined)).status).toBe(401);
   });
 });

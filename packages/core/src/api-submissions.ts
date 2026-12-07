@@ -22,7 +22,7 @@ import { SOURCE_LABEL } from "./format";
 import { yearStartFor } from "./fiscal-year";
 import { unusualWarning } from "./workflow-engine";
 import { workspaceToday } from "./workspace-clock";
-import { offeredWays } from "./teams-api";
+import { offeredWays, teamsOffered } from "./teams-api";
 
 /** Refusals in words that hold nothing but the rule, for keys that may not read values (and Feeds, which never do). */
 export const REFUSED: Record<string, string> = {
@@ -127,7 +127,7 @@ export async function submitObservation(actor: Actor | KeyActor, slug: string, i
   // A key that reads is told which Sources the Metric takes and how to change them, so a Metric made without the API
   // Source is not a dead end (ticket #612); one that may not read learns nothing it could not send.
   if (!result.ok && result.outcome === "rejected_source" && reads) {
-    const accepted = offeredWays(metric.sources).map((x) => SOURCE_LABEL[x] ?? x).join(", ") || "none";
+    const accepted = offeredWays(metric.sources, await teamsOffered(actor.workspaceId)).map((x) => SOURCE_LABEL[x] ?? x).join(", ") || "none";
     return { ok: false, reason: "refused", detail: `${metric.name} doesn’t accept values from the API. It accepts values from: ${accepted}. The Metric's owner or an Editor can turn the API Source on with update_metric (sources: list every Source to keep, api among them; PATCH /metrics/{slug} for programs), or in the Metric's settings in Ziffr.` };
   }
   // A refused breakdown is told in its own words even to a key that may not read: they name only the rows it sent.

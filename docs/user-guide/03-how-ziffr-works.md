@@ -21,7 +21,7 @@ Think of Ziffr as a house with one front desk. People and programs come in throu
                  Metrics, values, history, dashboards, decks
 ```
 
-- **The doors.** The web app you use in the browser; email, Slack, Telegram and Microsoft Teams (a preview), where people answer Prompts; the API, through which programs and Feeds send values; and the MCP Server, which lets an AI assistant read numbers and send values.
+- **The doors.** The web app you use in the browser; email, Slack, Telegram and Microsoft Teams, where people answer Prompts; the API, through which programs and Feeds send values; and the MCP Server, which lets an AI assistant read numbers and send values.
 - **The front desk.** One set of rules decides, for every request, who is asking, in which Workspace, and whether they may see or do it. There is no back door: the web app, the API and the AI assistant all go through the same checks, so a number hidden from you in the browser is also hidden from your programs.
 - **The archive.** All numbers, their history and everything built on them live in one database. Each Workspace is kept apart from every other one; nothing is shared across Workspaces.
 

@@ -7,10 +7,11 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { giveSecondFactorCode, startSecondFactor, type Enrolment } from "@/app/second-factor-actions";
+import { signInAgainForSecondFactor } from "@/app/auth-actions";
 
 /** What the page needs: what the session still has to do, the factor to ask a code of, and until when a lock lasts. */
-export function SecondFactorForm({ state, setting, factorId, lockedUntil, lastVerifiedAt }: {
-  state: "ok" | "enrol" | "code"; setting: "required" | "off"; factorId: string | null; lockedUntil: string | null; lastVerifiedAt: string | null;
+export function SecondFactorForm({ state, setting, factorId, lockedUntil, lastVerifiedAt, needsSignIn }: {
+  state: "ok" | "enrol" | "code"; setting: "required" | "off"; factorId: string | null; lockedUntil: string | null; lastVerifiedAt: string | null; needsSignIn: boolean;
 }) {
   const [enrolment, setEnrolment] = useState<Enrolment | null>(null);
   const [code, setCode] = useState("");
@@ -25,8 +26,9 @@ export function SecondFactorForm({ state, setting, factorId, lockedUntil, lastVe
       <section className="max-w-xl space-y-3 text-sm">
         <p>{factorId ? "Your authenticator app is set up." : setting === "required" ? "" : "No second factor is required on this Installation."}</p>
         {lastVerifiedAt && <p className="text-muted-foreground">Last code given {new Date(lastVerifiedAt).toLocaleString("en-GB")}.</p>}
-        {!factorId && setting === "off" && (
-          <Button type="button" variant="outline" disabled={pending} onClick={() => start(async () => { const r = await startSecondFactor(); if ("error" in r) setError(r.error); else setEnrolment(r); })}>Set up an authenticator app</Button>
+        {!factorId && setting === "off" && needsSignIn && <SignInAgain />}
+        {!factorId && setting === "off" && !needsSignIn && (
+          <Button type="button" variant="outline" disabled={pending} onClick={() => start(async () => { const r = await startSecondFactor(); if ("error" in r) { setError(r.error); router.refresh(); } else setEnrolment(r); })}>Set up an authenticator app</Button>
         )}
         {factorId && setting === "required" && <NewCode factorId={factorId} />}
         {error && <p role="alert" className="text-destructive">{error}</p>}
@@ -38,10 +40,11 @@ export function SecondFactorForm({ state, setting, factorId, lockedUntil, lastVe
     <section aria-labelledby="sf-heading" className="max-w-xl space-y-4">
       <h2 id="sf-heading" className="font-medium">{state === "code" ? "Enter your code" : "Set up your second factor"}</h2>
       {lockedUntil && <p role="alert" className="text-sm text-destructive">Too many wrong codes. Try again after {new Date(lockedUntil).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}.</p>}
-      {state === "enrol" && !enrolling && (
+      {state === "enrol" && needsSignIn && <SignInAgain />}
+      {state === "enrol" && !enrolling && !needsSignIn && (
         <>
           <p className="text-sm text-muted-foreground">Installation Admins need a code from an authenticator app to open this panel. Set one up now: it takes a minute.</p>
-          <Button type="button" disabled={pending || !!lockedUntil} onClick={() => start(async () => { const r = await startSecondFactor(); if ("error" in r) setError(r.error); else setEnrolment(r); })}>Set up an authenticator app</Button>
+          <Button type="button" disabled={pending || !!lockedUntil} onClick={() => start(async () => { const r = await startSecondFactor(); if ("error" in r) { setError(r.error); router.refresh(); } else setEnrolment(r); })}>Set up an authenticator app</Button>
         </>
       )}
       {enrolling && (
@@ -75,6 +78,17 @@ export function SecondFactorForm({ state, setting, factorId, lockedUntil, lastVe
       )}
       {error && <p id="sf-error" role="alert" className="text-sm text-destructive">{error}</p>}
     </section>
+  );
+}
+
+/** What stands in place of setting up when the sign-in is older than 15 minutes. */
+function SignInAgain() {
+  const [pending, start] = useTransition();
+  return (
+    <div className="space-y-2 text-sm">
+      <p>To set up an authenticator app, sign in again first: it needs a sign-in from the last 15 minutes.</p>
+      <Button type="button" disabled={pending} onClick={() => start(() => signInAgainForSecondFactor())}>Sign in again</Button>
+    </div>
   );
 }
 

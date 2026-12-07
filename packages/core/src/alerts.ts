@@ -25,7 +25,7 @@ import { stopOfferedAlert } from "./offered-alert-stop";
 import { offerServedTo, readServedOffer } from "./offered-served";
 import { listOwnPersonalWebhooks } from "./personal-webhooks";
 import type { Metric } from "./types";
-import { teamsPreview } from "./teams-api";
+import { teamsOffered } from "./teams-api";
 
 /** How long an Alert without sight of its Metric is kept before it is removed (owner decision, spec 0032). */
 export const ALERT_NO_ACCESS_DAYS = 180;
@@ -273,7 +273,7 @@ export async function alertChoices(actor: Actor, metricId: number): Promise<Aler
   // Counted as the database counts them, Alerts on Metrics the person can no longer see included.
   const mine = await db().from("alerts").select("metric_id").eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
   const rows = mine.data ?? [];
-  return { unavailable, offerTeams: teamsPreview(), held: { person: rows.length, metric: rows.filter((r) => Number(r.metric_id) === metric.id).length, perPerson: await effectiveLimit("alertsPerPerson", actor.workspaceId), perMetric: ALERTS_PER_METRIC }, archived: Boolean(metric.archived_at) };
+  return { unavailable, offerTeams: await teamsOffered(actor.workspaceId), held: { person: rows.length, metric: rows.filter((r) => Number(r.metric_id) === metric.id).length, perPerson: await effectiveLimit("alertsPerPerson", actor.workspaceId), perMetric: ALERTS_PER_METRIC }, archived: Boolean(metric.archived_at) };
 }
 
 /** What may be changed on an Alert: its condition, way of delivery, option, and whether it is paused. */

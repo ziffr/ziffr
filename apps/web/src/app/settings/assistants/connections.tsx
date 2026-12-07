@@ -108,7 +108,7 @@ function AddSheet({ card, choices, onClose }: { card: AssistantCard; choices: My
 }
 
 /** The person's assistants; the core checks each change again. */
-export function Connections({ cards, workspaces, address }: { cards: AssistantCard[]; workspaces: MyWorkspace[]; address: string | null }) {
+export function Connections({ cards, workspaces, address, guestOnly }: { cards: AssistantCard[]; workspaces: MyWorkspace[]; address: string | null; guestOnly: boolean }) {
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState<{ card: AssistantCard; row: AssistantRow } | null>(null);
   const [adding, setAdding] = useState<AssistantCard | null>(null);
@@ -125,7 +125,7 @@ export function Connections({ cards, workspaces, address }: { cards: AssistantCa
     <section className="space-y-3">
       <p className="text-sm text-muted-foreground">
         Assistants such as Claude.ai that you connected to Ziffr by its address. Each works only in the workspaces you chose, does only what you allowed there, and stops when you disconnect it or when it ends.
-        {address ? <> To connect one, add <span className="font-mono text-foreground">{address}</span> as a connector in the assistant.</> : " This Ziffr does not offer connections to assistants."}
+        {guestOnly ? " A Guest cannot connect one." : address ? <> To connect one, add <span className="font-mono text-foreground">{address}</span> as a connector in the assistant.</> : " This Ziffr does not offer connections to assistants."}
       </p>
       {cards.length === 0 ? (
         <p className="text-sm text-muted-foreground">No assistant is connected.</p>

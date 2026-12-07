@@ -20,11 +20,14 @@ export default async function AssistantsPage() {
     );
   }
   const [cards, mine] = await Promise.all([currentActor().then(listMyAssistantCards), viewerId().then(myWorkspaces)]);
+  // A Guest connects no assistant (a Guest creates nothing): no Guest workspace is offered, and no way to connect when
+  // there is no other.
+  const open = mine.filter((w) => w.role !== "guest");
   return (
     <>
       <PageHeader title="Connected assistants" />
-      <Connections cards={cards} workspaces={mine.map((w) => ({ id: w.id, name: w.name, canCreate: w.role !== "guest" }))} address={remoteMcpEnabled() ? mcpUrl() : null} />
-      <McpPanel siteUrl={SITE_URL} remote={remoteMcpEnabled() ? mcpUrl() : null} />
+      <Connections cards={cards} workspaces={open.map((w) => ({ id: w.id, name: w.name, canCreate: true }))} address={remoteMcpEnabled() ? mcpUrl() : null} guestOnly={!open.length} />
+      {open.length > 0 && <McpPanel siteUrl={SITE_URL} remote={remoteMcpEnabled() ? mcpUrl() : null} />}
     </>
   );
 }

@@ -5,7 +5,7 @@
 
 This chapter is for the people who run a Ziffr for others: a team, a club or a company. If someone else runs your Ziffr, you never see this page, and you can skip it.
 
-An **Installation** is one running Ziffr, with all its Workspaces. Its **Installation Settings** say what it talks to: the mail server, Telegram, Slack (and Teams, where its preview is on), and the check against bots. The people who may change them are its **Installation Admins**. Being an Owner of a Workspace does not make you one, and being one shows you nothing a Workspace holds.
+An **Installation** is one running Ziffr, with all its Workspaces. Its **Installation Settings** say what it talks to: the mail server, Telegram, Slack, Microsoft Teams, and the check against bots. The people who may change them are its **Installation Admins**. Being an Owner of a Workspace does not make you one, and being one shows you nothing a Workspace holds.
 
 ## The pages
 
@@ -121,7 +121,7 @@ The password is a secret. Once saved, the page never shows it again, not even it
 
 ## Second factor
 
-Where the server sets `ZIFFR_ADMIN_MFA=required` (always on Ziffr's own hosted service), every Installation Admin needs a code from an authenticator app as well as signing in. An admin who has none set up is sent to **Second factor** from every page and sees nothing else until they scan the code with an app and confirm one code. An admin who has one is asked for the code once per sign-in, and is never offered a sign-in link as a way round. Where it is not required (the default for a server you run yourself) the page lets you set one up anyway.
+Where the server sets `ZIFFR_ADMIN_MFA=required` (always on Ziffr's own hosted service), every Installation Admin needs a code from an authenticator app as well as signing in. An admin who has none set up is sent to **Second factor** from every page and sees nothing else until they scan the code with an app and confirm one code. An admin who has one is asked for the code once per sign-in, and is never offered a sign-in link as a way round. Where it is not required (the default for a server you run yourself) the page lets you set one up anyway. Setting one up needs a sign-in from the last 15 minutes: after longer than that, the page says so and offers **Sign in again**, which brings you back to it.
 
 Five wrong codes within ten minutes lock that admin's pages for fifteen minutes, and one network address may try 20 codes an hour. Every code tried, every lock and every code that worked is a line in the Audit, with the person and the connecting address only; addresses are cleared from lines older than 90 days. There are no recovery codes yet: someone who loses their app asks the person who runs the server.
 
@@ -222,7 +222,7 @@ To connect Slack workspaces other than the one that owns the app, turn on **Mana
 
 ## Microsoft Teams
 
-Microsoft Teams is a preview that is still being built. Its section appears on this page only where the server has `ZIFFR_TEAMS_PREVIEW=1` set. Ziffr then connects organisations, sends its messages there and takes the answers. One bot serves the whole Installation; each Workspace then connects its own Teams organisation on its Connectors page (see [Microsoft Teams](16-workspace-settings.md#microsoft-teams)).
+With a bot set up here and a public `https` address, Ziffr connects organisations, sends its messages there and takes the answers. One bot serves the whole Installation; each Workspace then connects its own Teams organisation on its Connectors page (see [Microsoft Teams](16-workspace-settings.md#microsoft-teams)).
 
 Make an Azure Bot with an app registration (steps and costs: the [Microsoft Teams guide](../guides/teams.md)), then copy three things into the fields and choose **Save**:
 
