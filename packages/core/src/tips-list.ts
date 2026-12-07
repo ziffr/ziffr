@@ -1,6 +1,10 @@
-// The Tips (GLOSSARY: Tip; spec 0091): the fixed list, in the order they are chosen, with their words, and the rhythm.
+// The Tips (GLOSSARY: Tip; spec 0091): the fixed list, in the order they are chosen, with their words, the rhythm and how
+// the Installation Admin's switch is read.
 // Pure. Content is code: a new Tip comes with a release, added at the end. The words are the same for everyone and name
 // no Metric, value, Workspace or person; each link is a screen that asks for sign-in as usual.
+
+/** The Installation Admin's switch as the settings in effect give it: off unless it says "true" (spec 0091). */
+export const tipsSwitchedOn = (settings: Record<string, string | undefined>): boolean => settings.ZIFFR_TIPS?.trim().toLowerCase() === "true";
 
 /** A Tip's id, as stored with what a person was sent. Never reuse or rename one. */
 export type TipId = "reply" | "chat-app" | "stand-in" | "alert" | "spreadsheet" | "snapshot" | "deck" | "assistant";

@@ -2,7 +2,8 @@
 // needs me now": Waiting for you, the person's own open items with a button each (the Schedule's To do view through one
 // core read), and above it the one next step while getting started: an Owner's open First Steps step, or in the demo the
 // guided tour. The main dashboard opens from Dashboards. An Owner with unfinished First Steps is led there once (spec
-// 0067); an invited Member lands here and is not sent to the Setup Guide (spec 0080 ticket 14).
+// 0067); an invited Member lands here and is not sent to the Setup Guide (spec 0080 ticket 14). Once, after a person's first
+// value, a card under Waiting for you asks whether they want Tips (spec 0091), where Tips are switched on.
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -13,7 +14,7 @@ import { homeRedirect } from "@/lib/home-redirect";
 import { currentActor } from "@/lib/viewer";
 import { PageHeader } from "@/components/page-header";
 import { Bone } from "@/components/skeleton";
-import { DemoSection, KeyNumbersBlock, NextStepSection, SectionBones, StuckBlock, TodayLine, WaitingBlock, WorthALookBlock } from "./home-parts/sections";
+import { DemoSection, KeyNumbersBlock, NextStepSection, SectionBones, StuckBlock, TipsBlock, TodayLine, WaitingBlock, WorthALookBlock } from "./home-parts/sections";
 
 /** Home: the next step while getting started, then what waits for the person; leads to First Steps when they are waiting. */
 export default async function Home() {
@@ -35,6 +36,7 @@ export default async function Home() {
         {demo && <Suspense fallback={null}><DemoSection actor={actor} /></Suspense>}
         {!demo && <Suspense fallback={null}><NextStepSection actor={actor} /></Suspense>}
         <Suspense fallback={<SectionBones rows={3} />}><WaitingBlock waiting={waiting} actor={actor} /></Suspense>
+        {!demo && <Suspense fallback={null}><TipsBlock actor={actor} /></Suspense>}
         <Suspense fallback={null}><StuckBlock actor={actor} readOnly={demo} /></Suspense>
         <Suspense fallback={<SectionBones rows={4} />}><KeyNumbersBlock actor={actor} /></Suspense>
         <Suspense fallback={<SectionBones rows={2} />}><WorthALookBlock actor={actor} readOnly={demo} /></Suspense>

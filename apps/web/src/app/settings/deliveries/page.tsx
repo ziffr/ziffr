@@ -19,6 +19,7 @@ import { teamsOffered } from "@ziffr/core/teams-api";
 import { whatsAppChoiceOffered } from "@ziffr/core/whatsapp-send";
 import { listOwnPersonalWebhooks } from "@ziffr/core/personal-webhooks";
 import { workspaceQuickAdd } from "@ziffr/core/workspace-settings";
+import { tipChoice } from "@ziffr/core/tips";
 import { CONNECTORS } from "@ziffr/core/connectors/index";
 import { FormPage, SettingsSection } from "@/components/page-templates";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +32,7 @@ import { channelList, type Channel } from "./channels";
 import { EmailStopped, SendChoices, UsageDigest } from "./form";
 import { HeadsUpForm } from "./heads-up-form";
 import { QuickAddAddress } from "./quick-add-address";
+import { TipsSwitch } from "./tips-switch";
 
 const BUTTON = cn(buttonVariants({ variant: "outline" }), "max-md:min-h-11");
 const ROW = "flex min-h-14 items-center justify-between gap-3 py-2 text-sm";
@@ -77,6 +79,8 @@ export default async function ChannelsPage() {
   const byEmail = demo ? null : await captureAddressState(actor);
   const addressShown = Boolean(byEmail && (byEmail.since || byEmail.available || byEmail.why));
   const quickAdd = !demo && quickAddOn;
+  // Not offered in the demo, where Tips are off, or to someone they are not for.
+  const tips = await tipChoice(actor);
   const chats = usable.filter((c) => c === "slack" || c === "telegram" || c === "teams").map((c) => CONNECTORS[c].label);
   const right = (c: Channel) => c.state === "connected" ? <Badge variant="outline">{demo ? "Example" : "Connected"}</Badge>
     : c.state === "connect" ? <Link href={`/connectors#${c.id}-h`} className={BUTTON} aria-label={`Connect ${CONNECTORS[c.id].label}`}>Connect</Link>
@@ -126,6 +130,7 @@ export default async function ChannelsPage() {
 
       <SettingsSection title="What else Ziffr tells you">
         <HeadsUpForm show={heads.show} byMessage={heads.byMessage} muted={muted} canEdit={!demo} />
+        {tips.offered && <TipsSwitch on={tips.wants === true} />}
         {settings.usageDigest && <UsageDigest on={settings.usageDigest.on} email={!demo && mail} />}
       </SettingsSection>
 

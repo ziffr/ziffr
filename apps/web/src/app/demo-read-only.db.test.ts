@@ -486,6 +486,7 @@ const CASES: Record<string, Case> = {
   "heads-up-actions:muteHeadsUpMetric": { blocked: () => [1] },
   "heads-up-actions:unmuteHeadsUpMetric": { blocked: () => [1] },
   "heads-up-actions:setHeadsUpChoices": { blocked: () => [{ byMessage: true }] },
+  "tip-actions:chooseTips": { blocked: () => [true, "home"] },
   "settings-actions:setUsageDigestOn": { blocked: () => [false] },
   "snapshot-actions:snapshotChoices": { reads: (i) => [i.dashboard] },
   "snapshot-actions:takeSnapshot": { open: (i) => [i.dashboard, "month", i.lastMonth] },
