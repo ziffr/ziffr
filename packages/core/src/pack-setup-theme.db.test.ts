@@ -61,6 +61,16 @@ describe("the Theme of a dashboard made from a Pack", () => {
     expect(await setUp(p)).toBeNull();
   });
 
+  it("is left to the team default when the Theme shows a Pack's logo", async () => {
+    const p = await withPack();
+    const logo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    const { data: row } = await db().from("pack_installs").select("manifest").eq("id", p.install).single();
+    await db().from("pack_installs").update({ manifest: { ...(row!.manifest as object), logo } }).eq("id", p.install);
+    const { error } = await db().from("themes").update({ slides: { logo } }).eq("id", p.decks[0]!.body.themeId!);
+    if (error) throw new Error(error.message);
+    expect(await setUp(p)).toBeNull();
+  });
+
   it("is left out, and the Set up still succeeds, when the Theme cannot be used", async () => {
     const p = await withPack();
     const other = await workspace("Other"); cleanups.push(other.cleanup);

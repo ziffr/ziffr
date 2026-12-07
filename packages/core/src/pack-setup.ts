@@ -20,6 +20,7 @@ import { addSubmitters, createMetric, deleteMetric, metricEffects, MetricKept, S
 import { checkFormula, formulaInputs, targetInputs } from "./formula";
 import { createDashboardFromTemplate, metricChoices } from "./dashboard-templates";
 import { editableWidget, updateWidget, setDashboardTheme } from "./dashboards";
+import { themeLogoSource } from "./workspace-themes";
 import { feedTemplates, type FeedTemplateInfo } from "./feed-template-download";
 import { saveWorkflow, setSendSnapshot, setStandIn } from "./workflows";
 import { askForEndedPeriod } from "./workflow-engine";
@@ -224,7 +225,9 @@ async function makeDashboards(actor: Actor, b: Blueprint, theme: number | null, 
     done.dashboards.set(d.plan, { id, name: d.name });
     await record.made({ kind: "dashboard", key: d.key, line: d.line, id });
     // Only here, on the dashboard just made. Looks only: a Theme removed since, or refused, leaves the team default.
-    if (theme !== null) await setDashboardTheme(actor, id, theme).catch(() => undefined);
+    // A Theme showing a Pack's logo is never applied unasked (spec 0039): it would show on View Links. Where that cannot
+    // be told (the actor may not manage Themes), it is left out too.
+    if (theme !== null) await themeLogoSource(actor, theme).then((from) => from ? undefined : setDashboardTheme(actor, id, theme)).catch(() => undefined);
   }
   for (const s of ticked) {
     await share(actor, s.object, s.object === "metric" ? done.metrics.get(s.plan)!.id : done.dashboards.get(s.plan)!.id, s.person, s.role);
