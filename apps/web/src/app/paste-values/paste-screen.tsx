@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { MetricPicker } from "./metric-picker";
+import { HistoryChoice } from "./history-choice";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isActionError } from "@/lib/action-error";
@@ -144,9 +145,7 @@ export function PasteScreen({ metrics, metricId: opened }: { metrics: PasteChoic
     setLeaveOut(next);
     read({ leaveOut: next });
   };
-  const toggleHistory = (id: number, on: boolean) => {
-    const next = new Set(asHistory);
-    if (on) next.add(id); else next.delete(id);
+  const chooseHistory = (next: Set<number>) => {
     setAsHistory(next);
     read({ asHistory: next });
   };
@@ -242,16 +241,7 @@ export function PasteScreen({ metrics, metricId: opened }: { metrics: PasteChoic
           </div>
 
           {!result && preview && preview.historyMetrics.length > 0 && (
-            <fieldset className="stock space-y-2 rounded-[var(--radius-card)] p-4">
-              <legend className="px-1 text-sm font-medium">Record as history</legend>
-              <p className="text-xs text-muted-foreground">No Unusual Value check, marked as imported. Only for past periods that have no value yet; the others are checked as usual.</p>
-              {preview.historyMetrics.map((m) => (
-                <label key={m.id} className="flex items-center gap-2 text-sm">
-                  <NativeCheckbox checked={asHistory.has(m.id)} disabled={pending} onChange={(e) => toggleHistory(m.id, e.target.checked)} />
-                  {m.name}
-                </label>
-              ))}
-            </fieldset>
+            <HistoryChoice metrics={preview.historyMetrics} chosen={asHistory} disabled={pending} onChange={chooseHistory} />
           )}
 
           <Rows report={shown} done={!!result} pending={pending} onToggle={toggle} />

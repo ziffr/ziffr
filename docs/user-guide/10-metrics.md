@@ -123,7 +123,7 @@ Untick a value to leave it out, or the box beside a Metric's name to leave out a
 
 ### Record as history
 
-The Metric Owner, and an Owner or Admin who submits for the Metric, see **Record as history** for that Metric: "No Unusual Value check, marked as imported". It applies only to past periods that have no value yet. Those values become an **Import**: they skip the Unusual Value check and its Approvals and are marked as imported in the Metric's history. A period that already has a value, the current period, and a Locked period are handled as usual. Nobody else gets the choice, and asking for it any other way changes nothing.
+The Metric Owner, and an Owner or Admin who submits for the Metric, see **Record as history** for that Metric: "No Unusual Value check, marked as imported". It applies only to past periods that have no value yet. Those values become an **Import**: they skip the Unusual Value check and its Approvals and are marked as imported in the Metric's history. A period that already has a value, the current period, and a Locked period are handled as usual. Nobody else gets the choice, and asking for it any other way changes nothing. With several such Metrics in the paste, **All … Metrics below** ticks or unticks them in one step; it never includes a Metric you could not tick on its own.
 
 ### Recording
 
