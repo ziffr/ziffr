@@ -37,11 +37,11 @@ export function SidebarUpgrade({ offer, collapsed }: { offer: UpgradeOffer; coll
     );
   }
   return (
-    // The sidebar is dark in both themes, where the page's primary is nearly its own colour: take the sidebar's pair.
-    <div className="mb-1 flex flex-col gap-2 rounded-lg border border-sidebar-border bg-sidebar-accent p-2.5">
-      <p className="leading-tight"><span className="block text-[13px] font-semibold">{title}</span><span className="block text-xs text-muted-foreground">{line}</span></p>
-      <Bar filled={filled} track="bg-sidebar-foreground/20" fill="bg-sidebar-foreground" />
-      <Handover><Button type="submit" size="sm" className="w-full bg-sidebar-foreground text-sidebar hover:bg-sidebar-foreground/90">Upgrade</Button></Handover>
+    // The sidebar's blue pair in both themes, so the box stands out on the dark sidebar.
+    <div className="mb-1 flex flex-col gap-2 rounded-lg bg-sidebar-primary p-2.5 text-sidebar-primary-foreground">
+      <p className="leading-tight"><span className="block text-[13px] font-semibold">{title}</span><span className="block text-xs">{line}</span></p>
+      <Bar filled={filled} track="bg-sidebar-primary-foreground/25" fill="bg-sidebar-primary-foreground" />
+      <Handover><Button type="submit" size="sm" className="w-full bg-sidebar text-sidebar-foreground hover:bg-sidebar/90">Upgrade</Button></Handover>
     </div>
   );
 }
@@ -50,7 +50,7 @@ export function SidebarUpgrade({ offer, collapsed }: { offer: UpgradeOffer; coll
 export function PhoneUpgrade({ offer, className }: { offer: UpgradeOffer; className?: string }) {
   const { title, line, filled } = words(offer);
   return (
-    <div className={cn("flex items-center gap-3 rounded-lg border border-primary/20 bg-primary/10 p-3", className)}>
+    <div className={cn("flex items-center gap-3 rounded-lg border border-sidebar-primary bg-sidebar-primary/20 p-3", className)}>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <p className="text-sm"><span className="font-semibold">{title}</span> <span className="text-muted-foreground">{line}</span></p>
         <Bar filled={filled} />
