@@ -316,7 +316,7 @@ async function judge(s: Setting, c: Checked, values: PasteValue[]): Promise<Past
       if (there === undefined) {
         const current = periodStart(s.today, m.period, ys);
         const history = c.asHistory.has(m.id) && s.history.has(m.id) && v.period! < current && v.period! >= shiftPeriod(current, m.period, -1000);
-        Object.assign(row, history ? { outcome: "history", detail: "Recorded as history: imported, without the Unusual Value check." } : { outcome: "recorded", detail: "Recorded." });
+        Object.assign(row, history ? { outcome: "history", detail: "Will be recorded as history: imported, without the Unusual Value check." } : { outcome: "recorded", detail: "Will be recorded." });
       } else {
         row.before = fv(there);
         switch (m.submission_rule) {

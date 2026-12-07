@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { MetricPicker } from "./metric-picker";
+import { HistoryChoice } from "./history-choice";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isActionError } from "@/lib/action-error";
@@ -42,10 +43,11 @@ const LAYOUT_WORDS: Record<PasteLayout, string> = {
 };
 const SENT: readonly PasteOutcome[] = ["recorded", "history", "replaces", "adds_up", "kept_beside", "locked"];
 
-/** The word for a row's outcome: an Unusual Value, or one that waits for Approval, says so. */
-function outcomeWord(r: PasteRow): string {
+/** The word for a row's outcome: an Unusual Value, or one that waits for Approval, says so; "recorded" only once it is. */
+function outcomeWord(r: PasteRow, done: boolean): string {
   if (r.leftOut) return "left out";
   if (r.approval && r.outcome !== "history") return r.approval.reasons.length ? "unusual" : "needs approval";
+  if (r.outcome === "recorded" && !done) return "to record";
   return OUTCOME_WORD[r.outcome];
 }
 
@@ -144,9 +146,7 @@ export function PasteScreen({ metrics, metricId: opened }: { metrics: PasteChoic
     setLeaveOut(next);
     read({ leaveOut: next });
   };
-  const toggleHistory = (id: number, on: boolean) => {
-    const next = new Set(asHistory);
-    if (on) next.add(id); else next.delete(id);
+  const chooseHistory = (next: Set<number>) => {
     setAsHistory(next);
     read({ asHistory: next });
   };
@@ -242,16 +242,7 @@ export function PasteScreen({ metrics, metricId: opened }: { metrics: PasteChoic
           </div>
 
           {!result && preview && preview.historyMetrics.length > 0 && (
-            <fieldset className="stock space-y-2 rounded-[var(--radius-card)] p-4">
-              <legend className="px-1 text-sm font-medium">Record as history</legend>
-              <p className="text-xs text-muted-foreground">No Unusual Value check, marked as imported. Only for past periods that have no value yet; the others are checked as usual.</p>
-              {preview.historyMetrics.map((m) => (
-                <label key={m.id} className="flex items-center gap-2 text-sm">
-                  <NativeCheckbox checked={asHistory.has(m.id)} disabled={pending} onChange={(e) => toggleHistory(m.id, e.target.checked)} />
-                  {m.name}
-                </label>
-              ))}
-            </fieldset>
+            <HistoryChoice metrics={preview.historyMetrics} chosen={asHistory} disabled={pending} onChange={chooseHistory} />
           )}
 
           <Rows report={shown} done={!!result} pending={pending} onToggle={toggle} />
@@ -319,7 +310,7 @@ function Rows({ report, done, pending, onToggle }: { report: PasteReport; done: 
                   <TableCell className="fig px-3 py-2 text-right">{r.valueText ?? r.text}{r.before && <span className="block text-xs text-muted-foreground">there now: {r.before}</span>}</TableCell>
                   <TableCell className="whitespace-nowrap px-3 py-2">
                     <span aria-hidden className={cn("mr-1.5 inline-block size-2 rounded-full", r.leftOut ? "bg-muted-foreground" : OUTCOME_TONE[r.outcome])} />
-                    {outcomeWord(r)}
+                    {outcomeWord(r, done)}
                     {r.changed && <span className="block text-xs text-muted-foreground">changed since the preview</span>}
                   </TableCell>
                   <TableCell className="px-3 py-2 text-xs text-muted-foreground">
