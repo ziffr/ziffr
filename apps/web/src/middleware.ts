@@ -64,7 +64,7 @@ function dropStaleSession<T extends NextResponse>(req: NextRequest, res: T): T {
 const OWN_HEADERS = ["x-ziffr-view-link", "x-ziffr-no-count", "x-ziffr-first-steps", "x-ziffr-use-pack", "x-ziffr-phone-block", "x-ziffr-my-data"];
 
 // The files the matcher's first entry leaves out. A path that ends like one can still render a page.
-const FILES = /^\/(?:_next\/static|_next\/image|favicon\.ico|flags\/|fonts\/|manifest\.webmanifest$|sw\.js$|offline\.html$|.*\.(?:svg|png|jpg|jpeg|webp|ico)$)/;
+const FILES = /^\/(?:_next\/static|_next\/image|favicon\.ico|flags\/|fonts\/|manifest\.webmanifest$|sw\.js$|offline\.html$|tips\/[a-z-]+\.gif$|.*\.(?:svg|png|jpg|jpeg|webp|ico)$)/;
 
 const PHONE_VARY = "User-Agent, Sec-CH-UA-Mobile";
 
@@ -228,11 +228,12 @@ async function handle(req: NextRequest) {
 
 // Everything except Next's own files and static assets. The installable app's files (#143) are the same for everyone
 // and must load signed out too: a browser fetches the manifest without cookies, and the offline page is shown when
-// nothing else can be reached. Any request carrying one of OWN_HEADERS comes here too, to have it removed. Next reads
+// nothing else can be reached. So are the Tips' moving pictures (spec 0091): a mail app
+// fetches them with no session. Any request carrying one of OWN_HEADERS comes here too, to have it removed. Next reads
 // this without running the file, so each entry is written out.
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|flags/|fonts/|manifest.webmanifest$|sw.js$|offline.html$|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|flags/|fonts/|manifest.webmanifest$|sw.js$|offline.html$|tips/[a-z-]+\\.gif$|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)",
     { source: "/:path*", has: [{ type: "header", key: "x-ziffr-view-link" }] },
     { source: "/:path*", has: [{ type: "header", key: "x-ziffr-no-count" }] },
     { source: "/:path*", has: [{ type: "header", key: "x-ziffr-first-steps" }] },

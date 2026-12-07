@@ -118,7 +118,9 @@ describe("the Tips job", () => {
     expect(all).toContain("Sara Example");
     expect(all).not.toMatch(/Secret Project|Olive Other/);
     expect(all).not.toContain(p.w.id);
-    expect(mail.html).not.toContain("<img src=\"http");
+    // The one picture is a file of this Ziffr, at an address that is the same for everyone.
+    const pictures = [...mail.html!.matchAll(/<img [^>]*src="(http[^"]*)"/g)].map((m) => m[1]);
+    expect(pictures).toEqual([expect.stringMatching(/^https:\/\/ziffr\.example\.test\/tips\/[a-z-]+\.gif$/)]);
     const token = signTipsStopToken(p.id)!;
     expect(mail.unsubscribe).toBe(`https://ziffr.example.test/api/unsubscribe/tips/${token}`);
     const headers = smtpMessage(mail, ENV).headers as Record<string, string>;
