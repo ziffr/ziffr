@@ -190,7 +190,7 @@ describe("the starting Packs", () => {
     expect(c.themes![0].theme.slides?.logo).toBe("pack");
   });
 
-  it.each(["saas-metrics", "sales-forecast"])("%s decks use Placeholders only where the slide has a widget, and Show by only on Metrics that combine", (id) => {
+  it.each(["saas-metrics", "sales-forecast", "sales", "finance", "online-shop", "customer-support", "fulfilment", "people", "agency", "sports-club"])("%s decks use Placeholders only where the slide has a widget, and Show by only on Metrics that combine", (id) => {
     const res = checkPack(startingPack(`${id}.pack.json`));
     if (!res.ok) throw new Error("does not pass");
     const entries = new Map(res.pack.contents.metrics!.map((e) => [e.key, e.metric]));
