@@ -91,9 +91,13 @@ A deck, made or drawn, has its fonts picked apart from its colours: **Fonts** st
 
 The **PowerPoint or Keynote** file of a deck that Ziffr makes uses Arial and Georgia, which any computer has, so there the fonts change only serif or sans: **Editorial** is Georgia throughout, **Classic** has Georgia headlines, every other Font Set is Arial.
 
-A made deck has no Versions panel yet, cannot be saved as a Deck Template or put into a Pack, takes no Snapshot, and is not carried by a [Workspace Export](16-workspace-settings.md#from-a-workspace-export).
+A made deck has no Versions panel yet, takes no Snapshot, and is not carried by a [Workspace Export](16-workspace-settings.md#from-a-workspace-export).
 
 **Adding a Widget.** From a dashboard or a story, choose **Add to…** → **Deck…** in a Widget's **⋯** menu and pick a made deck, or **New deck**. The Widget becomes a new slide at the end (before **About these slides**), and the deck opens. One or two Metrics make a chart slide, a chart each, as a line where the Widget draws a line; three to twelve Metrics, or a table or scoreboard Widget, make a table slide. The Widget's title becomes the slide's headline; without a title, or with one longer than 140 characters, Ziffr writes it. The slide takes the Metrics and the title only, not the Widget's other settings. A Widget that follows a Tag brings the Metrics you see now, and the slide does not follow the Tag. A Note Widget, a Widget with more than twelve Metrics, and a deck that has 40 slides already are refused. You need to own the deck or be its Editor, and to see every Metric of the Widget. Everyone the deck is shared with then sees the slide and its Metrics; a View Link made earlier does not show it. A new deck is named after the Widget and has a cover, this slide and **About these slides**.
+
+### Saving a made deck as a Deck Template
+
+On a deck of your own, choose **Save as Deck Template…** at the top, after saving your changes. Every Metric becomes a Slot, one for each however many slides show it. Name the Slots; the whole team reads these names. The template keeps the design, the slides that show, their questions and the deck's Theme and Fonts. It keeps no number, no answer and no hidden slide. Your own headlines, and numbers, Metric names and Breakdown row names typed into other words, are left out unless you tick to keep them. The footer is not carried. You can do this only when you see every Metric of the deck, hidden slides included. A [Pack](19-packs.md) can take a made deck, and then keeps none of the typed words.
 
 ### Compact
 

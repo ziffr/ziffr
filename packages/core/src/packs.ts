@@ -126,7 +126,7 @@ export function themeHashInput(name: unknown, tokens: unknown, slides: Record<st
 }
 
 /** How many slides a deck from this template starts with: one that lists Slide Types gets “About these slides” too. */
-const deckSlideCount = (body: DeckTemplateBody) => (body.made ? body.made.slides.length + 1 : body.slides.length);
+const deckSlideCount = (body: DeckTemplateBody) => (body.made ? body.made.slides.length + (body.made.about === false ? 0 : 1) : body.slides.length);
 
 /** Every item of a checked Pack as it would be stored, in the order of its kinds. View Designs, and Analysis Recipes
  * as View Designs that draw them (the Workspace keeps recipes inside designs), are checked again as they are stored. */

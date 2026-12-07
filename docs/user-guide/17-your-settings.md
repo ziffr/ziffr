@@ -308,6 +308,8 @@ Owners also find **Unused items, once a month by email** here. It is ticked at f
 
 Under **What else Ziffr tells you**, **Tips by email** says whether you want Tips: now and then, one short mail about something Ziffr can do that you have not used, more at first and fewer later. It is off until you say yes, here or on the card Home shows once, and only you can switch it on. It is one choice for you, in all your Workspaces, and does not change how you are asked for numbers. You see it only where whoever runs this Ziffr has switched [Tips](18-installation-settings.md#tips) on, if you are an Owner, Admin or Member of a Workspace; never in the demo.
 
+A Tip is an email, whichever way you are asked for numbers. The first comes the day after your yes, the next ones a few days apart and then at most every second week. It holds your name, a few words, one button that opens the screen it is about, and nothing about your numbers or other people. **Stop these tips** at its foot (or your mail program's own unsubscribe button) switches Tips off without signing in: the link asks first, then stops Tips and nothing else. You can switch them on again here.
+
 ### Send a value
 
 Under **Send numbers to Ziffr**, **Send a value** opens the page for sending a value without being asked (see [Sending a value unasked](10-metrics.md#sending-a-value-unasked)). The Schedule has the same button. It appears where the Workspace has **Quick add** on. You can also send a value unasked in your private chat with the Ziffr app in Slack, Telegram or Teams (see [Quick add](16-workspace-settings.md#quick-add)).

@@ -400,6 +400,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | Setting | On the page | Example or choices | What it does |
 | --- | --- | --- | --- |
 | `ZIFFR_TIPS` | Tips by email | `true`, `false` | Offered: Home asks each Owner, Admin and Member once, after their first value, and Your channels has the switch. Only a person's own yes counts; never the demo, Guests or Contacts. Empty: off. |
+| `ZIFFR_TIPS_MAIL_FROM` | Sender of Tips | `Ziffr Tips <tips@example.com>` | An address only for Tips, so that a complaint about one does not hurt the emails that ask for numbers. Your mail server must be allowed to send as it. Empty: the usual sender. |
 
 **Demo**
 

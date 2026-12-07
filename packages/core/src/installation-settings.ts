@@ -95,6 +95,13 @@ export function testEmailError(e: unknown): string {
 }
 
 // The check each setting's value must pass before it is stored; a message for the page when it does not.
+/** What is wrong with a sender's address, or null. */
+function senderProblem(v: string): string | null {
+  const address = v.match(/<([^>]+)>\s*$/)?.[1] ?? v.trim();
+  if (!isAddress(address)) return "The sender is one email address, with a name if you like: Ziffr <ziffr@example.com>.";
+  return headerSafe(v) !== v.trim() ? "The sender fits on one line." : null;
+}
+
 const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_SMTP_URL: (v) => {
     let url: URL;
@@ -118,12 +125,8 @@ const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_MAILBOX_USER: (v) => mailboxLoginProblem(v, "user"),
   ZIFFR_MAILBOX_PASSWORD: (v) => mailboxLoginProblem(v, "password"),
   ZIFFR_TLDRAW_LICENSE_KEY: (v) => (slideEditorLicenseKey(v) ? null : "That is not a tldraw license key: it is one line that starts with tldraw- and has one dot. Copy it whole."),
-  ZIFFR_MAIL_FROM: (v) => {
-    const address = v.match(/<([^>]+)>\s*$/)?.[1] ?? v.trim();
-    if (!isAddress(address)) return "The sender is one email address, with a name if you like: Ziffr <ziffr@example.com>.";
-    if (headerSafe(v) !== v.trim()) return "The sender fits on one line.";
-    return null;
-  },
+  ZIFFR_MAIL_FROM: (v) => senderProblem(v),
+  ZIFFR_TIPS_MAIL_FROM: (v) => senderProblem(v),
   ZIFFR_INBOUND_DOMAIN: (v) => (/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(v) ? null : "The domain for replies looks like in.ziffr.example.com."),
   ZIFFR_INBOUND_SECRET: (v) => (/^\S{32,200}$/.test(v) ? null : "The signing secret has 32 to 200 characters, without spaces."),
   ZIFFR_TELEGRAM_BOT_TOKEN: (v) => (TELEGRAM_TOKEN.test(v) ? null : "A bot token looks like 1234567890:AA… : the numbers, a colon, and the rest, as @BotFather wrote it."),

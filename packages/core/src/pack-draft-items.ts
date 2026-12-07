@@ -68,14 +68,14 @@ export type Doc = Omit<Pack, "contents"> & { contents: Record<string, Entry[] | 
 const byName = (a: PackDraftOption, b: PackDraftOption) => a.name.localeCompare(b.name) || a.id - b.id;
 
 /** What the actor may take into a Pack Draft: names only, of exactly what taking would accept (a deck's Metrics are
- * checked when it is taken). A deck whose slides Ziffr makes is not offered: a Pack takes slides drawn in the editor. */
+ * checked when it is taken). */
 export async function packDraftOptions(actor: Actor): Promise<PackDraftOptions> {
   assertMayHaveDrafts(actor);
   const ws = actor.workspaceId;
   const [seen, dashboards, decks, workflows, themes] = await Promise.all([
     seenMetrics(actor),
     visibleDashboards(ws, actor.personId),
-    db().from("decks").select("id, name").eq("workspace_id", ws).eq("owner_id", actor.personId).eq("made", false),
+    db().from("decks").select("id, name").eq("workspace_id", ws).eq("owner_id", actor.personId),
     db().from("workflows").select("id, name").eq("workspace_id", ws),
     db().from("themes").select("id, name").eq("workspace_id", ws),
   ]);

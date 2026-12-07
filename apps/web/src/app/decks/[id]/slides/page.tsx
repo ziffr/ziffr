@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { can, Forbidden, Refused } from "@ziffr/core/actor";
 import { deckMetricsToShare, readDeck } from "@ziffr/core/deck-read";
+import { listDeckTemplates } from "@ziffr/core/deck-templates";
+import { DEMO_WORKSPACE_ID } from "@ziffr/core/team";
 import { getCanvasData, getGroups, getRawShares, revealedBy } from "@/lib/access";
 import { getToday } from "@/lib/data";
 import { drawMadeDeck } from "@/decks/slides/made-drawing";
@@ -29,5 +31,11 @@ export default async function MadeDeckSlidesPage({ params }: { params: Promise<{
   const sharing = read.deck.role === "owner"
     ? { ownerId: viewer, people: data.people, shares: await getRawShares(), groups: await getGroups(), canInvite: can(actor, "manage-members"), reveals: await revealedBy(await deckMetricsToShare(actor, id), viewer) }
     : null;
-  return <MadeDeckPage id={id} name={read.deck.name} footer={read.deck.footer} themeId={read.deck.themeId} themes={themes} canAddThemes={data.canEditThemes} fontSet={read.deck.fontSet} teamFontSet={data.teamFontSet} description={read.deck.description} drawing={drawMadeDeck(read, await getToday())} leftOut={read.leftOut} offeredGone={read.offeredGone} sharing={sharing} />;
+  // Saving as a Deck Template is the owner's alone, and not in the demo, which makes no deck of this kind. Only the
+  // Metrics of this deck go with it, of those the owner sees.
+  const listed = new Set(read.deck.description.slides.flatMap((s) => s.metrics));
+  const asTemplate = read.deck.role === "owner" && actor.workspaceId !== DEMO_WORKSPACE_ID
+    ? { metrics: data.metrics.filter((m) => listed.has(m.id)), existing: (await listDeckTemplates(actor)).filter((t) => t.made && t.owner_id === actor.personId).map(({ id, name, description, slots }) => ({ id, name, description, slots })) }
+    : null;
+  return <MadeDeckPage asTemplate={asTemplate} id={id} name={read.deck.name} footer={read.deck.footer} themeId={read.deck.themeId} themes={themes} canAddThemes={data.canEditThemes} fontSet={read.deck.fontSet} teamFontSet={data.teamFontSet} description={read.deck.description} drawing={drawMadeDeck(read, await getToday())} leftOut={read.leftOut} offeredGone={read.offeredGone} sharing={sharing} />;
 }

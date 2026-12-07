@@ -116,12 +116,16 @@ describe("taking real things into a Pack Draft", () => {
 });
 
 describe("a deck Ziffr makes", () => {
-  it("is not offered, as taking it would be refused", async () => {
-    const { w, actor, ann } = await setUp();
-    await createDeck(actor, "Drawn deck");
-    const made = (await db().from("decks").insert({ name: "Made deck", made: true, owner_id: ann, workspace_id: w.id }).select("id").single().throwOnError()).data!.id as number;
-    expect(names((await packDraftOptions(actor)).decks)).toEqual(["Drawn deck"]);
-    await expect(createPackDraftFromWorkspace(actor, { name: "Mine", pick: { decks: [made] } })).rejects.toThrow(Refused);
+  it("is offered and goes into a Pack as a Deck Template that lists Slide Types", async () => {
+    const { w, actor, ann, revenue } = await setUp();
+    const document = { format: "ziffr.deck/1", design: "band", emphasis: "strong", slides: [{ id: "sl_1", type: "chart", metrics: [revenue.id], options: {}, headline: "Revenue is up", hidden: false, answers: [] }] };
+    const made = (await db().from("decks").insert({ name: "Made deck", made: true, owner_id: ann, workspace_id: w.id, document }).select("id").single().throwOnError()).data!.id as number;
+    expect(names((await packDraftOptions(actor)).decks)).toEqual(["Made deck"]);
+    const taken = await createPackDraftFromWorkspace(actor, { name: "Mine", pick: { decks: [made] } });
+    const pack = await packOf(actor, taken.id);
+    expect(pack.contents.decks[0].template).toMatchObject({ format: "ziffr.deck-template/4", name: "Made deck", about: false, slides: [{ type: "chart", slots: [0] }] });
+    expect(JSON.stringify(pack)).not.toContain("is up");
+    expect(await templates(w.id)).toEqual([]);
   });
 });
 

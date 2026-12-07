@@ -1,6 +1,6 @@
 // A person's Tips (GLOSSARY: Tip; spec 0091): whether Ziffr asks them, their yes or no, and which Tip is next for them.
 //
-// Consent: only the person switches Tips on (setTipChoice, their own Actor, never a key or the demo). Nothing here sends.
+// Consent: only the person switches Tips on (setTipChoice, their own Actor, never a key or the demo). Nothing here sends: tips-send.ts does.
 // Who gets one: a person with a sign-in who said yes and is an Owner, Admin or Member of a real Workspace (not the demo,
 // not a Practice Workspace, not one that is closed, being imported or a trial that ended); never a Contact, a Guest, a
 // blocked person or one whose account waits to be deleted.
