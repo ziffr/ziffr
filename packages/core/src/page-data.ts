@@ -28,6 +28,7 @@ import { STARTER_THEME } from "./standard-themes";
 import { workspaceLook } from "./workspace-look";
 import { publicLook } from "./brand-logo";
 import { createTrialWorkspace, trialSettingsInEffect } from "./trials";
+import { organisationHasPaidPlan, settlePaidPlanOfWorkspace } from "./paid-plan";
 import { assertMayOwnDefault } from "./workspace-limits";
 import { stripOutsideContent, widgetWithoutOutside } from "./deck-content";
 import { isDescribed } from "./deck-form";
@@ -477,7 +478,13 @@ export async function createWorkspace(personId: string, name: string, organisati
   const trials = await trialSettingsInEffect();
   // A chosen Organisation must be one the person administers: checked here on the server, the browser is never trusted (#2105).
   const chosen = organisationId ? await checkChosenOrganisation(personId, organisationId) : undefined;
-  const ws = trials ? { id: await createTrialWorkspace(personId, title, trials, chosen) } : await plainWorkspace(personId, title, chosen);
+  // Except in an Organisation with a paid plan (#2133): there it is an ordinary one, within the Workspace Allowance.
+  const joins = trials ? (chosen ?? (await organisationOfNewWorkspace(personId))) : null;
+  const paid = joins ? await organisationHasPaidPlan(joins) : false;
+  const trial = paid ? null : trials;
+  const ws = trial ? { id: await createTrialWorkspace(personId, title, trial, chosen) } : await plainWorkspace(personId, title, chosen ?? joins ?? undefined, paid);
+  // The plan may have become paid while the trial was being made.
+  if (trial) await settlePaidPlanOfWorkspace(ws.id);
   // Its Workspace Key before anything is written to it (spec 0028). A key that cannot be made now is made when first
   // needed, so the workspace is not refused for it.
   try {
@@ -487,7 +494,7 @@ export async function createWorkspace(personId: string, name: string, organisati
   }
   // Never a copy of another workspace's Theme (logo, footer).
   await db().from("themes").insert({ ...STARTER_THEME, owner_id: personId, is_default: true, workspace_id: ws.id });
-  if (trials) {
+  if (trial) {
     // A trial starts without Metrics or dashboards (#1292): only its ways of sending and the Setup Guide.
     // Loaded here, not at the top: the seed uses the operations that themselves read this module. A step that fails
     // leaves the trial as it is, not none.
@@ -503,10 +510,10 @@ export async function createWorkspace(personId: string, name: string, organisati
 }
 
 /** An ordinary workspace with its Owner. */
-async function plainWorkspace(personId: string, title: string, chosen?: string): Promise<{ id: string }> {
+async function plainWorkspace(personId: string, title: string, chosen?: string, paid = false): Promise<{ id: string }> {
   // One Workspace on the default limit per person where the Installation says so (spec 0029); a trial is checked
-  // by create_trial_workspace, which keeps a trial's own limit of three.
-  await assertMayOwnDefault(personId);
+  // by create_trial_workspace, which keeps a trial's own limit of three. A paid plan has the Workspace Allowance instead.
+  if (!paid) await assertMayOwnDefault(personId);
   // The Workspace Allowance (spec 0087 D9): checked before, and again by the database guard at the insert.
   const org = chosen ?? (await organisationOfNewWorkspace(personId));
   const insert = () => db().from("workspaces").insert(org ? { name: title, organisation_id: org } : { name: title }).select("id").single();

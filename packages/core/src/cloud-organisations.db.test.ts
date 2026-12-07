@@ -113,13 +113,13 @@ describe("what Ziffr Cloud pushes and reads by Organisation", () => {
   it("replaces Size and overrides, reads them back and lists them by id", async () => {
     const w = await ws();
     const org = await orgOf(w.id);
-    expect(await getCloudFeatureOrganisation(caller, org)).toEqual({ organisation: org, set: false, size: null, overrides: [], catalogue: null });
+    expect(await getCloudFeatureOrganisation(caller, org)).toEqual({ organisation: org, set: false, size: null, overrides: [], catalogue: null, paidPlan: false });
     const set = await setCloudFeatureOrganisation(caller, org, { size, overrides: [{ key: "release_list_recipients", value: 7, reason: "Pilot", endsAt: "2999-01-01T00:00:00Z" }] });
     expect(set).toMatchObject({ organisation: org, set: true, size, overrides: [{ key: "release_list_recipients", value: 7, reason: "Pilot" }] });
     await setCloudFeatureOrganisation(caller, org, { size: null, overrides: [] });
-    expect(await getCloudFeatureOrganisation(caller, org)).toEqual({ organisation: org, set: true, size: null, overrides: [], catalogue: null });
+    expect(await getCloudFeatureOrganisation(caller, org)).toEqual({ organisation: org, set: true, size: null, overrides: [], catalogue: null, paidPlan: false });
     const page = await cloudFeatureAccessByOrganisation(caller, { limit: 100 });
-    expect(page.items.find((i) => i.organisation === org)).toEqual({ organisation: org, size: null, overrides: [], catalogue: null });
+    expect(page.items.find((i) => i.organisation === org)).toEqual({ organisation: org, size: null, overrides: [], catalogue: null, paidPlan: false });
     await expect(cloudFeatureAccessByOrganisation(caller, { after: "not-an-id", limit: 5 })).rejects.toBeInstanceOf(InvalidFeatureInput);
   });
 

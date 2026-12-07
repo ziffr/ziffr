@@ -29,4 +29,4 @@ export const Account = z.object({
 
 
 /** PUT body for one Organisation (Cloud API v2, spec 0086 step 2): its Size and overrides, the shapes of an account's push. */
-export const OrganisationAccess = Account.omit({ account: true });
+export const OrganisationAccess = Account.omit({ account: true }).extend({ paidPlan: z.boolean().optional() });

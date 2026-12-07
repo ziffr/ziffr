@@ -87,7 +87,7 @@ describe("/api/cloud/v2/organisations", () => {
     const org = await organisationIdOf(w.id);
     process.env.ZIFFR_CLOUD_KEY = KEY;
     const path = `/api/cloud/v2/organisations/${org}/feature-access`;
-    expect(await (await readAccess(signed("GET", path), ctx(org))).json()).toEqual({ organisation: org, set: false, size: null, overrides: [], catalogue: null });
+    expect(await (await readAccess(signed("GET", path), ctx(org))).json()).toEqual({ organisation: org, set: false, size: null, overrides: [], catalogue: null, paidPlan: false });
     const body = JSON.stringify({ size: null, overrides: [{ key: "release_lists", value: true, reason: "Pilot", endsAt: null }] });
     const put = await putAccess(signed("PUT", path, body), ctx(org));
     expect(put.status).toBe(200);

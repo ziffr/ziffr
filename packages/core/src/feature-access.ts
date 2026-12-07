@@ -349,11 +349,12 @@ export async function setCloudFeatureAccount(_caller: CloudCaller, input: CloudF
   await recordServiceEvent("Ziffr Cloud", "feature_access.account_set", input.account);
 }
 
-/** What Ziffr Cloud sets for one Organisation: its Size (or none) and its overrides, each with a reason and an end. */
-export type CloudFeatureOrganisationInput = { size: string | null; overrides: CloudFeatureAccountInput["overrides"]; catalogue?: number | null };
+/** What Ziffr Cloud sets for one Organisation: its Size (or none) and its overrides, each with a reason and an end, and
+ * whether it has a paid plan (left out keeps what is stored). */
+export type CloudFeatureOrganisationInput = { size: string | null; overrides: CloudFeatureAccountInput["overrides"]; catalogue?: number | null; paidPlan?: boolean };
 
 /** What Ziffr Cloud set for one Organisation, as it reads it back: `set` is false while it never set any. */
-export type CloudFeatureOrganisation = { organisation: string; set: boolean; size: string | null; overrides: CloudFeatureAccountInput["overrides"]; catalogue: number | null };
+export type CloudFeatureOrganisation = { organisation: string; set: boolean; size: string | null; overrides: CloudFeatureAccountInput["overrides"]; catalogue: number | null; paidPlan: boolean };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -395,24 +396,27 @@ export async function setCloudFeatureOrganisation(caller: CloudCaller, organisat
   await (await import("./workspace-allowance")).refreshWorkspaceAllowance(id);
   await (await import("./metric-limit-grants")).refreshMetricLimits(id);
   await (await import("./people-allowance")).refreshPeopleAllowance(id);
+  // Last, so converted trials settle on the new limits. Every push settles a paid Organisation again (#2133).
+  await (await import("./paid-plan")).applyPaidPlan(id, input.paidPlan);
   return getCloudFeatureOrganisation(caller, id);
 }
 
 /** What Ziffr Cloud set for one Organisation; CloudNotFound for one this Installation does not hold. */
 export async function getCloudFeatureOrganisation(_caller: CloudCaller, organisationId: string): Promise<CloudFeatureOrganisation> {
   const id = await knownOrganisation(organisationId);
-  const [org, overs] = await Promise.all([
+  const [org, overs, plan] = await Promise.all([
     db().from("feature_access_organisations").select("size, catalogue_version").eq("organisation_id", id).maybeSingle(),
     db().from("feature_access_organisation_overrides").select("key, value, reason, ends_at").eq("organisation_id", id).order("key"),
+    db().from("organisations").select("paid_plan").eq("id", id).maybeSingle(),
   ]);
-  if (org.error || overs.error) throw new Error("Feature access could not be read.");
-  return { organisation: id, set: !!org.data, size: (org.data?.size as string | null | undefined) ?? null, overrides: (overs.data ?? []).map(overrideRow), catalogue: (org.data?.catalogue_version as number | null | undefined) ?? null };
+  if (org.error || overs.error || plan.error) throw new Error("Feature access could not be read.");
+  return { paidPlan: plan.data?.paid_plan === true, organisation: id, set: !!org.data, size: (org.data?.size as string | null | undefined) ?? null, overrides: (overs.data ?? []).map(overrideRow), catalogue: (org.data?.catalogue_version as number | null | undefined) ?? null };
 }
 
 /** One page of what Ziffr Cloud set by Organisation, for reconciling: every Size's values and, by Organisation id, its Size and overrides. */
 export type CloudFeatureOrganisationsPage = {
   sizes: Record<string, Record<string, boolean | number>>;
-  items: { organisation: string; size: string | null; overrides: CloudFeatureAccountInput["overrides"]; catalogue: number | null }[];
+  items: { organisation: string; size: string | null; overrides: CloudFeatureAccountInput["overrides"]; catalogue: number | null; paidPlan: boolean }[];
   next: string | null;
 };
 
@@ -430,11 +434,14 @@ export async function cloudFeatureAccessByOrganisation(_caller: CloudCaller, pag
   const ids = rows.slice(0, size).map((r) => r.organisation_id as string);
   const overs = ids.length ? await db().from("feature_access_organisation_overrides").select("organisation_id, key, value, reason, ends_at").in("organisation_id", ids).order("key") : { data: [], error: null };
   if (overs.error) throw new Error("Feature access could not be read.");
+  const plans = ids.length ? await db().from("organisations").select("id").in("id", ids).eq("paid_plan", true) : { data: [], error: null };
+  if (plans.error) throw new Error("Feature access could not be read.");
+  const paid = new Set((plans.data ?? []).map((r) => r.id as string));
   const bySize = sizesByName(sizes.data ?? []);
   return {
     sizes: bySize,
     items: ids.map((id, i) => ({
-      organisation: id, size: (rows[i].size as string | null) ?? null, catalogue: (rows[i].catalogue_version as number | null) ?? null,
+      paidPlan: paid.has(id), organisation: id, size: (rows[i].size as string | null) ?? null, catalogue: (rows[i].catalogue_version as number | null) ?? null,
       overrides: (overs.data ?? []).filter((o) => o.organisation_id === id).map(overrideRow),
     })),
     next: rows.length > size ? ids[size - 1] : null,
