@@ -142,6 +142,7 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
             <option value="open">Open</option>
             <option value="big-number">Big number</option>
             <option value="compact">Compact</option>
+            <option value="kicker">Accent bar</option>
           </NativeSelect>
         </label>
         <label className="text-sm">

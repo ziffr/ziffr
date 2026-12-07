@@ -1,7 +1,7 @@
 // What may become of a made deck's description (GLOSSARY: Deck Description, Slide Type; spec 0069): the changes a
 // person's form makes, clearing the answers, and the slides made from a list of Metrics. Pure: deck-write.ts decides who
 // may do it and stores the result. A form sends changes, never a whole document, so a browser can name no Metric.
-import { checkDeckDescription, DECK_DESCRIPTION_FORMAT, DECK_DESCRIPTION_LIMITS as LIMITS, type DeckDescription, type DeckDesign, type DeckEmphasis, type SlideDescription, type SlideType } from "@ziffr/pack/deck-description";
+import { checkDeckDescription, SLIDE_TYPE_RULES, DECK_DESCRIPTION_FORMAT, DECK_DESCRIPTION_LIMITS as LIMITS, type DeckDescription, type DeckDesign, type DeckEmphasis, type SlideDescription, type SlideType } from "@ziffr/pack/deck-description";
 import { Forbidden, Refused } from "./actor";
 
 /** What a form changes of a made deck. A field left out stays; an empty headline means Ziffr's own. */
@@ -15,7 +15,7 @@ export type DeckChange = {
 export type DeckWriter = { sees: (slide: SlideDescription) => boolean; words: (text: string) => string; today: string };
 
 const UNREADABLE = "Ziffr could not read this change. Reload the deck and try again.";
-const NOT_KEPT = `These slides cannot be saved. A headline holds up to ${LIMITS.headline} characters, a question up to ${LIMITS.question}, and a question slide or chart up to ${LIMITS.answers} answers of ${LIMITS.answer} characters in at most ${LIMITS.answerLines} lines, all in plain text.`;
+const NOT_KEPT = `These slides cannot be saved. A headline holds up to ${LIMITS.headline} characters, a question up to ${LIMITS.question}, a question slide or chart up to ${LIMITS.answers} answers, a review slide up to ${LIMITS.reviewAnswers}, of ${LIMITS.answer} characters in at most ${LIMITS.answerLines} lines, all in plain text.`;
 
 /** A value from a browser as an object with no other keys than these. */
 function only(value: unknown, keys: readonly string[]): Record<string, unknown> {
@@ -33,8 +33,9 @@ function typed(value: unknown, words: DeckWriter["words"]): string {
 }
 
 /** A slide's answers as stored. Ziffr dates them: words that stand as they were keep their day. */
-function answersFrom(value: unknown, stored: SlideDescription["answers"], by: DeckWriter): SlideDescription["answers"] {
-  if (!Array.isArray(value) || value.length > LIMITS.answers) throw new Refused(NOT_KEPT);
+function answersFrom(value: unknown, slide: SlideDescription, by: DeckWriter): SlideDescription["answers"] {
+  const stored = slide.answers;
+  if (!Array.isArray(value) || value.length > (SLIDE_TYPE_RULES[slide.type].answers ?? 0)) throw new Refused(NOT_KEPT);
   return value.map((entry) => {
     const a = only(entry, ["question", "text"]);
     const question = typed(a.question, by.words), text = typed(a.text, by.words);
@@ -64,7 +65,7 @@ export function changedDescription(stored: DeckDescription, change: unknown, by:
       ...slide,
       ...(hidden === undefined ? {} : { hidden }),
       ...(headline === undefined ? {} : { headline: headline === null ? null : typed(headline, by.words) || null }),
-      ...(answers === undefined ? {} : { answers: answersFrom(answers, slide.answers, by) }),
+      ...(answers === undefined ? {} : { answers: answersFrom(answers, slide, by) }),
     });
   }
   return checked({ ...stored, ...(design === undefined ? {} : { design }), ...(emphasis === undefined ? {} : { emphasis }), slides: stored.slides.map((s) => changed.get(s.id) ?? s) });

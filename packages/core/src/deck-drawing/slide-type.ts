@@ -2,6 +2,7 @@
 // data) and `draw` (where it says it, inside the region its Deck Design gives). One file per slide type in `slides/`.
 // Visibility: `fill` may read only the Metrics the slide lists, from data already cut to what the viewer sees (the
 // core's readDeck); drawing adds nothing of its own. Pure.
+import type { CoverArt } from "./slides/art";
 import type { CanvasData } from "../types";
 import type { Design } from "./designs";
 import type { Measure } from "./measure";
@@ -19,6 +20,10 @@ export type SlideSource = {
   /** The person's own headline; null for Ziffr's. */
   headline: string | null;
   hidden?: boolean;
+  /** The slide's own short name, for its kicker line and the agenda. */
+  kicker?: string;
+  /** A headline worded around the figures, as a Deck Template wrote it. */
+  says?: string;
   answers?: { question: string; text: string; writtenOn: string | null }[];
 };
 
@@ -47,6 +52,9 @@ export type DeckFacts = {
   /** The Theme's or the deck's footer words. */
   footer: string;
   agenda: AgendaEntry[];
+  /** A kicker design's cover art and line under the title. */
+  art?: CoverArt;
+  subtitle?: string;
 };
 
 /** A so-what beside the content: short points, and one large figure. */

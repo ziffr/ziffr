@@ -1,15 +1,21 @@
 // The chart slide (spec 0069; GLOSSARY: Slide Type, Metric, Target, Period): one chart or two side by side, as columns
 // or a line, with a target where asked; or one chart whose columns another Metric fills in part, or that a further
 // Metric's line is read against. Visibility: only the slide's listed Metrics are read. Pure.
-import type { Metric } from "../../types";
+import type { CanvasData, Metric } from "../../types";
 import type { SlideSource, SlideType } from "../slide-type";
 import { chartDetail, DETAIL_GAP, detailFacts, detailHeight, detailTable, FACTS_W, type ChartDetail } from "./dense";
+import { boardChart, card, questionBox, standingOf, type Standing } from "./board";
 import { bigNewest, drawTrend, periodCount, trendOf, type Trend } from "./figures";
 import { cannotHeadline, headlineOf, subjectOf } from "./headlines";
 import { listedData, nameOf, NOT_THERE, sourceOf } from "./listed";
 
 /** What a chart slide shows: one chart or two. */
-export type ChartContent = { charts: Trend[]; detail?: ChartDetail };
+export type ChartContent = { charts: Trend[]; detail?: ChartDetail; board?: Board };
+
+/** A large chart beside figure cards and a question; `side` is how many cards there are. */
+type Board = { slide: SlideSource; data: CanvasData; metric: Metric; part?: Metric; cards: { name: string; standing: Standing | null }[] };
+
+const SIDE = 344;
 
 const GAP = 40;
 
@@ -49,8 +55,24 @@ export const chartSlide: SlideType<ChartContent> = {
   fill(slide, data, deck) {
     const listed = listedData(slide, data);
     if (!listed) return NOT_THERE;
-    const { metrics } = listed;
+    const metrics = listed.metrics;
     const source = sourceOf(metrics);
+    // The last `side` Metrics are cards beside the chart; with `lead` the charted one has the first card.
+    const side = typeof slide.options.side === "number" ? slide.options.side : 0;
+    if (side || typeof slide.options.rest === "string") {
+      // The very last `reads` Metrics are not shown: a card's formula needs them for its change.
+      const reads = typeof slide.options.reads === "number" ? slide.options.reads : 0;
+      const beside = metrics.slice(0, metrics.length - reads);
+      const charted = beside.slice(0, beside.length - side);
+      const why = charted.length === 1 || (charted.length === 2 && slide.options.part === true) ? refusal({ ...slide, options: { ...slide.options } }, charted) : "A chart beside figure cards shows one Metric, or one with a part.";
+      if (why) return { headline: cannotHeadline("chart", nameOf(metrics[0]!)), source, cannot: why };
+      const [metric, part] = charted as [Metric, Metric?];
+      const shown = [...(slide.options.lead === true ? [metric] : []), ...beside.slice(beside.length - side)].slice(0, 2);
+      const headline = headlineOf(subjectOf(charted.slice(0, 1)), listed.data, deck.today);
+      if (!trendOf(metric, listed.data, { count: 2, line: false, target: false }).spec) return { headline, source, cannot: `No value of ${nameOf(metric)} to chart yet.` };
+      const cards = shown.map((m) => ({ name: nameOf(m), standing: standingOf(m, listed.data) }));
+      return { headline, source, content: { charts: [], board: { slide, data: listed.data, metric, part, cards } } };
+    }
     const why = refusal(slide, metrics);
     if (why) return { headline: cannotHeadline("chart", nameOf(metrics[0]!)), source, cannot: why };
     const { charted, part, reference } = rolesOf(slide, metrics);
@@ -65,8 +87,20 @@ export const chartSlide: SlideType<ChartContent> = {
     return { headline, source, big, content: { charts, detail } };
   },
   /** The charts side by side. */
-  draw({ charts, detail }, region) {
+  draw({ charts, detail, board }, region) {
     const { x, y, w, h } = region;
+    if (board) {
+      const question = board.slide.answers?.[0];
+      const beside = board.cards.length || question ? SIDE + 48 : 0;
+      const left = x + w - SIDE;
+      const under = y + 16 + board.cards.length * 128;
+      const heading = typeof board.slide.options.ask === "string" ? board.slide.options.ask : "Why";
+      return [
+        ...(boardChart(region, { x, y: y + 12, w: w - beside, h: h - 24 }, board.slide, board.data, board.metric, board.part) ?? []),
+        ...board.cards.flatMap((c, i) => card(region, { x: left, y: y + 16 + i * 128, w: SIDE, h: 112 }, c.standing, c.name)),
+        ...(question ? questionBox(region, { x: left, y: under + 8, w: SIDE, h: y + h - under - 18 }, heading, question.question, question.text) : []),
+      ];
+    }
     if (detail) {
       const beside = detail.facts.length ? FACTS_W + DETAIL_GAP : 0;
       const under = detailHeight(detail);

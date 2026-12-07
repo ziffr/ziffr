@@ -73,12 +73,15 @@ export function describeFromTemplate(template: DescribedDeckTemplateFile, fills:
       case "table":
       case "definitions":
       case "questions":
+      case "review":
         return all(L.metrics);
       case "chart": {
         const ids = [...new Set(first)];
-        if (!slide.options?.part && !slide.options?.reference) return { metrics: ids };
-        if (ids.length !== first.length) return { cannot: "A chart with a part or a reference needs a different Metric for each." };
-        const [main, ...others] = ids.map((id) => byId.get(id)!);
+        const { part, reference, side, reads } = slide.options ?? {};
+        if (!part && !reference && !side) return { metrics: ids };
+        if (ids.length !== first.length) return { cannot: "A chart with a part, a reference or figures beside it needs a different Metric for each." };
+        // Only what shares the chart's scale must share its unit; the figures beside it are their own.
+        const [main, ...others] = ids.slice(0, ids.length - (side ?? 0) - (reads ?? 0)).map((id) => byId.get(id)!);
         const odd = others.find((m) => m.unit !== main!.unit || m.period !== main!.period);
         return odd ? { cannot: `${odd.name} has another unit or period than ${main!.name}, so one chart cannot hold both.` } : { metrics: ids };
       }
@@ -128,6 +131,9 @@ export function describeFromTemplate(template: DescribedDeckTemplateFile, fills:
   const add = (type: SlideType, ids: number[], slide?: DescribedTemplateSlide) =>
     slides.push({
       type, id: `sl_${slides.length + 1}`, metrics: ids, options: { ...slide?.options }, headline: slide?.headline ?? null, hidden: false,
+      ...(slide?.kicker ? { kicker: slide.kicker } : {}),
+      // Its figures count the slide's Slots, so it stands only where each Slot is one Metric.
+      ...(slide?.says && ids.length === (slide.slots?.length ?? 0) ? { says: slide.says } : {}),
       answers: (slide?.questions ?? []).map((question) => ({ question, text: "", writtenOn: null })),
     });
   template.slides.forEach((slide, i) => {
@@ -138,8 +144,8 @@ export function describeFromTemplate(template: DescribedDeckTemplateFile, fills:
     if (got.trimmed) notes.push({ slide: i + 1, type: slide.type, made: true, why: got.trimmed });
   });
   if (!slides.some((s) => s.type !== "cover")) throw new NoSlide();
-  add("about", []);
-  const checked = checkDeckDescription({ format: DECK_DESCRIPTION_FORMAT, design: template.design ?? "band", emphasis: template.emphasis ?? "strong", slides });
+  if (template.about !== false) add("about", []);
+  const checked = checkDeckDescription({ format: DECK_DESCRIPTION_FORMAT, design: template.design ?? "band", emphasis: template.emphasis ?? "strong", slides, ...Object.fromEntries((["accent", "art", "topic", "subtitle"] as const).flatMap((k) => (template[k] ? [[k, template[k]]] : []))) });
   if (!checked.ok) throw new Refused("No deck can be made from this Deck Template.");
   return { document: checked.value, notes };
 }
