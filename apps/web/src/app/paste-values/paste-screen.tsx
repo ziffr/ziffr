@@ -43,10 +43,11 @@ const LAYOUT_WORDS: Record<PasteLayout, string> = {
 };
 const SENT: readonly PasteOutcome[] = ["recorded", "history", "replaces", "adds_up", "kept_beside", "locked"];
 
-/** The word for a row's outcome: an Unusual Value, or one that waits for Approval, says so. */
-function outcomeWord(r: PasteRow): string {
+/** The word for a row's outcome: an Unusual Value, or one that waits for Approval, says so; "recorded" only once it is. */
+function outcomeWord(r: PasteRow, done: boolean): string {
   if (r.leftOut) return "left out";
   if (r.approval && r.outcome !== "history") return r.approval.reasons.length ? "unusual" : "needs approval";
+  if (r.outcome === "recorded" && !done) return "to record";
   return OUTCOME_WORD[r.outcome];
 }
 
@@ -309,7 +310,7 @@ function Rows({ report, done, pending, onToggle }: { report: PasteReport; done: 
                   <TableCell className="fig px-3 py-2 text-right">{r.valueText ?? r.text}{r.before && <span className="block text-xs text-muted-foreground">there now: {r.before}</span>}</TableCell>
                   <TableCell className="whitespace-nowrap px-3 py-2">
                     <span aria-hidden className={cn("mr-1.5 inline-block size-2 rounded-full", r.leftOut ? "bg-muted-foreground" : OUTCOME_TONE[r.outcome])} />
-                    {outcomeWord(r)}
+                    {outcomeWord(r, done)}
                     {r.changed && <span className="block text-xs text-muted-foreground">changed since the preview</span>}
                   </TableCell>
                   <TableCell className="px-3 py-2 text-xs text-muted-foreground">

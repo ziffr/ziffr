@@ -321,6 +321,9 @@ describe("Record as history", () => {
     expect(preview.counts).toMatchObject({ history: 1, replaces: 1, recorded: 1 });
     const done = ok(await recordPastedValues(w.actor(sara), { text, asHistory: [m.id] }, quiet()));
     expect(brief(done.rows)).toEqual(brief(preview.rows));
+    // The preview says what will happen; the past tense is only the result's.
+    expect([preview.rows[0].detail, preview.rows[2].detail]).toEqual(["Will be recorded as history: imported, without the Unusual Value check.", "Will be recorded."]);
+    expect(done.rows.filter((r) => r.detail.startsWith("Will "))).toEqual([]);
     const { data: obs } = await db().from("observations").select("id, period_start, value, value_sealed, imported").eq("metric_id", m.id).order("period_start");
     expect((await opened("observations", w.id, obs)).map((o) => [o.period_start, Number(o.value), o.imported])).toEqual([[ago(4), 100, false], [ago(3), 900, true], [ago(2), 2000, false], [thisMonth(), 1100, false]]);
     const log = await opened("intake_log", w.id, (await db().from("intake_log").select("id, marks").eq("workspace_id", w.id).order("id")).data, { dropId: true });

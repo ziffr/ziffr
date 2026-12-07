@@ -106,14 +106,14 @@ The preview lists every value, grouped by Metric: its cell (such as C7), the per
 
 | Outcome | What it means |
 | --- | --- |
-| **recorded** | The value is recorded as it stands. |
+| **to record** | The value will be recorded as it stands. The result then says **recorded**. |
 | **replaces** | The Submission Rule overwrites the value there; the value there now is shown. |
 | **adds up**, **kept beside** | The Submission Rule adds it to the value there, or keeps both. |
 | **unusual** | It is recorded, and the Metric's Workflow asks for **Approval**, with the reasons. **needs approval** means the Workflow approves every value. |
 | **locked** | The period is Locked, so the value goes to the Metric Owner as a proposed Correction. |
 | **duplicate** | The period has a value and the rule rejects a second one, or the paste holds two values for the same Metric and period. Both are refused, never one picked. |
 | **refused** | With the reason, such as "not a Metric you submit for", a Derived Metric, a Metric that does not take values from the web form, a period in the future, or "not a number". A Metric you cannot see is named in the same words whether it exists or not. |
-| **as history** | Recorded as history (below). |
+| **as history** | Will be recorded as history (below). |
 
 In the demo, the personal form link of a Metric the demo came with opens only in a demo visit; a Metric you made there has none to open for anyone else.
 
