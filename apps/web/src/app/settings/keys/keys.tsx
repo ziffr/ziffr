@@ -85,6 +85,7 @@ export function AccessKeys({ keys, logs, people, viewer, isOwner, canCreate, can
         {canCreate && <FieldDescription>{SCOPE_LABEL["view-links:write"]}: {SCOPE_HINT["view-links:write"]}.</FieldDescription>}
         {canReadUsage && <FieldDescription>{SCOPE_LABEL["usage:read"]}: {SCOPE_HINT["usage:read"]}.</FieldDescription>}
         {canCreate && <FieldDescription>{SCOPE_LABEL["workflows:people"]}: {SCOPE_HINT["workflows:people"]}.</FieldDescription>}
+        <FieldDescription>Give a key only what its program needs, one key per program. Keep it secret, and revoke it if in doubt.</FieldDescription>
         {secret && (
           <Field>
             <FieldLabel htmlFor="new-key-secret">Copy it now; it is not shown again</FieldLabel>

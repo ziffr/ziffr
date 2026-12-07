@@ -31,6 +31,7 @@ export function Feeds({ feeds, logs }: { feeds: FeedInfo[]; logs: Record<number,
         description="A Feed brings in values from another system, such as a CRM or a data warehouse. It runs outside Ziffr, with a Feed Key that can only record values for the Metrics that take it as a Submitter, never read them. It belongs to the workspace and keeps working when the person who set it up leaves. Choose a Feed under a Metric’s Settings."
       >
         {feeds.length === 0 && <p className="text-sm text-muted-foreground">No Feeds yet.</p>}
+        {feeds.length > 0 && <p className="text-sm text-muted-foreground">Keep a Feed Key secret, and revoke it if in doubt.</p>}
         <ul className="divide-y divide-border">
           {feeds.map((f) => <FeedRow key={f.id} feed={f} logs={logs} pending={pending} run={run} />)}
         </ul>
