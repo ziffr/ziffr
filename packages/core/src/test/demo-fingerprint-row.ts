@@ -10,6 +10,9 @@ const IS_TIME_KEY = /_at$|[a-z]At$/;
 /** Whether a value is an id the database made: a number or a UUID. A text id a person chose ("sara", "t-ben") is kept. */
 const isMadeId = (v: unknown) => typeof v === "number" || (typeof v === "string" && UUID.test(v));
 
+/** Ids a Deck's JSON keeps under names that do not say so: a slide's `metrics` and a not yet laid out Deck's `importSeed`. */
+const maskedIds = (v: unknown): unknown => (Array.isArray(v) ? v.map(maskedIds) : typeof v === "number" ? "id" : withoutIdsAndTimes(v));
+
 /** A value without its made ids and write times, at any depth, with object keys in a fixed order. */
 export function withoutIdsAndTimes(value: unknown): unknown {
   if (Array.isArray(value)) return value.map((v) => withoutIdsAndTimes(v));
@@ -20,7 +23,8 @@ export function withoutIdsAndTimes(value: unknown): unknown {
     if (IS_TIME_KEY.test(k)) continue;
     if (IS_ID_KEY.test(k) && isMadeId(v)) continue;
     if (IS_IDS_KEY.test(k) && Array.isArray(v) && v.every(isMadeId)) continue;
-    out[k] = withoutIdsAndTimes(v);
+    // Masked, not dropped: how many there are still counts.
+    out[k] = k === "metrics" ? maskedIds(v) : k === "importSeed" ? Object.fromEntries(Object.entries(v as object).map(([key, x]) => [key, maskedIds(x)])) : withoutIdsAndTimes(v);
   }
   return out;
 }

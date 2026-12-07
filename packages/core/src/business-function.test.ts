@@ -27,8 +27,9 @@ describe("a Business Function reaches no program and no shared page", () => {
     for (const f of list) expect(MENTION.test(readFileSync(f, "utf8")), f).toBe(false);
   });
 
-  it("the only core files that read the table are the guide's own and the module that guards it", () => {
+  // The Personal Data Download is the one other reader: it gives a person their own answer and nobody else's.
+  it("the only core files that read the table are its own module, the guide and the person's own download", () => {
     const readers = files(join(ROOT, "packages/core/src")).filter((f) => /business_functions/.test(readFileSync(f, "utf8"))).map((f) => f.slice(ROOT.length + 1)).sort();
-    expect(readers).toEqual(["packages/core/src/business-function.ts", "packages/core/src/setup-guide.ts"]);
+    expect(readers).toEqual(["packages/core/src/business-function.ts", "packages/core/src/personal-data.ts", "packages/core/src/setup-guide.ts"]);
   });
 });

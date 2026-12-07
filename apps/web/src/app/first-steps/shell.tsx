@@ -46,7 +46,11 @@ export function Shell({ screen, welcomed = false, answers, made, home = false, o
       ) : home ? (
         <FullLoadLink href="/" className={cn(buttonVariants({ variant: "ghost" }), TAP)}>Back to Home</FullLoadLink>
       ) : (
-        <form action={signOut} onSubmit={onSignOut}><Button type="submit" variant="ghost" className={TAP}>Sign out</Button></form>
+        <>
+          {/* Someone without a Workspace has no profile page to download their data from. */}
+          <FullLoadLink href="/my-data" className={cn(buttonVariants({ variant: "ghost" }), TAP)}>Download my data</FullLoadLink>
+          <form action={signOut} onSubmit={onSignOut}><Button type="submit" variant="ghost" className={TAP}>Sign out</Button></form>
+        </>
       )}
     </>
   );

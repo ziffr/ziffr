@@ -1,0 +1,72 @@
+// The demo's roles and their Packs (#2162): what a reset seeds, who sees it, and that a second reset makes it again.
+import { beforeAll, describe, expect, it } from "vitest";
+import { db } from "./db";
+import { resetDemoWorkspace } from "./demo-reset";
+import { DEMO_ROLES, seedDemoRolePacks } from "./demo-role-packs";
+import { getMetrics } from "./workspace-data";
+import { visibleMetricIds } from "./access";
+import { DEMO_WORKSPACE_ID as demo } from "./team";
+
+const rows = async (table: string, columns: string) => ((await db().from(table).select(columns).eq("workspace_id", demo).throwOnError()).data ?? []) as unknown as Record<string, unknown>[];
+
+describe("the demo's roles", () => {
+  beforeAll(async () => {
+    await db().rpc("demo_reset", { min_gap: "0 seconds" }).throwOnError();
+    await db().rpc("prototype_seed_history").throwOnError();
+    await seedDemoRolePacks();
+    // Again, as the next night: nothing of the last one may stand in the way.
+    await db().rpc("demo_reset", { min_gap: "0 seconds" }).throwOnError();
+    await resetDemoWorkspace();
+    await db().rpc("demo_reset", { min_gap: "0 seconds" }).throwOnError();
+    await db().rpc("prototype_seed_history").throwOnError();
+    await db().rpc("prototype_seed_metric_words").throwOnError();
+    await seedDemoRolePacks();
+  }, 600_000);
+
+  it("installs each Pack once and has no Metric twice", async () => {
+    expect((await rows("pack_installs", "pack_id")).map((r) => r.pack_id).sort()).toEqual(DEMO_ROLES.map((r) => r.pack).sort());
+    const metrics = await getMetrics(demo);
+    const names = metrics.map((m) => `${m.name}|${m.period}`);
+    expect(names.length).toBe(new Set(names).size);
+    for (const name of ["Revenue", "Headcount", "Cash balance"]) expect(metrics.filter((m) => m.name === name)).toHaveLength(1);
+  });
+
+  it("opens each person on their role's Dashboard, with every Metric on it visible to them", async () => {
+    const dashboards = new Map((await rows("dashboards", "id, name")).map((d) => [d.id, d.name]));
+    const homes = Object.fromEntries((await rows("memberships", "user_id, home_dashboard_id")).map((m) => [m.user_id, dashboards.get(m.home_dashboard_id) ?? null]));
+    expect(homes).toMatchObject({ sara: "Monthly overview", anna: "Sales monthly", mia: "Finance monthly", ben: "Operations weekly", tom: "Support weekly", lena: "Support weekly", jonas: "Support weekly", priya: "People monthly", greta: null });
+    const metrics = await getMetrics(demo);
+    const widgets = await rows("widgets", "dashboard_id, metric_ids");
+    for (const m of await rows("memberships", "user_id, home_dashboard_id")) {
+      if (!m.home_dashboard_id) continue;
+      const seen = await visibleMetricIds(demo, String(m.user_id), metrics);
+      const on = widgets.filter((w) => w.dashboard_id === m.home_dashboard_id).flatMap((w) => w.metric_ids as number[]);
+      expect(on.length).toBeGreaterThan(0);
+      expect(on.filter((id) => !seen.has(id)), String(m.user_id)).toEqual([]);
+    }
+  });
+
+  it("shows every role's Dashboard and Deck to Sara, where visitors start", async () => {
+    const shares = (await rows("shares", "object_type, object_id, user_id")).filter((s) => s.user_id === "sara");
+    for (const [table, type] of [["dashboards", "dashboard"], ["decks", "deck"]] as const) {
+      const theirs = (await rows(table, "id, owner_id")).filter((d) => d.owner_id !== "sara" && d.owner_id !== "ben");
+      expect(theirs.length).toBeGreaterThan(0);
+      expect(theirs.filter((d) => !shares.some((s) => s.object_type === type && s.object_id === d.id))).toEqual([]);
+    }
+  });
+
+  it("gives the Guest nothing new", async () => {
+    const mine = (await rows("shares", "object_type, user_id")).filter((s) => s.user_id === "greta").map((s) => s.object_type).sort();
+    expect(mine).toEqual(["dashboard", "metric", "metric"]);
+    const metrics = await getMetrics(demo);
+    const seen = await visibleMetricIds(demo, "greta", metrics);
+    expect(metrics.filter((m) => seen.has(m.id) && ["Cash balance", "Headcount", "Closed-won value"].includes(m.name))).toEqual([]);
+  });
+
+  it("makes each role's Deck in place of the plain one", async () => {
+    const decks = await rows("decks", "name, owner_id, made");
+    expect(decks).toHaveLength(DEMO_ROLES.length);
+    expect(decks.some((d) => String(d.name).startsWith("Board update"))).toBe(false);
+    expect(decks.filter((d) => d.made).map((d) => d.owner_id).sort()).toEqual(["anna", "sara"]);
+  });
+});

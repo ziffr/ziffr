@@ -1,0 +1,266 @@
+// The demo's roles and their Packs (#2162; GLOSSARY: Demo Mode, Pack, Share, Home Dashboard): after a reset each
+// person of the made-up company has the Pack of their job in the demo Workspace, with its Metrics and made-up values,
+// its Dashboard to open on and its Deck, made from the bundled Pack file so the demo stays in step with the Pack.
+// Only ever the demo Workspace, only from the reset (seedingDemo). Visitors still install nothing: installPack and its
+// refusal in the demo are untouched, and the seed calls the database's install step itself.
+// Visibility: every Share is written here by name. The Guest is named nowhere, so she sees what she saw before.
+import type { Actor } from "./actor";
+import { createDashboardFromTemplate } from "./dashboard-templates";
+import { db, seedingDemo } from "./db";
+import { createFilledDeck } from "./deck-templates";
+import { makeDeckFromTemplate } from "./deck-write";
+import { bundledPacks, INCLUDED } from "./included-packs";
+import { JANUARY } from "./periods";
+import { itemKeys, keptManifest, storedItems } from "./packs";
+import { withSlugs } from "./pack-setup-build";
+import { completePeriods } from "./snapshot-periods";
+import { readTags } from "./tag-rows";
+import { DEMO_WORKSPACE_ID } from "./team";
+import { workspaceToday } from "./workspace-clock";
+
+/** One role of the demo: whose it is, who else works in it, and which parts of which Pack it gets. */
+type Role = { pack: string; lead: string; tag: string; also?: string[]; dashboard?: string; deck: string };
+
+/** The roles in the order they are seeded: a number two Packs share belongs to the Pack that comes first. */
+export const DEMO_ROLES: readonly Role[] = [
+  { pack: "ziffr/finance", tag: "finance", lead: "mia", dashboard: "finance-monthly", deck: "month-end-report" },
+  { pack: "ziffr/people", tag: "operations", lead: "priya", dashboard: "people-monthly", deck: "monthly-people-report" },
+  { pack: "ziffr/board-meeting", tag: "board", lead: "sara", deck: "board-meeting-slides" },
+  { pack: "ziffr/sales", tag: "sales", lead: "anna", dashboard: "sales-monthly", deck: "monthly-sales-review" },
+  { pack: "ziffr/sales-forecast", tag: "sales", lead: "anna", dashboard: "forecast-weekly", deck: "forecast-meeting-slides" },
+  { pack: "ziffr/fulfilment", tag: "operations", lead: "ben", dashboard: "operations-weekly", deck: "weekly-operations-review" },
+  { pack: "ziffr/customer-support", tag: "customers", lead: "tom", also: ["lena", "jonas"], dashboard: "support-weekly", deck: "weekly-service-review" },
+];
+
+/** A Pack's number the demo has already, by `pack/key`: the Pack's Dashboard and Deck draw the demo's own Metric. */
+const HAVE: Record<string, string> = {
+  "ziffr/finance/revenue": "revenue",
+  "ziffr/board-meeting/revenue": "revenue",
+  "ziffr/finance/gross-margin": "gross-margin",
+  "ziffr/sales/new-leads": "new-leads-weekly",
+  "ziffr/fulfilment/orders-shipped": "orders-shipped-weekly",
+  "ziffr/customer-support/tickets-opened": "support-tickets-weekly",
+};
+
+/** Made-up history by Pack key: where the number is today, how much it moved over the history (as a share), how much
+ * it wobbles (as a share). A key that is not here has no values of its own (it is calculated). */
+const VALUES: Record<string, [now: number, trend: number, wobble: number]> = {
+  cogs: [61000, 0.2, 0.05], "operating-costs": [46000, 0.12, 0.04], cash: [212000, 0.35, 0.05], "open-invoices": [38000, 0.1, 0.15],
+  "overdue-invoices": [7400, -0.3, 0.2], headcount: [27, 0.35, 0], hires: [2, 0, 0.6], leavers: [1, 0, 0.6], "open-roles": [4, 0, 0.35],
+  "time-to-hire": [38, -0.2, 0.1], "absence-rate": [3.4, 0, 0.18], engagement: [74, 0.08, 0.03], runway: [15, 0.2, 0.05],
+  "qualified-leads": [64, 0.3, 0.12], "deals-won": [18, 0.3, 0.18], "deals-lost": [27, 0, 0.15], "won-value": [86000, 0.35, 0.14],
+  "pipeline-value": [340000, 0.25, 0.08], "sales-cycle": [34, -0.18, 0.08],
+  commit: [62000, 0.2, 0.08], "team-commit": [124000, 0.2, 0.06], "team-best-case": [168000, 0.18, 0.07], "team-closed": [71000, 0.2, 0.1], "team-pipeline": [390000, 0.22, 0.06],
+  "on-time": [95.6, 0.04, 0.015], backlog: [118, -0.3, 0.14], "stock-value": [184000, 0.1, 0.05], "stock-outs": [3, -0.3, 0.5],
+  output: [2150, 0.15, 0.07], "defect-rate": [1.6, -0.25, 0.15], downtime: [6, -0.2, 0.35],
+  "tickets-closed": [96, 0.15, 0.1], "open-tickets": [44, -0.2, 0.14], "old-tickets": [8, -0.3, 0.3], "first-response": [3.2, -0.3, 0.14],
+  "resolution-time": [19, -0.2, 0.12], csat: [89, 0.05, 0.025], "reopen-rate": [4.1, -0.2, 0.18],
+};
+
+/** The salespeople's regions the forecast Pack's per-salesperson number is kept for. */
+const COMMITS = ["North", "South"];
+
+/** How many complete periods of history each rhythm gets: about two years. */
+const HISTORY = { month: 24, week: 60, quarter: 8 } as const;
+
+/** A wobble between -1 and 1 that is the same at every reset for the same Metric and period. */
+const wobble = (slug: string, i: number) => {
+  let h = i + 1;
+  for (const c of slug) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
+  const x = Math.sin(h) * 10000;
+  return (x - Math.floor(x)) * 2 - 1;
+};
+
+type Entry = ReturnType<typeof storedItems>["catalog"][number];
+type Rhythm = keyof typeof HISTORY;
+
+/** The values of one Metric, oldest first, ending with the last complete period before `today`. */
+function history(slug: string, key: string, period: Rhythm, decimals: number, today: string) {
+  const [now, trend, shake] = VALUES[key];
+  const periods = completePeriods(period, today, HISTORY[period], JANUARY).reverse();
+  return periods.map((p, i) => ({
+    start: p.start,
+    value: Number(Math.max(0, now * (1 - trend * (1 - i / Math.max(1, periods.length - 1))) * (1 + shake * wobble(slug, i))).toFixed(decimals)),
+  }));
+}
+
+/** Seeds the roles' Packs into the demo Workspace; part of the reset, so it may write the demo. */
+export function seedDemoRolePacks(today?: string): Promise<void> {
+  return seedingDemo(async () => seed(today ?? (await workspaceToday(DEMO_WORKSPACE_ID))));
+}
+
+async function seed(today: string): Promise<void> {
+  const demo = DEMO_WORKSPACE_ID;
+  const actorOf = (personId: string): Actor => ({ personId, workspaceId: demo, role: personId === "sara" ? "owner" : personId === "ben" ? "admin" : "member" });
+  // demo_reset empties what it knows; an install of the last reset would refuse the same Pack again.
+  await db().from("pack_installs").delete().eq("workspace_id", demo).throwOnError();
+  const { data: catalog } = await db().from("catalog_metrics").select("name").eq("workspace_id", demo).throwOnError();
+  const catalogued = new Set((catalog ?? []).map((c) => String(c.name).toLowerCase()));
+  const { data: existing } = await db().from("metrics").select("id, slug, name").eq("workspace_id", demo).throwOnError();
+  const bySlug = new Map((existing ?? []).map((m) => [String(m.slug), Number(m.id)]));
+  // The numbers this seed made, by name: Cash balance and Headcount are in two Packs and are one Metric each.
+  const byName = new Map<string, { id: number; slug: string }>();
+  // The Tags the SQL seed made; a role's new Metrics carry one of them.
+  const tagIds = new Map((await readTags(demo)).map((t) => [t.name, t.id]));
+  const shares: { object_type: "metric" | "dashboard" | "deck"; object_id: number; user_id: string }[] = [];
+  const homes = new Map<string, number>();
+  const madeDashboards: number[] = [];
+  const madeDecks: number[] = [];
+
+  for (const role of DEMO_ROLES) {
+    const bundled = bundledPacks().get(role.pack);
+    if (!bundled) throw new Error(`No Pack ${role.pack}`);
+    const { pack } = bundled;
+    const stored = storedItems(pack);
+    const people = [role.lead, ...(role.also ?? [])];
+    // A Metric Catalog has one entry per name: a number an earlier Pack (or the demo) listed stays that one.
+    const entries = stored.catalog.filter((c) => !catalogued.has(c.name.toLowerCase()));
+    entries.forEach((c) => catalogued.add(c.name.toLowerCase()));
+    const { data: install } = await db().rpc("install_pack", {
+      p_workspace: demo,
+      p_by: role.lead,
+      p_install: { pack_id: pack.id, version: pack.version, license: pack.license, source: INCLUDED.source, signed: INCLUDED.signed, manifest: keptManifest(pack, INCLUDED, stored), item_keys: itemKeys(stored) },
+      p_catalog: entries,
+      p_templates: stored.templates,
+      p_designs: stored.views,
+      p_themes: stored.themes,
+    }).throwOnError();
+
+    const ids = new Map<string, number[]>();
+    const slugs = new Map<string, string>();
+    const calculated: { id: number; formula: string }[] = [];
+
+    const make = async (entry: Entry, name: string, slug: string) => {
+      // A Total has no lines to add up here (the demo has no salespeople to ask), so it keeps values of its own.
+      const formula = entry.formula;
+      const period = entry.period as Rhythm;
+      const { data } = await db().from("metrics").insert({
+        workspace_id: demo, owner_id: role.lead, slug, name,
+        // Every demo Metric says what it is and where it belongs.
+        description: `${entry.description} Northwind Goods keeps this every ${period} as part of the ${pack.name} Pack. The figures in this demo are made up.`, unit: entry.unit, unit_position: entry.unit_position,
+        format: entry.format, decimals: entry.decimals, period, submission_rule: formula ? "reject" : entry.submission_rule, polarity: entry.polarity,
+        target_min: entry.target_min, target_max: entry.target_max, sources: formula ? [] : ["web_form"], aggregation: entry.aggregation,
+        calculation_note: "calculation_note" in entry ? entry.calculation_note : null,
+      }).select("id").single().throwOnError();
+      const id = Number(data!.id);
+      const tag = tagIds.get(role.tag);
+      if (tag) await db().from("metric_tags").insert({ workspace_id: demo, metric_id: id, tag_id: tag }).throwOnError();
+      if (!formula && VALUES[entry.key]) {
+        const rows = history(slug, entry.key, period, entry.decimals, today).map((v) => {
+          const sent = new Date(`${v.start}T09:00:00Z`);
+          sent.setUTCDate(sent.getUTCDate() + (period === "week" ? 7 : period === "month" ? 32 : 93));
+          return { workspace_id: demo, metric_id: id, period_start: v.start, value: v.value, submitter_id: role.lead, source: "web_form", created_at: new Date(Math.min(sent.getTime(), Date.now())).toISOString() };
+        });
+        await db().from("observations").insert(rows).throwOnError();
+      }
+      return id;
+    };
+
+    for (const entry of stored.catalog) {
+      const have = HAVE[`${pack.id}/${entry.key}`];
+      const made = byName.get(entry.name.toLowerCase());
+      if (have) {
+        const id = bySlug.get(have);
+        if (!id) throw new Error(`The demo has no Metric ${have}`);
+        ids.set(entry.key, [id]);
+        slugs.set(entry.key, have);
+      } else if (made) {
+        ids.set(entry.key, [made.id]);
+        slugs.set(entry.key, made.slug);
+      } else if (pack.id === "ziffr/sales-forecast" && entry.key === "commit") {
+        const lines: number[] = [];
+        for (const region of COMMITS) lines.push(await make(entry, `${entry.name}, ${region}`, `commit-${region.toLowerCase()}`));
+        ids.set(entry.key, lines);
+      } else if (pack.id === "ziffr/sales-forecast" && ["best-case", "closed-quarter", "pipeline"].includes(entry.key)) {
+        continue; // Only the team's figures are on the Pack's Dashboard and Deck.
+      } else {
+        const slug = bySlug.has(entry.key) ? `${pack.id.split("/")[1]}-${entry.key}` : entry.key;
+        const id = await make(entry, entry.name, slug);
+        bySlug.set(slug, id);
+        byName.set(entry.name.toLowerCase(), { id, slug });
+        ids.set(entry.key, [id]);
+        slugs.set(entry.key, slug);
+        if (entry.formula) calculated.push({ id, formula: entry.formula });
+      }
+    }
+    // Formulas last, when every input has its slug (a Pack's formula names its own keys).
+    for (const c of calculated) {
+      await db().from("metrics").update({ formula: withSlugs(c.formula, (key) => slugs.get(key) ?? key) }).eq("id", c.id).eq("workspace_id", demo).throwOnError();
+    }
+    // The forecast's quota is the Target Series of the team's commit.
+    const teamCommit = pack.id === "ziffr/sales-forecast" ? ids.get("team-commit")?.[0] : undefined;
+    if (teamCommit) {
+      const weeks = completePeriods("week", today, HISTORY.week, JANUARY).map((p) => p.start);
+      await db().from("series_values").insert(weeks.map((start) => ({ workspace_id: demo, metric_id: teamCommit, kind: "target", period_start: start, value: 135000 }))).throwOnError();
+    }
+
+    for (const metric of [...ids.values()].flat()) for (const person of new Set([...people, "sara"])) shares.push({ object_type: "metric", object_id: metric, user_id: person });
+
+    const { data: templates } = await db().from("team_templates").select("id, kind, pack_key, name").eq("workspace_id", demo).eq("pack_install_id", Number(install)).throwOnError();
+    const template = (kind: "dashboard" | "deck", key: string) => {
+      const row = (templates ?? []).find((t) => t.kind === kind && t.pack_key === key);
+      if (!row) throw new Error(`The Pack ${pack.id} has no ${kind} ${key}`);
+      return row;
+    };
+    const fills = (kind: "dashboard" | "deck", key: string) => {
+      const file = (kind === "dashboard" ? pack.contents.dashboards : pack.contents.decks)?.find((x) => x.key === key)?.template;
+      return ((file as { slots?: { suggests?: string }[] } | undefined)?.slots ?? []).map((s) => ids.get(s.suggests ?? "") ?? []);
+    };
+    // Shares first: the Dashboard and the Deck are made as their owner, who must see every Metric on them.
+    await writeShares(shares.splice(0));
+
+    const lead = actorOf(role.lead);
+    // Visitors start as Sara, the Founder: every role's Dashboard and Deck is shared with her, so it is seen without switching.
+    const readers = [...(role.also ?? []), ...(role.lead === "sara" ? [] : ["sara"])];
+    if (role.dashboard) {
+      const t = template("dashboard", role.dashboard);
+      const id = await createDashboardFromTemplate(lead, { template: Number(t.id), name: "", fills: fills("dashboard", role.dashboard) });
+      madeDashboards.push(id);
+      for (const person of people) if (!homes.has(person)) homes.set(person, id);
+      await writeShares(readers.map((user_id) => ({ object_type: "dashboard" as const, object_id: id, user_id })));
+    }
+    const t = template("deck", role.deck);
+    const input = { template: Number(t.id), name: "", fills: fills("deck", role.deck) };
+    const described = pack.contents.decks?.find((d) => d.key === role.deck)?.template.format === "ziffr.deck-template/4";
+    const deck = described ? (await makeDeckFromTemplate(lead, input)).id : await createFilledDeck(lead, input);
+    madeDecks.push(deck);
+    await writeShares(readers.map((user_id) => ({ object_type: "deck" as const, object_id: deck, user_id })));
+  }
+
+  await shareOverview(homes);
+  for (const [person, dashboard] of homes) {
+    await db().from("memberships").update({ home_dashboard_id: dashboard }).eq("workspace_id", demo).eq("user_id", person).throwOnError();
+  }
+  // Seeded content counts as made when the Generation began: only then does the reset keep its ids, so a page open on a
+  // Dashboard or Deck follows it to the new one (demo_previous_ids). Everything here was made after that moment.
+  const { data: state } = await db().from("demo_state").select("reset_at").maybeSingle().throwOnError();
+  if (state?.reset_at) {
+    for (const [table, ids] of [["dashboards", madeDashboards], ["decks", madeDecks]] as const) {
+      await db().from(table).update({ created_at: state.reset_at }).eq("workspace_id", demo).in("id", ids).throwOnError();
+    }
+  }
+  // The Board meeting deck takes the place of the plain deck the SQL seed makes (which stays where only SQL seeds).
+  await db().from("decks").delete().eq("workspace_id", demo).like("name", "Board update, %").throwOnError();
+}
+
+/** Writes viewer Shares in the demo; one already there (also with a higher role) stays as it is. */
+async function writeShares(shares: { object_type: "metric" | "dashboard" | "deck"; object_id: number; user_id: string }[]): Promise<void> {
+  if (!shares.length) return;
+  const rows = shares.map((s) => ({ ...s, workspace_id: DEMO_WORKSPACE_ID, role: "viewer" }));
+  await db().from("shares").upsert(rows, { onConflict: "object_type,object_id,user_id", ignoreDuplicates: true }).throwOnError();
+}
+
+/** The company overview (Monthly overview) with its numbers, for everyone of the company, who opens on it unless their
+ * role has a Dashboard. The Guest is not among them: her Shares are the SQL seed's, unchanged. */
+async function shareOverview(homes: Map<string, number>): Promise<void> {
+  const { data: dash } = await db().from("dashboards").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).eq("name", "Monthly overview").maybeSingle().throwOnError();
+  if (!dash) throw new Error("The demo has no Monthly overview");
+  const { data: members } = await db().from("memberships").select("user_id").eq("workspace_id", DEMO_WORKSPACE_ID).neq("role", "guest").throwOnError();
+  const { data: metrics } = await db().from("metrics").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).in("slug", ["revenue", "cost", "margin", "support-tickets"]).throwOnError();
+  const people = (members ?? []).map((m) => String(m.user_id)).filter((p) => p !== "sara");
+  await writeShares(people.flatMap((user_id) => [
+    { object_type: "dashboard" as const, object_id: Number(dash.id), user_id },
+    ...(metrics ?? []).map((m) => ({ object_type: "metric" as const, object_id: Number(m.id), user_id })),
+  ]));
+  if (!homes.has("sara")) homes.set("sara", Number(dash.id));
+}
