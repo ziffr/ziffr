@@ -64,7 +64,7 @@ export const USER_STATUS = {
 } as const;
 
 /** Where a Workspace stands, in the words every page of the panel uses for it. */
-export const WORKSPACE_KIND = { workspace: "Workspace", size: "Size", trial: "Trial", trial_ended: "Trial ended", closed: "Closed" } as const;
+export const WORKSPACE_KIND = { workspace: "Workspace", size: "Plan", trial: "Trial", trial_ended: "Trial ended", closed: "Closed" } as const;
 
 /** People by Role in a few words, "2 Owner, 1 Member", or "None". */
 export function RoleCounts({ roles }: { roles: { owner: number; admin: number; member: number; guest: number } }) {

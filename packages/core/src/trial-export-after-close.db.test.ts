@@ -1,4 +1,4 @@
-// The Owner of a Workspace that has closed, as an ended trial or because its Size was cancelled, can still download the
+// The Owner of a Workspace that has closed, as an ended trial or because its plan was cancelled, can still download the
 // Workspace Export (spec 0040, #679): it is the way out the reminders and the ended screen offer. An Admin cannot.
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
@@ -58,7 +58,7 @@ describe("the Workspace Export of a closed Workspace", () => {
     await expect(exportWorkspace(w.actor(w.admin, "admin"))).rejects.toBeInstanceOf(Forbidden);
   });
 
-  it("is downloaded by the Owner of a Workspace whose Size was cancelled, not by an Admin", async () => {
+  it("is downloaded by the Owner of a Workspace whose plan was cancelled, not by an Admin", async () => {
     const w = await base();
     await db().from("workspaces").update({ trial_ends_at: new Date(Date.now() + 86_400_000).toISOString() }).eq("id", w.id);
     await setCloudLimit({ cloud: true }, w.id, { metrics: 50, label: "Small", endTrial: true });

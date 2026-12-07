@@ -1,6 +1,6 @@
-// The upgrade box (GLOSSARY: Billing Owner, Trial Workspace, Workspace Limit, Size): at the foot of the sidebar, and on
+// The upgrade box (GLOSSARY: Billing Owner, Trial Workspace, Workspace Limit, plan): at the foot of the sidebar, and on
 // a phone a row at the top of More. The layout gives it only to the person who may buy (core upgradeOffer); the button
-// posts the same handover as "Change Size" in the Workspace's settings, which checks the person again.
+// posts the same handover as "Change plan" in the Workspace's settings, which checks the person again.
 import { CircleArrowUp } from "lucide-react";
 import type { UpgradeOffer } from "@ziffr/core/upgrade-offer";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ function Bar({ filled, track = "bg-primary/20", fill = "bg-primary" }: { filled:
   return <span aria-hidden className={cn("block h-1.5 overflow-hidden rounded-full", track)}><span className={cn("block h-full rounded-full", fill)} style={{ width: `${Math.round(filled * 100)}%` }} /></span>;
 }
 
-/** The form of "Change Size", with the box's own button. */
+/** The form of "Change plan", with the box's own button. */
 function Handover({ children }: { children: React.ReactNode }) {
   return (
     <form method="post" action="/settings/size/handover">

@@ -21,6 +21,7 @@ vi.mock("next/navigation", () => ({
 
 const PAGES: [string, () => Promise<{ default: (props: never) => Promise<unknown> }>, string][] = [
   ["/settings/workspace", () => import("./settings/workspace/page"), "/metrics"],
+  ["/settings/plan", () => import("./settings/plan/page"), "/metrics"],
   ["/settings/keys", () => import("./settings/keys/page"), "/metrics"],
   ["/settings/packs", () => import("./settings/packs/page"), "/metrics"],
   ["/settings/library", () => import("./settings/library/page"), "/metrics"],

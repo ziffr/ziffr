@@ -126,7 +126,7 @@ describe("making Metrics under a limit", () => {
     expect(await since(w.id)).not.toBeNull();
     const refused = await make("Twelfth").catch((e) => e);
     expect(refused).toBeInstanceOf(LimitReached);
-    expect(refused.message).toBe("This Workspace holds 11 Metrics, more than the 10 its Size Free allows. Archive a Metric, or ask an Owner to change the Size.");
+    expect(refused.message).toBe("This Workspace holds 11 Metrics, more than the 10 its Free plan allows. Archive a Metric, or ask an Owner to change the plan.");
     expect(await metricCount(w.id)).toBe(11);
   });
 
@@ -256,7 +256,7 @@ describe("the Installation's default", () => {
       const { w, make } = await withMetrics(2);
       expect(await limitOf(w.id)).toEqual({ metrics: 2, label: "Free" });
       await make("Third");
-      await expect(make("Fourth")).rejects.toThrow("its Size Free allows");
+      await expect(make("Fourth")).rejects.toThrow("its Free plan allows");
       // A limit of its own wins, also "no limit".
       await db().from("workspace_limits").insert({ workspace_id: w.id, metrics: null, set_by: "installation_admin" });
       expect(await limitOf(w.id)).toBeNull();

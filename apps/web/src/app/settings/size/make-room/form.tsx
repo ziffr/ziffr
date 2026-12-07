@@ -1,5 +1,5 @@
 "use client";
-// The Metrics to archive for a smaller Size (spec 0029, ticket #270), ticked as the page proposes; the count says how
+// The Metrics to archive for a smaller plan (spec 0029, ticket #270), ticked as the page proposes; the count says how
 // many more are needed. The core archives each one with every check archiving has.
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -30,7 +30,7 @@ export function MakeRoomForm({ offered, ticked, need }: { offered: RoomMetric[];
             const r = await archiveForRoom([...chosen]);
             if (isActionError(r)) { toast.error("Not archived", { description: r.error }); return; }
             toast.success(`${r.archived} Metric${r.archived === 1 ? "" : "s"} archived`);
-            router.push("/settings/workspace#size");
+            router.push("/settings/plan");
           } catch {
             toast.error("Not archived", { description: UNEXPECTED });
           }

@@ -1,4 +1,4 @@
-// Feature Access's pure rules (spec 0081): how an override and a Size combine, expiry and lapse, the registry, and a check
+// Feature Access's pure rules (spec 0081): how an override and a plan combine, expiry and lapse, the registry, and a check
 // that no code reads a key the registry does not define.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -10,11 +10,11 @@ import { FEATURES, featureAccess, featureDefinition, InvalidFeatureInput, setClo
 const now = new Date("2027-03-01T12:00:00Z");
 
 describe("resolveFeature", () => {
-  it("is off without a Size or an override", () => {
+  it("is off without a plan or an override", () => {
     expect(resolveFeature("release_lists", { size: null, override: null }, now)).toMatchObject({ value: false, source: "default", lapsed: false });
     expect(resolveFeature("release_list_recipients", { size: null, override: null }, now)).toMatchObject({ value: 0, source: "default" });
   });
-  it("takes the Size's value, and a live override replaces it", () => {
+  it("takes the plan's value, and a live override replaces it", () => {
     expect(resolveFeature("release_list_recipients", { size: 10, override: null }, now)).toMatchObject({ value: 10, source: "size" });
     expect(resolveFeature("release_list_recipients", { size: 10, override: { value: 3, endsAt: null } }, now)).toMatchObject({ value: 3, source: "override" });
     expect(resolveFeature("release_lists", { size: false, override: { value: true, endsAt: "2027-04-01T00:00:00Z" } }, now)).toMatchObject({ value: true, source: "override" });
@@ -28,7 +28,7 @@ describe("resolveFeature", () => {
 
 describe("-1 is no limit (spec 0087)", () => {
   const free = { size: null, override: null };
-  it("beats a Size that sets a limit, as an override and as a License, and a Size of -1 is no limit too", () => {
+  it("beats a plan that sets a limit, as an override and as a License, and a plan of -1 is no limit too", () => {
     expect(resolveFeature("workspace_metrics", { size: 5, override: { value: -1, endsAt: null } }, now)).toMatchObject({ value: null, source: "override" });
     expect(resolveFeature("workspace_metrics", { size: -1, override: null }, now)).toMatchObject({ value: null, source: "size" });
     expect(resolveFeature("workspace_metrics", { ...free, license: { value: -1, endsAt: null } }, now)).toMatchObject({ value: null, source: "license" });

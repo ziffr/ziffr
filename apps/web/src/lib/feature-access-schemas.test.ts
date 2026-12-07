@@ -1,4 +1,4 @@
-// Feature Access push shapes (spec 0081): a partial Size is fine, an unknown key, a repeated key or a blank reason is not.
+// Feature Access push shapes (spec 0081): a partial plan is fine, an unknown key, a repeated key or a blank reason is not.
 import { describe, expect, it } from "vitest";
 import { Account, Size } from "./feature-access-schemas";
 

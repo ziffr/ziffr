@@ -1,5 +1,5 @@
-// Make room (spec 0029, ticket #270; GLOSSARY: Archived Metric, Workspace Limit, Size): before a Workspace moves to a
-// smaller Size it must fit it. Ziffr Cloud sends the Owner here with the number of Metrics the smaller Size allows
+// Make room (spec 0029, ticket #270; GLOSSARY: Archived Metric, Workspace Limit, plan): before a Workspace moves to a
+// smaller plan it must fit it. Ziffr Cloud sends the Owner here with the number of Metrics the smaller plan allows
 // (`/settings/size/make-room?to=50`); the page names the Metrics to archive, the ones whose latest value is oldest
 // first, ticked until enough are. Only the Owner and Admins, and only Metrics they see: Ziffr Cloud never sees a name.
 import { Forbidden, type Actor } from "./actor";
@@ -13,15 +13,15 @@ import { LIMIT_MAX } from "./workspace-limits";
 /** One Metric the page offers to archive: its name, period and the period of its latest value (null for none). */
 export type RoomMetric = { id: number; name: string; latest: string | null };
 
-/** What Make room shows: how many Metrics the Workspace holds, how many the smaller Size allows, how many must go,
+/** What Make room shows: how many Metrics the Workspace holds, how many the smaller plan allows, how many must go,
  * the Metrics the person may archive (oldest latest value first, those to tick first), and how many others it holds
  * that only their owners see. */
 export type RoomPlan = { metrics: number; to: number; need: number; offered: RoomMetric[]; ticked: number[]; hidden: number };
 
-/** The number a Size allows, as it came in the address: a whole number from 1 to 1,000,000, else refused. */
+/** The number a plan allows, as it came in the address: a whole number from 1 to 1,000,000, else refused. */
 export function roomTarget(raw: unknown): number {
   const text = String(raw ?? "").trim();
-  if (!/^\d{1,7}$/.test(text) || Number(text) < 1 || Number(text) > LIMIT_MAX) throw new Forbidden("That is not a number of Metrics a Size allows.");
+  if (!/^\d{1,7}$/.test(text) || Number(text) < 1 || Number(text) > LIMIT_MAX) throw new Forbidden("That is not a number of Metrics a plan allows.");
   return Number(text);
 }
 
