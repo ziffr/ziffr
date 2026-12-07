@@ -8,6 +8,7 @@
 // nothing is ever refused.
 import { Refused } from "./actor";
 import { db } from "./db";
+import { freeAllowance } from "./free-allowances";
 import { eachOrganisationOnSize, organisationFeatureAccess, resolveFeature, withoutCloud } from "./feature-access";
 import { cloudEnabled } from "./cloud-api";
 import { installationIsHosted } from "./organisations";
@@ -27,11 +28,14 @@ export class WorkspaceAllowanceReached extends Refused {
   }
 }
 
-/** The allowance an Organisation has now, resolved from what Ziffr Cloud pushed for it (or no limit): null is no limit. */
+/** The allowance an Organisation has now, resolved from what Ziffr Cloud pushed for it, else the Installation's allowance
+ * for an Organisation that is not paying (or no limit): null is no limit. */
 export async function resolveWorkspaceAllowance(organisationId: string, now = new Date()): Promise<number | null> {
   const a = cloudEnabled()
     ? ((await organisationFeatureAccess(organisationId, "workspaces", now)) ?? resolveFeature("workspaces", { size: null, override: null }, now))
     : withoutCloud("workspaces", now);
+  // Nothing granted: the Installation's number for an Organisation that is not paying, if it set one (free-allowances.ts).
+  if (a.source === "default") return (await freeAllowance(organisationId, "ZIFFR_DEFAULT_WORKSPACE_ALLOWANCE")) ?? (a.value as number | null);
   return typeof a.value === "number" ? a.value : null;
 }
 

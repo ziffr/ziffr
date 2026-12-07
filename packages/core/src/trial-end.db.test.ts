@@ -353,16 +353,17 @@ describe("when the Installation Settings cannot be read (fail closed)", () => {
     expect((await db().from("workspaces").select("id").eq("id", old.id).maybeSingle()).data).not.toBeNull();
   });
 
-  it("deletes an ended trial on hosted Ziffr whatever a stored ZIFFR_TRIAL_THEN row says: there is no Free Size", async () => {
+  it("keeps an ended trial on hosted Ziffr when ZIFFR_TRIAL_THEN says keep", async () => {
     const key = process.env.ZIFFR_CLOUD_KEY;
     process.env.ZIFFR_CLOUD_KEY = "k".repeat(40);
     const old = await trial(-8 * 24);
     await db().from("installation_settings").upsert({ name: "ZIFFR_TRIAL_THEN", value: "keep", sealed: false }).throwOnError();
     forgetStoredSettings();
     try {
-      expect(await deleteExpiredTrials()).toBeGreaterThanOrEqual(1);
+      await deleteExpiredTrials();
+      await closeEndedTrials();
     } finally { if (key === undefined) delete process.env.ZIFFR_CLOUD_KEY; else process.env.ZIFFR_CLOUD_KEY = key; await db().from("installation_settings").delete().eq("name", "ZIFFR_TRIAL_THEN"); forgetStoredSettings(); }
-    expect((await db().from("workspaces").select("id").eq("id", old.id).maybeSingle()).data).toBeNull();
+    expect((await db().from("workspaces").select("trial_ends_at").eq("id", old.id).single()).data!.trial_ends_at).toBeNull();
   });
 
   it("never deletes a trial that was subscribed to", async () => {

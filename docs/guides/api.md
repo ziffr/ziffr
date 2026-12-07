@@ -111,7 +111,7 @@ curl -X POST https://your-ziffr.example/api/v1/metrics/revenue/target-series \
 
 ## Sources and Submitters
 
-A Metric's **Sources** are the ways its values may arrive (`web_form`, `mail`, `slack`, `telegram`, `api`; the personal form link works apart from them), and its **Submitters** are who sends them. Every Metric answer carries its `sources`.
+A Metric's **Sources** are the ways its values may arrive (`web_form`, `mail`, `slack`, `teams`, `telegram`, `whatsapp`, `api`; the personal form link works apart from them), and its **Submitters** are who sends them. Every Metric answer carries its `sources`.
 
 - `POST /api/v1/metrics` takes `sources` (every one when left out) and `submitters`: ids of people and Contacts from `GET /api/v1/people` and of Feeds from `GET /api/v1/feeds`. Naming Submitters needs "Change metrics" (`metrics:edit`) as well as "Create metrics", since each person named gets a first Prompt. Everything is checked before the Metric exists; an id that is not one of the workspace's answers 422. The answer's `first_messages` says, for each of them, `state` (`sent`, `waiting`, `not_sent`, `limit` or `feed`) and `words`; an empty list means nobody was named. `sent` means handed on: whether it arrived is not known.
 - `PATCH /api/v1/metrics/{slug}` takes `sources`, all of them: the ones left out are turned off.

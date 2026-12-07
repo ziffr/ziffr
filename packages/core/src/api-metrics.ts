@@ -123,7 +123,7 @@ function firstMessage(id: string, became: FirstAnswer | "feed" | undefined): Api
 }
 
 /** Every Source a Metric may have, in the order the app shows them. */
-export const SOURCE_IDS: SourceId[] = ["web_form", "mail", "slack", "teams", "telegram", "api"];
+export const SOURCE_IDS: SourceId[] = ["web_form", "mail", "slack", "teams", "telegram", "whatsapp", "api"];
 
 /** Sources a program sent: known ones, each once, at least one. */
 function sourcesFrom(sources: unknown): SourceId[] {
