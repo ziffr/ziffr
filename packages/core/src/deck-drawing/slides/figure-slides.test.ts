@@ -195,7 +195,8 @@ describe("the questions slide", () => {
       both,
     );
     expect(out.content.asked.map((a) => a.written !== null)).toEqual([true, false, false]);
-    expect(out.content.asked[2]!.answer).toBe("No answer is written yet.");
+    expect(out.content.asked[2]!.answer).toBe("");
+    expect(filled(questions, asked([{ question: "Why?", text: " ", writtenOn: null }]), both).headline).toBe("One question");
   });
   it("needs no Metric, and says that no question is typed", () => {
     expect(filled(questions, asked([{ question: "Why?", text: "So.", writtenOn: null }], []), both).source).toBe("Ziffr");

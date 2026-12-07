@@ -2,8 +2,8 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/online-shop",
   "name": "Online shop",
-  "version": "1.5.0",
-  "summary": "Orders, revenue by channel, average order value, conversion, returns and sessions, with a weekly dashboard and a Workflow that asks for the week's numbers on Monday.",
+  "version": "1.6.0",
+  "summary": "Orders, revenue by channel, average order value, conversion, returns and sessions, with a weekly dashboard, a weekly trading review deck and a Workflow that asks for the week's numbers on Monday.",
   "author": {
     "name": "Ziffr"
   },
@@ -25,7 +25,7 @@
     "line": "Your online shop's week on one page.",
     "happens": [
       "The week's shop figures are due on Monday",
-      "The dashboard fills in and works out the average order value"
+      "The dashboard and review slides fill in, with the average order value"
     ],
     "needs": [
       "Orders and revenue from your shop",
@@ -36,7 +36,7 @@
     "whatItsFor": [
       {
         "type": "text",
-        "text": "For an online shop that looks at its week. The figures are due every Monday, and a dashboard shows orders, revenue, the average order, how many visitors buy and how much comes back."
+        "text": "For an online shop that looks at its week. The figures are due every Monday, and a dashboard shows orders, revenue, the average order, how many visitors buy and how much comes back. Slides for the weekly trading review fill in from the same figures."
       }
     ],
     "beforeYouStart": [
@@ -354,6 +354,1206 @@
                 "window": 13,
                 "showTarget": true
               }
+            }
+          ]
+        }
+      }
+    ],
+    "decks": [
+      {
+        "key": "weekly-trading-review",
+        "template": {
+          "format": "ziffr.deck-template/2",
+          "name": "Weekly trading review",
+          "description": "A cover and five slides for the week: headline figures, revenue and orders, traffic and conversion, returns, what to do next.",
+          "slots": [
+            {
+              "label": "Online revenue",
+              "suggests": "revenue"
+            },
+            {
+              "label": "Average order value",
+              "suggests": "aov"
+            },
+            {
+              "label": "Conversion rate",
+              "suggests": "conversion"
+            },
+            {
+              "label": "Return rate",
+              "suggests": "return-rate"
+            },
+            {
+              "label": "Orders",
+              "suggests": "orders"
+            },
+            {
+              "label": "Sessions",
+              "suggests": "sessions"
+            }
+          ],
+          "slides": [
+            {
+              "cover": true,
+              "shapes": [
+                {
+                  "shape": "element",
+                  "x": 0,
+                  "y": 0,
+                  "w": 780,
+                  "h": 720,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
+                },
+                {
+                  "shape": "element",
+                  "x": 780,
+                  "y": 0,
+                  "w": 500,
+                  "h": 720,
+                  "element": {
+                    "kind": "box",
+                    "fill": "canvas"
+                  }
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 210,
+                  "w": 96,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-violet"
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 576,
+                  "w": 108,
+                  "h": 46,
+                  "fill": "none",
+                  "color": "light-violet"
+                },
+                {
+                  "shape": "box",
+                  "x": 172,
+                  "y": 540,
+                  "w": 108,
+                  "h": 82,
+                  "fill": "none",
+                  "color": "light-violet"
+                },
+                {
+                  "shape": "box",
+                  "x": 280,
+                  "y": 556,
+                  "w": 108,
+                  "h": 66,
+                  "fill": "none",
+                  "color": "light-violet"
+                },
+                {
+                  "shape": "box",
+                  "x": 388,
+                  "y": 498,
+                  "w": 108,
+                  "h": 124,
+                  "fill": "none",
+                  "color": "light-violet"
+                },
+                {
+                  "shape": "box",
+                  "x": 496,
+                  "y": 522,
+                  "w": 108,
+                  "h": 100,
+                  "fill": "none",
+                  "color": "light-violet"
+                },
+                {
+                  "shape": "box",
+                  "x": 604,
+                  "y": 466,
+                  "w": 108,
+                  "h": 156,
+                  "fill": "none",
+                  "color": "light-violet"
+                },
+                {
+                  "shape": "element",
+                  "x": 168,
+                  "y": 578,
+                  "w": 8,
+                  "h": 42,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
+                },
+                {
+                  "shape": "element",
+                  "x": 276,
+                  "y": 558,
+                  "w": 8,
+                  "h": 62,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
+                },
+                {
+                  "shape": "element",
+                  "x": 384,
+                  "y": 558,
+                  "w": 8,
+                  "h": 62,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
+                },
+                {
+                  "shape": "element",
+                  "x": 492,
+                  "y": 524,
+                  "w": 8,
+                  "h": 96,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
+                },
+                {
+                  "shape": "element",
+                  "x": 600,
+                  "y": 524,
+                  "w": 8,
+                  "h": 96,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 234,
+                  "w": 652,
+                  "h": 134,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "Weekly trading",
+                      "review"
+                    ],
+                    "font": "heading",
+                    "size": 58,
+                    "line": 1.1,
+                    "tone": "cover-text"
+                  }
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 390,
+                  "w": 652,
+                  "h": 24,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "{period} · For the shop team"
+                    ],
+                    "size": 20,
+                    "tone": "cover-text",
+                    "opacity": 0.82,
+                    "empty": "For the shop team"
+                  },
+                  "slots": [
+                    0
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 649,
+                  "w": 652,
+                  "h": 15,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      ""
+                    ],
+                    "size": 12,
+                    "tone": "cover-text",
+                    "opacity": 0.7,
+                    "foot": true
+                  }
+                },
+                {
+                  "shape": "element",
+                  "x": 836,
+                  "y": 56,
+                  "w": 388,
+                  "h": 608,
+                  "element": {
+                    "kind": "list",
+                    "title": "Agenda",
+                    "items": [
+                      {
+                        "text": "Headline figures"
+                      },
+                      {
+                        "text": "Revenue and orders"
+                      },
+                      {
+                        "text": "Traffic and conversion"
+                      },
+                      {
+                        "text": "Returns"
+                      },
+                      {
+                        "text": "Next week"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "shapes": [
+                {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-violet"
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 36,
+                  "w": 960,
+                  "h": 29,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "  /  Headline figures · {period}"
+                    ],
+                    "lead": "Online shop",
+                    "leadTone": "ink",
+                    "tone": "muted",
+                    "size": 12,
+                    "tracking": 0.1,
+                    "caps": true,
+                    "valign": "middle",
+                    "empty": "  /  Headline figures"
+                  },
+                  "slots": [
+                    0
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 85,
+                  "w": 1152,
+                  "h": 40,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "Online revenue of {latest}, {change prev} on the week before"
+                    ],
+                    "font": "heading",
+                    "size": 32,
+                    "line": 1.2,
+                    "empty": "How did the week trade?"
+                  },
+                  "slots": [
+                    0
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 680,
+                  "w": 900,
+                  "h": 14,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "Source: Ziffr · {period}"
+                    ],
+                    "size": 11,
+                    "tone": "muted",
+                    "foot": true,
+                    "empty": "Source: Ziffr"
+                  },
+                  "slots": [
+                    0
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 1136,
+                  "y": 680,
+                  "w": 80,
+                  "h": 14,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "{slide}"
+                    ],
+                    "size": 11,
+                    "tone": "muted",
+                    "align": "end"
+                  }
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 147,
+                  "w": 276,
+                  "h": 112,
+                  "element": {
+                    "kind": "figure",
+                    "note": "{change} on the week before",
+                    "strong": true
+                  },
+                  "slots": [
+                    0
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 356,
+                  "y": 147,
+                  "w": 276,
+                  "h": 112,
+                  "element": {
+                    "kind": "figure",
+                    "note": "{change} on the week before",
+                    "signal": true
+                  },
+                  "slots": [
+                    1
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 648,
+                  "y": 147,
+                  "w": 276,
+                  "h": 112,
+                  "element": {
+                    "kind": "figure",
+                    "note": "{change} on the week before",
+                    "signal": true
+                  },
+                  "slots": [
+                    2
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 940,
+                  "y": 147,
+                  "w": 276,
+                  "h": 112,
+                  "element": {
+                    "kind": "figure",
+                    "note": "{change} on the week before",
+                    "signal": true
+                  },
+                  "slots": [
+                    3
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 290,
+                  "w": 1152,
+                  "h": 370,
+                  "element": {
+                    "kind": "metric-table",
+                    "periods": 12
+                  },
+                  "slots": [
+                    4,
+                    5,
+                    0,
+                    1,
+                    2,
+                    3
+                  ]
+                }
+              ]
+            },
+            {
+              "shapes": [
+                {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-violet"
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 36,
+                  "w": 960,
+                  "h": 29,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "  /  Revenue and orders · {period}"
+                    ],
+                    "lead": "Online shop",
+                    "leadTone": "ink",
+                    "tone": "muted",
+                    "size": 12,
+                    "tracking": 0.1,
+                    "caps": true,
+                    "valign": "middle",
+                    "empty": "  /  Revenue and orders"
+                  },
+                  "slots": [
+                    0
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 85,
+                  "w": 1152,
+                  "h": 40,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "Online revenue of {latest 1} from {latest 2}"
+                    ],
+                    "font": "heading",
+                    "size": 32,
+                    "line": 1.2,
+                    "empty": "What did we sell?"
+                  },
+                  "slots": [
+                    0,
+                    4
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 680,
+                  "w": 900,
+                  "h": 14,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "Source: Ziffr · {period}"
+                    ],
+                    "size": 11,
+                    "tone": "muted",
+                    "foot": true,
+                    "empty": "Source: Ziffr"
+                  },
+                  "slots": [
+                    0
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 1136,
+                  "y": 680,
+                  "w": 80,
+                  "h": 14,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "{slide}"
+                    ],
+                    "size": 11,
+                    "tone": "muted",
+                    "align": "end"
+                  }
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 160,
+                  "w": 760,
+                  "h": 490,
+                  "element": {
+                    "kind": "columns",
+                    "periods": 12
+                  },
+                  "slots": [
+                    0
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 872,
+                  "y": 160,
+                  "w": 344,
+                  "h": 112,
+                  "element": {
+                    "kind": "figure",
+                    "note": "{change} on the week before",
+                    "signal": true
+                  },
+                  "slots": [
+                    4
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 872,
+                  "y": 288,
+                  "w": 344,
+                  "h": 112,
+                  "element": {
+                    "kind": "figure",
+                    "note": "{change} on the week before",
+                    "signal": true
+                  },
+                  "slots": [
+                    1
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 224,
+                  "element": {
+                    "kind": "box",
+                    "fill": "canvas"
+                  }
+                },
+                {
+                  "shape": "element",
+                  "x": 892,
+                  "y": 444,
+                  "w": 304,
+                  "h": 16,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "Why"
+                    ],
+                    "size": 12,
+                    "tracking": 0.1,
+                    "caps": true,
+                    "weight": 700,
+                    "tone": "ink"
+                  }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-violet"
+                },
+                {
+                  "shape": "element",
+                  "x": 892,
+                  "y": 470,
+                  "w": 304,
+                  "h": 168,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "Which products and channels moved the week?"
+                    ],
+                    "size": 17,
+                    "line": 1.45,
+                    "tone": "ink"
+                  }
+                }
+              ]
+            },
+            {
+              "shapes": [
+                {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-violet"
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 36,
+                  "w": 960,
+                  "h": 29,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "  /  Traffic and conversion · {period}"
+                    ],
+                    "lead": "Online shop",
+                    "leadTone": "ink",
+                    "tone": "muted",
+                    "size": 12,
+                    "tracking": 0.1,
+                    "caps": true,
+                    "valign": "middle",
+                    "empty": "  /  Traffic and conversion"
+                  },
+                  "slots": [
+                    0
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 85,
+                  "w": 1152,
+                  "h": 40,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "{latest 1}, with a conversion rate of {latest 2}"
+                    ],
+                    "font": "heading",
+                    "size": 32,
+                    "line": 1.2,
+                    "empty": "Do visitors buy?"
+                  },
+                  "slots": [
+                    5,
+                    2
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 680,
+                  "w": 900,
+                  "h": 14,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "Source: Ziffr · {period}"
+                    ],
+                    "size": 11,
+                    "tone": "muted",
+                    "foot": true,
+                    "empty": "Source: Ziffr"
+                  },
+                  "slots": [
+                    0
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 1136,
+                  "y": 680,
+                  "w": 80,
+                  "h": 14,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "{slide}"
+                    ],
+                    "size": 11,
+                    "tone": "muted",
+                    "align": "end"
+                  }
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 160,
+                  "w": 760,
+                  "h": 490,
+                  "element": {
+                    "kind": "columns",
+                    "periods": 12
+                  },
+                  "slots": [
+                    5
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 872,
+                  "y": 160,
+                  "w": 344,
+                  "h": 112,
+                  "element": {
+                    "kind": "figure",
+                    "note": "{change} on the week before",
+                    "signal": true
+                  },
+                  "slots": [
+                    5
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 872,
+                  "y": 288,
+                  "w": 344,
+                  "h": 112,
+                  "element": {
+                    "kind": "figure",
+                    "note": "{change} on the week before",
+                    "signal": true
+                  },
+                  "slots": [
+                    2
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 224,
+                  "element": {
+                    "kind": "box",
+                    "fill": "canvas"
+                  }
+                },
+                {
+                  "shape": "element",
+                  "x": 892,
+                  "y": 444,
+                  "w": 304,
+                  "h": 16,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "Why"
+                    ],
+                    "size": 12,
+                    "tracking": 0.1,
+                    "caps": true,
+                    "weight": 700,
+                    "tone": "ink"
+                  }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-violet"
+                },
+                {
+                  "shape": "element",
+                  "x": 892,
+                  "y": 470,
+                  "w": 304,
+                  "h": 168,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "Where did visitors come from, and where did they leave?"
+                    ],
+                    "size": 17,
+                    "line": 1.45,
+                    "tone": "ink"
+                  }
+                }
+              ]
+            },
+            {
+              "shapes": [
+                {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-violet"
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 36,
+                  "w": 960,
+                  "h": 29,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "  /  Returns · {period}"
+                    ],
+                    "lead": "Online shop",
+                    "leadTone": "ink",
+                    "tone": "muted",
+                    "size": 12,
+                    "tracking": 0.1,
+                    "caps": true,
+                    "valign": "middle",
+                    "empty": "  /  Returns"
+                  },
+                  "slots": [
+                    0
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 85,
+                  "w": 1152,
+                  "h": 40,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "Return rate of {latest}, {change} on the week before"
+                    ],
+                    "font": "heading",
+                    "size": 32,
+                    "line": 1.2,
+                    "empty": "What comes back?"
+                  },
+                  "slots": [
+                    3
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 680,
+                  "w": 900,
+                  "h": 14,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "Source: Ziffr · {period}"
+                    ],
+                    "size": 11,
+                    "tone": "muted",
+                    "foot": true,
+                    "empty": "Source: Ziffr"
+                  },
+                  "slots": [
+                    0
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 1136,
+                  "y": 680,
+                  "w": 80,
+                  "h": 14,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "{slide}"
+                    ],
+                    "size": 11,
+                    "tone": "muted",
+                    "align": "end"
+                  }
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 160,
+                  "w": 760,
+                  "h": 490,
+                  "element": {
+                    "kind": "columns",
+                    "periods": 12
+                  },
+                  "slots": [
+                    3
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 872,
+                  "y": 160,
+                  "w": 344,
+                  "h": 112,
+                  "element": {
+                    "kind": "figure",
+                    "note": "{change} on the week before",
+                    "signal": true
+                  },
+                  "slots": [
+                    3
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 872,
+                  "y": 288,
+                  "w": 344,
+                  "h": 112,
+                  "element": {
+                    "kind": "figure",
+                    "note": "{change} on the week before",
+                    "signal": true
+                  },
+                  "slots": [
+                    4
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 224,
+                  "element": {
+                    "kind": "box",
+                    "fill": "canvas"
+                  }
+                },
+                {
+                  "shape": "element",
+                  "x": 892,
+                  "y": 444,
+                  "w": 304,
+                  "h": 16,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "What to watch"
+                    ],
+                    "size": 12,
+                    "tracking": 0.1,
+                    "caps": true,
+                    "weight": 700,
+                    "tone": "ink"
+                  }
+                },
+                {
+                  "shape": "box",
+                  "x": 872,
+                  "y": 426,
+                  "w": 344,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-violet"
+                },
+                {
+                  "shape": "element",
+                  "x": 892,
+                  "y": 470,
+                  "w": 304,
+                  "h": 168,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "Which products come back most, and why?"
+                    ],
+                    "size": 17,
+                    "line": 1.45,
+                    "tone": "ink"
+                  }
+                }
+              ]
+            },
+            {
+              "shapes": [
+                {
+                  "shape": "box",
+                  "x": 0,
+                  "y": 2,
+                  "w": 1280,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-violet"
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 36,
+                  "w": 960,
+                  "h": 29,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "  /  Next week · {period}"
+                    ],
+                    "lead": "Online shop",
+                    "leadTone": "ink",
+                    "tone": "muted",
+                    "size": 12,
+                    "tracking": 0.1,
+                    "caps": true,
+                    "valign": "middle",
+                    "empty": "  /  Next week"
+                  },
+                  "slots": [
+                    0
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 85,
+                  "w": 1152,
+                  "h": 40,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "What worked, what did not, and what we do next week"
+                    ],
+                    "font": "heading",
+                    "size": 32,
+                    "line": 1.2
+                  }
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 680,
+                  "w": 900,
+                  "h": 14,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "Source: Ziffr · {period}"
+                    ],
+                    "size": 11,
+                    "tone": "muted",
+                    "foot": true,
+                    "empty": "Source: Ziffr"
+                  },
+                  "slots": [
+                    0
+                  ]
+                },
+                {
+                  "shape": "element",
+                  "x": 1136,
+                  "y": 680,
+                  "w": 80,
+                  "h": 14,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "{slide}"
+                    ],
+                    "size": 11,
+                    "tone": "muted",
+                    "align": "end"
+                  }
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 150,
+                  "w": 552,
+                  "h": 300,
+                  "element": {
+                    "kind": "list",
+                    "title": "Worked",
+                    "items": [
+                      {
+                        "text": "Which products sold well?"
+                      },
+                      {
+                        "text": "Which campaign paid off?"
+                      },
+                      {
+                        "text": "What should we repeat?"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "shape": "element",
+                  "x": 664,
+                  "y": 150,
+                  "w": 552,
+                  "h": 300,
+                  "element": {
+                    "kind": "list",
+                    "title": "Did not work",
+                    "items": [
+                      {
+                        "text": "What sold badly, and why?"
+                      },
+                      {
+                        "text": "Which stock is running low?"
+                      },
+                      {
+                        "text": "What do customers complain about?"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "shape": "element",
+                  "x": 64,
+                  "y": 466,
+                  "w": 1152,
+                  "h": 186,
+                  "element": {
+                    "kind": "box",
+                    "fill": "cover"
+                  }
+                },
+                {
+                  "shape": "box",
+                  "x": 64,
+                  "y": 466,
+                  "w": 1152,
+                  "h": 4,
+                  "fill": "solid",
+                  "color": "light-violet"
+                },
+                {
+                  "shape": "element",
+                  "x": 92,
+                  "y": 486,
+                  "w": 1096,
+                  "h": 16,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "Next week"
+                    ],
+                    "size": 12,
+                    "tracking": 0.1,
+                    "caps": true,
+                    "weight": 700,
+                    "tone": "cover-text"
+                  }
+                },
+                {
+                  "shape": "element",
+                  "x": 92,
+                  "y": 514,
+                  "w": 1096,
+                  "h": 124,
+                  "element": {
+                    "kind": "words",
+                    "text": [
+                      "What do we change next week, and who does it?"
+                    ],
+                    "size": 20,
+                    "line": 1.5,
+                    "tone": "cover-text"
+                  }
+                }
+              ]
             }
           ]
         }

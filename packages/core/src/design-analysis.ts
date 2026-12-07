@@ -144,6 +144,13 @@ export function designRecipe(design: ViewDesign, metrics: Metric[], data: Pick<C
   return drawRecipe(design, metrics, data, settings, budget).results;
 }
 
+/** The unit a plot's axis is written in: the unit every drawn mark shares when each shows a recipe output (a growth in
+ * percent has no € axis), otherwise the Metric's. */
+export function axisUnit(outputs: Pick<Output, "step" | "unit">[], shows: string[]): Output["unit"] {
+  const units = shows.map((show) => outputs.find((o) => `recipe.${o.step}` === show)?.unit);
+  return units[0] && units.every((u) => u === units[0]) ? units[0] : "metric";
+}
+
 /** A recipe output's number as text: in the Metric's unit and decimals, as a percentage, or as a plain number with
  * two decimals, always in the Workspace's Number Style. */
 export function formatOutput(unit: Output["unit"], metric: Metric, v: number | null | undefined, style: CanvasData["numberStyle"]): string {
