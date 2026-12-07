@@ -25,6 +25,7 @@ const EXAMPLES: Record<SlideType, SlideDescription> = {
   questions: slide("questions", "sl_questions", { answers: [answer, { question: "What do we need?", text: "Two hires.\nA budget.", writtenOn: "2026-11-27" }] }),
   review: slide("review", "sl_review", { metrics: [1], options: { left: "Highlights", right: "Risks", next: "Next steps" }, answers: Array.from({ length: 7 }, () => answer), kicker: "Highlights", says: "Value of {value:0}, {change:0}" }),
   definitions: slide("definitions", "sl_definitions", { metrics: [1, 2], headline: "How we count" }),
+  snapshot: slide("snapshot", "sl_snapshot", { snapshot: { id: 3, part: 7 } }),
   about: slide("about", "sl_about"),
 };
 
@@ -114,6 +115,14 @@ describe("a deck description", () => {
     for (const id of ["", "sl_", "a1", "sl_A1", "sl_a1\n", `sl_${"a".repeat(33)}`, 1]) expect(changed("chart", { id })).toContain("slides[0].id");
     expect(problems(deck(EXAMPLES.chart, EXAMPLES.chart))).toContain("is used by an earlier slide");
     expect(changed("chart", { id: EXAMPLES.about.id })).toContain("slides[1].id");
+  });
+
+  it("takes a Snapshot Part as two ids and nothing of the Snapshot", () => {
+    expect(problems(deck(slide("snapshot", "sl_none")))).toContain("snapshot");
+    expect(changed("snapshot", { snapshot: { id: 3, part: 7, name: "Sales" } })).toContain("snapshot");
+    expect(changed("snapshot", { snapshot: { id: 0, part: 7 } })).toContain("snapshot");
+    expect(changed("snapshot", { says: "{value:0}" })).toContain("says");
+    expect(changed("chart", { snapshot: { id: 3, part: 7 } })).toContain("snapshot");
   });
 
   it("holds each Slide Type to its number of Metrics", () => {

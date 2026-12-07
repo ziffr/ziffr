@@ -5,6 +5,7 @@ import { getCanvasData, visibleDecks, visibleMetricIds, type DeckAccess } from "
 import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { describedDeck, describedMetricIds } from "./deck-form";
+import { readKeptSlides, type KeptDrawn } from "./deck-kept-slides";
 import { inFontSet } from "./font-sets";
 import { withoutUnseenInputs } from "./formula";
 import { seenList } from "./total-lists";
@@ -25,6 +26,9 @@ export type ReadDeck = {
   leftOut: number;
   /** How many of the left-out slides list an Offered Metric that is no longer available to this person: they read "No longer available" (spec 0088 D5). */
   offeredGone: number;
+  /** By slide id, what each `snapshot` slide sent is drawn from: the kept numbers of its Metrics only. A `snapshot` slide
+   * without an entry here is of a deleted Snapshot. The description itself never names a Metric of a Snapshot. */
+  kept?: Record<string, KeptDrawn>;
 };
 
 /** The entries of a by-Metric record that belong to these Metrics. */
@@ -51,6 +55,8 @@ function cutTo(full: CanvasData, ids: ReadonlySet<number>, themeId: number | nul
     breakdowns: pick(full.breakdowns, ids),
     pending: pick(full.pending, ids),
     ...(full.soFar ? { soFar: pick(full.soFar, ids) } : {}),
+    // A Snapshot's data is dated the day after its period ended.
+    ...(full.today ? { today: full.today } : {}),
     locked: pick(full.locked, ids),
     ...(lists.length ? { totalLists: Object.fromEntries(lists) } : {}),
     themes: full.themes.filter((t) => t.id === themeId || t.is_default).map((t) => ({ ...t, owner_id: "" })),
@@ -99,11 +105,17 @@ export async function readDeck(actor: Actor, id: number): Promise<ReadDeck> {
   // A Guest of the target is beyond members (D1): they read it only while the Offer's beyond-members switch is on.
   const off = await offeredForDeck(actor, listed, actor.role === "guest" ? "beyond" : "member");
   const offeredNow = new Set((off?.metrics ?? []).map((m) => m.id));
-  const slides = sent.filter((s) => s.metrics.every((m) => seen.has(m) || offeredNow.has(m)));
+  // A Snapshot Part is asked for by the rules of opening its Snapshot: the deck's role opens nothing of it (spec 0061).
+  const parts = await readKeptSlides(actor, sent);
+  const slides = sent.filter((s) => (s.type === "snapshot" ? parts.has(s.id) : s.metrics.every((m) => seen.has(m) || offeredNow.has(m))));
   const kept = { ...description, slides };
   const themeId = (row.theme_id as number | null) ?? null;
   const fontPick = (row.font_set as string | null) ?? null;
+  const drawn = Object.fromEntries([...parts].flatMap(([slideId, p]) => (p.deleted || !slides.some((s) => s.id === slideId) ? [] : [[slideId, {
+    ...p.form, data: cutTo(p.snapshot.data, new Set(p.form.metrics), themeId), name: p.snapshot.name, label: p.snapshot.label, takenAt: p.snapshot.takenAt,
+  }]])));
   return {
+    ...(Object.keys(drawn).length ? { kept: drawn } : {}),
     deck: { id, name: String(row.name), role, themeId, ...(role === "viewer" ? {} : { fontSet: fontPick }), footer: (row.footer as string | null) ?? null, description: kept },
     // Drawn in the Font Set picked now: the Themes sent carry its fonts, so screen, print and downloads follow them.
     data: inFontSet(withOffered(cutTo(full, new Set(describedMetricIds(kept)), themeId), off, new Set(describedMetricIds(kept))), fontPick, full.teamFontSet),

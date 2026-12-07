@@ -52,6 +52,16 @@ const role = (objects: Obj[], name: string) => flatten(objects).find((o): o is T
 const said = (o: TextObj | undefined) => o && words([o])[0]!.replaceAll("\n", " ").replaceAll(" ", " ");
 
 describe("drawing a deck", () => {
+  it("draws a Snapshot slide from the numbers it kept, under its own line", () => {
+    const kept = { type: "table", metrics: [1], options: {}, data: { metrics: [], series: {} } as unknown as CanvasData, title: "Sales as it was", line: "Numbers as of 1 October · Sales, September 2026", period: "September 2026" };
+    const drawn = drawDeck(input({ slides: [slide("snapshot")], kept: { sl_snapshot: kept } }), types);
+    const all = words(drawn.slides[0]!.objects).join(" ").replaceAll("\n", " ").replaceAll("\u00a0", " ");
+    expect(all).toContain("Sales as it was");
+    expect(all).toContain("Numbers as of 1 October");
+    const gone = drawDeck(input({ slides: [slide("snapshot")] }), types);
+    expect(words(gone.slides[0]!.objects).join(" ").replaceAll("\n", " ")).toContain("deleted");
+  });
+
   it("draws every slide in order, and leaves out the hidden ones", () => {
     const drawn = drawDeck(input({ slides: [slide("cover"), slide("summary", { hidden: true }), slide("chart")] }), types);
     expect(drawn.slides.map((s) => s.type)).toEqual(["cover", "chart"]);

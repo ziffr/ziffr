@@ -8,7 +8,7 @@ import { checkPack } from "./pack.js";
 const guide = (name: string) => readFileSync(new URL(`../../../docs/guides/${name}.md`, import.meta.url), "utf8");
 const section = guide("packs").split("\n## Decks Ziffr makes")[1]!.split("\n## ")[0]!;
 const prompt = guide("powerpoint-to-pack").split("```text\n")[1]!.split("\n```")[0]!;
-const listed = SLIDE_TYPES.filter((t) => t !== "about");
+const listed = SLIDE_TYPES.filter((t) => t !== "about" && t !== "snapshot");
 
 describe("the documented Pack with a deck Ziffr makes", () => {
   it("passes the checks and shows every Slide Type", () => {

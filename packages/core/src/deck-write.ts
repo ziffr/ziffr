@@ -11,6 +11,8 @@ import { db } from "./db";
 import { specFrom } from "./dashboards";
 import { changedDescription, clearedDescription, describedFrom, descriptionAfterDeletion, descriptionAround, descriptionWithSlide, widgetSlide, type DeckChange } from "./deck-edits";
 import { describedDeck, isDescribed } from "./deck-form";
+import { keptForm, readKeptSlides } from "./deck-kept-slides";
+import { snapshotSlides } from "./deck-snapshots";
 import { NOT_A_MADE_DECK } from "./deck-read";
 import { describeFromTemplate, type DeckMakingNote } from "./deck-template-slides";
 import { deckName, deckRole, setDeckFontSet, setDeckTheme } from "./decks";
@@ -24,6 +26,8 @@ import { deckWithout } from "./metric-delete-rules";
 import { assertSeesForCopy, COPY_REFUSED } from "./offered-copies";
 import { recordedWidgets } from "./tag-widgets";
 import { assertSeesMetrics } from "./sharing";
+import { SNAPSHOT_PART_LIMITS } from "./snapshot-parts";
+import { shownForReader } from "./snapshots";
 import { fillsComplete } from "./team-templates";
 import { ensureBaseline, recordVersion } from "./versions";
 import { widgetMetricIds } from "./widget-metrics";
@@ -44,7 +48,9 @@ async function writableDeck(actor: Actor, id: number) {
   const description = describedDeck(data?.document, data?.made);
   if (!description) throw new Refused(NOT_A_MADE_DECK);
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId));
-  return { description, sees: (slide: SlideDescription) => slide.metrics.every((m) => seen.has(m)) };
+  // A Snapshot Part lists no Metric: whether they are sent it is asked of its Snapshot.
+  const parts = await readKeptSlides(actor, description.slides);
+  return { description, sees: (slide: SlideDescription) => (slide.type === "snapshot" ? parts.has(slide.id) : slide.metrics.every((m) => seen.has(m))) };
 }
 
 /** Stores a changed description as a Version. In a demo visit what it grows by counts against the visit's writes. */
@@ -127,6 +133,46 @@ export async function holdsDescription(actor: Actor, id: number): Promise<boolea
   return isDescribed(data?.document);
 }
 
+/** A slide id nobody has had: that of a slide removed earlier may still be on a View Link's list. */
+const freshId = () => `sl_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+
+/** The slides a shown Snapshot adds to a made deck: one Snapshot Part per Widget the person may see that a slide can
+ * draw, in reading order. A slide holds the two ids alone, so a Share of the deck opens nothing of the Snapshot. Who may
+ * is `snapshotSlides`' answer. The opening words and the Widgets' own sentences have no Slide Type and stay behind. */
+async function slidesFromSnapshot(actor: Actor, snapshotId: number): Promise<{ name: string; slides: SlideDescription[] }> {
+  const { name } = await snapshotSlides(actor, snapshotId);
+  const s = await shownForReader(actor, snapshotId);
+  if (!s || s === "deleted") throw new Forbidden();
+  const slides = s.widgets.filter((w) => keptForm(s, w)).map((w): SlideDescription => (
+    { id: freshId(), type: "snapshot", metrics: [], options: {}, headline: null, hidden: false, answers: [], snapshot: { id: snapshotId, part: w.id } }
+  ));
+  if (!slides.length) throw new Refused("Nothing in this Snapshot can become a slide: no part you see in it draws a Metric.");
+  return { name, slides };
+}
+
+/** Adds a Snapshot's parts as new slides at the end of a made deck (specs 0061 and 0069). Owner and Editors only, never
+ * a Guest and never a deck the demo came with. Nothing already on the deck changes, and all slides are added or none. */
+export async function addSnapshotToMadeDeck(actor: Actor, id: number, snapshotId: number): Promise<void> {
+  assertCan(actor, "create");
+  const { description } = await writableDeck(actor, id);
+  const { slides } = await slidesFromSnapshot(actor, snapshotId);
+  const drawn = new Set([snapshotId, ...description.slides.flatMap((s) => (s.type === "snapshot" ? [s.snapshot.id] : []))]);
+  if (drawn.size > SNAPSHOT_PART_LIMITS.snapshots) throw new Refused(`A deck draws ${SNAPSHOT_PART_LIMITS.snapshots} Snapshots at most. Hiding slides does not free room: make a new deck.`);
+  await store(actor, id, description, slides.reduce(descriptionWithSlide, description), "Added a Snapshot");
+}
+
+/** A new made deck of a Snapshot's parts, owned by the actor and named after its dashboard and period. The Snapshot is
+ * checked first, so a refused one leaves no deck behind. Answers the deck's id. */
+export async function makeMadeDeckFromSnapshot(actor: Actor, snapshotId: number): Promise<number> {
+  assertCan(actor, "create");
+  // Switched off, nothing reaches the database, so the demo's own sentence is said here.
+  if (!MADE_DECKS_ON) refuseInDemo(actor);
+  if (!MADE_DECKS_ON) throw new Forbidden();
+  const { name, slides: [first, ...rest] } = await slidesFromSnapshot(actor, snapshotId);
+  const document = rest.reduce(descriptionWithSlide, descriptionAround(first!));
+  return insertMadeDeck(actor, deckName(actor, name, true), document);
+}
+
 /** Adds a Widget as a new slide at the end of a made deck (spec 0069). Owner and Editors only; never a deck the demo came
  * with. Everyone the deck is shared with then sees the slide's Metrics, as with any slide; a View Link made before keeps
  * to the slides it had. */
@@ -134,7 +180,7 @@ export async function addWidgetToMadeDeck(actor: Actor, id: number, widgetId: nu
   assertCan(actor, "create");
   const { description } = await writableDeck(actor, id);
   // A random id: that of a slide removed earlier may still be on a View Link's list, which must not show this one.
-  const { slide } = await slideFromWidget(actor, widgetId, `sl_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`);
+  const { slide } = await slideFromWidget(actor, widgetId, freshId());
   const next = descriptionWithSlide(description, slide);
   // A deck that is shared shows only Metrics its recipients see (spec 0051, ticket 11).
   await visitorSharedStaysSeen(actor, "deck", id, slide.metrics);

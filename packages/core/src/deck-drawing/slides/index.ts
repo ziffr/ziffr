@@ -3,6 +3,7 @@
 // (apps/web/src/decks/slides/check/samples.ts). Pure.
 import type { SlideType } from "../slide-type";
 import { review } from "./review";
+import { snapshot } from "./snapshot";
 import { about } from "./about";
 import { bridge } from "./bridge";
 import { chartSlide } from "./chart-slide";
@@ -16,4 +17,4 @@ import { summary } from "./summary";
 import { table } from "./table";
 
 /** Every slide type by the name a deck's description gives it. */
-export const SLIDE_TYPES: Record<string, SlideType> = Object.fromEntries([cover, summary, chartSlide, table, gapTable, bridge, mosaic, driverTree, questions, review, definitions, about].map((type) => [type.id, type as SlideType]));
+export const SLIDE_TYPES: Record<string, SlideType> = Object.fromEntries([cover, summary, chartSlide, table, gapTable, bridge, mosaic, driverTree, questions, review, definitions, snapshot, about].map((type) => [type.id, type as SlideType]));

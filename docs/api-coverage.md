@@ -67,8 +67,11 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `saveMadeDeck` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `clearDeckAnswers` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `makeDeckFromDashboard` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `readKeptSlides` (deck-kept-slides.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `addSnapshotToMadeDeck` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `addWidgetToMadeDeck` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `makeDeckFromWidget` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `makeMadeDeckFromSnapshot` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `makeDeckFromTemplate` (deck-write.ts): part of setting up a Pack, which calls it (spec 0069)
 - `dropSlidesOfMetrics` (deck-write.ts): part of deleting Metrics, which calls it
 - `setHomeDashboard` (home.ts): choosing one's own home dashboard

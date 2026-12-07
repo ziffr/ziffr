@@ -2,7 +2,7 @@
 // "Add to deck…" from a widget's menu (ticket #1) and "Add to a deck…" on a shown Snapshot (spec 0061; GLOSSARY:
 // Widget, Snapshot, Deck): pick a deck the person may change, or a new one; for a widget on a drawn deck also a slide or
 // a new one. A drawn deck opens with an independent copy of the widget there, or with the Snapshot's slides at its end;
-// a deck Ziffr makes gets a new slide of the widget's Metrics at its end, and takes no Snapshot. The decks
+// a deck Ziffr makes gets new slides at its end, of the widget's Metrics or of the Snapshot's parts. The decks
 // are asked for when the panel opens (spec 0050), so a dashboard full of widgets loads none of them.
 import { useEffect, useId, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -40,9 +40,9 @@ function AddToDeckForm({ source, onClose }: { source: Source; onClose: () => voi
   // A drawn new deck is offered only where the slide editor can show; one Ziffr makes needs no editor.
   const editor = useSlideEditorShows();
   const id = useId();
-  // A deck Ziffr makes takes no Snapshot yet.
-  const decks = choices && (widget ? choices.decks : choices.decks.filter((d) => !d.made));
-  const newDeck = (widget && choices?.newDeckIsMade) || editor;
+  // The demo keeps its drawn decks for Snapshots.
+  const decks = choices && (widget || choices.newDeckIsMade ? choices.decks : choices.decks.filter((d) => !d.made));
+  const newDeck = choices?.newDeckIsMade || editor;
   const nowhere = newDeck === false && decks?.length === 0;
 
   useEffect(() => {
@@ -51,7 +51,7 @@ function AddToDeckForm({ source, onClose }: { source: Source; onClose: () => voi
       try {
         const answer = unwrap(await deckChoices());
         setChoices(answer);
-        const first = answer.decks.find((d) => widget || !d.made);
+        const first = answer.decks.find((d) => widget || answer.newDeckIsMade || !d.made);
         if (first) setDeck(String(first.id));
       } catch (e) {
         toast.error("Your decks could not be listed", { description: shown(e) });
@@ -84,7 +84,7 @@ function AddToDeckForm({ source, onClose }: { source: Source; onClose: () => voi
             </Field>}
             {nowhere && <p className="text-xs text-muted-foreground">Only decks drawn in the slide editor take {widget ? "a widget" : "a Snapshot"}, and it has no license key on this Installation. Make a deck from a dashboard or a Deck Template instead.</p>}
             {newDeck && !decks.length && <p className="text-xs text-muted-foreground">You may change no deck yet: a new one is made, named after the {widget ? "widget" : "Snapshot"}.</p>}
-            {chosen?.made && <p className="text-xs text-muted-foreground">It becomes a new slide at the end of the deck.</p>}
+            {chosen?.made && <p className="text-xs text-muted-foreground">{widget ? "It becomes a new slide at the end of the deck." : "Each part that draws a Metric becomes a slide at the end of the deck. Words written on the Snapshot stay with it."}</p>}
             {chosen && !chosen.made && widget && (
               <Field>
                 <FieldLabel htmlFor={`${id}-slide`}>Slide</FieldLabel>

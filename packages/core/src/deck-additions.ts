@@ -17,7 +17,7 @@ import type { Widget } from "./types";
 /** A slide of a deck, by its shape id and the name the editor gave it ("Slide 3"), in reading order. */
 export type DeckSlide = { id: string; name: string };
 /** A deck a person may add a widget to, with its slides. A deck Ziffr makes (`made`) offers none: a widget is always a
- * new slide at its end, and it takes no Snapshot. */
+ * new slide at its end, as each part of a Snapshot is. */
 export type DeckTarget = { id: number; name: string; made: boolean; slides: DeckSlide[] };
 /** What the deck editor places: the copy of the widget, and the slide it goes on (null: a new slide at the end). */
 export type DeckAddition = { widget: Pick<Widget, "template" | "metric_ids" | "settings" | "title">; slide: string | null };

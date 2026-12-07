@@ -91,7 +91,7 @@ A deck, made or drawn, has its fonts picked apart from its colours: **Fonts** st
 
 The **PowerPoint or Keynote** file of a deck that Ziffr makes uses Arial and Georgia, which any computer has, so there the fonts change only serif or sans: **Editorial** is Georgia throughout, **Classic** has Georgia headlines, every other Font Set is Arial.
 
-A made deck has no Versions panel yet, takes no Snapshot, and is not carried by a [Workspace Export](16-workspace-settings.md#from-a-workspace-export).
+A made deck has no Versions panel yet and is not carried by a [Workspace Export](16-workspace-settings.md#from-a-workspace-export).
 
 **Adding a Widget.** From a dashboard or a story, choose **Add to…** → **Deck…** in a Widget's **⋯** menu and pick a made deck, or **New deck**. The Widget becomes a new slide at the end (before **About these slides**), and the deck opens. One or two Metrics make a chart slide, a chart each, as a line where the Widget draws a line; three to twelve Metrics, or a table or scoreboard Widget, make a table slide. The Widget's title becomes the slide's headline; without a title, or with one longer than 140 characters, Ziffr writes it. The slide takes the Metrics and the title only, not the Widget's other settings. A Widget that follows a Tag brings the Metrics you see now, and the slide does not follow the Tag. A Note Widget, a Widget with more than twelve Metrics, and a deck that has 40 slides already are refused. You need to own the deck or be its Editor, and to see every Metric of the Widget. Everyone the deck is shared with then sees the slide and its Metrics; a View Link made earlier does not show it. A new deck is named after the Widget and has a cover, this slide and **About these slides**.
 
@@ -116,13 +116,23 @@ View Links leave these further figures out and show the slides as the other desi
 | Choice | What you get | The default on |
 |---|---|---|
 | **Live numbers** | A deck Ziffr makes from the Metrics of the dashboard as it is now (see [From a dashboard](#from-a-dashboard)). The numbers change as values are recorded or corrected. You must see every one of the Metrics. | a dashboard, and a Snapshot that is still a draft |
-| **A Snapshot's numbers** | A drawn deck: a slide with the Snapshot's opening part (the dashboard's name, the period and the introduction), then one slide for each part of the Snapshot. The numbers never change. The deck is named after the dashboard and the period. It needs the slide editor. | a Snapshot that has been shown |
+| **A Snapshot's numbers** | A deck Ziffr makes: a cover, then one slide for each part of the Snapshot that draws a Metric you may see (see [On a deck Ziffr makes](#on-a-deck-ziffr-makes)). The numbers never change. The deck is named after the dashboard and the period. | a Snapshot that has been shown |
 
 Only shown Snapshots are offered. While there is none, the panel says to take one and show it.
 
 ### Adding a Snapshot to a deck
 
-On a Snapshot that has been shown, **Add to a deck…** puts its slides at the end of a drawn deck: pick a drawn deck you own or may edit, or, where the slide editor shows, **New deck**. A deck that Ziffr makes takes no Snapshot yet. Nothing already on the deck changes. You need to be able to create things in the Workspace (Guests cannot) and to open the Snapshot; any role on its dashboard is enough. Parts you may not see are left out, and Ziffr says how many. Adding the same Snapshot twice adds it twice. A deck holds at most 100 such parts from at most 20 Snapshots.
+On a Snapshot that has been shown, **Add to a deck…** puts its slides at the end of a deck you own or may edit, or of a **New deck**, which Ziffr makes. Nothing already on the deck changes. You need to be able to create things in the Workspace (Guests cannot) and to open the Snapshot; any role on its dashboard is enough. Parts you may not see are left out. Adding the same Snapshot twice adds it twice. A deck takes parts from at most 20 Snapshots.
+
+#### On a deck Ziffr makes
+
+Each part becomes one slide, drawn as a chart or a table, with the part's title as its headline and the line "Numbers as of …" with the dashboard and the period. A made deck holds at most 40 slides, so a Snapshot that does not fit is refused. Not carried: the Snapshot's opening part and its introduction, sentences written on its Widgets, notes and other parts that draw no Metric, and a part with more than 12 Metrics. Such a slide does not say "Corrected since".
+
+Who sees it follows the rules below. A person who may not see a slide does not get it at all, and the deck says how many slides are left out. View Links, Deck Templates, Packs and the Workspace Export never carry these slides.
+
+#### On a drawn deck
+
+A drawn deck gets the Snapshot's parts to move and resize, up to 100 parts from at most 20 Snapshots, and Ziffr says how many parts were left out. In the demo, a new deck from a Snapshot is a drawn deck and needs the slide editor.
 
 ### Slides that keep numbers
 

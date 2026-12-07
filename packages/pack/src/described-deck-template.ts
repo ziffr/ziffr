@@ -28,7 +28,7 @@ export const DESCRIBED_DECK_TEMPLATE_LIMITS = { slides: D.slides - 1, slidesSlot
 const L = DESCRIBED_DECK_TEMPLATE_LIMITS;
 
 /** A Slide Type a template may list: every one but `about`, which Ziffr writes itself. */
-export type TemplateSlideType = Exclude<SlideType, "about">;
+export type TemplateSlideType = Exclude<SlideType, "about" | "snapshot">;
 
 /** One slide of a /4 template. `slots` are places in the file's `slots`, in the order the Slide Type reads them. */
 export type DescribedTemplateSlide<T extends TemplateSlideType = TemplateSlideType> = {
@@ -105,7 +105,7 @@ function slideSchema(type: TemplateSlideType): Schema {
   };
 }
 
-const TEMPLATE_SLIDE_TYPES = SLIDE_TYPES.filter((t): t is TemplateSlideType => t !== "about");
+const TEMPLATE_SLIDE_TYPES = SLIDE_TYPES.filter((t): t is TemplateSlideType => t !== "about" && t !== "snapshot");
 
 /** The JSON Schema of ziffr.deck-template/4: the one definition the checks run and docs/reference is generated from. */
 export const DECK_TEMPLATE_4_SCHEMA: Schema = {
