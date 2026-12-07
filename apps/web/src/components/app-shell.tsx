@@ -28,6 +28,8 @@ import type { Profile } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
 import { MenuRow, TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import { PhoneMenuProvider, usePhoneMenu } from "@/components/phone-menu";
+import { PhoneUpgrade, SidebarUpgrade } from "@/components/upgrade-box";
+import type { UpgradeOffer } from "@ziffr/core/upgrade-offer";
 
 /** An icon for each page; anything not listed gets the settings icon. */
 const ICONS: Record<string, React.ReactNode> = {
@@ -100,7 +102,7 @@ export function AppShell(props: React.ComponentProps<typeof Shell> & { phoneBloc
   return <PhoneMenuProvider on={phoneBlock.on} serverPhone={phoneBlock.phone}><Shell {...rest} /></PhoneMenuProvider>;
 }
 
-function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHref = "/dashboards", account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, children }: { workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; pinned: Pinned[]; due: number | Promise<number>; dashboardsHref?: string; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; children: React.ReactNode }) {
+function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHref = "/dashboards", account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, upgrade, children }: { workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; pinned: Pinned[]; due: number | Promise<number>; dashboardsHref?: string; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; upgrade?: UpgradeOffer | null; children: React.ReactNode }) {
   const path = usePathname();
   const { on, go } = usePressed(path);
   const phone = usePhoneMenu();
@@ -136,6 +138,7 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
             </nav>
           </SidebarContent>
           <SidebarFooter>
+            {upgrade && <SidebarUpgradeBox offer={upgrade} />}
             <HelpSidebarItem guide={guide} />
             {account && <UserMenu account={account} />}
             {people && <DemoMenu people={people} />}
@@ -161,12 +164,18 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
             ) : path.startsWith("/settings/") ? <div className="phone-fields">{children}</div> : children}
           </main>
         </SidebarInset>
-        <PhoneTabs due={due} dashboardsHref={dashboardsHref} pinned={pinned} workspace={phone.list(workspace)} account={account} guide={guide} demoPages={Boolean(people)} />
+        <PhoneTabs due={due} dashboardsHref={dashboardsHref} pinned={pinned} workspace={phone.list(workspace)} account={account} guide={guide} demoPages={Boolean(people)} upgrade={upgrade} />
       </SidebarProvider>
       </SlideOverProvider>
       </SetupProvider>
     </TooltipProvider>
   );
+}
+
+/** The upgrade box, which needs to know whether the sidebar is shrunk to icons. */
+function SidebarUpgradeBox({ offer }: { offer: UpgradeOffer }) {
+  const { collapsed } = useSidebar();
+  return <SidebarUpgrade offer={offer} collapsed={collapsed} />;
 }
 
 /** The sidebar's Help entry: opens the side panel at the list of chapters (the one for this screen on top), instead of leaving for the guide. */
@@ -330,7 +339,7 @@ function DemoMenu({ people }: { people: { profiles: Profile[]; current: string }
 }
 
 /** The phone's way around: four places and More, which opens everything else from the bottom. */
-function PhoneTabs({ due, dashboardsHref, pinned, workspace, account, guide, demoPages }: { due: number | Promise<number>; dashboardsHref: string; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean }) {
+function PhoneTabs({ due, dashboardsHref, pinned, workspace, account, guide, demoPages, upgrade }: { upgrade?: UpgradeOffer | null; due: number | Promise<number>; dashboardsHref: string; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean }) {
   const path = usePathname();
   const { on, go } = usePressed(path);
   const [more, setMore] = useState(false);
@@ -350,7 +359,7 @@ function PhoneTabs({ due, dashboardsHref, pinned, workspace, account, guide, dem
       <Sheet open={more} onOpenChange={setMore}>
         <SheetContent side="bottom" className="overflow-y-auto pb-[env(safe-area-inset-bottom)] md:hidden">
           <SheetHeader><SheetTitle>More</SheetTitle></SheetHeader>
-          <div className="px-2 pb-3"><MoreRows pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={demoPages} onHelp={() => setMore(false)} /></div>
+          <div className="px-2 pb-3">{upgrade && <PhoneUpgrade offer={upgrade} className="mb-3" />}<MoreRows pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={demoPages} onHelp={() => setMore(false)} /></div>
         </SheetContent>
       </Sheet>
     </>

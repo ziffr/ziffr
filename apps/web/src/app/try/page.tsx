@@ -10,6 +10,7 @@ import { isDemo } from "@/lib/auth";
 import { PageHeader } from "@/components/page-header";
 import { WayLine } from "@/components/way-state";
 import { trialEndsAt } from "@ziffr/core/trials";
+import { trialStatus } from "@ziffr/core/trial-end";
 import { trialFeedKey } from "@ziffr/core/trial-feed-key";
 import { waysTried, whatWorksHere, type Way } from "@ziffr/core/what-works-here";
 import { reachedWords, trialUsage } from "@ziffr/core/trial-usage";
@@ -38,6 +39,15 @@ const NEVER = [
   "Send WhatsApp messages or open tickets.",
 ];
 
+/** The same list where this Ziffr keeps trials (ZIFFR_TRIAL_THEN=keep): at its last day nothing is closed or deleted. */
+const NEVER_KEPT = [
+  NEVER[0],
+  NEVER[1],
+  "Lose anything at its last day: then it becomes an ordinary Workspace, and nothing in it is deleted.",
+  NEVER[3],
+  NEVER[4],
+];
+
 /** The page; only in a Trial Workspace, for its Owner. */
 export default async function TryItPage() {
   if (await isDemo()) redirect("/");
@@ -51,6 +61,8 @@ export default async function TryItPage() {
   const done = ways.filter((w) => tried[w.way]).length;
   // Whether their account goes with this Workspace, for the words of the delete button (spec 0072).
   const only = (await myWorkspaces(actor.personId)).length <= 1;
+  // Where this Ziffr keeps trials (ZIFFR_TRIAL_THEN=keep) the trial is never deleted, so the words and the End button change (core: trialStatus).
+  const keeps = (await trialStatus(actor.workspaceId, actor.role))?.keeps ?? false;
   return (
     <>
       <PageHeader title="Try it" keepOnPhone sub={`How values and messages travel in your trial, and how to try each way. ${done} of ${ways.filter((w) => w.state === "real").length} real ways tried so far.`} />
@@ -89,10 +101,16 @@ export default async function TryItPage() {
       <section aria-labelledby="never-h" className="mt-8 max-w-prose text-sm">
         <h2 id="never-h" className="text-[length:var(--text-lg)]">What a trial never does</h2>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
-          {NEVER.map((n) => <li key={n}>{n}</li>)}
+          {(keeps ? NEVER_KEPT : NEVER).map((n) => <li key={n}>{n}</li>)}
         </ul>
-        <p className="mt-3 text-muted-foreground">Your trial ends on {ends.toISOString().slice(0, 10)}. A week later it is deleted with everything in it. <a href="/try/download" className="underline">Download your values</a> to keep them, or end it now.</p>
-        <div className="mt-3"><EndTrialButton only={only} /></div>
+        {keeps ? (
+          <p className="mt-3 text-muted-foreground">Your trial ends on {ends.toISOString().slice(0, 10)}. Then it stays as an ordinary Workspace with everything in it, and nothing is deleted; without a paid plan its limits may be smaller. <a href="/try/download" className="underline">Download your values</a> to keep a copy.</p>
+        ) : (
+          <>
+            <p className="mt-3 text-muted-foreground">Your trial ends on {ends.toISOString().slice(0, 10)}. A week later it is deleted with everything in it. <a href="/try/download" className="underline">Download your values</a> to keep them, or end it now.</p>
+            <div className="mt-3"><EndTrialButton only={only} /></div>
+          </>
+        )}
       </section>
     </>
   );

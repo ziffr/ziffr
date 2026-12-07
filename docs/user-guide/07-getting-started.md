@@ -53,20 +53,30 @@ In that demo the line above the page ends with a countdown, "Resets in 9 min.", 
 
 ## Start your Workspace
 
-Sign in with your work email: Ziffr sends you a sign-in link (on hosted Ziffr the sign-in page also offers a trial of your own, next to the demo; on a Ziffr that somebody else runs it has no trial), and the page then says **Check your email** with the address it went to; **Use another address** takes you back to the form. Then Ziffr asks a few questions, gives your Workspace a name, such as your name, your team or your company, and makes it when you choose **Create Workspace**. You become its Owner and can invite others later. If a colleague already uses Ziffr, ask them to invite you instead, so you join their Workspace.
+Sign in with your work email: Ziffr sends you a sign-in link (on hosted Ziffr the sign-in page also offers a trial of your own, next to the demo; on a Ziffr that somebody else runs it has no trial), and the page then says **Check your email** with the address it went to; **Use another address** takes you back to the form. Then Ziffr welcomes you and asks a few questions, gives your Workspace a name, such as your name, your team or your company, and makes it when you choose **Create Workspace**. You become its Owner and can invite others later. If a colleague already uses Ziffr, ask them to invite you instead, so you join their Workspace.
 
 Making a Workspace is part of **First Steps**, which the next section describes.
+
+## The Upgrade box
+
+On hosted Ziffr, the Billing Owner of a Workspace sees a small box at the foot of the menu, above **Help**; on a phone it is the first row under **More**. On a trial it says **Free trial** and how many days are left; on a Workspace without a Size, on the limit every such Workspace has, it says **Free** and how many of its Metrics are used. **Upgrade** leads to the same place as **Change Size** under [Size and usage](16-workspace-settings.md#size-and-usage). Nobody else sees the box, and it is gone once the Workspace has a Size or the Organisation has a paid plan.
+
+On a trial the box takes the place of the trial's line above the page: on a wide screen that line comes back only to say that one of the trial's limits is reached, and **Try it**, **Download your values** and **Workspace Export** are in the Workspace's settings, under **General**. On a phone, where the box is inside **More**, the short line stays.
 
 ## First Steps
 
 **First Steps** is the guided start of a new Workspace: two questions, then a ready-made set, in two chapters, **Your Workspace** and **Your numbers**. A panel at the side (a bar at the top on a phone) shows the chapters and your answers so far. It works from start to end on a phone, and takes about two minutes. Starting one more Workspace (**New workspace**), you can leave with **Back to Home** until it is made; for your first one, that place holds **Sign out**.
+
+### The welcome
+
+Before your first question, a welcome page says what Ziffr does and where you find things (**Home**, **Metrics**, **Dashboards and Decks**, **Schedule**). Where your new Workspace is a trial, it also says how many days it lasts, how many Metrics, people and messages a day it holds, and what happens at its end. **Set up my Ziffr** starts the questions. The welcome is for your first Workspace only.
 
 ### The questions
 
 | Screen | What you do |
 | --- | --- |
 | **Who will use Ziffr?** | **My team or business** or **Just me**. Where colleagues at your company's domain already have a Workspace you may join, **Ask to join** is offered above (see [Asking to join](16-workspace-settings.md#asking-to-join)). |
-| **Set up your Workspace** | Its name. Time zone, currency and first day of the week are read from your browser; **Change** adjusts them and the country. **Create Workspace** makes it. A trial says after how many days it ends and is deleted. On hosted Ziffr it also says which [Organisation](16-workspace-settings.md#organisation) the Workspace joins. On a Ziffr you run, **Coming from another Ziffr?** starts from a [Workspace Export](16-workspace-settings.md#from-a-workspace-export) instead. |
+| **Set up your Workspace** | Its name. Time zone, currency and first day of the week are read from your browser; **Change** adjusts them and the country. **Create Workspace** makes it. A trial says after how many days it ends and what then happens: it is deleted, or, where this Ziffr keeps trials, it stays. On hosted Ziffr it also says which [Organisation](16-workspace-settings.md#organisation) the Workspace joins. On a Ziffr you run, **Coming from another Ziffr?** starts from a [Workspace Export](16-workspace-settings.md#from-a-workspace-export) instead. |
 | **Choose a ready-made set** (a team) | A search, the three sets that fit best, **Show all** and **Start empty instead**. With **Just me** this screen is left out, as there is no ready-made set for private use yet: you add your first metric right away. |
 
 First Steps no longer asks for your role, your kind of business, your customers or what you would like to track. Say what your business is in the Workspace's settings if you like, and suggestions will follow it.

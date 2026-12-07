@@ -511,7 +511,8 @@ _Avoid_: Open Workspace, allow sharing
 
 **Trial Workspace**:
 A Workspace on hosted Ziffr that a person or a team makes to try Ziffr for a set number of days; only an Installation with Ziffr Cloud offers them. Its Owner may invite colleagues within the Trial Limits, and every Connector reaches those who accepted, but Contacts stay simulated. At its end it is subscribed to (a Size, everything kept) or closed, its Owner takes a Workspace Export, and it is deleted after a set number of days; an Installation may instead keep it as an ordinary Workspace under the limits of an Organisation without a paid plan. In an Organisation that Ziffr Cloud says has a paid plan, no Workspace is a Trial Workspace: the trials it holds become ordinary Workspaces, all kept, and a new one is ordinary. It starts without any Metric or dashboard; its Owner makes a Metric, installs a Pack or tries the example (the Test Metric): nothing made up, so its first value is the Owner's own. One trial may hold three Trial Workspaces: its Owner makes two more with **New workspace**, all three end at the same moment, each has its own Trial Limits, and deleting one frees its place without moving the end or giving back what it had already sent that day.
-_Avoid_: Sandbox, test workspace, free trial
+Screens may call its time the **Free trial**.
+_Avoid_: Sandbox, test workspace
 
 **Trial Limit**:
 One of the numbers that bound every Trial Workspace: people, invitation emails a day, Metrics, messages a day, keys, Feeds, assistants, Webhooks, View Links, and the days a trial lasts and its data stays. Ziffr Cloud or an Installation Admin of hosted Ziffr sets them, each within a range, and a change applies to running trials at once. Lowering one never deletes or stops what a trial has: only what is new waits. Not a Workspace Limit, which counts Metrics of an ordinary Workspace, nor a Sending Limit, which is the same for every Workspace.
@@ -614,7 +615,7 @@ The most Metrics a Workspace may hold, Archived Metrics not counted, set for it 
 _Avoid_: Quota, cap, plan (for the number of Workspaces or people say Workspace Allowance or People Allowance)
 
 **Size**:
-What a Workspace on hosted Ziffr is booked for, named by how many Metrics it may hold: Small, Team, Business, or larger on request. There is no Free Size: what an Organisation without a paid plan may hold is the Installation's own setting, not a Size. Every Size has any number of members and every feature, except those Feature Access names. In Ziffr itself a Size is a Workspace Limit with a name; its price is known only to Ziffr Cloud.
+What a Workspace on hosted Ziffr is booked for, named by how many Metrics it may hold: Small, Team, Business, or larger on request. There is no Free Size: what an Organisation without a paid plan may hold is the Installation's own setting, not a Size. Screens say **Free** for a Workspace on hosted Ziffr that has no Size, is not a Trial Workspace and is held to the Installation's default Workspace Limit. Every Size has any number of members and every feature, except those Feature Access names. In Ziffr itself a Size is a Workspace Limit with a name; its price is known only to Ziffr Cloud.
 _Avoid_: Plan, tier, package, edition, subscription
 
 **Billing Owner**:

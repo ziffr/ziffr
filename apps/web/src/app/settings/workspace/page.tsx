@@ -30,6 +30,8 @@ import { offersAreOn, workspaceAcceptsOffers } from "@ziffr/core/accepts-offers"
 import { WorkspaceRetention } from "@/components/retention-form";
 import { defaultRetention } from "@ziffr/core/retention-setting";
 import { SizeAndUsage } from "./size-usage";
+import { TrialLinks } from "./trial-links";
+import { trialStatus } from "@ziffr/core/trial-end";
 import { BillingSection } from "./billing";
 import { billingScreen } from "@ziffr/core/billing-owner";
 import { sizeAndUsage } from "@ziffr/core/workspace-usage";
@@ -61,6 +63,9 @@ export default async function WorkspaceSettingsPage() {
   const announcements = (actor.role === "owner" || actor.role === "admin") && !demo ? await workspaceAnnouncements(actor) : null;
   // Billing is the Owners' (spec 0081): who pays, an open offer, the Owners who could take it; the demo has none.
   const billing = actor.role === "owner" && !demo ? await billingScreen(actor) : null;
+  // The running trial's own links, for its Owner (the downloads check that again): the line above the page is not there
+  // for the person who has the upgrade box.
+  const trial = actor.role === "owner" && !demo ? await trialStatus(actor.workspaceId) : null;
   // A waiting deletion and the way to ask for one: Owners and Admins; the demo has none.
   const waiting = (actor.role === "owner" || actor.role === "admin") && !demo ? await workspaceDeletionNotice(actor) : null;
   // Accepts Offers is for Owners (who change it) and Admins (who read it); null hides the section.
@@ -81,6 +86,7 @@ export default async function WorkspaceSettingsPage() {
         <WorkspaceProfileForm profile={profile} canEdit={canEdit} countries={named(COUNTRIES, "region").sort((a, b) => a.name.localeCompare(b.name, "en"))} currencies={named(CURRENCIES, "currency")} />
         {/* Size and usage: Owners and Admins only (spec 0029); the demo has no limit to show. */}
         {usage && !demo && <SizeAndUsage usage={usage} cloud={handoverOffered(actor) && billing?.billingOwner?.id === actor.personId} />}
+        {trial && !trial.ended && <TrialLinks endsAt={trial.endsAt} keeps={trial.keeps} />}
         {billing && <BillingSection me={actor.personId} billingOwner={billing.billingOwner} pending={billing.pending} owners={billing.owners} />}
         {/* The demo is never scheduled: its clock is the pretend date on the Workflows page. */}
         {!demo && <WorkspaceClock timeZone={time.timeZone} runHour={time.runHour} weekStart={time.weekStart} canEdit={canEdit} />}
