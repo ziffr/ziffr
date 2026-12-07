@@ -18,7 +18,7 @@ const CARD = "rounded-[var(--radius-card)] border border-border bg-card p-4 text
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
 function afterwards(t: TrialWelcome): string {
-  if (t.keeps) return `After ${days(t.days)} it stays as an ordinary Workspace. Nothing is deleted.`;
+  if (t.keeps) return `After ${days(t.days)} your Workspace stays and nothing is deleted. Without a paid plan, its limits may then be smaller.`;
   const gone = t.graceDays > 0
     ? `You then have ${days(t.graceDays)} to download your numbers before the Workspace is deleted.`
     : "The Workspace is then deleted.";

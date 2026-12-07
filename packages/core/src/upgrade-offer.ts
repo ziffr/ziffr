@@ -15,7 +15,8 @@ import { limitOf, metricCount } from "./workspace-limits";
 export type UpgradeOffer = { kind: "trial"; daysLeft: number; used: number } | { kind: "free"; metrics: number; limit: number };
 
 /** The upgrade box for this person here, or null: not hosted, not the Billing Owner signed in as themselves, the demo,
- * a Practice Workspace, a Workspace with a Size (its own or its Organisation's) or any limit but the default.
+ * a Practice Workspace, a paying Organisation, a Workspace with a Size (its own or its Organisation's) or any limit but the
+ * default.
  * It runs on every page, so everyone who is not an Owner on hosted Ziffr is answered without reading the database. */
 export async function upgradeOffer(actor: Actor, env: Record<string, string | undefined> = process.env): Promise<UpgradeOffer | null> {
   if (actor.key || !handoverOffered(actor, env)) return null;
@@ -30,9 +31,14 @@ export async function upgradeOffer(actor: Actor, env: Record<string, string | un
   const w = workspace.data as unknown as { organisation_id: string; closed_because: string | null; organisations: { workspace_metrics_limit: number | null } | null } | null;
   // A limit of its own is a bought Size (even while a trial's date is still there) or an Installation Admin's choice.
   if (!w || practice || own.data || w.closed_because === "cancelled" || w.organisations?.workspace_metrics_limit != null) return null;
-  const pool = await db().from("organisation_pools").select("organisation_id").eq("organisation_id", w.organisation_id).maybeSingle();
-  if (pool.error) throw new Error("The Workspace could not be read.");
-  if (pool.data) return null;
+  const [pool, paying] = await Promise.all([
+    db().from("organisation_pools").select("organisation_id").eq("organisation_id", w.organisation_id).maybeSingle(),
+    // A paid plan or a Size Ziffr Cloud pushed, also one that names no Metric limit. The Installation's allowances of an
+    // Organisation that is not paying do not count: those are exactly who the box is for.
+    db().rpc("organisation_is_paying", { p_organisation: w.organisation_id }),
+  ]);
+  if (pool.error || paying.error) throw new Error("The Workspace could not be read.");
+  if (pool.data || paying.data) return null;
   const ends = await trialEndsAt(id);
   if (ends) {
     const { days } = await trialLimitsInEffect();

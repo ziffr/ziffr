@@ -21,6 +21,7 @@ describe("Welcome", () => {
   });
 
   it("says a kept trial is kept", () => {
-    expect(html({ ...trial, keeps: true })).toContain("stays as an ordinary Workspace");
+    expect(html({ ...trial, keeps: true })).toContain("your Workspace stays and nothing is deleted");
+    expect(html({ ...trial, keeps: true })).not.toContain("before the Workspace is deleted");
   });
 });
