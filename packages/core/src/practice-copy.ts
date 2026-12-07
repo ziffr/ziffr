@@ -4,10 +4,12 @@
 // taken by the person the Workspace is for, and what the file does not carry is added from the demo afterwards.
 // SECURITY: the demo is only read; every write is to the new Workspace named, which the caller has just made.
 import { randomUUID } from "node:crypto";
+import { visibleDecks } from "./access";
 import type { Actor } from "./actor";
 import { db } from "./db";
 import { sendDueReminders, askForMissingValues } from "./questions";
 import { saveDashboardText } from "./dashboards";
+import { copyMadeDeck } from "./deck-write";
 import { scanWorkspace } from "./heads-ups";
 import { openNames, openRows } from "./sealed-columns";
 import { showSnapshot, takeSnapshot } from "./snapshots";
@@ -114,6 +116,19 @@ async function mapsOf(labels: ExportLabels, written: Written, person: Map<string
   return { person, group, metric: through(labels.metric, written.metrics), dashboard: through(labels.dashboard, written.dashboards), deck: through(labels.deck, written.decks), workflow: through(labels.workflow, written.workflows) };
 }
 
+/** The demo's decks that Ziffr makes, which the file does not carry: each describes the copy's Metrics instead. Added to
+ * the maps before the Shares are copied, so each is shared as the demo's is. */
+async function copyMadeDecks(actor: Actor, owner: Actor, maps: CopyMaps): Promise<void> {
+  const seen = (await visibleDecks(DEMO_WORKSPACE_ID, owner.personId)).map((d) => d.id);
+  if (!seen.length) return;
+  const { data, error } = await db().from("decks").select("id, name, document").eq("workspace_id", DEMO_WORKSPACE_ID).eq("made", true).in("id", seen).order("id");
+  if (error) throw new Error("The demo's decks could not be read.");
+  for (const d of data ?? []) {
+    const id = await copyMadeDeck(actor, String(d.name), d.document, maps.metric);
+    if (id !== null) maps.deck.set(Number(d.id), id);
+  }
+}
+
 /** The Shares as the demo has them, Everyone's and Editors' included, which the file does not carry. */
 async function copyShares(actor: Actor, maps: CopyMaps): Promise<void> {
   const { data } = await db().from("shares").select("object_type, object_id, user_id, group_id, role").eq("workspace_id", DEMO_WORKSPACE_ID).order("id").limit(2000);
@@ -216,6 +231,7 @@ export async function makeFromDemo(personId: string, made: (workspaceId: string)
   });
   const actor: Actor = { personId, workspaceId, role: "owner" };
   const maps = await mapsOf(source.labels, written, people, workspaceId);
+  await extra("made decks", () => copyMadeDecks(actor, owner, maps));
   await copyShares(actor, maps);
   await extra("Stand-ins", () => copyStandIns(actor, maps));
   await extra("Workflows' people", () => copyWorkflowPeople(actor, maps));

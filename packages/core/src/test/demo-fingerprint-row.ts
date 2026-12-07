@@ -20,7 +20,8 @@ export function withoutIdsAndTimes(value: unknown): unknown {
     if (IS_TIME_KEY.test(k)) continue;
     if (IS_ID_KEY.test(k) && isMadeId(v)) continue;
     if (IS_IDS_KEY.test(k) && Array.isArray(v) && v.every(isMadeId)) continue;
-    out[k] = withoutIdsAndTimes(v);
+    // A made deck's slides list Metric ids under `metrics`: each is made the same, so how many there are still counts.
+    out[k] = k === "metrics" && Array.isArray(v) && v.every(isMadeId) ? v.map(() => "id") : withoutIdsAndTimes(v);
   }
   return out;
 }

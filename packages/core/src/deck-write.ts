@@ -111,6 +111,24 @@ async function insertMadeDeck(actor: Actor, name: string, document: DeckDescript
   return data.id;
 }
 
+/** Writes a copy of another Workspace's made deck into the actor's: only the Practice Workspace's filling does this
+ * (practice-copy.ts), because a Workspace Export carries no such deck. SECURITY: `metricOf` says what each Metric the
+ * description lists became here. A slide that lists one with no counterpart, or one that is not of this Workspace, goes
+ * whole, so no id of the other Workspace is stored. Answers the new deck's id, or null where the document is not a
+ * description Ziffr reads. */
+export async function copyMadeDeck(actor: Actor, name: string, from: unknown, metricOf: ReadonlyMap<number, number>): Promise<number | null> {
+  assertCan(actor, "create");
+  const description = describedDeck(from, true);
+  if (!description) return null;
+  const here = new Set((await getMetrics(actor.workspaceId)).map((m) => m.id));
+  const mapped = (id: number) => here.has(metricOf.get(id) ?? -1);
+  const gone = new Set(description.slides.flatMap((s) => s.metrics.filter((m) => !mapped(m))));
+  const { document } = deckWithout(description, gone, true);
+  const kept = document as DeckDescription;
+  const copy = descriptionAfterDeletion({ ...kept, slides: kept.slides.map((s) => ({ ...s, metrics: s.metrics.map((m) => metricOf.get(m)!) })) });
+  return insertMadeDeck(actor, deckName(actor, name, true), copy);
+}
+
 /** Makes a new deck, owned by the actor, from a Deck Template that lists Slide Types (ziffr.deck-template/4) with its
  * Slots filled (`fills`: Metric ids, by Slot): the whole description is written at once. The actor may create and sees
  * every Metric that fills a Slot, or nothing is made; a slide that would also read a Metric they do not see is left
