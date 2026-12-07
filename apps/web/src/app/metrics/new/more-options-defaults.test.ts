@@ -6,7 +6,7 @@ const blank: MoreOptionValues = { unit: "", unit_position: "after", decimals: 0,
 
 describe("More options defaults", () => {
   it("are the blank form's values", () => {
-    expect(MORE_DEFAULTS).toEqual({ decimals: 0, submission_rule: "overwrite", aggregation: "sum", sources: ["web_form", "mail", "slack", "teams", "telegram", "api"], attainment_method: "", ask_note: "always" });
+    expect(MORE_DEFAULTS).toEqual({ decimals: 0, submission_rule: "overwrite", aggregation: "sum", sources: ["web_form", "mail", "slack", "teams", "telegram", "whatsapp", "api"], attainment_method: "", ask_note: "always" });
     expect(nonDefaultOptions(blank)).toEqual([]);
   });
   it("count the side a unit's sign suggests as the default", () => {
