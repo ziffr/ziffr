@@ -3,11 +3,12 @@
 // different units, levels held over some periods, the usual band and the marks of a change or a day. It draws the numbers the core's chart
 // holds and nothing else: a period with no value is a gap, never a zero. A line is told apart by its marker and its dashes as well as its colour.
 import { CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { axisLabels, compactValue, formatValue, niceAxis } from "@ziffr/core/format";
+import { axisLabels, compactValue, formatValue, longUnit, niceAxis, tickUnit } from "@ziffr/core/format";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { periodLabel, type YearStart } from "@ziffr/core/periods";
 import type { ChartLine, LinesChart } from "@ziffr/core/result-chart";
 import { levelName, lineName, markName } from "./words";
+import { WithAxisUnit } from "../axis-unit";
 
 const COLORS = ["var(--chart-1)", "var(--ring)"];
 const SHAPES = ["circle", "square"] as const;
@@ -61,14 +62,15 @@ export function LinesView({ chart: c, style, yearStart }: { chart: LinesChart; s
     <div>
       <Legend c={c} both={sides.length > 1} />
       <div style={{ height: 240 }} data-chart="lines">
+        <WithAxisUnit left={axes.left && longUnit(axes.left.unit)} right={axes.right && longUnit(axes.right.unit)}>
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart accessibilityLayer={false} data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 4 }}>
             <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis dataKey="period" tickFormatter={(p) => periodLabel(p, c.span, yearStart, true)} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} minTickGap={24} stroke="var(--border)" />
             {sides.map((s) => {
               const { axis, unit } = axes[s];
-              const text = axisLabels(unit, axis.ticks, axis.step, style);
-              return <YAxis key={s} yAxisId={s} orientation={s} domain={axis.domain} ticks={axis.ticks} interval={0} tickFormatter={(v: number) => text[axis.ticks.indexOf(v)] ?? compactValue(unit, v, style)} tick={{ fontSize: 12, fill: "var(--muted-foreground)", fontFamily: "var(--font-mono)" }} width={68} stroke="var(--border)" />;
+              const text = axisLabels(tickUnit(unit), axis.ticks, axis.step, style);
+              return <YAxis key={s} yAxisId={s} orientation={s} domain={axis.domain} ticks={axis.ticks} interval="preserveStartEnd" tickFormatter={(v: number) => text[axis.ticks.indexOf(v)] ?? compactValue(tickUnit(unit), v, style)} tick={{ fontSize: 12, fill: "var(--muted-foreground)", fontFamily: "var(--font-mono)" }} width={68} stroke="var(--border)" />;
             })}
             <Tooltip
               content={({ active, payload }) => {
@@ -92,6 +94,7 @@ export function LinesView({ chart: c, style, yearStart }: { chart: LinesChart; s
             ))}
           </ComposedChart>
         </ResponsiveContainer>
+        </WithAxisUnit>
       </div>
     </div>
   );

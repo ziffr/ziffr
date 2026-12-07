@@ -26,6 +26,12 @@ describe("CompareStrip", () => {
     expect(draw({ target: false })).toContain("YoY");
   });
 
+  it("says how far under the limit where lower is better (#2184)", () => {
+    const html = renderToStaticMarkup(<CompareStrip metric={{ ...metric, polarity: "lower", target_min: null, target_max: 1_000_000_000 }} data={{ ...data, targets: {} }} />);
+    expect(html).toContain("100 % below target");
+    expect(html).not.toContain("of target");
+  });
+
   it("is not drawn with nothing to show", () => {
     expect(draw({ keys: [], target: false })).toBe("");
     expect(draw({ keys: [], targetMin: null })).toBe("");

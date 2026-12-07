@@ -1,7 +1,7 @@
 // The three numbers that lead a Metric's Overview (GLOSSARY: Observation, Target Series, Attainment). It only words
 // what the page passes: the page has checked that this person sees the Metric.
 import { attainmentMethodNote, type AttainmentMethod } from "@ziffr/core/attainment-method";
-import { attainmentShown, attainmentText, gapText, summary, type resolverFrom } from "@ziffr/core/compare";
+import { attainmentShown, attainmentText, gapText, limitText, summary, type resolverFrom } from "@ziffr/core/compare";
 import { formatValue, POLARITY_LABEL, targetStatus } from "@ziffr/core/format";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { periodLabel } from "@ziffr/core/periods";
@@ -34,7 +34,8 @@ export function LatestFigures({ metric, shown, values, kind, resolve, mark, year
   const judged = summary(metric, resolve, targets, { keys: [], yearStart, attainmentMethod });
   // A total with no target of its own for this period has nothing to be judged by.
   const noTarget = kind.addedUp && !now.fromSeries;
-  const attainment = noTarget ? null : attainmentShown(judged.attainment) ? `${attainmentText(judged.attainment, numberStyle, 1)} of target` : judged.gap !== null ? gapText(metric, judged.gap, numberStyle) : null;
+  const limit = !noTarget && judged.target && judged.value !== undefined ? limitText(metric, judged.value, judged.target, numberStyle, 1) : null;
+  const attainment = noTarget ? null : limit ?? (attainmentShown(judged.attainment) ? `${attainmentText(judged.attainment, numberStyle, 1)} of target` : judged.gap !== null ? gapText(metric, judged.gap, numberStyle) : null);
   const judgedBy = { ...shown, target_min: now.min, target_max: now.max };
   const unapproved = Boolean(last) && kind.unapproved.includes(last.period);
   return (
@@ -47,7 +48,7 @@ export function LatestFigures({ metric, shown, values, kind, resolve, mark, year
         <Change numberStyle={numberStyle} pct={change} size="size-6" />
       </Figure>
       <Figure label={`Target, ${POLARITY_LABEL[metric.polarity].toLowerCase()}`} note={<>
-        {attainment && <span title={attainmentMethodNote(judged.method)} className={cn("fig font-medium", judged.onTarget !== null && (judged.onTarget ? "text-good" : "text-destructive"))}>{attainment}</span>}
+        {attainment && <span title={limit === null ? attainmentMethodNote(judged.method) : undefined} className={cn("fig font-medium", judged.onTarget !== null && (judged.onTarget ? "text-good" : "text-destructive"))}>{attainment}</span>}
         <span>{targetNote(metric, now.fromSeries ? now.period : undefined, targets.length > 0, yearStart, numberStyle)}</span>
       </>}>
         {noTarget ? "–" : now.words}

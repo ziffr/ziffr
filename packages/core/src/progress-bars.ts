@@ -4,7 +4,7 @@
 // so a widget, a Snapshot, a View Link and a deck's picture say the same; the view only turns it into shapes.
 // Pure: it reads the data it is given and nothing else. Colour only ever means on or off target: a Metric without a
 // target, or without a value, is drawn plain and says so in words.
-import { attainment, attainmentShown, attainmentText, gapText, targetFor, targetGap } from "./compare";
+import { attainment, attainmentShown, attainmentText, gapText, limitText, targetFor, targetGap } from "./compare";
 import { latestOfEach } from "./display-periods";
 import { formatValue, targetLabel, targetStatus, targetText } from "./format";
 import type { NumberStyle } from "./number-style";
@@ -25,7 +25,7 @@ export type ProgressRow = {
   tick: number | null;
   /** Where the value sits against the target; null without a target or a value. */
   status: "below" | "on" | "above" | null;
-  /** In words, beside the bar: "92 % of target", "6.5 pts below target", "No target", "No value yet". */
+  /** In words, beside the bar: "92 % of target", "64 % below target", "6.5 pts below target", "No target", "No value yet". */
   words: string;
   /** The target as words ("≥ 100 €"), when there is one. */
   target: string | null;
@@ -61,11 +61,13 @@ function row(m: Metric, data: ProgressData, method: AttainmentMethod, style: Num
   const att = attainment(m, value, { min, max }, method);
   const gap = targetGap(m, value, { min, max });
   // A percentage says little below 0 % or where there is none: the distance to the target says it then.
-  const words = attainmentShown(att) ? `${attainmentText(att, style)} of target` : gap === null ? "No target" : gapText(m, gap, style);
+  const words = limitText(m, value, { max }, style) ?? (attainmentShown(att) ? `${attainmentText(att, style)} of target` : gap === null ? "No target" : gapText(m, gap, style));
+  const label = status && status !== "on" ? targetLabel(m.polarity, status).toLowerCase() : null;
   return {
     ...base,
     status,
-    words: status && status !== "on" ? `${words}, ${targetLabel(m.polarity, status).toLowerCase()}` : words,
+    // Not said twice: under the lower bound of a limit the words already end in "below target".
+    words: label && !words.endsWith(label) ? `${words}, ${label}` : words,
     band: min !== null && max !== null ? { from: place(min, lo, hi), to: place(max, lo, hi) } : null,
     tick: min !== null && max !== null ? null : place(bounds[0], lo, hi),
     target: targetText({ ...m, target_min: min, target_max: max }, style),

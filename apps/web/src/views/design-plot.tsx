@@ -4,7 +4,7 @@
 // with gaps is drawn (dotted, open, hatched, spec 0018) is Ziffr's rule, the same in every design.
 import { useId, useRef, useState } from "react";
 import { Area, Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
-import { axisLabels, compactValue, formatValue, health, niceAxis } from "@ziffr/core/format";
+import { axisLabels, compactValue, formatValue, health, longUnit, targetAxis, tickUnit } from "@ziffr/core/format";
 import { axisUnit, formatOutput } from "@ziffr/core/design-analysis";
 import { rangeFigures } from "@ziffr/core/mark-figures";
 import { drawnOutputs } from "@ziffr/core/analysis-recipe";
@@ -16,6 +16,7 @@ import type { DesignValues } from "./design-view";
 import { useWidgetScale } from "./widget-scale";
 import { sparklineContext, type SparklineContext } from "./sparkline-context";
 import { ObservationTip } from "./observation-tip";
+import { WithAxisUnit } from "./axis-unit";
 
 type Plot = Extract<Part, { mark: "plot" }>;
 // A recipe output is kept on its row under "recipe:" and the step, never under a name a value could have.
@@ -90,16 +91,16 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
     const recipeKeys = marks.filter((k) => k.show.startsWith("recipe.")).map((k) => `recipe:${k.show.slice("recipe.".length)}` as const);
     const ruled = marks.flatMap((k) => (k.mark === "rule" && k.show.startsWith("recipe.") ? [recipeValue(v, k.show)] : [])).filter((x): x is number => x !== null);
     const values = [...rows.flatMap((r) => [r.value, r.partial, r.target, ...(r.band ?? []), ...recipeKeys.map((key) => r[key])]), ...ruled].filter((x): x is number => x !== undefined && Number.isFinite(x));
-    const lo = Math.min(...values, tMin ?? Infinity);
-    const hi = Math.max(...values, tMax ?? -Infinity);
     // Nice steps in one notation (ticket #184): never 92.35, 3,592.35, 10.6k on one axis.
-    axis = niceAxis(values.length ? lo : 0, values.length ? hi : 1);
+    axis = targetAxis(values.length ? Math.min(...values) : (tMin ?? tMax ?? 0), values.length ? Math.max(...values) : (tMax ?? tMin ?? 1), tMin, tMax);
     domain = axis.domain;
   } else if (part.scale === "tight") domain = ["dataMin", "dataMax"];
 
   const unit = axisUnit(drawnOutputs(v.analysis), marks.map((k) => k.show));
-  const labels = axis && unit === "metric" ? new Map(axis.ticks.map((t, i) => [t, axisLabels(m, axis!.ticks, axis!.step, data.numberStyle)[i]])) : null;
-  const axisText = (x: number) => labels?.get(x) ?? (unit === "metric" ? compactValue(m, x, data.numberStyle) : formatOutput(unit, m, x, data.numberStyle));
+  const labels = axis && unit === "metric" ? new Map(axis.ticks.map((t, i) => [t, axisLabels(tickUnit(m), axis!.ticks, axis!.step, data.numberStyle)[i]])) : null;
+  const axisText = (x: number) => labels?.get(x) ?? (unit === "metric" ? compactValue(tickUnit(m), x, data.numberStyle) : formatOutput(unit, tickUnit(m), x, data.numberStyle));
+  // Written once above the axis, unless the axis is of something the unit does not belong to, such as a recipe's percent.
+  const unitOnce = part.axes !== "none" && (unit === "metric" || formatOutput(unit, m, 1, data.numberStyle).includes(longUnit(m))) ? longUnit(m) : "";
   const byPeriod = new Map(pts.map((p) => [p.period, p]));
   const label = (p: string) => { const x = byPeriod.get(p); return x ? v.name(x) : periodLabel(p, v.by, data.yearStart); };
   const status = (p: { value: number } | undefined) => health(v.goal(p as never), p?.value);
@@ -136,7 +137,7 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
           {!none && <XAxis dataKey="period" tickFormatter={(p) => periodLabel(p, v.by, data.yearStart, true)} tick={tick((compact ? 11 : 12) * s)} minTickGap={(compact ? 16 : 24) * s} height={30 * s} stroke="var(--border)" />}
           {ctx && <XAxis dataKey="period" hide />}
           {ctx && <TargetMark ctx={ctx} text={(x) => compactValue(m, x, data.numberStyle)} note={note} s={s} />}
-          {none ? <YAxis hide domain={domain} /> : <YAxis domain={domain} ticks={axis?.ticks.length ? axis.ticks : undefined} interval={axis?.ticks.length ? 0 : undefined} tickFormatter={(x) => axisText(x)} tick={tick((compact ? 11 : 12) * s, true)} width={(compact ? 56 : 68) * s} stroke="var(--border)" />}
+          {none ? <YAxis hide domain={domain} /> : <YAxis domain={domain} ticks={axis?.ticks.length ? axis.ticks : undefined} interval={axis?.ticks.length ? "preserveStartEnd" : undefined} tickFormatter={(x) => axisText(x)} tick={tick((compact ? 11 : 12) * s, true)} width={(compact ? 56 : 68) * s} stroke="var(--border)" />}
           {/* Beside the point, never over it; a bare sparkline has none, one with room does. */}
           {tips && <Tooltip active={closed ? false : undefined} offset={16 * s} content={({ active, payload }) => <PeriodTip active={active} row={payload?.[0]?.payload as Row | undefined} v={v} label={label} />} cursor={bars ? { fill: "var(--accent)" } : ctx ? { stroke: "var(--border)" } : undefined} isAnimationActive={false} />}
           {marks.map((k, i) => {
@@ -230,7 +231,7 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
             <span>{periodLabel(ctx.ends.last, v.by, data.yearStart, true)}</span>
           </div>
         </div>
-      ) : chart}
+      ) : <WithAxisUnit left={unitOnce}>{chart}</WithAxisUnit>}
     </div>
   );
 }
@@ -312,12 +313,13 @@ function PairsPlot({ marks, v }: { part: Plot; marks: PlotMark[]; v: DesignValue
   const pairs = res.pairs.map((p) => ({ period: p.period, x: p.y, y: p.x }));
   return (
     <div style={{ height: "100%" }} role="img" aria-label={`${y.name} against ${x.name}, ${pairs.length} points`}>
+      <WithAxisUnit left={longUnit(y)} below={longUnit(x)}>
       <ResponsiveContainer width="100%" height="100%">
         {/* Room on the right for half of the last x label, which is centred on the edge (#16). */}
         <ComposedChart accessibilityLayer={false} margin={{ top: 8 * s, right: 28 * s, bottom: 8 * s, left: 8 * s }}>
           <CartesianGrid stroke="var(--border)" />
-          <XAxis type="number" dataKey="x" name={x.name} domain={["auto", "auto"]} tickFormatter={(n) => compactValue(x, n, ns)} tick={tick(12 * s, true)} height={30 * s} stroke="var(--border)" />
-          <YAxis type="number" dataKey="y" name={y.name} domain={["auto", "auto"]} tickFormatter={(n) => compactValue(y, n, ns)} tick={tick(12 * s, true)} width={68 * s} stroke="var(--border)" />
+          <XAxis type="number" dataKey="x" name={x.name} domain={["auto", "auto"]} tickFormatter={(n) => compactValue(tickUnit(x), n, ns)} tick={tick(12 * s, true)} height={30 * s} stroke="var(--border)" />
+          <YAxis type="number" dataKey="y" name={y.name} domain={["auto", "auto"]} tickFormatter={(n) => compactValue(tickUnit(y), n, ns)} tick={tick(12 * s, true)} width={68 * s} stroke="var(--border)" />
           <Tooltip
             content={({ payload }) => {
               const p = payload?.[0]?.payload as { period: string; x: number; y: number } | undefined;
@@ -336,6 +338,7 @@ function PairsPlot({ marks, v }: { part: Plot; marks: PlotMark[]; v: DesignValue
           {point && <Scatter data={pairs} fill={point.tone && point.tone !== "status" ? TONE[point.tone] : TONE.data} isAnimationActive={false} />}
         </ComposedChart>
       </ResponsiveContainer>
+      </WithAxisUnit>
     </div>
   );
 }
