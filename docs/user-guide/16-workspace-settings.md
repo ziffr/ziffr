@@ -183,7 +183,9 @@ The **Workspace name** is what everyone sees in the Workspace switcher and in In
 
 ### Organisation
 
-Organisation Admins (on a self-hosted Ziffr, also the Installation Admin) see an **Organisation** card under **Name**. Type a name of up to 80 characters and choose **Save**.
+Organisation Admins (on a self-hosted Ziffr, also the Installation Admin) see an **Organisation** card under **Name**. Type a name of up to 80 characters and choose **Save**. Under the field the card says which Admin renamed it last and on which day; only the people who see the card see that.
+
+A new Organisation is called "<your name>'s Organisation". While nobody has renamed it, it becomes "Your Organisation" when the person it is named after stops being its Admin or deletes their account.
 
 ### Quiet hours
 

@@ -76,7 +76,7 @@ export default async function WorkspaceSettingsPage() {
   return (
     <FormPage title="Workspace" sub={canEdit ? "The workspace's name, its day, when its year starts, how it writes and reads numbers and computes Attainment, and what kind of business it is." : demo ? "The demo can't be changed." : "Only Owners and Admins change these."}>
         <WorkspaceNameForm name={name} canEdit={canEdit} />
-        {organisation && <OrganisationNameForm id={organisation.id} name={organisation.name} />}
+        {organisation && <OrganisationNameForm id={organisation.id} name={organisation.name} lastRename={organisation.lastRename} />}
         {/* About your business comes right after the name: the answers are what suggestions are made from (spec 0052). */}
         <WorkspaceProfileForm profile={profile} canEdit={canEdit} countries={named(COUNTRIES, "region").sort((a, b) => a.name.localeCompare(b.name, "en"))} currencies={named(CURRENCIES, "currency")} />
         {/* Size and usage: Owners and Admins only (spec 0029); the demo has no limit to show. */}

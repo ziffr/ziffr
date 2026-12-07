@@ -363,8 +363,12 @@ describe("the default Organisation name is clean and does not outlive the person
     const name = (await db().from("profiles").select("name").eq("id", p).single().throwOnError()).data!.name as string;
     await db().from("profiles").update({ name }).eq("id", other).throwOnError();
     const named = await anOrganisation(p); const renamed = await anOrganisation(p); const theirs = await anOrganisation(other);
-    await db().from("organisations").update({ name: `${name}'s Organisation` }).in("id", [named.id, theirs.id]).throwOnError();
+    // As organisation_first_admin makes it: the name and whose it is, in one statement.
+    const mark = (id: string, who: string) => db().from("organisations").update({ name: `${name}'s Organisation`, named_after: who }).eq("id", id).throwOnError();
+    await mark(named.id, p); await mark(theirs.id, other); await mark(renamed.id, p);
     await db().from("organisations").update({ name: "Acme" }).eq("id", renamed.id).throwOnError();
+    // A new display name does not hide the old one from erasure.
+    await db().from("profiles").update({ name: "Ada Lovelace" }).eq("id", p).throwOnError();
     // What erase_person_rows does first, then the profile is blanked.
     await db().from("organisation_admins").delete().eq("person_id", p).throwOnError();
     await db().from("profiles").update({ name: "Deleted person", erased_at: new Date().toISOString() }).eq("id", p).throwOnError();
@@ -372,5 +376,31 @@ describe("the default Organisation name is clean and does not outlive the person
     expect(await get(named.id)).toBe("Your Organisation");
     expect(await get(renamed.id)).toBe("Acme");
     expect(await get(theirs.id)).toBe(`${name}'s Organisation`);
+  });
+
+  it("marks the default name when the first Owner joins, and any change of the name clears the mark", async () => {
+    await hostedMode();
+    const w = await ws();
+    const owner = await w.person("owner");
+    const org = await orgOf(w.id);
+    const marker = async () => (await db().from("organisations").select("named_after").eq("id", org).single().throwOnError()).data!.named_after;
+    expect(await marker()).toBe(owner);
+    await db().from("organisations").update({ name: "Acme" }).eq("id", org).throwOnError();
+    expect(await marker()).toBeNull();
+  });
+
+  it("leaves a default-looking name that an Admin chose, when that Admin leaves", async () => {
+    await hostedMode();
+    const p = await somebody();
+    const o = await anOrganisation(p);
+    await db().from("organisations").update({ name: "Org's Organisation" }).eq("id", o.id).throwOnError();
+    await db().from("organisation_admins").delete().eq("organisation_id", o.id).throwOnError();
+    expect((await db().from("organisations").select("name").eq("id", o.id).single().throwOnError()).data!.name).toBe("Org's Organisation");
+  });
+
+  it("refuses tag characters and trims as the app does", async () => {
+    expect(await nameFor("Ada\u{e0041}", null)).toBe("Your Organisation");
+    expect(await nameFor("\t\u00a0Ada\n", null)).toBe("Ada's Organisation");
+    expect(await nameFor("ada", " ada @example.com")).toBe("Your Organisation");
   });
 });

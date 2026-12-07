@@ -46,6 +46,11 @@ describe("renaming an Organisation (#2117)", () => {
     expect(done).toEqual({ id: org, name: "Acme Group" });
     expect(await nameOf(org)).toBe("Acme Group");
     expect(await renamedEntries(w.id)).toBe(1);
+    // Which Admin it was, for the Admins only; the Audit Log stays without a person.
+    const profile = (await db().from("profiles").select("name").eq("id", admin).single().throwOnError()).data!;
+    expect((await organisationToRename({ personId: admin, workspaceId: w.id }))?.lastRename).toMatchObject({ by: profile.name });
+    expect((await db().from("organisations").select("renamed_by, named_after").eq("id", org).single().throwOnError()).data).toEqual({ renamed_by: admin, named_after: null });
+    expect((await db().from("audit_events").select("actor_id").eq("workspace_id", w.id).eq("kind", "organisation.renamed").single().throwOnError()).data!.actor_id).toBeNull();
     // The same name again changes nothing and records nothing.
     await renameOrganisation({ personId: admin }, org, "Acme Group");
     expect(await renamedEntries(w.id)).toBe(1);
