@@ -1,5 +1,6 @@
 // The cover slide (spec 0069; GLOSSARY: Slide, Slide Type): the deck's name, the period and the day, and an agenda made
 // from the headlines that follow, in the form its Deck Design gives. It reads no Metric. Pure.
+import { coverArt, type CoverArt } from "./art";
 import type { DeckDesignId } from "../designs";
 import { badge, barArrow } from "../frame";
 import { para, type Obj } from "../objects";
@@ -7,7 +8,7 @@ import type { AgendaEntry, Region, SlideType } from "../slide-type";
 import type { Role } from "../theme";
 
 /** What the cover says. */
-export type CoverContent = { title: string; period: string; date: string; footer: string; agenda: AgendaEntry[] };
+export type CoverContent = { art?: CoverArt; subtitle?: string } & { title: string; period: string; date: string; footer: string; agenda: AgendaEntry[] };
 
 const number = (i: number) => String(i + 1).padStart(2, "0");
 
@@ -184,7 +185,31 @@ function compact(content: CoverContent, region: Region): Obj[] {
 }
 
 /** How each design's cover is drawn. */
+/** The kicker cover: a short bar, the title, the line under it and the art on the dark side; the agenda at the right. */
+function kickerCover({ title: words, period, subtitle, art, agenda }: CoverContent, { pen, measure }: Region): Obj[] {
+  const set = measure.fit(measure.balance(words, 620, { size: 56, face: "head", bold: true }), 620, { size: 56, face: "head", bold: true }, 3);
+  const lines = measure.wrap(set, 620, { size: 56, face: "head", bold: true }).length;
+  const under = 236 + lines * 64 + 16;
+  const pitch = Math.min(76, 450 / Math.max(1, agenda.length));
+  return [
+    pen.rect({ x: 64, y: 208, w: 98, h: 7 }, "coveraccent"),
+    pen.text({ x: 64, y: 236, w: 640, h: lines * 64 + 8 }, [set], { size: 56, color: "covertext", face: "head", bold: true, line: 1.12, role: "title", placeholder: "title" }),
+    pen.text({ x: 64, y: under, w: 640, h: 32 }, [measure.fit([period, subtitle].filter(Boolean).join(" · "), 640, { size: 22 }, 1)], { size: 22, color: "covertext", wrap: false }),
+    ...(art ? coverArt(pen, art) : []),
+    ...(agenda.length ? [pen.text({ x: 836, y: 152, w: 380, h: 20 }, ["Agenda"], { size: 13, bold: true, color: "accent", caps: true, track: 0.14, wrap: false })] : []),
+    ...agenda.flatMap((entry, i) => {
+      const top = 192 + i * pitch;
+      return [
+        pen.rect({ x: 836, y: top, w: 388, h: 1 }, "rule"),
+        pen.text({ x: 836, y: top + pitch / 2 - 18, w: 52, h: 36 }, [String(i + 1).padStart(2, "0")], { size: 26, color: "accent", face: "head", wrap: false }),
+        pen.text({ x: 900, y: top + pitch / 2 - 13, w: 324, h: 26 }, [measure.fit(entry.section, 324, { size: 18, bold: true }, 1)], { size: 18, bold: true, wrap: false }),
+      ];
+    }),
+  ];
+}
+
 const COVERS: Record<DeckDesignId, (content: CoverContent, region: Region) => Obj[]> = {
+  kicker: kickerCover,
   // The band design's name stands on its panel; the open design's on the slide itself.
   band: stacked(["panelmark", "paneltext", "panelmark"]),
   column,
@@ -207,7 +232,7 @@ export const cover: SlideType<CoverContent> = {
    */
   fill(slide, _data, deck) {
     const title = slide.headline ?? deck.name;
-    return { headline: title, source: "", content: { title, period: deck.period, date: deck.date, footer: deck.footer, agenda: deck.agenda } };
+    return { headline: title, source: "", content: { title, period: deck.period, date: deck.date, footer: deck.footer, agenda: deck.agenda, art: deck.art, subtitle: deck.subtitle } };
   },
   /**
    *

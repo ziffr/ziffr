@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/fulfilment",
   "name": "Operations and fulfilment",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "summary": "Orders shipped, on-time delivery, backlog, stock, stock-outs, output, defects and downtime, with a weekly dashboard, a weekly operations review deck and a Workflow that asks for last week's figures on Monday.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.21",
+  "ziffr": ">=0.23",
   "audience": {
     "industries": [
       "ecommerce",
@@ -67,7 +67,9 @@
     "metrics": [
       {
         "key": "orders-shipped",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Orders shipped",
@@ -95,7 +97,9 @@
       },
       {
         "key": "on-time",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "On-time delivery",
@@ -126,7 +130,9 @@
       },
       {
         "key": "backlog",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Order backlog",
@@ -153,7 +159,9 @@
       },
       {
         "key": "stock-value",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Stock value",
@@ -182,7 +190,9 @@
       },
       {
         "key": "stock-outs",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Stock-outs",
@@ -209,7 +219,9 @@
       },
       {
         "key": "output",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Units produced",
@@ -236,7 +248,9 @@
       },
       {
         "key": "defect-rate",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Defect rate",
@@ -267,7 +281,9 @@
       },
       {
         "key": "downtime",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Downtime",
@@ -413,7 +429,7 @@
       {
         "key": "weekly-operations-review",
         "template": {
-          "format": "ziffr.deck-template/2",
+          "format": "ziffr.deck-template/4",
           "name": "Weekly operations review",
           "description": "A cover and five slides for the week: headline figures, delivery, stock, production, what to do next.",
           "slots": [
@@ -452,1208 +468,111 @@
           ],
           "slides": [
             {
-              "cover": true,
-              "shapes": [
-                {
-                  "shape": "element",
-                  "x": 0,
-                  "y": 0,
-                  "w": 780,
-                  "h": 720,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 780,
-                  "y": 0,
-                  "w": 500,
-                  "h": 720,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 64,
-                  "y": 210,
-                  "w": 96,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "box",
-                  "x": 64,
-                  "y": 462,
-                  "w": 420,
-                  "h": 12,
-                  "fill": "none",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "element",
-                  "x": 60,
-                  "y": 464,
-                  "w": 428,
-                  "h": 14,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 479,
-                  "y": 457,
-                  "w": 10,
-                  "h": 10,
-                  "fill": "solid",
-                  "color": "yellow",
-                  "geo": "ellipse"
-                },
-                {
-                  "shape": "box",
-                  "x": 64,
-                  "y": 500,
-                  "w": 610,
-                  "h": 12,
-                  "fill": "none",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "element",
-                  "x": 60,
-                  "y": 502,
-                  "w": 618,
-                  "h": 14,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 669,
-                  "y": 495,
-                  "w": 10,
-                  "h": 10,
-                  "fill": "solid",
-                  "color": "yellow",
-                  "geo": "ellipse"
-                },
-                {
-                  "shape": "box",
-                  "x": 64,
-                  "y": 538,
-                  "w": 300,
-                  "h": 12,
-                  "fill": "none",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "element",
-                  "x": 60,
-                  "y": 540,
-                  "w": 308,
-                  "h": 14,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 359,
-                  "y": 533,
-                  "w": 10,
-                  "h": 10,
-                  "fill": "solid",
-                  "color": "yellow",
-                  "geo": "ellipse"
-                },
-                {
-                  "shape": "box",
-                  "x": 64,
-                  "y": 576,
-                  "w": 520,
-                  "h": 12,
-                  "fill": "none",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "element",
-                  "x": 60,
-                  "y": 578,
-                  "w": 528,
-                  "h": 14,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 579,
-                  "y": 571,
-                  "w": 10,
-                  "h": 10,
-                  "fill": "solid",
-                  "color": "yellow",
-                  "geo": "ellipse"
-                },
-                {
-                  "shape": "box",
-                  "x": 64,
-                  "y": 614,
-                  "w": 648,
-                  "h": 12,
-                  "fill": "none",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "element",
-                  "x": 60,
-                  "y": 616,
-                  "w": 656,
-                  "h": 14,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 707,
-                  "y": 609,
-                  "w": 10,
-                  "h": 10,
-                  "fill": "solid",
-                  "color": "yellow",
-                  "geo": "ellipse"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 234,
-                  "w": 652,
-                  "h": 134,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Weekly operations",
-                      "review"
-                    ],
-                    "font": "heading",
-                    "size": 58,
-                    "line": 1.1,
-                    "tone": "cover-text"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 390,
-                  "w": 652,
-                  "h": 24,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{period} · For the operations team"
-                    ],
-                    "size": 20,
-                    "tone": "cover-text",
-                    "opacity": 0.82,
-                    "empty": "For the operations team"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 649,
-                  "w": 652,
-                  "h": 15,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      ""
-                    ],
-                    "size": 12,
-                    "tone": "cover-text",
-                    "opacity": 0.7,
-                    "foot": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 836,
-                  "y": 56,
-                  "w": 388,
-                  "h": 608,
-                  "element": {
-                    "kind": "list",
-                    "title": "Agenda",
-                    "items": [
-                      {
-                        "text": "Headline figures"
-                      },
-                      {
-                        "text": "Delivery"
-                      },
-                      {
-                        "text": "Stock"
-                      },
-                      {
-                        "text": "Production"
-                      },
-                      {
-                        "text": "Next week"
-                      }
-                    ]
-                  }
-                }
+              "type": "cover"
+            },
+            {
+              "type": "table",
+              "slots": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              "options": {
+                "cards": 4,
+                "periods": 12
+              },
+              "kicker": "Headline figures",
+              "says": "{value:0} orders shipped, {change:0}"
+            },
+            {
+              "type": "chart",
+              "slots": [
+                0,
+                1,
+                2
+              ],
+              "options": {
+                "periods": 12,
+                "side": 2,
+                "ask": "Why"
+              },
+              "kicker": "Delivery",
+              "says": "{value:0} orders shipped, {value:1} delivered on time",
+              "questions": [
+                "What delayed orders this week?"
               ]
             },
             {
-              "shapes": [
-                {
-                  "shape": "box",
-                  "x": 0,
-                  "y": 2,
-                  "w": 1280,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 960,
-                  "h": 29,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Headline figures · {period}"
-                    ],
-                    "lead": "Operations",
-                    "leadTone": "ink",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Headline figures"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{latest} orders shipped, {change prev} on the week before"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "How did the week run?"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr · {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the week before",
-                    "strong": true
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 356,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the week before",
-                    "signal": true
-                  },
-                  "slots": [
-                    1
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 648,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the week before",
-                    "signal": true
-                  },
-                  "slots": [
-                    2
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 940,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the week before",
-                    "signal": true
-                  },
-                  "slots": [
-                    3
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 290,
-                  "w": 1152,
-                  "h": 370,
-                  "element": {
-                    "kind": "metric-table",
-                    "periods": 12
-                  },
-                  "slots": [
-                    4,
-                    5,
-                    6,
-                    7
-                  ]
-                }
+              "type": "chart",
+              "slots": [
+                4,
+                5
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "ask": "What to watch"
+              },
+              "kicker": "Stock",
+              "says": "Stock worth {value:0}, stock-outs: {value:1}",
+              "questions": [
+                "Which items ran out or are running low?"
               ]
             },
             {
-              "shapes": [
-                {
-                  "shape": "box",
-                  "x": 0,
-                  "y": 2,
-                  "w": 1280,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 960,
-                  "h": 29,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Delivery · {period}"
-                    ],
-                    "lead": "Operations",
-                    "leadTone": "ink",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Delivery"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{latest 1} orders shipped, {latest 2} delivered on time"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "Do orders arrive on time?"
-                  },
-                  "slots": [
-                    0,
-                    1
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr · {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 160,
-                  "w": 760,
-                  "h": 490,
-                  "element": {
-                    "kind": "columns",
-                    "periods": 12
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 160,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the week before",
-                    "signal": true
-                  },
-                  "slots": [
-                    1
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 288,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the week before",
-                    "signal": true
-                  },
-                  "slots": [
-                    2
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 224,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 444,
-                  "w": 304,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Why"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "ink"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 470,
-                  "w": 304,
-                  "h": 168,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What delayed orders this week?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
-                }
+              "type": "chart",
+              "slots": [
+                6,
+                3,
+                7
+              ],
+              "options": {
+                "periods": 12,
+                "side": 2,
+                "ask": "Why"
+              },
+              "kicker": "Production",
+              "says": "{value:0} units produced, defect rate of {value:1}",
+              "questions": [
+                "What stopped the line, and what caused the defects?"
               ]
             },
             {
-              "shapes": [
-                {
-                  "shape": "box",
-                  "x": 0,
-                  "y": 2,
-                  "w": 1280,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 960,
-                  "h": 29,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Stock · {period}"
-                    ],
-                    "lead": "Operations",
-                    "leadTone": "ink",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Stock"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Stock worth {latest 1}, stock-outs: {latest 2}"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "Do we have what we need?"
-                  },
-                  "slots": [
-                    4,
-                    5
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr · {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 160,
-                  "w": 760,
-                  "h": 490,
-                  "element": {
-                    "kind": "columns",
-                    "periods": 12
-                  },
-                  "slots": [
-                    4
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 160,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the week before",
-                    "signal": true
-                  },
-                  "slots": [
-                    4
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 288,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the week before",
-                    "signal": true
-                  },
-                  "slots": [
-                    5
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 224,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 444,
-                  "w": 304,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What to watch"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "ink"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 470,
-                  "w": 304,
-                  "h": 168,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Which items ran out or are running low?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
-                }
-              ]
-            },
-            {
-              "shapes": [
-                {
-                  "shape": "box",
-                  "x": 0,
-                  "y": 2,
-                  "w": 1280,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 960,
-                  "h": 29,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Production · {period}"
-                    ],
-                    "lead": "Operations",
-                    "leadTone": "ink",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Production"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{latest 1} units produced, defect rate of {latest 2}"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "How is the line running?"
-                  },
-                  "slots": [
-                    6,
-                    3
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr · {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 160,
-                  "w": 760,
-                  "h": 490,
-                  "element": {
-                    "kind": "columns",
-                    "periods": 12
-                  },
-                  "slots": [
-                    6
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 160,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the week before",
-                    "signal": true
-                  },
-                  "slots": [
-                    3
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 288,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the week before",
-                    "signal": true
-                  },
-                  "slots": [
-                    7
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 224,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 444,
-                  "w": 304,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Why"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "ink"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 470,
-                  "w": 304,
-                  "h": 168,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What stopped the line, and what caused the defects?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
-                }
-              ]
-            },
-            {
-              "shapes": [
-                {
-                  "shape": "box",
-                  "x": 0,
-                  "y": 2,
-                  "w": 1280,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 960,
-                  "h": 29,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Next week · {period}"
-                    ],
-                    "lead": "Operations",
-                    "leadTone": "ink",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Next week"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What worked, what did not, and what we do next week"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr · {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 150,
-                  "w": 552,
-                  "h": 300,
-                  "element": {
-                    "kind": "list",
-                    "title": "Worked",
-                    "items": [
-                      {
-                        "text": "What ran well?"
-                      },
-                      {
-                        "text": "Which problem did we solve?"
-                      },
-                      {
-                        "text": "What should we repeat?"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 664,
-                  "y": 150,
-                  "w": 552,
-                  "h": 300,
-                  "element": {
-                    "kind": "list",
-                    "title": "Risks",
-                    "items": [
-                      {
-                        "text": "What may delay orders?"
-                      },
-                      {
-                        "text": "Which supplier or machine is a worry?"
-                      },
-                      {
-                        "text": "What would reduce the risk?"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 466,
-                  "w": 1152,
-                  "h": 186,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 64,
-                  "y": 466,
-                  "w": 1152,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "element",
-                  "x": 92,
-                  "y": 486,
-                  "w": 1096,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Next week"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "cover-text"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 92,
-                  "y": 514,
-                  "w": 1096,
-                  "h": 124,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What do we change next week, and who does it?"
-                    ],
-                    "size": 20,
-                    "line": 1.5,
-                    "tone": "cover-text"
-                  }
-                }
+              "type": "review",
+              "slots": [
+                0,
+                1
+              ],
+              "options": {
+                "left": "Worked",
+                "right": "Risks",
+                "next": "Next week"
+              },
+              "kicker": "Next week",
+              "says": "What worked, what did not, and what we do next week",
+              "questions": [
+                "What ran well?",
+                "Which problem did we solve?",
+                "What should we repeat?",
+                "What may delay orders?",
+                "Which supplier or machine is a worry?",
+                "What would reduce the risk?",
+                "What do we change next week, and who does it?"
               ]
             }
-          ]
+          ],
+          "design": "kicker",
+          "accent": "amber",
+          "art": "lanes",
+          "topic": "Operations",
+          "subtitle": "For the operations team",
+          "about": false
         }
       }
     ],

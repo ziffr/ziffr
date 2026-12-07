@@ -17,7 +17,7 @@ export const STARTING_PACKS = readdirSync(repoFile("packs/")).filter((f) => f.en
 /** A starting Pack's text. */
 export const startingPack = (file: string) => readFileSync(repoFile(`packs/${file}`), "utf8");
 /** The Packs that bring a Deck Template listing Slide Types (spec 0069), which 0.23 is the first release to read. */
-const LIST_SLIDE_TYPES = ["board-meeting.pack.json", "sales-forecast.pack.json"];
+const LIST_SLIDE_TYPES = ["board-meeting.pack.json", "sales-forecast.pack.json", "sales.pack.json", "finance.pack.json", "customer-support.pack.json", "fulfilment.pack.json", "online-shop.pack.json", "people.pack.json", "agency.pack.json", "sports-club.pack.json", "saas-metrics.pack.json"];
 /** A Deck Template with drawn slides; one that lists Slide Types has none to look at. */
 const drawn = (t: AnyDeckTemplateFile) => {
   if (isDescribedDeckTemplate(t)) throw new Error("lists Slide Types, so it has no drawn slides");
@@ -182,7 +182,7 @@ describe("the starting Packs", () => {
     const res = checkPack(startingPack("saas-metrics.pack.json"));
     if (!res.ok) throw new Error("does not pass");
     const c = res.pack.contents;
-    expect(res.pack.version).toBe("2.6.0");
+    expect(res.pack.version).toBe("2.7.0");
     expect(res.pack.logo).toMatch(/^data:image\/svg\+xml;base64,/);
     expect(c.metrics!.every((e) => (e.metric.tags ?? []).length > 0)).toBe(true);
     expect(c.decks!.map((d) => d.key)).toEqual(["monthly-report", "quarterly-board"]);

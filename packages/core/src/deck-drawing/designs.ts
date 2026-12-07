@@ -9,7 +9,7 @@
 import type { Box } from "./objects";
 
 /** The id of a Deck Design. */
-export type DeckDesignId = "band" | "column" | "column-right" | "takeaway-bar" | "editorial" | "open" | "big-number" | "compact";
+export type DeckDesignId = "band" | "column" | "column-right" | "takeaway-bar" | "editorial" | "open" | "big-number" | "compact" | "kicker";
 
 /** The places of one form of a content slide. */
 export type Form = {
@@ -113,8 +113,24 @@ const compactCommon = {
   logo: { x: 1128, y: 12, w: 112, h: 22 },
 };
 
+/** A bar in the accent over the slide, a kicker line, the headline and the content over the whole width. */
+const kickerForm = {
+  panel: { x: 0, y: 0, w: 1280, h: 8 },
+  tracker: { x: 64, y: 36, w: 1152 },
+  title: { x: 64, y: 62, w: 1152, h: 62 },
+  body: { x: 64, y: 144, w: 1152, h: 514 },
+  footer: { x: 64, w: 1152 },
+  logo: { x: 1096, y: 28, w: 120, h: 26 },
+};
+
 /** Every design. */
 export const DECK_DESIGNS: Record<DeckDesignId, Design> = {
+  kicker: {
+    id: "kicker",
+    cover: { panel: { x: 780, y: 0, w: 500, h: 720 }, logo: { x: 64, y: 48, w: 140, h: 30 }, x: 64 },
+    full: { ...kickerForm, aside: "row" },
+    wide: { ...kickerForm, aside: "row" },
+  },
   band: {
     id: "band",
     cover: { panel: { x: 0, y: 0, w: 1280, h: 440 }, logo: { x: 64, y: 48, w: 140, h: 30 }, x: 64 },

@@ -86,6 +86,7 @@ bridge: 1 Slot; the change since the period before in steps. The Metric is eithe
 mosaic: 1 Slot, not calculated, whose values are split into labels grouped under parents.
 driver-tree: 1 Slot, a calculated Metric; draws what its formula reads. Option: levels (2 or 3).
 questions: "questions" is required; "slots" is optional (0 to 12).
+review: "questions" is required, up to 7, drawn in two columns with the last one in a band under them; "slots" is optional (0 to 12). Options: left, right and next, the headings.
 definitions: 1 to 12 Slots; how each Metric is defined.
 Options: periods is 2 to 53; target is true or false; form is "columns" or "line"; part and reference are true or false.
 Use gap-table and mosaic only if the slide really splits a number into parts, and tell me the values must be entered with that split. A stacked or share-of-total chart over time cannot be drawn: say it is lost, or offer a mosaic or separate Metrics and what each needs.

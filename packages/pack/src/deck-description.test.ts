@@ -23,6 +23,7 @@ const EXAMPLES: Record<SlideType, SlideDescription> = {
   mosaic: slide("mosaic", "sl_mosaic", { metrics: [9] }),
   "driver-tree": slide("driver-tree", "sl_tree", { metrics: [10, 11], options: { levels: 3 } }),
   questions: slide("questions", "sl_questions", { answers: [answer, { question: "What do we need?", text: "Two hires.\nA budget.", writtenOn: "2026-11-27" }] }),
+  review: slide("review", "sl_review", { metrics: [1], options: { left: "Highlights", right: "Risks", next: "Next steps" }, answers: Array.from({ length: 7 }, () => answer), kicker: "Highlights", says: "Value of {value:0}, {change:0}" }),
   definitions: slide("definitions", "sl_definitions", { metrics: [1, 2], headline: "How we count" }),
   about: slide("about", "sl_about"),
 };
@@ -176,10 +177,28 @@ describe("a deck description", () => {
     expect(changed("questions", { answers: [{ ...answer, writtenOn: "2028-02-29" }] })).toBe("");
   });
 
-  it("takes answers only on question and chart slides", () => {
-    for (const type of SLIDE_TYPES.filter((t) => t !== "questions" && t !== "chart" && t !== "about")) {
+  it("takes answers only on question, chart, table and review slides", () => {
+    for (const type of SLIDE_TYPES.filter((t) => t !== "questions" && t !== "chart" && t !== "review" && t !== "table" && t !== "about")) {
       expect(changed(type, { answers: [answer] }), type).toContain("slides[0].answers");
     }
+  });
+
+  it("takes a headline’s figures only for Metrics its slide lists", () => {
+    expect(changed("summary", { says: "{value:3} of {value:0}, {change:0}" })).toBe("");
+    for (const says of ["{value:4}", "{name:0}", "{value:0", "}"]) expect(changed("summary", { says }), says).toContain("slides[0].says");
+  });
+
+  it("takes figure cards only where the Metrics are there for them", () => {
+    expect(changed("table", { options: { cards: 2 } })).toBe("");
+    expect(changed("table", { options: { cards: 3 } })).toContain("at least one Metric");
+    expect(changed("chart", { options: { side: 2 } })).toBe("");
+    expect(changed("chart", { options: { part: true, rest: "Others", side: 1, ask: "Why" } })).toBe("");
+    for (const options of [{ side: 1 }, { side: 2, lead: true }, { side: 2, form: "line" }, { lead: true }, { rest: "Others" }, { side: 2, ask: "a\nb" }]) expect(changed("chart", { options }), JSON.stringify(options)).not.toBe("");
+  });
+
+  it("takes an accent and cover art only from Ziffr’s lists", () => {
+    expect(problems({ ...deck(), accent: "orange", art: "steps", topic: "Sales", subtitle: "For the team" })).toBe("");
+    for (const more of [{ accent: "#E8701A" }, { art: "<svg/>" }, { topic: "x".repeat(L.topic + 1) }]) expect(problems({ ...deck(), ...more })).not.toBe("");
   });
 
   it("takes at most 40 slides", () => {
@@ -189,11 +208,10 @@ describe("a deck description", () => {
     expect(problems({ ...deck(), slides: [] })).toContain("slides");
   });
 
-  it("refuses an “about” slide that is missing, twice, hidden, changed or not last", () => {
+  it("takes a deck without an “about” slide, and refuses one that is twice, hidden, changed or not last", () => {
     const d = (...slides: unknown[]) => ({ ...deck(), slides });
     const { about, chart } = EXAMPLES;
-    expect(problems(d(chart))).toContain("must be the “about” slide");
-    expect(problems(d(about, chart))).toContain("must be the “about” slide");
+    expect(problems(d(chart))).toBe("");
     expect(problems(d(about, chart))).toContain("slides[0] is an “about” slide");
     expect(problems(d({ ...about, id: "sl_other" }, about))).toContain("there is one");
     expect(problems(d({ ...about, hidden: true }))).toContain("slides[0].hidden");

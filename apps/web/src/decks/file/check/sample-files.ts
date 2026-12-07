@@ -35,7 +35,7 @@ export function standInLogo(width: number, height: number): Uint8Array {
 }
 
 const KINDS: Record<DeckFileKind, string> = { powerpoint: "powerpoint-keynote", google: "google-slides", plain: "plain" };
-const DESIGNS: DeckDesignId[] = ["band", "column", "column-right", "takeaway-bar", "editorial", "open", "big-number", "compact"];
+const DESIGNS: DeckDesignId[] = ["band", "column", "column-right", "takeaway-bar", "editorial", "open", "big-number", "compact", "kicker"];
 
 /** Every sample file with the name it is saved under. */
 export async function sampleFiles(): Promise<{ name: string; bytes: Uint8Array }[]> {

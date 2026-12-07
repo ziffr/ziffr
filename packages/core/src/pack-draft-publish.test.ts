@@ -58,7 +58,7 @@ describe("the prepared file", () => {
     expect(checkPack(file).ok).toBe(true);
   });
   it("asks for the first Ziffr that reads Pack Tags when it has some", () => {
-    const { file } = preparedPackFile({ ...doc("finance"), ziffr: ">=0.12", tags: ["Finance"] });
+    const { file } = preparedPackFile({ ...doc("workspace-usage"), ziffr: ">=0.12", tags: ["Finance"] });
     expect(JSON.parse(file)).toMatchObject({ tags: ["Finance"], ziffr: `>=${TAGS_SINCE}` });
     expect(checkPack(file).ok).toBe(true);
   });

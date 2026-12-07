@@ -104,6 +104,7 @@ describe("the demo's roles", () => {
     const decks = await rows("decks", "name, owner_id, made");
     expect(decks).toHaveLength(DEMO_ROLES.length);
     expect(decks.some((d) => String(d.name).startsWith("Board update"))).toBe(false);
-    expect(decks.filter((d) => d.made).map((d) => d.owner_id).sort()).toEqual(["anna", "sara"]);
+    // Every role's Deck is one Ziffr makes itself, so each shows in the demo.
+    expect(decks.filter((d) => d.made).map((d) => d.owner_id).sort()).toEqual(DEMO_ROLES.map((r) => r.lead).sort());
   });
 });

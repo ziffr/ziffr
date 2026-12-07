@@ -8,7 +8,7 @@ import { Forbidden, type Actor } from "./actor";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
 import { readDeck } from "./deck-read";
-import { createFilledDeck, deckTemplateSeed, importSeedOf } from "./deck-templates";
+import { deckTemplateSeed, importSeedOf } from "./deck-templates";
 import { makeDeckFromTemplate } from "./deck-write";
 import { bundledPacks, installIncludedPack } from "./included-packs";
 import { addSubmitters } from "./metrics";
@@ -24,10 +24,6 @@ import { getMetrics } from "./workspace-data";
 vi.mock("./metrics", async (original) => {
   const real = await original<typeof import("./metrics")>();
   return { ...real, addSubmitters: vi.fn(real.addSubmitters) };
-});
-vi.mock("./deck-templates", async (original) => {
-  const real = await original<typeof import("./deck-templates")>();
-  return { ...real, createFilledDeck: vi.fn(real.createFilledDeck) };
 });
 vi.mock("./deck-write", async (original) => {
   const real = await original<typeof import("./deck-write")>();
@@ -361,26 +357,21 @@ describe("a set-up that stops half way", () => {
     expect((await startPackStep(t.by, FORECAST, finished)).done).toBe(true);
   });
 
-  it("makes no drawn deck where the slide editor shows nothing, and says so on every press", async () => {
+  it("makes every deck of an included Pack without the slide editor", async () => {
     const t = await space();
     const choices = await preselected(t.by, "ziffr/saas-metrics");
     const view = { slideEditor: false };
-    // The check screen does not list what will be passed over.
-    expect((await checkStart(t.by, { included: "ziffr/saas-metrics" }, choices, view)).decks).toEqual([]);
-    expect((await checkStart(t.by, { included: "ziffr/saas-metrics" }, choices)).decks).toHaveLength(2);
+    expect((await checkStart(t.by, { included: "ziffr/saas-metrics" }, choices, view)).decks).toHaveLength(2);
     const result = await setUp(t.by, { included: "ziffr/saas-metrics" }, choices, view);
-    expect(result.decks).toEqual([]);
-    expect(await count("decks", t.id)).toBe(0);
-    const why = "Its slides are drawn in the slide editor, and this Ziffr has no license key for it.";
-    expect(result.leftOut).toEqual([{ name: "Monthly management report", why }, { name: "Quarterly board meeting", why }]);
-    expect(await setUp(t.by, { included: "ziffr/saas-metrics" }, choices, view)).toEqual(result);
-    expect(await count("decks", t.id)).toBe(0);
+    expect(result.decks).toHaveLength(2);
+    expect(result.leftOut).toEqual([]);
+    expect(await count("decks", t.id)).toBe(2);
   });
 
   it("makes a deck once when it stops at the decks", async () => {
     const t = await space();
     const choices = await preselected(t.by, "ziffr/saas-metrics");
-    vi.mocked(createFilledDeck).mockImplementationOnce(async () => { throw new Error("The deck could not be created."); });
+    vi.mocked(makeDeckFromTemplate).mockImplementationOnce(async () => { throw new Error("The deck could not be created."); });
     await expect(startPackStep(t.by, { included: "ziffr/saas-metrics" }, choices)).rejects.toThrow(/The deck could not be created/);
     const before = await counts(t.id);
     expect(before.decks).toBe(0);
@@ -405,7 +396,7 @@ describe("a set-up that stops half way", () => {
     const t = await space();
     const admin = await t.person("admin");
     const choices = await preselected(t.by, "ziffr/saas-metrics");
-    vi.mocked(createFilledDeck).mockImplementationOnce(async () => { throw new Error("The deck could not be created."); });
+    vi.mocked(makeDeckFromTemplate).mockImplementationOnce(async () => { throw new Error("The deck could not be created."); });
     await expect(startPackStep(t.by, { included: "ziffr/saas-metrics" }, choices)).rejects.toThrow();
     await expect(startPackStep(t.actor(admin, "admin"), { included: "ziffr/saas-metrics" }, choices)).rejects.toThrow(/Someone else started/);
     expect(await count("decks", t.id)).toBe(0);

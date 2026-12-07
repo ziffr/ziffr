@@ -257,3 +257,14 @@ describe("about these slides", () => {
     expect(links(deckOf(slides, from, { address: "https://who:secret@ziffr.example.com" }))).toEqual([]);
   });
 });
+
+describe("a kicker design's worded headline", () => {
+  const made = (listed: number[]) => words(deckOf([{ ...slide("table", listed), options: { cards: 1 }, says: "Sales of {value:0}" }], both, { design: "kicker" }))[0]!;
+
+  it("writes the figure of a listed Metric", () => expect(made([1, 2])).toContain("Sales of 15"));
+
+  it("says nothing of any Metric where one the slide lists is not there", () => {
+    expect(made([1, 9])).toContain("This slide cannot be shown");
+    expect(made([1, 9])).not.toMatch(/Sales of|15|Revenue/);
+  });
+});

@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/saas-metrics",
   "name": "SaaS metrics",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "summary": "MRR and its movements, customers, churn, retention, CAC, cash and runway, with a monthly management report as dashboard and deck, a quarterly board deck, and the Workflows for the monthly and quarterly close.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.21",
+  "ziffr": ">=0.23",
   "audience": {
     "industries": [
       "saas"
@@ -71,7 +71,9 @@
     "metrics": [
       {
         "key": "mrr",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Monthly recurring revenue",
@@ -133,7 +135,9 @@
       },
       {
         "key": "new-mrr",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "New MRR",
@@ -167,7 +171,9 @@
       },
       {
         "key": "expansion-mrr",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Expansion revenue",
@@ -201,7 +207,9 @@
       },
       {
         "key": "churned-mrr",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Churned MRR",
@@ -235,7 +243,9 @@
       },
       {
         "key": "customers",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Active customers",
@@ -267,7 +277,9 @@
       },
       {
         "key": "logo-churn",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Churn rate",
@@ -303,7 +315,9 @@
       },
       {
         "key": "nrr",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Net revenue retention",
@@ -339,7 +353,9 @@
       },
       {
         "key": "cac",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Customer acquisition cost",
@@ -370,7 +386,9 @@
       },
       {
         "key": "cac-payback",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "CAC payback",
@@ -430,7 +448,9 @@
       },
       {
         "key": "cash",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Cash balance",
@@ -466,7 +486,9 @@
       },
       {
         "key": "runway",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Cash runway",
@@ -938,7 +960,7 @@
       {
         "key": "monthly-report",
         "template": {
-          "format": "ziffr.deck-template/2",
+          "format": "ziffr.deck-template/4",
           "name": "Monthly management report",
           "description": "A cover and six slides for the month: headline figures, the revenue bridge, retention and churn, acquisition cost and payback, cash and runway, highlights and risks.",
           "slots": [
@@ -987,1239 +1009,137 @@
               "suggests": "runway"
             }
           ],
-          "theme": "saas",
           "slides": [
             {
-              "cover": true,
-              "shapes": [
-                {
-                  "shape": "element",
-                  "x": 0,
-                  "y": 0,
-                  "w": 780,
-                  "h": 720,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 0,
-                  "y": 0,
-                  "w": 780,
-                  "h": 720,
-                  "element": {
-                    "kind": "art",
-                    "art": "rings-trend"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 780,
-                  "y": 0,
-                  "w": 500,
-                  "h": 720,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 56,
-                  "w": 240,
-                  "h": 48,
-                  "element": {
-                    "kind": "logo",
-                    "size": "m",
-                    "tone": "cover-text",
-                    "align": "start"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 209,
-                  "w": 56,
-                  "h": 4,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover-accent"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 234,
-                  "w": 652,
-                  "h": 134,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Monthly management",
-                      "report"
-                    ],
-                    "font": "heading",
-                    "size": 58,
-                    "line": 1.1,
-                    "tone": "cover-text"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 390,
-                  "w": 652,
-                  "h": 24,
-                  "slots": [
-                    0
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{period} · For the management team"
-                    ],
-                    "size": 20,
-                    "tone": "cover-text",
-                    "opacity": 0.82,
-                    "empty": "For the management team"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 649,
-                  "w": 652,
-                  "h": 15,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      ""
-                    ],
-                    "size": 12,
-                    "tone": "cover-text",
-                    "opacity": 0.7,
-                    "foot": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 836,
-                  "y": 56,
-                  "w": 388,
-                  "h": 608,
-                  "element": {
-                    "kind": "list",
-                    "title": "Agenda",
-                    "items": [
-                      {
-                        "text": "Headline figures"
-                      },
-                      {
-                        "text": "Revenue bridge"
-                      },
-                      {
-                        "text": "Retention and churn"
-                      },
-                      {
-                        "text": "Acquisition cost and payback"
-                      },
-                      {
-                        "text": "Cash and runway"
-                      },
-                      {
-                        "text": "Highlights and risks"
-                      }
-                    ]
-                  }
-                }
+              "type": "cover"
+            },
+            {
+              "type": "table",
+              "slots": [
+                0,
+                6,
+                4,
+                10,
+                1,
+                2,
+                3,
+                5,
+                8,
+                9
+              ],
+              "options": {
+                "cards": 4,
+                "periods": 12
+              },
+              "kicker": "Headline figures",
+              "says": "Monthly recurring revenue of {value:0}, {change:0}"
+            },
+            {
+              "type": "chart",
+              "slots": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "options": {
+                "periods": 12,
+                "bridge": true
+              },
+              "kicker": "Revenue bridge",
+              "says": "Recurring revenue {change:0}"
+            },
+            {
+              "type": "chart",
+              "slots": [
+                5,
+                6,
+                4
+              ],
+              "options": {
+                "periods": 12,
+                "side": 2,
+                "ask": "Why"
+              },
+              "kicker": "Retention and churn",
+              "says": "Churn at {value:0}, net revenue retention at {value:1}",
+              "questions": [
+                "Who left or shrank, and what would have kept them?"
               ]
             },
             {
-              "shapes": [
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 860,
-                  "h": 29,
-                  "slots": [
-                    0
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Headline figures · {period}"
-                    ],
-                    "lead": "SaaS metrics",
-                    "leadTone": "accent",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Headline figures"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1016,
-                  "y": 36,
-                  "w": 200,
-                  "h": 29,
-                  "element": {
-                    "kind": "logo"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "slots": [
-                    0
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Monthly recurring revenue of {latest}, {change prev} in a month"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "Where do the numbers stand?"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "slots": [
-                    0
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr, values up to {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "slots": [
-                    0
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "strong": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 356,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "slots": [
-                    6
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 648,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "slots": [
-                    4
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 940,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "slots": [
-                    10
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 290,
-                  "w": 1152,
-                  "h": 370,
-                  "slots": [
-                    1,
-                    2,
-                    3,
-                    5,
-                    8,
-                    9
-                  ],
-                  "element": {
-                    "kind": "metric-table",
-                    "periods": 12
-                  }
-                }
+              "type": "chart",
+              "slots": [
+                8,
+                7
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "leadLast": true,
+                "ask": "Why"
+              },
+              "kicker": "Acquisition cost and payback",
+              "says": "A customer costs {value:1} to win, paid back in {value:0}",
+              "questions": [
+                "Which channels got cheaper or dearer, and what do we change?"
               ]
             },
             {
-              "shapes": [
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 860,
-                  "h": 29,
-                  "slots": [
-                    0
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Revenue bridge · {period}"
-                    ],
-                    "lead": "SaaS metrics",
-                    "leadTone": "accent",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Revenue bridge"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1016,
-                  "y": 36,
-                  "w": 200,
-                  "h": 29,
-                  "element": {
-                    "kind": "logo"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "slots": [
-                    0
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Recurring revenue: {change} net in {period}"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "How did recurring revenue move?"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "slots": [
-                    0
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr, values up to {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "slots": [
-                    1
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "label": "Plus: new",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 356,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "slots": [
-                    2
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "label": "Plus: expansion",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 648,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "slots": [
-                    3
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "label": "Minus: churned",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 940,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "slots": [
-                    0
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "label": "Monthly recurring revenue",
-                    "note": "{change} on the month before",
-                    "strong": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 290,
-                  "w": 1152,
-                  "h": 370,
-                  "slots": [
-                    0
-                  ],
-                  "element": {
-                    "kind": "columns",
-                    "periods": 12
-                  }
-                }
+              "type": "chart",
+              "slots": [
+                9,
+                10
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "ask": "What to watch"
+              },
+              "kicker": "Cash and runway",
+              "says": "{value:0} in cash, {value:1} of runway",
+              "questions": [
+                "What could shorten the runway, and when do we act?"
               ]
             },
             {
-              "shapes": [
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 860,
-                  "h": 29,
-                  "slots": [
-                    0
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Retention and churn · {period}"
-                    ],
-                    "lead": "SaaS metrics",
-                    "leadTone": "accent",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Retention and churn"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1016,
-                  "y": 36,
-                  "w": 200,
-                  "h": 29,
-                  "element": {
-                    "kind": "logo"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "slots": [
-                    5,
-                    6
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Churn at {latest 1}, net revenue retention at {latest 2}"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "Are customers staying?"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "slots": [
-                    0
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr, values up to {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 160,
-                  "w": 760,
-                  "h": 490,
-                  "slots": [
-                    5
-                  ],
-                  "element": {
-                    "kind": "columns",
-                    "periods": 12
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 160,
-                  "w": 344,
-                  "h": 112,
-                  "slots": [
-                    6
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 288,
-                  "w": 344,
-                  "h": 112,
-                  "slots": [
-                    4
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 224,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 444,
-                  "w": 304,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Why"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "accent"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 470,
-                  "w": 304,
-                  "h": 168,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Who left or shrank, and what would have kept them?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
-                }
-              ]
-            },
-            {
-              "shapes": [
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 860,
-                  "h": 29,
-                  "slots": [
-                    0
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Acquisition cost and payback · {period}"
-                    ],
-                    "lead": "SaaS metrics",
-                    "leadTone": "accent",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Acquisition cost and payback"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1016,
-                  "y": 36,
-                  "w": 200,
-                  "h": 29,
-                  "element": {
-                    "kind": "logo"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "slots": [
-                    7,
-                    8
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "A customer costs {latest 1} to win, paid back in {latest 2}"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "What does a new customer cost?"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "slots": [
-                    0
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr, values up to {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 160,
-                  "w": 760,
-                  "h": 490,
-                  "slots": [
-                    8
-                  ],
-                  "element": {
-                    "kind": "columns",
-                    "periods": 12
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 160,
-                  "w": 344,
-                  "h": 112,
-                  "slots": [
-                    7
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 288,
-                  "w": 344,
-                  "h": 112,
-                  "slots": [
-                    8
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 224,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 444,
-                  "w": 304,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Why"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "accent"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 470,
-                  "w": 304,
-                  "h": 168,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Which channels got cheaper or dearer, and what do we change?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
-                }
-              ]
-            },
-            {
-              "shapes": [
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 860,
-                  "h": 29,
-                  "slots": [
-                    0
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Cash and runway · {period}"
-                    ],
-                    "lead": "SaaS metrics",
-                    "leadTone": "accent",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Cash and runway"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1016,
-                  "y": 36,
-                  "w": 200,
-                  "h": 29,
-                  "element": {
-                    "kind": "logo"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "slots": [
-                    9,
-                    10
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{latest 1} in cash, {latest 2} of runway"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "How long does the cash last?"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "slots": [
-                    0
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr, values up to {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 160,
-                  "w": 760,
-                  "h": 490,
-                  "slots": [
-                    9
-                  ],
-                  "element": {
-                    "kind": "columns",
-                    "periods": 12
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 160,
-                  "w": 344,
-                  "h": 112,
-                  "slots": [
-                    9
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 288,
-                  "w": 344,
-                  "h": 112,
-                  "slots": [
-                    10
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 224,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 444,
-                  "w": 304,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What to watch"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "accent"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 470,
-                  "w": 304,
-                  "h": 168,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What could shorten the runway, and when do we act?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
-                }
-              ]
-            },
-            {
-              "shapes": [
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 860,
-                  "h": 29,
-                  "slots": [
-                    0
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Highlights and risks · {period}"
-                    ],
-                    "lead": "SaaS metrics",
-                    "leadTone": "accent",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Highlights and risks"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1016,
-                  "y": 36,
-                  "w": 200,
-                  "h": 29,
-                  "element": {
-                    "kind": "logo"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Highlights, risks, and what we need"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "slots": [
-                    0
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr, values up to {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 150,
-                  "w": 552,
-                  "h": 300,
-                  "element": {
-                    "kind": "list",
-                    "title": "Highlights",
-                    "items": [
-                      {
-                        "text": "What went better than planned?"
-                      },
-                      {
-                        "text": "Which customers joined or grew?"
-                      },
-                      {
-                        "text": "What should we do more of?"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 664,
-                  "y": 150,
-                  "w": 552,
-                  "h": 300,
-                  "element": {
-                    "kind": "list",
-                    "title": "Risks",
-                    "items": [
-                      {
-                        "text": "What may miss the plan, and why?"
-                      },
-                      {
-                        "text": "Which customers are at risk?"
-                      },
-                      {
-                        "text": "What would reduce the risk?"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 466,
-                  "w": 1152,
-                  "h": 186,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 92,
-                  "y": 486,
-                  "w": 1096,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What we need"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "cover-text"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 92,
-                  "y": 514,
-                  "w": 1096,
-                  "h": 124,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What do you need, from whom, and by when?"
-                    ],
-                    "size": 20,
-                    "line": 1.5,
-                    "tone": "cover-text"
-                  }
-                }
+              "type": "review",
+              "slots": [
+                0,
+                1
+              ],
+              "options": {
+                "left": "Highlights",
+                "right": "Risks",
+                "next": "What we need"
+              },
+              "kicker": "Highlights and risks",
+              "says": "Highlights, risks, and what we need",
+              "questions": [
+                "What went better than planned?",
+                "Which customers joined or grew?",
+                "What should we do more of?",
+                "What may miss the plan, and why?",
+                "Which customers are at risk?",
+                "What would reduce the risk?",
+                "What do you need, from whom, and by when?"
               ]
             }
-          ]
+          ],
+          "theme": "saas",
+          "design": "kicker",
+          "art": "steps",
+          "topic": "SaaS metrics",
+          "subtitle": "For the management team",
+          "about": false
         }
       },
       {
         "key": "quarterly-board",
         "template": {
-          "format": "ziffr.deck-template/2",
+          "format": "ziffr.deck-template/4",
           "name": "Quarterly board meeting",
           "description": "A cover and seven slides for the board: headline figures, the revenue bridge, retention and churn, acquisition cost and payback, cash and runway, highlights and risks, decisions.",
           "slots": [
@@ -2272,1426 +1192,152 @@
               "suggests": "cac"
             }
           ],
-          "theme": "saas",
           "slides": [
             {
-              "cover": true,
-              "shapes": [
-                {
-                  "shape": "element",
-                  "x": 0,
-                  "y": 0,
-                  "w": 780,
-                  "h": 720,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 0,
-                  "y": 0,
-                  "w": 780,
-                  "h": 720,
-                  "element": {
-                    "kind": "art",
-                    "art": "rings-trend"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 780,
-                  "y": 0,
-                  "w": 500,
-                  "h": 720,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 56,
-                  "w": 240,
-                  "h": 48,
-                  "element": {
-                    "kind": "logo",
-                    "size": "m",
-                    "tone": "cover-text",
-                    "align": "start"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 209,
-                  "w": 56,
-                  "h": 4,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover-accent"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 234,
-                  "w": 652,
-                  "h": 134,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Quarterly board",
-                      "meeting"
-                    ],
-                    "font": "heading",
-                    "size": 58,
-                    "line": 1.1,
-                    "tone": "cover-text"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 390,
-                  "w": 652,
-                  "h": 24,
-                  "slots": [
-                    1
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Report to the board · figures up to {period}"
-                    ],
-                    "size": 20,
-                    "tone": "cover-text",
-                    "opacity": 0.82,
-                    "empty": "Report to the board"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 649,
-                  "w": 652,
-                  "h": 15,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      ""
-                    ],
-                    "size": 12,
-                    "tone": "cover-text",
-                    "opacity": 0.7,
-                    "foot": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 836,
-                  "y": 56,
-                  "w": 388,
-                  "h": 608,
-                  "element": {
-                    "kind": "list",
-                    "title": "Agenda",
-                    "items": [
-                      {
-                        "text": "Headline figures"
-                      },
-                      {
-                        "text": "Revenue bridge"
-                      },
-                      {
-                        "text": "Retention and churn"
-                      },
-                      {
-                        "text": "Acquisition cost and payback"
-                      },
-                      {
-                        "text": "Cash and runway"
-                      },
-                      {
-                        "text": "Highlights and risks"
-                      },
-                      {
-                        "text": "Decisions"
-                      }
-                    ]
-                  }
-                }
+              "type": "cover"
+            },
+            {
+              "type": "table",
+              "slots": [
+                0,
+                2,
+                3,
+                7,
+                1,
+                8,
+                10,
+                4,
+                5,
+                6
+              ],
+              "options": {
+                "cards": 4,
+                "periods": 12
+              },
+              "kicker": "Headline figures",
+              "says": "Annual recurring revenue of {value:0}, {change:0}"
+            },
+            {
+              "type": "chart",
+              "slots": [
+                1,
+                8,
+                9,
+                10
+              ],
+              "options": {
+                "periods": 12,
+                "bridge": true
+              },
+              "kicker": "Revenue bridge",
+              "says": "Recurring revenue {change:0}"
+            },
+            {
+              "type": "chart",
+              "slots": [
+                4,
+                2,
+                3
+              ],
+              "options": {
+                "periods": 12,
+                "side": 2,
+                "ask": "Why"
+              },
+              "kicker": "Retention and churn",
+              "says": "Churn at {value:0}, net revenue retention at {value:1}",
+              "questions": [
+                "Who left or shrank, and what would have kept them?"
               ]
             },
             {
-              "shapes": [
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 860,
-                  "h": 29,
-                  "slots": [
-                    1
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Headline figures · {period}"
-                    ],
-                    "lead": "SaaS metrics",
-                    "leadTone": "accent",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Headline figures"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1016,
-                  "y": 36,
-                  "w": 200,
-                  "h": 29,
-                  "element": {
-                    "kind": "logo"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "slots": [
-                    0
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Annual recurring revenue of {latest}, {change prev} in a month"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "Where do the numbers stand?"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "slots": [
-                    1
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr, values up to {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "slots": [
-                    0
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "strong": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 356,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "slots": [
-                    2
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 648,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "slots": [
-                    3
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 940,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "slots": [
-                    7
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 290,
-                  "w": 1152,
-                  "h": 370,
-                  "slots": [
-                    1,
-                    8,
-                    10,
-                    4,
-                    5,
-                    6
-                  ],
-                  "element": {
-                    "kind": "metric-table",
-                    "periods": 12
-                  }
-                }
+              "type": "chart",
+              "slots": [
+                5,
+                11
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "leadLast": true,
+                "ask": "Why"
+              },
+              "kicker": "Acquisition cost and payback",
+              "says": "A customer costs {value:1} to win, paid back in {value:0}",
+              "questions": [
+                "Which channels got cheaper or dearer, and what do we change?"
               ]
             },
             {
-              "shapes": [
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 860,
-                  "h": 29,
-                  "slots": [
-                    1
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Revenue bridge · {period}"
-                    ],
-                    "lead": "SaaS metrics",
-                    "leadTone": "accent",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Revenue bridge"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1016,
-                  "y": 36,
-                  "w": 200,
-                  "h": 29,
-                  "element": {
-                    "kind": "logo"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "slots": [
-                    1
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Recurring revenue: {change} net in {period}"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "How did recurring revenue move?"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "slots": [
-                    1
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr, values up to {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "slots": [
-                    8
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "label": "Plus: new",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 356,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "slots": [
-                    9
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "label": "Plus: expansion",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 648,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "slots": [
-                    10
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "label": "Minus: churned",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 940,
-                  "y": 147,
-                  "w": 276,
-                  "h": 112,
-                  "slots": [
-                    1
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "label": "Monthly recurring revenue",
-                    "note": "{change} on the month before",
-                    "strong": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 290,
-                  "w": 1152,
-                  "h": 370,
-                  "slots": [
-                    1
-                  ],
-                  "element": {
-                    "kind": "columns",
-                    "periods": 12
-                  }
-                }
+              "type": "chart",
+              "slots": [
+                6,
+                7
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "ask": "What to watch"
+              },
+              "kicker": "Cash and runway",
+              "says": "{value:0} in cash, {value:1} of runway",
+              "questions": [
+                "What could shorten the runway, and when do we act?"
               ]
             },
             {
-              "shapes": [
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 860,
-                  "h": 29,
-                  "slots": [
-                    1
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Retention and churn · {period}"
-                    ],
-                    "lead": "SaaS metrics",
-                    "leadTone": "accent",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Retention and churn"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1016,
-                  "y": 36,
-                  "w": 200,
-                  "h": 29,
-                  "element": {
-                    "kind": "logo"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "slots": [
-                    4,
-                    2
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Churn at {latest 1}, net revenue retention at {latest 2}"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "Are customers staying?"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "slots": [
-                    1
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr, values up to {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 160,
-                  "w": 760,
-                  "h": 490,
-                  "slots": [
-                    4
-                  ],
-                  "element": {
-                    "kind": "columns",
-                    "periods": 12
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 160,
-                  "w": 344,
-                  "h": 112,
-                  "slots": [
-                    2
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 288,
-                  "w": 344,
-                  "h": 112,
-                  "slots": [
-                    3
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 224,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 444,
-                  "w": 304,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Why"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "accent"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 470,
-                  "w": 304,
-                  "h": 168,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Who left or shrank, and what would have kept them?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
-                }
+              "type": "review",
+              "slots": [
+                0,
+                1
+              ],
+              "options": {
+                "left": "Highlights",
+                "right": "Risks",
+                "next": "What we need"
+              },
+              "kicker": "Highlights and risks",
+              "says": "Highlights, risks, and what we need",
+              "questions": [
+                "What went better than planned?",
+                "Which customers joined or grew?",
+                "What should we do more of?",
+                "What may miss the plan, and why?",
+                "Which customers are at risk?",
+                "What would reduce the risk?",
+                "What do you need, from whom, and by when?"
               ]
             },
             {
-              "shapes": [
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 860,
-                  "h": 29,
-                  "slots": [
-                    1
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Acquisition cost and payback · {period}"
-                    ],
-                    "lead": "SaaS metrics",
-                    "leadTone": "accent",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Acquisition cost and payback"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1016,
-                  "y": 36,
-                  "w": 200,
-                  "h": 29,
-                  "element": {
-                    "kind": "logo"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "slots": [
-                    11,
-                    5
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "A customer costs {latest 1} to win, paid back in {latest 2}"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "What does a new customer cost?"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "slots": [
-                    1
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr, values up to {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 160,
-                  "w": 760,
-                  "h": 490,
-                  "slots": [
-                    5
-                  ],
-                  "element": {
-                    "kind": "columns",
-                    "periods": 12
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 160,
-                  "w": 344,
-                  "h": 112,
-                  "slots": [
-                    11
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 288,
-                  "w": 344,
-                  "h": 112,
-                  "slots": [
-                    5
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 224,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 444,
-                  "w": 304,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Why"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "accent"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 470,
-                  "w": 304,
-                  "h": 168,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Which channels got cheaper or dearer, and what do we change?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
-                }
-              ]
-            },
-            {
-              "shapes": [
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 860,
-                  "h": 29,
-                  "slots": [
-                    1
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Cash and runway · {period}"
-                    ],
-                    "lead": "SaaS metrics",
-                    "leadTone": "accent",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Cash and runway"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1016,
-                  "y": 36,
-                  "w": 200,
-                  "h": 29,
-                  "element": {
-                    "kind": "logo"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "slots": [
-                    6,
-                    7
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{latest 1} in cash, {latest 2} of runway"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "How long does the cash last?"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "slots": [
-                    1
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr, values up to {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 160,
-                  "w": 760,
-                  "h": 490,
-                  "slots": [
-                    6
-                  ],
-                  "element": {
-                    "kind": "columns",
-                    "periods": 12
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 160,
-                  "w": 344,
-                  "h": 112,
-                  "slots": [
-                    6
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 288,
-                  "w": 344,
-                  "h": 112,
-                  "slots": [
-                    7
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 224,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 444,
-                  "w": 304,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What to watch"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "accent"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 470,
-                  "w": 304,
-                  "h": 168,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What could shorten the runway, and when do we act?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
-                }
-              ]
-            },
-            {
-              "shapes": [
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 860,
-                  "h": 29,
-                  "slots": [
-                    1
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Highlights and risks · {period}"
-                    ],
-                    "lead": "SaaS metrics",
-                    "leadTone": "accent",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Highlights and risks"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1016,
-                  "y": 36,
-                  "w": 200,
-                  "h": 29,
-                  "element": {
-                    "kind": "logo"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Highlights, risks, and what we need"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "slots": [
-                    1
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr, values up to {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 150,
-                  "w": 552,
-                  "h": 300,
-                  "element": {
-                    "kind": "list",
-                    "title": "Highlights",
-                    "items": [
-                      {
-                        "text": "What went better than planned?"
-                      },
-                      {
-                        "text": "Which customers joined or grew?"
-                      },
-                      {
-                        "text": "What should we do more of?"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 664,
-                  "y": 150,
-                  "w": 552,
-                  "h": 300,
-                  "element": {
-                    "kind": "list",
-                    "title": "Risks",
-                    "items": [
-                      {
-                        "text": "What may miss the plan, and why?"
-                      },
-                      {
-                        "text": "Which customers are at risk?"
-                      },
-                      {
-                        "text": "What would reduce the risk?"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 466,
-                  "w": 1152,
-                  "h": 186,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 92,
-                  "y": 486,
-                  "w": 1096,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What we need"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "cover-text"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 92,
-                  "y": 514,
-                  "w": 1096,
-                  "h": 124,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What do you need, from whom, and by when?"
-                    ],
-                    "size": 20,
-                    "line": 1.5,
-                    "tone": "cover-text"
-                  }
-                }
-              ]
-            },
-            {
-              "shapes": [
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 860,
-                  "h": 29,
-                  "slots": [
-                    1
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Decisions · {period}"
-                    ],
-                    "lead": "SaaS metrics",
-                    "leadTone": "accent",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Decisions"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1016,
-                  "y": 36,
-                  "w": 200,
-                  "h": 29,
-                  "element": {
-                    "kind": "logo"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What we ask the board to decide"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "slots": [
-                    1
-                  ],
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr, values up to {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 160,
-                  "w": 760,
-                  "h": 490,
-                  "element": {
-                    "kind": "list",
-                    "title": "For each decision",
-                    "items": [
-                      {
-                        "text": "What do we ask the board to decide?"
-                      },
-                      {
-                        "text": "Which options are there, and which do we recommend?"
-                      },
-                      {
-                        "text": "What does it cost, in money and people?"
-                      },
-                      {
-                        "text": "By when do we need the answer?"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 160,
-                  "w": 344,
-                  "h": 112,
-                  "slots": [
-                    6
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 288,
-                  "w": 344,
-                  "h": 112,
-                  "slots": [
-                    7
-                  ],
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 224,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 444,
-                  "w": 304,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Decision needed"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "cover-text"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 470,
-                  "w": 304,
-                  "h": 168,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Write the decision here before the meeting."
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "cover-text"
-                  }
-                }
+              "type": "review",
+              "slots": [
+                6,
+                7
+              ],
+              "options": {
+                "left": "For each decision",
+                "next": "Decision needed",
+                "figures": true
+              },
+              "kicker": "Decisions",
+              "says": "What we ask the board to decide",
+              "questions": [
+                "What do we ask the board to decide?",
+                "Which options are there, and which do we recommend?",
+                "What does it cost, in money and people?",
+                "By when do we need the answer?",
+                "Write the decision here before the meeting."
               ]
             }
-          ]
+          ],
+          "theme": "saas",
+          "design": "kicker",
+          "art": "steps",
+          "topic": "SaaS metrics",
+          "subtitle": "Report to the board",
+          "about": false
         }
       }
     ],

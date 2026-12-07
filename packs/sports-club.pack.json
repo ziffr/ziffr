@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/sports-club",
   "name": "Sports club",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "summary": "Members, joiners and leavers, attendance per training, fees received and volunteer hours, with a season dashboard, a season report deck for the members and a Workflow that asks each coach for attendance after training.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.21",
+  "ziffr": ">=0.23",
   "audience": {
     "segments": [
       "non_profit"
@@ -61,7 +61,9 @@
     "metrics": [
       {
         "key": "members",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Members",
@@ -87,7 +89,9 @@
       },
       {
         "key": "joiners",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Joiners",
@@ -113,7 +117,9 @@
       },
       {
         "key": "leavers",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Leavers",
@@ -139,7 +145,9 @@
       },
       {
         "key": "attendance",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Attendance per training",
@@ -165,7 +173,9 @@
       },
       {
         "key": "fees",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Fees received",
@@ -191,7 +201,9 @@
       },
       {
         "key": "volunteer-hours",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Volunteer hours",
@@ -340,7 +352,7 @@
       {
         "key": "season-report",
         "template": {
-          "format": "ziffr.deck-template/2",
+          "format": "ziffr.deck-template/4",
           "name": "Season report",
           "description": "A cover and five slides for the club's members: headline figures, membership, training, fees and volunteers, what comes next.",
           "slots": [
@@ -371,1234 +383,114 @@
           ],
           "slides": [
             {
-              "cover": true,
-              "shapes": [
-                {
-                  "shape": "element",
-                  "x": 0,
-                  "y": 0,
-                  "w": 780,
-                  "h": 720,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 780,
-                  "y": 0,
-                  "w": 500,
-                  "h": 720,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 64,
-                  "y": 210,
-                  "w": 48,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "box",
-                  "x": 112,
-                  "y": 210,
-                  "w": 48,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "light-blue"
-                },
-                {
-                  "shape": "box",
-                  "x": 64,
-                  "y": 446,
-                  "w": 652,
-                  "h": 184,
-                  "fill": "none",
-                  "color": "yellow",
-                  "geo": "oval"
-                },
-                {
-                  "shape": "box",
-                  "x": 108,
-                  "y": 468,
-                  "w": 564,
-                  "h": 140,
-                  "fill": "none",
-                  "color": "light-blue",
-                  "geo": "oval"
-                },
-                {
-                  "shape": "box",
-                  "x": 152,
-                  "y": 490,
-                  "w": 476,
-                  "h": 96,
-                  "fill": "none",
-                  "color": "yellow",
-                  "geo": "oval"
-                },
-                {
-                  "shape": "box",
-                  "x": 196,
-                  "y": 512,
-                  "w": 388,
-                  "h": 52,
-                  "fill": "none",
-                  "color": "light-blue",
-                  "geo": "oval"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 234,
-                  "w": 652,
-                  "h": 134,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Season",
-                      "report"
-                    ],
-                    "font": "heading",
-                    "size": 58,
-                    "line": 1.1,
-                    "tone": "cover-text"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 390,
-                  "w": 652,
-                  "h": 24,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{period} · For the members of the club"
-                    ],
-                    "size": 20,
-                    "tone": "cover-text",
-                    "opacity": 0.82,
-                    "empty": "For the members of the club"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 649,
-                  "w": 652,
-                  "h": 15,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      ""
-                    ],
-                    "size": 12,
-                    "tone": "cover-text",
-                    "opacity": 0.7,
-                    "foot": true
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 836,
-                  "y": 56,
-                  "w": 388,
-                  "h": 608,
-                  "element": {
-                    "kind": "list",
-                    "title": "Agenda",
-                    "items": [
-                      {
-                        "text": "Headline figures"
-                      },
-                      {
-                        "text": "Membership"
-                      },
-                      {
-                        "text": "Training"
-                      },
-                      {
-                        "text": "Fees and volunteers"
-                      },
-                      {
-                        "text": "What comes next"
-                      }
-                    ]
-                  }
-                }
+              "type": "cover"
+            },
+            {
+              "type": "table",
+              "slots": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "options": {
+                "cards": 3,
+                "periods": 12,
+                "ask": "What stands out"
+              },
+              "kicker": "Headline figures",
+              "says": "The club has {value:0}, {change:0}",
+              "questions": [
+                "What was the moment of the season so far?"
               ]
             },
             {
-              "shapes": [
-                {
-                  "shape": "box",
-                  "x": 0,
-                  "y": 2,
-                  "w": 640,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "box",
-                  "x": 640,
-                  "y": 2,
-                  "w": 640,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "light-blue"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 960,
-                  "h": 29,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Headline figures · {period}"
-                    ],
-                    "lead": "Sports club",
-                    "leadTone": "ink",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Headline figures"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "The club has {latest}, {change prev} on the month before"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "How is the club doing?"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr · {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 147,
-                  "w": 373,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "strong": true
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 453,
-                  "y": 147,
-                  "w": 373,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    1
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 842,
-                  "y": 147,
-                  "w": 373,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    2
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 290,
-                  "w": 1152,
-                  "h": 220,
-                  "element": {
-                    "kind": "metric-table",
-                    "periods": 12
-                  },
-                  "slots": [
-                    3,
-                    4,
-                    5
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 534,
-                  "w": 1152,
-                  "h": 118,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 84,
-                  "y": 552,
-                  "w": 1112,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What stands out"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "ink"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 64,
-                  "y": 534,
-                  "w": 576,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "box",
-                  "x": 640,
-                  "y": 534,
-                  "w": 576,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "light-blue"
-                },
-                {
-                  "shape": "element",
-                  "x": 84,
-                  "y": 578,
-                  "w": 1112,
-                  "h": 62,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What was the moment of the season so far?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
-                }
+              "type": "chart",
+              "slots": [
+                0,
+                3,
+                4
+              ],
+              "options": {
+                "periods": 12,
+                "side": 2,
+                "ask": "Why"
+              },
+              "kicker": "Membership",
+              "says": "Joiners: {value:1}, leavers: {value:2}",
+              "questions": [
+                "What brings people to the club, and why do some leave?"
               ]
             },
             {
-              "shapes": [
-                {
-                  "shape": "box",
-                  "x": 0,
-                  "y": 2,
-                  "w": 640,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "box",
-                  "x": 640,
-                  "y": 2,
-                  "w": 640,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "light-blue"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 960,
-                  "h": 29,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Membership · {period}"
-                    ],
-                    "lead": "Sports club",
-                    "leadTone": "ink",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Membership"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Joiners: {latest 1}, leavers: {latest 2} in {period 1}"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "Who joins and who leaves?"
-                  },
-                  "slots": [
-                    3,
-                    4
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr · {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 160,
-                  "w": 760,
-                  "h": 490,
-                  "element": {
-                    "kind": "columns",
-                    "periods": 12
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 160,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    3
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 288,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    4
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 224,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 444,
-                  "w": 304,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Why"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "ink"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 872,
-                  "y": 426,
-                  "w": 172,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "box",
-                  "x": 1044,
-                  "y": 426,
-                  "w": 172,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "light-blue"
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 470,
-                  "w": 304,
-                  "h": 168,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What brings people to the club, and why do some leave?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
-                }
+              "type": "chart",
+              "slots": [
+                5,
+                0
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "ask": "What to watch"
+              },
+              "kicker": "Training",
+              "says": "{value:0} at training, {change:0}",
+              "questions": [
+                "Which teams are growing, and which need players?"
               ]
             },
             {
-              "shapes": [
-                {
-                  "shape": "box",
-                  "x": 0,
-                  "y": 2,
-                  "w": 640,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "box",
-                  "x": 640,
-                  "y": 2,
-                  "w": 640,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "light-blue"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 960,
-                  "h": 29,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Training · {period}"
-                    ],
-                    "lead": "Sports club",
-                    "leadTone": "ink",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Training"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{latest} at training, {change prev} on the week before"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "How full is training?"
-                  },
-                  "slots": [
-                    5
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr · {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 160,
-                  "w": 760,
-                  "h": 490,
-                  "element": {
-                    "kind": "columns",
-                    "periods": 12
-                  },
-                  "slots": [
-                    5
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 160,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the week before",
-                    "signal": true
-                  },
-                  "slots": [
-                    5
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 288,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 224,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 444,
-                  "w": 304,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What to watch"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "ink"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 872,
-                  "y": 426,
-                  "w": 172,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "box",
-                  "x": 1044,
-                  "y": 426,
-                  "w": 172,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "light-blue"
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 470,
-                  "w": 304,
-                  "h": 168,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Which teams are growing, and which need players?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
-                }
+              "type": "chart",
+              "slots": [
+                2,
+                1
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "leadLast": true,
+                "ask": "Thank you"
+              },
+              "kicker": "Fees and volunteers",
+              "says": "{value:1} in fees, {value:0} given by volunteers",
+              "questions": [
+                "Who gave their time, and what did it make possible?"
               ]
             },
             {
-              "shapes": [
-                {
-                  "shape": "box",
-                  "x": 0,
-                  "y": 2,
-                  "w": 640,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "box",
-                  "x": 640,
-                  "y": 2,
-                  "w": 640,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "light-blue"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 960,
-                  "h": 29,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  Fees and volunteers · {period}"
-                    ],
-                    "lead": "Sports club",
-                    "leadTone": "ink",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  Fees and volunteers"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{latest 1} in fees, {latest 2} given by volunteers"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2,
-                    "empty": "What keeps the club running?"
-                  },
-                  "slots": [
-                    1,
-                    2
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr · {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 160,
-                  "w": 760,
-                  "h": 490,
-                  "element": {
-                    "kind": "columns",
-                    "periods": 12
-                  },
-                  "slots": [
-                    2
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 160,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    1
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 288,
-                  "w": 344,
-                  "h": 112,
-                  "element": {
-                    "kind": "figure",
-                    "note": "{change} on the month before",
-                    "signal": true
-                  },
-                  "slots": [
-                    2
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 872,
-                  "y": 426,
-                  "w": 344,
-                  "h": 224,
-                  "element": {
-                    "kind": "box",
-                    "fill": "canvas"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 444,
-                  "w": 304,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Thank you"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "ink"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 872,
-                  "y": 426,
-                  "w": 172,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "box",
-                  "x": 1044,
-                  "y": 426,
-                  "w": 172,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "light-blue"
-                },
-                {
-                  "shape": "element",
-                  "x": 892,
-                  "y": 470,
-                  "w": 304,
-                  "h": 168,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Who gave their time, and what did it make possible?"
-                    ],
-                    "size": 17,
-                    "line": 1.45,
-                    "tone": "ink"
-                  }
-                }
-              ]
-            },
-            {
-              "shapes": [
-                {
-                  "shape": "box",
-                  "x": 0,
-                  "y": 2,
-                  "w": 640,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "box",
-                  "x": 640,
-                  "y": 2,
-                  "w": 640,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "light-blue"
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 36,
-                  "w": 960,
-                  "h": 29,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "  /  What comes next · {period}"
-                    ],
-                    "lead": "Sports club",
-                    "leadTone": "ink",
-                    "tone": "muted",
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "valign": "middle",
-                    "empty": "  /  What comes next"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 85,
-                  "w": 1152,
-                  "h": 40,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "What went well, what comes next, and how you can help"
-                    ],
-                    "font": "heading",
-                    "size": 32,
-                    "line": 1.2
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 680,
-                  "w": 900,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Source: Ziffr · {period}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "foot": true,
-                    "empty": "Source: Ziffr"
-                  },
-                  "slots": [
-                    0
-                  ]
-                },
-                {
-                  "shape": "element",
-                  "x": 1136,
-                  "y": 680,
-                  "w": 80,
-                  "h": 14,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "{slide}"
-                    ],
-                    "size": 11,
-                    "tone": "muted",
-                    "align": "end"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 150,
-                  "w": 552,
-                  "h": 300,
-                  "element": {
-                    "kind": "list",
-                    "title": "Highlights",
-                    "items": [
-                      {
-                        "text": "Which results are we proud of?"
-                      },
-                      {
-                        "text": "Which events brought us together?"
-                      },
-                      {
-                        "text": "Who deserves a special thank you?"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 664,
-                  "y": 150,
-                  "w": 552,
-                  "h": 300,
-                  "element": {
-                    "kind": "list",
-                    "title": "Plans",
-                    "items": [
-                      {
-                        "text": "What do we want to improve?"
-                      },
-                      {
-                        "text": "Which dates should members note?"
-                      },
-                      {
-                        "text": "What are we saving for?"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 64,
-                  "y": 466,
-                  "w": 1152,
-                  "h": 186,
-                  "element": {
-                    "kind": "box",
-                    "fill": "cover"
-                  }
-                },
-                {
-                  "shape": "box",
-                  "x": 64,
-                  "y": 466,
-                  "w": 576,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "yellow"
-                },
-                {
-                  "shape": "box",
-                  "x": 640,
-                  "y": 466,
-                  "w": 576,
-                  "h": 4,
-                  "fill": "solid",
-                  "color": "light-blue"
-                },
-                {
-                  "shape": "element",
-                  "x": 92,
-                  "y": 486,
-                  "w": 1096,
-                  "h": 16,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "How you can help"
-                    ],
-                    "size": 12,
-                    "tracking": 0.1,
-                    "caps": true,
-                    "weight": 700,
-                    "tone": "cover-text"
-                  }
-                },
-                {
-                  "shape": "element",
-                  "x": 92,
-                  "y": 514,
-                  "w": 1096,
-                  "h": 124,
-                  "element": {
-                    "kind": "words",
-                    "text": [
-                      "Where do we need members, parents and friends of the club?"
-                    ],
-                    "size": 20,
-                    "line": 1.5,
-                    "tone": "cover-text"
-                  }
-                }
+              "type": "review",
+              "slots": [
+                0,
+                1
+              ],
+              "options": {
+                "left": "Highlights",
+                "right": "Plans",
+                "next": "How you can help"
+              },
+              "kicker": "What comes next",
+              "says": "What went well, what comes next, and how you can help",
+              "questions": [
+                "Which results are we proud of?",
+                "Which events brought us together?",
+                "Who deserves a special thank you?",
+                "What do we want to improve?",
+                "Which dates should members note?",
+                "What are we saving for?",
+                "Where do we need members, parents and friends of the club?"
               ]
             }
-          ]
+          ],
+          "design": "kicker",
+          "accent": "amber",
+          "art": "tracks",
+          "topic": "Sports club",
+          "subtitle": "For the members of the club",
+          "about": false
         }
       }
     ],

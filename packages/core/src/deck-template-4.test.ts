@@ -40,7 +40,7 @@ describe("ziffr.deck-template/4", () => {
     ["two Slots for a bridge", { type: "bridge", slots: [0, 1] }],
     ["a gap table of one Slot without a Total", { type: "gap-table", slots: [0] }],
     ["a chart part without its Slot", { type: "chart", slots: [0], options: { part: true } }],
-    ["questions on a table", { type: "table", slots: [0], questions: ["Why?"] }],
+    ["two questions on a table", { type: "table", slots: [0], questions: ["Why?", "And now?"] }],
     ["a questions slide without a question", { type: "questions", slots: [0] }],
     ["a headline that is too long", { type: "table", slots: [0], headline: "a".repeat(DESCRIBED_DECK_TEMPLATE_LIMITS.headline + 1) }],
     ["markup", { type: "table", slots: [0], headline: "<img src=x onerror=alert(1)>" }],

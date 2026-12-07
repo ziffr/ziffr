@@ -3,10 +3,11 @@
 // another slide. Visibility: only the slide's listed Metrics are read. Pure.
 import type { Obj, Row } from "../objects";
 import type { Region, SlideType } from "../slide-type";
+import { boardRow, boardTable, card, questionBox, standingOf, type BoardRow, type Standing } from "./board";
 import { periodColumns, standing, STANDING_H, type PeriodColumns } from "./dense";
 import { bigNewest, figureOf, historyOf, onTargetWords, periodCount, type Figure, onTargetCount } from "./figures";
 import { headlinesOf, subjectOf } from "./headlines";
-import { listedData, midLine, NOT_THERE, sourceOf } from "./listed";
+import { listedData, midLine, nameOf, NOT_THERE, sourceOf } from "./listed";
 import { FOOT, figureColumn, rowsShown, tableCell } from "./rows";
 
 /** One Metric's row: its figures and the values its trend is drawn from. */
@@ -20,6 +21,8 @@ export type TableContent = {
   /** A dense design: closer rows, the rows on and off target under them and, where the periods allow, columns for the
    * earlier ones and the target. */
   dense?: { columns?: PeriodColumns };
+  /** With figure cards: the cards on top and the rows of the table under them, always on one slide. */
+  board?: { cards: { name: string; standing: Standing | null }[]; rows: BoardRow[]; period: string; periods: number; ask?: { heading: string; question: string; text: string } };
 };
 
 const HEAD = 40;
@@ -116,6 +119,25 @@ export const table: SlideType<TableContent> = {
     const listed = listedData(slide, data);
     if (!listed) return NOT_THERE;
     const { metrics } = listed;
+    // The first `cards` Metrics are figure cards over a table of the others.
+    const cards = typeof slide.options.cards === "number" ? slide.options.cards : 0;
+    if (cards) {
+      const periods = periodCount(slide);
+      // With `repeat` the cards' Metrics have a row too, before or after the others.
+      const others = metrics.slice(cards);
+      const again = metrics.slice(0, cards);
+      const rows = slide.options.repeat === "first" ? metrics : slide.options.repeat === "last" ? [...others, ...again] : others;
+      const asked = slide.answers?.[0];
+      const board = {
+        cards: again.map((m) => ({ name: nameOf(m), standing: standingOf(m, listed.data) })),
+        rows: rows.map((m) => boardRow(m, listed.data, periods)),
+        period: rows[0]?.period ?? "period",
+        periods,
+        ask: asked && { heading: typeof slide.options.ask === "string" ? slide.options.ask : "What stands out", question: asked.question, text: asked.text },
+      };
+      const [headline = ""] = headlinesOf(subjectOf(metrics), listed.data, deck.today);
+      return { headline, source: sourceOf(metrics), content: { rows: [], from: 1, of: 0, board } };
+    }
     const further = deck.dense ? periodColumns(metrics, listed.data, periodCount(slide)) : undefined;
     const rows: TableRow[] = metrics.map((m, i) => ({ ...figureOf(m, listed.data), trend: historyOf(m, listed.data, periodCount(slide)).values, ...further?.rows[i] }));
     const [headline = "", ...next] = headlinesOf(subjectOf(metrics), listed.data, deck.today);
@@ -129,6 +151,7 @@ export const table: SlideType<TableContent> = {
   },
   /** As many rows to a slide as the region holds. */
   pages(content, region) {
+    if (content.board) return [content];
     const most = perSlide(content, region);
     return Array.from({ length: Math.ceil(content.rows.length / most) }, (_, i) => ({
       ...content,
@@ -136,5 +159,18 @@ export const table: SlideType<TableContent> = {
       from: content.from + i * most,
     }));
   },
-  draw,
+  /** The table, or the cards over it. */
+  draw(content, region) {
+    const { board } = content;
+    if (!board) return draw(content, region);
+    const { x, y, w, h } = region;
+    const each = (w - 16 * (board.cards.length - 1)) / board.cards.length;
+    const { ask } = board;
+    const asked = ask ? 144 : 0;
+    return [
+      ...board.cards.flatMap((c, i) => card(region, { x: x + i * (each + 16), y, w: each, h: 112 }, c.standing, c.name, i === 0)),
+      ...boardTable(region, { x, y: y + 132, w, h: h - 132 - asked }, board.rows, board.period, board.periods),
+      ...(ask ? questionBox(region, { x, y: y + h - asked + 12, w, h: asked - 22 }, ask.heading, ask.question, ask.text) : []),
+    ];
+  },
 };
