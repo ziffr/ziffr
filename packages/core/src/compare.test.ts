@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attainment, attainmentShown, attainmentText, compare, comparisonsFor, gapText, resolverFrom, summary, targetFor, targetGap } from "./compare";
+import { attainment, attainmentShown, attainmentText, compare, comparisonsFor, gapText, limitText, resolverFrom, summary, targetFor, targetGap } from "./compare";
 import { health, targetLabel, targetStatus } from "./format";
 import { DEFAULT_NUMBER_STYLE } from "./number-style";
 import { JANUARY, type YearStart } from "./periods";
@@ -438,5 +438,27 @@ describe("words for being off target (#15)", () => {
     expect(a).toBeLessThan(0);
     expect(attainmentShown(a)).toBe(false);
     expect(gapText(margin, targetGap(margin, -6.5, { min: 13, max: null })!, DEFAULT_NUMBER_STYLE)).toBe("19.5 pts below target");
+  });
+});
+
+describe("limitText: lower is better says how far from the limit (#2184)", () => {
+  const lower = { polarity: "lower" as const };
+  const say = (value: number, max: number | null, polarity: "higher" | "lower" | "target" = "lower") => limitText({ polarity }, value, { max }, "1,234.5");
+
+  it("says below, above or on target", () => {
+    expect(say(1, 2.75)).toBe("64 % below target");
+    expect(say(112, 100)).toBe("12 % above target");
+    expect(say(0.3, 0.3)).toBe("on target");
+    expect(say(0, 5)).toBe("100 % below target");
+    expect(say(30, 10)).toBe("200 % above target");
+    expect(limitText(lower, 1, { max: 3 }, "1,234.5", 1)).toBe("66.7 % below target");
+  });
+
+  it("keeps quiet for other Polarities and for a limit that is not above zero", () => {
+    expect(say(1, 2, "higher")).toBeNull();
+    expect(say(1, 2, "target")).toBeNull();
+    expect(say(1, 0)).toBeNull();
+    expect(say(1, -5)).toBeNull();
+    expect(say(1, null)).toBeNull();
   });
 });

@@ -224,6 +224,18 @@ export function attainmentText(a: number, style: NumberStyle, digits = 0): strin
   return formatPercent(a, style, digits);
 }
 
+/** For a Metric where lower is better with an upper target above zero, how far the value is from that limit, in words:
+ * "64 % below target", "12 % above target", "on target". It is read instead of "N % of target", where 275 % for a value
+ * well under its limit reads as far over it (#2184). Words only: Attainment, sorting, Alerts and the API keep their
+ * number. Null for every other Metric or target, which keep their own words. */
+export function limitText(metric: Pick<Metric, "polarity">, value: number, t: { max: number | null }, style: NumberStyle, digits = 0): string | null {
+  const max = t.max === null ? null : Number(t.max);
+  if (metric.polarity !== "lower" || max === null || !(max > 0) || !Number.isFinite(max) || !Number.isFinite(value)) return null;
+  const under = difference(max, value);
+  if (under === 0) return "on target";
+  return `${formatPercent(percentOf(Math.abs(under), max), style, digits)} ${under > 0 ? "below" : "above"} target`;
+}
+
 /** Everything a widget's comparison strip needs, for the latest period. */
 export function summary(metric: Metric, resolve: Resolver, targets: Point[] | undefined, opts: { keys?: CompareKey[]; full?: boolean; yearStart: YearStart; attainmentMethod: AttainmentMethod }) {
   const pts = latestOfEach(resolve(metric.slug)?.points ?? []);
