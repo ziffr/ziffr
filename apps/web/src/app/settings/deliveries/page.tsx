@@ -80,7 +80,8 @@ export default async function ChannelsPage() {
   const addressShown = Boolean(byEmail && (byEmail.since || byEmail.available || byEmail.why));
   const quickAdd = !demo && quickAddOn;
   // Not offered in the demo, where Tips are off, or to someone they are not for.
-  const tips = await tipChoice(actor);
+  // A failed read hides only the Tips switch, not the whole page.
+  const tips = await tipChoice(actor).catch(() => ({ offered: false, wants: null }));
   const chats = usable.filter((c) => c === "slack" || c === "telegram" || c === "teams").map((c) => CONNECTORS[c].label);
   const right = (c: Channel) => c.state === "connected" ? <Badge variant="outline">{demo ? "Example" : "Connected"}</Badge>
     : c.state === "connect" ? <Link href={`/connectors#${c.id}-h`} className={BUTTON} aria-label={`Connect ${CONNECTORS[c.id].label}`}>Connect</Link>
