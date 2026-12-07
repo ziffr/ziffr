@@ -33,7 +33,7 @@ type Common = { key: string; span: Span; through: string; rank: number; takeaway
 /** A Heads-up about two Metrics: its stable key (kind and the two Metrics, the lower id first), the Metrics, the period the pair was compared on
  * and the data runs to, the order it ranks in (stronger first) and its Takeaway: sentence, strength, basis, footer and the
  * numbers under Show the numbers. */
-export type PairHeadsUp = Common & { kind: PairKind; metrics: [number, number] };
+export type PairHeadsUp = Common & { kind: PairKind; metrics: [number, number]; /** The Metric the link has moving first (the lower id where there is no delay). */ lead: number; /** By how many periods it comes first. */ lag: number };
 
 /** A Heads-up about one Metric: the same, with the one Metric, and the period its latest value is for (`through`). */
 export type MetricHeadsUp = Common & { kind: MetricKind; metrics: [number] };
@@ -75,6 +75,9 @@ export function chanceText(p: number, ctx: TakeawayContext): string {
 
 // The pairs a scan did not get to, as a line of the numbers: only where there were some, never as pairs looked at.
 const notScannedRow = (n: number, text: (n: number) => string, ctx: TakeawayContext) => (n > 0 ? [{ label: sayIn("numbers-hu-not-scanned", {}, ctx), text: text(n) }] : []);
+
+// Which of the two moved first, and by how much: a negative delay means the higher id leads.
+const whoMoved = (row: PairRow, lag: number) => ({ lead: lag >= 0 ? row.a : row.b, lag: Math.abs(lag) });
 
 // The Takeaway of a pair moving together: the sentence in the leader's order, the strength, the basis, the footer, and the numbers.
 function movingTakeaway(row: PairRow, names: ReadonlyMap<number, string>, looked: number, notScanned: number, adjusted: number, ctx: TakeawayContext): Takeaway {
@@ -179,9 +182,9 @@ export function headsUpsFrom(rows: readonly PairRow[], names: ReadonlyMap<number
     const base = { metrics: [row.a, row.b] as [number, number], span: row.span, through: row.through };
     if (stopped.has(i)) {
       const before = row.before!;
-      out.push({ ...base, key: `stopped-moving-together:${row.a}:${row.b}`, kind: "stopped-moving-together", rank: roundedRank(Math.abs(before.r) - Math.sign(before.r) * before.recent!.r), takeaway: stoppedTakeaway(row, names, had.length, notScanned, stopped.get(i)!, ctx) });
+      out.push({ ...base, key: `stopped-moving-together:${row.a}:${row.b}`, kind: "stopped-moving-together", ...whoMoved(row, before.lag), rank: roundedRank(Math.abs(before.r) - Math.sign(before.r) * before.recent!.r), takeaway: stoppedTakeaway(row, names, had.length, notScanned, stopped.get(i)!, ctx) });
     } else if (reported[i] && row.full.meets && clearOfChance(row.full)) {
-      out.push({ ...base, key: `moving-together:${row.a}:${row.b}`, kind: "moving-together", rank: roundedRank(Math.abs(row.full.r)), takeaway: movingTakeaway(row, names, mine.length, notScanned, adjusted[i], ctx) });
+      out.push({ ...base, key: `moving-together:${row.a}:${row.b}`, kind: "moving-together", ...whoMoved(row, row.full.lag), rank: roundedRank(Math.abs(row.full.r)), takeaway: movingTakeaway(row, names, mine.length, notScanned, adjusted[i], ctx) });
     }
   });
   const order: Record<PairKind, number> = { "moving-together": 0, "stopped-moving-together": 1 };

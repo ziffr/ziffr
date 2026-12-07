@@ -1,5 +1,5 @@
 import { currentActor } from "@/lib/viewer";
-import { canvasAdd, canvasExplain, canvasState } from "@ziffr/core/dashboards";
+import { canvasAdd, canvasExplain, canvasSet, canvasState } from "@ziffr/core/dashboards";
 import { getCanvasData } from "@/lib/access";
 import { PageHeader } from "@/components/page-header";
 import { isDemo } from "@/lib/auth";
@@ -8,9 +8,10 @@ import { HeadsUpsSection } from "./heads-ups";
 import { DesktopOnly } from "@/components/desktop-only";
 import { Suspense } from "react";
 import { offeredCanvasView } from "@ziffr/core/offered-canvas";
+import { headsUpOnCanvas } from "@ziffr/core/heads-up-canvas";
 import { OfferedStrip } from "./offered-strip";
 
-export default async function AnalyzePage({ searchParams }: { searchParams: Promise<{ add?: string; metric?: string }> }) {
+export default async function AnalyzePage({ searchParams }: { searchParams: Promise<{ add?: string; metric?: string; headsup?: string }> }) {
   const actor = await currentActor();
   const viewer = actor.personId;
   const sp = await searchParams;
@@ -26,8 +27,13 @@ export default async function AnalyzePage({ searchParams }: { searchParams: Prom
   const named = slug ? (await getCanvasData(viewer, before.ids)).metrics.find((m) => m.slug === slug && !m.archived_at)?.id ?? null : null;
   const wanted = adding ?? named;
   if (wanted !== null && !demo) { await canvasAdd(actor, [wanted]).catch(() => {}); if (named !== null) await canvasExplain(actor, named).catch(() => {}); }
-  const state = wanted !== null && !demo ? await canvasState(actor) : before;
-  const canvas = wanted !== null && demo && !state.ids.includes(wanted) ? [...state.ids, wanted] : state.ids;
+  // `?headsup=<key>` comes from Look on a Heads-up: its Metrics go first on the canvas, so the picker's Slots start on them, and what
+  // was there stays after them. The core looks the key up among this person's own Heads-ups only; any other is as if it were not there.
+  const heads = sp.headsup ? await headsUpOnCanvas(actor, sp.headsup) : null;
+  const withHeads = (ids: number[]) => (heads ? [...heads.ids, ...ids.filter((i) => !heads.ids.includes(i))] : ids);
+  if (heads && !demo) await canvasSet(actor, withHeads(before.ids), heads.ids[0]).catch(() => {});
+  const state = (wanted !== null || heads) && !demo ? await canvasState(actor) : before;
+  const canvas = demo ? withHeads(wanted !== null && !state.ids.includes(wanted) ? [...state.ids, wanted] : state.ids) : state.ids;
   // The series of what is on the canvas, of Metrics the person sees; analyses of other Metrics fetch theirs.
   const data = await getCanvasData(viewer, canvas);
   const onCanvas = canvas.filter((id) => data.metrics.some((m) => m.id === id));
@@ -46,7 +52,7 @@ export default async function AnalyzePage({ searchParams }: { searchParams: Prom
       <DesktopOnly path="/analyze" />
       {/* Empty while Offers are off and for anyone but a person for themselves (the core decides); nothing is drawn then. */}
       {offered && <OfferedStrip view={offered} />}
-      <AnalyzeScreen data={data} demo={demo} onCanvas={onCanvas} offeredIds={offeredIds} writes={actor.role === "owner" || actor.role === "admin"} explained={demo ? named : state.explains !== null && onCanvas.includes(state.explains) ? state.explains : null} open={named !== null} />
+      <AnalyzeScreen data={data} demo={demo} onCanvas={onCanvas} offeredIds={offeredIds} writes={actor.role === "owner" || actor.role === "admin"} explained={demo ? heads?.ids[0] ?? named : state.explains !== null && onCanvas.includes(state.explains) ? state.explains : null} open={named !== null} headsUp={heads} />
     </>
   );
 }

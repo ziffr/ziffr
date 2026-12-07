@@ -18,8 +18,9 @@ import { CanvasSidePanel } from "./canvas-panel";
 import { Results, addResult, type ResultItem } from "./results";
 import { useExample } from "./use-example";
 import type { Example } from "./example";
+import type { HeadsUpOnCanvas } from "@ziffr/core/heads-up-canvas";
 
-type AnalyzeProps = { data: CanvasData; onCanvas: number[]; /** Offered Metrics on the canvas whose Offer still serves them (spec 0088 ticket 9): the picker asks about them as well; they are drawn in the strip, not on the board. */ offeredIds?: number[]; explained?: number | null; /** Open the Method picker from the start (sent from a Metric page). */ open?: boolean; demo?: boolean; /** An Owner or Admin: the list ends with the way to write a Method of one's own. */ writes?: boolean };
+type AnalyzeProps = { data: CanvasData; onCanvas: number[]; /** Offered Metrics on the canvas whose Offer still serves them (spec 0088 ticket 9): the picker asks about them as well; they are drawn in the strip, not on the board. */ offeredIds?: number[]; explained?: number | null; /** Open the Method picker from the start (sent from a Metric page). */ open?: boolean; demo?: boolean; /** An Owner or Admin: the list ends with the way to write a Method of one's own. */ writes?: boolean; /** The Heads-up the person came to look at: its question is chosen and its answer shown. */ headsUp?: HeadsUpOnCanvas | null };
 
 /** The Analysis Canvas. The page sends the series of what is on it; an analysis of another Metric fetches its own
  * (ticket #125). */
@@ -54,9 +55,11 @@ function AnalyzeCanvas(props: AnalyzeProps) {
   const docked = useMedia("(min-width: 1024px)", true);
   const [urlOpen, setUrl] = usePanel("methods");
   const [panel, setPanel] = useState<CanvasPanel | null>(open || urlOpen ? "methods" : null);
-  const [openEntry, setOpenEntry] = useState<Example["entry"] | null>(null);
+  // What the person came with is kept for this visit: the address loses it below, and the next answer from the server no longer has it.
+  const [cameFor] = useState(props.headsUp ?? null);
+  const [openEntry, setOpenEntry] = useState<Example["entry"] | null>(cameFor?.entry ?? null);
   const [after, setAfter] = useState<Example | null>(null);
-  const [results, setResults] = useState<ResultItem[]>([]);
+  const [results, setResults] = useState<ResultItem[]>(cameFor?.answer ? [{ ...cameFor.answer, key: 0 }] : []);
   const seq = useRef(0);
   const root = useRef<HTMLDivElement>(null);
   // The list that is showing, or showed last: its button gets the focus back.
@@ -75,6 +78,15 @@ function AnalyzeCanvas(props: AnalyzeProps) {
   const tryExample = async (e: Example) => { if (await change(e.ids, () => canvasSet(e.ids, e.explains), e.explains)) setAfter(e); };
   if (after && sameIds(ids, after.ids)) { setAfter(null); setOpenEntry(after.entry); setPanel("methods"); }
 
+  // `?headsup=` is used once: left in the address, every change to the canvas would draw the page with it again and put back what was
+  // just taken off. The questions open beside the canvas only; as a Slide-over they would cover the answer.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("headsup")) return;
+    url.searchParams.delete("headsup");
+    window.history.replaceState(null, "", url);
+    if (cameFor && window.matchMedia("(min-width: 1024px)").matches) setPanel("methods");
+  }, [cameFor]);
   // The address says when the questions are open (`?panel=methods`), so that list has a link of its own.
   useEffect(() => { setUrl(panel === "methods"); }, [panel, setUrl]);
   // The focus goes back to the button for the list that was showing. It may be a new button (the empty canvas's goes with the first
@@ -96,6 +108,8 @@ function AnalyzeCanvas(props: AnalyzeProps) {
     <div ref={root} className={cn("grid items-start gap-4", docked && panel && "lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_26rem]")}>
       <div className="min-w-0 space-y-4">
         <CanvasBoard ms={inOrder} explainedId={explainedId} pending={pending} panel={panel} docked={docked} onPanel={(kind) => (panel === kind ? close() : setPanel(kind))} onExample={example ? () => void tryExample(example) : undefined} onDrop={drop} onClear={clear} onExplain={explain} onRemove={take} />
+        {/* Why the person is here, in the Heads-up's own words: the question looks at all the values, not only at what was new. */}
+        {cameFor && results.length > 0 && <p dir="auto" className="break-words text-sm text-muted-foreground">Your Heads-up: {cameFor.sentence}</p>}
         <Results items={results} writing={{ style: data.numberStyle, yearStart: data.yearStart }} />
       </div>
       {panel && <CanvasSidePanel docked={docked} kind={panel} data={data} ids={[...ids, ...offeredIds.filter((i) => !ids.includes(i))]} explains={explainedId} openEntry={openEntry} writes={writes} onAdd={drop} onQuestions={() => setPanel("methods")} onResult={onResult} onClose={close} />}

@@ -86,7 +86,7 @@ async function candidates(actor: Actor): Promise<{ target: Candidate[]; alert: C
   for (const h of mineHeads?.items ?? []) {
     if (h.takeaway.kind !== "answer" || !h.takeaway.sentence) continue;
     const named = h.named.filter(Boolean);
-    heads.push({ kind: "heads-up", key: h.key, title: named.map((n) => n.name).join(" and "), words: h.takeaway.sentence, look: named.length === 1 ? `/metrics/${encodeURIComponent(named[0].slug)}` : "/analyze" });
+    heads.push({ kind: "heads-up", key: h.key, title: named.map((n) => n.name).join(" and "), words: h.takeaway.sentence, look: `/analyze?headsup=${encodeURIComponent(h.key)}` });
   }
   return { target, alert, heads };
 }

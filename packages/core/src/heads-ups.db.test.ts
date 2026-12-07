@@ -6,6 +6,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { deliverHeadsUpsTo } from "./heads-up-delivery";
+import { headsUpOnCanvas } from "./heads-up-canvas";
+import { worthALook } from "./home-worth-a-look";
 import { markNotUseful, muteMetric, setHeadsUpSettings } from "./heads-up-state";
 import { opened } from "./test/db-fixtures";
 import { headsUpJob, listHeadsUps, resetHeadsUpBudget, scanWorkspace } from "./heads-ups";
@@ -543,6 +545,14 @@ describe("Heads-ups about one Metric (spec 0041, ticket 15)", () => {
     expect(told[0].takeaway.footer).toBe("This carries the past forward; it is not a promise.");
   }, 60_000);
 
+  it("opens a Heads-up about one Metric on the canvas with its question answered, and gives nothing to a person who may not see the Metric", async () => {
+    const { ids, owner, mine } = await room();
+    const key = `direction-change:${ids.Signups}`;
+    expect(await headsUpOnCanvas(owner, key)).toMatchObject({ ids: [ids.Signups], entry: "change-point", answer: { about: ["Signups"], done: { ok: true, entry: "change-point" } } });
+    expect((await worthALook(owner)).items.find((i) => i.key === key)!.look).toBe(`/analyze?headsup=${encodeURIComponent(key)}`);
+    expect(await headsUpOnCanvas(mine, key)).toBeNull();
+  }, 60_000);
+
   it("tells a person with a single Metric about it, and a person with none nothing", async () => {
     const { w, ben, ids, mine } = await room();
     expect(await listHeadsUps(mine)).toEqual([]);
@@ -676,4 +686,27 @@ describe("Heads-ups about one Metric by message (spec 0041, ticket 15)", () => {
     await db().from("period_states").delete().eq("metric_id", ids.Signups);
     expect((await listHeadsUps(actor)).map((u) => u.kind)).toEqual(["direction-change"]);
   }, 120_000);
+});
+
+describe("a Heads-up opened on the Analysis Canvas", () => {
+  it("puts the pair on the canvas with the one that moved first first, and asks which comes first, or whether they move together", async () => {
+    const { ids, owner, scan } = await setup();
+    await scan();
+    const key = (kind: string, x: number, y: number) => `${kind}:${Math.min(x, y)}:${Math.max(x, y)}`;
+    const delayed = await headsUpOnCanvas(owner, key("moving-together", ids.visits, ids.revenue));
+    expect(delayed).toMatchObject({ ids: [ids.visits, ids.revenue], entry: "lag", answer: { about: ["Visits", "Revenue"], done: { ok: true, entry: "lag" } } });
+    expect(delayed!.sentence).toContain("Visits");
+    expect(await headsUpOnCanvas(owner, key("moving-together", ids.visits, ids.cost))).toMatchObject({ entry: "correlation", answer: { done: { ok: true } } });
+  }, 60_000);
+
+  it("is nothing for a key that is not one of the person's own Heads-ups: hidden, unknown, set aside or not a key", async () => {
+    const { ids, owner, ben, mine, scan } = await setup();
+    await scan();
+    const key = `moving-together:${Math.min(ids.visits, ids.revenue)}:${Math.max(ids.visits, ids.revenue)}`;
+    expect(await headsUpOnCanvas(owner, key)).not.toBeNull();
+    expect(await headsUpOnCanvas(mine(ben), key)).toBeNull();
+    for (const bad of ["moving-together:999999999:999999998", "../x", `${key}:1`, "a".repeat(200), [key], undefined]) expect(await headsUpOnCanvas(owner, bad)).toBeNull();
+    await markNotUseful(owner, key);
+    expect(await headsUpOnCanvas(owner, key)).toBeNull();
+  }, 60_000);
 });
