@@ -454,11 +454,14 @@ A Pack with a `/4` Deck Template states `"ziffr": ">=0.23"` or higher, because a
 | `description` | Up to 300 characters. |
 | `slots` | 1 to 12 [Slots](#items-name-each-other-by-key), each with a `label` of up to 60 characters and, in a Pack, `suggests`, the key of a Metric Catalog entry. Required. Set up makes a deck only when every Slot suggests an entry outside every Repeat. |
 | `slides` | 1 to 39 slides in order. Required. |
-| `design` | `band` (the default), `column`, `column-right`, `takeaway-bar`, `editorial`, `open`, `big-number` or `compact`. |
+| `design` | `band` (the default), `column`, `column-right`, `takeaway-bar`, `editorial`, `open`, `big-number`, `compact` or `kicker` (an accent bar, a line naming the subject over each headline and a cover with the agenda). |
+| `accent` | `orange`, `blue`, `violet`, `teal`, `amber`, `sky`, `rose` or `slate`. |
+| `art` | The cover's line drawing, which shows no data: `steps`, `hairlines`, `area`, `wave`, `lanes`, `rings`, `frames` or `tracks`. |
+| `topic`, `subtitle` | For `kicker`: the subject over each headline (up to 24 characters) and the line under the cover's title (up to 80). |
 | `emphasis` | `strong` (the default) or `quiet`. |
 | `theme` | In a Pack, the key of one of its Themes. |
 
-Every slide has a `type` and may have a `headline` of up to 140 characters, which replaces the one Ziffr writes and stays the same however the numbers move. `slots` on a slide names Slots by their place in the template's `slots`, counted from 0, in the order the type reads them. `options` may be left out, as may each option in it. All words are one line of plain text, without markup or web addresses.
+Every slide has a `type` and may have a `headline` of up to 140 characters, which replaces the one Ziffr writes and stays the same however the numbers move. `slots` on a slide names Slots by their place in the template's `slots`, counted from 0, in the order the type reads them. `options` may be left out, as may each option in it. All words are one line of plain text, without markup or web addresses. A slide may also have a `kicker`, its short name of up to 40 characters for the agenda and the line over the headline, and `says`, a headline that follows the numbers: `{value:0}` and `{change:0}` stand for the figures of the slide's first Slot.
 
 ### Slide Types
 
@@ -473,6 +476,7 @@ Every slide has a `type` and may have a `headline` of up to 140 characters, whic
 | `mosaic` | A Breakdown with parents as columns as wide as their share. | 1 | none | The Metric is calculated. |
 | `driver-tree` | A Derived Metric and what its formula reads. | 1 | `levels` | The Metric is not a Derived Metric, or is a Total. |
 | `questions` | Up to 3 questions with typed answers. | 0 to 12 (may be left out) | none | |
+| `review` | Up to 7 questions with typed answers in two columns, the last in a band under them. | 0 to 12 (may be left out) | `left`, `right`, `next`, `figures` | |
 | `definitions` | Each Metric and how it is calculated. | 1 to 12 | none | |
 
 Ziffr's last slide, `about`, is not listed in a template.
@@ -482,7 +486,10 @@ Ziffr's last slide, `about`, is not listed in a template.
 - `form` is `columns` (the default) or `line`. A `part` needs columns.
 - `part` and `reference` (`true`): the next Metric fills part of each column, and one more draws a reference line.
 - `levels` is how many levels of the formula are drawn, the first Metric counted as one: 2 or 3 (the default).
-- `questions`, 1 to 3 lines of up to 140 characters, are what a person answers on the slide. A `questions` slide needs them, a `chart` may have them, no other type takes them.
+- `left`, `right` and `next` head the two columns and the band of a `review`; with `figures` (`true`), one column stands beside figure cards of up to 2 of its Slots.
+- On a `table`, `cards` turns the first so many Slots into figure cards over it, `repeat` (`first` or `last`) gives those a row too, and `ask` heads one question under it.
+- On a `chart`, `side` turns the last so many Slots into figure cards beside it (`lead`, `leadLast`, `rest`, `ask` and `reads` go with it), and `bridge` puts the cards of a change over it. The [schema](../reference/deck-template-4.schema.json) says what each takes.
+- `questions`, lines of up to 140 characters, are what a person answers on the slide: 1 to 3 on a `questions` slide, which needs them, or a `chart`, one on a `table`, up to 7 on a `review`. No other type takes them.
 
 A Total, a Breakdown and a Derived Metric are one Slot: when the deck is made, Ziffr adds the parts or inputs the slide also reads. Whether a slide is made depends on what the Metrics are, never on whether they have values yet. A slide that reads a Metric you cannot see is left out too, and Ziffr lists each slide it left out with the reason.
 
@@ -530,6 +537,7 @@ Save this as `monthly-review.pack.json`. It passes the Pack checks and uses ever
             { "type": "bridge", "slots": [0] },
             { "type": "mosaic", "slots": [0] },
             { "type": "driver-tree", "slots": [3], "options": { "levels": 2 } },
+            { "type": "review", "options": { "left": "Highlights", "right": "Risks", "next": "Next steps" }, "questions": ["What went well?", "What may slip?", "What do we do next?"] },
             { "type": "questions", "headline": "What we decide today", "questions": ["What do we do next month?", "What do we need help with?"] },
             { "type": "definitions", "slots": [0, 1, 2, 3] }
           ]
