@@ -802,7 +802,7 @@ Dashboards, decks and Metrics you may not see are counted, never named.
 **2. Tick the changes Ziffr may make for you.** Nothing is ticked at first, and each tick lists what it changes:
 
 - **Take them off dashboards**: a widget that shows one list of Metrics keeps the others; any other widget that shows a picked Metric is removed, with everything in it. Your saved widgets are changed the same way.
-- **Take them out of decks**: the same for widgets on slides, also on slides that keep a Snapshot's numbers. A text box keeps its words, and the [live values](14-decks-and-themes.md#live-values-in-text-boxes) of a deleted Metric are left empty. Snapshot Parts stay. A deck that Ziffr made loses every slide that lists a picked Metric, whole, with its answers.
+- **Take them out of decks**: a deck that Ziffr made loses every slide that lists a picked Metric, whole, with its answers. A [deck made with the old editor](14-decks-and-themes.md#decks-made-with-the-old-editor) loses what drew the picked Metrics from its stored slides.
 - **Revoke these View Links**: each listed link stops working as a whole, not only for these Metrics.
 
 Dashboards and decks keep their Versions, but a Version that showed a deleted Metric cannot bring its numbers back.

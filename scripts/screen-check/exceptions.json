@@ -5,11 +5,6 @@
     "reason": "Charts and the figures in Widgets draw data, with sizes of their own that grow with the Widget."
   },
   {
-    "path": "apps/web/src/canvas/",
-    "allow": ["controls"],
-    "reason": "The free-layout editor: drag and resize handles need exact sizes and pointer events."
-  },
-  {
     "path": "apps/web/src/decks/slides/slide-view.tsx",
     "allow": ["<table>"],
     "reason": "A table drawn on a slide, a fixed canvas that the PowerPoint and PDF files must match."
@@ -40,16 +35,6 @@
     "reason": "A mask: only its alpha counts, the colour is never seen."
   },
   {
-    "path": "apps/web/src/decks/layouts.ts",
-    "allow": ["black"],
-    "reason": "tldraw's own name for its ink, not a CSS colour."
-  },
-  {
-    "path": "apps/web/src/decks/text/insert-value.tsx",
-    "allow": ["black"],
-    "reason": "tldraw's own name for its ink, not a CSS colour."
-  },
-  {
     "path": "apps/web/src/app/connectors/sources/simulator.tsx",
     "allow": ["text-white"],
     "reason": "The chat simulator's sender initials sit on each person's own colour, which can be any colour: white is the one text colour that reads on all of them."
@@ -63,11 +48,6 @@
     "path": "apps/web/src/app/themes/slides-editor.tsx",
     "allow": ["<input>"],
     "reason": "A range slider for the logo width: no shared slider exists, and the browser's own range control is the control."
-  },
-  {
-    "path": "apps/web/src/decks/slideshow.tsx",
-    "allow": ["<button>"],
-    "reason": "Two invisible click zones over the slide (previous and next): a shared Button's look, height and 44 px rule would break them."
   },
   {
     "path": "apps/web/src/app/decks/[id]/present/presenter.tsx",

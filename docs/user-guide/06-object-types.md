@@ -25,7 +25,7 @@ This chapter lists the kinds of things you meet in Ziffr, what each one is for, 
 | **Main dashboard** | The dashboard Dashboards opens on for you; you choose it yourself | Everyone, for themselves |
 | **Snapshot** | What a dashboard showed for one week, month, quarter, half-year or year, fixed so its numbers never change afterwards. A Snapshot can carry its own words, such as the explanation for the board | The dashboard's Owner and Editors |
 | **Analysis Canvas** | A space where you drop one or more Metrics and run analyses on them, such as a forecast or a correlation | Anyone who may create |
-| **Deck** | A set of 16:9 slides: made by Ziffr from Metrics and downloaded for PowerPoint, Keynote or Google Slides, or drawn in the slide editor from Widgets, text, arrows and shapes and exported as PowerPoint or PDF | Owners, Admins and Members |
+| **Deck** | A set of 16:9 slides: made by Ziffr from Metrics, presented in Ziffr and downloaded for PowerPoint, Keynote or Google Slides, or printed as a PDF | Owners, Admins and Members |
 | **Theme** | The look of everything that shows numbers: colours, fonts, logo, footer | Owners and Admins |
 
 ## Getting the numbers in
