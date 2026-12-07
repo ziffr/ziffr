@@ -7,6 +7,7 @@
 // the operator never receives an export or any content: the emails name only the Workspace to its own Owners.
 // Security: the typed name is compared on the server with an attempt cap per person; ids are validated; nothing here
 // reads a Metric, value or note.
+import { settlePaidPlanOfWorkspace } from "./paid-plan";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
@@ -150,7 +151,12 @@ export async function cancelWorkspaceDeletion(actor: Actor): Promise<void> {
   // Whatever the run state: the database step locks the request row, so a cancel at the same time either wins or waits.
   const { data, error } = await db().from("workspace_deletions").delete().eq("workspace_id", actor.workspaceId).select("workspace_id");
   if (error) throw new ServerFault(FAILED);
-  if (data?.length) { await recordInstallationEvent(actor.personId, "workspace.deletion_cancelled", actor.workspaceId); return; }
+  if (data?.length) {
+    await recordInstallationEvent(actor.personId, "workspace.deletion_cancelled", actor.workspaceId);
+    // A paid plan left this trial alone while its deletion waited (#2133).
+    await settlePaidPlanOfWorkspace(actor.workspaceId);
+    return;
+  }
   // Nothing removed: either nothing waited, or a run got there first and the Workspace is gone.
   const { data: still } = await db().from("workspaces").select("id").eq("id", actor.workspaceId).maybeSingle();
   if (!still) throw new Refused("It is already being deleted.");

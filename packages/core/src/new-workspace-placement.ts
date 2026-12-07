@@ -7,6 +7,7 @@ import { db } from "./db";
 import { defaultOrganisationName, installationIsHosted, organisationsAdministeredBy } from "./organisations";
 import { resolveWorkspaceAllowance } from "./workspace-allowance";
 import { trialSettingsInEffect } from "./trials";
+import { organisationHasPaidPlan } from "./paid-plan";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { switcherOrganisationLabels, type WorkspaceOrganisationRow } from "./switcher-organisation-labels";
 
@@ -51,12 +52,12 @@ export async function newWorkspacePlacement(personId: string): Promise<NewWorksp
     const { data } = await db().from("profiles").select("name, email").eq("id", personId).maybeSingle();
     return { kind: "new", name: defaultOrganisationName(data?.name as string | null | undefined, data?.email as string | null | undefined) };
   }
-  // A trial's Workspaces are not counted against the Workspace Allowance, so a trial is never full.
+  // A trial's Workspaces are not counted against the Workspace Allowance, so a trial is never full. A paid plan has no trials.
   const trials = await trialSettingsInEffect();
   const rows = await Promise.all(mine.map(async (o) => {
     const { data, error } = await db().rpc("organisation_workspace_count", { p_org: o.id });
     if (error || typeof data !== "number") throw new Error("The Workspaces could not be counted.");
-    return { ...o, workspaces: data, shown: await shownWorkspaceCount(o.id), allowance: trials ? null : await resolveWorkspaceAllowance(o.id) };
+    return { ...o, workspaces: data, shown: await shownWorkspaceCount(o.id), allowance: trials && !(await organisationHasPaidPlan(o.id)) ? null : await resolveWorkspaceAllowance(o.id) };
   }));
   const open = rows.filter((r) => r.allowance === null || r.workspaces < r.allowance);
   if (!open.length) return { kind: "full", allowance: rows[0].allowance ?? 0 };

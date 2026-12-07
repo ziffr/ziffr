@@ -4,6 +4,7 @@
 // no content. Cancelling is the same step the person or an Owner has (the request row is cleared in one update that checks the
 // job holds no lease), with an audit line by id.
 // Security: Installation Admin only (the page's list or the server's); ids are validated; a run that has started cannot be cancelled.
+import { settlePaidPlanOfWorkspace } from "./paid-plan";
 import { Refused } from "./actor";
 import { mailDeletionCancelledByAdmin } from "./account-deletion-mail";
 import type { MailTransport } from "./mail";
@@ -78,6 +79,8 @@ export async function cancelWaitingDeletion(actor: InstallationActor, kind: unkn
     const { data, error } = await db().from("workspace_deletions").delete().eq("workspace_id", id).or(`run_started_at.is.null,run_started_at.lt.${lapsed}`).select("workspace_id");
     if (error) throw new ServerFault(FAILED);
     cancelled = !!data?.length;
+    // A paid plan left this trial alone while its deletion waited (#2133).
+    if (cancelled) await settlePaidPlanOfWorkspace(id);
   }
   if (!cancelled) throw new Refused("That request is gone or the job has already started it, so it cannot be cancelled.");
   await recordInstallationEventStrict(actor.personId, kind === "person" ? "account_deletion.admin_cancelled" : "workspace.deletion_cancelled_admin", id).catch(() => { throw new ServerFault("The request was cancelled but the audit line could not be written."); });

@@ -3,8 +3,9 @@
 // workspace made on it is one, so nothing here asks a person whether they want a trial. One trial holds up to three
 // Workspaces that end together (spec 0072); that and the cap are checked in one locked database step
 // (create_trial_workspace).
-import { organisationOfWorkspaceId } from "./organisations";
-import { withWorkspaceRoom } from "./workspace-allowance";
+import { organisationOfWorkspaceId, organisationsAdministeredBy } from "./organisations";
+import { organisationHasPaidPlan } from "./paid-plan";
+import { organisationOfNewWorkspace, withWorkspaceRoom } from "./workspace-allowance";
 import { db } from "./db";
 import { track } from "./analytics";
 import { Forbidden } from "./actor";
@@ -116,6 +117,9 @@ export async function newWorkspaceOffer(personId: string): Promise<NewWorkspaceO
     return nothing;
   }
   if (!settings) return nothing;
+  // Where the new Workspace could go to a paid Organisation there is no trial to announce or refuse (#2133).
+  const candidates = [await organisationOfNewWorkspace(personId), ...(await organisationsAdministeredBy({ personId })).map((o) => o.id)];
+  for (const id of new Set(candidates)) if (id && (await organisationHasPaidPlan(id))) return nothing;
   const { data, error } = await db().rpc("trial_workspace_place", { p_person: personId, p_max: settings.max });
   if (error || !data) throw new Error("Whether you can make a Workspace could not be read.");
   const place = data as { answer: string; ends_at: string | null; holds: number };
