@@ -5,7 +5,7 @@ Ziffr can ask people for numbers in the chat app they already use, and take the 
 | App | What a Workspace Owner or Admin does | What whoever runs the Installation does once |
 | --- | --- | --- |
 | [Slack](slack.md) | Chooses **Add to Slack** | Creates a Slack app |
-| [Microsoft Teams](teams.md) (preview) | Has a Teams administrator upload the app file, then connects with a code | Registers an Azure Bot and switches the preview on |
+| [Microsoft Teams](teams.md) | Has a Teams administrator upload the app file, then connects with a code | Registers an Azure Bot and gives Ziffr its three values |
 | [Telegram](telegram.md) | Turns it on; each person connects their own Telegram | Makes a bot with @BotFather |
 | [WhatsApp](whatsapp.md) (preview) | Connects the Workspace's own Meta account and number | Switches the preview on |
 

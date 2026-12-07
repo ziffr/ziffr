@@ -18,7 +18,7 @@ import { secretsKey, sealSecret } from "./secrets";
 import { botUsername, forgetTelegramBot, registerTelegramWebhook, TELEGRAM_NEEDS_HTTPS, telegramBot, telegramWebhookUrl } from "./telegram-connection";
 import { callTelegram, TELEGRAM_TOKEN, TelegramError, telegramEnabled, telegramPolling, telegramToken } from "./telegram-api";
 import { slackEnabled } from "./slack-api";
-import { teamsApp, teamsId, teamsPreview } from "./teams-api";
+import { teamsApp, teamsId } from "./teams-api";
 import { slackCreateAppLink, slackEventsCheckedAt } from "./slack-setup";
 import { freeAllowanceProblem } from "./free-allowances";
 import { defaultLimitFrom, limitLabel, limitNumber, syncDefaultLimit } from "./workspace-limits";
@@ -311,7 +311,7 @@ export async function installationSettingsView(actor: InstallationActor): Promis
     mailServerName: { found: foundHere ?? null, confirmed: confirmedMailServerName(settings, MAILBOX_AUTHSERV_SETTING, MAILBOX_AUTHSERV_FOR_SETTING) ?? null, source: confirmedSource === "server" ? "server" : confirmedSource === "page" ? "page" : "none" },
     // No Trials section without a Ziffr Cloud key: trials are hosted Ziffr's (spec 0040). No Teams section without
     // its preview switch (spec 0076).
-    sections: await Promise.all(SETTINGS_SECTIONS.filter((sec) => (sec.id !== "trials" && sec.id !== "trial_limits" || hostedByCloud(process.env)) && (sec.id !== "teams" || teamsPreview())).map(async (sec) => ({ ...sec, ...(await sectionWorks(sec.id, settings)), settings: INSTALLATION_SETTINGS.filter((s) => s.section === sec.id && !s.confirmedOnly && (s.name !== FEEDBACK_MODE_SETTING || hostedByCloud(process.env))).map(view) }))),
+    sections: await Promise.all(SETTINGS_SECTIONS.filter((sec) => (sec.id !== "trials" && sec.id !== "trial_limits" || hostedByCloud(process.env))).map(async (sec) => ({ ...sec, ...(await sectionWorks(sec.id, settings)), settings: INSTALLATION_SETTINGS.filter((s) => s.section === sec.id && !s.confirmedOnly && (s.name !== FEEDBACK_MODE_SETTING || hostedByCloud(process.env))).map(view) }))),
     canSeal: secretsKey() !== null,
     siteUrl: process.env.ZIFFR_SITE_URL ?? null,
     slack: { createAppLink: slackCreateAppLink(process.env.ZIFFR_SITE_URL), eventsCheckedAt: await slackEventsCheckedAt(settings) },
@@ -325,7 +325,7 @@ export async function saveInstallationSettings(actor: InstallationActor, section
   await assertFreshInstallationAdmin(actor);
   const sec = SETTINGS_SECTIONS.find((s) => s.id === section);
   if ((sec?.id === "trials" || sec?.id === "trial_limits") && !hostedByCloud(process.env)) throw new Error("Trials exist only on hosted Ziffr.");
-  if (!sec?.ready || (sec.id === "teams" && !teamsPreview())) throw new Error("This section cannot be set up here yet.");
+  if (!sec?.ready) throw new Error("This section cannot be set up here yet.");
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Nothing to save.");
   // Read fresh: what Ziffr Cloud set a moment ago must not look like the page's (the database refuses it anyway).
   if (sec.id === "trial_limits") forgetStoredSettings();

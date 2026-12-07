@@ -178,7 +178,7 @@ Each Metric's page has a **Workflow** box on its **Description** tab (see [The M
 | **Stand-ins** | For each Submitter, the person asked instead while they are **Away**, or when an Escalate step asks the Stand-in. Choose a member or a Contact, or **Nobody**. A Guest cannot be chosen; one chosen before is marked "A Guest cannot fill in for Sara: choose another Stand-in." | The Metric Owner |
 | **Fill in for …** | Enters the last period's value for a Submitter who has not sent it, marked as entered by you (see [Filling in a value for someone](10-metrics.md#filling-in-a-value-for-someone)). Greyed out, with the reason, before the Due Date, unless the Submitter is Away. | The Metric Owner and the Workflow's owner |
 
-Choosing a different Stand-in takes effect at once: the person who stood in before can no longer send values for that Submitter. People enter their own Away dates under **Your Deliveries** (see [Your settings](17-your-settings.md)); while someone is Away, their Prompts go to their Stand-in.
+Choosing a different Stand-in takes effect at once: the person who stood in before can no longer send values for that Submitter. People enter their own Away dates under **Your channels** (see [Your settings](17-your-settings.md)); while someone is Away, their Prompts go to their Stand-in.
 
 A Stand-in's answer to a request sent in someone's place is that person's value, entered by the Stand-in, and counts for the Stand-in only for the periods they were asked about.
 

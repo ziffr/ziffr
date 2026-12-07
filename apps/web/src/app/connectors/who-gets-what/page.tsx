@@ -5,7 +5,7 @@ import { connectorsView } from "@ziffr/core/page-data";
 import { Preferences, type PrefRow } from "../preferences-view";
 import { DesktopOnly } from "@/components/desktop-only";
 import { whatsAppChoiceOffered } from "@ziffr/core/whatsapp-send";
-import { teamsPreview } from "@ziffr/core/teams-api";
+import { teamsOffered } from "@ziffr/core/teams-api";
 
 export default async function WhoGetsWhatPage() {
   const actor = await currentActor();
@@ -16,7 +16,7 @@ export default async function WhoGetsWhatPage() {
   return (
     <>
       <DesktopOnly path="/connectors/who-gets-what" />
-      <Preferences whatsApp={await whatsAppChoiceOffered(actor)} offerTeams={teamsPreview()} viewer={actor.personId} isOwner={view.isAdmin} people={shownPeople} prefs={view.prefs as PrefRow[]} />
+      <Preferences whatsApp={await whatsAppChoiceOffered(actor)} offerTeams={await teamsOffered(actor.workspaceId)} viewer={actor.personId} isOwner={view.isAdmin} people={shownPeople} prefs={view.prefs as PrefRow[]} />
     </>
   );
 }

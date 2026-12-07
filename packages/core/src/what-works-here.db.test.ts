@@ -83,9 +83,9 @@ describe("what works here says what the queue does", () => {
   it("in the demo: messages are simulated, programs are off, even with a mail server", async () => {
     Object.assign(process.env, MAIL);
     const ways = await whatWorksHere({ workspaceId: DEMO_WORKSPACE_ID });
-    // Teams is listed only on a server that offers its preview (spec 0076).
-    expect(ways.map((w) => w.way)).toEqual(WAYS.filter((w) => w !== "teams" || process.env.ZIFFR_TEAMS_PREVIEW === "1"));
-    expect(["email", "slack", "telegram"].map((w) => of(ways, w as Way).state)).toEqual(["simulated", "simulated", "simulated"]);
+    // The demo shows Teams as an example even without a Teams bot (spec 0076).
+    expect(ways.map((w) => w.way)).toEqual(WAYS);
+    expect(["email", "slack", "teams", "telegram"].map((w) => of(ways, w as Way).state)).toEqual(["simulated", "simulated", "simulated", "simulated"]);
     expect(["api", "mcp", "feeds"].map((w) => of(ways, w as Way).state)).toEqual(["off", "off", "off"]);
   });
 });

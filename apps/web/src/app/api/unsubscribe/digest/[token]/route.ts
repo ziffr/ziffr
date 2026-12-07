@@ -20,5 +20,5 @@ export async function GET(_req: Request, ctx: Ctx) {
 export async function POST(_req: Request, ctx: Ctx) {
   const { token } = await ctx.params;
   if (!(await optOutOfUsageDigestByToken(token))) return unknown();
-  return page("Stopped", "<p>You will get no more emails about what is unused. You can turn them on again under Your Deliveries in Ziffr.</p>");
+  return page("Stopped", "<p>You will get no more emails about what is unused. You can turn them on again under Your channels in Ziffr.</p>");
 }

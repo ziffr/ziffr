@@ -38,7 +38,7 @@ const PAGES: Entry[] = [
   page("/audit", "Audit log", "Workspace settings", "security who did history export"),
   page("/settings/schedule", "My schedule", "Your settings", "schedule calendar due away week month"),
   page("/settings/profile", "Your profile", "Your settings", "settings profile name email account language"),
-  page("/settings/deliveries", "Your Deliveries", "Your settings", "deliveries preferences email slack how to be asked"),
+  page("/settings/deliveries", "Your channels", "Your settings", "your deliveries channels preferences email slack telegram teams whatsapp quiet hours away how to be asked"),
   page("/settings/alerts", "Your Alerts", "Your settings", "alerts alert notify threshold"),
   page("/settings/appearance", "Appearance", "Your settings", "appearance dark mode light theme night contrast display colours"),
   page("/settings/assistants", "Connected assistants", "Your settings", "assistant ai claude chatgpt mcp connect"),

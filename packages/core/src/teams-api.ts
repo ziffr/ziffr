@@ -2,11 +2,13 @@
 // Microsoft for Teams goes through here: the token of the bot's organisation, the Bot Connector's published signing
 // keys and the messages the bot sends. The addresses are fixed in this file; none is ever taken from data. Only
 // ZIFFR_TEAMS_API_URL, a server on this machine for tests (ignored in production), takes their place. The bot's App ID, secret and tenant ID
-// are the ones in effect (spec 0025). Until ticket 6 of the spec, Teams exists only with ZIFFR_TEAMS_PREVIEW=1.
+// are the ones in effect (spec 0025): Teams is offered exactly where they describe a bot and the site has a public https
+// address.
 // The secret and the tokens stay on the server: never in a page, an error or a log.
 import { createHash } from "node:crypto";
 import { privateMailHost } from "./mail-hosts";
 import { settingsInEffect, type Settings } from "./settings-in-effect";
+import { DEMO_WORKSPACE_ID } from "./team";
 
 /** The one host the bot's messages go to: Microsoft Teams' Bot Connector. */
 export const TEAMS_MESSAGES_HOST = "smba.trafficmanager.net";
@@ -37,13 +39,6 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Whether a text is an App ID or tenant ID as Microsoft shows them. */
 export const teamsId = (text: string): boolean => GUID.test(text);
 
-/** Whether the server offers Teams at all while it is being built (spec 0076): ZIFFR_TEAMS_PREVIEW=1. */
-export const teamsPreview = (env: Settings = process.env): boolean => env.ZIFFR_TEAMS_PREVIEW === "1";
-
-/** Sources or ways as people may be shown them and as defaults are built: without Teams while the server does not offer
- * it (spec 0076). What is stored is not changed. */
-export const offeredWays = <T extends string>(ways: readonly T[], env: Settings = process.env): T[] => ways.filter((w) => w !== "teams" || teamsPreview(env));
-
 /** The local test server that stands in for Microsoft (ZIFFR_TEAMS_API_URL), or null. Only an address on this machine
  * is taken, and never in production, where anything else listening there would be handed the bot's secret. */
 export function teamsApiOverride(env: Settings = process.env): string | null {
@@ -62,13 +57,13 @@ function publicSite(url: string | undefined): boolean {
   }
 }
 
-/** The bot these settings describe, or null when Teams is off: the preview switch, a valid App ID, secret and tenant
+/** The bot these settings describe, or null when Teams is off: a valid App ID, secret and tenant
  * ID, and a public https ZIFFR_SITE_URL, all of them. Pass the settings in effect. */
 export function teamsApp(env: Settings): TeamsApp | null {
   const appId = (env.ZIFFR_TEAMS_APP_ID ?? "").trim();
   const tenantId = (env.ZIFFR_TEAMS_TENANT_ID ?? "").trim();
   const secret = (env.ZIFFR_TEAMS_APP_SECRET ?? "").trim();
-  if (!teamsPreview(env) || !GUID.test(appId) || !GUID.test(tenantId) || secret.length < 8 || !publicSite(env.ZIFFR_SITE_URL)) return null;
+  if (!GUID.test(appId) || !GUID.test(tenantId) || secret.length < 8 || !publicSite(env.ZIFFR_SITE_URL)) return null;
   return { appId: appId.toLowerCase(), secret, tenantId: tenantId.toLowerCase() };
 }
 
@@ -83,6 +78,14 @@ export const teamsAppNow = async (): Promise<TeamsApp | null> => teamsApp(await 
 
 /** Whether this Ziffr talks to Microsoft Teams now, by the settings in effect. */
 export const teamsOn = async (): Promise<boolean> => (await teamsAppNow()) !== null;
+
+/** Whether a Workspace's people are shown Teams and may newly choose it: where there is a bot, and always in the demo,
+ * which shows it as an example and sends nothing. */
+export const teamsOffered = async (workspaceId: string): Promise<boolean> => workspaceId === DEMO_WORKSPACE_ID || teamsOn();
+
+/** Sources or ways as people may be shown them and as defaults are built: without Teams where `teams` (teamsOffered)
+ * says it is not offered. What is stored is not changed. */
+export const offeredWays = <T extends string>(ways: readonly T[], teams: boolean): T[] => ways.filter((w) => w !== "teams" || teams);
 
 /** One request to Microsoft: never redirected, at most ten seconds, a JSON object back. */
 async function ask(url: string, init: RequestInit = {}): Promise<Record<string, unknown>> {
