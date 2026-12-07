@@ -259,6 +259,7 @@ describe("RULE_PLAIN", () => {
 });
 
 describe("long units on an axis (#2196)", () => {
+  it("takes a missing unit as none", () => expect(longUnit({ unit: null as unknown as string })).toBe(""));
   it("keeps signs and short codes on every tick", () => {
     for (const unit of ["", "%", "€", "$", "CHF ", "pts"]) {
       const m = { unit, unit_position: "after" as const, decimals: 0 };
