@@ -9,8 +9,8 @@ import { sizeAndUsage } from "@ziffr/core/workspace-usage";
 import { billingScreen } from "@ziffr/core/billing-owner";
 import { trialStatus } from "@ziffr/core/trial-end";
 import { handoverOffered } from "@ziffr/core/cloud-api";
-import { SizeAndUsage } from "../workspace/size-usage";
-import { TrialLinks } from "../workspace/trial-links";
+import { upgradeOffer } from "@ziffr/core/upgrade-offer";
+import { PlanCard } from "../workspace/size-usage";
 import { BillingSection } from "../workspace/billing";
 
 export default async function PlanPage() {
@@ -21,13 +21,14 @@ export default async function PlanPage() {
   const usage = await sizeAndUsage(actor).catch(() => null);
   // Billing is the Owners' (spec 0081): who pays, an open offer, the Owners who could take it.
   const billing = actor.role === "owner" ? await billingScreen(actor) : null;
+  // Null for everyone but the person who may buy: the same answer as the upgrade box in the menu.
+  const offer = await upgradeOffer(actor).catch(() => null);
   // The running trial's own links, for its Owner (the downloads check that again): the line above the page is not there
   // for the person who has the upgrade box.
   const trial = actor.role === "owner" ? await trialStatus(actor.workspaceId) : null;
   return (
     <FormPage title="Plan" sub="What this Workspace is on, how much of it is used, and who pays.">
-      {usage && <SizeAndUsage usage={usage} cloud={handoverOffered(actor) && billing?.billingOwner?.id === actor.personId} />}
-      {trial && !trial.ended && <TrialLinks endsAt={trial.endsAt} keeps={trial.keeps} />}
+      <PlanCard usage={usage} trial={trial && !trial.ended ? trial : null} offer={offer} cloud={handoverOffered(actor) && billing?.billingOwner?.id === actor.personId} />
       {billing && <BillingSection me={actor.personId} billingOwner={billing.billingOwner} pending={billing.pending} owners={billing.owners} />}
     </FormPage>
   );
