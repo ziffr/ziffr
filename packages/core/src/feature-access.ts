@@ -15,6 +15,7 @@ import { organisationOfWorkspaceId, type OrganisationSummary } from "./organisat
 import { DEMO_WORKSPACE_ID } from "./team";
 import { LICENSING_ENFORCED } from "./licensing";
 import { pushesCount } from "./license";
+import { trialReleaseListAccess } from "./trial-release-lists";
 
 /** How a key is read: on or off, or a number (such as the Recipients an Owner may tell). */
 export type FeatureKind = "flag" | "number";
@@ -91,8 +92,9 @@ export function featureValueFits(key: string, value: unknown): value is boolean 
 }
 
 /** Where a key's value comes from, in the order they are asked (spec 0087 D1): an account's override, its Size, a License, the
- * grandfather source (a key in use before licensing, for a fixed time), or the free default. */
-export type FeatureSource = "override" | "size" | "license" | "grandfather" | "default";
+ * grandfather source (a key in use before licensing, for a fixed time), or the free default. `trial` is a Trial Workspace's own
+ * answer for Release Lists, which comes before all of them (trial-release-lists.ts). */
+export type FeatureSource = "override" | "size" | "license" | "grandfather" | "default" | "trial";
 
 /** An account's access to one key. `value` is true or false for a flag; for a number its limit, null meaning no limit.
  * `lapsed` is set when an override that once gave access has ended and nothing else does. */
@@ -230,6 +232,10 @@ export async function organisationFeatureAccess(organisationId: string, key: str
  * person's data. */
 export async function featureAccess(actor: Actor, key: string, now = new Date()): Promise<FeatureAccess> {
   featureDefinition(key);
+  // A Trial Workspace answers for Release Lists itself: few Recipients while it runs, nothing once it has ended.
+  // Trials exist only on hosted Ziffr, so elsewhere nothing is read.
+  const trial = cloudEnabled() ? await trialReleaseListAccess(actor.workspaceId, key, now) : null;
+  if (trial) return trial;
   // Without Ziffr Cloud every feature is on (while LICENSING_ENFORCED is false), whether or not the Workspace has an Owner.
   if (!cloudEnabled() || !(await pushesCount(now))) return withoutCloud(key, now);
   // Every Workspace of an Organisation gets the Organisation's Feature Access once Ziffr Cloud pushed one for it (spec 0086 step 2);

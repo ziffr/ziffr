@@ -364,6 +364,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_TRIAL_LIMIT_WEBHOOKS` | Webhooks | `2` | The Webhooks one trial may hold, Workspace and personal together. 0: trials cannot add any. 0 to 10; empty: 2. |
 | `ZIFFR_TRIAL_LIMIT_WEBHOOK_SENDS_PER_DAY` | Webhook sends a trial makes a day | `200` | The sends a trial's Webhooks make in 24 hours; past it they wait for tomorrow. 10 to 1,000; empty: 200. |
 | `ZIFFR_TRIAL_LIMIT_VIEW_LINKS` | View Links that work | `5` | The View Links that work at the same time in one trial. 0: trials cannot make any. 0 to 20; empty: 5. |
+| `ZIFFR_TRIAL_LIMIT_RELEASE_RECIPIENTS` | Recipients of Release Lists | `5` | The Recipients one trial may tell across all its Release Lists. 0: trials have no Release Lists. 0 to 25; empty: 5. |
 
 **Usage**
 
@@ -421,6 +422,7 @@ A Trial Workspace is something hosted Ziffr (ziffr.net) offers, not something an
 | `ZIFFR_TRIAL_LIMIT_WEBHOOKS` | Webhooks | 0 to 10 | 2 |
 | `ZIFFR_TRIAL_LIMIT_WEBHOOK_SENDS_PER_DAY` | Webhook sends a trial makes a day | 10 to 1,000 | 200 |
 | `ZIFFR_TRIAL_LIMIT_VIEW_LINKS` | View Links that work | 0 to 20 | 5 |
+| `ZIFFR_TRIAL_LIMIT_RELEASE_RECIPIENTS` | Recipients of Release Lists | 0 to 25 | 5 |
 
 ## Running a public demo that visitors may change
 

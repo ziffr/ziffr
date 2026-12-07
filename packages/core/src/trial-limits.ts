@@ -8,7 +8,7 @@
 
 /** The keys of the Trial Limits, as the code that uses one names it (also the names in the Cloud API's JSON). */
 export type TrialLimitKey =
-  | "days" | "graceDays" | "max" | "people" | "invitationsPerDay" | "invitationsAllPerDay" | "metrics" | "messagesPerDay" | "keys" | "feeds" | "assistants" | "webhooks" | "webhookSendsPerDay" | "viewLinks";
+  | "days" | "graceDays" | "max" | "people" | "invitationsPerDay" | "invitationsAllPerDay" | "metrics" | "messagesPerDay" | "keys" | "feeds" | "assistants" | "webhooks" | "webhookSendsPerDay" | "viewLinks" | "releaseRecipients";
 
 /** One Trial Limit: the Installation Setting that holds it, its words, its range and its default. The days have no
  * default that makes trials: without them trials are off (`default` is what hosted Ziffr starts with). */
@@ -44,6 +44,8 @@ export const TRIAL_LIMITS: TrialLimit[] = [
     help: "The sends a trial's Webhooks make in 24 hours; past it they wait for tomorrow." },
   { key: "viewLinks", name: "ZIFFR_TRIAL_LIMIT_VIEW_LINKS", label: "View Links that work", min: 0, max: 20, default: 5,
     help: "The View Links that work at the same time in one trial. 0: trials cannot make any." },
+  { key: "releaseRecipients", name: "ZIFFR_TRIAL_LIMIT_RELEASE_RECIPIENTS", label: "Recipients of Release Lists", min: 0, max: 25, default: 5,
+    help: "The Recipients one trial may tell across all its Release Lists. 0: trials have no Release Lists." },
 ];
 
 /** The limit with this key. */

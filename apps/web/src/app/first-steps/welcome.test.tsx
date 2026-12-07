@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Welcome } from "./welcome";
 
-const trial = { days: 21, metrics: 12, people: 4, messagesPerDay: 60, graceDays: 5, keeps: false };
+const trial = { days: 21, metrics: 12, people: 4, messagesPerDay: 60, releaseRecipients: 3, graceDays: 5, keeps: false };
 const html = (t: typeof trial | null) => renderToStaticMarkup(<Welcome trial={t} onStart={() => {}} />);
 
 describe("Welcome", () => {
@@ -18,6 +18,11 @@ describe("Welcome", () => {
     expect(page).toContain("Your free trial: 21 days");
     for (const n of [12, 4, 60]) expect(page).toContain(`>${n}</span>`);
     expect(page).toContain("5 days to download your numbers");
+  });
+
+  it("names Release Lists with their number, and not at all when a trial has none", () => {
+    expect(html(trial)).toContain("up to 3 people outside your Workspace");
+    expect(html({ ...trial, releaseRecipients: 0 })).not.toContain("Release Lists");
   });
 
   it("says a kept trial is kept", () => {

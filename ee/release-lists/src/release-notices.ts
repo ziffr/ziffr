@@ -3,7 +3,7 @@
 // invitation, not notices) gets one email that says "from <domain>, verified", names the list and the period and links to /r.
 // Never a value, never a link that signs anyone in, never a confirm link, no tracking. One notice per Recipient per Release
 // (a unique row, so a retry or a second call never doubles it), counted in a ledger of its own that erasing never resets
-// (notice-rules.ts: the budget; the daily cap per address counts notices from every Owner, one shared allowance); the Workspace's Sending Limit is not touched. Lapse: an Owner whose feature access lapsed or
+// (notice-rules.ts: the budget; the daily cap per address counts notices from every Owner, one shared allowance); the Workspace's Sending Limit is not touched; a Trial Workspace's daily message limit counts them. Lapse: an Owner whose feature access lapsed or
 // whose Publisher Domain is no longer verified and live sends nothing and is told so. An address that asked not to be mailed
 // gets nothing, and the Owner sees only "held", the same as for a limit.
 import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
@@ -14,6 +14,7 @@ import { isAddress, mailboxKey, sendMail, type MailTransport } from "@ziffr/core
 import { neverRouted } from "@ziffr/core/practice";
 import { openRows } from "@ziffr/core/sealed-columns";
 import { settingsInEffect } from "@ziffr/core/settings-in-effect";
+import { claimTrialReleaseMail } from "@ziffr/core/trial-release-lists";
 import { assertPublisherDomainLive, assertPublisherDomainVerified, DomainLookupFailed, type TxtResolver } from "./publisher-domain";
 import { assertMaySeeRelease, assertOwner, ownList, publishRelease } from "./release-lists";
 import { cleanNoticeBase, NOTICE_FLOOR, NOTICES_PER_ADDRESS_PER_DAY, NOTICES_PER_RECIPIENT, noticeSubject, noticeText } from "./notice-rules";
@@ -114,6 +115,12 @@ export async function sendReleaseNotices(actor: Actor, releaseId: string, deps: 
     if (error) throw new Error("The notices could not be sent.");
     if (claim === "held") { run.held++; continue; }
     if (claim !== "ok") continue; // 'done' (told already) or 'gone' (no longer live): nothing to send
+    // A trial's daily message limit counts notices too; one it holds is tried again later, like any other held notice.
+    if (!(await claimTrialReleaseMail(actor.workspaceId, false))) {
+      run.held++;
+      await db().from("release_notices").update({ state: "held", updated_at: new Date().toISOString() }).eq("release_id", release.id).eq("exact_hash", to.exactHash).eq("state", "sent");
+      continue;
+    }
     const stopUrl = `${base}/api/unsubscribe/invitations/${stopToken}`;
     try {
       await sendMail({ to: to.email, subject: noticeSubject(domain), unsubscribe: stopUrl, text: noticeText({ domain, listName: list.name, periodStart: release.period_start, publishedAt: release.published_at, base, stopUrl }) }, actor.workspaceId, deps.transport);
