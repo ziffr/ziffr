@@ -1,7 +1,7 @@
 // The pure rules of the Second Factor (spec 0084 ticket B3): the setting, what a session needs, the shape of a code and of a
 // stored network address.
 import { describe, expect, it } from "vitest";
-import { adminMfaSetting, codeIsFresh, codeShape, secondFactorState } from "./admin-second-factor-rules";
+import { adminMfaSetting, codeIsFresh, codeShape, secondFactorState, signInIsFresh, signedInAtOf } from "./admin-second-factor-rules";
 import { auditAddress, connectingAddress } from "./installation-address";
 
 describe("adminMfaSetting", () => {
@@ -74,5 +74,21 @@ describe("codeIsFresh", () => {
     expect(codeIsFresh({ level: "aal2", hasFactor: true, lastVerifiedAt: "soon" }, "required", now)).toBe(false);
     expect(codeIsFresh(at(-30), "required", now)).toBe(false);
     expect(codeIsFresh({ ...at(1), level: "aal1" }, "required", now)).toBe(false);
+  });
+});
+
+describe("when a session was signed in", () => {
+  const now = Date.now();
+  const seconds = (minutes: number) => Math.floor((now - minutes * 60_000) / 1000);
+  it("is read from the sign-in entry, never from a code or a refresh", () => {
+    expect(signedInAtOf([{ method: "totp", timestamp: seconds(0) }, { method: "token_refresh", timestamp: seconds(0) }])).toBeNull();
+    expect(signedInAtOf(undefined)).toBeNull();
+    expect(signedInAtOf([{ method: "totp", timestamp: seconds(0) }, { method: "otp", timestamp: seconds(30) }])).toBe(new Date(seconds(30) * 1000).toISOString());
+  });
+  it("is fresh for 15 minutes", () => {
+    const at = (minutes: number) => ({ level: "aal1" as const, hasFactor: false, lastVerifiedAt: null, signedInAt: new Date(now - minutes * 60_000).toISOString() });
+    expect(signInIsFresh(at(14), now)).toBe(true);
+    expect(signInIsFresh(at(16), now)).toBe(false);
+    expect(signInIsFresh(at(-5), now)).toBe(false);
   });
 });

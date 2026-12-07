@@ -78,7 +78,7 @@ describe("making, reading, changing and deleting a Workflow with a key", () => {
     await expect(deleteWorkflowWithKey(await keyOf(w, sara, "owner", ["metrics:read"]), own)).rejects.toThrow(/Build workflows/);
     await expect(getWorkflowWithKey(await keyOf(w, sara, "owner", ["workflows:write"]), own)).rejects.toThrow(/Read metrics/);
     // A Guest creates nothing, so no key of theirs holds the scope.
-    expect(() => checkKeyRequest(w.actor(guest, "guest"), ["workflows:write"], inDays(30))).toThrow(/cannot build Workflows/);
+    expect(() => checkKeyRequest(w.actor(guest, "guest"), ["workflows:write"], inDays(30))).toThrow(/Guest creates nothing/);
     expect(() => checkKeyRequest(w.actor(sara), ["workflows:people"], inDays(30))).toThrow(/needs Build workflows/);
     const other = await workspace(); cleanups.push(other.cleanup);
     const eve = await other.person("owner");
