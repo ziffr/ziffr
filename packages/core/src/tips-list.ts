@@ -30,7 +30,7 @@ export const TIPS: readonly Tip[] = [
   {
     id: "chat-app", heading: "Send your numbers from your chat app", button: "Connect your chat app", path: "/settings/deliveries",
     text: "Ziffr can ask you where you already chat with your team. Connect your own account once, then answer there in a few seconds.",
-    picture: picture("chat-app", "In your channel settings, Set it up is pressed beside Slack. The Connectors page then shows the Add to Slack button."),
+    picture: picture("chat-app", "On Your channels, Connect is pressed beside Telegram, then Connect Telegram. An Open Telegram button appears, with the words to tap Start."),
   },
   {
     id: "stand-in", heading: "Going on holiday? Name a Stand-in", button: "Open your Metrics", path: "/metrics",
