@@ -513,7 +513,7 @@ WhatsApp is never a fallback: only people who chose it get messages there. Outsi
 
 ### Microsoft Teams
 
-Microsoft Teams is a preview, and the box appears only where whoever runs this Ziffr switched the preview on and set up a Teams bot. Owners and Admins see it, and once an organisation is connected every member sees their own part of it (never in the demo or a Practice Workspace).
+The box appears only where whoever runs this Ziffr set up a Teams bot. Owners and Admins see it, and once an organisation is connected every member sees their own part of it (never in the demo or a Practice Workspace).
 
 1. **Download the app file.** Your Teams administrator uploads it in the Teams admin center (**Teams apps**, then **Manage apps**) and installs it for the people concerned. It can take some minutes to appear in Teams. The administrator uploads it again only when the box shows a new app file version.
 2. **Make a code** and, within ten minutes, send the Ziffr app in Teams the message the box shows, which starts with `connect`. The app answers that it connected. A code works once, and only while you are still an Owner or Admin.

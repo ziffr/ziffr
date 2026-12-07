@@ -19,7 +19,7 @@ import { seenLists, unapprovedTotals, withTotalNotes } from "./total-parts";
 import { attainmentMethodOf, numberStyleOf } from "./workspace-settings";
 import { withoutUnseenInputs } from "./formula";
 import { fontSet } from "./font-sets";
-import { teamsPreview } from "./teams-api";
+import { teamsOffered } from "./teams-api";
 import { DEMO_WORKSPACE_ID } from "./team";
 
 /** The Groups of a workspace with their members, Everyone filled in. */
@@ -315,7 +315,7 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
   for (const a of actions) if (a.metric_id !== null && ids.has(a.metric_id) && canRead(a)) openActions[a.metric_id] = (openActions[a.metric_id] ?? 0) + 1;
   return {
     viewer,
-    ...(teamsPreview() ? { teamsOffered: true } : {}),
+    ...((await teamsOffered(ws)) ? { teamsOffered: true } : {}),
     ...(ws === DEMO_WORKSPACE_ID ? { ticketsOffered: true } : {}),
     // A formula goes to the browser only to someone who sees every Metric it names.
     // A Total that shows this person no number says why.

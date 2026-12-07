@@ -256,7 +256,7 @@ A **Delivery** is one message Ziffr sends you through a Connector. Under **How Z
 | **Tasks** | Tasks someone assigns to you |
 | **Replies and updates** | Replies in a Thread, proposed Corrections, decisions and tasks that were closed |
 
-Under **Your channels** you see **Email**, **Slack**, **Telegram**, **Teams** (a [preview](16-workspace-settings.md#microsoft-teams), shown only where whoever runs this Ziffr switched the preview on) and **WhatsApp**. Each is **Connected**, has **Connect** (it takes you to **Connectors**, where you link your own account), or is **Not set up in this workspace**. Only connected ones can be chosen; a choice you made earlier stays visible, marked **(not connected)**. In the demo every channel is shown as an example.
+Under **Your channels** you see **Email**, **Slack**, **Telegram**, **Teams** (shown only where whoever runs this Ziffr [set up a Teams bot](16-workspace-settings.md#microsoft-teams)) and **WhatsApp**. Each is **Connected**, has **Connect** (it takes you to **Connectors**, where you link your own account), or is **Not set up in this workspace**. Only connected ones can be chosen; a choice you made earlier stays visible, marked **(not connected)**. In the demo every channel is shown as an example.
 
 **Other systems** lists your **Personal Webhooks**, with **Manage**, and offers **Set up a webhook** where the Workspace allows them. A Webhook is not one of the choices above. The ticket system is no longer a choice, because it never sent anything: if you had picked it, the team default applies now.
 

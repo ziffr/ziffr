@@ -5,7 +5,7 @@
 
 This chapter is for the people who run a Ziffr for others: a team, a club or a company. If someone else runs your Ziffr, you never see this page, and you can skip it.
 
-An **Installation** is one running Ziffr, with all its Workspaces. Its **Installation Settings** say what it talks to: the mail server, Telegram, Slack (and Teams, where its preview is on), and the check against bots. The people who may change them are its **Installation Admins**. Being an Owner of a Workspace does not make you one, and being one shows you nothing a Workspace holds.
+An **Installation** is one running Ziffr, with all its Workspaces. Its **Installation Settings** say what it talks to: the mail server, Telegram, Slack, Microsoft Teams, and the check against bots. The people who may change them are its **Installation Admins**. Being an Owner of a Workspace does not make you one, and being one shows you nothing a Workspace holds.
 
 ## The pages
 
@@ -220,7 +220,7 @@ To connect Slack workspaces other than the one that owns the app, turn on **Mana
 
 ## Microsoft Teams
 
-Microsoft Teams is a preview that is still being built. Its section appears on this page only where the server has `ZIFFR_TEAMS_PREVIEW=1` set. Ziffr then connects organisations, sends its messages there and takes the answers. One bot serves the whole Installation; each Workspace then connects its own Teams organisation on its Connectors page (see [Microsoft Teams](16-workspace-settings.md#microsoft-teams)).
+With a bot set up here and a public `https` address, Ziffr connects organisations, sends its messages there and takes the answers. One bot serves the whole Installation; each Workspace then connects its own Teams organisation on its Connectors page (see [Microsoft Teams](16-workspace-settings.md#microsoft-teams)).
 
 Make an Azure Bot with an app registration (steps and costs: the [Microsoft Teams guide](../guides/teams.md)), then copy three things into the fields and choose **Save**:
 

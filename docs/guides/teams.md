@@ -1,6 +1,6 @@
 # Microsoft Teams
 
-Ziffr can send Prompts, reminders, questions, tasks and replies as private messages from a Ziffr bot in Microsoft Teams, and take the answers there ([spec 0076](../specs/0076-microsoft-teams.md)). It is a **preview**: it is offered only on an Installation that switched it on (`ZIFFR_TEAMS_PREVIEW=1`). Only Microsoft's public cloud works, and only private chats, not channels or group chats.
+Ziffr can send Prompts, reminders, questions, tasks and replies as private messages from a Ziffr bot in Microsoft Teams, and take the answers there ([spec 0076](../specs/0076-microsoft-teams.md)). It is offered where the Installation has a Teams bot set up. Only Microsoft's public cloud works, and only private chats, not channels or group chats.
 
 > **Status.** A throwaway bot of this kind worked across two Teams organisations on 30 November 2026. The steps below have not been walked through as written. See [Not yet confirmed](#not-yet-confirmed).
 
@@ -43,16 +43,15 @@ Done once for the whole Installation: one bot serves every Workspace. Hosted cus
 
 A bot has one messaging endpoint, so a test setup and a live Installation each need their own.
 
-### 2. Switch it on in Ziffr
+### 2. Set it up in Ziffr
 
-Set the preview switch where Ziffr runs, and restart:
+Ziffr needs its public address where it runs:
 
 ```sh skip="settings from an Azure Bot"
 ZIFFR_SITE_URL=https://ziffr.example.com
-ZIFFR_TEAMS_PREVIEW=1
 ```
 
-Then give Ziffr the three values, either on **Installation settings** (`/installation`, under **Microsoft Teams**; the section appears only with the preview switch, see the [user guide](../user-guide/18-installation-settings.md#microsoft-teams)) or in the server's settings, which win over the page:
+Then give Ziffr the three values, either on **Installation settings** (`/installation`, under **Microsoft Teams**, see the [user guide](../user-guide/18-installation-settings.md#microsoft-teams)) or in the server's settings, which win over the page:
 
 ```sh skip="settings from an Azure Bot"
 ZIFFR_TEAMS_APP_ID=<Application (client) ID>
@@ -60,7 +59,7 @@ ZIFFR_TEAMS_APP_SECRET=<client secret value>
 ZIFFR_TEAMS_TENANT_ID=<Directory (tenant) ID>
 ```
 
-The page seals the client secret with `ZIFFR_SECRETS_KEY` and never shows it again. Teams stays off unless the switch, all three values and a public `https` `ZIFFR_SITE_URL` are there.
+The page seals the client secret with `ZIFFR_SECRETS_KEY` and never shows it again. Teams stays off unless all three values and a public `https` `ZIFFR_SITE_URL` are there.
 
 Ziffr connects out only to `login.microsoftonline.com`, `login.botframework.com` and `smba.trafficmanager.net`. Contacts who link their own account confirm it by email, so they need [mail](email.md) set up.
 

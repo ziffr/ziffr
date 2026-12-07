@@ -15,7 +15,7 @@ import { mySlackLink } from "@ziffr/core/slack-people";
 import { telegramConnection } from "@ziffr/core/telegram-connection";
 import { myTelegramLink } from "@ziffr/core/telegram-people";
 import { myTeamsLink } from "@ziffr/core/teams-people";
-import { teamsPreview } from "@ziffr/core/teams-api";
+import { teamsOffered } from "@ziffr/core/teams-api";
 import { whatsAppChoiceOffered } from "@ziffr/core/whatsapp-send";
 import { listOwnPersonalWebhooks } from "@ziffr/core/personal-webhooks";
 import { workspaceQuickAdd } from "@ziffr/core/workspace-settings";
@@ -67,7 +67,7 @@ export default async function ChannelsPage() {
     mail,
     slack: { on: Boolean(slack.team), linked: slackLink },
     telegram: { on: telegram.enabled, linked: Boolean(telegramLink) },
-    teams: teamsLink || teamsPreview() ? { on: Boolean(teamsLink), linked: Boolean(teamsLink?.linked) } : null,
+    teams: teamsLink || (await teamsOffered(actor.workspaceId)) ? { on: Boolean(teamsLink), linked: Boolean(teamsLink?.linked) } : null,
     whatsapp: { on: whatsapp.team, linked: whatsapp.mine },
   });
   const usable = channels.filter((c) => c.state === "connected").map((c) => c.id);

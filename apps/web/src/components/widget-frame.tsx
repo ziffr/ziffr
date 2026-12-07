@@ -593,7 +593,7 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
           <FieldLabel htmlFor={`${fieldId}-via`}>Send via</FieldLabel>
           <NativeSelect id={`${fieldId}-via`} value={via} onChange={(e) => setVia(e.target.value as ConnectorId | "")} className="w-full">
             <NativeSelectOption value="">{others.find((p) => p.id === assignee)?.name.split(" ")[0] ?? "Their"}&rsquo;s choice</NativeSelectOption>
-            {/* Teams is still a preview (spec 0076), so it is not picked for one message here yet. */}
+            {/* Teams is not among the ways picked for one message here (spec 0076). */}
             {(data.ticketsOffered ? CONNECTOR_IDS : CHOOSABLE_CONNECTOR_IDS).filter((c) => c !== "teams").map((c) => <NativeSelectOption key={c} value={c}>{CONNECTORS[c].label}</NativeSelectOption>)}
           </NativeSelect>
         </Field>

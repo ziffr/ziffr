@@ -40,7 +40,7 @@ export function teamsClaimOf(activity: { id: string; conversation: { id: string 
   };
 }
 
-/** Starts the fake and sets the Teams settings, preview included; `stop` ends it and puts the settings back. */
+/** Starts the fake and sets the Teams settings; `stop` ends it and puts the settings back. */
 export async function fakeTeams() {
   const appId = randomUUID();
   const tenantId = randomUUID();
@@ -92,7 +92,7 @@ export async function fakeTeams() {
   const address = server.address();
   base = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
   const settings: Record<string, string> = {
-    ZIFFR_TEAMS_PREVIEW: "1", ZIFFR_TEAMS_APP_ID: appId, ZIFFR_TEAMS_APP_SECRET: secret, ZIFFR_TEAMS_TENANT_ID: tenantId,
+    ZIFFR_TEAMS_APP_ID: appId, ZIFFR_TEAMS_APP_SECRET: secret, ZIFFR_TEAMS_TENANT_ID: tenantId,
     ZIFFR_TEAMS_API_URL: base, ZIFFR_SITE_URL: "https://ziffr.example.test",
   };
   const before = Object.fromEntries(Object.keys(settings).map((k) => [k, process.env[k]]));
