@@ -80,6 +80,9 @@ setInterval(() => {
   // turn with nothing to do is a few counts, and without ZIFFR_SECRETS_KEY it only answers that it waits.
   if (now.getUTCMinutes() % 5 === 2) void call("workspace-keys");
   if (now.getUTCMinutes() === 0) void call("workflows");
+  // Account and Workspace deletions (spec 0071): every five minutes, four past. Only requests whose day has come run;
+  // without this call they wait for ever.
+  if (now.getUTCMinutes() % 5 === 4) void call("account-deletions");
   // Heads-ups (spec 0041): every hour, ten past; a Workspace is scanned at most every six hours, so most calls are a few counts.
   if (now.getUTCMinutes() === 10) void call("heads-ups");
   // Release Reminders (spec 0081): every hour, half past; each list is reminded at most once per period, so most calls are a few counts.
@@ -102,4 +105,4 @@ setInterval(() => {
   if (now.getUTCHours() === 2 && now.getUTCMinutes() === 40) void call("retention");
 }, 15_000);
 writeFileSync(ALIVE, "");
-console.log(`Ziffr clock: calling ${APP} (Workflows and Heads-ups hourly, replies from the Mailbox every minute, deliveries and the Workspace Keys' re-encryption every five minutes${DEMO_RESET ? (DEMO_CHANGES ? ", the demo's reset every 15 minutes when it was changed" : ", the demo's seed nightly at 03:30 UTC where it is offered") : ""}${TRIAL_CLEANUP ? ", trials hourly where they are offered" : ""}, unused Workspaces daily, Retention daily at 02:40 UTC${USAGE_FEED ? ", the Usage Feed daily at 05:00 UTC" : ""}).`);
+console.log(`Ziffr clock: calling ${APP} (Workflows and Heads-ups hourly, replies from the Mailbox every minute, deliveries, deletions that are due and the Workspace Keys' re-encryption every five minutes${DEMO_RESET ? (DEMO_CHANGES ? ", the demo's reset every 15 minutes when it was changed" : ", the demo's seed nightly at 03:30 UTC where it is offered") : ""}${TRIAL_CLEANUP ? ", trials hourly where they are offered" : ""}, unused Workspaces daily, Retention daily at 02:40 UTC${USAGE_FEED ? ", the Usage Feed daily at 05:00 UTC" : ""}).`);
