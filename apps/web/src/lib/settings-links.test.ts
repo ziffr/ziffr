@@ -9,20 +9,28 @@ describe("the sidebar's Workspace tree and Settings list", () => {
     expect(settingsGroups("guest")).toEqual([]);
   });
   it("shows Owners and Admins everything, Members only what they can use", () => {
-    for (const role of ["owner", "admin"] as const) expect(hrefs(role)).toEqual(expect.arrayContaining(["/settings/feeds", "/settings/webhooks", "/settings/usage", "/audit", "/settings/workspace#retention"]));
+    for (const role of ["owner", "admin"] as const) expect(hrefs(role)).toEqual(expect.arrayContaining(["/settings/usage", "/audit"]));
+    // What connects the Workspace to other systems is under Connectors (spec 0095); search still finds it, for these roles only.
+    const connecting = ["/connectors/coming-in/feeds", "/connectors/going-out/webhooks", "/connectors/going-out/keys"];
+    for (const role of ["owner", "admin"] as const) expect(workspaceLinks(role).map((l) => l.href)).toEqual(expect.arrayContaining(connecting));
+    for (const role of ["member", "guest"] as const) for (const href of connecting) expect(workspaceLinks(role).map((l) => l.href)).not.toContain(href);
+    for (const role of ["owner", "admin", "member"] as const) {
+      expect(settingsGroups(role).map((g) => g.label)).toEqual(["Workspace", "Design and content", "Records"]);
+      for (const href of ["/settings/keys", "/settings/workspace#retention"]) expect(hrefs(role)).not.toContain(href);
+    }
     for (const role of ["owner", "admin"] as const) {
       expect(hrefs(role)).not.toContain("/settings/plan");
       expect(workspaceLinks(role).map((l) => l.href)).toContain("/settings/plan");
     }
-    for (const href of ["/settings/feeds", "/settings/webhooks", "/settings/usage", "/audit", "/settings/plan", "/settings/workspace#retention"]) expect(hrefs("member")).not.toContain(href);
-    expect(hrefs("member")).toEqual(expect.arrayContaining(["/settings/workspace", "/themes", "/settings/packs", "/settings/keys", "/changes"]));
+    for (const href of ["/settings/usage", "/audit", "/settings/plan"]) expect(hrefs("member")).not.toContain(href);
+    expect(hrefs("member")).toEqual(expect.arrayContaining(["/settings/workspace", "/themes", "/settings/packs", "/changes"]));
     expect(workspaceTree("member").map((l) => l.label)).toEqual(["Members and Groups", "My content", "Workflows", "Connectors", "Settings"]);
   });
   it("lists the Library, next to Packs, for everyone but Guests", () => {
     for (const role of ["owner", "admin", "member"] as const) {
       expect(hrefs(role)).toContain("/settings/library");
       expect(workspaceLinks(role).map((l) => l.href)).toContain("/settings/library");
-      expect(hrefs(role).indexOf("/settings/library")).toBe(hrefs(role).indexOf("/settings/packs") + 1);
+      expect(settingsGroups(role)[1].links.map((l) => l.href)).toEqual(["/themes", "/settings/library", "/settings/tags", "/settings/packs"]);
     }
     expect(workspaceLinks("guest").map((l) => l.href)).not.toContain("/settings/library");
     expect(hrefs("guest")).toEqual([]);

@@ -32,10 +32,11 @@ export function tipMail(i: { tip: Tip; to: string; name: string | null; site: st
     ...(i.tip.picture ? { picture: { src: `${site}${i.tip.picture.path}`, alt: i.tip.picture.alt } } : {}),
     more,
     stop: { label: "To get no more tips", link: "Stop these tips", url: stop },
+    preferences: `${site}/settings/emails`,
     sentBy: "Sent by Ziffr, because you said yes to tips.",
   });
   const link = more.map((m) => `\n\n${m.label}: ${m.url}`).join("");
-  return { to: i.to, subject: i.tip.heading, text: `${words}${link}\n\n${closing}\n\n--\nTo get no more tips: ${stop}`, html, action, unsubscribe: stop };
+  return { to: i.to, subject: i.tip.heading, text: `${words}${link}\n\n${closing}\n\n--\nTo get no more tips: ${stop}\nEmail preferences:\n<${site}/settings/emails>`, html, action, unsubscribe: stop };
 }
 
 /** The sender of Tips: ZIFFR_TIPS_MAIL_FROM where it is one plain address (with a name if given), else null for the
@@ -45,9 +46,9 @@ export function tipsSender(settings: Settings): string | null {
   return isAddress(raw.match(/<([^>]+)>\s*$/)?.[1] ?? raw) ? raw : null;
 }
 
-/** Failures that happen before a mail server can have taken a message: the connection or the sign-in to it. A time-out
+/** Failures (also asked by the Welcome Email) that happen before a mail server can have taken a message: the connection or the sign-in to it. A time-out
  * or a dropped connection is not among them, since the message may be on its way. */
-const neverLeft = (e: unknown) => {
+export const neverLeft = (e: unknown) => {
   const { code, syscall } = (e ?? {}) as { code?: string; syscall?: string };
   return ["EAUTH", "EDNS", "EPRIVATEHOST", "EBADADDRESS"].includes(code ?? "") || syscall === "connect" || syscall === "getaddrinfo";
 };

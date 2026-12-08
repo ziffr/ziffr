@@ -11,7 +11,7 @@ import * as log from "@ziffr/core/webhook-log";
 export async function createWebhook(input: { name: string; url: string; events: string[] }) {
   return attempt(async () => {
     const r = await hooks.createWebhook(await currentActor(), { name: String(input?.name ?? ""), url: String(input?.url ?? ""), events: Array.isArray(input?.events) ? input.events.map(String) : [] });
-    revalidatePath("/settings/webhooks");
+    revalidatePath("/connectors/going-out/webhooks");
     return r;
   });
 }
@@ -23,7 +23,7 @@ export async function updateWebhook(id: string, change: { name?: string; events?
       ...(change?.name !== undefined ? { name: String(change.name) } : {}),
       ...(Array.isArray(change?.events) ? { events: change.events.map(String) } : {}),
     });
-    revalidatePath("/settings/webhooks");
+    revalidatePath("/connectors/going-out/webhooks");
   });
 }
 
@@ -31,7 +31,7 @@ export async function updateWebhook(id: string, change: { name?: string; events?
 export async function replaceWebhookSecret(id: string) {
   return attempt(async () => {
     const r = await hooks.replaceWebhookSecret(await currentActor(), String(id));
-    revalidatePath("/settings/webhooks");
+    revalidatePath("/connectors/going-out/webhooks");
     return r.secret;
   });
 }
@@ -40,7 +40,7 @@ export async function replaceWebhookSecret(id: string) {
 export async function setWebhookEnabled(id: string, enabled: boolean) {
   return attempt(async () => {
     await hooks.setWebhookEnabled(await currentActor(), String(id), enabled === true);
-    revalidatePath("/settings/webhooks");
+    revalidatePath("/connectors/going-out/webhooks");
   });
 }
 
@@ -48,7 +48,7 @@ export async function setWebhookEnabled(id: string, enabled: boolean) {
 export async function deleteWebhook(id: string) {
   return attempt(async () => {
     await hooks.deleteWebhook(await currentActor(), String(id));
-    revalidatePath("/settings/webhooks");
+    revalidatePath("/connectors/going-out/webhooks");
   });
 }
 
@@ -56,7 +56,7 @@ export async function deleteWebhook(id: string) {
 export async function sendTestWebhook(id: string) {
   return attempt(async () => {
     await log.sendTestWebhook(await currentActor(), String(id));
-    revalidatePath("/settings/webhooks");
+    revalidatePath("/connectors/going-out/webhooks");
   });
 }
 
@@ -64,6 +64,6 @@ export async function sendTestWebhook(id: string) {
 export async function resendWebhookSend(sendId: string) {
   return attempt(async () => {
     await log.resendWebhookSend(await currentActor(), String(sendId));
-    revalidatePath("/settings/webhooks");
+    revalidatePath("/connectors/going-out/webhooks");
   });
 }

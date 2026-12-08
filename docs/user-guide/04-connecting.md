@@ -4,6 +4,16 @@
 
 Ziffr is only as good as the numbers that reach it. This chapter shows the ways numbers come in, the ways Ziffr reaches people, and the ways numbers go back out.
 
+## Where to start in the app
+
+**Workspace → Connectors** has three tabs. Under the list on each is a **How to** link to the written steps:
+
+- **Apps**: email, the chat apps and AI assistants.
+- **Coming in**: replies from people, form links, [Feeds](#feeds-numbers-from-other-systems) and sending from a program.
+- **Going out**: messages to people, [Webhooks](#how-numbers-go-out), Access Keys and links that show data.
+
+You see only what you may use. A Guest has **Apps** and **Going out**, for their own chat accounts and what Ziffr sent them.
+
 ## How numbers come in
 
 Each Metric says which **Sources** it accepts. You can turn on several for the same Metric.
@@ -74,7 +84,7 @@ A **Connector** links Ziffr to an outside service people already use. Through it
 - **Slack** is connected once per Workspace by an Owner or Admin. Ziffr then sends direct messages with a side bar in the Theme's accent colour; people answer in the message's thread or press a button: to approve an Unusual Value, to enter all the numbers of one message (**Enter all**), or to answer a [question for a note](10-metrics.md#asking-for-a-note) (**Add a note**, **No note**). Slack's bot name and icon are set with the Slack app. Telegram messages keep the same words and buttons; the bot's name and picture are set in BotFather.
 - **Telegram** reaches only people who linked their own account. It is turned on per Workspace.
 - **Microsoft Teams** is offered only where whoever runs this Ziffr set up a Teams bot, and an Owner or Admin connects it to a Workspace once ([Microsoft Teams](16-workspace-settings.md#microsoft-teams)).
-- **WhatsApp** is a preview, offered only where whoever runs this Ziffr switched it on. An Owner or Admin connects the Workspace's own Meta account ([WhatsApp](16-workspace-settings.md#whatsapp)), and people link their own WhatsApp. Meta charges your WhatsApp Business account; Ziffr adds nothing. Steps at Meta: the [WhatsApp guide](../guides/whatsapp.md). Without a connection WhatsApp only fills the Outbox. **Ticket systems** are not live yet. Their Connectors are there so you can try how it would work: the Connectors page lets you play the other side.
+- **WhatsApp** is a preview, offered only where whoever runs this Ziffr switched it on. An Owner or Admin connects the Workspace's own Meta account ([WhatsApp](16-workspace-settings.md#whatsapp)), and people link their own WhatsApp. Meta charges your WhatsApp Business account; Ziffr adds nothing. Steps at Meta: the [WhatsApp guide](../guides/whatsapp.md). Without a connection WhatsApp only fills the Outbox.
 
 Each person sets a **Delivery Preference** under **Your channels**: where they want to receive questions, tasks, reminders and replies. The team sets a default, and whoever sends a question can choose another channel for that one message.
 

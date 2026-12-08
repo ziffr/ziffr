@@ -105,7 +105,7 @@ function CreatedNote({ derived, total, note, demo, tagsLeftOut }: { derived: boo
     <Card className="mb-3"><CardContent>
       <span className="font-medium">Metric created.</span>{" "}
       {total ? "It adds up other Metrics, so nobody is asked for it: a period has a sum once every one counted in it has a value." : derived ? "It is calculated from other Metrics, so nobody is asked for it: it has a value in each period its inputs do." : <>It has no values yet. {note}</>}
-      {demo && !derived && <>{" "}<PhoneAwareLink plain href="/connectors/sources" className="font-medium underline">Go to Sources</PhoneAwareLink> to answer it.</>}
+      {demo && !derived && <>{" "}<PhoneAwareLink plain href="/connectors/coming-in/replies" className="font-medium underline">Go to Replies</PhoneAwareLink> to answer it.</>}
       {tagsLeftOut.length > 0 && <p className="mt-1">The Tag limits (10 per Metric, 200 in the Workspace) kept {tagsLeftOut.map((t) => `“${t}”`).join(", ")} off it. Merge or delete Tags that are not needed, then add them by hand.</p>}
     </CardContent></Card>
   );

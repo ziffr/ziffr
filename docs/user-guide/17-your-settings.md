@@ -1,9 +1,9 @@
 <!-- part: Screen by screen -->
-<!-- screens: apps/web/src/app/settings/appearance/**, apps/web/src/app/login/**, apps/web/src/app/demo/**, apps/web/src/app/settings/schedule/**, apps/web/src/app/schedule/**, apps/web/src/app/settings/profile/**, apps/web/src/app/my-data/**, apps/web/src/components/my-data-download.tsx, apps/web/src/app/settings/deliveries/**, apps/web/src/app/settings/alerts/**, apps/web/src/components/alerts.tsx, apps/web/src/app/settings/assistants/**, apps/web/src/app/settings/your-webhooks/**, apps/web/src/app/oauth/authorize/**, apps/web/src/components/app-shell.tsx, apps/web/src/components/nav-parts.tsx, apps/web/src/components/view-as.tsx, apps/web/src/components/demo-controls.tsx, apps/web/src/app/home-parts/demo-tour-card.tsx, apps/web/src/lib/demo-tour-steps.ts, apps/web/src/components/legal-footer.tsx -->
+<!-- screens: apps/web/src/app/settings/appearance/**, apps/web/src/app/login/**, apps/web/src/app/demo/**, apps/web/src/app/settings/schedule/**, apps/web/src/app/schedule/**, apps/web/src/app/settings/profile/**, apps/web/src/app/my-data/**, apps/web/src/components/my-data-download.tsx, apps/web/src/app/settings/deliveries/**, apps/web/src/app/settings/emails/**, apps/web/src/app/settings/alerts/**, apps/web/src/components/alerts.tsx, apps/web/src/app/settings/assistants/**, apps/web/src/app/settings/your-webhooks/**, apps/web/src/app/oauth/authorize/**, apps/web/src/components/app-shell.tsx, apps/web/src/components/nav-parts.tsx, apps/web/src/components/view-as.tsx, apps/web/src/components/demo-controls.tsx, apps/web/src/app/home-parts/demo-tour-card.tsx, apps/web/src/lib/demo-tour-steps.ts, apps/web/src/components/legal-footer.tsx -->
 <!-- covers: packages/core/src/appearance.ts, packages/core/src/profile.ts, packages/core/src/deliveries.ts, packages/core/src/schedule.ts; terms: Delivery, Prompt -->
 # Signing in and your own settings
 
-This chapter covers what is yours rather than the team's: signing in, the demo, the sidebar, and your own pages: **My schedule**, **Your profile**, **Appearance**, **Your channels** and **Your Alerts**. Everyone has them, whatever their role. All but **My schedule** are under [Your settings](#your-settings). The team's pages are in [Workspace settings](16-workspace-settings.md).
+This chapter covers what is yours rather than the team's: signing in, the demo, the sidebar, and your own pages: **My schedule**, **Your profile**, **Appearance**, **Your channels**, **Emails** and **Your Alerts**. Everyone has them, whatever their role. All but **My schedule** are under [Your settings](#your-settings). The team's pages are in [Workspace settings](16-workspace-settings.md).
 
 ## Signing in
 
@@ -261,7 +261,7 @@ Dashboards and Decks follow your Appearance too: when it is dark, a [Theme](14-d
 
 ## Your channels
 
-Open **Your settings** and choose **Channels**. It says where Ziffr reaches you in the current Workspace, when, what else it tells you, and how you send it numbers. You can only change your own.
+Open **Your settings** and choose **Channels**. It says where Ziffr reaches you in the current Workspace, when, and how you send it numbers. What is sent by email is chosen on [Emails](#emails), which this page links under **What Ziffr sends by email**. You can only change your own.
 
 ### Where you get what
 
@@ -290,14 +290,6 @@ WhatsApp is a [preview](16-workspace-settings.md#whatsapp), offered once an Owne
 
 Picking **WhatsApp** here is your choice alone: Ziffr never turns to it when another way fails, because **Meta charges the Workspace's WhatsApp Business account** (Ziffr adds nothing). Answer by replying, or with a number alone when one request waits. **Stop these** stops requests and reminders there only. Approvals are decided in Ziffr, never on WhatsApp: the message about one asks for no reply and ends with the link to approve or send back.
 
-### Requests for numbers by email
-
-You stop them with **Unsubscribe from these emails** at the foot of one of these emails, or your mail app's own unsubscribe button. Questions, tasks and replies keep coming. The link opens a page that asks **Stop being asked for numbers by email?**; nothing stops until you press **Stop asking me by email**. The page that follows offers **Undo** for 30 minutes, which needs no sign-in. Using the old email again later never switches anything back on.
-
-The owners of the Metrics you are asked for are told once (see [Metrics](10-metrics.md#when-someone-unsubscribes)). Nobody can switch your emails back on for you. The owner of such a Metric can have Ziffr send you one email that asks whether you want them again, at most once in 30 days: nothing changes unless you open its link and confirm. The link works once, for seven days, and only goes to the address you unsubscribed from.
-
-While they are stopped, this page says **You stopped requests for numbers by email**, with **Get them again**. Every Metric you send values for says so too, with **Get them by email again**.
-
 ### Quiet hours
 
 Under **When**, **Quiet hours**, you choose the hours of the night and the whole days (the weekend, say) when Ziffr should leave you alone: from 19:00 until 07:00, and all day Saturday and Sunday. Requests for numbers, reminders, Alerts, Heads-ups and checklist items by message that would arrive then wait, and are sent when your quiet hours end; none is dropped. The times are in the time zone you pick there, or in the Workspace's. A Due Date does not move: only the message waits, so something due on Monday morning may be asked for first thing, when your quiet hours end.
@@ -307,18 +299,6 @@ If you set nothing, you follow the Workspace's default, if its Owners or Admins 
 ### Away
 
 Under **Away**, pick the first and the last day you are **Away**. The page names your **Stand-ins** and the Metrics each one covers (only Metrics you can see; a Guest is told no names). While you are away, Prompts meant for you go to your **Stand-in**, and the Metric Owner and the Workflow's owner may enter a value for you (marked as entered by them; you are told through your Delivery Preference, and Quiet Hours hold the message). You can replace it with your own until the period is locked. An Approval waiting for you [moves to someone else](11-workflows.md#when-the-approver-is-not-there). The dates are saved as soon as both are set; **Clear** removes them. Owners and Admins can also set your Away dates on **Members and Groups**.
-
-### Heads-ups
-
-Under **What else Ziffr tells you** you choose whether Ziffr shows you the [Heads-ups](13-analyze.md#heads-ups) it notices and whether it also tells you by message. **Heads-ups** (shown under Analyze) is on unless you turn it off; turning it off also stops the messages. **Also send me the strongest ones** is off until you turn it on. Then the strongest Heads-ups you were not told yet reach you by your Delivery Preference for replies and updates, at most 3 in any 7 days, each once (one that ended and came back can be sent again). Quiet hours hold them like an Alert, and one is not sent after you lose sight of either of its Metrics. A message cannot be answered; open Ziffr. An email has a link to stop Heads-ups by message. Leaving a Workspace removes these choices. **Metrics you muted** lists the Metrics you muted from a Heads-up, with **Hear about it again**; only Metrics you can still see are listed. Heads-up choices are yours alone and can't be changed in the demo.
-
-Owners also find **Unused items, once a month by email** here. It is ticked at first. It is the monthly usage email described under Usage in [Workspace settings](16-workspace-settings.md), and it is one setting for all the workspaces you own, not one per workspace. **Unsubscribe from this digest** at the foot of every such email does the same with no sign-in. Admins, Members and Guests never get the email and do not see the box.
-
-### Tips by email
-
-Under **What else Ziffr tells you**, **Tips by email** says whether you want Tips: now and then, one short mail about something Ziffr can do that you have not used, more at first and fewer later. It is off until you say yes, here or on the card Home shows once, and only you can switch it on. It is one choice for you, in all your Workspaces, and does not change how you are asked for numbers. You see it only where whoever runs this Ziffr has switched [Tips](18-installation-settings.md#tips) on, if you are an Owner, Admin or Member of a Workspace; never in the demo.
-
-A Tip is an email, whichever way you are asked for numbers. The first comes the day after your yes, the next ones a few days apart and then at most every second week. It holds your name, a few words, mostly a short moving picture made with made-up data, one button that opens the screen it is about (the one about bringing in a report also links the public instructions), and nothing about your numbers or other people. Your Ziffr serves the picture itself, and the words are complete without it. **Stop these tips** at its foot (or your mail program's own unsubscribe button) switches Tips off without signing in: the link asks first, then stops Tips and nothing else. You can switch them on again here.
 
 ### Send a value
 
@@ -354,6 +334,34 @@ If the team closes the post, your feedback shows **closed**; if they open it aga
 ## The question about Ziffr
 
 Now and then, where an Installation Admin has turned it on (hosted Ziffr does), a small card in the corner asks whether you like Ziffr. **Yes** offers a link to the Ziffr repository on GitHub, where you can star it if you want to; Ziffr tells GitHub nothing about you. **Not yet** asks what is missing, and your words go to the people who run this Ziffr without your name. **Not now** closes it, and it comes back after 30 days, then once more after 60; **Don't ask again** ends it. It never appears while you are looking at a form, in the demo, or on a shared View Link.
+
+## Emails
+
+Open **Your settings** and choose **Emails** to see every kind of email Ziffr sends you and to stop the optional ones. Notification emails and Tips link to it at their foot as **Email preferences**, and so does the welcome email; emails to people who do not sign in (Contacts, invited people, Release List Recipients) have only their own stop link. You can only change your own. The demo shows the page and changes nothing.
+
+Under **Set up elsewhere** are the rules kept on other pages: [Your Alerts](#your-alerts) (also the Workflows that tell you) and Quiet hours on **Your channels**.
+
+Under **Always sent** are the emails that cannot be stopped, each with the reason: sign-in; security; your account, Workspace and plan; work that waits for you; answers to what you did; invitations, shares and release notices (invitations and release notices carry their own stop link); and the one welcome email.
+
+### Requests for numbers by email
+
+You stop them with **Unsubscribe from these emails** at the foot of one of these emails, or your mail app's own unsubscribe button. Questions, tasks and replies keep coming. The link opens a page that asks **Stop being asked for numbers by email?**; nothing stops until you press **Stop asking me by email**. The page that follows offers **Undo** for 30 minutes, which needs no sign-in. Using the old email again later never switches anything back on.
+
+The owners of the Metrics you are asked for are told once (see [Metrics](10-metrics.md#when-someone-unsubscribes)). Nobody can switch your emails back on for you. The owner of such a Metric can have Ziffr send you one email that asks whether you want them again, at most once in 30 days: nothing changes unless you open its link and confirm. The link works once, for seven days, and only goes to the address you unsubscribed from.
+
+On **Emails** you also switch them off and on with **Requests for numbers and reminders**, for the current Workspace. While they are stopped, **Your channels** says **You stopped requests for numbers by email**, and every Metric you send values for says so too, with **Get them by email again**.
+
+### Heads-ups
+
+Under **You can stop these** you choose whether Ziffr shows you the [Heads-ups](13-analyze.md#heads-ups) it notices and whether it also tells you by message. **Heads-ups** (shown under Analyze) is on unless you turn it off; turning it off also stops the messages. **Also send me the strongest ones** is off until you turn it on. Then the strongest Heads-ups you were not told yet reach you by your Delivery Preference for replies and updates, at most 3 in any 7 days, each once (one that ended and came back can be sent again). Quiet hours hold them like an Alert, and one is not sent after you lose sight of either of its Metrics. A message cannot be answered; open Ziffr. An email has a link to stop Heads-ups by message. Leaving a Workspace removes these choices. **Metrics you muted** lists the Metrics you muted from a Heads-up, with **Hear about it again**; only Metrics you can still see are listed. Heads-up choices are yours alone and can't be changed in the demo.
+
+Owners also find **Unused items, once a month** here. It is ticked at first. It is the monthly usage email described under Usage in [Workspace settings](16-workspace-settings.md), and it is one setting for all the workspaces you own, not one per workspace. **Unsubscribe from this digest** at the foot of every such email does the same with no sign-in. Admins, Members and Guests never get the email and do not see the box.
+
+### Tips by email
+
+Under **You can stop these**, **Tips by email** says whether you want Tips: now and then, one short mail about something Ziffr can do that you have not used, more at first and fewer later. It is off until you say yes, here or on the card Home shows once, and only you can switch it on. It is one choice for you, in all your Workspaces, and does not change how you are asked for numbers. You see it only where whoever runs this Ziffr has switched [Tips](18-installation-settings.md#tips) on, if you are an Owner, Admin or Member of a Workspace; never in the demo.
+
+A Tip is an email, whichever way you are asked for numbers. The first comes the day after your yes, the next ones a few days apart and then at most every second week. It holds your name, a few words, mostly a short moving picture made with made-up data, one button that opens the screen it is about (the one about bringing in a report also links the public instructions), and nothing about your numbers or other people. Your Ziffr serves the picture itself, and the words are complete without it. **Stop these tips** at its foot (or your mail program's own unsubscribe button) switches Tips off without signing in: the link asks first, then stops Tips and nothing else. You can switch them on again here.
 
 ## Your Alerts
 

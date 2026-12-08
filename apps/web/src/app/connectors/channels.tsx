@@ -1,4 +1,4 @@
-// The channels of Connectors → Channels that need no panel of their own (GLOSSARY: Connector): email, and a chat app that
+// The apps of Connectors → Apps that need no panel of their own (GLOSSARY: Connector): email, and a chat app that
 // cannot be set up from this page. Whether a way is real comes from the core's whatWorksHere (spec 0021), so the page
 // says what the queue does. Installation Admins get a link to where a missing one is set up (#532).
 import Link from "next/link";
@@ -22,8 +22,8 @@ const SETUP_GUIDE: Partial<Record<ChannelId, string>> = {
 const LINK = `inline-flex min-h-8 items-center underline ${TAP}`;
 
 /** In the demo, the way to play the sender of a value. */
-export function TryLink({ label }: { label: string }) {
-  return <Link href="/connectors/sources" aria-label={`Try sending a value by ${label}`} className={LINK}>Try sending a value</Link>;
+function TryLink({ label }: { label: string }) {
+  return <Link href="/connectors/coming-in/replies" aria-label={`Try sending a value by ${label}`} className={LINK}>Try sending a value</Link>;
 }
 
 /** The setup guide of a chat app. */

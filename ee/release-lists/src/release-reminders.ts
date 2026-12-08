@@ -128,7 +128,7 @@ async function remindOne(list: ListRow, now: Date): Promise<keyof ReminderRun> {
   // A crash between the claim and the send leaves a "sending" row and that period's reminder is not retried: at most once, the safe direction.
   const words = reminderWords(named.name, names, names.length);
   // `quiet` makes it wait for the Owner's own Quiet Hours. Ziffr is the sender (null): it is a message to the Owner alone.
-  await deliverNotice(list.workspace_id, { recipientId: list.owner_id, senderId: null, subject: words.subject, text: words.text, link: "/settings/release-lists", quiet: true });
+  await deliverNotice(list.workspace_id, { recipientId: list.owner_id, senderId: null, subject: words.subject, text: words.text, link: "/connectors/going-out/release-lists", quiet: true });
   await db().from("release_list_reminders").update({ state: "sent" }).eq("list_id", list.id).eq("remind_every", list.remind_every).eq("period_start", due.period);
   return "sent";
 }

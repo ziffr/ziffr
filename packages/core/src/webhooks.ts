@@ -134,7 +134,7 @@ async function tellOwners(actor: Actor, what: string, name: string, address: str
     const { data } = await db().from("memberships").select("user_id").eq("workspace_id", actor.workspaceId).eq("role", "owner");
     for (const o of data ?? []) {
       if (o.user_id === actor.personId) continue;
-      await deliverNotice(actor.workspaceId, { recipientId: String(o.user_id), senderId: actor.personId, subject: `Webhook ${what}: ${name}`, text: `The Webhook "${name}" (${address}) was ${what}.`, link: "/settings/webhooks" });
+      await deliverNotice(actor.workspaceId, { recipientId: String(o.user_id), senderId: actor.personId, subject: `Webhook ${what}: ${name}`, text: `The Webhook "${name}" (${address}) was ${what}.`, link: "/connectors/going-out/webhooks" });
     }
   } catch (e) {
     console.error("Webhooks: could not tell the Owners:", (e as Error).message);

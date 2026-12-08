@@ -1,0 +1,27 @@
+// Connectors → Coming in → Feeds (specs 0012, 0095; GLOSSARY: Feed, Feed Key). Security: Owners and Admins only, never
+// in the demo, as the former Settings page; the core checks again and never returns a key's secret.
+import { currentActor } from "@/lib/viewer";
+import { isDemo } from "@/lib/auth";
+import { listFeeds } from "@ziffr/core/feeds";
+import { accessLog } from "@ziffr/core/access-log";
+import { Feeds } from "@/app/settings/feeds/feeds";
+import { SubPage } from "../../rows";
+
+const note = (text: string) => (
+  <SubPage tab="coming-in">
+    <p className="text-sm text-muted-foreground">{text}</p>
+  </SubPage>
+);
+
+export default async function FeedsSubPage() {
+  const actor = await currentActor();
+  if (await isDemo()) return note("The demo has no Feeds: a Feed Key there would write into a workspace everyone shares.");
+  if (actor.role !== "owner" && actor.role !== "admin") return note("Owners and Admins set up Feeds. Ask one of them to connect a system.");
+  const feeds = await listFeeds(actor);
+  const logs = Object.fromEntries(await Promise.all(feeds.flatMap((f) => f.keys).map(async (k) => [k.id, await accessLog(actor, k.id, 20)] as const)));
+  return (
+    <SubPage tab="coming-in" also={{ href: "/connectors/coming-in/send", label: "Send from a program" }}>
+      <Feeds feeds={feeds} logs={logs} />
+    </SubPage>
+  );
+}

@@ -1,5 +1,5 @@
 // Your channels (spec 0006, ticket #95; GLOSSARY: Channel, Delivery Preference, Away, Quiet Hours, Prompt): where Ziffr
-// reaches you, when, what else it tells you and how you send it numbers. Only your own; the Connectors page keeps the
+// reaches you, when and how you send it numbers; what is sent by email is chosen on the Emails page. Only your own; the Connectors page keeps the
 // team default and does the linking.
 import Link from "next/link";
 import { currentActor } from "@/lib/viewer";
@@ -8,7 +8,6 @@ import { myDeliverySettings, myProfile } from "@ziffr/core/profile";
 import { mailOn } from "@ziffr/core/mail";
 import { captureAddressState } from "@ziffr/core/capture-address";
 import { quietHours } from "@ziffr/core/quiet-hours";
-import { headsUpSettings, mutedMetrics } from "@ziffr/core/heads-up-state";
 import { myStandIns, type MyStandIn } from "@ziffr/core/my-stand-ins";
 import { slackConnection } from "@ziffr/core/slack-connection";
 import { mySlackLink } from "@ziffr/core/slack-people";
@@ -19,7 +18,6 @@ import { teamsOffered } from "@ziffr/core/teams-api";
 import { whatsAppChoiceOffered } from "@ziffr/core/whatsapp-send";
 import { listOwnPersonalWebhooks } from "@ziffr/core/personal-webhooks";
 import { workspaceQuickAdd } from "@ziffr/core/workspace-settings";
-import { tipChoice } from "@ziffr/core/tips";
 import { CONNECTORS } from "@ziffr/core/connectors/index";
 import { FormPage, SettingsSection } from "@/components/page-templates";
 import { Badge } from "@/components/ui/badge";
@@ -29,10 +27,8 @@ import { setMyQuietHours } from "@/app/settings-actions";
 import { AwayDates } from "@/app/team/screen";
 import { QuietHoursForm } from "../quiet-hours-form";
 import { channelList, type Channel } from "./channels";
-import { EmailStopped, SendChoices, UsageDigest } from "./form";
-import { HeadsUpForm } from "./heads-up-form";
+import { SendChoices } from "./form";
 import { QuickAddAddress } from "./quick-add-address";
-import { TipsSwitch } from "./tips-switch";
 
 const BUTTON = cn(buttonVariants({ variant: "outline" }), "max-md:min-h-11");
 const ROW = "flex min-h-14 items-center justify-between gap-3 py-2 text-sm";
@@ -59,8 +55,8 @@ function awayWords(standIns: MyStandIn[]): string {
 export default async function ChannelsPage() {
   const actor = await currentActor();
   const manages = actor.role === "owner" || actor.role === "admin";
-  const [settings, demo, quiet, heads, muted, standIns, me, mail, slack, slackLink, telegram, telegramLink, teamsLink, whatsapp, quickAddOn] = await Promise.all([
-    myDeliverySettings(actor), isDemo(), quietHours(actor), headsUpSettings(actor), mutedMetrics(actor), myStandIns(actor), myProfile(actor), mailOn(),
+  const [settings, demo, quiet, standIns, me, mail, slack, slackLink, telegram, telegramLink, teamsLink, whatsapp, quickAddOn] = await Promise.all([
+    myDeliverySettings(actor), isDemo(), quietHours(actor), myStandIns(actor), myProfile(actor), mailOn(),
     slackConnection(actor), mySlackLink(actor), telegramConnection(actor), myTelegramLink(actor), myTeamsLink(actor), whatsAppChoiceOffered(actor), workspaceQuickAdd(actor),
   ]);
   const channels = channelList({
@@ -79,13 +75,10 @@ export default async function ChannelsPage() {
   const byEmail = demo ? null : await captureAddressState(actor);
   const addressShown = Boolean(byEmail && (byEmail.since || byEmail.available || byEmail.why));
   const quickAdd = !demo && quickAddOn;
-  // Not offered in the demo, where Tips are off, or to someone they are not for.
-  // A failed read hides only the Tips switch, not the whole page.
-  const tips = await tipChoice(actor).catch(() => ({ offered: false, wants: null }));
   const chats = usable.filter((c) => c === "slack" || c === "telegram" || c === "teams").map((c) => CONNECTORS[c].label);
   const right = (c: Channel) => c.state === "connected" ? <Badge variant="outline">{demo ? "Example" : "Connected"}</Badge>
-    : c.state === "connect" ? <Link href={`/connectors#${c.id}-h`} className={BUTTON} aria-label={`Connect ${CONNECTORS[c.id].label}`}>Connect</Link>
-    : manages ? <Link href="/connectors" className={BUTTON} aria-label={`Set up ${CONNECTORS[c.id].label}`}>Set it up</Link>
+    : c.state === "connect" ? <Link href={`/connectors/apps/${c.id}`} className={BUTTON} aria-label={`Connect ${CONNECTORS[c.id].label}`}>Connect</Link>
+    : manages ? <Link href={`/connectors/apps/${c.id}`} className={BUTTON} aria-label={`Set up ${CONNECTORS[c.id].label}`}>Set it up</Link>
     : <span className="text-sm text-muted-foreground">Ask an Admin</span>;
   return (
     <FormPage title="Your channels" sub="Where Ziffr reaches you, and when.">
@@ -113,7 +106,6 @@ export default async function ChannelsPage() {
             {hooks.allowed && <p className="text-sm">Want tasks in another system? <Link href="/settings/your-webhooks" className="inline-block py-3 font-medium underline underline-offset-4">Set up a webhook</Link></p>}
           </div>
         )}
-        {settings.optedOut && <EmailStopped email={mail} />}
       </SettingsSection>
 
       <SettingsSection title="When">
@@ -129,10 +121,8 @@ export default async function ChannelsPage() {
         </div>
       </SettingsSection>
 
-      <SettingsSection title="What else Ziffr tells you">
-        <HeadsUpForm show={heads.show} byMessage={heads.byMessage} muted={muted} canEdit={!demo} />
-        {tips.offered && <TipsSwitch on={tips.wants === true} />}
-        {settings.usageDigest && <UsageDigest on={settings.usageDigest.on} email={!demo && mail} />}
+      <SettingsSection title="What Ziffr sends by email" description={settings.optedOut ? "You stopped requests for numbers by email." : "See every kind of email, and stop the optional ones."}>
+        <div><Link href="/settings/emails" className={BUTTON}>Email preferences</Link></div>
       </SettingsSection>
 
       {(quickAdd || addressShown) && (

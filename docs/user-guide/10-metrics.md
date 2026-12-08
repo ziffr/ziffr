@@ -248,7 +248,7 @@ A Metric with no Workflow has no Due Date: each value counts as it arrives.
 
 What is replaced, kept and undone is on one page: [How your numbers are kept](08-how-your-numbers-are-kept.md).
 
-After **Create metric**, the Metric's page opens with the note "Metric created. It has no values yet." Under it, one sentence says what really happened: who got a form link and a first request and by which way ("Ana got a form link and a first request by email."); that nobody submits it yet, with where to add Submitters; or, when this Ziffr sends no email, that nothing was sent and the request waits in the Outbox. Only the Metric's owner, who made it, sees who was asked. In the demo, where nothing is really sent, the note ends with **Go to Sources**, which opens the **Sources** tab of **Connectors** so you can answer the request there.
+After **Create metric**, the Metric's page opens with the note "Metric created. It has no values yet." Under it, one sentence says what really happened: who got a form link and a first request and by which way ("Ana got a form link and a first request by email."); that nobody submits it yet, with where to add Submitters; or, when this Ziffr sends no email, that nothing was sent and the request waits in the Outbox. Only the Metric's owner, who made it, sees who was asked. In the demo, where nothing is really sent, the note ends with **Go to Replies**, which opens **Replies from people** under **Connectors**, **Coming in**, so you can answer the request there.
 
 ## A Metric's page
 
@@ -648,7 +648,7 @@ The Metric shows it too, to its owner, its Editors and the person themselves, an
 
 - Under the person in **Who submits**: **Not asked by email (unsubscribed)** in place of the next request, or beside it when another way still reaches them.
 - Above the numbers, for the owner and Editors, when nobody is left to ask: **Nobody is asked for this number, so it will stay empty**, with **Choose someone else**.
-- Above the numbers, for the person: **You are not asked for this number by email**, with **Get them by email again**.
+- Above the numbers, for the person: **You are not asked for this number by email**, with **Get them by email again**; **Ask me now** says nothing was sent and leads to [Emails](17-your-settings.md#emails).
 
 Under the person, **Copy a link to send …** copies their personal form link, for those who may open it (the owner, Owners and Admins), when the Metric takes values by **Web form**: send it to them and they can still enter the number. The owner also has **Ask whether they want the emails again**: Ziffr sends the person one email, and nothing changes unless they confirm. It can be sent once in 30 days, only to the address they unsubscribed from, and the owner never sees its link. If a Contact's address was changed since, it is not sent.
 

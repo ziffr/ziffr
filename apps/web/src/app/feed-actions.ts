@@ -9,7 +9,7 @@ import * as feeds from "@ziffr/core/feeds";
 export async function createFeed(name: string) {
   return attempt(async () => {
     await feeds.createFeed(await currentActor(), String(name ?? ""));
-    revalidatePath("/settings/feeds");
+    revalidatePath("/connectors/coming-in/feeds");
   });
 }
 
@@ -17,7 +17,7 @@ export async function createFeed(name: string) {
 export async function renameFeed(feedId: string, name: string) {
   return attempt(async () => {
     await feeds.renameFeed(await currentActor(), String(feedId), String(name ?? ""));
-    revalidatePath("/settings/feeds");
+    revalidatePath("/connectors/coming-in/feeds");
   });
 }
 
@@ -25,7 +25,7 @@ export async function renameFeed(feedId: string, name: string) {
 export async function deleteFeed(feedId: string) {
   return attempt(async () => {
     await feeds.deleteFeed(await currentActor(), String(feedId));
-    revalidatePath("/settings/feeds");
+    revalidatePath("/connectors/coming-in/feeds");
   });
 }
 
@@ -33,7 +33,7 @@ export async function deleteFeed(feedId: string) {
 export async function createFeedKey(feedId: string, input: { name: string; expiresOn: string }) {
   return attempt(async () => {
     const r = await feeds.createFeedKey(await currentActor(), String(feedId), { name: String(input?.name ?? ""), expiresOn: String(input?.expiresOn ?? "") });
-    revalidatePath("/settings/feeds");
+    revalidatePath("/connectors/coming-in/feeds");
     return r.secret;
   });
 }
@@ -42,7 +42,7 @@ export async function createFeedKey(feedId: string, input: { name: string; expir
 export async function revokeFeedKey(keyId: number) {
   return attempt(async () => {
     await feeds.revokeFeedKey(await currentActor(), Number(keyId));
-    revalidatePath("/settings/feeds");
+    revalidatePath("/connectors/coming-in/feeds");
   });
 }
 

@@ -144,7 +144,7 @@ export async function unsubscribedNote(actor: Actor, b: { metrics: readonly { su
   const stops = await stoppedWays(actor.workspaceId, [...new Set(b.metrics.flatMap((m) => m.submitters))]);
   const ids = [...stops].filter(([, ways]) => ways.has("email")).map(([id]) => id);
   if (!ids.length) return null;
-  if (ids.length === 1 && ids[0] === actor.personId) return "You unsubscribed from requests by email, so no email asks you. Choose Get them again under Your channels.";
+  if (ids.length === 1 && ids[0] === actor.personId) return "You unsubscribed from requests by email, so no email asks you. Switch them on under Emails in your settings.";
   return `${listed(ids.map((id) => (id === actor.personId ? "You" : b.people.get(id)?.name ?? "Someone")))} unsubscribed from requests by email, so no email asks them.`;
 }
 

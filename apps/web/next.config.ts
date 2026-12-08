@@ -19,6 +19,12 @@ const nextConfig: NextConfig = {
   // The Changes page was called Activity (#524); bookmarks and old links keep working, filter included.
   async redirects() {
     return [
+      { source: "/connectors/sources", destination: "/connectors/coming-in", permanent: true },
+      // Spec 0095: what connects the Workspace to other systems moved under Connectors.
+      { source: "/connectors/send", destination: "/connectors/coming-in/send", permanent: true },
+      { source: "/settings/feeds", destination: "/connectors/coming-in/feeds", permanent: true },
+      { source: "/settings/webhooks", destination: "/connectors/going-out/webhooks", permanent: true },
+      { source: "/settings/release-lists", destination: "/connectors/going-out/release-lists", permanent: true },
       { source: "/activity", destination: "/changes", permanent: true },
       // View Designs and the Playground moved from Analyze into the Library in Workspace settings (#1030).
       { source: "/analyze/designs", destination: "/settings/library", permanent: true },

@@ -9,6 +9,7 @@ import { db } from "./db";
 import { demoChangesInEffect } from "./demo-reset-decision";
 import { trialSettings } from "./trials";
 import { tipsSwitchedOn } from "./tips-list";
+import { welcomeMailSwitchedOn } from "./welcome-mail-switch";
 import { TRIAL_LIMITS, trialLimitProblem } from "./trial-limits";
 import { trialLimitEnvironment } from "./trial-limits-in-effect";
 import { composed, forwardEnabled, headerSafe, isAddress, mailEnabled, smtpOptions, smtpTransportWith, type MailTransport } from "./mail";
@@ -143,6 +144,7 @@ const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_TRIAL_THEN: (v) => (v === "delete" || v === "keep" ? null : "Pick what happens when a trial ends."),
   ZIFFR_TRIAL_WEBHOOKS: (v) => (v === "true" || v === "false" ? null : "Pick whether trials may have Webhooks."),
   ZIFFR_TIPS: (v) => (v === "true" || v === "false" ? null : "Pick whether Tips are offered."),
+  ZIFFR_WELCOME_MAIL: (v) => (v === "true" || v === "false" ? null : "Pick whether the welcome email is sent."),
   ZIFFR_FEEDBACK_PROMPT: (v) => (v === "true" || v === "false" ? null : "Pick whether people are asked."),
   ZIFFR_FEEDBACK_MODE: (v) => (v === "direct" || v === "review" ? null : "Pick whether feedback is posted directly or reviewed first."),
   ZIFFR_FEEDBACK_PER_DAY: (v) => feedbackInstallationCapProblem(v),
@@ -258,7 +260,8 @@ async function sectionWorks(id: SettingsSectionId, settings: Record<string, stri
     return settings.ZIFFR_DEMO !== "0" ? { working: true, detail: "The login page offers Try the demo." } : { working: false, detail: "The login page does not offer the demo." };
   }
   if (id === "tips") {
-    return tipsSwitchedOn(settings) ? { working: true, detail: mailEnabled(settings) ? "People are asked whether they want Tips." : "People are asked whether they want Tips. Needs Mail to send any." } : { working: false, detail: "Nobody is asked." };
+    const welcome = welcomeMailSwitchedOn(settings) ? ` New people get a welcome email${mailEnabled(settings) ? "." : ", once Mail is set up."}` : "";
+    return tipsSwitchedOn(settings) ? { working: true, detail: `${mailEnabled(settings) ? "People are asked whether they want Tips." : "People are asked whether they want Tips. Needs Mail to send any."}${welcome}` } : { working: welcome !== "", detail: `Nobody is asked.${welcome}` };
   }
   if (id === "feedback") {
     const on = feedbackPromptOn(settings, hostedByCloud(settings));
