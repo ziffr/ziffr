@@ -472,6 +472,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "value-note-actions:removeNote",
     "value-note-actions:writeNote",
     "workflow-actions:deleteWorkflow",
+    "workflow-actions:duplicateWorkflow",
     "workflow-actions:saveWorkflow",
     "workflow-actions:setMetricWorkflow",
   ],

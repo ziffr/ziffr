@@ -20,6 +20,15 @@ export async function saveWorkflow(id: number | null, name: string, config: Work
   });
 }
 
+/** Duplicates a Workflow the person owns; returns the copy's id. */
+export async function duplicateWorkflow(id: number) {
+  return attempt(async () => {
+    const copy = await wf.duplicateWorkflow(await currentActor(), Number(id));
+    done();
+    return copy;
+  });
+}
+
 /** Deletes a Workflow. */
 export async function deleteWorkflow(id: number) {
   return attempt(async () => {
