@@ -8,6 +8,7 @@ import { isDemo } from "@/lib/auth";
 import { APPEARANCE_COOKIE, parseAppearance } from "@ziffr/core/appearance";
 import { currentActor, WORKSPACE_COOKIE } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
+import { FLASH_COOKIE } from "@/lib/flash";
 import * as profile from "@ziffr/core/profile";
 import * as businessFunction from "@ziffr/core/business-function";
 import * as optOut from "@ziffr/core/email-opt-out";
@@ -281,7 +282,10 @@ export async function requestWorkspaceDeletion(typedName: string) {
 export async function deleteWorkspaceNow(typedName: string) {
   return attempt(async () => {
     await workspaceDeletion.deleteWorkspaceNow(await currentActor(), typedName);
-    (await cookies()).delete(WORKSPACE_COOKIE);
+    const jar = await cookies();
+    jar.delete(WORKSPACE_COOKIE);
+    // Says "Workspace deleted" on the page they land on: only which message, never the Workspace's name.
+    jar.set(FLASH_COOKIE, "workspace-deleted", { path: "/", maxAge: 60, sameSite: "lax", httpOnly: false });
     revalidatePath("/", "layout");
     redirect("/");
   });
