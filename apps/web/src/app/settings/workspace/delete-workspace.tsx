@@ -21,7 +21,7 @@ const exportLink = <Link className="underline" href="/settings/export">Workspace
 const inSevenDays = () => new Date(Date.now() + 7 * 86_400_000).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 /** The section: for an Owner the ways to delete; for an Owner or Admin the day while a request waits. */
-export function DeleteWorkspace({ name, day, isOwner }: { name: string; day: string | null; isOwner: boolean }) {
+export function DeleteWorkspace({ name, day, isOwner, heldByPlan = false }: { name: string; day: string | null; isOwner: boolean; heldByPlan?: boolean }) {
   const [pending, start] = useTransition();
   const [typed, setTyped] = useState("");
   const { confirm, dialog } = useConfirm();
@@ -47,6 +47,13 @@ export function DeleteWorkspace({ name, day, isOwner }: { name: string; day: str
   };
   const waits = <p className="text-sm">Will be deleted on {day}. Until then everything works as before. Owners can take the {exportLink} first.</p>;
   if (!isOwner) return day ? <SettingsSection title={TITLE}>{waits}</SettingsSection> : null;
+  // A running plan: no way to delete is offered, only the way to the plan. A waiting request keeps its Cancel below.
+  if (heldByPlan && !day) return (
+    <SettingsSection title={TITLE}>
+      <p className="text-sm">This is the last Workspace of a running plan. The Billing Owner cancels the plan first; once the plan has ended you can delete the Workspace.</p>
+      <p><Link href="/settings/plan" className="inline-flex min-h-11 items-center text-sm underline underline-offset-2">Go to Plan and billing</Link></p>
+    </SettingsSection>
+  );
   // The name stands outside the label, so it can be selected and copied without the field taking the tap.
   const confirmName = (
     <>

@@ -36,7 +36,7 @@ import { workspaceAnnouncements } from "@ziffr/core/workspace-announcements";
 import { WorkspaceAnnouncements } from "./announcements";
 import { DeleteWorkspace } from "./delete-workspace";
 import { OldPlanLinks } from "./old-plan-links";
-import { workspaceDeletionNotice } from "@ziffr/core/workspace-deletion-request";
+import { workspaceDeletionHeldByPlan, workspaceDeletionNotice } from "@ziffr/core/workspace-deletion-request";
 
 // Names for country and currency codes, in English like the rest of the app; the code itself where none is known.
 const named = (codes: readonly string[], type: "region" | "currency") => {
@@ -57,6 +57,7 @@ export default async function WorkspaceSettingsPage() {
   const announcements = (actor.role === "owner" || actor.role === "admin") && !demo ? await workspaceAnnouncements(actor) : null;
   // A waiting deletion and the way to ask for one: Owners and Admins; the demo has none.
   const waiting = (actor.role === "owner" || actor.role === "admin") && !demo ? await workspaceDeletionNotice(actor) : null;
+  const heldByPlan = (actor.role === "owner" || actor.role === "admin") && !demo ? await workspaceDeletionHeldByPlan(actor) : false;
   // Accepts Offers is for Owners (who change it) and Admins (who read it); null hides the section.
   // Shown while the gate is on, and also while the Workspace still accepts after the gate was closed, so its Owner can end that.
   const canSeeOffers = (actor.role === "owner" || actor.role === "admin") && !demo;
@@ -95,7 +96,7 @@ export default async function WorkspaceSettingsPage() {
         {(actor.role === "owner" || actor.role === "admin") && !demo && <WorkspaceRetention retention={retention} canSet={actor.role === "owner"} />}
         {limits && <LimitsForm title="Limits" intro="What the people of this Workspace may do in a day or at most, within what this Installation allows. Lowering a limit never deletes or stops what exists: only what is new waits. Empty uses what the Installation allows." limits={limits} canEdit save={setWorkspaceSettableLimit} />}
         {announcements && <WorkspaceAnnouncements rows={announcements} />}
-        {!demo && (actor.role === "owner" || actor.role === "admin") && <DeleteWorkspace name={name} isOwner={actor.role === "owner"} day={waiting ? new Date(waiting.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : null} />}
+        {!demo && (actor.role === "owner" || actor.role === "admin") && <DeleteWorkspace name={name} heldByPlan={heldByPlan} isOwner={actor.role === "owner"} day={waiting ? new Date(waiting.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : null} />}
         {/* Owners only, in these words (spec 0028): no key, version or progress. */}
         {encrypted && <p className="text-sm text-muted-foreground">Encrypted with a key of its own. Deleting this Workspace destroys it.</p>}
     </FormPage>
