@@ -32,7 +32,7 @@ Only a Ziffr that is a demo and nothing else can do this, and only where the per
 
 ### Trying values in a demo that can be changed
 
-A public demo may let visitors try the work around a value. Then the line above every page says what you change is shared with every visitor and gone when the demo starts fresh, with the time to the next fresh start, and nothing is sent. You can type a value on a Metric's page, use a form link, paste from a spreadsheet, fill in for someone, ask yourself for a value with **Ask me now**, answer a Prompt as the person it went to (in the **Outbox** or the **Sources** simulators), approve, send back, confirm or correct a value, propose a Correction and accept it, lock or reopen a period, close a Workflow's period, run the Workflows as of a day, choose a Stand-in and set someone's Away dates. A message you send or an answer you give is recorded and shows in the Outbox; nothing leaves the demo, no email, Slack or Telegram message and no Webhook. It all stays short and plain: a value goes in for the last two years up to the current period, a paste holds at most 100 values, Away runs at most 30 days from today, and a text may not hold a web address. The demo may say "You have made a lot of changes" or "Another visitor just ran the Workflows" when a limit is reached, and when it is full it says when it starts fresh. A few things, such as the Monthly overview dashboard, October in short and the latest weeks of Weekly numbers, always stay as they are: "Everyone sees this one as it is." Dashboards are in [Dashboards](12-dashboards.md#trying-dashboards-in-the-demo), decks and Snapshots in [Decks and themes](14-decks-and-themes.md), Metrics and sharing in the next section. The last step of the tour, defining a Metric, works: the Metric is saved and everyone in the demo sees it until the demo starts fresh.
+A public demo may let visitors try the work around a value. Then the line above every page says what you change is shared with every visitor and gone when the demo starts fresh, with the time to the next fresh start, and nothing is sent. You can type a value on a Metric's page, use a form link, paste from a spreadsheet, fill in for someone, ask yourself for a value with **Ask me now**, answer a Prompt as the person it went to (in the **Outbox** or the simulators under **Replies from people**), approve, send back, confirm or correct a value, propose a Correction and accept it, lock or reopen a period, close a Workflow's period, run the Workflows as of a day, choose a Stand-in and set someone's Away dates. A message you send or an answer you give is recorded and shows in the Outbox; nothing leaves the demo, no email, Slack or Telegram message and no Webhook. It all stays short and plain: a value goes in for the last two years up to the current period, a paste holds at most 100 values, Away runs at most 30 days from today, and a text may not hold a web address. The demo may say "You have made a lot of changes" or "Another visitor just ran the Workflows" when a limit is reached, and when it is full it says when it starts fresh. A few things, such as the Monthly overview dashboard, October in short and the latest weeks of Weekly numbers, always stay as they are: "Everyone sees this one as it is." Dashboards are in [Dashboards](12-dashboards.md#trying-dashboards-in-the-demo), decks and Snapshots in [Decks and themes](14-decks-and-themes.md), Metrics and sharing in the next section. The last step of the tour, defining a Metric, works: the Metric is saved and everyone in the demo sees it until the demo starts fresh.
 
 ### Trying Metrics, questions and sharing in a demo that can be changed
 
@@ -258,7 +258,7 @@ After you sign in on a phone, a short hint titled **Add Ziffr to your home scree
 
 ## Screens made for a larger screen
 
-A phone is good for looking at numbers and for quick answers; building is easier with a larger screen. On a phone these screens show a note at the top that says "This is easier on a larger screen." and why: editing a dashboard, Workflows, the **Sources**, **Send values** and **Who gets what** tabs of Connectors, Packs, the Playground, Installation settings, Analyze and the import of a Workspace Export. Nothing is switched off: the screen is below the note and you may use it.
+A phone is good for looking at numbers and for quick answers; building is easier with a larger screen. On a phone these screens show a note at the top that says "This is easier on a larger screen." and why: editing a dashboard, Workflows, **Who gets what** under Connectors, Packs, the Playground, Installation settings, Analyze and the import of a Workspace Export. Nothing is switched off: the screen is below the note and you may use it.
 
 The note offers up to two things:
 
@@ -267,7 +267,7 @@ The note offers up to two things:
 
 ### Why can't I open this on my phone?
 
-Some pages, such as building dashboards, Connectors, Packs and Analyze, need room and a pointer, so on a phone Ziffr shows "This page needs a larger screen. Open it on a computer." instead of the page. Choose **Copy link** and open it on a computer; nothing is lost and nobody's rights change.
+Some pages, such as building dashboards, Workflows, Packs and Analyze, need room and a pointer, so on a phone Ziffr shows "This page needs a larger screen. Open it on a computer." instead of the page. Choose **Copy link** and open it on a computer; nothing is lost and nobody's rights change.
 
 This happens only where the person who runs this Ziffr has switched it on. Dashboards, Metrics, recording a value, the Schedule, Settings and the rest open on a phone as before, and a computer or a tablet never sees the notice.
 
@@ -276,7 +276,7 @@ From 640 pixels wide, such as on a laptop, the note is not shown.
 ## What to do next
 
 - **Bring in numbers from other systems.** Ask whoever looks after your systems to set up a Feed for numbers that already live in your CRM, shop or data warehouse. See [Connecting Ziffr](04-connecting.md).
-- **Connect Slack.** If your team works in Slack, an Owner or Admin connects it under **Workspace → Connectors**.
+- **Connect Slack.** If your team works in Slack, an Owner or Admin connects it under [Connectors → Apps](app:/connectors).
 - **Show the numbers outside.** Send investors or advisors a View Link to a dashboard.
 - **Set up your look.** Owners and Admins add your logo, colours and fonts as a Theme.
 
@@ -289,7 +289,11 @@ From 640 pixels wide, such as on a laptop, the note is not shown.
 | Build or open a dashboard | **Dashboards** |
 | Make slides | **Decks** |
 | Find out what drives a number | **Analyze** |
-| Invite someone | **Workspace → Members and Groups** |
+| Invite someone | [Workspace → Members and Groups](app:/team) |
+| Connect a chat app | [Connectors → Apps](app:/connectors) |
+| Bring numbers in from a program | [Connectors → Coming in](app:/connectors/coming-in) |
+| Make a key for a program of mine | Your own menu → [Your settings → Access Keys](app:/settings/keys) (not for Guests) |
+| See what Ziffr sent | [Connectors → Going out](app:/connectors/going-out) |
 | Choose how Ziffr reaches me, or say I am away | Your own menu in the sidebar → **Your channels** |
 | Change my name | Your own menu in the sidebar → **Your profile** |
 | See who changed access | **Workspace → Audit log** (Owners and Admins) |

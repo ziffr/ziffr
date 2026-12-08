@@ -1,6 +1,7 @@
 // The user guide's Markdown, turned into a page (docs/user-guide/README.md). Pure: no files, so it is tested on its own.
 // The chapters are written by whoever looks after the guide, not by programmers, so the output is kept to plain
-// Markdown: raw HTML is shown as text and only ordinary links survive.
+// Markdown: raw HTML is shown as text and only ordinary links survive. One form of our own, `app:/path`, links to a
+// fixed page of this app; elsewhere (the docs site) there is no app, so it is plain text there.
 import { Marked, type Tokens } from "marked";
 
 /** A chapter file's name: a number for its order, then the address it gets, e.g. `02-concepts.md` → /guide/concepts. */
@@ -8,6 +9,12 @@ export const CHAPTER_FILE = /^(\d+)-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$/;
 
 /** The address of a chapter inside the app. */
 export const chapterHref = (slug: string) => `/guide/${slug}`;
+
+/** The page an `app:` link names: a fixed path of plain lower-case words, else null. Nothing that could leave the app or
+ * add to the address gets through: no `//`, backslash, dot, `%`, query or fragment, and no `[id]` segment. */
+export function appPath(href: string): string | null {
+  return /^app:(\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?)$/.exec(href)?.[1] ?? null;
+}
 
 /** Text made safe to place inside HTML. */
 function escape(text: string): string {
@@ -20,8 +27,13 @@ export function headingId(text: string): string {
 }
 
 /** Where a link in a chapter leads. A link to another chapter's file (`04-connecting.md#feeds`), as it works when the
- * files are read on their own, leads to that chapter in the app. Other links keep only safe schemes: no `javascript:`. */
-export function linkTarget(href: string): { href: string; external: boolean } | null {
+ * files are read on their own, leads to that chapter in the app; an `app:` link leads to a page of the app (`app` is set).
+ * Other links keep only safe schemes: no `javascript:`. */
+export function linkTarget(href: string): { href: string; external: boolean; app?: boolean } | null {
+  if (href.startsWith("app:")) {
+    const path = appPath(href);
+    return path ? { href: path, external: false, app: true } : null;
+  }
   const [file, hash] = href.split("#", 2);
   const chapter = CHAPTER_FILE.exec(file.replace(/^\.\//, ""));
   if (chapter) return { href: chapterHref(chapter[2]) + (hash ? `#${headingId(hash)}` : ""), external: false };
@@ -88,7 +100,7 @@ export function renderGuide(markdown: string, glossary?: GlossaryLinks): string 
         if (!to) return inner;
         return to.external
           ? `<a href="${escape(to.href)}" target="_blank" rel="noopener noreferrer">${inner}</a>`
-          : `<a href="${escape(to.href)}">${inner}</a>`;
+          : `<a href="${escape(to.href)}"${to.app ? " data-app" : ""}>${inner}</a>`;
       },
       strong({ tokens, text }: Tokens.Strong) {
         const inner = `<strong>${this.parser.parseInline(tokens)}</strong>`;

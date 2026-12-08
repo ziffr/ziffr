@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { buildHelpIndex, chapterSections, plainText, type HelpIndex } from "./help-index-build";
 import { HELP_ROUTES, chapterForPath } from "./help-routes";
 import { searchHelp } from "./help-search";
-import { CHAPTER_FILE } from "./user-guide-render";
+import { CHAPTER_FILE, appPath } from "./user-guide-render";
 
 const guideDir = fileURLToPath(new URL("../../../../docs/user-guide", import.meta.url));
 const appDir = fileURLToPath(new URL("../app", import.meta.url));
@@ -44,6 +44,16 @@ describe("the help index", () => {
     expect(plainText("Before\n\n```sh\nrm -rf /\n```\n\n| a | b |\n| - | - |\n\nAfter **bold** [link](x.md)")).toBe("Before\nAfter bold link");
     const s = chapterSections("# T\n\nLead.\n\n## One\n\n```\n## not a heading\n```\n\ntext\n\n### Two\n\nmore", "T");
     expect(s.map((x) => [x.id, x.heading, x.text])).toEqual([["", "T", "Lead."], ["one", "One", "text"], ["two", "Two", "more"]]);
+  });
+});
+
+describe("the guide's app: links", () => {
+  it("each name a page of the app by its fixed path", () => {
+    const pages = new Set(pageRoutes().filter((p) => !p.includes("[")));
+    // Inline links and reference definitions alike.
+    const links = files.flatMap((f) => [...f.markdown.matchAll(/(?:\]\(|\]:\s*)<?(app:[^)>\s]*)/gi)].map((m) => [f.name, m[1]]));
+    expect(links.length).toBeGreaterThan(0);
+    for (const [name, href] of links) expect(pages.has(appPath(href) ?? ""), `${name}: ${href} is no page of the app`).toBe(true);
   });
 });
 

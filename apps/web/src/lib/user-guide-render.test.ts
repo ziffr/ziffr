@@ -11,6 +11,13 @@ describe("the user guide", () => {
     expect(renderGuide("[Next](02-concepts.md)")).toContain('<a href="/guide/concepts">Next</a>');
   });
 
+  it("links an app: link to that page of the app, and shows anything but a fixed path as text", () => {
+    expect(renderGuide("[Going out](app:/connectors/going-out)")).toContain('<a href="/connectors/going-out" data-app>Going out</a>');
+    expect(linkTarget("app:/")).toEqual({ href: "/", external: false, app: true });
+    for (const bad of ["app:", "app:team", "app://evil.example", "app:/\\evil.example", "app:https://evil.example", "app:/a//b", "app:/a/../b", "app:/%2fevil", "app:/team?next=x", "app:/team#x", "app:/metrics/[slug]", "app:/team/", "APP:/team"])
+      expect(linkTarget(bad), bad).toBeNull();
+  });
+
   it("opens outside links in a new tab and drops unsafe ones", () => {
     expect(renderGuide("[Slack](https://slack.com)")).toContain('target="_blank" rel="noopener noreferrer"');
     const html = renderGuide("[click](javascript:alert(1)) and [x](//evil.example) and [y](/\\evil.example)");

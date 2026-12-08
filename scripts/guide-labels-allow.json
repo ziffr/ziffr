@@ -7,7 +7,6 @@
   "Salesforce forecast": "a template name read from the n8n template catalogue at run time",
   "Pipedrive forecast": "a template name read from the n8n template catalogue at run time",
   "Your query": "an example field value in the guide",
-  "Settings, Feeds": "the guide's path of two sidebar names joined by a comma",
   "\"October 2026 is finished\"": "an example of a message text, built from the period",
   "Ask Anna for access": "built from the owner's name: \"Ask {name} for access\"",
   "A new template": "a choice built in the Save as menu from the saved templates",

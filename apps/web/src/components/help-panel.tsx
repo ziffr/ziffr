@@ -2,12 +2,12 @@
 // GLOSSARY: Slide-over. Help in the side panel (spec 0050): the "?" button in the app shell and the sidebar's Help entry open
 // the user guide beside the page: the chapter for the screen you are on or the list of chapters, a search over every chapter,
 // and any guide page read right there (Back goes one page back, "Wider" widens the panel). Nothing in it leaves the screen
-// except "Open full page", which opens a new tab. The search text is the guide's own, bundled at build time
+// except a link to a page of the app, and "Open full page", which opens a new tab. The search text is the guide's own, bundled at build time
 // (help-index.generated.json) and searched in the browser, so nothing typed leaves it; a page is fetched, already rendered,
 // from /api/guide/<chapter> when it is opened. No model is involved. The guides of the installed Packs are offered here too
 // (pack-guide-help.tsx): the Pack creators' words, listed and read through the core, apart from the user guide.
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, CircleHelp, ExternalLink } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -73,6 +73,8 @@ function PageView({ page, guide, valid, cache, onOpen, onBack }: { page: Page; g
   const [failed, setFailed] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   const article = useRef<HTMLElement>(null);
+  const router = useRouter();
+  const panel = useSlideOver();
   useEffect(() => {
     const hit = cache.get(page.slug);
     if (hit) { setLoaded(hit); return; }
@@ -95,6 +97,8 @@ function PageView({ page, guide, valid, cache, onOpen, onBack }: { page: Page; g
     const chapter = /^\/guide\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:#(.*))?$/.exec(href);
     if (href.startsWith("#") && article.current && top.current) scrollToId(article.current, href.slice(1), top.current);
     else if (chapter && valid.has(chapter[1])) onOpen(chapter[1], chapter[2] ?? "");
+    // An `app:` link goes to that page in this tab. The panel closes by itself on a new path, but not on the one it is on.
+    else if (a.hasAttribute("data-app")) { panel.close(); router.push(href); }
     else window.open(href, "_blank", "noopener,noreferrer");
   }
 

@@ -1,7 +1,7 @@
 // Copies the repository's docs into src/content/docs for Starlight (ticket #551): the folders stay the only
 // source, nothing is edited by hand. Per file it adds the title (the first "# " line), a sidebar order, and
 // rewrites relative links: to another page of the site becomes a site link, to anything else in the repository
-// (source, specs, JSON files) a GitHub link. Also writes the OpenAPI document for the API reference.
+// (source, specs, JSON files) a GitHub link. The user guide's `app:` links keep their words only: the site has no app. Also writes the OpenAPI document for the API reference.
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join, posix, relative, resolve } from "node:path";
@@ -95,7 +95,8 @@ function convert(file, page, text) {
   const lines = text.replace(/<!--[\s\S]*?-->\n?/g, "").split("\n").map((line) => {
     if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
     if (fenced) return line;
-    return line.replace(/(\]\(|^\s*\[[^\]]+\]:\s*)(<[^>]+>|[^)\s]+)/g, (all, lead, raw, at) => {
+    // A page of the app (`[words](app:/path)`): never a link here, so no address of any Ziffr is made up.
+    return line.replace(/\[((?:[^[\]])*)\]\(app:[^)\s]*\)/g, "$1").replace(/(\]\(|^\s*\[[^\]]+\]:\s*)(<[^>]+>|[^)\s]+)/g, (all, lead, raw, at) => {
       const url = rewrite(raw.replace(/^<|>$/g, ""), file, here_);
       if (url.startsWith("@image:")) {
         const img = url.slice(7);

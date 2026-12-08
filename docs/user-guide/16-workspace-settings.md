@@ -27,27 +27,25 @@ Choose **Workspace** in the sidebar to open its pages. They are:
 | **Connectors** | Everyone | Below |
 | **Workflows** | Everyone but Guests | In [Workflows](11-workflows.md) |
 | **Packs** | Members without My Packs, and the demo; for everyone else it is a row of the sidebar | In [Packs](19-packs.md) |
-| **Release Lists** | Owners, where the feature is on | In [Release Lists](20-release-lists.md) |
 | **Themes** | Everyone but Guests | In [Decks and Themes](14-decks-and-themes.md#the-themes-page) |
 | **Library** | Everyone but Guests | Below |
 | **Tags** | Everyone but Guests | In [Metrics](10-metrics.md) |
-| **Access Keys** | Everyone but Guests | Below |
-| **Feeds** | Owners and Admins | Below |
-| **Webhooks** | Owners and Admins | Below |
 | **Changes** | Everyone | [Actions and Changes](15-actions.md#the-changes-page) |
 | **Usage** | Owners and Admins | Below |
 | **Audit log** | Owners and Admins | Below |
 | **Workspace Export** | The Owner | Below |
 
+**Feeds**, **Webhooks**, **Release Lists** and the Workspace's **Access Keys** are under [Connectors](#connectors). Your own Access Keys are under **Your settings**.
+
 On a phone these pages are listed under **More** in the bar at the bottom, and the Ziffr wordmark at the top leads home.
 
-A Guest sees only what is shared with them, and never who else is in the Workspace: other people's names, emails and Slack handles do not appear anywhere. Whoever owns, edits, approves or comments on what is shared with them reads as "Someone", **Who can see this** shows them only their own line ("Viewer", or "Viewer through" a Group they are in), and search finds only themselves. A Version history of a Theme is not open to them. Their **Connectors** page shows only their own linking panels (or "No chat app is set up for you here" when none is set up for them) and only the **Channels** and **Outbox** tabs, their **Workflows** are those of the Metrics shared with them (the page still opens from a link), and **Changes** lists changes to what they may see.
+A Guest sees only what is shared with them, and never who else is in the Workspace: other people's names, emails and Slack handles do not appear anywhere. Whoever owns, edits, approves or comments on what is shared with them reads as "Someone", **Who can see this** shows them only their own line ("Viewer", or "Viewer through" a Group they are in), and search finds only themselves. A Version history of a Theme is not open to them. Their **Connectors** page shows only their own linking panels (or "No chat app is set up for you here" when none is set up for them) and only the **Apps** and **Going out** tabs, their **Workflows** are those of the Metrics shared with them (the page still opens from a link), and **Changes** lists changes to what they may see.
 
-General, Library, Access Keys, Feeds and Usage open inside the settings area, and so does Packs for those who have no **Packs** row in the sidebar. It has a side list in three parts: **Workspace** (**General**, **Retention**, **Themes**, **Packs** (only without the sidebar row), **Library**, **Tags** and, for the Owner, **Workspace Export**), **Programs** (**Access Keys**, **Feeds**, **Webhooks**) and **Records** (**Changes**, **Usage**, **Audit log**), showing only the pages your role can use. On a phone the side list becomes one **Section** menu at the top that always names the page you are on, and each checkbox on these pages has its own line; the bar at the top keeps the ? button next to the Ziffr wordmark. Each of these pages is a narrow column of cards (Retention, Limits and Announcements too), one for each matter, with its title, a line saying what it changes and, for a matter you can change, its own **Save** at the foot of the card; where you may only look, the card shows the setting as plain text without **Save**. Deleting or revoking something on these pages, such as a Webhook or a Feed, asks once in a small window before it happens. Your own pages (**My schedule**, **Profile**, **Appearance**, **Deliveries**, **Alerts** and **Connected assistants**, see [Signing in and your own settings](17-your-settings.md)) open from your menu at the bottom of the sidebar (on a phone, in **More**).
+The settings area has a side list in three groups, showing only the pages your role can use: **Workspace** (**General** and, for the Owner, **Workspace Export**), **Design and content** (**Themes**, **Library**, **Tags**, and **Packs** for those who have no **Packs** row in the sidebar) and **Records** (**Changes**, and **Usage** and **Audit log** for Owners and Admins). The default **Retention** is a section of **General**, for Owners and Admins. On a phone the side list becomes one **Section** menu at the top that always names the page you are on, and each checkbox on these pages has its own line; the bar at the top keeps the ? button next to the Ziffr wordmark. Each of these pages is a narrow column of cards (Limits and Announcements too), one for each matter, with its title, a line saying what it changes and, for a matter you can change, its own **Save** at the foot of the card; where you may only look, the card shows the setting as plain text without **Save**. Deleting or revoking something on these pages, such as a Webhook or a Feed, asks once in a small window before it happens. Your own pages (**My schedule**, **Profile**, **Appearance**, **Deliveries**, **Alerts** and **Connected assistants**, see [Signing in and your own settings](17-your-settings.md)) open from your menu at the bottom of the sidebar (on a phone, in **More**).
 
 ### In the sidebar
 
-In the sidebar (see [Signing in and your own settings](17-your-settings.md#the-sidebar)) the **Workspace** row opens **Members and Groups**, **Content** (**My content** for a Member, see [Content](#content)), **Workflows**, **Connectors** (with tabs for **Channels**, **Sources**, **Send values**, **Outbox** and **Who gets what**), **Packs** (for those who have it, see [Packs](#packs)) and **Settings**. Guests have no Workspace row. **Settings** is one page with its own list, shown beside whichever of its pages is open, in three groups: **Workspace** (**General**, **Retention** for Owners and Admins, **Themes**, **Packs** for those without the sidebar row (see [Packs](#packs)), **Library**), **Programs** (**Access Keys**, and **Feeds** and **Webhooks** for Owners and Admins) and **Records** (**Changes**, and **Usage** and **Audit log** for Owners and Admins). Your own pages are not in that list: they are in your own menu at the bottom of the sidebar, and **My schedule** is the **Schedule** row. The count of what is waiting for you sits on **Home**, not on **Schedule**. The **?** button at the right of the bar above every page (**Help for this screen**) opens the part of this guide that describes the screen you are on, with a search over every chapter, beside the page, and **Help** at the bottom of the sidebar opens the same panel at the list of chapters; guide pages are read in the panel, which can be made wider, and only **Open full page** leaves the screen (see [Help beside the page](17-your-settings.md#help-beside-the-page)). On hosted Ziffr (ziffr.net) your own menu also has **Send feedback**, which opens a form beside the page; see [Send feedback](17-your-settings.md#send-feedback). In the central version (ziffr.net), the link in a notice that the Ziffr team answered your feedback opens **My feedback** in a Slide-over beside the page you land on.
+In the sidebar (see [Signing in and your own settings](17-your-settings.md#the-sidebar)) the **Workspace** row opens **Members and Groups**, **Content** (**My content** for a Member, see [Content](#content)), **Workflows**, **Connectors** (with the tabs **Apps**, **Coming in** and **Going out**), **Packs** (for those who have it, see [Packs](#packs)) and **Settings**. Guests have no Workspace row. **Settings** is one page with its own list (see above), shown beside whichever of its pages is open. Your own pages are not in that list: they are in your own menu at the bottom of the sidebar, and **My schedule** is the **Schedule** row. The count of what is waiting for you sits on **Home**, not on **Schedule**. The **?** button at the right of the bar above every page (**Help for this screen**) opens the part of this guide that describes the screen you are on, with a search over every chapter, beside the page, and **Help** at the bottom of the sidebar opens the same panel at the list of chapters; guide pages are read in the panel, which can be made wider, and only **Open full page** leaves the screen (see [Help beside the page](17-your-settings.md#help-beside-the-page)). On hosted Ziffr (ziffr.net) your own menu also has **Send feedback**, which opens a form beside the page; see [Send feedback](17-your-settings.md#send-feedback). In the central version (ziffr.net), the link in a notice that the Ziffr team answered your feedback opens **My feedback** in a Slide-over beside the page you land on.
 
 ## Starting a Workspace
 
@@ -453,11 +451,11 @@ In the demo, adding a Contact says "The demo can't be changed."
 
 ## Connectors
 
-**Workspace → Connectors** shows how Ziffr reaches people and how their answers come back. Everyone sees it. See [Connecting Ziffr](04-connecting.md) for the bigger picture. On a phone the **Sources**, **Send values** and **Who gets what** tabs say at the top that it is easier on a larger screen (see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen)). It has five tabs, each its own page: **Channels** (below, from [The Channels tab](#the-channels-tab) on), **Sources**, **Send values**, **Outbox** and **Who gets what**. The old address `/sources` leads to the **Sources** tab. Claude and other AI assistants are set up under **Connected assistants** in your own menu; the **AI assistants** row on **Apps** opens it.
+[Workspace → Connectors](app:/connectors) shows how Ziffr reaches people and how numbers come in and go out. Everyone sees it. See [Connecting Ziffr](04-connecting.md) for the bigger picture. It has three tabs, **Apps**, **Coming in** and **Going out**: each is one list of rows, and a row opens its own page. A Guest has no **Coming in**. Old addresses lead to the new places. On a phone only **Who gets what** says it is easier on a larger screen (see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen)).
 
-### The Channels tab
+### Apps
 
-Each Workspace sets up its own chat apps, and a line names the one you are looking at. There is one row each for **Email**, **Slack**, **Microsoft Teams** (where offered), **Telegram** and **WhatsApp**, all built the same way:
+**Apps** has a row each for **Email**, **Slack**, **Microsoft Teams** (where offered), **Telegram** and **WhatsApp**, with **Connected** or **Not set up** and **Manage** or **Set up**, and a row for **AI assistants**. Each Workspace sets up its own chat apps, and the page behind a row names the one you are looking at. Those pages are built the same way:
 
 - the name, and **Connected** or **Not set up**;
 - one sentence on what it does;
@@ -469,10 +467,6 @@ Where a chat app cannot be set up from here, the row says why and links to **How
 ### Email
 
 Nothing to set up per Workspace. Messages go to the address you sign in with. Whoever runs this Ziffr sets up its mail server, in the server's settings or on the [Installation settings](18-installation-settings.md) page; until then Ziffr keeps what it would send in the Outbox. If you stopped requests and reminders by email, **Get them by email again** is under **You**.
-
-### Send values
-
-The **Send values** tab is where everyone finds a working way to put values on their Metrics from a program or another system. Pick one of your Metrics that takes values from the API (its **Values arrive by** includes **API and Feeds**), and a kind of key: a **Feed Key** for a system (Owners and Admins; up to 500 values in one call) or an **Access Key** for you (one value at a time, as you). The page shows the call for this Ziffr's own address in curl, JavaScript, Python and n8n or Zapier, each with a **Copy** button. The key is a placeholder: the page holds no key and sends nothing (make a key under **Settings → Feeds** or **Settings → Access Keys**). Below it, **What the answers mean** says what a 400, 401, 409, 422 or 429 is and what to do, and **Other ways to connect** points to the ready-made n8n workflows (**Fill from n8n** on a Metric), the AI assistant and the keys. The full list of answers and codes is in the [Feeds guide](../guides/feeds.md). For a step-by-step with n8n, Zapier, Make, Power Automate, a scheduled script or a system that only sends webhooks, see [Connect any system to Ziffr](../guides/connect-any-system.md).
 
 ### Slack
 
@@ -593,9 +587,22 @@ An email that could not be sent does not count. Where this Ziffr sends no email,
 
 How to connect an AI assistant through the **MCP Server** is on **Connected assistants** under **Your settings** (see [Connecting an assistant](17-your-settings.md#connecting-an-assistant)), filled in with this Ziffr's address; the **AI assistants** row on **Apps** leads there. It is not shown to Guests or in the demo, which has no Access Keys. Assistants that use an **Access Key** need one made first (see [Access Keys](#access-keys)).
 
+### Going out
+
+[Connectors → Going out](app:/connectors/going-out) holds what leaves Ziffr. You see only the rows you may use; a Guest has **Messages to people** alone.
+
+| Row | What is there | Who has it |
+| --- | --- | --- |
+| **Messages to people** | **Who gets what** and the **Outbox**, below | Everyone; Guests the **Outbox** only |
+| **Release Lists** | [Release Lists](20-release-lists.md) | Owners, where the feature is on |
+| **Webhooks** | [Webhooks](#webhooks) | Owners and Admins |
+| **Your Webhooks** | [Your own](17-your-settings.md#your-webhooks) | Members, where allowed |
+| **Access Keys** | [Every key of the Workspace](#the-list-of-keys) | Owners and Admins |
+| **Links that show data** | [Calendar Links](#calendar-links) and [Spreadsheet Links](#spreadsheet-links) | Owners and Admins |
+
 ### Who gets what, where
 
-The **Who gets what** tab: a table of **Delivery Preferences**: one row per person and one column each for **Questions**, **Tasks**, **Prompts and reminders** and **Replies and updates**.
+**Who gets what** is a table of **Delivery Preferences**: one row per person and one column each for **Questions**, **Tasks**, **Prompts and reminders** and **Replies and updates**.
 
 On a phone each person is a card, with the four choices under their name.
 
@@ -607,7 +614,7 @@ On a phone each person is a card, with the four choices under their name.
 
 ### Outbox
 
-The **Outbox** tab lists every **Delivery** you may see, newest first, drawn the way it looks on the other side. The newest 20 come first; **Show older** adds 20 more at a time, and says how many are left. Each one shows the Connector, who it went to, when, whether it was answered or closed, and **Open thread** for a question or task. A **Test** mark shows a Test Message you sent yourself to check a way (see [Send yourself a test message](04-connecting.md#send-yourself-a-test-message)); it asks for nothing and cannot be answered.
+The **Outbox** lists every **Delivery** you may see, newest first, drawn the way it looks on the other side. The newest 20 come first; **Show older** adds 20 more at a time, and says how many are left. Each one shows the Connector, who it went to, when, whether it was answered or closed, and **Open thread** for a question or task. A **Test** mark shows a Test Message you sent yourself to check a way (see [Send yourself a test message](04-connecting.md#send-yourself-a-test-message)); it asks for nothing and cannot be answered.
 
 A Delivery that never left Ziffr is marked **Simulated, not sent**, or with the reason it was kept back, such as "Kept in the Outbox: a trial never sends to a Contact". For email, Slack and Telegram, a small label says whether it really went out: **Waiting to send**, **Sending**, **Emailed**, **Sent on Slack**, **Sent on Telegram** or **Not sent** with the reason, such as "Not connected to Telegram" for someone who has not connected theirs. A Prompt you have not answered yet may offer **Open the form as** you, which opens your form. A Prompt that went by several ways shows one Delivery per way, each marked **One request, 3 ways**; once it is answered they all read **Answered on** and the way the answer came by, and one that was still waiting (for quiet hours, say) is not sent any more.
 
@@ -620,7 +627,7 @@ You see Deliveries about Threads you may read, and Prompts and notices you sent 
 
 ### In the demo
 
-The two **Run now** buttons sit in a dashed **Demo controls** box; using them says "The demo can't be changed." Under each Delivery you can play the recipient: **Answer as** the person, then **Send in** the Connector, or **Close ticket as** the person for a ticket. Ziffr then says what would happen, such as that the answer would land in the thread or that the value would be recorded, and saves nothing. Where visitors may change the demo, the answer is recorded instead, as the Connector would do it ("Recorded in the demo"), the two **Run now** buttons make their requests in the Outbox (the demo takes one run of the Workflows a minute), and nothing is sent. **Try sending a value** on the Email and Slack cards leads to the **Sources** tab.
+The two **Run now** buttons sit in a dashed **Demo controls** box; using them says "The demo can't be changed." Under each Delivery you can play the recipient: **Answer as** the person, then **Send in** the Connector, or **Close ticket as** the person for a ticket. Ziffr then says what would happen, such as that the answer would land in the thread or that the value would be recorded, and saves nothing. Where visitors may change the demo, the answer is recorded instead, as the Connector would do it ("Recorded in the demo"), the two **Run now** buttons make their requests in the Outbox (the demo takes one run of the Workflows a minute), and nothing is sent. **Try sending a value** on the Email and Slack pages leads to **Replies from people**.
 
 ### Send to yourself in a Practice Workspace
 
@@ -632,25 +639,37 @@ In a [Practice Workspace](18-installation-settings.md#practice-workspace), nothi
 
 Messages to made-up people, and to anyone else, always stay in the Outbox. **Webhooks** go to the addresses you type there; none comes from the demo or survives Start over. Anyone you give a **View Link**, a **Calendar Link** or a form link can use it as in any Workspace.
 
-## Sources
+## Coming in
 
-**Workspace → Connectors → Sources** shows where values come from. Everyone sees it. It names only the Metrics you can see: a message or form link about a Metric you cannot see shows no name.
+[Connectors → Coming in](app:/connectors/coming-in) shows where values come from. Guests have no such tab. It names only the Metrics you can see.
 
-### From the web form
+| Row | What is there |
+| --- | --- |
+| **Replies from people** | The Metrics that take replies |
+| **Your form links** | Your own form links |
+| **Feeds** | [Feeds](#feeds), for Owners and Admins, not in the demo |
+| **Send from a program** | Examples to copy |
+| **What arrived** | The latest values you sent |
 
-When you have sent values on the web form, **From the web form** lists the latest 20, newest first: when, the Metric, what was sent, and what happened, in the same words the form or the paste answered. A value from a [paste](10-metrics.md#paste-values-from-a-spreadsheet) is marked "pasted", or "pasted as history" when it was recorded as history. You see only your own, except in the demo.
+### Replies from people
 
-### Form links
-
-Everyone who sends in a Metric has a form link for it. The link itself is the permission, so nobody needs to sign in. You see your own links here, one per Metric that takes the web form, and opening one shows the form. If you have none, the page says a Metric gets them when its owner picks the web form as a Source and names who submits.
-
-### The simulator (demo only)
-
-In the demo, a **Demo controls** box shows two pretend inboxes, one for Slack and one for email, both marked "simulated". They go through the same checks as real ones, but save nothing: each message you send shows what would happen, and stays on the page, marked "not saved", until you leave it.
+**Replies from people** lists the Metrics you can see that take an answer by mail or in a chat app; each opens its Metric. In the demo, a **Demo controls** box shows two pretend inboxes, one for Slack and one for email, both marked "simulated". They go through the same checks as real ones, but save nothing: each message you send shows what would happen, and stays on the page, marked "not saved", until you leave it.
 
 - Pick who sends the message, including an unknown sender, type a message such as "Deals closed 2", and send it. A sender with several Metrics names one in full, or by an Other Name.
 - Under a Prompt from Ziffr, choose **Reply** to answer it as its recipient.
 - Each message shows what happened, or for one you sent, what would happen ("Would be: Recorded"), such as **Recorded**, **Overwritten**, **Added up**, **Kept both**, or why it was rejected: a duplicate, a sender who may not submit this Metric, an unknown sender, no number, an unclear Metric, the wrong Source, a Derived Metric, an Archived Metric, or a period that was condensed ("Rejected: period condensed": "This period was condensed on 3 December 2026."). When the message holds several numbers, or names a period that is not the Prompt's or not one the Metric counts in, it says **Asked back** and what it asked.
+
+### Your form links
+
+Everyone who sends in a Metric has a form link for it. The link itself is the permission, so nobody needs to sign in and you keep it to yourself. You see your own links here, and opening one shows the form for that Metric.
+
+### What arrived
+
+The latest 20 values you sent, by any way, newest first: when and how, the Metric, what was sent, and what happened. A value from a [paste](10-metrics.md#paste-values-from-a-spreadsheet) is marked "pasted", or "pasted as history" when it was recorded as history. You see only your own, except in the demo. A Metric's History says who sent each value.
+
+### Send from a program
+
+[Send from a program](app:/connectors/coming-in/send) is where you find a working way to put values on their Metrics from a program or another system. Pick one of your Metrics that takes values from the API (its **Values arrive by** includes **API and Feeds**), and a kind of key: a **Feed Key** for a system (Owners and Admins; up to 500 values in one call) or an **Access Key** for you (one value at a time, as you). The page shows the call for this Ziffr's own address in curl, JavaScript, Python and n8n or Zapier, each with a **Copy** button. The key is a placeholder: the page holds no key and sends nothing (make a Feed Key under **Feeds**, or an Access Key under **Your settings → Access Keys**). Below it, **What the answers mean** says what a 400, 401, 409, 422 or 429 is and what to do, and **Other ways to connect** points to the ready-made n8n workflows (**Fill from n8n** on a Metric), the AI assistant and the keys. The full list of answers and codes is in the [Feeds guide](../guides/feeds.md). For a step-by-step with n8n, Zapier, Make, Power Automate, a scheduled script or a system that only sends webhooks, see [Connect any system to Ziffr](../guides/connect-any-system.md).
 
 ## Library
 
@@ -674,9 +693,9 @@ Each of these is written to the **Audit log** (`tag.renamed`, `tag.merged`, `tag
 
 ## Access Keys
 
-**Workspace → Access Keys** is where you make an **Access Key**: a secret that lets a program or an AI assistant work in this Workspace on your behalf. A key sees no more than you do, and it stops working when it ends, when it is revoked, or when you leave the Workspace.
+[Your settings → Access Keys](app:/settings/keys), in the menu under your name, is where you make an **Access Key**: a secret that lets a program or an AI assistant work in this Workspace on your behalf. A key sees no more than you do, and it stops working when it ends, when it is revoked, or when you leave the Workspace. The page lists only your own keys. Owners and Admins find every key of the Workspace under [Connectors → Going out → Access Keys](app:/connectors/going-out/keys).
 
-An assistant someone connected by Ziffr's address, such as Claude.ai, is listed here too, marked **Connected assistant** and named as it named itself (see [Connected assistants](17-your-settings.md#connected-assistants)). Revoking it disconnects it. Owners and Admins see every connection with its recent calls, and Owners can end anyone's.
+An assistant connected by Ziffr's address, such as Claude.ai, is listed with the keys too, marked **Connected assistant** and named as it named itself (see [Connected assistants](17-your-settings.md#connected-assistants)). Revoking it disconnects it. Owners and Admins see every connection with its recent calls, and Owners can end anyone's.
 
 In a **Trial Workspace**, at most two Access Keys work at a time, and none works past the trial's last day: a later end date is shortened to it. The same holds for Feeds: at most two, with at most two keys each.
 
@@ -703,7 +722,7 @@ In a **Trial Workspace**, at most two Access Keys work at a time, and none works
 | **Share and answer access requests** | It may share what you own with people and Groups, take Shares away, and answer requests for access to your things. Not offered to Guests. |
 | **Manage groups** | It may create, rename and delete Groups and put people in and out of them. Only for Owners and Admins. |
 | **Rename and merge Tags** | It may rename a Tag and merge one Tag into another, as you. Only Owners and Admins can tick it, and only for a program's key, never for an assistant. |
-| **Create, rename and delete Feeds** | It may make a Feed, rename it and delete it, as you. A Feed it makes has no key: you make its Feed Key yourself on the Team page. Only Owners and Admins can tick it, and only for a program's key, never for an assistant. |
+| **Create, rename and delete Feeds** | It may make a Feed, rename it and delete it, as you. A Feed it makes has no key: you make its Feed Key yourself under **Connectors → Coming in → Feeds**. Only Owners and Admins can tick it, and only for a program's key, never for an assistant. |
 | **Run Workflows now** | It may run one of your Workflows that has its own schedule at once, as you. That **sends** the Prompts and reminders the Workflow would send, to the people it asks, at most once a day. Only Owners and Admins can tick it, and only for a program's key, never for an assistant. |
 | **Invite and remove people** | It may invite people, make invite links, change roles, add and remove Contacts and members, and answer requests to join. Only for Owners and Admins. |
 | **Until** | The last day the key works, through the end of that day in UTC. At most a year ahead. |
@@ -720,8 +739,8 @@ Each key shows its name, what it may do, the day it ends (or "revoked") and, for
 
 | Role | Sees | Revokes |
 | --- | --- | --- |
-| Owner | Every key in the Workspace and its Access Log | Any key |
-| Admin | Every key in the Workspace and its Access Log | Their own keys |
+| Owner | Their own keys; every key of the Workspace under **Going out**, with its Access Log | Any key |
+| Admin | Their own keys; every key of the Workspace under **Going out**, with its Access Log | Their own keys |
 | Member | Their own keys | Their own keys |
 
 A Guest has no Access Keys. Someone who becomes a Guest has theirs revoked.
@@ -730,17 +749,17 @@ The demo has no Access Keys, because a key there would act as a made-up person f
 
 ### Calendar Links
 
-Owners and Admins also see, below the keys, who has a **Calendar Link**: a secret address that shows a person's schedule in their calendar app (see [My schedule and your calendar](17-your-settings.md#the-schedule-and-your-calendar)). Each line shows the person's name, when they made it, and when a calendar last fetched it. The address itself is never shown. The bin icon revokes the link at once, and it then answers "not found". Its person can make a new one. A Calendar Link also ends when its person leaves the Workspace.
+Under [Connectors → Going out → Links that show data](app:/connectors/going-out/links), Owners and Admins see who has a **Calendar Link**: a secret address that shows a person's schedule in their calendar app (see [My schedule and your calendar](17-your-settings.md#the-schedule-and-your-calendar)). Each line shows the person's name, when they made it, and when a calendar last fetched it. The address itself is never shown. The bin icon revokes the link at once, and it then answers "not found". Its person can make a new one. A Calendar Link also ends when its person leaves the Workspace.
 
 ### Spreadsheet Links
 
-Below that, Owners and Admins see the Workspace's **Spreadsheet Links**: private addresses that give a person's spreadsheet the values of Metrics they picked (see [Use in a spreadsheet](10-metrics.md#use-in-a-spreadsheet)). Each line shows the person's name, when they made it and when it was last read, never the address, its name or its Metrics. The bin icon revokes it at once.
+Below them on the same page are the Workspace's **Spreadsheet Links**: private addresses that give a person's spreadsheet the values of Metrics they picked (see [Use in a spreadsheet](10-metrics.md#use-in-a-spreadsheet)). Each line shows the person's name, when they made it and when it was last read, never the address, its name or its Metrics. The bin icon revokes it at once.
 
 An Owner decides with **Allow Spreadsheet Links in this Workspace** whether people may have them. It is on at first. Switching it off ends every address for good, and the button leaves the Metrics list.
 
 ## Feeds
 
-**Workspace → Feeds** is for Owners and Admins only. Others see a note to ask an Owner or Admin. The demo has no Feeds.
+[Connectors → Coming in → Feeds](app:/connectors/coming-in/feeds) is for Owners and Admins only. Others see a note to ask an Owner or Admin. The demo has no Feeds.
 
 A **Feed** brings in values from another system, such as a CRM or a data warehouse. It runs outside Ziffr, with a **Feed Key** that can only record values for the Metrics that take the Feed as a Submitter, never read them. It belongs to the Workspace and keeps working when the person who set it up leaves. See [Connecting Ziffr](04-connecting.md#feeds-numbers-from-other-systems) for how Feeds work, and [Connect any system to Ziffr](../guides/connect-any-system.md) for the steps with your own system.
 
@@ -770,7 +789,7 @@ To fill Metrics from a sheet or another system without writing a Feed, use **Fil
 
 ## Webhooks
 
-**Workspace → Webhooks** is for Owners and Admins only. Others see a note to ask an Owner or Admin. The demo has no Webhooks. A trial may add Webhooks within smaller limits, which are Trial Limits (by default 2 Webhooks and 200 sends a day; the Try it guide shows the number in force, and offers none where trials may have no Webhooks), and only to public addresses (the private hosts an operator allows for other Workspaces never apply to a trial). Whoever runs this Ziffr can switch Webhooks off for trials (Installation settings, Trials); then a trial cannot add one and those it has send nothing.
+[Connectors → Going out → Webhooks](app:/connectors/going-out/webhooks) is for Owners and Admins only. Others see a note to ask an Owner or Admin. The demo has no Webhooks. A trial may add Webhooks within smaller limits, which are Trial Limits (by default 2 Webhooks and 200 sends a day; the Try it guide shows the number in force, and offers none where trials may have no Webhooks), and only to public addresses (the private hosts an operator allows for other Workspaces never apply to a trial). Whoever runs this Ziffr can switch Webhooks off for trials (Installation settings, Trials); then a trial cannot add one and those it has send nothing.
 
 In the app this list is headed **Workspace Webhooks**. A **Webhook** is an address outside Ziffr that gets a signed message when something happens here, such as a task given or done. A program at that address, such as n8n, passes it on to another system. It belongs to the Workspace and keeps working when the person who set it up leaves. A Workspace can have five Webhooks and they send at most 10,000 messages a day, unless the person who runs this Ziffr has set other numbers under **Sending limits** in the [Installation settings](18-installation-settings.md); the page shows the numbers in force. Lowering them never removes a Webhook that exists.
 
@@ -808,7 +827,7 @@ Every change to a Webhook is in the [Audit log](#audit-log), and the other Owner
 
 ### Personal Webhooks
 
-Below the Workspace's own Webhooks, **Workspace → Webhooks** has a second list, **Personal Webhooks**, and the switch **People may add their own Webhooks**. A **Personal Webhook** is an address that one person adds for themselves under **You → Your Webhooks** (see [Signing in and your own settings](17-your-settings.md#your-webhooks)). It hears only what that person may see at the moment it is sent, and it acts as them.
+Below the Workspace's own Webhooks, **Connectors → Going out → Webhooks** has a second list, **Personal Webhooks**, and the switch **People may add their own Webhooks**. A **Personal Webhook** is an address that one person adds for themselves under **You → Your Webhooks** (see [Signing in and your own settings](17-your-settings.md#your-webhooks)). It hears only what that person may see at the moment it is sent, and it acts as them.
 
 The switch is **off** until an Owner or Admin switches it on, for every Workspace. Switching it off **pauses** every Personal Webhook: nothing is sent to them, what happens in the meantime is not sent later, and each person's page says why. Switching it on again resumes them. Both are in the [Audit log](#audit-log).
 

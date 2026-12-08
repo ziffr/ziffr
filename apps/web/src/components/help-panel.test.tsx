@@ -9,7 +9,8 @@ import type { HelpIndex } from "@/lib/help-index-build";
 let path = "/metrics";
 // The Setup Guide's server actions reach the core, which a component test never loads (spec 0052).
 vi.mock("@/app/setup/actions", () => ({ hideSetup: vi.fn(), reopenSetup: vi.fn(), skipStep: vi.fn(), readSetupSteps: vi.fn() }));
-vi.mock("next/navigation", () => ({ usePathname: () => path }));
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ usePathname: () => path, useRouter: () => ({ push }) }));
 // The installed Packs' guides (spec 0058): none unless a test gives some.
 let packs: { installId: number; name: string; version: string }[] = [];
 const readPackGuide = vi.fn(async (id: number) => ({ installId: id, name: "Sales forecast", version: "1.1.0", author: "Ziffr", overview: null, guide: { whatItsFor: [{ type: "text", text: "The weekly **forecast** call. <b>As words</b>" }] } }));
@@ -31,7 +32,7 @@ import { HelpButton, useOpenHelp } from "./help-panel";
 
 // The guide route's answers, by chapter.
 const pages: Record<string, { title: string; html: string }> = {
-  metrics: { title: "The Metrics screens", html: '<h2 id="the-metrics-list">The Metrics list</h2><p>Rows. See <a href="/guide/packs#install-a-pack">packs</a>, <a href="#the-metrics-list">here</a>, <a href="/guide/nope">gone</a> and <a href="https://example.com" target="_blank" rel="noopener noreferrer">out</a>.</p>' },
+  metrics: { title: "The Metrics screens", html: '<h2 id="the-metrics-list">The Metrics list</h2><p>Rows. See <a href="/guide/packs#install-a-pack">packs</a>, <a href="#the-metrics-list">here</a>, <a href="/guide/nope">gone</a>, <a href="/connectors/going-out" data-app>go</a> and <a href="https://example.com" target="_blank" rel="noopener noreferrer">out</a>.</p>' },
   packs: { title: "Packs", html: '<h2 id="install-a-pack">Install a Pack</h2><p>Packs page text.</p>' },
 };
 const fetchMock = vi.fn(async (url: string) => {
@@ -116,6 +117,13 @@ describe("Help panel", () => {
     await act(async () => { prevented = clicked(link("out")); });
     expect(prevented).toBe(false);
     expect(dialog()!.textContent).toContain("The Metrics list");
+    // A page of the app opens in this tab and the panel gets out of its way.
+    open.mockClear();
+    await act(async () => { prevented = clicked(link("go")); }); await tick();
+    expect(prevented).toBe(true);
+    expect(push).toHaveBeenCalledWith("/connectors/going-out");
+    expect(open).not.toHaveBeenCalled();
+    expect(dialog()).toBeNull();
   });
 
   it("says when a page could not be loaded and still offers the full page", async () => {

@@ -29,6 +29,11 @@ Generated reference cannot drift from the code: the definitions that validate in
 
 - Plain English, short sentences, active voice. The same tone as the UI.
 - Use glossary terms with their capital letter where the glossary has one (Metric, Prompt, View Link), and never the words listed under _Avoid_.
+- In the user guide, a link to a page of the app is written as below. In the app's guide and Help panel it opens that page; on the docs site and elsewhere it is plain text. Only a fixed path (no `[id]`, query or `#`), checked by a test. Use it to answer "where do I …", not on every mention, and say so when the page is for Owners or Admins.
+
+  ```md
+  [Connectors → Going out](app:/connectors/going-out)
+  ```
 - Say what a reader can do or needs to know; leave out how hard it was to build.
 - Examples beat descriptions: show the request and the response, the command and its output.
 
