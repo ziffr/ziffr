@@ -129,7 +129,7 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
         ))}
         <Button variant="ghost" className="w-full justify-start" disabled={pending} onClick={() => run(async () => { const id = unwrap(await saveWorkflow(null, "New workflow", BLANK)); router.push(`/workflows?id=${id}`); })}><Plus aria-hidden /> New workflow</Button>
         {/* With no Workflow Template there is no window to offer a Pack in; an empty page offers it beside this list. */}
-        {canCreate && templates.length > 0 ? <NewWorkflowFromTemplate templates={templates} people={people.filter((p) => !p.contact).map((p) => ({ id: p.id, name: p.name }))} /> : current && <FromAPack variant="ghost" className="w-full justify-start" />}
+        {canCreate && templates.length > 0 ? <NewWorkflowFromTemplate templates={templates} people={people.filter((p) => !p.contact).map((p) => ({ id: p.id, name: p.name, guest: p.role === "guest" }))} /> : current && <FromAPack variant="ghost" className="w-full justify-start" />}
       </nav>
 
       {!current && <FromAPack start className="self-start justify-self-start" />}
@@ -311,16 +311,22 @@ function StepFields({ s, people, submitters, tellFacts, dashboards, lockHeld, on
           </NativeSelect>
           <span>approved by</span>
           {s.approvers.map((a, i) => (
-            <span key={i} className="flex items-center gap-1">
+            <span key={i} className="flex flex-wrap items-center gap-1">
               {i > 0 && <span>then</span>}
               <NativeSelect size="sm" aria-label={`Approver ${i + 1}`} value={a} onChange={(e) => onChange({ ...s, approvers: s.approvers.map((x, j) => (j === i ? e.target.value : x)) })}>
                 {people.filter((p) => !p.contact).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </NativeSelect>
               <IconBtn label={`Remove approver ${i + 1}`} onClick={() => onChange({ ...s, approvers: s.approvers.filter((_, j) => j !== i) })}><Trash2 className="size-3.5" /></IconBtn>
+              <span>Stand-in</span>
+              <NativeSelect size="sm" aria-label={`Stand-in for approver ${i + 1}`} value={s.standIns?.[a] ?? ""} onChange={(e) => onChange({ ...s, standIns: { ...s.standIns, [a]: e.target.value } })}>
+                <option value="">None</option>
+                {people.filter((p) => !p.contact && p.role !== "guest" && !s.approvers.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </NativeSelect>
             </span>
           ))}
           {s.approvers.length < 3 && <Button type="button" variant="link" size="text" onClick={() => onChange({ ...s, approvers: [...s.approvers, people[0]?.id ?? ""] })} className="text-foreground">Add approver</Button>}
           <span>Nobody approves their own value; the next one does.</span>
+          <span className="basis-full">While an Approver is Away, their Approval goes to their Stand-in, who is then shown the value. Without one, to the Metric&apos;s owner or the Workflow&apos;s owner.</span>
           <label className="flex basis-full flex-wrap items-center gap-1.5">
             <span>When nobody else can approve</span>
             <NativeSelect size="sm" aria-label="When nobody else can approve" value={s.nobodyElse === "count" ? "count" : "self-check"} onChange={(e) => onChange({ ...s, nobodyElse: e.target.value === "count" ? "count" : "self-check" })}>

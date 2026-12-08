@@ -21,9 +21,9 @@ export async function listWorkflowTemplates(actor: Pick<Actor, "workspaceId"> & 
 }
 
 /** Makes a Workflow owned by the actor from a Workflow Template, with the Approvers its Approve step asks for picked
- * in order; Guests create nothing. `viaKey` (an Access Key's id) puts the key into the new Workflow's history. Returns the
+ * in order, and for each of them an optional Stand-in (spec 0094; "" for none); Guests create nothing. `viaKey` (an Access Key's id) puts the key into the new Workflow's history. Returns the
  * new Workflow's id. */
-export async function createWorkflowFromTemplate(actor: Actor, input: { template: number; name: string; approvers: string[] }, viaKey?: string): Promise<number> {
+export async function createWorkflowFromTemplate(actor: Actor, input: { template: number; name: string; approvers: string[]; standIns?: string[] }, viaKey?: string): Promise<number> {
   assertCan(actor, "create");
   const { data } = await db().from("team_templates").select("name, body").eq("id", Number(input.template)).eq("workspace_id", actor.workspaceId).eq("kind", "workflow").maybeSingle();
   if (!data) throw new Forbidden();
@@ -32,5 +32,11 @@ export async function createWorkflowFromTemplate(actor: Actor, input: { template
   if (!config) throw new Error("Pick each Approver the template asks for, each person once.");
   // Approvers must be members, not Contacts or anyone outside: saveWorkflow would drop them without a word.
   await assertMembersIn(actor, approvers);
+  // The template names no person, so a Stand-in is only ever one picked here; saveWorkflow checks who it may be.
+  const picked = Array.isArray(input.standIns) ? input.standIns : [];
+  const standIns = Object.fromEntries(approvers.flatMap((a, i) => (typeof picked[i] === "string" && picked[i] ? [[a, picked[i]]] : [])));
+  await assertMembersIn(actor, Object.values(standIns));
+  const approve = config.steps.find((s) => s.type === "approve");
+  if (approve) approve.standIns = standIns;
   return saveWorkflow(actor, null, String(input.name ?? "").trim() || String(data.name), config, { message: `Made from the Workflow Template “${data.name}”${viaKey ? ` through the API by key ${viaKey}` : ""}` });
 }

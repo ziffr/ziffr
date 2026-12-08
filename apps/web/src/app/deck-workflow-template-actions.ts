@@ -42,9 +42,9 @@ export async function saveAsWorkflowTemplate(input: { workflowId: number; name: 
 }
 
 /** Makes a Workflow of the viewer's from a Workflow Template, with its Approvers picked; returns its id. */
-export async function createWorkflowFromTemplate(template: number, name: string, approvers: string[]) {
+export async function createWorkflowFromTemplate(template: number, name: string, approvers: string[], standIns: string[]) {
   return attempt(async () => {
-    const id = await createWorkflow(await currentActor(), { template: Number(template), name: String(name ?? ""), approvers });
+    const id = await createWorkflow(await currentActor(), { template: Number(template), name: String(name ?? ""), approvers, standIns });
     done();
     return id;
   });

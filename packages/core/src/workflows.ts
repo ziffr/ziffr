@@ -31,6 +31,7 @@ import { mayManageWebhooks } from "./webhooks";
 import { mayTakeSnapshot } from "./snapshots";
 import { PLAIN, textPasses } from "./file-text";
 import { randomUUID } from "node:crypto";
+import { personBlocked } from "./user-block";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const int = (v: unknown, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(Number(v) || 0)));
@@ -42,12 +43,14 @@ const day = (v: unknown) => {
 /** Steps as they may be stored: known types, sane numbers, approvers who are members, at most one check, approval and
  * publish, and publishing last. */
 async function cleanConfig(actor: Actor, c: WorkflowConfig, stored: WorkflowConfig | null = null, keepWebhooks = false): Promise<WorkflowConfig> {
-  const { data: people } = await db().from("memberships").select("user_id").eq("workspace_id", actor.workspaceId);
+  const { data: people } = await db().from("memberships").select("user_id, role").eq("workspace_id", actor.workspaceId);
   const ids = new Set((people ?? []).map((p) => p.user_id as string));
+  const roles = new Map((people ?? []).map((p) => [p.user_id as string, p.role as string]));
   const groupIds = new Set((await getGroups(actor.workspaceId)).map((g) => g.id));
   // Webhooks send the Workspace's data outside Ziffr, so only an Owner or Admin names them (spec 0034): they pick among the
   // Workspace's own Webhooks. Anyone else saving the Workflow leaves a step's Webhooks exactly as they were stored.
-  // `keepWebhooks`: the API and MCP never name Webhooks, so a Tell step they save keeps the ones it had.
+  // `keepWebhooks`: the API and MCP never name Webhooks, so a Tell step they save keeps the ones it had. They do not name
+  // an Approver's Stand-in either, so the Approve step keeps those too.
   const manages = mayManageWebhooks(actor) && !keepWebhooks;
   const hooks = new Set<string>();
   if (manages) for (const h of (await db().from("webhooks").select("id").eq("workspace_id", actor.workspaceId).is("owner_id", null)).data ?? []) hooks.add(String(h.id));
@@ -68,7 +71,11 @@ async function cleanConfig(actor: Actor, c: WorkflowConfig, stored: WorkflowConf
     if (s.type === "remind") steps.push({ type: "remind", daysBefore: int(s.daysBefore, 0, 30) });
     else if (s.type === "escalate") steps.push({ type: "escalate", to: s.to === "owner" ? "owner" : "stand-in", daysAfter: int(s.daysAfter, 0, 30) });
     else if (s.type === "check" && !steps.some((x) => x.type === "check")) steps.push({ type: "check", changePct: int(s.changePct, 1, 1000), outsideTarget: Boolean(s.outsideTarget) });
-    else if (s.type === "approve" && !steps.some((x) => x.type === "approve")) steps.push({ type: "approve", approvers: [...new Set((Array.isArray(s.approvers) ? s.approvers : []).map(String).filter((a) => ids.has(a)))].slice(0, 3), values: s.values === "every" ? "every" : "unusual", nobodyElse: s.nobodyElse === "count" ? "count" : "self-check" });
+    else if (s.type === "approve" && !steps.some((x) => x.type === "approve")) {
+      const approvers = [...new Set((Array.isArray(s.approvers) ? s.approvers : []).map(String).filter((a) => ids.has(a)))].slice(0, 3);
+      const standIns = await cleanStandIns(approvers, keepWebhooks ? stored?.steps.find((x) => x.type === "approve")?.standIns : s.standIns, roles);
+      steps.push({ type: "approve", approvers, values: s.values === "every" ? "every" : "unusual", nobodyElse: s.nobodyElse === "count" ? "count" : "self-check", ...(standIns ? { standIns } : {}) });
+    }
     else if (s.type === "tell" && steps.filter((x) => x.type === "tell").length < TELL_STEPS_PER_WORKFLOW) {
       // A Tell step: a level or a share as plain text (the Alert rules decide), members and Groups of this Workspace only.
       const c = s.condition as unknown;
@@ -86,6 +93,22 @@ async function cleanConfig(actor: Actor, c: WorkflowConfig, stored: WorkflowConf
   if (steps.some((s) => s.type === "send_snapshot") && !pub.some((s) => s.type === "publish" && s.lock)) throw new Error("A Send Snapshot step goes when the period is finished, so the Publish step must lock: tick \"Lock\" on it.");
   const asking = cleanAsking(c?.asking);
   return { dueWorkingDays: int(c?.dueWorkingDays, 0, 30), steps: [...steps.filter((s) => s.type !== "publish"), ...(pub.length ? pub : [{ type: "publish", lock: false } as WorkflowStep])], ...(c?.lockSummary === true ? { lockSummary: true } : {}), ...(asking ? { asking } : {}) };
+}
+
+/** The Approvers' Stand-ins as they may be stored (spec 0094): at most one for each Approver, a member of this Workspace
+ * who is no Guest, Feed or blocked person and no Approver of the step. A Stand-in may be shown a Metric's value they do
+ * not see otherwise, so only a save of the Workflow names one; who may take an Approval is checked again when it moves. */
+async function cleanStandIns(approvers: string[], sent: unknown, roles: Map<string, string>): Promise<Record<string, string> | null> {
+  if (!sent || typeof sent !== "object") return null;
+  const out: [string, string][] = [];
+  for (const a of approvers) {
+    const who = Object.hasOwn(sent, a) ? (sent as Record<string, unknown>)[a] : null;
+    if (typeof who !== "string" || approvers.includes(who) || !roles.has(who) || roles.get(who) === "guest") continue;
+    const { data: feed, error } = await db().from("feeds").select("person_id").eq("person_id", who).limit(1);
+    if (error) throw new Error("Ziffr could not check this person. Try again in a moment.");
+    if (!feed?.length && !(await personBlocked(who))) out.push([a, who]);
+  }
+  return out.length ? Object.fromEntries(out) : null;
 }
 
 /** One Checklist Item as it may be stored (spec 0045): words of 1 to 500 characters, plain; days in range; people, Groups
