@@ -85,7 +85,7 @@ describe("upgradeOffer", () => {
     const offer = await upgradeOffer(w.actor(sara), env);
     expect(offer).toMatchObject({ kind: "trial", daysLeft: 9 });
     if (offer?.kind !== "trial") throw new Error("no trial");
-    expect(offer.used).toBeGreaterThan(0.5);
-    expect(offer.used).toBeLessThan(1);
+    // 5 of the default 14 days are gone.
+    expect(offer.used).toBeCloseTo(5 / 14);
   });
 });
