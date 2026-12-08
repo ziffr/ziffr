@@ -2,6 +2,8 @@
 // billing and invoices. The core checks that they are an Owner of the Workspace, signed in as themselves, and signs a
 // token that works for five minutes. The page opens Ziffr Cloud with the token in the address FRAGMENT (#handover=...),
 // which a browser never sends to a server, so it never sits in a server log or a Referer, and never in a query string. Only from this app's own pages (the Origin), never cached.
+// With `embed=1` (the Plan and billing page, ticket #2302) the same checks answer the frame's address as JSON instead:
+// the page's script holds it in memory only. No CORS header, so no other origin can read it.
 import { createHash } from "node:crypto";
 import { Forbidden } from "@ziffr/core/actor";
 import { handover, handoverAddress } from "@ziffr/core/cloud-api";
@@ -33,6 +35,9 @@ export async function POST(req: Request) {
   const purpose = form?.get("to") === "billing" ? "billing" : "size";
   try {
     const { url, token } = await handover(await currentActor(), purpose);
+    if (form?.get("embed") === "1") {
+      return Response.json({ src: handoverAddress({ url: `${url}?embed=1`, token }) }, { headers: { "cache-control": "no-store", "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" } });
+    }
     const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Ziffr Cloud</title></head>
 <body><p>Taking you to Ziffr Cloud…</p><p><a id="go" href="${attr(handoverAddress({ url, token }))}" rel="noreferrer">Continue</a></p>
 <script>${SCRIPT}</script></body></html>`;

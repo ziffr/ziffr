@@ -67,6 +67,7 @@ const KEPT_BY: Record<string, string> = {
   "apps/web/src/components/record-delete-steps.tsx": "the browser, to Ziffr (the record download and the delete call)",
   "apps/web/src/components/demo-reset-line.tsx": "the browser, to Ziffr",
   "apps/web/src/components/help-panel.tsx": "the browser, to Ziffr",
+  "apps/web/src/app/settings/plan/plan-embed.tsx": "the browser, to Ziffr: it asks the handover route for the framed plans' address, which the core refuses for a Practice Workspace (handover asks assertMayLeave, billing)",
   "apps/web/src/lib/connect-examples.ts": "words of an example, sending nothing",
 };
 
