@@ -21,6 +21,8 @@ import { atAdminAddress } from "@/lib/installation";
 import { ForgetSetUpAnswers } from "@/app/use-pack/forget";
 import { SignInSplit } from "@/components/sign-in-panel";
 import { showSignInPanel } from "@/lib/sign-in-panel";
+import { TipsNotice } from "@/components/tips-notice";
+import { tipsByDefaultForTrials } from "@ziffr/core/tips-list";
 
 /** The way into the shared demo. A plain link, so a full page load: /demo sets the cookie in the middleware, and the
  * root layout's header must be drawn again for it (#14). */
@@ -78,6 +80,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <LoginForm above={<>
       <AuthHeading title="Sign in to Ziffr">{offers.trial && !full ? "New here? The same link creates your account." : null}</AuthHeading>
       {sp.failed && <AuthNotice>That link did not work, or it was used already. Ask for a new one.</AuthNotice>}
+      {/* Said before the address is given, also while trials are full: an invited person still comes this way. */}
+      {offers.trial && tipsByDefaultForTrials(settings) && <TipsNotice className="mb-6" />}
       {full && <p role="status" className="mb-6 rounded-[var(--radius-control)] border border-border p-3 text-sm">All new trials are taken right now. If you have one already, sign in to it here.</p>}
     </>} next={sp.next} providers={enabledProviders().map((p) => ({ id: p, label: PROVIDER_LABEL[p] }))} turnstileSiteKey={siteKey} />
   );

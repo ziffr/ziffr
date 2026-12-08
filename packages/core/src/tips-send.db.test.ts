@@ -150,6 +150,30 @@ describe("the Tips job", () => {
   });
 });
 
+describe("on by default in trials", () => {
+  afterEach(() => { delete process.env.ZIFFR_TIPS_DEFAULT_FOR_TRIALS; });
+
+  it("records the default as such, sends a day later, says why, and stays stopped", async () => {
+    const p = await member();
+    await db().from("tip_choices").delete().eq("person_id", p.id).throwOnError();
+    await db().from("workspaces").update({ trial_ends_at: after(30).toISOString() }).eq("id", p.w.id).throwOnError();
+    const o = outbox();
+    const run = (days: number) => tipsJob({ now: after(days), transport: o.transport, only: [p.id] });
+    await run(2);
+    expect((await db().from("tip_choices").select("person_id").eq("person_id", p.id).throwOnError()).data).toEqual([]);
+
+    process.env.ZIFFR_TIPS_DEFAULT_FOR_TRIALS = "true";
+    expect((await run(2)).sent).toBe(0);
+    expect((await run(3.5)).sent).toBe(1);
+    expect(JSON.stringify(o.mails[0])).toContain("because tips are on for people who try Ziffr");
+    expect(JSON.stringify(o.mails[0])).not.toContain("you said yes");
+    expect((await db().from("tip_choices").select("chosen_where").eq("person_id", p.id).single().throwOnError()).data!.chosen_where).toBe("trial_default");
+
+    expect(await stopTipsByToken(signTipsStopToken(p.id)!)).toBeTruthy();
+    expect((await run(20)).sent).toBe(0);
+  });
+});
+
 describe("the mail", () => {
   it("has room for a picture this Ziffr serves and a film link", () => {
     const mail = tipMail({ tip: { ...TIPS[0]!, picture: { path: "/tips/reply.gif", alt: "A reply being written" }, film: "https://films.example.test/reply" }, to: "a@example.test", name: null, site: "https://ziffr.example.test/", stopToken: "t" });

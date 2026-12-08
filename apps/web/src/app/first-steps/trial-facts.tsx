@@ -32,6 +32,12 @@ export function TrialFacts({ trial }: { trial: TrialWelcome }) {
         ))}
       </ul>
       <p className="mt-3 text-sm text-muted-foreground">Dashboards, decks, shared view links and a connected AI assistant are included. {releaseWords(trial.releaseRecipients)}{afterwards(trial)}</p>
+      {trial.tips && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          While you try Ziffr, we send you short tips by email about what it can do, unless you turned them off. You can stop them at any time.
+          {trial.tips.privacy && <> <a href={trial.tips.privacy} target="_blank" rel="noopener" className="underline underline-offset-4 hover:text-foreground max-md:inline-flex max-md:min-h-11 max-md:items-center">Privacy notice</a></>}
+        </p>
+      )}
     </section>
   );
 }

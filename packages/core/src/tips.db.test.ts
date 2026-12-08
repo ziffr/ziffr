@@ -10,8 +10,9 @@ import { erasePerson } from "./erase-person";
 import { MADE_DECKS_ON } from "./made-decks-on";
 import { makeSpreadsheetLink, setSpreadsheetLinks } from "./spreadsheet-links";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { mailboxKey } from "./mail";
 import { workspace } from "./test/db-fixtures";
-import { nextTip, setTipChoice, tipChoice, tipsOn, tipsQuestionDue } from "./tips";
+import { nextTip, setTipChoice, tipChoice, tipsOn, tipsQuestionDue, trialTipsNotice } from "./tips";
 import { FIRST_ROUND, tipDueAt, TIPS } from "./tips-list";
 
 const made: (() => Promise<unknown>)[] = [];
@@ -388,6 +389,68 @@ describe("the question on Home", () => {
 
     await w.value(m.id, "2026-02-01", 2, owner);
     expect(await tipsQuestionDue({ personId: owner, workspaceId: DEMO_WORKSPACE_ID, role: "owner" })).toBe(false);
+  });
+});
+
+describe("on by default in trials", () => {
+  const NAME = "ZIFFR_TIPS_DEFAULT_FOR_TRIALS";
+  const was = process.env[NAME];
+  afterAll(() => { if (was === undefined) delete process.env[NAME]; else process.env[NAME] = was; });
+  const trial = async (ends = DAY) => {
+    const w = await space();
+    await db().from("workspaces").update({ trial_ends_at: new Date(Date.now() + ends).toISOString() }).eq("id", w.id).throwOnError();
+    return w;
+  };
+  const person = async (w: Awaited<ReturnType<typeof space>>, role: "owner" | "member" | "guest" = "member") => {
+    const id = await w.person(role);
+    await account(id);
+    return id;
+  };
+
+  it("is on for the people of a running trial only, and only where the setting says so", async () => {
+    const w = await trial();
+    const me = await person(w);
+    delete process.env[NAME];
+    expect(await tipChoice(w.actor(me))).toEqual({ offered: true, wants: null });
+    expect(await trialTipsNotice(me)).toBe(false);
+    process.env[NAME] = "true";
+    expect(await tipChoice(w.actor(me))).toEqual({ offered: true, wants: true });
+    expect(await tipsQuestionDue(w.actor(me))).toBe(false);
+    expect(await trialTipsNotice(me)).toBe(true);
+
+    const guest = await person(w, "guest");
+    expect((await tipChoice(w.actor(guest))).wants).toBeNull();
+    const kept = await space();
+    const ordinary = await person(kept);
+    expect((await tipChoice(kept.actor(ordinary))).wants).toBeNull();
+    const over = await trial(-3_600_000);
+    const late = await person(over);
+    expect((await tipChoice(over.actor(late))).wants).toBeNull();
+  });
+
+  it("never overrides a no, nor someone who stopped Ziffr's emails", async () => {
+    process.env[NAME] = "true";
+    const w = await trial();
+    const no = await person(w);
+    await setTipChoice(w.actor(no), false, "settings");
+    expect((await tipChoice(w.actor(no))).wants).toBe(false);
+    expect(await trialTipsNotice(no)).toBe(false);
+
+    const requests = await person(w);
+    await db().from("email_opt_outs").insert({ workspace_id: w.id, person_id: requests }).throwOnError();
+    const digest = await person(w);
+    await db().from("usage_digest_opt_outs").insert({ person_id: digest }).throwOnError();
+    const invitations = await person(w);
+    const local = `stop.${randomUUID().slice(0, 8)}`;
+    await db().from("profiles").update({ email: `${local}+tag@googlemail.com` }).eq("id", invitations).throwOnError();
+    const address_key = mailboxKey(`${local}@gmail.com`);
+    await db().from("invitation_stops").insert({ address_key }).throwOnError();
+    made.push(async () => { await db().from("invitation_stops").delete().eq("address_key", address_key); });
+
+    await db().rpc("start_default_tips", { p_demo: DEMO_WORKSPACE_ID, p_now: T0.toISOString(), p_only: [no, requests, digest, invitations] }).throwOnError();
+    const rows = (await db().from("tip_choices").select("person_id, wants").in("person_id", [no, requests, digest, invitations]).throwOnError()).data;
+    expect(rows).toEqual([{ person_id: no, wants: false }]);
+    for (const id of [requests, digest, invitations]) expect((await tipChoice(w.actor(id))).wants).toBeNull();
   });
 });
 

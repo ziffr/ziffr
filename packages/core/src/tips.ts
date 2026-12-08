@@ -1,7 +1,9 @@
 // A person's Tips (GLOSSARY: Tip; spec 0091): whether Ziffr asks them, their yes or no, and which Tip is next for them.
 //
-// Consent: only the person switches Tips on (setTipChoice, their own Actor, never a key or the demo). Nothing here sends: tips-send.ts does.
-// Who gets one: a person with a sign-in who said yes and is an Owner, Admin or Member of a real Workspace (not the demo,
+// Consent: the person switches Tips on (setTipChoice, their own Actor, never a key or the demo). The one exception: where
+// ZIFFR_TIPS_DEFAULT_FOR_TRIALS is set, they are on for the people of a running Trial Workspace who never chose and
+// stopped nothing (tip_default_due); they are told where they sign up or join. Nothing here sends: tips-send.ts does.
+// Who gets one: a person with a sign-in whose Tips are on and is an Owner, Admin or Member of a real Workspace (not the demo,
 // not a Practice Workspace, not one that is closed, being imported or a trial that ended); never a Contact, a Guest, a
 // blocked person or one whose account waits to be deleted.
 // Visibility: every rule reads only the person's own records and what they themselves may see, and only the Tip, which is
@@ -26,7 +28,7 @@ import { mayTakeSnapshot } from "./snapshots";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { teamsSends } from "./teams-send";
 import { telegramSends } from "./telegram-send";
-import { FIRST_ROUND, tipDueAt, TIPS, tipsSwitchedOn, type Tip, type TipId } from "./tips-list";
+import { FIRST_ROUND, tipDueAt, TIPS, tipsByDefaultForTrials, tipsSwitchedOn, type Tip, type TipId } from "./tips-list";
 import { trialEnded } from "./trials";
 import { personBlocked } from "./user-block";
 import { whatsAppSends } from "./whatsapp-send";
@@ -70,6 +72,21 @@ export async function tipsOn(env: Record<string, string | undefined> = process.e
   return tipsSwitchedOn(await settingsInEffect(env));
 }
 
+/** Whether Tips are on for this person without their having chosen: the default for people who try Ziffr applies. */
+async function onByDefault(personId: string): Promise<boolean> {
+  if (!tipsByDefaultForTrials(await settingsInEffect())) return false;
+  const due = (await read(db().rpc("tip_default_due", { p_demo: DEMO_WORKSPACE_ID, p_only: [personId] }))) as unknown[] | null;
+  return (due ?? []).length > 0;
+}
+
+/** Whether to tell this person, who is about to join a trial, that Tips will come by email: the default applies on this
+ * Installation and they have not said no. Reads only their own choice. */
+export async function trialTipsNotice(personId: string): Promise<boolean> {
+  if (!tipsByDefaultForTrials(await settingsInEffect())) return false;
+  const row = await read(db().from("tip_choices").select("wants").eq("person_id", personId).maybeSingle());
+  return row?.wants !== false;
+}
+
 /** A person's own switch: never a key, and never in the demo, whose visitors all act as the same made-up people. */
 function ownSwitch(actor: Actor): string {
   if (!actor?.personId || actor.key) throw new Forbidden("Only you can choose your tips.");
@@ -82,7 +99,9 @@ function ownSwitch(actor: Actor): string {
 export async function tipChoice(actor: Actor): Promise<TipChoice> {
   if (!actor?.personId || actor.key || actor.workspaceId === DEMO_WORKSPACE_ID) return { offered: false, wants: null };
   const row = await read(db().from("tip_choices").select("wants").eq("person_id", actor.personId).maybeSingle());
-  return { offered: (await tipsOn()) && (await tipWorkspaces(actor.personId)).length > 0, wants: row ? (row.wants as boolean) : null };
+  const offered = (await tipsOn()) && (await tipWorkspaces(actor.personId)).length > 0;
+  // On by default shows as on before the job has recorded it; switching off records their no.
+  return { offered, wants: row ? (row.wants as boolean) : offered && (await onByDefault(actor.personId)) ? true : null };
 }
 
 /** Records the acting person's yes or no, with when and where. Giving the same answer again keeps the first record, so
@@ -109,6 +128,8 @@ export async function tipsQuestionDue(actor: Actor): Promise<boolean> {
   if (await has(db().from("account_deletions").select("person_id").eq("person_id", personId).not("confirmed_at", "is", null))) return false;
   const ids = (await tipWorkspaces(personId)).map((a) => a.workspaceId);
   if (!ids.includes(actor.workspaceId)) return false;
+  // Nobody is asked for what is already on.
+  if (await onByDefault(personId)) return false;
   return has(db().from("observations").select("id").in("workspace_id", ids).eq("submitter_id", personId).eq("imported", false).limit(1));
 }
 
