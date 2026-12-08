@@ -10,7 +10,7 @@ Ziffr is only as good as the numbers that reach it. This chapter shows the ways 
 
 - **Apps**: email, the chat apps and AI assistants.
 - **Coming in**: replies from people, form links, [Feeds](#feeds-numbers-from-other-systems) and sending from a program.
-- **Going out**: messages to people, [Webhooks](#how-numbers-go-out), Access Keys and links that show data.
+- **Going out**: messages to people, [Webhooks](#how-numbers-go-out), Access Keys and links that show data. Release Lists are for Owners; Webhooks, Access Keys and links for Owners and Admins.
 
 You see only what you may use. A Guest has **Apps** and **Going out**, for their own chat accounts and what Ziffr sent them.
 
@@ -26,7 +26,7 @@ Each Metric says which **Sources** it accepts. You can turn on several for the s
 | **Telegram** | People who live on their phone, such as shop owners, field teams and freelancers | Replies to the message from Ziffr's bot with the number, after connecting their Telegram once |
 | **Quick add** | Anyone who submits to the Metric, without being asked | Writes the Metric's name and a value in a private chat, an email to their own Quick add address or the **Send a value** page. Ziffr records it, or asks where it is unsure. An Owner or Admin can turn it off in [Workspace settings](16-workspace-settings.md#quick-add) |
 | **A Feed** | Numbers that already sit in another system, such as a CRM, a shop or a data warehouse | Nothing: the Feed sends the numbers on a schedule |
-| **The API** | Your own programs and automations, such as an n8n or Zapier flow | Nothing: the program sends the numbers. **Workspace → Connectors → Send values** has the call to copy for each of your Metrics |
+| **The API** | Your own programs and automations, such as an n8n or Zapier flow | Nothing: the program sends the numbers. [Connectors → Coming in → Send from a program](app:/connectors/coming-in/send) has the call to copy for each of your Metrics |
 | **An AI assistant** | People who already work with an assistant such as Claude | Asks the assistant to look up or send in a number |
 
 Every value goes through the same checks, whichever way it came: the Submission Rule, Approval of Unusual Values and Locks.
@@ -88,7 +88,7 @@ A **Connector** links Ziffr to an outside service people already use. Through it
 
 Each person sets a **Delivery Preference** under **Your channels**: where they want to receive questions, tasks, reminders and replies. The team sets a default, and whoever sends a question can choose another channel for that one message.
 
-The Outbox shows the newest 20 messages and a **Show older** button for the rest. A Guest sees on Connectors only the Channels page, with their own chat-account links, and the Outbox, not the rows about how the Workspace is set up. Everything Ziffr sends shows up in the **Outbox**, newest first, with what it said, where it went and, for email and Slack, whether it was really sent.
+Everything Ziffr sends shows up in the **Outbox**, newest first, with what it said, where it went and, for email and Slack, whether it was really sent. Find it under [Connectors → Going out → Messages to people](app:/connectors/going-out/messages). It shows the newest 20 and a **Show older** button for the rest.
 
 ### Send yourself a test message
 
