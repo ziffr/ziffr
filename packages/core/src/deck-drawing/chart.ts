@@ -15,7 +15,8 @@ export type ChartSeries = {
   /** A colour per column, where some stand out. */
   pointColors?: Role[];
   /** How it is drawn; absent: as the chart's kind says. A `level` series is one thin line across the columns, as a
-   * target: straight where it is the same everywhere, in steps between the columns where it changes. */
+   * target: straight where it is the same everywhere, in steps between the columns where it changes, and a short line
+   * of its own for each category where a step is large. */
   as?: "columns" | "line" | "level";
   dash?: boolean;
   /** Each value as written, null for none. Absent: no value labels. */
@@ -40,7 +41,8 @@ export type ChartSpec = {
   max?: number;
   /** The total of each stack as written, set above it. */
   totals?: (string | null)[];
-  /** A change said over the chart: a bracket from one category to another with its words. Left out of a low chart. */
+  /** A change said over the chart: a bracket from one category to another with its words, or the words alone where the
+   * bracket's legs would be long. Left out of a low chart. */
   bracket?: { from: number; to: number; words: string };
   /** The room kept for names at the right, so that charts side by side match. */
   endRoom?: number;
@@ -59,6 +61,9 @@ const STRONG = 14;
 const NAME = 12;
 const LINE_HEIGHT = 1.35;
 const MARK = 8;
+/** The longest leg a bracket has, and the height of a step of a level, as a share of the plot, that is still joined. */
+const LEG = 60;
+const STEP = 0.25;
 /** The colours words are read in on a slide. */
 const READS: Role[] = ["ink", "muted", "accent", "good", "bad"];
 
@@ -337,9 +342,16 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
       }
     }
     if (as === "level") {
-      // One line across the columns, stepping in the gap between two of them where the value changes.
+      // One line across the columns, stepping in the gap between two of them where the value changes. Large steps would
+      // draw boxes that outweigh the columns, so then each category has a line of its own and nothing joins them.
       const alt = `${series.name}: ${series.endLabel ?? series.name}`;
       const [start, end] = [x(0) - column / 2, x(count - 1) + column / 2];
+      const apart = points.some((p, i) => p && points[i - 1] && Math.abs(p.y - points[i - 1]!.y) > plot.h * STEP);
+      const half = Math.min(band * 0.42, column / 2 + 4);
+      if (apart) {
+        for (const p of points) if (p) level(Math.max(start, p.x - half), Math.min(end, p.x + half), p.y, series.color, 1.25, alt);
+        continue;
+      }
       for (let i = 0; i < count; ) {
         const p = points[i];
         let next = i + 1;
@@ -409,13 +421,27 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
   }
 
   if (bracket) {
-    const [left, right, across] = [x(bracket.from), x(bracket.to), box.y + labelHeight + 8];
+    const [left, right, head] = [x(bracket.from), x(bracket.to), box.y + labelHeight + 8];
     /** Where the leader to a category ends: clear above whatever stands there. */
-    const foreOf = (centre: number) => Math.max(across + 8, Math.min(plot.y + plot.h, ...[...solids, ...taken].filter((s) => s.x <= centre && centre <= s.x + s.w).map((s) => s.y)) - 6);
-    const thin = { color: "muted" as const, width: 1 };
-    marks.push(pen.line([left, across], [right, across], thin), pen.line([left, across], [left, foreOf(left)], thin), pen.line([right, across], [right, foreOf(right)], { ...thin, arrow: true }));
-    const at = around(bracket.words, (left + right) / 2, box.y, true);
-    labels.push(pen.text({ ...at, x: Math.max(box.x, Math.min(at.x, plot.x + plot.w - at.w)) }, [bracket.words], { size, line: LINE_HEIGHT, color: "ink", bold: true, align: "center", wrap: false }));
+    const foreOf = (centre: number) => Math.min(plot.y + plot.h, ...[...solids, ...taken].filter((s) => s.x <= centre && centre <= s.x + s.w).map((s) => s.y)) - 6;
+    const fores = [foreOf(left), foreOf(right)] as const;
+    const wide = around(bracket.words, (left + right) / 2, box.y, true);
+    const wordsAt = (across: number): Box => ({ ...wide, x: Math.max(box.x, Math.min(wide.x, plot.x + plot.w - wide.w)), y: across - labelHeight - 8 });
+    /** Whether the words and the line across have nothing in their way at this height. */
+    const clear = (across: number) =>
+      [wordsAt(across), { x: left, y: across - 2, w: right - left, h: 4 }].every(
+        (b) => ![...solids, ...taken].some((s) => overlaps(s, b)) && !segments.some(([p, q]) => crosses(p, q, b)),
+      );
+    // Down to just over the two categories where there is room, else in the band at the top.
+    const low = Math.max(head, Math.min(...fores) - 14);
+    const across = clear(low) ? low : head;
+    // Legs down much of the chart say less than the words alone.
+    if (Math.max(...fores) - across <= LEG) {
+      const thin = { color: "muted" as const, width: 1 };
+      const [a, b] = [Math.max(across + 8, fores[0]), Math.max(across + 8, fores[1])];
+      marks.push(pen.line([left, across], [right, across], thin), pen.line([left, across], [left, a], thin), pen.line([right, across], [right, b], { ...thin, arrow: true }));
+    }
+    labels.push(pen.text(wordsAt(across), [bracket.words], { size, line: LINE_HEIGHT, color: "ink", bold: true, align: "center", wrap: false }));
   }
 
   if (columns.length) marks.push(pen.line([plot.x, y(Math.max(low, Math.min(0, high)))], [plot.x + plot.w, y(Math.max(low, Math.min(0, high)))], { color: "muted" }));

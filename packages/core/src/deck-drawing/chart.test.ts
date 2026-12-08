@@ -190,3 +190,33 @@ it("keeps a column's value by its own column when the target line is in the way"
     for (const line of rects.filter((r) => !r.alt?.includes("Value"))) expect(meet(label, line), String(v)).toBe(false);
   });
 });
+
+describe("a target and a change that would outweigh the columns", () => {
+  const months = ["A", "B", "C", "D"];
+  const chart = (target: number[], values: number[]): ChartSpec => ({
+    kind: "columns",
+    categories: months,
+    alt: "Revenue",
+    bracket: { from: 2, to: 3, words: "up on C" },
+    series: [
+      { name: "Revenue", values, color: "accent" },
+      { name: "Target", values: target, color: "ink", as: "level" },
+    ],
+  });
+  const thin = (spec: ChartSpec) => draw(spec).rects.filter((r) => r.alt?.startsWith("Target"));
+  const leaders = (spec: ChartSpec) => draw(spec).all.filter((o) => o.type === "line" && o.arrow);
+
+  it("draws large steps as separate level lines with nothing between them", () => {
+    const apart = thin(chart([90, 30, 90, 30], [20, 25, 20, 22]));
+    expect(apart).toHaveLength(4);
+    expect(apart.every((r) => r.h < 2)).toBe(true);
+    expect(thin(chart([30, 33, 30, 33], [20, 25, 20, 90])).some((r) => r.h > 2)).toBe(true);
+  });
+
+  it("says a change by the words alone where a leg would be long", () => {
+    const far = chart([5, 5, 5, 5], [10, 10, 5, 90]);
+    expect(leaders(far)).toHaveLength(0);
+    expect(draw(far).said("up on C")).toBeDefined();
+    expect(leaders(chart([5, 5, 5, 5], [90, 10, 10, 11]))).toHaveLength(1);
+  });
+});
