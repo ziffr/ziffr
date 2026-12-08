@@ -64,7 +64,12 @@ const ICONS: Record<string, React.ReactNode> = {
 const YOUR_PAGES: NavItem[] = [...YOU.filter((l) => l.href !== "/schedule"), { href: "/settings/assistants", label: "Connected assistants" }];
 
 /** Your Webhooks (spec 0037): Owners, Admins and Members have them, Guests do not. */
-const yourPages = (account: Account): NavItem[] => (account.guest ? YOUR_PAGES : [...YOUR_PAGES, { href: "/settings/your-webhooks", label: "Your Webhooks" }]);
+const yourPages = (account: Account): NavItem[] => [
+  ...YOUR_PAGES,
+  ...(account.guest ? [] : [{ href: "/settings/your-webhooks", label: "Your Webhooks" }]),
+  // Plan and billing (GLOSSARY: Plan, Billing Owner) is the person's, not the Workspace's: for an Owner or Admin.
+  ...(account.plan ? [{ href: "/settings/plan", label: "Plan and billing" }] : []),
+];
 
 /** The same pages in the demo (#528), read-only as the demo is. Without Connected assistants: they connect to real workspaces only. */
 const DEMO_PAGES: NavItem[] = YOU.filter((l) => l.href !== "/schedule");

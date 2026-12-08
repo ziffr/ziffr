@@ -8,7 +8,9 @@
 import { Forbidden, Refused, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
+import { isPracticeWorkspace } from "./practice";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { metricCount } from "./workspace-limits";
 
 type Billing = { billing_owner_id: string | null; pending_billing_owner_id: string | null };
 
@@ -57,6 +59,38 @@ export async function billingScreen(actor: Actor): Promise<BillingScreen> {
   const owners = (data ?? []).map((r) => ({ id: r.user_id as string, name: ((r.profiles as unknown as { name: string | null } | null)?.name) || "Someone" })).sort((a, b) => a.name.localeCompare(b.name));
   const find = (id: string | null) => (id ? owners.find((o) => o.id === id) ?? null : null);
   return { billingOwner: s.billingOwnerIsOwner ? find(s.billingOwnerId) : null, pending: find(s.pendingId), owners };
+}
+
+/** Who pays for the actor's Workspace, for its Owners and Admins: the name only, or null when nobody does. Admins already
+ * see who the Owners are; the offer and the choice of Owners stay with `billingScreen`. */
+export async function billingOwnerName(actor: Actor): Promise<string | null> {
+  if (actor.key || actor.workspaceId === DEMO_WORKSPACE_ID || (actor.role !== "owner" && actor.role !== "admin")) throw new Forbidden("Only Owners and Admins see who pays.");
+  const id = await billingOwnerOf(actor.workspaceId);
+  return id ? nameOf(id) : null;
+}
+
+/** A Workspace the person pays for: its name and how many Metrics it holds, and nothing else (no id, no plan). */
+export type PaidWorkspace = { name: string; metrics: number };
+
+/** The Workspaces this person is Billing Owner of, across Workspaces, for the Plan and billing page. Only the signed-in
+ * person's own: where they are recorded as paying AND are still an Owner now (the rule of `billingOwnerOf`), so a
+ * Workspace they left or lost ownership of is never named. Never to a key or from the demo; Practice Workspaces are
+ * nobody's to pay for. */
+export async function workspacesPaidBy(actor: Actor): Promise<PaidWorkspace[]> {
+  if (actor.key || actor.workspaceId === DEMO_WORKSPACE_ID) throw new Forbidden("Billing is not shown here.");
+  const [owned, paid] = await Promise.all([
+    db().from("memberships").select("workspace_id, workspaces(name)").eq("user_id", actor.personId).eq("role", "owner"),
+    db().from("workspace_billing").select("workspace_id").eq("billing_owner_id", actor.personId),
+  ]);
+  if (owned.error || paid.error) throw new Error("Billing could not be read.");
+  const pays = new Set((paid.data ?? []).map((r) => r.workspace_id as string));
+  const mine = (owned.data ?? []).filter((r) => pays.has(r.workspace_id as string) && r.workspace_id !== DEMO_WORKSPACE_ID);
+  const list = await Promise.all(mine.map(async (r) => {
+    const id = r.workspace_id as string;
+    if (await isPracticeWorkspace(id)) return null;
+    return { name: (r.workspaces as unknown as { name: string }).name, metrics: await metricCount(id) };
+  }));
+  return list.filter((w) => w !== null).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function assertSignedInOwner(actor: Actor): void {

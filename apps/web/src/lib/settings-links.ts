@@ -12,8 +12,9 @@ export function workspaceLinks(role: WorkspaceRoleName): { href: string; label: 
   return [
     // General shows Workspace-level facts (name, profile): the page sends a Guest away. Connectors stays: it is where a Guest links their own Slack, Telegram or Teams account (the core strips the Workspace's facts).
     ...(member ? [{ href: "/settings/workspace", label: "General" }] : []),
-    // The plan and its usage: Owners and Admins; the page refuses everyone else.
-    ...(admin ? [{ href: "/settings/plan", label: "Plan" }] : []),
+    // The plan and its usage: Owners and Admins; the page refuses everyone else. In the menus it sits under the person's
+    // name (app-shell), not in the Workspace's trees; it is listed here so search finds it.
+    ...(admin ? [{ href: "/settings/plan", label: "Plan and billing" }] : []),
     ...(member ? [{ href: "/team", label: "Members and Groups" }] : []),
     { href: "/connectors", label: "Connectors" },
     ...(member ? [{ href: "/workflows", label: "Workflows" }] : []),
@@ -42,7 +43,7 @@ export type TreeLink = { href: string; label: string };
 
 /** The sidebar's Workspace group (spec 0036, ticket #529): the pages people open daily, then Settings. Guests get no
  * Workspace group at all (#504 Q1); every row is one the role can use, so none leads to a refusal. */
-export function workspaceTree(role: WorkspaceRoleName, packs = false, demo = false): TreeLink[] {
+export function workspaceTree(role: WorkspaceRoleName, packs = false): TreeLink[] {
   if (role === "guest") return [];
   return [
     { href: "/team", label: "Members and Groups" },
@@ -53,8 +54,6 @@ export function workspaceTree(role: WorkspaceRoleName, packs = false, demo = fal
     { href: "/connectors", label: "Connectors" },
     // Packs (spec 0080): for those `packsInSidebar` names; everyone else reaches it through Settings.
     ...(packs ? [{ href: "/settings/packs", label: "Packs" }] : []),
-    // Plan: for those who see the plan and its usage (spec 0029); the demo has none.
-    ...(!demo && (role === "owner" || role === "admin") ? [{ href: "/settings/plan", label: "Plan" }] : []),
     { href: "/settings/workspace", label: "Settings" },
   ];
 }
@@ -67,13 +66,13 @@ export function packsInSidebar(role: WorkspaceRoleName, { demo, packDrafts }: { 
 }
 
 /** The one Settings page's grouped list (#529): what Owners and Admins set up, in three groups. Rows only for roles that
- * can use them: Feeds, Webhooks, Plan, Retention, Usage and the Audit log are for Owners and Admins (specs 0012,
+ * can use them: Feeds, Webhooks, Retention, Usage and the Audit log are for Owners and Admins (specs 0012,
  * 0029, 0031, 0033, 0034); Guests have none of it. Release Lists (spec 0081) show for an Owner only, and only where Feature Access has it on. Packs is left out for whoever has it in the sidebar. */
-export function settingsGroups(role: WorkspaceRoleName, packsElsewhere = false, releaseLists = false, demo = false): { label: string; links: TreeLink[] }[] {
+export function settingsGroups(role: WorkspaceRoleName, packsElsewhere = false, releaseLists = false): { label: string; links: TreeLink[] }[] {
   if (role === "guest") return [];
   const admin = role === "owner" || role === "admin";
   return [
-    { label: "Workspace", links: [{ href: "/settings/workspace", label: "General" }, ...(admin && !demo ? [{ href: "/settings/plan", label: "Plan" }] : []), ...(admin ? [{ href: "/settings/workspace#retention", label: "Retention" }] : []), { href: "/themes", label: "Themes" }, ...(packsElsewhere ? [] : [{ href: "/settings/packs", label: "Packs" }]), { href: "/settings/library", label: "Library" }, { href: "/settings/tags", label: "Tags" }, ...(role === "owner" ? [{ href: "/settings/export", label: "Workspace Export" }] : [])] },
+    { label: "Workspace", links: [{ href: "/settings/workspace", label: "General" }, ...(admin ? [{ href: "/settings/workspace#retention", label: "Retention" }] : []), { href: "/themes", label: "Themes" }, ...(packsElsewhere ? [] : [{ href: "/settings/packs", label: "Packs" }]), { href: "/settings/library", label: "Library" }, { href: "/settings/tags", label: "Tags" }, ...(role === "owner" ? [{ href: "/settings/export", label: "Workspace Export" }] : [])] },
     { label: "Programs", links: [{ href: "/settings/keys", label: "Access Keys" }, ...(admin ? [{ href: "/settings/feeds", label: "Feeds" }, { href: "/settings/webhooks", label: "Webhooks" }] : []), ...(role === "owner" && releaseLists ? [{ href: "/settings/release-lists", label: "Release Lists" }] : [])] },
     { label: "Records", links: [{ href: "/changes", label: "Changes" }, ...(admin ? [{ href: "/settings/usage", label: "Usage" }, { href: "/audit", label: "Audit log" }] : [])] },
   ];

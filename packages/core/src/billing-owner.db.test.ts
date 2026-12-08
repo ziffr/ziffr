@@ -2,10 +2,11 @@
 // only by an offer the other Owner accepts; ownership and role changes never move it.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
-import { acceptBilling, billingOwnerOf, billingState, cancelBillingOffer, declineBilling, offerBilling } from "./billing-owner";
+import { acceptBilling, billingOwnerOf, billingState, cancelBillingOffer, declineBilling, offerBilling, workspacesPaidBy, billingOwnerName } from "./billing-owner";
 import { db } from "./db";
 import { assertFeature, FeatureUnavailable, setCloudFeatureAccount } from "./feature-access";
 import { setRole, transferOwnership } from "./invitations";
+import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
 
 const KEY = "k".repeat(40);
@@ -133,5 +134,38 @@ describe("Billing Owner", () => {
     await db().from("workspace_billing").delete().eq("workspace_id", w.id);
     const { data } = await db().from("memberships").select("user_id").eq("workspace_id", w.id).eq("role", "owner").order("created_at").order("user_id").limit(1);
     expect(data![0].user_id).toBeTruthy();
+  });
+});
+
+describe("the Workspaces a person pays for", () => {
+  it("lists only their own, while they are still an Owner, with name and Metric count only", async () => {
+    const mine = await ws(); const second = await ws(); const theirs = await ws();
+    const sara = await mine.person("owner"); await second.person("owner"); const ola = await theirs.person("owner");
+    await mine.metric(sara);
+    // Sara also pays for a second Workspace, and is a plain Owner of Ola's, which Ola pays for.
+    await db().from("memberships").insert([{ workspace_id: second.id, user_id: sara, role: "owner" }, { workspace_id: theirs.id, user_id: sara, role: "owner" }]);
+    await db().from("workspace_billing").update({ billing_owner_id: sara }).eq("workspace_id", second.id);
+    const list = await workspacesPaidBy(mine.actor(sara, "owner"));
+    expect(list.map((w) => Object.keys(w).sort())).toEqual([["metrics", "name"], ["metrics", "name"]]);
+    expect(list.map((w) => w.metrics).sort()).toEqual([0, 1]);
+    expect(await workspacesPaidBy(theirs.actor(ola, "owner"))).toHaveLength(1);
+    // No longer an Owner of the second: it is gone.
+    await db().from("memberships").update({ role: "member" }).eq("workspace_id", second.id).eq("user_id", sara);
+    expect(await workspacesPaidBy(mine.actor(sara, "owner"))).toHaveLength(1);
+    // No longer a member at all (another Owner stays: a Workspace keeps one).
+    await mine.person("owner");
+    await db().from("memberships").delete().eq("workspace_id", mine.id).eq("user_id", sara);
+    expect(await workspacesPaidBy(theirs.actor(sara, "owner"))).toEqual([]);
+  });
+
+  it("is never given to a key or in the demo, and who pays only to Owners and Admins", async () => {
+    const w = await ws();
+    const sara = await w.person("owner"); const ada = await w.person("admin"); const mo = await w.person("member");
+    const key = { ...w.actor(sara, "owner"), key: { id: "k", scopes: [] } } as never;
+    await expect(workspacesPaidBy(key)).rejects.toThrow(Forbidden);
+    await expect(workspacesPaidBy({ ...w.actor(sara, "owner"), workspaceId: DEMO_WORKSPACE_ID })).rejects.toThrow(Forbidden);
+    expect(await billingOwnerName(w.actor(ada, "admin"))).toEqual(expect.any(String));
+    await expect(billingOwnerName(w.actor(mo, "member"))).rejects.toThrow(Forbidden);
+    await expect(billingOwnerName(key)).rejects.toThrow(Forbidden);
   });
 });
