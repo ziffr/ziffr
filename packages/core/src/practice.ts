@@ -6,7 +6,7 @@
 // What may leave, and nothing more:
 //  - email, Slack and Telegram to the person themself, each only while switched on, and only to the one address or chat
 //    account recorded for it, compared with where the message would really go, at the moment it goes;
-//  - View Links, Calendar Links and Webhooks the person makes.
+//  - View Links, Calendar Links, Spreadsheet Links and Webhooks the person makes.
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { isInstallationAdmin } from "./installation-admins";
@@ -27,7 +27,7 @@ export class PracticeRefused extends Forbidden {
 
 /** The ways something can leave a Workspace, or somebody can look into it from outside. A new way is added here, so it
  * has to be named by whoever adds it. */
-export type WayOut = "email" | "slack" | "telegram" | "teams" | "whatsapp" | "webhook" | "invitation" | "view_link" | "calendar_link" | "billing" | "feedback" | "marketplace_report" | "marketplace_publish";
+export type WayOut = "email" | "slack" | "telegram" | "teams" | "whatsapp" | "webhook" | "invitation" | "view_link" | "calendar_link" | "spreadsheet_link" | "billing" | "feedback" | "marketplace_report" | "marketplace_publish";
 
 /** The ways the person of a Practice Workspace may switch on, to reach themself. */
 export const SELF_WAYS = ["email", "slack", "telegram"] as const;
@@ -116,7 +116,7 @@ async function toOneself(workspaceId: string, way: SelfWay, madeFor: string, rea
 /** Whether a Practice Workspace may do this. Everything not named here is held back. */
 async function allowed(workspaceId: string, way: WayOut, madeFor: string, reaches: Reaches): Promise<boolean> {
   if (!madeFor) return false;
-  if (way === "view_link" || way === "calendar_link") return true;
+  if (way === "view_link" || way === "calendar_link" || way === "spreadsheet_link") return true;
   // A Webhook the person made: asked in general when one is set up, and with its maker when it is sent.
   if (way === "webhook") return reaches.recipientId === undefined || reaches.recipientId === madeFor;
   return isSelfWay(way) && toOneself(workspaceId, way, madeFor, reaches);

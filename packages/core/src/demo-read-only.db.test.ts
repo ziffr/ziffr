@@ -76,7 +76,7 @@ describe("the demo refuses every write", () => {
 
   it("with the tables of people, settings and everything that reaches outside never open", async () => {
     const open = ((await db().from("demo_open_tables").select("table_name")).data ?? []).map((r) => r.table_name as string);
-    for (const t of ["workspaces", "profiles", "memberships", "contacts", "invitations", "view_links", "calendar_links", "access_keys", "feeds", "webhooks", "pack_installs", "audit_events"]) expect(open, t).not.toContain(t);
+    for (const t of ["workspaces", "profiles", "memberships", "contacts", "invitations", "view_links", "calendar_links", "spreadsheet_links", "access_keys", "feeds", "webhooks", "pack_installs", "audit_events"]) expect(open, t).not.toContain(t);
   });
 
   it("as one sentence, thrown, whether the query answers with an error or throws", async () => {

@@ -286,6 +286,11 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `addWorkspaceToConnection` (assistant-connections.ts): one's own assistant connections, a signed-in person's act that no key may do
 - `setConnectionWorkspaceScopes` (assistant-connections.ts): one's own assistant connections, a signed-in person's act that no key may do
 - `disconnectEverywhere` (assistant-connections.ts): one's own assistant connections
+- `makeSpreadsheetLink` (spreadsheet-links.ts): an address that outlives a key; a signed-in person only
+- `mySpreadsheetLinks` (spreadsheet-links.ts): one's own Spreadsheet Links; a signed-in person only
+- `listSpreadsheetLinks` (spreadsheet-links.ts): who has a Spreadsheet Link; a signed-in Owner or Admin only
+- `revokeSpreadsheetLink` (spreadsheet-links.ts): a signed-in person only
+- `setSpreadsheetLinks` (spreadsheet-links.ts): the Owner's switch, in the app only
 - `makeCalendarLink` (calendar-links.ts): one's own Calendar Link
 - `setCalendarNoNames` (calendar-links.ts): one's own Calendar Link
 - `revokeCalendarLink` (calendar-links.ts): one's own Calendar Link

@@ -133,8 +133,8 @@ export async function remindEndingTrials(now = new Date()): Promise<number> {
   return n;
 }
 
-/** Cuts an ended Workspace off from the outside: keys revoked, Slack, Teams and WhatsApp disconnected, Telegram, Calendar
- * and Action links removed, open Actions closed. */
+/** Cuts an ended Workspace off from the outside: keys revoked, Slack, Teams and WhatsApp disconnected, Telegram, Calendar,
+ * Spreadsheet and Action links removed, open Actions closed. */
 async function disconnect(workspaceId: string, at: string): Promise<void> {
   // The Workspace is closing: its open Actions close with their events, so external tasks do not linger.
   await closeForSystem(workspaceId, { statuses: ["open", "answered"] }, "workspace_closing");
@@ -146,6 +146,7 @@ async function disconnect(workspaceId: string, at: string): Promise<void> {
   await endWhatsAppConnection(workspaceId).catch(() => console.error("WhatsApp: an ended trial's connection could not be removed"));
   // Calendar Links end with the trial (spec 0027); fetches already answer "not found" once it has ended.
   await db().from("calendar_links").delete().eq("workspace_id", workspaceId);
+  await db().from("spreadsheet_links").delete().eq("workspace_id", workspaceId);
   // Action links end with it too (their hits keep no Workspace and go with the link rows).
   await db().from("action_links").delete().eq("workspace_id", workspaceId);
 }

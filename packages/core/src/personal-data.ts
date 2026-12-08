@@ -53,7 +53,7 @@ type Out = Record<string, unknown>;
 type Query = { order: (column: string) => Query; range: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }> };
 
 const NOT_INCLUDED = [
-  { what: "Passwords, sign-in codes, second-factor secrets, key secrets and their hashes, form links, one-time links, calendar and capture addresses, Webhook addresses and secrets", why: "They are secrets. Handing them out would let whoever holds this file act as you." },
+  { what: "Passwords, sign-in codes, second-factor secrets, key secrets and their hashes, form links, one-time links, calendar, spreadsheet and capture addresses, Webhook addresses and secrets", why: "They are secrets. Handing them out would let whoever holds this file act as you." },
   { what: "Names, addresses and messages of other people", why: "They are their personal data, not yours. In messages Ziffr sent you, their names read as [another person]. A request Ziffr sent you may contain a question an Owner wrote; it stays in the text of that request." },
   { what: "Names and numbers of Metrics you cannot see today, and of Workspaces you are no longer in, are closed or have ended", why: "That content belongs to the Workspace. You get the date and what you did." },
   { what: "The text of messages that pass on someone else's words (questions, replies, tasks, decisions, reminders, combined requests, digests)", why: "It holds other people's words. You get the date and the channel, and the subject where you can see what it is about." },
@@ -289,6 +289,7 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
     accessKeys: keys.map((k) => ({ ...(sight ? { name: k.name, may: ((k.scopes ?? []) as Scope[]).map((s) => SCOPE_LABEL[s] ?? s) } : {}), kind: k.kind, created: k.created_at, expires: k.expires_on, revoked: k.revoked_at, lastUsed: k.last_used_at })),
     personalWebhooks: (await rows(budget, "personal webhooks", mine("webhooks", "owner_id", "id, name, created_at, disabled_at"))).map((w) => ({ ...(sight ? { name: w.name } : {}), created: w.created_at, switchedOff: w.disabled_at })),
     calendarLinks: (await rows(budget, "calendar links", mine("calendar_links", "person_id", "id, created_at, last_fetched_at"))).map((c) => ({ created: c.created_at, lastRead: c.last_fetched_at })),
+    spreadsheetLinks: (await rows(budget, "spreadsheet links", mine("spreadsheet_links", "person_id", "id, name, created_at, last_read_at"))).map((l) => ({ ...(sight ? { name: l.name } : {}), created: l.created_at, lastRead: l.last_read_at })),
     captureAddresses: (await rows(budget, "capture addresses", mine("capture_addresses", "person_id", "id, created_at"))).map((c) => ({ created: c.created_at })),
     accessRequests: (await list("requests", "access_requests", "id", "requester_id")).map((r) => ({ date: r.created_at, for: r.object_type, status: r.status })),
     joinRequests: (await list("requests", "join_requests", "id")).map((r) => ({ date: r.created_at, status: r.status })),

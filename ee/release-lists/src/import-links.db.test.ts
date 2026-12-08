@@ -89,7 +89,7 @@ describe("making and reading", () => {
     const { secret } = await makeImportLink(a.actor, s.list.id, "fixed");
     const rows = await csvOf(secret);
     expect(rows).toHaveLength(1);
-    expect(rows[0]!.slice(0, 6)).toEqual(["Surcharge", "", "2026-11-01", "12", "1", "current"]);
+    expect(rows[0]!.slice(0, 6)).toEqual(['"Surcharge"', '""', "2026-11-01", "12", "1", "current"]);
     const stored = (await db().from("release_import_links").select("*").eq("workspace_id", s.w.id)).data ?? [];
     expect(stored).toHaveLength(1);
     expect(JSON.stringify(stored)).not.toContain(secret);

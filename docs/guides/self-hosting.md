@@ -599,6 +599,10 @@ psql "$DATABASE_URL" -f scripts/find-typed-figures.sql
 docker compose exec -T db psql -U postgres -h localhost -d postgres < find-typed-figures.sql
 ```
 
+## Addresses that hold a secret
+
+Some addresses carry their own secret in the path, so whoever has one reads what it shows: Spreadsheet Links (`/api/spreadsheet/…`), Import Links (`/api/release-import/…`) and Calendar Links (`/cal/…`). If your reverse proxy or load balancer writes access logs, leave these paths out or shorten them, and keep the logs as closely as other secrets.
+
 ## Backups
 
 With Docker, back up the `ziffr_db` and `ziffr_keys` volumes ([docker/README.md](../../docker/README.md#backups)). With your own Supabase project:

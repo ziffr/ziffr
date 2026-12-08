@@ -354,6 +354,19 @@ A person deletes their own account (sign-in and details; never a Workspace) in t
 - **The address for the last email** is kept sealed from the start of the job and removed once the email is sent, or after 7 days at the latest.
 - **Accepted:** deleting and signing up again with the same address gives a new person and a new trial; nothing is kept to recognise it.
 
+### Spreadsheet Links (spec 0092)
+
+A secret address (`/api/spreadsheet/<secret>.csv`) gives the values of the Metrics one person picked, with no sign-in.
+
+| Threat | Answer |
+| --- | --- |
+| Guessing an address | 32 random bytes; only the SHA-256 is stored, and the shape is checked before the database is asked. |
+| An address outliving the person's access | Every read checks the membership, the switch, a block, a Trial's end, a closed Workspace and a waiting deletion, then reads with the person's visibility at that moment. A check that cannot be made refuses. Leaving, a block, erasing, revoking and switching off delete the row. |
+| Text read as a formula in the spreadsheet | Every text cell is quoted, and a formula start, also after a separator or line break, gets an apostrophe. |
+| Heavy reading | 120 reads an hour per address, counted in Postgres; up to 50 Metrics and 120 periods each. |
+| A key or assistant making itself a lasting way in | Only a signed-in person makes, lists, revokes or switches. |
+| **Not covered** | Whoever is given or finds the address reads what it shows until it ends. Spreadsheet programs fetch it from their own servers and keep copies, and proxy access logs may hold it. |
+
 ## Gates in CI
 
 - **Secrets.** `gitleaks` scans the whole history on every pull request.
