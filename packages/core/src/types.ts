@@ -540,7 +540,7 @@ export type WorkflowStep =
   // Which values wait for the Approvers: Unusual Values only (the default, also for steps stored before the choice
   // existed) or every value. Imports never wait. What happens when nobody but the submitter could approve: a
   // Self-check (the default, also for steps stored before the choice existed) or counting it without Approval.
-  | { type: "approve"; approvers: string[]; values?: ApprovalScope; nobodyElse?: NobodyElse }
+  | { type: "approve"; approvers: string[]; values?: ApprovalScope; nobodyElse?: NobodyElse; /** The Stand-in named for an Approver, by that Approver's id (spec 0094). */ standIns?: Record<string, string> }
   | { type: "publish"; lock: boolean }
   // Tells named people and Groups when a Metric of the Workflow reaches a level (GLOSSARY: Tell). `id` names the step for
   // its memory (once per crossing); a level or a share is plain decimal text. `webhooks` are Webhook ids (spec 0034, ticket
