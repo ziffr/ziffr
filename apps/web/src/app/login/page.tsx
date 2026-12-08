@@ -26,6 +26,16 @@ import { showSignInPanel } from "@/lib/sign-in-panel";
  * root layout's header must be drawn again for it (#14). */
 const DEMO_LINK = <a href="/demo" className="font-medium text-foreground underline underline-offset-4 hover:no-underline max-md:-my-3 max-md:inline-flex max-md:min-h-11 max-md:items-center">Try the demo</a>;
 
+const PLAIN_LINK = "underline underline-offset-4 hover:text-foreground max-md:inline-flex max-md:min-h-11 max-md:items-center";
+
+/** Under the demo-only page: hosted Ziffr is the way to one's own numbers; the source is the quiet second line. */
+const DEMO_ONLY_BELOW = (
+  <>
+    <p>To use Ziffr with your own numbers, <a href="https://app.ziffr.net" className={cn(PLAIN_LINK, "font-medium text-foreground")}>start a free trial</a>.</p>
+    <p className="mt-2 text-xs"><a href="https://github.com/ziffr/ziffr" className={PLAIN_LINK}>Source code on GitHub</a></p>
+  </>
+);
+
 /** The public Announcements that are on now (spec 0054). The one read for someone not signed in: text, link and level only,
  * nothing about people, Workspaces or settings. There is no visit to dismiss in, so they are simply shown. */
 async function publicLine() {
@@ -44,7 +54,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     return (
       <>
       {announcements}
-      <AuthShell below={<>To use Ziffr with your own numbers, run it yourself: <a href="https://github.com/ziffr/ziffr" className="underline underline-offset-4 hover:text-foreground">github.com/ziffr/ziffr</a>.</>}>
+      <AuthShell below={DEMO_ONLY_BELOW}>
         <AuthHeading title="Try Ziffr">
           {mayChange
             ? "Try a made-up online shop. No account needed. What you change is shared with every visitor and gone when the demo starts fresh, every 15 minutes."
