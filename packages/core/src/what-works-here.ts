@@ -79,7 +79,6 @@ export async function whatWorksHere(actor: Pick<Actor, "workspaceId">, given?: S
     way("feeds", "real", "Programs such as an n8n automation send values with a Feed Key.", trial ? `At most ${limits.feeds} Feeds with ${limits.feeds} keys each.` : null),
     whatsappOn ? way("whatsapp", "real", "Messages from your own WhatsApp number to people who connected their WhatsApp.", toTeam)
       : way("whatsapp", "simulated", "Not connected: WhatsApp messages stay in the Outbox. An Owner or Admin connects the Workspace's own WhatsApp on the Connectors page."),
-    way("tickets", "simulated", "Not available yet: tickets stay in the Outbox."),
   ]);
 }
 

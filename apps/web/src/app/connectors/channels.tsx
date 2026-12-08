@@ -22,7 +22,7 @@ const SETUP_GUIDE: Partial<Record<ChannelId, string>> = {
 const LINK = `inline-flex min-h-8 items-center underline ${TAP}`;
 
 /** In the demo, the way to play the sender of a value. */
-export function TryLink({ label }: { label: string }) {
+function TryLink({ label }: { label: string }) {
   return <Link href="/connectors/sources" aria-label={`Try sending a value by ${label}`} className={LINK}>Try sending a value</Link>;
 }
 
