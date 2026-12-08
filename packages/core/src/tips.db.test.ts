@@ -144,7 +144,7 @@ describe("the next Tip", () => {
   it("speaks of Packs only to who manages the Workspace the Pack is in", async () => {
     const mine = await space();
     const theirs = await space();
-    const me = await mine.person("admin");
+    const me = await mine.person("owner");
     await account(me);
     await yes(me);
     await theirs.person("owner");
@@ -176,7 +176,7 @@ describe("the next Tip", () => {
 
   it("is never one the person already had, and waits for its day", async () => {
     const w = await space();
-    const me = await w.person("admin");
+    const me = await w.person("owner");
     await account(me);
     await yes(me);
     expect(await next(me, 0.5)).toBeNull();

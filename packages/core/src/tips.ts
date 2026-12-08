@@ -158,7 +158,8 @@ const RULES: Record<TipId, Rule> = {
     can: async (c) => c.places.some(mayAddPack),
   },
   // Nothing tells whether a report was brought in, so it is sent once.
-  report: { used: async () => false, can: async (c) => c.places.some(mayAddPack) },
+  // Owners only: a report usually brings a Theme, and only an Owner may add a Pack that holds one.
+  report: { used: async () => false, can: async (c) => c.places.some((a) => a.role === "owner" && mayAddPack(a)) },
   reply: {
     used: (c) => has(db().from("observations").select("id").in("workspace_id", c.ids).eq("submitter_id", c.personId).in("source", REPLY_SOURCES).limit(1)),
     // Each Delivery keeps whether a reply to it is taken (answer_source), as decided when it was made; a Combined Prompt
