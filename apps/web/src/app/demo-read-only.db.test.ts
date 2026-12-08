@@ -218,36 +218,29 @@ const CASES: Record<string, Case> = {
   "connector-actions:sendDueReminders": { nothing: "nothing is due right after the seed, which sent the reminders", open: () => [] },
   "connector-actions:askForMissingValues": { nothing: "the seed already asked for every missing value", open: () => [] },
   "connector-actions:simulatePromptAnswer": { reads: (i) => [i.promptDelivery, "42"] },
-  "convert-actions:makeDeckFromSnapshot": { open: (i) => [i.snapshot] },
   "convert-actions:makeDeck": { open: (i) => [i.dashboard] },
-  // Onto a new deck, as addToDeck below.
-  "convert-actions:addSnapshotToDeck": { open: (i) => [i.snapshot, null] },
-  "deck-file-actions:readDeckForFile": { reads: (i) => [i.deck, "powerpoint"] },
-  "deck-actions:readDeckNumbers": { reads: (i) => [[{ snapshotId: i.snapshot, parts: [0], metricIds: [] }]] },
-  "deck-actions:deckShareLeftOut": { reads: (i) => [i.deck] },
-  "convert-actions:deckChoices": { reads: () => [] },
-  // Clears this browser's own Add to deck… cookie; nothing of the demo.
-  "convert-actions:doneAddingToDeck": { reads: () => [] },
+  "convert-actions:makeDeckFromSnapshot": { open: (i) => [i.snapshot] },
   // Onto a new deck: making it is the change.
-  "convert-actions:addToDeck": { open: (i) => [i.widget, null, null] },
+  "convert-actions:addSnapshotToDeck": { open: (i) => [i.snapshot, null] },
+  "convert-actions:addToDeck": { open: (i) => [i.widget, null] },
+  "convert-actions:deckChoices": { reads: () => [] },
+  "deck-actions:deckShareLeftOut": { reads: (i) => [i.deck] },
+  "deck-file-actions:readDeckForFile": { reads: (i) => [i.deck, "powerpoint"] },
   "dashboard-template-actions:createFromDashboardTemplate": { open: (i) => ["overview", "From a template", [[i.metric], [i.metric], [i.metric], [i.metric]]] },
   "dashboard-template-actions:draftDashboardTemplate": { reads: (i) => [i.dashboard] },
   "dashboard-template-actions:saveAsDashboardTemplate": { open: (i) => [{ dashboardId: i.dashboard, name: "Visitor template", description: "", labels: [] }] },
-  "deck-workflow-template-actions:saveAsDeckTemplate": { nothing: "Sara's seeded deck is one Ziffr made, which the demo does not save as a template, so it is refused for that", open: (i) => [{ deckId: i.deck, name: "Visitor deck template", description: "", labels: [], choices: {} }] },
+  "deck-workflow-template-actions:saveAsDeckTemplate": { nothing: "Sara's seeded deck is a drawn one, which holds nothing to save", open: (i) => [{ deckId: i.deck, name: "Visitor deck template", description: "", labels: [], choices: {} }] },
   "deck-workflow-template-actions:createDeckFromTemplate": { nothing: "the demo has no Deck Templates", open: () => [1, "From a template", []] },
   "deck-workflow-template-actions:saveAsWorkflowTemplate": { blocked: (i) => [{ workflowId: i.workflow, name: "Visitor workflow template", description: "" }] },
   "made-deck-actions:clearMadeAnswers": { blocked: (i) => [i.deck] },
   "made-deck-actions:footerOfMadeDeck": { blocked: (i) => [i.deck, "A footer"] },
   "made-deck-actions:makeDeckFromDashboardForm": { blocked: (i) => [null, form({ dashboard: String(i.dashboard) })] },
+  "made-deck-actions:makeSlidesAgain": { blocked: (i) => [i.deck] },
   "made-deck-actions:renameMadeDeck": { blocked: (i) => [i.deck, "Renamed deck"] },
   "made-deck-actions:saveMadeSlides": { blocked: (i) => [i.deck, { slides: [] }] },
   "made-deck-actions:themeOfMadeDeck": { blocked: (i) => [i.deck, null] },
   "deck-workflow-template-actions:createWorkflowFromTemplate": { nothing: "the demo has no Workflow Templates", blocked: () => [1, "From a template", []] },
-  "deck-actions:createDeck": { open: () => [null, form({ name: "Visitor deck" })] },
-  "deck-actions:saveDeck": { nothing: "Sara's seeded deck is one Ziffr made, which the slide editor does not change, so it is refused for that first", open: (i) => [i.deck, { store: {}, schema: {} }] },
-  "deck-actions:renameDeck": { open: (i) => [i.deck, "Renamed deck"] },
   "deck-actions:deleteDeck": { open: (i) => [i.deck] },
-  "deck-actions:setDeckFooter": { open: (i) => [i.deck, "A footer"] },
   "deck-actions:noteDeckExport": { nothing: "it only records an Audit event, and the demo keeps no Audit Log", blocked: (i) => [i.deck, "pdf"] },
   "design-actions:addViewDesign": { blocked: () => [JSON.stringify(BUILT_IN_DESIGNS.number)] },
   "design-actions:removeViewDesign": { nothing: "the demo has no View Designs", blocked: () => [1] },
@@ -513,7 +506,6 @@ const CASES: Record<string, Case> = {
   "team-actions:decideJoin": { nothing: "the demo has no requests to join", blocked: () => [1, true] },
   "team-actions:removeMemberWithHandover": { blocked: () => ["ben", "anna"] },
   "team-actions:transferOwnership": { blocked: () => ["ben"] },
-  "template-actions:saveSlideLayout": { open: (i) => [{ deckId: i.deck, shapes: [], name: "Layout", description: "", labels: [], choices: {} }] },
   "template-actions:saveTemplate": { open: (i) => [{ widgetId: i.widget, name: "Visitor template", description: "", labels: [], choices: {} }] },
   "template-actions:renameTemplate": { open: (i) => [i.template, "Renamed", ""] },
   "template-actions:deleteTemplate": { open: (i) => [i.template] },
@@ -528,7 +520,6 @@ const CASES: Record<string, Case> = {
   "theme-actions:setDashboardFontSet": { open: (i) => [i.dashboard, "editorial"] },
   "theme-actions:setDashboardTheme": { open: (i) => [i.dashboard, i.theme] },
   "theme-actions:setDeckFontSet": { open: (i) => [i.deck, "editorial"] },
-  "theme-actions:setDeckTheme": { open: (i) => [i.deck, i.theme] },
   "setup/actions:saveAboutYou": { blocked: () => [{ profile: { industry: "retail" }, clock: { timeZone: "Europe/Berlin", runHour: 7, weekStart: 0 }, yearStart: 4 }] },
   "setup/actions:skipStep": { blocked: () => ["about"] },
   "setup/actions:hideSetup": { blocked: () => [] },
@@ -711,17 +702,6 @@ describe("with the setting in effect, a visit", () => {
     expect(wrong).toEqual([]);
   }, 180_000);
 
-  // A slide as the deck editor saves it: one frame with a text in it (and, for a layout, the same text as a shape of the slide).
-  const slideWith = (text: string) => ({
-    schema: { schemaVersion: 2, sequences: { "com.tldraw.store": 4 } },
-    store: {
-      "document:document": { id: "document:document", typeName: "document", name: "", gridSize: 10, meta: {} },
-      "page:page": { id: "page:page", typeName: "page", name: "Page 1", index: "a1", meta: {} },
-      "shape:slide1": { id: "shape:slide1", typeName: "shape", type: "frame", x: 0, y: 0, rotation: 0, isLocked: false, opacity: 1, parentId: "page:page", index: "a1", meta: {}, props: { w: 1600, h: 900, name: "Slide 1" } },
-      "shape:text1": { id: "shape:text1", typeName: "shape", type: "text", x: 40, y: 40, rotation: 0, isLocked: false, opacity: 1, parentId: "shape:slide1", index: "a1", meta: {}, props: { richText: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] }, size: "m", font: "sans", textAlign: "start", autoSize: true, w: 400, scale: 1, color: "black" } },
-    },
-  });
-
   // Spec 0051, ticket 10. Decks and Snapshots, as one made-up person: every opened action once, each on the visitor's own.
   it("makes, writes, versions and removes its own decks and Snapshots, and takes the Snapshot's turn and gives it back", async () => {
     // Another visit: one visit may change 30 things a minute, and the test above has used much of it.
@@ -732,24 +712,15 @@ describe("with the setting in effect, a visit", () => {
       if (refused(r)) wrong.push(`${key}: ${JSON.stringify(r)}`);
       return r;
     };
-    await ok("deck-actions:createDeck", null, form({ name: "Visitor deck" }));
+    await ok("convert-actions:makeDeck", ids.dashboard);
     const deck = await demoLatestId("decks", {});
-    await ok("deck-actions:renameDeck", deck, "Renamed deck");
-    await ok("deck-actions:setDeckFooter", deck, "A footer");
-    await ok("deck-actions:saveDeck", deck, slideWith("Revenue against cost"));
-    await ok("theme-actions:setDeckTheme", deck, null);
     await ok("theme-actions:setDeckFontSet", deck, "editorial");
     await ok("version-actions:saveNamedVersion", "deck", deck, "A deck version");
     await ok("version-actions:restoreVersion", await demoLatestId("versions", { object_type: "deck", object_id: deck }));
-    await ok("convert-actions:addToDeck", ids.widget, deck, null);
-    await ok("convert-actions:makeDeck", ids.dashboard);
+    await ok("convert-actions:addToDeck", ids.widget, deck);
+    await ok("convert-actions:addSnapshotToDeck", ids.snapshot, deck);
+    await ok("convert-actions:addToDeck", ids.widget, null);
     await ok("convert-actions:makeDeckFromSnapshot", ids.snapshot);
-    await ok("deck-workflow-template-actions:saveAsDeckTemplate", { deckId: deck, name: "Visitor deck template", description: "", labels: [], choices: {} });
-    const deckTemplate = await demoLatestId("team_templates", { kind: "deck" });
-    await ok("deck-workflow-template-actions:createDeckFromTemplate", deckTemplate, "From a deck template", []);
-    await ok("template-actions:saveSlideLayout", { deckId: deck, shapes: [{ type: "text", x: 0, y: 0, rotation: 0, opacity: 1, props: { richText: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Layout words" }] }] } } }], name: "Visitor layout", description: "", labels: [], choices: {} });
-    await ok("template-actions:deleteTemplate", await demoLatestId("team_templates", { kind: "slide" }));
-    await ok("template-actions:deleteTemplate", deckTemplate);
     await ok("deck-actions:deleteDeck", deck);
     // A Snapshot of a dashboard of its own, written up, shown and deleted.
     const dash = (await ok("canvas-actions:createDashboardNamed", "Snapshot dashboard")) as number;
@@ -758,8 +729,6 @@ describe("with the setting in effect, a visit", () => {
     const snapshot = await demoLatestId("dashboard_snapshots", { dashboard_id: dash });
     await ok("snapshot-actions:editSnapshotWords", snapshot, { intro: "A plain note." });
     await ok("snapshot-actions:showSnapshot", snapshot);
-    await ok("deck-actions:createDeck", null, form({ name: "From a Snapshot" }));
-    await ok("convert-actions:makeDeckFromSnapshot", snapshot);
     await ok("snapshot-actions:deleteSnapshot", snapshot, dash);
     expect(wrong).toEqual([]);
     // The turn was given back: a second Snapshot of the same dashboard is not refused as busy.
@@ -772,19 +741,14 @@ describe("with the setting in effect, a visit", () => {
     const asked =async (key: string, ...args: unknown[]) => ((await call(key, ...args).catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }))) as { error?: string })?.error;
     const kept = "Everyone sees this one as it is. Make your own to change it.";
     // The seed's deck and Snapshots, and a Snapshot of a showcase dashboard.
-    expect(await asked("deck-actions:saveDeck", ids.deck, slideWith("Changed"))).toBe(kept);
-    expect(await asked("deck-actions:renameDeck", ids.deck, "Renamed")).toBe(kept);
+    expect(await asked("convert-actions:addToDeck", ids.widget, ids.deck)).toBe(kept);
+    expect(await asked("convert-actions:addSnapshotToDeck", ids.snapshot, ids.deck)).toBe(kept);
     expect(await asked("deck-actions:deleteDeck", ids.deck)).toBe(kept);
     expect(await asked("snapshot-actions:deleteSnapshot", ids.snapshot, ids.snapshotDashboard)).toBe(kept);
     expect(await asked("snapshot-actions:takeSnapshot", ids.dashboard, "month", ids.lastMonth)).toBe(kept);
     // Words that fail the text rules, and what comes from outside the demo.
-    expect(await asked("deck-actions:createDeck", null, form({ name: "see www.example.com" }))).toMatch(/web address/i);
-    await call("deck-actions:createDeck", null, form({ name: "Words deck" })).catch(() => undefined);
+    await call("convert-actions:makeDeck", ids.dashboard).catch(() => undefined);
     const own = await demoLatestId("decks", {});
-    expect(await asked("deck-actions:saveDeck", own, slideWith("see www.example.com"))).toMatch(/web address/i);
-    expect(await asked("deck-actions:saveDeck", own, { store: { "asset:a": { id: "asset:a", typeName: "asset", type: "image", props: { src: "data:image/png;base64,AAAA" } } } })).toMatch(/Pictures/);
-    expect(await asked("deck-actions:setDeckFooter", own, "see www.example.com")).toMatch(/web address/i);
-    expect(await asked("template-actions:saveSlideLayout", { deckId: own, shapes: [{ type: "image", props: {} }], name: "Layout", description: "", labels: [], choices: {} })).toMatch(/Pictures/);
     // Kept blocked: nothing that shares, links, sends or runs on its own.
     const sentence = demoReadOnlyWords();
     for (const [key, args] of [["snapshot-actions:setAutoSnapshots", [ids.dashboard, "month", 2]], ["series-actions:handOverMetricTo", [ids.ownMetric, "t-nobody"]], ["view-link-actions:createViewLink", ["deck", own, { label: "For the board", expires: day(7), frozen: false }]]] as [string, unknown[]][]) {

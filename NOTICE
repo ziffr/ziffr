@@ -11,9 +11,6 @@ Ziffr must be recognisable as such.
 
 Third-party software and assets
 
-- tldraw (deck editor and free layouts) is not open source. Production use
-  needs a license from tldraw Inc. or shows tldraw's watermark. See
-  https://tldraw.dev/legal
 - Inter and Geist Mono, the fonts of Ziffr's screens, are loaded from Google
   Fonts and are not bundled; each is under the SIL Open Font License 1.1.
 - flag-icons (apps/web/public/flags) is MIT licensed.

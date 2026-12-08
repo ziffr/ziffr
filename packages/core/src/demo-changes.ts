@@ -35,10 +35,8 @@ const READS: readonly string[] = [
   "connector-actions:simulateReply",
   "connector-actions:simulateTicketClose",
   "convert-actions:deckChoices",
-  "convert-actions:doneAddingToDeck",
   "dashboard-template-actions:draftDashboardTemplate",
   "deck-actions:deckShareLeftOut",
-  "deck-actions:readDeckNumbers",
   "deck-file-actions:readDeckForFile",
   "metric-actions-actions:metricActions",
   "observation-actions:observationDetailsAction",
@@ -453,6 +451,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "made-deck-actions:clearMadeAnswers",
     "made-deck-actions:footerOfMadeDeck",
     "made-deck-actions:makeDeckFromDashboardForm",
+    "made-deck-actions:makeSlidesAgain",
     "made-deck-actions:renameMadeDeck",
     "made-deck-actions:saveMadeSlides",
     "made-deck-actions:themeOfMadeDeck",
@@ -498,9 +497,6 @@ const OPEN: readonly string[] = [
   "canvas-actions:updateWidget",
   // Ticket 10: a visitor's own decks and Snapshots (the seed's refuse, in the core and in the database).
   "deck-actions:deleteDeck",
-  "deck-actions:renameDeck",
-  "deck-actions:saveDeck",
-  "deck-actions:setDeckFooter",
   "snapshot-actions:deleteSnapshot",
   "snapshot-actions:editSnapshotWords",
   "snapshot-actions:showSnapshot",
@@ -511,7 +507,6 @@ const OPEN: readonly string[] = [
   "theme-actions:setDashboardFontSet",
   "theme-actions:setDashboardTheme",
   "theme-actions:setDeckFontSet",
-  "theme-actions:setDeckTheme",
   "version-actions:nameVersion",
   // Ticket 11: Metrics (archive and restore of a visitor's own, their details and Sources), Targets and Projections removed, Tags,
   // Groups of a visitor's own, a made-up person's preferred channel, and the Threads' status and access requests decided.
@@ -564,7 +559,6 @@ const LIMITED: Readonly<Record<string, readonly string[]>> = {
     "convert-actions:addToDeck",
     "convert-actions:makeDeck",
     "convert-actions:makeDeckFromSnapshot",
-    "deck-actions:createDeck",
     "deck-workflow-template-actions:createDeckFromTemplate",
   ],
   snapshots: [
@@ -573,7 +567,6 @@ const LIMITED: Readonly<Record<string, readonly string[]>> = {
   templates: [
     "dashboard-template-actions:saveAsDashboardTemplate",
     "deck-workflow-template-actions:saveAsDeckTemplate",
-    "template-actions:saveSlideLayout",
     "template-actions:saveTemplate",
   ],
   themes: [

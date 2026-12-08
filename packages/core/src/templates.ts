@@ -198,8 +198,8 @@ export async function deckAsTemplate(actor: Actor, input: { deckId: number; labe
 
 /** The made deck's side of `deckAsTemplate`: a Deck Template that lists Slide Types, built from the stored slides.
  * A deck with a Metric the owner does not see, on any slide, hidden ones included, is refused whole, as for a drawn
- * deck: leaving that slide out would give the team a template that is silently not the owner's deck. Not in the demo,
- * which makes no deck of this kind. */
+ * deck: leaving that slide out would give the team a template that is silently not the owner's deck. Refused in the
+ * demo, where a made deck's words are not saved for the next visitor as a template. */
 async function madeDeckAsTemplate(actor: Actor, deck: { name: unknown; theme_id: number | null; font_set: unknown }, description: DeckDescription, input: { labels?: string[]; keepTyped?: boolean; forPack?: boolean }) {
   refuseInDemo(actor);
   const metricIds = describedMetricIds(description);

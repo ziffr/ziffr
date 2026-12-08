@@ -105,7 +105,6 @@ What runs is the smallest stack Ziffr needs, not the whole of Supabase:
 - **Stack:** the lean one. Ziffr uses Postgres, Auth and PostgREST only, not Storage, Realtime, Edge Functions or Studio. People who want Studio run Ziffr against their own Supabase, as the guide describes today.
 - **Install URL:** `raw.githubusercontent.com` first, since it costs nothing. It works once the repository is public, and the two commands are tried from it before then with a token. A short address such as `get.ziffr.…` comes later as a redirect to it, so URLs already in READMEs and posts keep working.
 - **"Open source":** the README, `docker/README.md`, the installer and the guide say "source-available" and "run it yourself", as ADR 0002 allows. This has to be settled before the repository goes public: either the licence changes, with a new ADR that replaces 0002, or the wording stays. That choice is outside this spec.
-- **tldraw:** the installer prints once, at the end, that decks use tldraw, which needs a licence from tldraw for production use. `docker/README.md` and the guide's checklist say the same. Whether to buy a licence that covers self-hosters, move decks to `ee/` or replace tldraw is decided outside this spec.
 
 ## Out of Scope
 

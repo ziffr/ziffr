@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { attempt } from "@/lib/action-result";
 import { currentActor } from "@/lib/viewer";
-import { clearDeckAnswers, makeDeckFromDashboard, saveMadeDeck } from "@ziffr/core/deck-write";
+import { clearDeckAnswers, makeDeckAgain, makeDeckFromDashboard, saveMadeDeck } from "@ziffr/core/deck-write";
 import { renameDeck, setDeckFooter, setDeckTheme } from "@ziffr/core/decks";
 
 /** Saves the form's change: design, emphasis, show or hide, own headlines and answers. */
@@ -56,6 +56,14 @@ export async function themeOfMadeDeck(id: number, themeId: number | null) {
 /** Makes a new deck from a dashboard's Metrics and opens it; a refusal is answered as words. */
 export async function makeDeckFromDashboardForm(_previous: unknown, form: FormData) {
   const made = await attempt(async () => makeDeckFromDashboard(await currentActor(), Number(form.get("dashboard")), { name: String(form.get("name") ?? "").trim() || undefined }));
+  if (typeof made !== "number") return made;
+  revalidatePath("/decks");
+  redirect(`/decks/${made}/slides`);
+}
+
+/** "Make the slides again" on a deck made with the old editor: a new deck from its Metrics, opened; the core checks who may. */
+export async function makeSlidesAgain(id: number) {
+  const made = await attempt(async () => makeDeckAgain(await currentActor(), Number(id)));
   if (typeof made !== "number") return made;
   revalidatePath("/decks");
   redirect(`/decks/${made}/slides`);

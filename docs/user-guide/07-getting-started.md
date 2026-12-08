@@ -249,7 +249,7 @@ After you sign in on a phone, a short hint titled **Add Ziffr to your home scree
 
 ## Screens made for a larger screen
 
-A phone is good for looking at numbers and for quick answers; building is easier with a larger screen. On a phone these screens show a note at the top that says "This is easier on a larger screen." and why: editing a dashboard, the deck editor, Workflows, the **Sources**, **Send values** and **Who gets what** tabs of Connectors, Packs, the Playground, Installation settings, Analyze and the import of a Workspace Export. Nothing is switched off: the screen is below the note and you may use it.
+A phone is good for looking at numbers and for quick answers; building is easier with a larger screen. On a phone these screens show a note at the top that says "This is easier on a larger screen." and why: editing a dashboard, Workflows, the **Sources**, **Send values** and **Who gets what** tabs of Connectors, Packs, the Playground, Installation settings, Analyze and the import of a Workspace Export. Nothing is switched off: the screen is below the note and you may use it.
 
 The note offers up to two things:
 

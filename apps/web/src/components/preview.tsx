@@ -61,7 +61,7 @@ export function Preview({ widget, data, size, width = 280, sample, className, re
       style={{ width: natural.width * scale, height: natural.height * scale }}
     >
       <div className="pointer-events-none origin-top-left" style={{ width: natural.width, height: natural.height, transform: `scale(${scale})` }}>
-        {/* A free layout's Preview is a sketch of one: drawing a real one loads tldraw, too heavy for a list. */}
+        {/* A free layout's Preview is a sketch of one: no real one is drawn any more. */}
         {free ? <LayoutSketch /> : <ReadOnlyFrame widget={widget} data={data} />}
       </div>
       {sample && !reflow && badge("absolute top-1.5 right-1.5")}

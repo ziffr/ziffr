@@ -3,12 +3,11 @@
 // new deck behind.
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
-import { deckAddition, deckTargets, newDeckFor, slidesOf } from "./deck-additions";
-import { saveDeck } from "./decks";
+import { deckTargets } from "./deck-additions";
 import { placeWidget } from "./dashboards";
 import { visibleTags } from "./tag-sight";
 import { setMetricTags } from "./tags";
-import { addWidgetToMadeDeck, holdsDescription, makeDeckFromWidget } from "./deck-write";
+import { addWidgetToMadeDeck, makeDeckFromWidget } from "./deck-write";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -40,62 +39,31 @@ async function setUp() {
   return { w, sara, ben, ann, gus, deck: deck!.id as number, shown, revenue };
 }
 
-describe("adding a widget to a deck", () => {
-  it("lists the decks the person may change, with their slides in reading order", async () => {
-    const { w, ben, ann, gus, deck } = await setUp();
-    expect(await deckTargets(w.actor(ben, "member"))).toEqual([{ id: deck, name: "Board", made: false, slides: [{ id: "shape:a", name: "Title" }, { id: "shape:b", name: "Results" }] }]);
+describe("which decks a widget can be added to", () => {
+  it("lists only the decks Ziffr makes that the person may change, and nothing for a Viewer or a Guest", async () => {
+    const { w, sara, ben, ann, gus, shown } = await setUp();
+    // The deck made with the old editor takes nothing, for its owner or its Editor.
+    expect(await deckTargets(w.actor(sara))).toEqual([]);
+    expect(await deckTargets(w.actor(ben, "member"))).toEqual([]);
+    const made = await makeDeckFromWidget(w.actor(sara), shown);
+    await db().from("shares").insert([
+      { workspace_id: w.id, object_type: "deck", object_id: made, user_id: ben, role: "editor" },
+      { workspace_id: w.id, object_type: "deck", object_id: made, user_id: ann, role: "viewer" },
+    ]);
+    expect(await deckTargets(w.actor(ben, "member"))).toEqual([{ id: made, name: "Revenue by month" }]);
     expect(await deckTargets(w.actor(ann, "member"))).toEqual([]);
     expect(await deckTargets(w.actor(gus, "guest"))).toEqual([]);
   });
 
-  it("gives an Editor the copy to place, on a slide the deck has or a new one", async () => {
-    const { w, ben, deck, shown, revenue } = await setUp();
-    expect(await deckAddition(w.actor(ben, "member"), deck, shown, "shape:b")).toEqual({ widget: { template: "line", metric_ids: [revenue.id], settings: {}, title: "Revenue by month" }, slide: "shape:b" });
-    // A slide the deck does not have, or something that is no slide id, becomes a new slide.
-    for (const slide of ["shape:zzz", "page:page", "<script>", null]) expect((await deckAddition(w.actor(ben, "member"), deck, shown, slide)).slide).toBeNull();
-    // Saving the deck with the copy placed passes saveDeck's own check of the Metrics.
-    const placed = { ...DOC, store: { ...DOC.store, "shape:w": { typeName: "shape", type: "ziffr-widget", id: "shape:w", parentId: "shape:b", x: 64, y: 150, props: { w: 560, h: 320, template: "line", metricIds: [revenue.id], settings: "{}", title: "" } } } };
-    await expect(saveDeck(w.actor(ben, "member"), deck, placed)).resolves.toBeUndefined();
-  });
-
-  it("refuses a Viewer of the deck, a Guest, and someone who cannot open the widget", async () => {
-    const { w, ann, gus, deck, shown, sara } = await setUp();
-    await expect(deckAddition(w.actor(ann, "member"), deck, shown)).rejects.toThrow(/owner and its Editors/);
-    await expect(deckAddition(w.actor(gus, "guest"), deck, shown)).rejects.toThrow();
-    // A widget of a dashboard Eve may not open, onto a deck of her own.
-    const eve = await w.person("member");
-    const { data: own } = await db().from("decks").insert({ name: "Mine", owner_id: eve, workspace_id: w.id }).select("id").single();
-    await expect(deckAddition(w.actor(eve, "member"), own!.id, shown)).rejects.toThrow();
-    // Another Workspace's deck or widget is not found.
+  it("refuses the old editor's deck, and another Workspace's deck or widget", async () => {
+    const { w, sara, deck, shown } = await setUp();
+    await expect(addWidgetToMadeDeck(w.actor(sara), deck, shown)).rejects.toThrow();
     const other = await workspace("Other"); cleanups.push(other.cleanup);
     const zoe = await other.person("owner");
-    await expect(deckAddition(other.actor(zoe), deck, shown)).rejects.toThrow();
-    expect(await deckTargets(w.actor(sara))).toHaveLength(1);
-    // Someone else's saved widget (the Pool), and a widget of another Workspace onto this one's deck.
-    const { data: pool } = await db().from("widgets").insert({ owner_id: sara, dashboard_id: null, saved: true, template: "line", metric_ids: [], settings: {}, title: "Sara's", x: 0, y: 0, w: 6, h: 4, workspace_id: w.id }).select("id").single();
-    const ben = (await db().from("shares").select("user_id").eq("object_type", "deck").eq("object_id", deck).eq("workspace_id", w.id).eq("role", "editor").single()).data!.user_id as string;
-    await expect(deckAddition(w.actor(ben, "member"), deck, pool!.id)).rejects.toThrow();
+    const made = await makeDeckFromWidget(w.actor(sara), shown);
+    await expect(addWidgetToMadeDeck(other.actor(zoe), made, shown)).rejects.toThrow();
     const { data: theirs } = await db().from("widgets").insert({ owner_id: zoe, dashboard_id: null, saved: true, template: "line", metric_ids: [], settings: {}, title: "Zoe's", x: 0, y: 0, w: 6, h: 4, workspace_id: other.id }).select("id").single();
-    await expect(deckAddition(w.actor(sara), deck, theirs!.id)).rejects.toThrow();
-  });
-
-  it("refuses a widget drawing a Metric the person does not see, also onto a new deck, and makes no deck then", async () => {
-    const { w, ben, deck, shown } = await setUp();
-    // A dashboard shared with Ben shows him every Metric on it; his own saved widget (the Pool) does not: one that
-    // draws a Metric no longer shared with him, or never, is refused.
-    const payroll = await w.metric((await w.person("owner")), { name: "Bonus pool" });
-    const { data: pool } = await db().from("widgets").insert({ owner_id: ben, dashboard_id: null, saved: true, template: "line", metric_ids: [payroll.id], settings: {}, title: "Bonus", x: 0, y: 0, w: 6, h: 4, workspace_id: w.id }).select("id").single();
-    const hidden = pool!.id as number;
-    await expect(deckAddition(w.actor(ben, "member"), deck, hidden)).rejects.toThrow();
-    const decks = async () => (await db().from("decks").select("id", { count: "exact", head: true }).eq("workspace_id", w.id)).count;
-    const before = await decks();
-    await expect(newDeckFor(w.actor(ben, "member"), hidden)).rejects.toThrow();
-    expect(await decks()).toBe(before);
-    // A widget they may copy makes a deck of their own, named after it, which they may then add to.
-    const made = await newDeckFor(w.actor(ben, "member"), shown);
-    const { data: row } = await db().from("decks").select("name, owner_id").eq("id", made).single();
-    expect(row).toEqual({ name: "Revenue by month", owner_id: ben });
-    expect((await deckAddition(w.actor(ben, "member"), made, shown)).slide).toBeNull();
+    await expect(addWidgetToMadeDeck(w.actor(sara), made, theirs!.id)).rejects.toThrow();
   });
 });
 
@@ -109,13 +77,19 @@ describe("adding a widget to a deck Ziffr makes (spec 0069)", () => {
     const made = await makeDeckFromWidget(actor, shown);
     expect((await db().from("decks").select("name, owner_id, made").eq("id", made).single()).data).toEqual({ name: "Revenue by month", owner_id: ben, made: true });
     expect((await stored(made)).slides.map((s) => s.type)).toEqual(["cover", "chart", "about"]);
-    expect(await deckTargets(actor)).toContainEqual({ id: made, name: "Revenue by month", made: true, slides: [] });
-    expect(await holdsDescription(actor, made)).toBe(true);
+    expect(await deckTargets(actor)).toContainEqual({ id: made, name: "Revenue by month" });
     await addWidgetToMadeDeck(actor, made, shown);
     const slides = (await stored(made)).slides;
     expect(slides.map((s) => s.type)).toEqual(["cover", "chart", "chart", "about"]);
     expect(slides[2]).toMatchObject({ metrics: [revenue.id], headline: "Revenue by month", options: { form: "line" } });
     expect(slides[2].id).not.toBe(slides[1].id);
+  });
+
+  it("names the new deck after the Metric of a widget without a title", async () => {
+    const { w, sara, revenue } = await setUp();
+    const { data: bare } = await db().from("widgets").insert({ owner_id: sara, dashboard_id: null, saved: true, template: "line", metric_ids: [revenue.id], settings: {}, title: null, x: 0, y: 0, w: 6, h: 4, workspace_id: w.id }).select("id").single();
+    const made = await makeDeckFromWidget(w.actor(sara), bare!.id);
+    expect((await db().from("decks").select("name").eq("id", made).single()).data).toEqual({ name: "Revenue" });
   });
 
   it("refuses a Viewer, a Guest, an unseen Metric and a widget they may not open, and changes nothing then", async () => {
@@ -163,13 +137,5 @@ describe("adding a widget to a deck Ziffr makes (spec 0069)", () => {
     const slides = Array.from({ length: 40 }, (_, i) => ({ ...full.slides[1], id: `sl_x${i}` }));
     await db().from("decks").update({ document: { ...full, slides } }).eq("id", made);
     await expect(addWidgetToMadeDeck(actor, made, shown)).rejects.toThrow(/40 slides at most/);
-  });
-});
-
-describe("a deck's slides", () => {
-  it("are its frames in reading order, named, and nothing else", () => {
-    expect(slidesOf(DOC)).toEqual([{ id: "shape:a", name: "Title" }, { id: "shape:b", name: "Results" }]);
-    expect(slidesOf({ store: { ...frame("shape:c", "", 0), ...frame("bad id", "X", 10) } })).toEqual([{ id: "shape:c", name: "Slide 1" }]);
-    for (const doc of [null, "text", { store: null }, { store: [1, 2] }]) expect(slidesOf(doc)).toEqual([]);
   });
 });

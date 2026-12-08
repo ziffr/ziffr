@@ -93,7 +93,7 @@ describe("what each side serves", () => {
     expect(adminRoute(path, app, on)).toBe("not_found");
   });
 
-  it.each(["/", "/metrics", "/login", "/api/v1/installation/usage", "/api/slide-license"])("the app serves %s", (path) => {
+  it.each(["/", "/metrics", "/login", "/api/v1/installation/usage"])("the app serves %s", (path) => {
     expect(adminRoute(path, app, on)).toBe("pass");
   });
 

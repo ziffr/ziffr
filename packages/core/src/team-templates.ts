@@ -4,10 +4,9 @@
 import { listOf, metricsInOrder } from "./placeholders";
 import { mapElementWords, type SlideElement } from "./slide-element";
 import { holdsPlaceholder, mapRichText, namedSlots, placeholder, renumberSlots, richRuns, TEXT_METRICS_MAX, textMetricIds } from "./slide-text";
-import { breakdownRowNames, outsideBraces, typedWords, wholeName, LEFT_OUT } from "./typed-words";
-import { widgetMetricIds } from "./widget-metrics";
+import { outsideBraces, typedWords, wholeName, LEFT_OUT } from "./typed-words";
 import { tagSourceId, takesTagSource } from "./tag-source";
-import type { AnchorRule, CanvasData, DashboardTemplateBody, DeckTemplateBody, WorkflowConfig, WorkflowStep, WorkflowTemplateBody, WorkflowTemplateStep, DashboardTemplateWidget, Metric, Slot, SlideBody, SlideShape, TemplateId, WidgetTemplate, Widget, WidgetSettings } from "./types";
+import type { AnchorRule, DashboardTemplateBody, DeckTemplateBody, WorkflowConfig, WorkflowStep, WorkflowTemplateBody, WorkflowTemplateStep, DashboardTemplateWidget, Metric, Slot, SlideBody, SlideShape, TemplateId, WidgetTemplate, Widget, WidgetSettings } from "./types";
 
 type W = Pick<Widget, "template" | "metric_ids" | "settings" | "title">;
 
@@ -225,11 +224,6 @@ const widgetOf = (sh: SlideShape): W => ({
   title: (sh.props.title as string) || null,
 });
 
-/** Notes tied to one period or row in any widget on a slide. */
-export function slideSpecifics(shapes: SlideShape[]): Specific[] {
-  return shapes.flatMap((sh, i) => (sh.type === "ziffr-widget" ? specifics(widgetOf(sh)).map((x) => ({ ...x, key: `s${i}:${x.key}` })) : []));
-}
-
 /** What saving a template does with numbers and Breakdown rows typed into text boxes: `rows` are the row names to
  * look for, and they are left out with the numbers unless `keep`. */
 export type Typed = { rows?: readonly string[]; keep?: boolean };
@@ -280,12 +274,6 @@ function templatizeText(sh: SlideShape, slide: Metric[], deck: Metric[], ctx: Sl
   if (basic && asSlide) return body;
   const richSlotted = mapRichText(rich, (run) => renumberSlots(run, list.length, (i) => used.indexOf(i)));
   return { ...rest, props: { ...sh.props, richText: richSlotted }, textSlots: used.map((i) => slotFor(ctx, [list[i].id])) };
-}
-
-/** The row names of the Breakdowns of every Metric some slides' shapes name, as far as `data` holds them. */
-export function slideRowNames(shapes: SlideShape[], data: Pick<CanvasData, "breakdowns">): string[] {
-  const ids = shapes.flatMap((sh) => (sh.type === "ziffr-widget" ? widgetMetricIds(widgetOf(sh).metric_ids, widgetOf(sh).settings) : textMetricIds(sh)));
-  return breakdownRowNames(data.breakdowns, [...new Set(ids)]);
 }
 
 /** Whether words name one of these Breakdown rows outside their Placeholders. */
@@ -349,11 +337,6 @@ const deckMetricsOf = (slides: SlideShape[][], metrics: Metric[]) => {
 
 // Deck Templates (GLOSSARY: Deck Template): every slide of a deck, sharing one set of Slots, so a Metric shown on
 // three slides is picked once. Each slide keeps its own words, with its own {metric}.
-
-/** Notes tied to one period or row on any slide of a deck; keys name the slide (d0:, d1:, …). */
-export function deckSpecifics(slides: SlideShape[][]): Specific[] {
-  return slides.flatMap((shapes, j) => slideSpecifics(shapes).map((x) => ({ ...x, key: `d${j}:${x.key}` })));
-}
 
 /** The Deck Template a deck's slides make: shared Slots, each slide's shapes with Slot numbers instead of Metrics.
  * `covers` says which slides are covers. */

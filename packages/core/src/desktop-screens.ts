@@ -14,7 +14,6 @@ const screen = (path: string, name: string, why: string): DesktopScreen => ({ pa
  * Route Tiers, so neither list changes alone. */
 export const DESKTOP_SCREENS: readonly DesktopScreen[] = [
   screen(`/dashboards/${ID}`, "a dashboard", "Dashboards are laid out with a mouse or a trackpad."),
-  screen(`/decks/${ID}`, "a deck", "Slides are laid out with a mouse or a trackpad. On a phone you can read and present this deck."),
   screen(`/workflows(\\?id=${ID})?`, "Workflows", "A Workflow has many settings that need room."),
   screen("/connectors/(send|sources|who-gets-what)", "Connectors", "Connecting other tools means copying addresses, keys and settings between them."),
   screen("/settings/packs", "Packs", "Installing a Pack starts with a look at everything it adds."),

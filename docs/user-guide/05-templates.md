@@ -43,9 +43,6 @@ A **Widget Template** is a starting point for one Widget: a way of drawing a num
 | | Annotated line | The trend with callouts at moments that matter |
 | | Composed | A frame around one or more panels: period bars, bridges, small multiples |
 | View Designs | View Design | A View your Workspace or a Pack added as a View Design, drawn the way its design says. Offered where the Workspace has one |
-| Layout | Free layout | Widgets, text, arrows and shapes placed freely, like on a slide. Only where Ziffr has a license key for the slide editor |
-
-A [Slide Element](14-decks-and-themes.md#slide-elements) is a part of a slide, drawn in the deck's Theme. It is offered on a deck's slides only, never as a Widget.
 
 A dashboard also offers the [Note widget](12-dashboards.md#note-widget), your own words beside the numbers. It is no template: templates keep no notes.
 
@@ -70,7 +67,7 @@ In the demo, where visitors may change it, you may make a dashboard from a templ
 
 ## Deck Templates and Workflow Templates
 
-A **Deck Template** is a starting point for a whole deck, with the Metrics left open as Slots. It lists either the slides that [Ziffr makes](14-decks-and-themes.md#making-a-deck), or the slides of a drawn deck with their Widgets, words and boxes. Save either kind of deck as one with **Save as Deck Template…** (see [for a made deck](14-decks-and-themes.md#saving-a-made-deck-as-a-deck-template)). Start a deck from either kind on the Decks page with **From a Deck Template** (Decks and Themes). In the demo, where visitors may change it, you may save a deck as a Deck Template, save a slide as a layout and start a deck from a Deck Template, with plain words and no pictures; Workflow Templates stay off.
+A **Deck Template** is a starting point for a whole deck, with the Metrics left open as Slots. It lists the slides that [Ziffr makes](14-decks-and-themes.md#making-a-deck). It comes with a Pack, or you save a deck as one with **Save as Deck Template…** (see [Saving a made deck](14-decks-and-themes.md#saving-a-made-deck-as-a-deck-template)). Templates saved from decks drawn in the old slide editor stay usable: Ziffr makes its own slides about the Metrics you pick. Start a deck on the Decks page with **From a Deck Template** (Decks and Themes). In the demo, where visitors may change it, you may start a deck from a Deck Template, but not save a deck as one; Workflow Templates stay off.
 
 A **Workflow Template** is a starting point for a Workflow: its Due Date, steps and reminders, with the people left open. Its **checklist items** come along with their words, day and Due Date, but never the people they go to, the Group that reads them or the person who ticks them off: you pick those in the editor after you start a Workflow from it. Save a Workflow as one with **Save as template…**, and start one with **New from a template** on the Workflows page (Workflows and approvals).
 

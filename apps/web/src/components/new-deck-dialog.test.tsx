@@ -1,16 +1,15 @@
 // @vitest-environment happy-dom
-// A new deck from a Deck Template (GLOSSARY: Deck Template, Slot, Slide; spec 0069): which templates are offered where
-// the slide editor cannot show, and that a left out slide is said before the deck opens.
+// A new deck from a Deck Template (GLOSSARY: Deck Template, Slot, Slide; spec 0069): what is said of a template drawn in
+// the old editor, and that a left out slide is said before the deck opens.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DeckTemplateSummary } from "@ziffr/core/deck-templates";
 
-const calls = vi.hoisted(() => ({ editor: true as boolean | null, push: vi.fn(), create: vi.fn() }));
+const calls = vi.hoisted(() => ({ push: vi.fn(), create: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: calls.push }) }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 vi.mock("@/app/deck-workflow-template-actions", () => ({ createDeckFromTemplate: calls.create }));
-vi.mock("@/decks/use-slide-editor", () => ({ useSlideEditorShows: () => calls.editor }));
 vi.mock("@/components/from-a-pack", () => ({ FromAPack: () => null }));
 vi.mock("./slot-fills", () => ({ SlotFills: () => null }));
 
@@ -23,7 +22,7 @@ const show = async (templates: DeckTemplateSummary[]) => {
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
   await act(async () => { root.render(<NewDeckFromTemplate templates={templates} metrics={[]} people={{}} />); });
 };
-afterEach(() => { act(() => root.unmount()); host.remove(); calls.editor = true; vi.clearAllMocks(); });
+afterEach(() => { act(() => root.unmount()); host.remove(); vi.clearAllMocks(); });
 const button = (words: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === words)!;
 const press = async (el: HTMLElement) => { await act(async () => { el.click(); }); };
 const choose = async () => {
@@ -32,19 +31,12 @@ const choose = async () => {
   await press(button("Create deck"));
 };
 
-describe("where the slide editor cannot show", () => {
-  it("offers only the templates of decks Ziffr makes", async () => {
-    calls.editor = false;
+describe("a template drawn in the old editor", () => {
+  it("is offered, and says that Ziffr makes its own slides", async () => {
     await show([template(1, "Drawn", false), template(2, "Made", true)]);
     await press(button("From a Deck Template"));
-    expect(document.body.textContent).toContain("Made");
-    expect(document.body.textContent).not.toContain("Drawn");
-  });
-
-  it("offers nothing when there are only drawn templates", async () => {
-    calls.editor = false;
-    await show([template(1, "Drawn", false)]);
-    expect(host.textContent).toBe("");
+    expect(document.body.textContent).toContain("Drawn");
+    expect(document.body.textContent!.split("Ziffr makes its own slides")).toHaveLength(2);
   });
 });
 

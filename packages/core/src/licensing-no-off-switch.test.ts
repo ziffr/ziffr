@@ -25,9 +25,9 @@ function sources(dirs: string[]): string[] {
 }
 
 const SHIPPED = sources(["packages", "apps", "ee"]);
-// Names that read like a licensing off-switch. Allowed: the tldraw editor's own license key and the Offers master switch.
+// Names that read like a licensing off-switch. Allowed: the Offers master switch.
 const SWITCH_NAME = /\b[A-Z][A-Z0-9_]*(?:LICENSE|ENTITLE|UNLOCK|BYPASS)[A-Z0-9_]*\b/g;
-const ALLOWED_NAMES = new Set(["ZIFFR_TLDRAW_LICENSE_KEY", "LICENSING_ENFORCED"]);
+const ALLOWED_NAMES = new Set(["LICENSING_ENFORCED"]);
 
 describe("no off-switch for licensing", () => {
   it("assigns LICENSING_ENFORCED a plain true or false in licensing.ts, and nowhere else", () => {

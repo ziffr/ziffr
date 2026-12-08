@@ -66,7 +66,6 @@ const KEPT_BY: Record<string, string> = {
   "apps/web/src/components/record-delete-steps.tsx": "the browser, to Ziffr (the record download and the delete call)",
   "apps/web/src/components/demo-reset-line.tsx": "the browser, to Ziffr",
   "apps/web/src/components/help-panel.tsx": "the browser, to Ziffr",
-  "apps/web/src/decks/slide-license.ts": "the browser, to Ziffr",
   "apps/web/src/lib/connect-examples.ts": "words of an example, sending nothing",
 };
 

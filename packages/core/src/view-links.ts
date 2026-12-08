@@ -1,6 +1,7 @@
 // View Links (GLOSSARY: View Link): what someone outside the team gets to see. Only the one dashboard or deck, only
 // the Metrics it shows, people's names without their contact details, and nothing to act on. Made, listed and
 // revoked by the owner of the dashboard or deck.
+import { oldSlidesFor } from "./old-deck";
 import { hashToken } from "./link-token";
 import { isTagWidget } from "./tag-widgets";
 import { withoutNestedTagSources } from "./tag-source";
@@ -155,7 +156,9 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
   if (type === "deck" && isDescribed(obj.document)) return madeDeckView(obj as DeckRow, allowed, allowedShapes);
   // A link shows no Snapshot Part and nothing of a slide that keeps numbers (spec 0061): who sees those is decided
   // per person, and someone with a link is nobody Ziffr knows. They are left out before anything else is read.
-  const slides = type === "deck" ? withoutKeptNumbers(obj.document as unknown).document : undefined;
+  // Of a deck made with the old editor a link lists only typed words (old-deck.ts), and a slide that keeps numbers goes
+  // out with none of them.
+  let slides = type === "deck" ? withoutKeptNumbers(oldSlidesFor(obj.document as unknown, () => true, false).document).document : undefined;
   let widgets: Widget[] | undefined;
   let metricIds: number[];
   if (type === "dashboard") {
@@ -163,12 +166,15 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
     // Nothing in a free layout may load from another site when shown through the link (spec 0009).
     widgets = ((await openRows("widgets", ws, data)) as Widget[]).map(widgetWithoutOutside);
     metricIds = [...new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))];
-  // A made deck went another way (above): these are the slide editor's slides.
+  // A made deck went another way (above): these are slides of the old editor.
   } else metricIds = deckMetricIds(slides, false);
   // Only the series this link can show are read; it filters them further below.
   const full = await getCanvasData(ws, obj.owner_id, { seriesOf: metricIds });
   // Only Metrics the owner sees and, for a live link, agreed to when making it; added ones stay out.
   const ids = new Set(metricIds.filter((m) => full.metrics.some((x) => x.id === m) && (!allowed || allowed.includes(m))));
+  // A slide naming a Metric the link does not show is left out whole, before anything on it is cut away: its typed
+  // words are written around that number.
+  if (type === "deck") slides = oldSlidesFor(slides, (m) => ids.has(m), false).document;
   // A Metric another Workspace offers goes out only while its Offer's beyond-members switch is on (spec 0088 D1, D6): read as `beyond`,
   // as this link's owner, in its own block. A live link keeps to the list it was made with; the rest stays out whole.
   const offered = type === "dashboard" ? await offeredForLink(ws, obj.owner_id, metricIds, allowed) : undefined;

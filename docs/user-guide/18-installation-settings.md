@@ -14,7 +14,7 @@ A list on the left of every page, in groups, leads to the others. On a phone it 
 - **Overview** (`/installation`): **Needs you**, a list of what wants attention (mail not working, messages late or failed, background jobs that failed, trials ending within 7 days, people who signed up over a day ago and never signed in, and account deletions waiting or failed, which open the matching filter of Workspaces or Users), each item opening the exact field or page, then headline numbers (Users, Workspaces, active Workspaces, trials running, values of the day) with a small trend each, from the [Usage](#usage) totals and a line on [Health](#health).
 - People: [**Users**](#users), everyone who signed up, [**Workspaces**](#workspaces), with giving a trial more days, and [**Deletions**](#deletions).
 - Money: **Trials and limits** (Trial Limits, [Trials](#trials) and [Workspace Limits](#workspace-limits)) and [**Usage**](#usage).
-- Configure: **Connections** ([Mail](#mail), [Replies by email](#replies-by-email), [Telegram](#telegram), [Slack](#slack), [Teams](#microsoft-teams)), **Messaging limits** ([Sending limits](#sending-limits) and [how long logs are kept](#how-long-logs-are-kept)), [**Announcements**](#announcements) and [**Feature access**](#feature-access), which also holds the small switches: the [Slide editor](#slide-editor), the [Marketplace](#marketplace), [Check against bots](#check-against-bots), the [Demo](#demo), [Tips](#tips) and the Feedback prompt.
+- Configure: **Connections** ([Mail](#mail), [Replies by email](#replies-by-email), [Telegram](#telegram), [Slack](#slack), [Teams](#microsoft-teams)), **Messaging limits** ([Sending limits](#sending-limits) and [how long logs are kept](#how-long-logs-are-kept)), [**Announcements**](#announcements) and [**Feature access**](#feature-access), which also holds the small switches: the [Marketplace](#marketplace), [Check against bots](#check-against-bots), the [Demo](#demo), [Tips](#tips) and the Feedback prompt.
 - Security: **Administrators** ([Other Installation Admins](#other-installation-admins)), **Second factor** ([Second factor](#second-factor)), **Encryption and keys** ([Encryption](#encryption)) and the [**Practice Workspace**](#practice-workspace).
 - [**Audit**](#changes) (the Changes list), [**Health**](#health) and, only in the central version (ziffr.net), [**Feedback**](#feedback), the review queue.
 
@@ -237,16 +237,6 @@ Make an Azure Bot with an app registration (steps and costs: the [Microsoft Team
 - `Tenant ID`: the Directory ID (Azure calls it the `tenant` ID) of the organisation the app registration belongs to.
 
 The client secret is a secret: once saved, the page shows only that it is saved and its last four characters.
-
-## Slide editor
-
-Decks drawn in the slide editor, and free layouts, use a program called **tldraw**, which has a license of its own. Without a license key, Ziffr offers no free layout: those already made are kept and cannot be shown, added or changed. Drawn decks need the key on an `https://` address. Without one, a notice stands where the slide or free layout would be, with **Add the license key** for Installation Admins. The [decks that Ziffr makes](14-decks-and-themes.md#making-a-deck) need no key: they are shown, presented, printed and downloaded without it.
-
-1. Get a key at <https://tldraw.dev/pricing> (a free trial of 100 days, commercial licenses, a hobby license for non-commercial use). Name the domain people reach this Ziffr at.
-2. Paste the whole key into **tldraw license key** and choose **Save**.
-3. Open a drawn deck or a free layout and look for more than five seconds. Ziffr checks only the shape of the key; "Working" next to the title means a key is set. If tldraw does not accept it, the notice says so and offers **Check the license key**.
-
-Everyone who sees a deck or a free layout gets the key in their browser, people with a View Link included.
 
 ## Workspace Limits
 

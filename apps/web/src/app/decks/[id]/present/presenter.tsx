@@ -51,7 +51,7 @@ export function Presenter({ name, drawing, start, back, note, actions }: { name:
   const button = "inline-flex size-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 disabled:opacity-30";
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-black text-white"
+      className="fixed inset-0 z-[var(--z-modal)] flex flex-col bg-black text-white"
       onTouchStart={(e) => { const t = e.touches[0]; touch.current = t ? { x: t.clientX, y: t.clientY } : null; }}
       onTouchEnd={(e) => {
         const from = touch.current, t = e.changedTouches[0];

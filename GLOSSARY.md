@@ -267,7 +267,7 @@ _Avoid_: Drawer, side panel, modal, dialog (a dialog is a small window for a dec
 A Slide-over with a Metric's latest value, target, trend and owner, opened from the Metric's name in a list or on a Widget without leaving the page. _Avoid_: Peek, Details
 
 **View Design**:
-A View written as a file: its Slots, its marks and what each shows, and its Theme colours. Ziffr checks it and draws it with its own renderer; it holds no code. Every built-in View that draws Metrics or an Analysis is one; Findings and the Free layout are drawn by code of their own.
+A View written as a file: its Slots, its marks and what each shows, and its Theme colours. Ziffr checks it and draws it with its own renderer; it holds no code. Every built-in View that draws Metrics or an Analysis is one; Findings are drawn by code of their own.
 _Avoid_: Chart plugin, visualization plugin, custom widget
 
 **Finding**:
@@ -303,7 +303,7 @@ Everything people made in a Workspace, seen in one list on the Content page (Das
 _Avoid_: Assets, library items, objects
 
 **Deck Template**:
-A starting point for a new deck, with the metrics left open as Slots. It holds either drawn slides, with their widgets, words and layout, or a list of Slide Types with the Slots each slide reads, from which Ziffr makes the deck and writes its Deck Description. A deck made from one is an independent copy.
+A starting point for a new deck, with the metrics left open as Slots: a list of Slide Types with the Slots each slide reads, from which Ziffr makes the deck and writes its Deck Description. One saved from a deck of the old editor holds drawn slides; Ziffr makes its own slides about its Slots' Metrics and leaves the drawing out. A deck made from one is an independent copy.
 _Avoid_: Preset, blueprint, master
 
 **Slot**:
@@ -311,7 +311,7 @@ A place in a Widget Template, Dashboard Template or Deck Template that is filled
 _Avoid_: Variable, parameter, input
 
 **Placeholder**:
-A word in braces in a text that is filled in from the data, such as the metric's name, the latest period or the change against last year. It works in a Finding's words, a widget's title, the texts of a View Design, a Slide Element and a text box on a slide (where **Insert value** writes it), is filled each time the words are shown, and shows only what the viewer may see.
+A word in braces in a text that is filled in from the data, such as the metric's name, the latest period or the change against last year. It works in a Finding's words, a widget's title, and the texts of a View Design, is filled each time the words are shown, and shows only what the viewer may see.
 _Avoid_: Token, variable, merge field
 
 **Widget**:
@@ -323,11 +323,11 @@ A widget that holds a person's own words instead of drawing a Metric, to explain
 _Avoid_: Text widget, text box (a box of words on a slide), comment, annotation, sticky note, Value Note (for this)
 
 **Free Layout**:
-A widget that holds an artboard of its own, laid out like a slide: widgets from the Pool, text, arrows, shapes and drawings placed freely. On a dashboard it shows read-only with live numbers; its owner or Editors change it with *Edit layout…*. What is drawn stays where it was placed, so it says when its Metrics have newer periods than when it was drawn. It is drawn by the slide editor, so it is offered, added and changed only where the Installation has that editor's license key; elsewhere those already made are kept, say that they cannot be shown, and can be moved or removed.
+A widget made with the old slide editor, which held widgets, text, arrows, shapes and drawings on an artboard of its own. Ziffr no longer draws it: those already made are kept as stored, say so, and can be moved or removed, never added, copied or changed.
 _Avoid_: Canvas, drawing, board, freeform widget
 
 **Pool**:
-The panel that holds everything a user can put on a canvas: the metrics they can see, their saved widgets and the Widget Templates. On a deck and a Free Layout it is a list titled Pool, beside the canvas; on the Analysis Canvas it is the list of Metrics that **Add a Metric** opens at the side; on a dashboard it opens with **Add widget** and shows them as cards drawn with a Metric, as the Gallery does, with the Note Widget beside them.
+The panel that holds everything a user can put on a canvas: the metrics they can see, their saved widgets and the Widget Templates. On the Analysis Canvas it is the list of Metrics that **Add a Metric** opens at the side; on a dashboard it opens with **Add widget** and shows them as cards drawn with a Metric, as the Gallery does, with the Note Widget beside them.
 _Avoid_: Library, palette, sidebar
 
 **Preview**:
@@ -444,11 +444,11 @@ _Avoid_: Preset analysis, template
 ### Decks
 
 **Deck**:
-An ordered set of slides about Metrics. Ziffr **makes** it from them, **shows** it and lets people **download** it: a person chooses and answers, and does not draw. What Ziffr stores of such a deck, its deck description, says what each slide shows and holds no numbers and no positions; the numbers are filled in for whoever looks. A deck made with the slide editor is one that a user designed from widgets, text, arrows and shapes, and exported as a presentation.
+An ordered set of slides about Metrics. Ziffr **makes** it from them, **shows** it and lets people **download** it: a person chooses and answers, and does not draw. What Ziffr stores of such a deck, its deck description, says what each slide shows and holds no numbers and no positions; the numbers are filled in for whoever looks. A deck **made with the old editor**, drawn by hand before Ziffr removed that editor, is kept as stored: it shows only the words typed on it, as far as the reader may see the Metrics of each slide, and offers to make the slides again as a new deck.
 _Avoid_: Presentation, slideshow, report
 
 **Slide**:
-One 16:9 page of a deck. In a deck Ziffr makes, each slide has a Slide Type, and the slides stand in the order of the deck description's list. Its headline is a person's own or Ziffr's, which proposes up to three from the slide's numbers, best first: they say what the numbers say, in a Takeaway's wording and Number Style, and never a cause or a recommendation; where there is nothing to say, a plain title names the Metrics. In a deck made with the slide editor, the order follows a slide's position on the deck canvas, left to right and top to bottom, and a **cover slide** shows no logo, footer or number of the Theme and is not counted in page numbers.
+One 16:9 page of a deck. In a deck Ziffr makes, each slide has a Slide Type, and the slides stand in the order of the deck description's list. Its headline is a person's own or Ziffr's, which proposes up to three from the slide's numbers, best first: they say what the numbers say, in a Takeaway's wording and Number Style, and never a cause or a recommendation; where there is nothing to say, a plain title names the Metrics.
 _Avoid_: Page, frame, board
 
 **Slide Type**:
@@ -460,11 +460,11 @@ Where things stand on every slide of a deck Ziffr makes: **band** (a headline ba
 _Avoid_: Layout, master, slide template, deck theme
 
 **Slide Element**:
-A part of a slide that draws itself in the deck's Theme and fills its words from today's data: words, a box, a figure, a column chart, a gap table, a metric table, definitions (Metrics with their description and Calculation Note), a numbered list, a logo place or cover art. It may read Metrics, and shows nothing of one the viewer may not see. It is for slides only; on a dashboard stand Widgets.
+A part of a drawn slide of the old editor that named what it showed: words, a box, a figure, a column chart, a gap table, a metric table, definitions, a numbered list, a logo place or cover art. Ziffr no longer draws it; it is still read in stored decks, Deck Templates and Packs, for its words and the Metrics it names.
 _Avoid_: Block, component, shape (for this)
 
 **Snapshot Part**:
-One part of a dashboard's shown Snapshot on a deck's slide: one Widget as the Snapshot kept it, or the **opening part** with the dashboard's name, the period and the Snapshot's introduction. The deck stores only which Snapshot and which part; each person sees it only if the Snapshot itself would show it to them, so a deck's Share opens nothing through it, and View Links leave it out. A slide that holds one, or was made from a Snapshot, **keeps numbers**: every Widget and Slide Element on it that draws numbers draws that Snapshot's. On a deck Ziffr makes, a part is a slide of its own, of the Slide Type for a Snapshot: it lists no Metric, and a person who may not see it does not get the slide.
+One part of a dashboard's shown Snapshot on a deck's slide: one Widget as the Snapshot kept it, or the **opening part**. The deck stores only which Snapshot and which part; each person sees it only if the Snapshot itself would show it to them, so a deck's Share opens nothing through it, and View Links leave it out. On a deck Ziffr makes, a part is a slide of its own, of the Slide Type for a Snapshot, and **keeps numbers**: it draws that Snapshot's, lists no Metric, and a person who may not see it does not get the slide; the opening part is not carried. On a deck made with the old editor Ziffr no longer draws parts and adds none; the words of a slide that holds one are listed only to the deck's owner and Editors.
 _Avoid_: Embed, frozen widget, imported slide
 
 **Theme**:
@@ -563,7 +563,7 @@ The part of a business a person works in, picked by that person from a fixed lis
 _Avoid_: Department, team (that is a Group), role (that is a Workspace Role), job title
 
 **Screen Link**:
-A Delivery a person asks Ziffr to email to themselves from their phone: the address of a screen that is made for building, such as the deck editor, to open on a larger screen. It holds fixed words and that address, goes only to the person's own email address and counts in the same limit as Test Messages.
+A Delivery a person asks Ziffr to email to themselves from their phone: the address of a screen that is made for building, such as a Workflow, to open on a larger screen. It holds fixed words and that address, goes only to the person's own email address and counts in the same limit as Test Messages.
 _Avoid_: Magic link, share link, handoff
 
 **Test Message**:

@@ -28,7 +28,9 @@ describe("phone block: the route table", () => {
     expect(tierOfPath("/metrics/revenue")).toBe("phone-first");
     expect(tierOfPath("/connectors")).toBe("phone-ok");
     expect(tierOfPath("/decks/12/slides")).toBe("phone-ok");
-    expect(tierOfPath("/decks/12/")).toBe("desktop-first");
+    expect(tierOfPath("/decks/12/")).toBe("phone-ok");
+    expect(tierOfPath("/dashboards/12/")).toBe("phone-first");
+    expect(tierOfPath("/analyze/")).toBe("desktop-first");
   });
 });
 

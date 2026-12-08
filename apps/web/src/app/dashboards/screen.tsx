@@ -352,11 +352,11 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                   {widgets.map((w) => (
                     <div key={String(w.id)} data-widget={w.id}>
                       {changing || !w.id ? (
-                        <WidgetFrame lazy widget={w} data={data} targets={targets.filter((d) => d.id !== current.id)} editable={changing} dragHandle={changing} saved={saved} />
+                        <WidgetFrame lazy widget={w} data={data} targets={targets.filter((d) => d.id !== current.id)} editable={changing} dragHandle={changing} />
                       ) : (
                         // Outside Edit mode a tap on the card opens it large, as Present does one at a time (#826).
                         <OpenLarge className="h-full" title={frameTitle(w, widgetMetrics(w, data), data)} onOpen={() => router.push(largeHref(current.id, w.id!))}>
-                          <WidgetFrame lazy widget={w} data={data} targets={targets.filter((d) => d.id !== current.id)} editable={false} saved={saved} mayWrite={mayChange} mayCompare={mayCompare} />
+                          <WidgetFrame lazy widget={w} data={data} targets={targets.filter((d) => d.id !== current.id)} editable={false} mayWrite={mayChange} mayCompare={mayCompare} />
                         </OpenLarge>
                       )}
                     </div>

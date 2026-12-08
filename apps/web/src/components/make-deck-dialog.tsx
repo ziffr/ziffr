@@ -2,15 +2,14 @@
 // "Make a deck" on a dashboard or a Snapshot (spec 0061; GLOSSARY: Deck, Snapshot, Snapshot Part): the person says
 // which numbers the new deck shows, the live ones or a shown Snapshot's, which never change. From a dashboard the
 // live ones come first; from a shown Snapshot, its own. The core decides what each choice may hold.
-import { useEffect, useId, useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
 import { Button } from "@/components/ui/button";
 import { Field, FieldContent, FieldDescription, FieldLabel, FieldLegend, FieldSet, FieldTitle } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { deckChoices, makeDeck, makeDeckFromSnapshot } from "@/app/convert-actions";
-import { useSlideEditorShows } from "@/decks/use-slide-editor";
+import { makeDeck, makeDeckFromSnapshot } from "@/app/convert-actions";
 import { SlideOverWindow } from "./slide-over-window";
 
 /** Where the deck is made from: a dashboard with its shown Snapshots, or one Snapshot, which may still be a draft. */
@@ -29,17 +28,7 @@ export function MakeDeckDialog({ source, onClose }: { source: DeckSource; onClos
 function MakeDeckForm({ source, onClose }: { source: DeckSource; onClose: () => void }) {
   const one = "snapshot" in source ? source.snapshot : null;
   const choices = "snapshots" in source ? source.snapshots : one!.shown ? [one!] : [];
-  // A deck Ziffr makes shows a Snapshot anywhere. The demo draws it in the slide editor, so there it is offered only
-  // where that can show.
-  const shows = useSlideEditorShows();
-  const [made, setMade] = useState<boolean | null>(null);
-  useEffect(() => {
-    // Where the question fails, the editor decides, as for a drawn deck.
-    deckChoices().then((answer) => setMade(unwrap(answer).newDeckIsMade)).catch(() => setMade(false));
-  }, []);
-  const editor = made === null ? null : made || shows;
-  const [wanted, setKept] = useState(Boolean(one?.shown));
-  const kept = wanted && editor !== false;
+  const [kept, setKept] = useState(Boolean(one?.shown));
   const [snapshot, setSnapshot] = useState(choices[0]?.id);
   const [pending, start] = useTransition();
   const none = one ? "Show this Snapshot to everyone with access to use its numbers." : "Take a Snapshot of the dashboard and show it to use its numbers.";
@@ -88,12 +77,12 @@ function MakeDeckForm({ source, onClose }: { source: DeckSource; onClose: () => 
         <FieldLegend id={numbersId} className="sr-only">Numbers</FieldLegend>
         <RadioGroup name="deck-numbers" aria-labelledby={numbersId} value={kept ? "snapshot" : "live"} onValueChange={(v) => setKept(v === "snapshot")}>
           {/* The default stands first. */}
-          {editor === false ? <>{live}<p className="text-xs text-muted-foreground">Slides with a Snapshot&rsquo;s numbers need the slide editor, which has no license key on this Installation.</p></> : one?.shown ? <>{snapshotChoice}{live}</> : <>{live}{snapshotChoice}</>}
+          {one?.shown ? <>{snapshotChoice}{live}</> : <>{live}{snapshotChoice}</>}
         </RadioGroup>
       </FieldSet>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-        <Button type="submit" disabled={pending || editor === null}>Make deck</Button>
+        <Button type="submit" disabled={pending}>Make deck</Button>
       </div>
     </form>
   );

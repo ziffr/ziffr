@@ -29,6 +29,6 @@ describe("popup stacking", () => {
   });
   it("the modal layers are the ones the popups must clear", () => {
     expect(read("components/present-dashboard.tsx")).toContain("z-[var(--z-modal)]");
-    expect(read("decks/slideshow.tsx")).toContain("z-[var(--z-modal)]");
+    expect(read("app/decks/[id]/present/presenter.tsx")).toContain("z-[var(--z-modal)]");
   });
 });

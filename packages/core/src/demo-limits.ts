@@ -71,12 +71,6 @@ export function demoDeckStoreOk(store: string): boolean {
   return new TextEncoder().encode(store).length <= DEMO_DECK_STORE_MAX_BYTES;
 }
 
-/** What the saves of decks may write in a reset window (spec 0051, ticket 10; lowered after the final review): a deck saves itself after
- * each change, so the bytes of every save above `thresholdBytes` are counted (in KB) per network address (5 MB), per network (10 MB)
- * and for the whole demo (40 MB). A deck is rewritten whole (TOAST), so 300 MB a window would have been about 29 GB a day of
- * write-ahead log on the shared box. */
-export const DEMO_DECK_BYTES = { thresholdBytes: 8 * 1024, maxCountedBytes: 600 * 1024, perAddressKb: 5_000, perNetworkKb: 10_000, demoKb: 40_000 } as const;
-
 /** Taking a Snapshot freezes a whole dashboard's numbers, so it is the demo's most expensive change (spec 0051, Limits:
  * Expensive work, ticket 10): one at a time in the whole demo (a lease of `lockSeconds`, so a crash cannot hold it), a few
  * for one visit and for one network address in a reset window (a visit's id is free to mint, so the address's share holds
@@ -130,11 +124,9 @@ export const DEMO_CREATES: Readonly<Record<string, keyof typeof DEMO_ROW_CAPS>> 
   "convert-actions:addToDeck": "decks",
   "convert-actions:makeDeck": "decks",
   "convert-actions:makeDeckFromSnapshot": "decks",
-  "deck-actions:createDeck": "decks",
   "deck-workflow-template-actions:createDeckFromTemplate": "decks",
   "dashboard-template-actions:saveAsDashboardTemplate": "templates",
   "deck-workflow-template-actions:saveAsDeckTemplate": "templates",
-  "template-actions:saveSlideLayout": "templates",
   "template-actions:saveTemplate": "templates",
   "theme-actions:addStandardTheme": "themes",
   "theme-actions:duplicateTheme": "themes",

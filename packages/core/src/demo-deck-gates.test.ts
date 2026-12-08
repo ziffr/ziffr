@@ -57,9 +57,9 @@ describe("every writer of a made deck in deck-write.ts", () => {
     expect(store.indexOf("chargeVisitorDeckGrowth(")).toBeLessThan(store.indexOf("ensureBaseline("));
     // Both makers write through insertMadeDeck, which charges the visit before its insert; neither writes a row first.
     gatedBefore("deck-write.ts", "insertMadeDeck", "chargeVisitorDeckGrowth(");
-    for (const fn of ["makeDeckFromDashboard", "makeDeckFromTemplate"]) gatedBefore("deck-write.ts", fn, "insertMadeDeck(");
+    for (const fn of ["makeDeckFromDashboard", "makeDeckAgain", "makeDeckFromTemplate"]) gatedBefore("deck-write.ts", fn, "insertMadeDeck(");
     // A name typed or taken over goes through the demo's text rules.
-    for (const fn of ["makeDeckFromDashboard", "makeDeckFromTemplate"]) expect(body("deck-write.ts", fn)).toContain("deckName(actor, ");
+    for (const fn of ["makeDeckFromDashboard", "makeDeckAgain", "makeDeckFromTemplate"]) expect(body("deck-write.ts", fn)).toContain("deckName(actor, ");
     expect(body("deck-write.ts", "saveMadeDeck")).toContain("visitorOptionalText(");
   });
 
@@ -70,13 +70,16 @@ describe("every writer of a made deck in deck-write.ts", () => {
 });
 
 describe("what makes a deck, or puts onto one, besides decks.ts", () => {
-  it("names a deck after what exists already only through createDeck's derived name, and a typed name through the rules", () => {
+  it("names a deck after what exists already only through the derived name, and a typed name through the rules", () => {
     expect(body("deck-templates.ts", "createDeckFromTemplate")).toContain("{ derived: !given }");
-    expect(body("deck-additions.ts", "newDeckFor")).toContain("{ derived: true }");
+    for (const fn of ["makeDeckFromWidget", "makeMadeDeckFromSnapshot"]) {
+      expect(body("deck-write.ts", fn), fn).toContain("deckName(actor, ");
+      gatedBefore("deck-write.ts", fn, "insertMadeDeck(");
+    }
   });
 
-  it("refuses to add to the seed's deck before the editor tries to save it", () => {
-    gatedBefore("deck-additions.ts", "deckAddition", 'refuseSeeded(actor, "decks", deckId)');
+  it("refuses to add to the seed's deck before anything is written", () => {
+    for (const fn of ["addWidgetToMadeDeck", "addSnapshotToMadeDeck"]) gatedBefore("deck-write.ts", fn, "writableDeck(");
   });
 
   it("puts the shapes of a slide layout through the deck's words and shapes rules before it is stored", () => {
@@ -131,10 +134,9 @@ describe("the web app's actions that run these writers", () => {
   const web = (f: string) => readFileSync(join(__dirname, "../../../apps/web/src/app", f), "utf8");
   it("run each opened one in attemptAsVisitor, and take a Snapshot only through the turn", () => {
     for (const [file, op] of [
-      ["deck-actions.ts", "deck-actions:createDeck"], ["deck-actions.ts", "deck-actions:saveDeck"], ["deck-actions.ts", "deck-actions:renameDeck"], ["deck-actions.ts", "deck-actions:setDeckFooter"], ["deck-actions.ts", "deck-actions:deleteDeck"],
+      ["deck-actions.ts", "deck-actions:deleteDeck"],
       ["convert-actions.ts", "convert-actions:makeDeck"], ["convert-actions.ts", "convert-actions:makeDeckFromSnapshot"], ["convert-actions.ts", "convert-actions:addToDeck"], ["convert-actions.ts", "convert-actions:addSnapshotToDeck"],
-      ["deck-workflow-template-actions.ts", "deck-workflow-template-actions:createDeckFromTemplate"], ["deck-workflow-template-actions.ts", "deck-workflow-template-actions:saveAsDeckTemplate"],
-      ["template-actions.ts", "template-actions:saveSlideLayout"], ["theme-actions.ts", "theme-actions:setDeckTheme"],
+      ["deck-workflow-template-actions.ts", "deck-workflow-template-actions:createDeckFromTemplate"],
       ["snapshot-actions.ts", "snapshot-actions:takeSnapshot"], ["snapshot-actions.ts", "snapshot-actions:editSnapshotWords"], ["snapshot-actions.ts", "snapshot-actions:showSnapshot"], ["snapshot-actions.ts", "snapshot-actions:deleteSnapshot"],
     ]) expect(web(file), op).toContain(`attemptAsVisitor("${op}"`);
     const take = web("snapshot-actions.ts");
@@ -142,10 +144,6 @@ describe("the web app's actions that run these writers", () => {
     expect(take.indexOf("assertSnapshotRoom(")).toBeGreaterThan(-1);
     expect(take.indexOf("assertSnapshotRoom(")).toBeLessThan(take.indexOf("withSnapshotTurn(actor"));
     expect(body("snapshots.ts", "takeSnapshot").indexOf("assertSnapshotRoom(")).toBeLessThan(body("snapshots.ts", "takeSnapshot").indexOf("getCanvasData("));
-    // Every deck save is charged by its bytes before it is made.
-    const save = web("deck-actions.ts");
-    expect(save.indexOf("chargeDeckSave(")).toBeGreaterThan(-1);
-    expect(save.indexOf("chargeDeckSave(")).toBeLessThan(save.indexOf("decks.saveDeck("));
     expect(take).toContain("withSnapshotTurn(actor, who,");
     expect(take).toContain("{ turn }");
   });

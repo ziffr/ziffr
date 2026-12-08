@@ -53,7 +53,7 @@ describe("saving a dashboard as a template", () => {
     const d = await createDashboard(w.actor(sara, "member"), "Monthly");
     await placeWidget(w.actor(sara, "member"), d, { type: "metric", id: rev.id });
     await placeWidget(w.actor(sara, "member"), d, { type: "spec", template: "line", metricIds: [rev.id] });
-    await placeWidget(w.actor(sara, "member"), d, { type: "spec", template: "canvas", metricIds: [] });
+    await db().from("widgets").insert({ owner_id: sara, dashboard_id: d, template: "canvas", metric_ids: [], settings: {}, workspace_id: w.id });
     const t = await saveDashboardTemplate(w.actor(sara, "member"), { dashboardId: d, name: "Monthly", description: "One number", labels: ["Main metric"] });
     const { data: row } = await db().from("team_templates").select("kind, slots, body").eq("id", t).single();
     expect(row!.kind).toBe("dashboard");

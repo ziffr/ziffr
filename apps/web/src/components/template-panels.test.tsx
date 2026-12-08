@@ -1,15 +1,15 @@
 // @vitest-environment happy-dom
-// Browse templates, Save as template and Add to deck in the side panel (spec 0050, ticket #926): they open there from
+// Browse templates, Save as template in the side panel (spec 0050, ticket #926): they open there from
 // the screen's own state, show their content, close with Escape or Cancel and tell the screen, and Browse hands over
 // to the Slot window without stacking. The server actions are replaced.
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { sampleCanvasData } from "@ziffr/core/sample-data";
 
-const deckChoices = vi.fn(async () => ({ decks: [{ id: 3, name: "Board deck", made: false, slides: [{ id: "s1", name: "Intro" }] }], newDeckIsMade: true }));
-vi.mock("@/app/convert-actions", () => ({ addToDeck: vi.fn(), deckChoices: () => deckChoices() }));
-vi.mock("@/app/template-actions", () => ({ saveSlideLayout: vi.fn(), saveTemplate: vi.fn() }));
+const deckChoices = vi.fn(async () => [{ id: 3, name: "Board deck" }]);
+vi.mock("@/app/convert-actions", () => ({ addToDeck: vi.fn(), addSnapshotToDeck: vi.fn(), deckChoices: () => deckChoices() }));
+vi.mock("@/app/template-actions", () => ({ saveTemplate: vi.fn() }));
 vi.mock("@/app/deck-workflow-template-actions", () => ({ saveAsDeckTemplate: vi.fn() }));
 vi.mock("@/app/dashboard-template-actions", () => ({
   draftDashboardTemplate: async () => ({ slots: [{ label: "", multiple: false, exampleIds: [] }], leftOut: [], notices: [], widgets: 1 }),
@@ -35,7 +35,6 @@ const mount = async (ui: React.ReactNode) => {
   await act(async () => { root.render(<SlideOverProvider>{ui}</SlideOverProvider>); });
 };
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); document.body.innerHTML = ""; });
-beforeEach(() => { deckChoices.mockClear(); });
 
 // A screen that owns the "is it open" state, as the widget menu and the dashboards page do.
 function Screen({ children }: { children: (close: () => void) => React.ReactNode }) {
@@ -52,7 +51,7 @@ describe("Add to deck in the side panel", () => {
     expect(title()).toBe("Add to deck");
     // A choice: a bottom sheet on a phone (spec 0055).
     expect(panel()!.dataset.short).toBe("true");
-    expect(panel()!.textContent).toContain("This widget goes on a slide of the deck you pick");
+    expect(panel()!.textContent).toContain("This widget becomes a new slide at the end of the deck you pick");
     expect(panel()!.textContent).toContain("Board deck");
     expect(deckChoices).toHaveBeenCalledTimes(1);
   });

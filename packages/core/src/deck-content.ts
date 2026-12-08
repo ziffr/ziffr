@@ -1,5 +1,5 @@
 // What on a slide or a free layout would load from another site (spec 0009, ticket #131; GLOSSARY: Deck, Widget).
-// Pure, on the tldraw documents decks and free layouts keep. Showing a deck, also through a View Link, must not tell
+// Pure, on the old-editor documents decks and free layouts keep. Showing a deck, also through a View Link, must not tell
 // other sites that someone looked, so only images stored in the document itself (uploaded, `data:` URLs) may stay;
 // bookmarks, embeds, linked images and images or videos from elsewhere may not.
 
@@ -50,7 +50,7 @@ function settingsOf(r: Rec): Record<string, unknown> | null {
 /** The free layout drawn inside a widget shape (its `canvas.document`), or undefined. */
 const nestedDocument = (r: Rec): unknown => (r.typeName === "shape" ? (settingsOf(r)?.canvas as { document?: unknown } | null | undefined)?.document : undefined);
 
-/** The records of a tldraw document (`{ store: { id: record } }`), or none. */
+/** The records of a old-editor document (`{ store: { id: record } }`), or none. */
 function records(document: unknown): [string, Rec][] {
   const store = (document as { store?: unknown } | null)?.store;
   if (!store || typeof store !== "object") return [];

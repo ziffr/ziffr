@@ -7,7 +7,7 @@ import { attempt } from "@/lib/action-result";
 import { attemptAsVisitor } from "@/lib/demo-write";
 import * as themes from "@ziffr/core/workspace-themes";
 import { setDashboardFontSet as coreSetDashboardFontSet, setDashboardTheme as coreSetDashboardTheme } from "@ziffr/core/dashboards";
-import { setDeckFontSet as coreSetDeckFontSet, setDeckTheme as coreSetDeckTheme } from "@ziffr/core/decks";
+import { setDeckFontSet as coreSetDeckFontSet } from "@ziffr/core/decks";
 import type { ThemeSlides, ThemeTokens } from "@ziffr/core/types";
 
 const done = () => revalidatePath("/", "layout");
@@ -90,14 +90,6 @@ export async function setDashboardTheme(dashboardId: number, id: number | null) 
 export async function setDashboardFontSet(dashboardId: number, key: string | null) {
   return attemptAsVisitor("theme-actions:setDashboardFontSet", async () => {
     await coreSetDashboardFontSet(await currentActor(), Number(dashboardId), key);
-    done();
-  });
-}
-
-/** null: follow the team default. */
-export async function setDeckTheme(deckId: number, id: number | null) {
-  return attemptAsVisitor("theme-actions:setDeckTheme", async () => {
-    await coreSetDeckTheme(await currentActor(), Number(deckId), themeId(id));
     done();
   });
 }

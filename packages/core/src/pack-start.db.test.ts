@@ -12,7 +12,7 @@ import { deckTemplateSeed, importSeedOf } from "./deck-templates";
 import { makeDeckFromTemplate } from "./deck-write";
 import { bundledPacks, installIncludedPack } from "./included-packs";
 import { addSubmitters } from "./metrics";
-import { checkStart, startDrawing, startOptions, startPackStep, type PackStartRef, type PackStartResult, type PackStartView } from "./pack-start";
+import { checkStart, startDrawing, startOptions, startPackStep, type PackStartRef, type PackStartResult } from "./pack-start";
 import { defaultChoices, startSelection, startSteps, type StartChoices, type StartPerson } from "./pack-start-steps";
 import { periodStart } from "./periods";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -63,9 +63,9 @@ async function nothingSent(ws: string) {
 }
 
 /** Presses until it is done. */
-async function setUp(by: Actor, ref: PackStartRef, choices: StartChoices, view: PackStartView = {}): Promise<PackStartResult> {
-  let step = await startPackStep(by, ref, choices, null, view);
-  for (let i = 0; !step.done && i < 20; i++) step = await startPackStep(by, ref, choices, step.run, view);
+async function setUp(by: Actor, ref: PackStartRef, choices: StartChoices): Promise<PackStartResult> {
+  let step = await startPackStep(by, ref, choices);
+  for (let i = 0; !step.done && i < 20; i++) step = await startPackStep(by, ref, choices, step.run);
   if (!step.done) throw new Error("The set-up did not finish.");
   return step.result;
 }
@@ -355,17 +355,6 @@ describe("a set-up that stops half way", () => {
     expect(await count("metrics", t.id)).toBe(before.metrics);
     // Pressed again, it answers the same.
     expect((await startPackStep(t.by, FORECAST, finished)).done).toBe(true);
-  });
-
-  it("makes every deck of an included Pack without the slide editor", async () => {
-    const t = await space();
-    const choices = await preselected(t.by, "ziffr/saas-metrics");
-    const view = { slideEditor: false };
-    expect((await checkStart(t.by, { included: "ziffr/saas-metrics" }, choices, view)).decks).toHaveLength(2);
-    const result = await setUp(t.by, { included: "ziffr/saas-metrics" }, choices, view);
-    expect(result.decks).toHaveLength(2);
-    expect(result.leftOut).toEqual([]);
-    expect(await count("decks", t.id)).toBe(2);
   });
 
   it("makes a deck once when it stops at the decks", async () => {

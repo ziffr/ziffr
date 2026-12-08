@@ -5,7 +5,6 @@
 // Installation's audit by the setting's name, never its value.
 import { assertFreshInstallationAdmin, assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { INSTALLATION_SETTINGS, MAILBOX_AUTHSERV_FOR_SETTING, MAILBOX_AUTHSERV_SETTING, SETTINGS_SECTIONS, settingNamed, type SettingDefinition, type SettingsSectionId } from "./installation-catalogue";
-import { slideEditorLicenseKey } from "./slide-editor-license";
 import { db } from "./db";
 import { demoChangesInEffect } from "./demo-reset-decision";
 import { trialSettings } from "./trials";
@@ -124,7 +123,6 @@ const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_MAILBOX_PORT: mailboxPortProblem,
   ZIFFR_MAILBOX_USER: (v) => mailboxLoginProblem(v, "user"),
   ZIFFR_MAILBOX_PASSWORD: (v) => mailboxLoginProblem(v, "password"),
-  ZIFFR_TLDRAW_LICENSE_KEY: (v) => (slideEditorLicenseKey(v) ? null : "That is not a tldraw license key: it is one line that starts with tldraw- and has one dot. Copy it whole."),
   ZIFFR_MAIL_FROM: (v) => senderProblem(v),
   ZIFFR_TIPS_MAIL_FROM: (v) => senderProblem(v),
   ZIFFR_INBOUND_DOMAIN: (v) => (/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(v) ? null : "The domain for replies looks like in.ziffr.example.com."),
@@ -239,12 +237,6 @@ async function sectionWorks(id: SettingsSectionId, settings: Record<string, stri
     if (teamsApp(settings)) return { working: true, detail: null };
     if (!["ZIFFR_TEAMS_APP_ID", "ZIFFR_TEAMS_APP_SECRET", "ZIFFR_TEAMS_TENANT_ID"].some((n) => settings[n])) return { working: false, detail: null };
     return { working: false, detail: "Needs all three values from Microsoft, and ZIFFR_SITE_URL on the server as a public https address." };
-  }
-  if (id === "slides") {
-    const set = settings.ZIFFR_TLDRAW_LICENSE_KEY?.trim();
-    if (!set) return { working: false, detail: null };
-    if (!slideEditorLicenseKey(set)) return { working: false, detail: "The value set is not a tldraw license key, so it is not used." };
-    return { working: true, detail: "A key is set. Only tldraw, in the browser, says whether it is good for this address." };
   }
   if (id === "bots") {
     const site = settings.ZIFFR_TURNSTILE_SITE_KEY;

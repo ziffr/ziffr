@@ -7,7 +7,7 @@ import { Forbidden } from "./actor";
 import { auditLog } from "./audit-log";
 import { BUILT_IN_DESIGNS } from "./built-in-designs";
 import { getCanvasData } from "./access";
-import { createDashboard, placeWidget, saveToPool, updateWidget } from "./dashboards";
+import { createDashboard, placeWidget, updateWidget } from "./dashboards";
 import { createDeck, saveDeck } from "./decks";
 import { db } from "./db";
 import { designFile, designOf } from "./design-files";
@@ -115,28 +115,15 @@ describe("a widget drawn by a Workspace's View Design", () => {
     const hostile = { ...mine, parts: [{ mark: "text", content: ["<script>alert(1)</script>"] }] };
     const seed = (body: unknown) => ({ template: "design" as const, metric_ids: [m.id], settings: { design: { id: null, body } } as never });
     const artboard = (body: unknown) => ({ document: { store: { "shape:1": { type: "ziffr-widget", props: { template: "design", metricIds: [m.id], settings: JSON.stringify({ design: { id: null, body } }) } } } }, stamp: {} });
-    // Placing, saving to the Pool and changing settings: a hostile seed or artboard design is refused outright.
-    for (const settings of [{ canvasSeed: seed(hostile) }, { canvas: artboard(hostile) }, { canvasSeed: { ...seed(mine), settings: { canvas: artboard(hostile) } as never } }]) {
-      await expect(placeWidget(w.actor(sara), dash, { type: "spec", template: "canvas", metricIds: [], settings })).rejects.toThrow("View Design");
-      await expect(saveToPool(w.actor(sara), { type: "spec", template: "canvas", metricIds: [], settings }, "Mine")).rejects.toThrow("View Design");
-    }
-    // A seed that passes the checks is still not the browser's to set: it is dropped.
-    await placeWidget(w.actor(sara), dash, { type: "spec", template: "canvas", metricIds: [], settings: { canvasSeed: seed(mine) } });
-    const [layout] = await widgetsOf(dash);
-    expect(layout.settings.canvasSeed).toBeUndefined();
-    await updateWidget(w.actor(sara), layout.id, { settings: { canvasSeed: seed(mine) } });
-    expect((await widgetsOf(dash))[0].settings.canvasSeed).toBeUndefined();
-    await expect(updateWidget(w.actor(sara), layout.id, { settings: { canvasSeed: seed(hostile) } })).rejects.toThrow("View Design");
-    // Only the server sets it, from the widget as stored, when the widget becomes a Free layout; the browser may clear it.
+    // A widget keeps no hostile seed or artboard design, and a seed is never the browser's to set. No Free layout is added.
+    await expect(placeWidget(w.actor(sara), dash, { type: "spec", template: "canvas", metricIds: [] })).rejects.toThrow("no longer draws");
     await placeWidget(w.actor(sara), dash, { type: "spec", template: "line", metricIds: [m.id] });
-    const line = (await widgetsOf(dash)).find((x) => x.template === "line")!;
-    await updateWidget(w.actor(sara), line.id, { template: "canvas" });
-    const made = (await widgetsOf(dash)).find((x) => x.id === line.id)!;
-    expect(made.settings.canvasSeed?.template).toBe("line");
-    await updateWidget(w.actor(sara), line.id, { settings: { ...made.settings, canvasSeed: seed(mine) } });
-    expect((await widgetsOf(dash)).find((x) => x.id === line.id)!.settings.canvasSeed?.template).toBe("line");
-    await updateWidget(w.actor(sara), line.id, { settings: { ...made.settings, canvasSeed: null } });
-    expect((await widgetsOf(dash)).find((x) => x.id === line.id)!.settings.canvasSeed).toBeNull();
+    const [line] = await widgetsOf(dash);
+    for (const settings of [{ canvasSeed: seed(hostile) }, { canvas: artboard(hostile) }]) {
+      await expect(updateWidget(w.actor(sara), line.id, { settings })).rejects.toThrow("View Design");
+    }
+    await updateWidget(w.actor(sara), line.id, { settings: { canvasSeed: seed(mine) } });
+    expect((await widgetsOf(dash))[0].settings.canvasSeed).toBeUndefined();
   });
 
   it("refuses a design on a slide that does not pass the checks", async () => {

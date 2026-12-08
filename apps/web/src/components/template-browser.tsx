@@ -30,7 +30,7 @@ export function TemplateBrowser({ data, onUse }: { data: CanvasData; onUse: (s: 
   const groups: { title: string; cards: Card[] }[] = [
     ...TEMPLATE_GROUPS.map((g) => ({
       title: g.title,
-      cards: builtinTemplates(false).filter((t) => t.kind === g.kind && match(t.label, t.blurb)).map((t): Card => ({
+      cards: builtinTemplates().filter((t) => t.kind === g.kind && match(t.label, t.blurb)).map((t): Card => ({
         key: `b${t.id}`, name: t.label, blurb: t.blurb,
         draw: () => <TemplatePreview template={t.id} viewer={data.viewer} numberStyle={data.numberStyle} width={232} />,
         source: { type: "spec", template: t.id, metricIds: [] },

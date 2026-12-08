@@ -1,5 +1,5 @@
 "use client";
-// Saving as a team template (GLOSSARY: Widget Template, Deck Template): a widget, a whole slide as a layout, or a deck. Its metrics
+// Saving as a team template (GLOSSARY: Widget Template, Deck Template): a widget, or a deck Ziffr makes. Its metrics
 // become slots; notes tied to one period or row can follow a rule instead, or are left out. Drawn in the side panel (spec 0050).
 import { useId, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -10,10 +10,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { saveSlideLayout, saveTemplate } from "@/app/template-actions";
+import { saveTemplate } from "@/app/template-actions";
 import { saveAsDeckTemplate } from "@/app/deck-workflow-template-actions";
-import { deckSpecifics, RULES_FOR, slideRowNames, slideSpecifics, specifics, toDeckTemplate, toSlideLayout, toTemplate, type Choices, type Specific } from "@ziffr/core/team-templates";
-import type { CanvasData, Period, Slot, SlideShape, Widget } from "@ziffr/core/types";
+import { RULES_FOR, specifics, toTemplate, type Choices, type Specific } from "@ziffr/core/team-templates";
+import type { CanvasData, Period, Slot, Widget } from "@ziffr/core/types";
 import { periodLabel } from "@ziffr/core/periods";
 import { toDescribedTemplate } from "@ziffr/core/deck-template-from-deck";
 import type { DeckDescription } from "@ziffr/pack/deck-description";
@@ -33,48 +33,6 @@ export function SaveTemplateDialog({ widget, data, onClose }: { widget: Widget; 
       defaultName={widget.title ?? widget.settings.kicker ?? ""}
       preview={(choices) => toTemplate(widget, data.metrics, choices)}
       submit={(x) => saveTemplate({ widgetId: widget.id, ...x })}
-      onClose={onClose}
-    />
-  );
-}
-
-/** "Save slide as layout…": every widget, text box and arrow on the slide. */
-export function SaveSlideDialog({ deckId, shapes, data, note, onClose }: { deckId: number; shapes: SlideShape[]; data: CanvasData; /** What of the slide stays behind. */ note?: string; onClose: () => void }) {
-  const items = useMemo(() => slideSpecifics(shapes), [shapes]);
-  const rows = useMemo(() => slideRowNames(shapes, data), [shapes, data]);
-  return (
-    <TemplateSaveDialog
-      kind="slide"
-      title="Save slide as layout"
-      note={note}
-      data={data}
-      items={items}
-      grain="month"
-      defaultName=""
-      preview={(choices, keep) => toSlideLayout(shapes, data.metrics, choices, [], { rows, keep })}
-      submit={(x) => saveSlideLayout({ deckId, shapes, ...x })}
-      onClose={onClose}
-    />
-  );
-}
-
-/** "Save as Deck Template…": every slide of the deck, sharing one set of Slots (spec 0030). The Preview reads the
- * slides in the editor; the core saves the deck as stored. */
-export function SaveDeckDialog({ deckId, slides, data, existing, note, onClose }: { deckId: number; slides: SlideShape[][]; data: CanvasData; existing: Mine[]; /** What of the deck stays behind. */ note?: string; onClose: () => void }) {
-  const items = useMemo(() => deckSpecifics(slides), [slides]);
-  const rows = useMemo(() => slideRowNames(slides.flat(), data), [slides, data]);
-  return (
-    <TemplateSaveDialog
-      kind="deck"
-      title="Save as Deck Template"
-      note={note}
-      data={data}
-      items={items}
-      grain="month"
-      defaultName=""
-      existing={existing}
-      preview={(choices, keep) => toDeckTemplate(slides, data.metrics, choices, [], [], { rows, keep })}
-      submit={(x) => saveAsDeckTemplate({ deckId, ...x })}
       onClose={onClose}
     />
   );
@@ -104,18 +62,18 @@ export function SaveMadeDeckDialog({ deckId, description, metrics, existing, onC
 
 /** A template of the viewer's own that saving may replace. */
 type Mine = { id: number; name: string; description: string; slots: Slot[] };
-const NOUN = { widget: "template", slide: "layout", deck: "Deck Template" } as const;
-const WHERE = { widget: "Find it under Templates in the Pool, or in Change view.", slide: "Find it under + Slide in any deck.", deck: "Find it under From a Deck Template on the Decks page." } as const;
+const NOUN = { widget: "template", deck: "Deck Template" } as const;
+const WHERE = { widget: "Find it under Templates in the Pool, or in Change view.", deck: "Find it under From a Deck Template on the Decks page." } as const;
 
 type SaveProps = {
-  kind: "widget" | "slide" | "deck";
+  kind: "widget" | "deck";
   /** A sentence about what the template leaves out. */
   note?: string;
-  /** The viewer's own templates of this kind; left out, the widget templates and layouts the canvas has. */
+  /** The viewer's own templates of this kind; left out, the widget templates the canvas has. */
   existing?: Mine[];
   title: string;
   data: Pick<CanvasData, "metrics"> & Partial<Pick<CanvasData, "templates" | "viewer" | "yearStart">>;
-  /** What the Slots are, and what ticking to keep typed words keeps; left out, as for drawn slides and widgets. */
+  /** What the Slots are, and what ticking to keep typed words keeps; left out, as for widgets. */
   slotsHint?: string;
   keepLabel?: string;
   items: Specific[];
@@ -179,7 +137,7 @@ function TemplateSaveForm({ kind, data, items, grain, defaultName, existing, not
           )}
           <Field>
             <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
-            <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} required placeholder={kind === "slide" ? "e.g. Monthly KPI slide" : kind === "deck" ? "e.g. Quarterly board meeting" : "e.g. Year-on-year Finding"} />
+            <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} required placeholder={kind === "deck" ? "e.g. Quarterly board meeting" : "e.g. Year-on-year Finding"} />
           </Field>
           <Field>
             <FieldLabel htmlFor={`${id}-for`}>What it is for</FieldLabel>
