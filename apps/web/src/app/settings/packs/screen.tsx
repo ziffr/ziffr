@@ -144,7 +144,7 @@ function InstallFromFile({ viewer, numberStyle }: { viewer: string; numberStyle:
       <div>
         <h2 id="install-pack" className="text-sm font-medium">Add a Pack from a file</h2>
         <p className="text-sm text-muted-foreground">Ziffr checks the whole file first and shows everything it adds. Nothing is made or sent before you confirm.</p>
-        <p className="text-sm text-muted-foreground">Have a report in PowerPoint or PDF? Your AI assistant can turn it into a Pack. <a href={FROM_A_REPORT} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center underline md:min-h-0">Get the instructions<span className="sr-only"> (opens in a new tab)</span></a></p>
+        <p className="text-sm text-muted-foreground">Have a report in PowerPoint or PDF? Your AI assistant can turn it into a Pack. <a href={FROM_A_REPORT} target="_blank" rel="noreferrer" className="flex min-h-11 w-fit items-center underline md:inline">Get the instructions<span className="sr-only"> (opens in a new tab)</span></a></p>
       </div>
       <input ref={input} type="file" accept="application/json,.json" className="hidden" onChange={(e) => read(e.target.files?.[0])} />
       <Button variant="outline" disabled={pending} onClick={() => input.current?.click()}><Upload aria-hidden /> Choose a Pack file…</Button>
