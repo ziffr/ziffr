@@ -7,7 +7,7 @@ import { TIPS } from "@ziffr/core/tips-list";
 import { config } from "./middleware";
 
 /** Tips whose moving picture has nothing real to show yet; take one out when its file comes. */
-const NO_PICTURE_YET = ["assistant-ideas"];
+const NO_PICTURE_YET = ["assistant-ideas", "spreadsheet-link"];
 
 const asksSignIn = (url: string) => unstable_doesMiddlewareMatch({ config, url });
 

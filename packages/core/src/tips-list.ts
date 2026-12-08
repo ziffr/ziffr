@@ -9,7 +9,7 @@ export const tipsSwitchedOn = (settings: Record<string, string | undefined>): bo
 
 /** A Tip's id, as stored with what a person was sent. Never reuse or rename one. */
 export type TipId = "pack" | "report" | "reply" | "chat-app" | "your-way" | "spreadsheet" | "colleagues" | "stand-in" | "alert"
-  | "history" | "snapshot" | "deck" | "assistant" | "assistant-ideas";
+  | "history" | "snapshot" | "deck" | "assistant" | "assistant-ideas" | "spreadsheet-link";
 
 /** One Tip: a heading, a few sentences, one button and the screen it opens. */
 export type Tip = { id: TipId; heading: string; text: string; button: string; path: string;
@@ -96,15 +96,19 @@ export const TIPS: readonly Tip[] = [
     id: "assistant-ideas", heading: "Three things to ask your assistant", button: "See your assistants", path: "/settings/assistants",
     text: "Try: What changed this week? Which numbers are missing? Build me a dashboard for Monday.",
   },
+  {
+    id: "spreadsheet-link", heading: "Your numbers in your own spreadsheet", button: "Open your Metrics", path: "/metrics",
+    text: "Tick the Metrics you need and press Use in a spreadsheet. Google Sheets or Excel then reads them through a private address; it is not live, so numbers arrive when the spreadsheet reloads.",
+  },
 ];
 
 /** How many Tips the first round holds: one added later is "new" and comes at the slowest rhythm. */
-export const FIRST_ROUND = 14;
+export const FIRST_ROUND = 15;
 
 const DAY_MS = 86_400_000;
 
 /** The earliest moment the next Tip may go: the day after the yes for the first, then 3 days apart up to the fifth, 7
- * days apart up to the fourteenth, and 14 days apart after the first fourteen or for a Tip added later. Never sooner than a day
+ * days apart up to the fifteenth, and 14 days apart after the first fifteen or for a Tip added later. Never sooner than a day
  * after the latest yes. */
 export function tipDueAt(i: { yesAt: Date; lastSentAt: Date | null; sent: number; later?: boolean }): Date {
   const afterYes = i.yesAt.getTime() + DAY_MS;

@@ -1,6 +1,6 @@
 # 0092 Spreadsheet Link: your numbers in Google Sheets and Excel
 
-**Status:** tickets 1 (the address) and 2 (the screens) built; the look at 390 and 320 wide, light and dark, and the hand test in Google Sheets and Excel are still to do. Ticket 3 (the Tip) is open.
+**Status:** done: all three tickets are built. Still open: the owner's hand test in Google Sheets and Excel, the look at 390 and 320 wide, light and dark, and the Tip's picture.
 
 ## Problem
 
@@ -120,7 +120,7 @@ The address's secret is outside input: its shape is checked before any look-up. 
 
 1. **The address.** Glossary entry, the shared CSV rules, the table, the core functions, the route, the Owner's switch and every ending in the table above. Done when database tests show each row of that table, a Guest reading only what is shared, a hostile Metric name arriving as text, the limit answering 429, and the Import Link's tests still passing.
 2. **The screens.** **Use in a spreadsheet** in the Metrics list, the address shown once, the person's list with Revoke, the Owner's switch, the user guide, the release note. Needs 1. Done when it is seen at 390 and 320 wide, light and dark, and the address is tried by hand in Google Sheets and Excel, each also set to German, with decimals and dates arriving as numbers and dates.
-3. **The Tip.** One more Tip at the end of the list (spec 0091), with its picture: "Your numbers in your own spreadsheet". Can use it when they may see a Metric and the Workspace has Spreadsheet Links on; has used it when they have one. Needs 2. Done when database tests choose it for such a person and for nobody else.
+3. **The Tip.** One more Tip at the end of the list (spec 0091), its picture to follow: "Your numbers in your own spreadsheet". Can use it when they may see a Metric and the Workspace has Spreadsheet Links on; has used it when they have one. Needs 2. Done when database tests choose it for such a person and for nobody else.
 
 ## For the owner
 

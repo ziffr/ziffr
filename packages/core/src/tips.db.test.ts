@@ -8,6 +8,7 @@ import { createDashboard } from "./dashboards";
 import { db } from "./db";
 import { erasePerson } from "./erase-person";
 import { MADE_DECKS_ON } from "./made-decks-on";
+import { makeSpreadsheetLink, setSpreadsheetLinks } from "./spreadsheet-links";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
 import { nextTip, setTipChoice, tipChoice, tipsOn, tipsQuestionDue } from "./tips";
@@ -56,6 +57,32 @@ const quiet = (w: Awaited<ReturnType<typeof space>>, personId: string) => db().f
 const addPack = (workspaceId: string) => db().from("pack_installs").insert({ workspace_id: workspaceId, pack_id: "example.tips", version: "1.0.0", license: "MIT", source: "upload", manifest: {} }).throwOnError();
 
 describe("the next Tip", () => {
+  it("names the Spreadsheet Link only where the person sees a Metric and may make one, until they have one", async () => {
+    const w = await space();
+    const boss = await w.person("owner");
+    const me = await w.person("member");
+    await account(me);
+    await yes(me);
+    for (const t of TIPS) if (t.id !== "spreadsheet-link") await sent(me, t.id, 1);
+    const hidden = await w.metric(boss);
+    expect(await next(me, 30)).toBeNull();
+    await w.token(hidden.id, me);
+    expect(await next(me, 30)).toBe("spreadsheet-link");
+
+    await setSpreadsheetLinks(w.actor(boss), false);
+    expect(await next(me)).toBeNull();
+    // Links on somewhere else do not count while they see no Metric there.
+    const other = await space();
+    await db().from("memberships").insert({ workspace_id: other.id, user_id: me, role: "member" }).throwOnError();
+    await other.metric(await other.person("owner"));
+    expect(await next(me)).toBeNull();
+
+    await setSpreadsheetLinks(w.actor(boss), true);
+    expect(await next(me)).toBe("spreadsheet-link");
+    await makeSpreadsheetLink(w.actor(me, "member"), "Board sheet", [hidden.id]);
+    expect(await next(me)).toBeNull();
+  });
+
   it("walks through what a Metric Owner can use and has not used yet", async () => {
     const w = await space();
     const me = await w.person("owner");
@@ -103,7 +130,7 @@ describe("the next Tip", () => {
     await db().from("decks").insert({ workspace_id: w.id, owner_id: me, name: "Board" }).throwOnError();
     expect(await next(me)).toBe("assistant");
     // An Installation that serves no assistants never names them.
-    expect(await next(me, 30, {})).toBeNull();
+    expect(await next(me, 30, {})).toBe("spreadsheet-link");
 
     // Connected: now what to ask it, once, and only while it is connected and served here.
     const client = `zc_${randomUUID().replaceAll("-", "").slice(0, 22)}`;
@@ -114,8 +141,10 @@ describe("the next Tip", () => {
     });
     await db().from("assistant_connections").insert({ person_id: me, oauth_client_id: client, expires_on: "2099-01-01" }).throwOnError();
     expect(await next(me)).toBe("assistant-ideas");
-    expect(await next(me, 30, {})).toBeNull();
+    expect(await next(me, 30, {})).toBe("spreadsheet-link");
     await db().from("assistant_connections").update({ revoked_at: new Date().toISOString() }).eq("person_id", me).throwOnError();
+    expect(await next(me)).toBe("spreadsheet-link");
+    await makeSpreadsheetLink(w.actor(me), "Board sheet", [m.id]);
     expect(await next(me)).toBeNull();
   });
 
@@ -365,14 +394,14 @@ describe("the question on Home", () => {
 describe("the rhythm", () => {
   it("is the day after the yes, then 3 days, then 7, then 14", () => {
     const due = (n: number, later = false) => (tipDueAt({ yesAt: T0, lastSentAt: n ? after(100) : null, sent: n, later }).getTime() - (n ? after(100) : T0).getTime()) / DAY;
-    expect([0, 1, 4, 5, 8, 13, 14, 15].map((n) => due(n))).toEqual([1, 3, 3, 7, 7, 7, 14, 14]);
+    expect([0, 1, 4, 5, 8, 13, 14, 15, 16].map((n) => due(n))).toEqual([1, 3, 3, 7, 7, 7, 7, 14, 14]);
     expect(due(2, true)).toBe(14);
     // A new yes after a long no waits a day again.
     expect(tipDueAt({ yesAt: after(50), lastSentAt: after(1), sent: 1 })).toEqual(after(51));
   });
 
-  it("has fourteen Tips in their order, each short and opening a screen", () => {
-    expect(TIPS.map((t) => t.id)).toEqual(["pack", "report", "reply", "chat-app", "your-way", "spreadsheet", "colleagues", "stand-in", "alert", "history", "snapshot", "deck", "assistant", "assistant-ideas"]);
+  it("has fifteen Tips in their order, each short and opening a screen", () => {
+    expect(TIPS.map((t) => t.id)).toEqual(["pack", "report", "reply", "chat-app", "your-way", "spreadsheet", "colleagues", "stand-in", "alert", "history", "snapshot", "deck", "assistant", "assistant-ideas", "spreadsheet-link"]);
     expect(TIPS.length).toBe(FIRST_ROUND);
     for (const t of TIPS) {
       expect(t.path.startsWith("/")).toBe(true);
