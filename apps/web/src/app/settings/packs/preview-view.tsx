@@ -122,10 +122,8 @@ export function PackPreviewView({ preview, viewer, numberStyle, install, use, dr
       )}
       {use?.actions}
       <div className="space-y-3 break-words">
-        {draft ? null : preview.unsigned
-          ? <p className="flex items-start gap-2 rounded-[var(--radius-control)] bg-muted p-2.5"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> {UNSIGNED}</p>
-          // A guided set-up has said above who publishes it; a warning is the one thing it repeats.
-          : !use && <p className="rounded-[var(--radius-control)] bg-muted p-2.5">{preview.source === "included" ? "One of Ziffr’s own Packs: it comes with this version of Ziffr. Ziffr checked the whole file as well." : "From the Marketplace: its signature holds. Ziffr checked the whole file as well."}</p>}
+        {/* A signed file needs no word about its checks: only what needs attention is said. */}
+        {!draft && preview.unsigned && <p className="flex items-start gap-2 rounded-[var(--radius-control)] bg-muted p-2.5"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> {UNSIGNED}</p>}
         {(!use || draft) && preview.assistantTexts.length > 0 && (
           <div className="rounded-[var(--radius-control)] border border-input p-2.5">
             <p className="font-medium">Words aimed at AI assistants</p>

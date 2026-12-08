@@ -139,3 +139,40 @@ describe("a Pack's Preview", () => {
     expect(dialog()).not.toBeNull();
   });
 });
+
+describe("who a Pack is from", () => {
+  // No box about the checks for anyone: they run all the same.
+  const SIGNATURE = "its signature holds";
+  const shows = (id: string, author: string, over: Partial<PackPreview>) => {
+    const el = document.createElement("div");
+    el.innerHTML = renderToStaticMarkup(<SlideOverProvider><PackPreviewView preview={preview({ manifest: { ...preview().manifest, id, author: { name: author } }, logo: "data:image/png;base64,AAAA", ...over })} viewer="me" numberStyle={"en" as never} install={async () => {}} /></SlideOverProvider>);
+    return { mark: el.querySelector('svg[aria-label="Ziffr"]') !== null, logo: el.querySelector("img") !== null, text: el.textContent! };
+  };
+
+  it("draws Ziffr's mark in place of the file's logo, with one line, for what the server proved to be Ziffr's", () => {
+    const signed = shows("ziffr/saas", "Ziffr", { source: "marketplace" });
+    expect(signed).toMatchObject({ mark: true, logo: false });
+    expect(signed.text).toContain("From Ziffr, through the Marketplace.");
+    expect(signed.text).not.toContain(SIGNATURE);
+    expect(signed.text).not.toContain("checked automatically");
+    const bundled = shows("ziffr/saas", "Ziffr", { source: "included" });
+    expect(bundled).toMatchObject({ mark: true, logo: false });
+    expect(bundled.text).toContain("From Ziffr.");
+    expect(bundled.text).not.toContain("Marketplace");
+  });
+
+  it("gives an imported file that says it is Ziffr neither mark nor logo, and keeps every warning", () => {
+    const fake = shows("ziffr/saas", "Ziffr", { source: "upload", unsigned: true });
+    expect(fake).toMatchObject({ mark: false, logo: false });
+    expect(fake.text).toContain("This file says it is from Ziffr. It is not signed by the Marketplace.");
+    expect(fake.text).toContain("I add a file the Marketplace did not check.");
+    expect(fake.text).not.toContain("From Ziffr");
+  });
+
+  it("keeps another publisher's logo and the full words", () => {
+    const other = shows("northwind/saas", "Northwind", { source: "marketplace" });
+    expect(other).toMatchObject({ mark: false, logo: true });
+    expect(other.text).toContain("Published directly by @northwind and checked automatically.");
+    expect(other.text).not.toContain(SIGNATURE);
+  });
+});
