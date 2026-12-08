@@ -30,6 +30,7 @@ import { FillIn } from "@/app/metrics/[slug]/fill-in";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { FillInOffer } from "@ziffr/core/fill-in-offer";
 import { PeriodTimelines } from "./period-timeline";
+import { ApproveNotes } from "./approve-notes";
 import { AskingFields, AskingSentence, type AskingClock } from "./asking-fields";
 import { NativeSelect } from "@/components/ui/native-select";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
@@ -169,6 +170,8 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
                   )}
                 >
                   {canEdit && <StepFields s={s} people={people} submitters={submitters} tellFacts={tellFacts} dashboards={dashboards} lockHeld={steps.some((x) => x.type === "send_snapshot")} onChange={(x) => setStep(i, x)} />}
+                  {s.type === "approve" && <ApproveNotes step={s} check={steps.find((x): x is Extract<WorkflowStep, { type: "check" }> => x.type === "check")} canEdit={canEdit}
+                    onAddCheck={canEdit && steps.length - countOf("checklist") < OTHER_STEPS_PER_WORKFLOW ? () => setCfg({ ...cfg, steps: [...steps.slice(0, i), NEW_STEP.check, ...steps.slice(i)] }) : undefined} />}
                 </Node>
               ))}
             </ol>
