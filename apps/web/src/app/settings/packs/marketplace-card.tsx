@@ -159,7 +159,11 @@ export function MarketplacePackCard({ listing: l, drawing, because, installed, p
 }
 
 /** A Marketplace Pack as one line of a list; the whole row opens it. Wraps to a few lines where there is little room. */
-export function MarketplacePackRow({ listing: l, installed, pending, onOpen }: ShownListing) {
+export function MarketplacePackRow({ listing: l, line, installed, pending, onOpen }: ShownListing & {
+  /** The short sentence this Ziffr ships for one of its own Packs, shown instead of the listing's longer summary; a
+   * moderator's description still comes first, as on a card. */
+  line?: string;
+}) {
   const areas = (l.audience?.functions ?? []).map((f) => BUSINESS_FUNCTION_LABELS[f]).filter(Boolean).join(", ");
   return (
     <li className="relative flex min-h-11 min-w-0 items-center gap-3 px-3 py-2.5 text-sm hover:bg-muted has-focus-visible:bg-muted">
@@ -171,7 +175,7 @@ export function MarketplacePackRow({ listing: l, installed, pending, onOpen }: S
           </div>
           <Creator listing={l} />
         </div>
-        <p className="line-clamp-2 min-w-0 flex-1 text-muted-foreground [overflow-wrap:anywhere] @2xl:line-clamp-1">{l.description ?? l.summary}</p>
+        <p className="line-clamp-2 min-w-0 flex-1 text-muted-foreground [overflow-wrap:anywhere] @2xl:line-clamp-1">{l.description ?? line ?? l.summary}</p>
         {/* Kept as a column also when empty, so that the sentences end at the same place. */}
         <span className={cn("text-xs text-muted-foreground @2xl:w-32 @2xl:shrink-0", !areas && "@max-2xl:hidden")}>{areas}</span>
       </div>

@@ -63,6 +63,13 @@ describe("a Marketplace Pack's row", () => {
     expect(host.querySelector("button")!.getAttribute("aria-haspopup")).toBe("dialog");
   });
 
+  it("says the shipped line instead of the summary, and a moderator's description before both", () => {
+    const shipped = (l: MarketplaceListing) => renderToStaticMarkup(<ul><MarketplacePackRow listing={l} line="Shipped words." installed={false} pending={false} onOpen={() => {}} /></ul>);
+    expect(shipped(listing({ id: "ziffr/forecast" }))).toContain("Shipped words.");
+    expect(shipped(listing({ id: "ziffr/forecast" }))).not.toContain("A weekly call.");
+    expect(shipped(listing({ id: "ziffr/forecast", description: "The moderator's." }))).not.toContain("Shipped words.");
+  });
+
   it("says nothing of a creator for a Pack of Ziffr's", () => {
     expect(row(listing({ id: "ziffr/forecast", author: "Ziffr" }))).not.toContain("By Ziffr");
   });

@@ -132,6 +132,9 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
 
   if (!first.reachable) return <NotReachable pending={checking} onCheck={() => startChecking(() => router.refresh())} />;
 
+  // From the server, for Ziffr's own Packs only; a search brings those of what it found.
+  const lines: Record<string, string> = { ...first.lines, ...(answer && "found" in answer && answer.found.reachable ? answer.found.lines : undefined) };
+
   const open = (l: MarketplaceListing) => startOpening(async () => {
     try {
       const res = unwrap(await readFromMarketplace(l.id, l.version));
@@ -154,7 +157,7 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
     // The rows follow the room they have, which beside two menus is far less than the screen's width.
     <div className="@container">
       <ul aria-labelledby={labelledBy} className="stock divide-y divide-[var(--border)] overflow-hidden rounded-[var(--radius-card)]">
-        {packs.map((l) => <MarketplacePackRow key={l.id} listing={l} installed={installed.includes(l.id)} pending={opening} onOpen={() => open(l)} />)}
+        {packs.map((l) => <MarketplacePackRow key={l.id} listing={l} line={lines[l.id]} installed={installed.includes(l.id)} pending={opening} onOpen={() => open(l)} />)}
       </ul>
     </div>
   );

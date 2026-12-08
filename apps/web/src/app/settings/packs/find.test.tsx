@@ -16,7 +16,7 @@ vi.mock("./marketplace-card", () => ({
   drawingName: (l: { id: string; version: string }) => `${l.id}@${l.version}`,
   useCardDrawings: (packs: { id: string }[]) => { spies.drawn(packs.map((p) => p.id)); return {}; },
   MarketplacePackCard: ({ listing, because, onOpen }: { listing: MarketplaceListing; because?: string; onOpen: () => void }) => <li data-card><button onClick={onOpen}>{listing.name}</button>{because && <p>Matches {because}</p>}</li>,
-  MarketplacePackRow: ({ listing, onOpen }: { listing: MarketplaceListing; onOpen: () => void }) => <li><button onClick={onOpen}>{listing.name}</button></li>,
+  MarketplacePackRow: ({ listing, line, onOpen }: { listing: MarketplaceListing; line?: string; onOpen: () => void }) => <li><button onClick={onOpen}>{listing.name}</button><p>{line ?? listing.summary}</p></li>,
 }));
 import { FindPacks, TYPING_PAUSE_MS } from "./find";
 import { byFit, NO_CHOICE } from "./find-filter";
@@ -120,6 +120,18 @@ describe("search, filters and tags", () => {
     expect(button("Sales").getAttribute("aria-pressed")).toBe("true");
     await press("Clear");
     expect(rows()[0]).toEqual(["Suggested for you", "Finance"]);
+  });
+
+  it("gives a row the sentence Ziffr ships instead of the listing's words, in the list and in a search", async () => {
+    await show(found([sales, club], { lines: { "ziffr/sales": "Your pipeline each week." } }));
+    expect(host.textContent).toContain("Your pipeline each week.");
+    expect(host.textContent).not.toContain("Sales.");
+    expect(host.textContent).toContain("Club.");
+    spies.searchPacks.mockResolvedValue(found([finance], { lines: { "ziffr/finance": "Cash and runway." } }));
+    await type("fin");
+    await wait();
+    expect(host.textContent).toContain("Cash and runway.");
+    expect(host.textContent).not.toContain("Finance.");
   });
 
   it("drops the answer to an earlier question", async () => {
