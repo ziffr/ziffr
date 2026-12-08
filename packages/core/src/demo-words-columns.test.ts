@@ -86,7 +86,7 @@ describe("the words columns", () => {
   });
 
   it("never list the tables of people, settings or anything that reaches outside the demo", () => {
-    const never = ["workspaces", "profiles", "memberships", "contacts", "invitations", "view_links", "calendar_links", "access_keys", "feeds", "webhooks", "slack_installations", "pack_installs", "audit_events"];
+    const never = ["workspaces", "profiles", "memberships", "contacts", "invitations", "view_links", "calendar_links", "spreadsheet_links", "access_keys", "feeds", "webhooks", "slack_installations", "pack_installs", "audit_events"];
     for (const table of never) expect(DEMO_OPEN_CANDIDATES).not.toContain(table);
   });
 });

@@ -2,7 +2,8 @@
 // An address with a live invitation (pending or active) sees every Release of the list. An address whose access was
 // revoked keeps the view it had up to the moment access ended (the cutoff) and nothing newer, but only if it had ever
 // signed in (otherwise it never had a view), and nothing at all when the Owner chose to hide everything.
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
+import { isSecret, newSecret, secretHash } from "@ziffr/core/link-secret";
 import { mailboxKey } from "@ziffr/core/mail";
 
 /** The statuses of a Recipient's row for one list (the table's check). */
@@ -49,14 +50,8 @@ export function exactAddress(address: string): string {
 /** The identity of a Recipient: the hash of its exact address. Two mailboxes that differ only by a +tag are two Recipients. */
 export const exactHashOf = (address: string): string => createHash("sha256").update(exactAddress(address)).digest("hex");
 
-/** SHA-256 of a secret, hex: only this is stored of a link's code, its one-time value and a session. */
-export const secretHash = (secret: string): string => createHash("sha256").update(secret, "utf8").digest("hex");
-
-/** A fresh secret: 32 random bytes, base64url. Made at run time, never written down anywhere. */
-export const newSecret = (): string => randomBytes(32).toString("base64url");
-
-/** A secret as a person's browser carries it: 43 characters of base64url. Anything else is refused before the database. */
-export const isSecret = (s: unknown): s is string => typeof s === "string" && /^[A-Za-z0-9_-]{43}$/.test(s);
+/** Making, checking and hashing a secret, shared with the core's own links. */
+export { isSecret, newSecret, secretHash };
 
 /** How long a sign-in link works, in minutes. */
 export const LINK_MINUTES = 30;
