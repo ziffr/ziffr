@@ -55,7 +55,7 @@ function columnsOf(rows: readonly BreakdownRow[]): Raw[] {
 /** How a piece is filled, by its place among the parts; the words on it are read on that fill. */
 const FILLS: { fill: Role; ink: Role; stroke?: Stroke }[] = [
   { fill: "accent", ink: "onaccent" },
-  { fill: "neutral", ink: "ink" },
+  { fill: "accentmid", ink: "ink" },
   { fill: "accentsoft", ink: "ink" },
   { fill: "neutral2", ink: "ink" },
   { fill: "surface", ink: "ink", stroke: { color: "muted", width: 1 } },

@@ -17,7 +17,7 @@ export type Slots = Record<Slot, string>;
 /** Every role a drawing can name instead of a colour. The three panel roles follow the deck's emphasis. */
 export const ROLES = [
   "ink", "surface", "cover", "canvas", "accent", "coveraccent", "good", "bad", "muted", "rule",
-  "accentsoft", "neutral", "neutral2", "badsoft", "onaccent", "covertext", "panel", "paneltext", "panelmark",
+  "accentsoft", "accentmid", "neutral", "neutral2", "badsoft", "onaccent", "covertext", "panel", "paneltext", "panelmark",
 ] as const;
 
 /** What a drawing says instead of a colour. */
@@ -32,6 +32,7 @@ export type Paint = { slot: Slot; satMod?: number; lumMod?: number; lumOff?: num
 /** The pale roles: this share of a place's colour mixed into the slide's surface. */
 const PALE = {
   accentsoft: ["accent1", 0.12],
+  accentmid: ["accent1", 0.42],
   badsoft: ["accent4", 0.09],
   neutral: ["dk1", 0.22],
   neutral2: ["dk1", 0.1],

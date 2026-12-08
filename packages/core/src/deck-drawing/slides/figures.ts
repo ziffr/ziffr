@@ -171,7 +171,7 @@ export function trendOf(metric: Metric, data: CanvasData, options: ChartOptions)
   const series: ChartSeries[] = [
     options.line
       ? { name, values, color: "accent", words: values.map(bare) }
-      : { name, values, color: "neutral", pointColors: values.map((_, i) => (i === values.length - 1 ? "accent" : "neutral")), words: values.map(bare) },
+      : { name, values, color: "accentmid", pointColors: values.map((_, i) => (i === values.length - 1 ? "accent" : "accentmid")), words: values.map(bare) },
   ];
   /** Another Metric over the same periods, named at its end with its newest value. */
   const other = (m: Metric, look: Omit<ChartSeries, "name" | "values" | "endLabel">): ChartSeries => {

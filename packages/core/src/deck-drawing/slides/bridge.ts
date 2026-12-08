@@ -105,7 +105,8 @@ function draw({ title, unit, columns, higher, aims = [] }: BridgeContent, { x, y
   const band = w / columns.length;
   const wide = Math.min(110, band * 0.64);
   const fill = (c: BridgeColumn): Role => {
-    if (c.kind === "end") return "neutral";
+    // The two ends are the Metric itself, so they wear the deck's colour: the period before quieter than the newest.
+    if (c.kind === "end") return c === columns.at(-1) ? "accent" : "accentmid";
     if (c.kind === "rest" || higher === null) return "neutral2";
     return c.to > c.from === higher ? "good" : "bad";
   };

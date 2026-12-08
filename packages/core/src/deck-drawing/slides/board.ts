@@ -209,7 +209,7 @@ export function boardTable(region: Region, box: Box, rows: BoardRow[], period: s
   return [pen.table(x, y, cols, table, "The figures of each Metric"), ...(marks.length ? [pen.group("Trends", "The trend of each Metric, and whether it is on target", marks)] : [])];
 }
 
-/** A large chart under its title: every column in the accent with its value, or, with a part, stacked with the totals
+/** A large chart under its title: the newest column in the accent and the earlier ones quieter, or, with a part, stacked with the totals
  * above and a legend. Null where there is no value to draw. */
 export function boardChart(region: Region, box: Box, slide: SlideSource, data: CanvasData, metric: Metric, part: Metric | undefined): Obj[] | null {
   const { pen, measure } = region;
@@ -224,7 +224,7 @@ export function boardChart(region: Region, box: Box, slide: SlideSource, data: C
   const categories = periods.map((p) => periodLabel(p, metric.period, data.yearStart, true).replaceAll(" ", " "));
   const title = measure.fit(said ? nameOf(metric) : `${nameOf(metric)}, ${unit}`, part ? w * 0.5 : w, { size: 16, bold: true }, 1);
   const top: Obj[] = [pen.text({ x, y, w: part ? w * 0.5 : w, h: 24 }, [title], { size: 16, bold: true, role: "chart-title", unit, wrap: false }), pen.rect({ x, y: y + 30, w, h: 2 }, "ink")];
-  let series: ChartSeries[] = [{ name: nameOf(metric), values, color: "accent", words: values.map(written) }];
+  let series: ChartSeries[] = [{ name: nameOf(metric), values, color: "accent", pointColors: part ? undefined : values.map((_, i) => (i === values.length - 1 ? "accent" : "accentmid")), words: values.map(written) }];
   if (part) {
     const known = new Map(latestOfEach(data.series[part.slug] ?? []).map((p) => [p.period, p.value]));
     const inside = periods.map((p, i) => (values[i] === null || !known.has(p) ? null : Math.min(known.get(p)!, values[i]!)));
