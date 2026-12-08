@@ -25,6 +25,8 @@ export type DeliveryEvent = {
   ref: string;
   /** Whether a reply here comes back into Ziffr; when not, the message says to answer in Ziffr. Default yes. */
   repliesReturn?: boolean;
+  /** The message is about an Approval: "decide" asks its Approver for the decision, "about" is anything else on it. */
+  approval?: "decide" | "about";
 };
 
 /** A message as one Connector words it. */

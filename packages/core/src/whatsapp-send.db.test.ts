@@ -4,9 +4,10 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
-import { deliverNotice, deliverPrompt, waysFor } from "./deliveries";
+import { deliver, deliverNotice, deliverPrompt, waysFor } from "./deliveries";
 import { setPreference } from "./questions";
 import { createMetric } from "./metrics";
+import { openRows } from "./sealed-columns";
 import { connectWhatsApp, getWhatsAppStatus, setWhatsAppCap } from "./whatsapp-connection";
 import { receiveWhatsApp } from "./whatsapp-inbound";
 import { startWhatsAppLink } from "./whatsapp-people";
@@ -295,5 +296,33 @@ describe("Prompts over WhatsApp are only ever chosen", () => {
     const bare = await workspace(); cleanups.push(bare.cleanup);
     const p = await bare.person("owner");
     expect(await whatsAppChoiceOffered({ workspaceId: bare.id, personId: p })).toEqual({ team: false, mine: false });
+  });
+});
+
+describe("an Approval by WhatsApp", () => {
+  const question = "Approve Visits for May 2027: 45. Reply “approve”, or “send back:” with what to check.";
+
+  it("invites no reply, in free text and in a template: it points to Ziffr", async () => {
+    const x = await setup({ approved: true });
+    const m = await createMetric(x.owner, { name: "Visits", period: "month", sources: ["web"] });
+    const action = await x.w.action({ metric_id: m.id, period_start: "2027-05-01", asker_id: x.ownerId, assignee_id: x.memberId, kind: "task", purpose: "approval", question });
+    const ask = () => deliver({ kind: "task", actionId: action, senderId: x.ownerId, recipientId: x.memberId, via: "whatsapp" });
+    const sent = () => meta.sent.filter((s) => s.to === x.waId && JSON.stringify(s).includes(`/actions/${action}`));
+
+    await ask();
+    const text = String(sent().at(-1)!.text);
+    expect(text).toContain("“Approve Visits for May 2027: 45.”");
+    expect(text).not.toMatch(/reply|send back:|send-back/i);
+    expect(text.trimEnd().split("\n").at(-1)).toMatch(new RegExp(`^Approve or send back in Ziffr: https://\\S+/actions/${action}\\?do=approve$`));
+
+    await outsideWindow(x);
+    await ask();
+    const template = sent().at(-1)!;
+    expect(template).toMatchObject({ type: "template", template: { name: "ziffr_news_v1" } });
+    expect(JSON.stringify(template)).not.toMatch(/reply|send back:|send-back/i);
+    expect(template.template!.components[0].parameters.at(-1)!.text).toMatch(/\?do=approve$/);
+    // Only what is sent changed: the stored question is what the other ways and the period's timeline read.
+    const { data: kept } = await db().from("actions").select("*").eq("id", action).single();
+    expect((await openRows("actions", x.w.id, [kept!]))[0].question).toBe(question);
   });
 });
