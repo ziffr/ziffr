@@ -125,6 +125,9 @@ for (const [file, page] of pages) {
 }
 // The landing page is the one file written here by hand.
 cpSync(join(app, "landing.mdx"), join(out, "index.mdx"));
+// The tab icon is the brand mark itself.
+mkdirSync(join(app, "public"), { recursive: true });
+cpSync(join(repo, "packages/design-tokens/brand/ziffr-logo.svg"), join(app, "public/favicon.svg"));
 // The JSON Schemas of docs/reference are served at /schemas/<name of its $id> (a file's "$schema" line points editors
 // there), copied from the generated files, never written by hand.
 const schemas = join(app, "public/schemas");

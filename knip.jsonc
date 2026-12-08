@@ -30,7 +30,9 @@
     "apps/docs": {
       // The docs site (#551): scripts/sync.mjs reads landing.mdx as text and copies it into the content folder.
       "entry": ["scripts/*.mjs"],
-      "ignore": ["landing.mdx"]
+      "ignore": ["landing.mdx"],
+      // The typefaces are named as strings in Starlight's customCss, which knip does not follow.
+      "ignoreDependencies": ["@fontsource-variable/inter", "@fontsource-variable/geist-mono"]
     },
     "packages/extension-kit": {
       // test/ holds Extensions, good and bad, as files the checks read; the bad ones import what they must not.

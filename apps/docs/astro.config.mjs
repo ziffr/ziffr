@@ -6,6 +6,7 @@ import starlight from "@astrojs/starlight";
 import starlightOpenAPI, { openAPISidebarGroups } from "starlight-openapi";
 import starlightLinksValidator from "starlight-links-validator";
 import { colours } from "../../packages/design-tokens/scripts/build.mjs";
+import { appLook } from "./look.mjs";
 
 const next = process.env.DOCS_CHANNEL === "next";
 const site = process.env.DOCS_SITE ?? "https://docs.ziffr.net";
@@ -24,7 +25,7 @@ const brandPictures = [
   'img[src*="ziffr-wordmark."], img[src*="ziffr-wordmark-dark."] { box-sizing: border-box; width: 18rem; height: auto; padding: 2rem; border-radius: 12px; border: 1px solid var(--sl-color-hairline); }',
   `img[src*="ziffr-wordmark."] { background: ${light.card.hex}; }`,
   `img[src*="ziffr-wordmark-dark."] { background: ${light.sidebar.hex}; }`,
-  'img[src*="ziffr-logo."] { width: 6rem; height: auto; }',
+  '.sl-markdown-content img[src*="ziffr-logo."] { width: 6rem; height: auto; }',
 ].join("\n");
 
 export default defineConfig({
@@ -35,9 +36,13 @@ export default defineConfig({
     starlight({
       title: next ? "Ziffr docs (next)" : "Ziffr docs",
       description: next ? "What is coming in Ziffr: the docs of the main branch." : "Docs for people who use, run and build on Ziffr.",
+      // The app's mark, typefaces (served by this site, not by a font service) and colours (look.mjs).
+      logo: { src: "../../packages/design-tokens/brand/ziffr-logo.svg", alt: "" },
+      favicon: "/favicon.svg",
+      customCss: ["@fontsource-variable/inter", "@fontsource-variable/geist-mono"],
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/ziffr/ziffr" }],
       // The "next" view shows work that may change; it should not compete with the release docs in search engines.
-      head: [{ tag: "style", content: brandPictures }, ...(next ? [{ tag: "meta", attrs: { name: "robots", content: "noindex" } }] : []), ...plausible],
+      head: [{ tag: "style", content: brandPictures }, { tag: "style", content: appLook(tokens) }, ...(next ? [{ tag: "meta", attrs: { name: "robots", content: "noindex" } }] : []), ...plausible],
       plugins: [
         // Fails the build on a broken internal link or anchor, which is the CI check for the site.
         starlightLinksValidator({ errorOnRelativeLinks: false, errorOnLocalLinks: false }),
