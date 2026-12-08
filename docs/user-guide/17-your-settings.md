@@ -98,6 +98,8 @@ The sidebar is on every page once you are in a Workspace ([First Steps](07-getti
 
 Ziffr works best on a phone once you install it: it then opens from the home screen like an app. See [Put Ziffr on your phone or desktop](07-getting-started.md#put-ziffr-on-your-phone-or-desktop).
 
+Owners and Admins also find **Plan and billing** in their own menu at the bottom of the sidebar. It is described in [Workspace settings](16-workspace-settings.md).
+
 ## Help beside the page
 
 The **?** button at the right of the bar above every page (**Help for this screen**) opens a panel on the right with the part of this user guide that describes the screen you are on: its sections, each with **Read this section**. **Help** in the sidebar (on a phone, in **More**) opens the same panel at the list of chapters instead, the one for this screen first and marked "this screen"; in the panel, **All chapters** and **About this screen** switch between the two. For a Member, the list of chapters also has **Setup Guide**, on top while the Setup line is up and at the bottom after, which brings the guide and its line back; an Owner with a step of [First Steps](07-getting-started.md#first-steps) left finds **Continue setting up** there. Above them is a search box, **Search the user guide**, that looks through every chapter and lists what it finds with the chapter and section it is from. The search runs in your browser and what you type goes nowhere else.
