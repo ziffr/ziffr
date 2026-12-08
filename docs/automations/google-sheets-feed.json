@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Google Sheets to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and where the figures are.\n2. Add the credentials: Google Sheets on the read node, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Settings, Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs every day at 9 (UTC).\n\nThe rows of one sheet: a column metric (the Metric's slug), a column value, and optionally a column period (the period's first day).",
+        "content": "Google Sheets to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and where the figures are.\n2. Add the credentials: Google Sheets on the read node, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs every day at 9 (UTC).\n\nThe rows of one sheet: a column metric (the Metric's slug), a column value, and optionally a column period (the period's first day).",
         "width": 460,
         "height": 340
       },

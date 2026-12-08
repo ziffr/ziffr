@@ -23,7 +23,7 @@ A price the template cannot add up is left out of the revenue, and the run's out
 ## Set up
 
 1. In Stripe, **Developers → API keys → Create restricted key**: give it **read** access to **Subscriptions** and nothing else. Never use a secret key with write access.
-2. In Ziffr, **Settings → Feeds**: make a Feed, and make a Feed Key for it with an end date within a year. Copy the key (shown once).
+2. In Ziffr, **Connectors → Coming in → Feeds**: make a Feed, and make a Feed Key for it with an end date within a year. Copy the key (shown once).
 3. Make the Metrics (monthly, any names), and on each open **Who submits** and add the Feed.
 4. In n8n, import `stripe-feed.json` (**Workflows → Import from file**), or get it from Ziffr with your address already in it (**Fill from n8n** on a Metric or after **Set up from a Pack**).
 5. Open the **Settings** node: your Ziffr address, the slug of each Metric (the slug is in the Metric's address; leave a figure's slug empty to skip it) and the currency, three letters such as `eur`.
@@ -37,6 +37,6 @@ A price the template cannot add up is left out of the revenue, and the run's out
 - **Times are UTC.** The workflow runs in UTC, so the month is the same wherever your n8n runs.
 - **Past months are not filled.** Use the assistant text on a Metric ("Fill past periods with my assistant…") or a sheet for the history.
 - **A refused value fails the run**, so n8n shows it as failed. Last month has no value yet, so it is an Import: it is recorded without the Unusual Value check. Look at the first run's numbers yourself.
-- **The restricted key can only read subscriptions**, and it stays in n8n. The Feed Key can write values for its Feed's Metrics and nothing else. Both are secrets: if one leaks, revoke it (Stripe: the key; Ziffr: **Settings → Feeds**).
+- **The restricted key can only read subscriptions**, and it stays in n8n. The Feed Key can write values for its Feed's Metrics and nothing else. Both are secrets: if one leaks, revoke it (Stripe: the key; Ziffr: **Connectors → Coming in → Feeds**).
 - **Only the three numbers leave Stripe's side.** No customer, email, id or amount of a single customer is sent to Ziffr.
 - **Stripe can change.** If a newer API version asks for other settings, import the workflow again from this repository or fix the node; a template that stops working is fixed by a pull request.

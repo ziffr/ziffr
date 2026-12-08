@@ -6,7 +6,7 @@ The totals are counts across all Workspaces: never a Workspace's name, a Metric 
 
 ```sh skip="needs a Usage Key and a Feed Key"
 export ZIFFR_USAGE_KEY=zu_...          # Installation Settings, Make a Usage Key
-export ZIFFR_USAGE_FEED_KEY=zk_...     # Settings, Feeds, in the Workspace that holds the numbers
+export ZIFFR_USAGE_FEED_KEY=zk_...     # Connectors → Coming in → Feeds, in the Workspace that holds the numbers
 export ZIFFR_USAGE_SOURCE_URL=https://ziffr.example.com
 ziffr-feed-usage run --dry-run         # shows what it would send
 ziffr-feed-usage run --backfill 7      # also fills the 7 periods before this one where they are empty

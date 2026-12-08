@@ -16,7 +16,7 @@ Ziffr never calls your system, never holds its password and never runs your code
 You need to be an Owner or Admin.
 
 1. Make the Metrics, or pick ones you have. Each has a **slug**, the last part of its address, such as `pipeline-value`.
-2. **Settings → Feeds**: make a Feed named after the system ("CRM"), and a **Feed Key** with an end date within a year. Copy the key. It is shown once.
+2. **Connectors → Coming in → Feeds**: make a Feed named after the system ("CRM"), and a **Feed Key** with an end date within a year. Copy the key. It is shown once.
 3. On each Metric, open **Who submits** and add the Feed. This also turns on the Metric's API Source ("API and Feeds").
 
 A Feed Key can record values for its Feed's Metrics and see which periods have one. It cannot read a value, see a person or touch another Metric. Use it rather than your own Access Key: it keeps working when you leave. Keep it in the tool's store for secrets, never in an address, a web page or a file you share.
@@ -225,7 +225,7 @@ An event that does not count then gets the answer "Send 1 to 500 items." and sen
 
 ## Check that it works
 
-- **Settings → Feeds** shows each Feed's keys and their recent calls, when it last called, and how many values were recorded and refused in the last 24 hours.
+- **Connectors → Coming in → Feeds** shows each Feed's keys and their recent calls, when it last called, and how many values were recorded and refused in the last 24 hours.
 - The Metric's history shows the value under the Feed's name.
 - Give the Metric's Workflow an **Escalation** step. Nobody asks a Feed for a value, so this is how the owner hears that your system stopped sending.
 

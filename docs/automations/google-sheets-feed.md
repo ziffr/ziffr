@@ -22,7 +22,7 @@ A row Ziffr would refuse (a name that is not a slug, a value that is not a numbe
 
 ## Set up
 
-1. In Ziffr, **Settings → Feeds**: make a Feed, and make a Feed Key for it with an end date within a year. Copy the key (shown once).
+1. In Ziffr, **Connectors → Coming in → Feeds**: make a Feed, and make a Feed Key for it with an end date within a year. Copy the key (shown once).
 2. On each Metric the sheet should fill, open **Who submits** and add the Feed. A Metric that does not take values through a Feed, or is not one the Feed submits to, is refused with `not_found` or `source`.
 3. In n8n, import `google-sheets-feed.json` (**Workflows → Import from file**).
 4. Open the **Settings** node and fill in your Ziffr address, the sheet's id (the long string in its address, between `/d/` and `/edit`) and the name of the tab.
@@ -42,6 +42,6 @@ A row Ziffr would refuse (a name that is not a slug, a value that is not a numbe
 - **Numbers only.** The template does not read formatted cells (`12 %`, `€ 1,200`): make a column that holds the plain number, with a formula if needed.
 - **One sheet, one tab.** For several, import the workflow again for each.
 - **Ziffr allows 10,000 values a day** per Feed unless the Installation set another limit, and one batch of at most 500 at a time.
-- **The key can write values for its Feed's Metrics and nothing else.** It cannot read a value or see a person. Still, it is a secret: if it leaks, revoke it in Ziffr under **Settings → Feeds** and make another.
+- **The key can write values for its Feed's Metrics and nothing else.** It cannot read a value or see a person. Still, it is a secret: if it leaks, revoke it in Ziffr under **Connectors → Coming in → Feeds** and make another.
 - **The sheet's owner decides what is sent.** Whoever can edit the sheet can change a Metric's value. Share the sheet as you would share the numbers.
 - **Google can change.** If the Google Sheets node of a newer n8n asks for other settings, import the workflow again from this repository or fix the node; a template that stops working is fixed by a pull request.

@@ -13,7 +13,7 @@ Import one or both: each works alone, but without the first, tasks have no ref i
 
 ## Set up
 
-1. In Ziffr, **Workspace → Webhooks**: add a Webhook with the events `action.created`, `action.updated` and `action.done`. Copy its **id** and its **secret** (shown once). The address comes in step 5.
+1. In Ziffr, **Connectors → Going out → Webhooks**: add a Webhook with the events `action.created`, `action.updated` and `action.done`. Copy its **id** and its **secret** (shown once). The address comes in step 5.
 2. In n8n, import both files (**Workflows → Import from file**).
 3. In each workflow open the **Settings** node and fill in your Ziffr address, the Webhook's id and secret, and the id of the Todoist project.
 4. Add the credential **Todoist API** (your API token) in n8n and choose it in the HTTP Request nodes (*List tasks*, *Create task*, *Update task*, *Close task* and, in the other workflow, *List active tasks* and *List completed tasks*).

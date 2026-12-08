@@ -25,7 +25,7 @@ export function n8nFeedWorkflow({ siteUrl, metricSlug, feedKey }: N8nFeedWorkflo
     "## Send a number to Ziffr",
     `Press **Execute workflow**: **Value** picks a number from 1 to 5 and **Send to Ziffr** records it for \`${metricSlug}\` as today's value.`,
     "",
-    "The Feed Key in the Authorization header comes from Ziffr (Try it in a trial, or Settings, then Feeds). For real use, put it in an n8n credential (Header Auth, name `Authorization`, value `Bearer <key>`) instead of the header field.",
+    "The Feed Key in the Authorization header comes from Ziffr (Try it in a trial, or Connectors, then Coming in, then Feeds). For real use, put it in an n8n credential (Header Auth, name `Authorization`, value `Bearer <key>`) instead of the header field.",
     "",
     "**Every day at 9** sends a value daily once you turn it on.",
   ].join("\n");

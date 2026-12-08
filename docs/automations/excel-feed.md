@@ -22,7 +22,7 @@ A row Ziffr would refuse (a name that is not a slug, a value that is not a numbe
 
 ## Set up
 
-1. In Ziffr, **Settings → Feeds**: make a Feed, and make a Feed Key for it with an end date within a year. Copy the key (shown once).
+1. In Ziffr, **Connectors → Coming in → Feeds**: make a Feed, and make a Feed Key for it with an end date within a year. Copy the key (shown once).
 2. On each Metric the table should fill, open **Who submits** and add the Feed.
 3. In n8n, import `excel-feed.json` (**Workflows → Import from file**), or get it from Ziffr with your address already in it (**Fill from n8n** on a Metric or after **Set up from a Pack**).
 4. Open the **Settings** node and fill in your Ziffr address, the workbook's id (OneDrive or SharePoint item id), the name of the sheet and the name of the table.
@@ -50,6 +50,6 @@ Ziffr never reads your workbook itself, so something outside Ziffr has to send t
 - **One table.** For several, import the workflow again for each.
 - **Dates before 1 March 1900** (Excel's numbers 1 to 60) are not read as dates; the row is skipped with its number named.
 - **Ziffr allows 10,000 values a day** per Feed unless the Installation set another limit, and one batch of at most 500 at a time.
-- **The key can write values for its Feed's Metrics and nothing else.** It cannot read a value or see a person. Still, it is a secret: if it leaks, revoke it in Ziffr under **Settings → Feeds** and make another.
+- **The key can write values for its Feed's Metrics and nothing else.** It cannot read a value or see a person. Still, it is a secret: if it leaks, revoke it in Ziffr under **Connectors → Coming in → Feeds** and make another.
 - **The workbook's editors decide what is sent.** Whoever can edit the table can change a Metric's value. Share it as you would share the numbers.
 - **Microsoft can change.** If the Excel node of a newer n8n asks for other settings, import the workflow again from this repository or fix the node; a template that stops working is fixed by a pull request.

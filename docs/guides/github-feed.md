@@ -23,7 +23,7 @@ Pulls of the image `ghcr.io/ziffr/ziffr` are not here. GitHub's API shows a pack
 
 ## Set it up, once (the owner)
 
-1. In the Workspace that should hold the numbers, open Settings, Feeds, create a Feed named "GitHub" and a Feed Key for it. Copy the key; it is shown once.
+1. In the Workspace that should hold the numbers, open Connectors → Coming in → Feeds, create a Feed named "GitHub" and a Feed Key for it. Copy the key; it is shown once.
 2. Create the four Metrics above with the period day, the slugs as listed, and the Feed as Submitter, with its API Source on. Do not set a Due Date for the Feed's Submission.
 3. Add the Feed Key to this repository as the Actions secret `ZIFFR_DOGFOOD_FEED_KEY` (Settings, Secrets and variables, Actions).
 

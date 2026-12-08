@@ -13,7 +13,7 @@ Import one or both: each works alone, but without the first, tasks have no ref i
 
 ## Set up
 
-1. In Ziffr, **Workspace → Webhooks**: add a Webhook with the events `action.created`, `action.updated` and `action.done`. Copy its **id** and its **secret** (shown once). The address comes in step 4.
+1. In Ziffr, **Connectors → Going out → Webhooks**: add a Webhook with the events `action.created`, `action.updated` and `action.done`. Copy its **id** and its **secret** (shown once). The address comes in step 4.
 2. In n8n, import both files (**Workflows → Import from file**).
 3. In each workflow open the **Settings** node and fill in your Ziffr address, the Webhook's id and secret, and the id of the To Do list (Microsoft Graph, `GET /me/todo/lists`, the `id` of the list).
 4. Add the credential **Microsoft To Do OAuth2 API** in n8n and choose it in the HTTP Request nodes (*List tasks*, *Create task*, *Update task*).
