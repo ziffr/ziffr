@@ -142,8 +142,12 @@ const inAYear = () => new Date(Date.now() + 300 * 86400_000).toISOString().slice
 
 // --- Steps ------------------------------------------------------------------------------------------------------------
 /** The Workspace, an Access Key and the Metric with its Workflow, as far as both the upgrade step and step 4 need. */
-async function makeWorkspaceAndKey() {
-  const made = await action("/first-steps", "makeWorkspace", [{ who: "team", name: "E2E Test Company", timeZone: "UTC" }]);
+async function makeWorkspaceAndKey({ previousRelease = false } = {}) {
+  const answers = { name: "E2E Test Company", timeZone: "UTC" };
+  let made = await action("/first-steps", "makeWorkspace", [answers]);
+  // Releases up to 0.31.0 also ask who will use Ziffr; later ones refuse the field (spec 0093). Only the previous release
+  // may ask: this image asking for it is a failure.
+  if (previousRelease && made.value?.error === "Say who will use Ziffr.") made = await action("/first-steps", "makeWorkspace", [{ ...answers, who: "team" }]);
   must(made.value && !made.value.error, `making the Workspace was refused: ${JSON.stringify(made.value)}`);
   const key = await action("/settings/keys", "createKey", [{ name: "e2e", scopes: ["metrics:read", "metrics:write", "metrics:edit", "values:submit", "workflows:write", "people:write"], expiresOn: inAYear() }]);
   const secret = typeof key.value === "string" ? key.value : key.value?.secret ?? key.value?.value;
@@ -318,7 +322,7 @@ async function verify() {
 async function seedLight() {
   state.admin = `old-${Date.now()}@example.test`;
   await signIn(state.admin);
-  await makeWorkspaceAndKey();
+  await makeWorkspaceAndKey({ previousRelease: true });
   const r = await api("POST", "/metrics", { name: "E2E Orders", period: "day", submit: true });
   must(r.status === 201, `the previous release did not make a Metric: ${r.status} ${JSON.stringify(r.json)}`);
   state.slug = r.json.slug;
