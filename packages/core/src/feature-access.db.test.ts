@@ -132,7 +132,7 @@ describe("feature access", () => {
     // Hosted, an Installation Admin at aal1 is refused: the second factor is required wherever ZIFFR_CLOUD_KEY is set.
     await expect(featureAccessOverview({ personId: admin, assurance: { level: "aal1", hasFactor: true, lastVerifiedAt: null } })).rejects.toThrow(/second factor/);
     const rows = await featureAccessOverview({ personId: admin, assurance: AAL2 });
-    expect(rows.map((r) => r.key).sort()).toEqual(["metric_pool", "people", "release_list_recipients", "release_lists", "workspace_metrics", "workspaces"]);
+    expect(rows.map((r) => r.key).sort()).toEqual(["guests", "metric_pool", "people", "release_list_recipients", "release_lists", "workspace_metrics", "workspaces"]);
     expect(rows.find((r) => r.key === "release_lists")).toMatchObject({ source: "cloud", overrides: [{ value: true, reason: "Pilot", ended: false }] });
     delete process.env.ZIFFR_CLOUD_KEY;
     expect((await featureAccessOverview({ personId: admin, assurance: AAL2 })).every((r) => r.source === "installation" && r.overrides.length === 0)).toBe(true);

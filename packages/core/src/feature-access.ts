@@ -42,6 +42,7 @@ export const FEATURES = {
   workspace_metrics: { kind: "number", combine: "override_replaces_size", tier: "free", default: null, description: "Workspace Limit: the most Metrics one Workspace may hold; no limit unless set." },
   metric_pool: { kind: "number", combine: "override_replaces_size", tier: "free", default: null, description: "Metric Pool: the most Metrics all Workspaces of an Organisation may hold together; no limit unless set." },
   people: { kind: "number", combine: "override_replaces_size", tier: "free", default: null, description: "People Allowance: the most people an Organisation may hold; no limit unless set." },
+  guests: { kind: "number", combine: "override_replaces_size", tier: "free", default: null, description: "The most Guests an Organisation may hold, each counted once, however many Workspaces they are in (Guest Allowance)." },
 } as const satisfies Record<string, FeatureDefinition>;
 
 /** A key the registry defines. */
@@ -299,6 +300,7 @@ export async function setCloudFeatureSize(_caller: CloudCaller, input: CloudFeat
   await (await import("./metric-limit-grants")).refreshMetricLimitsForSize(size);
   // And the People Allowance (spec 0087 D9, ticket 1c).
   await (await import("./people-allowance")).refreshPeopleAllowanceForSize(size);
+  await (await import("./guest-allowance")).refreshGuestAllowanceForSize(size);
 }
 
 /** Calls `each` for every Organisation on a plan, a page of 200 (or `pageSize`) at a time (keyset by id), so a plan with very many Organisations is neither
@@ -405,6 +407,7 @@ export async function setCloudFeatureOrganisation(caller: CloudCaller, organisat
   // Last: the free allowances depend on whether the plan is paid.
   await (await import("./workspace-allowance")).refreshWorkspaceAllowance(id);
   await (await import("./people-allowance")).refreshPeopleAllowance(id);
+  await (await import("./guest-allowance")).refreshGuestAllowance(id);
   return getCloudFeatureOrganisation(caller, id);
 }
 

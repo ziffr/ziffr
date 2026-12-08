@@ -7,6 +7,7 @@ import { billingOwnerOf } from "./billing-owner";
 import { deliverEmailNotice } from "./deliveries";
 import { hostedByCloud } from "./installation-days";
 import { organisationHasPaidPlan } from "./paid-plan";
+import { resolveGuestAllowance } from "./guest-allowance";
 import { resolvePeopleAllowance } from "./people-allowance";
 import type { Settings } from "./settings-in-effect";
 import { keptTrialEndsWords, type KeptTrialFacts } from "./trial-words";
@@ -35,9 +36,10 @@ async function factsOf(w: Claimed, owner: string, settings: Settings): Promise<K
   ]);
   if (paying.error || own.error || deletion.error) throw new Error("The Workspace could not be read.");
   if (paid || paying.data || own.data?.set_by === "cloud" || deletion.data?.length) return null;
-  const [workspaces, people, held] = await Promise.all([
+  const [workspaces, people, guests, held] = await Promise.all([
     resolveWorkspaceAllowance(w.organisation_id),
     resolvePeopleAllowance(w.organisation_id),
+    resolveGuestAllowance(w.organisation_id),
     db().rpc("organisation_workspace_count", { p_org: w.organisation_id }),
   ]);
   if (held.error) throw new Error("The Workspaces could not be counted.");
@@ -48,6 +50,7 @@ async function factsOf(w: Claimed, owner: string, settings: Settings): Promise<K
     workspaces,
     metrics: own.data ? (own.data.metrics as number | null) : defaultLimitFrom(settings).metrics,
     people,
+    guests,
     // As keep_trial decides it: with no room for one more Workspace the ended trial is held, not opened.
     paused: workspaces !== null && Number(held.data) + 1 > workspaces,
     // Only whoever may buy is told how (the condition of Change plan).

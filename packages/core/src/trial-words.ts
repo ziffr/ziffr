@@ -40,7 +40,7 @@ export const workspaceReopenedWords = "Your Workspace is open again, as it was b
 
 /** What the emails about a kept trial's end say it from: its end, the numbers in effect afterwards (null for no limit),
  * whether hosted Ziffr calls that Free, whether there is no room to open it, and whether the reader may buy a plan. */
-export type KeptTrialFacts = { endsAt: string; free: boolean; workspaces: number | null; metrics: number | null; people: number | null; paused: boolean; upgrade: boolean };
+export type KeptTrialFacts = { endsAt: string; free: boolean; workspaces: number | null; metrics: number | null; people: number | null; guests?: number | null; paused: boolean; upgrade: boolean };
 
 /** The subject and words of the emails before a kept trial ends, three days ahead and on its last day (`last`). */
 export function keptTrialEndsWords(f: KeptTrialFacts, last: boolean): { subject: string; text: string } {
@@ -50,6 +50,7 @@ export function keptTrialEndsWords(f: KeptTrialFacts, last: boolean): { subject:
     ...count(f.workspaces, "Workspace", "Workspaces"),
     ...count(f.metrics, f.workspaces === 1 ? "Metric" : "Metric in each Workspace", f.workspaces === 1 ? "Metrics" : "Metrics in each Workspace"),
     ...count(f.people, "person", "people"),
+    ...count(f.guests ?? null, "Guest", "Guests"),
   ];
   const stays = f.paused
     ? "Don't worry, your Workspace stays and nothing gets deleted. There is one catch: there's no room to keep it open just now, so it pauses when the trial ends. Nothing is sent or taken in until there's room again."

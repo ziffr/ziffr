@@ -8,6 +8,7 @@
 // Workspace, which others may have typed. It goes to the address the sign-in proved.
 import { ziffrEmailHtml } from "./branded-email";
 import { db } from "./db";
+import { resolveGuestAllowance } from "./guest-allowance";
 import { resolvePeopleAllowance } from "./people-allowance";
 import { isAddress, mailEnabled, sendMail, smtpTransport, type MailTransport, type OutgoingMail } from "./mail";
 import { neverRouted } from "./practice";
@@ -26,7 +27,7 @@ const YOUTUBE = "https://www.youtube.com/@Ziffr-app";
 const counted = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
 /** What an Organisation without a paid plan holds once its trial ends and is kept; null where there is no such number. */
-export type Afterwards = { workspaces: number | null; metrics: number | null; people: number | null };
+export type Afterwards = { workspaces: number | null; metrics: number | null; people: number | null; guests?: number | null };
 
 /** What happens at the end of a kept trial, with the numbers that will then apply. */
 function keptWords(a: Afterwards | null): string {
@@ -34,6 +35,7 @@ function keptWords(a: Afterwards | null): string {
     ...(a.workspaces === null ? [] : [counted(a.workspaces, "Workspace")]),
     ...(a.metrics === null ? [] : [counted(a.metrics, "Metric")]),
     ...(a.people === null ? [] : [counted(a.people, "person", "people")]),
+    ...(a.guests == null ? [] : [counted(a.guests, "Guest")]),
   ] : [];
   const stays = "When it ends, nothing is deleted: your Workspace moves to the free plan";
   if (!numbers.length) return `${stays}. Upgrade any time for more room.`;
@@ -91,8 +93,8 @@ async function afterwardsFor(personId: string, settings: Awaited<ReturnType<type
   if (error) throw new Error("The trial could not be read.");
   const organisation = (data?.workspaces as unknown as { organisation_id: string } | undefined)?.organisation_id;
   if (!organisation) return null;
-  const [workspaces, people] = await Promise.all([resolveWorkspaceAllowance(organisation), resolvePeopleAllowance(organisation)]);
-  return { workspaces, people, metrics: defaultLimitFrom(settings).metrics };
+  const [workspaces, people, guests] = await Promise.all([resolveWorkspaceAllowance(organisation), resolvePeopleAllowance(organisation), resolveGuestAllowance(organisation)]);
+  return { workspaces, people, guests, metrics: defaultLimitFrom(settings).metrics };
 }
 
 /** Since when the switch has been on. Off (or no mail) forgets it, so people who join meanwhile never get one. */

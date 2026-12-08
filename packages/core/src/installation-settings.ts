@@ -139,6 +139,7 @@ const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_DEFAULT_LIMIT_LABEL: (v) => problemOf(() => limitLabel(v)),
   ZIFFR_DEFAULT_WORKSPACE_ALLOWANCE: freeAllowanceProblem,
   ZIFFR_DEFAULT_PEOPLE_ALLOWANCE: freeAllowanceProblem,
+  ZIFFR_DEFAULT_GUEST_ALLOWANCE: freeAllowanceProblem,
   ZIFFR_TURNSTILE_SITE_KEY: (v) => (/^[A-Za-z0-9_-]{10,100}$/.test(v) ? null : "The site key is letters, digits, - and _, as Cloudflare shows it, such as 0x4AAAAAAA…."),
   ZIFFR_TURNSTILE_SECRET: (v) => (/^[A-Za-z0-9_-]{10,200}$/.test(v) ? null : "The secret key is letters, digits, - and _, as Cloudflare shows it."),
   ZIFFR_TRIAL_THEN: (v) => (v === "delete" || v === "keep" ? null : "Pick what happens when a trial ends."),
