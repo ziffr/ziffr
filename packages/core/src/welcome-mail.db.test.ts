@@ -130,7 +130,8 @@ describe("the Welcome Email", () => {
     const own = welcomeMail({ to: "a@example.test", site: "https://z.example.test/", owns: true, trial });
     expect(own.text).toContain("lasts 21 days");
     expect(own.text).toContain("14 days to download");
-    expect(welcomeMail({ to: "a@example.test", site: "https://z.example.test", owns: true, trial: { ...trial, keeps: true } }).text).toContain("nothing is deleted");
+    const kept = welcomeMail({ to: "a@example.test", site: "https://z.example.test", owns: true, trial: { ...trial, keeps: true }, afterwards: { workspaces: 1, metrics: 10, people: 2 } }).text;
+    expect(kept).toContain("moves to the free plan, which holds 1 Workspace, 10 Metrics and 2 people.");
     const colleague = welcomeMail({ to: "a@example.test", site: "https://z.example.test", owns: false, trial });
     expect(colleague.text).not.toContain("trial");
     for (const link of ["https://z.example.test/settings/deliveries", "https://z.example.test/settings/emails", "https://docs.ziffr.net", "https://www.youtube.com/@Ziffr-app"]) {
