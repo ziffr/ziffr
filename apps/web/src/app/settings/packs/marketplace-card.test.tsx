@@ -26,6 +26,16 @@ describe("a Marketplace Pack's card", () => {
     expect(card(listing({ description: "Edited words." }), "Call your quarter.")).toContain("Edited words.");
   });
 
+  // jsdom draws nothing, so this holds the two halves together: Button shifts on press only without aria-haspopup, and
+  // a shifted button would pull the area stretched over the card back to the name.
+  it("opens from anywhere on the card: its stretched button does not shift while pressed", () => {
+    const button = card(listing(), null).match(/<button[^>]*>/)![0];
+    expect(button).toContain("after:inset-0");
+    expect(button).toContain("aria-haspopup=\"dialog\"");
+    expect(button).toContain("active:not-aria-[haspopup]:translate-y-px");
+    expect(button.match(/active:[^ "]*translate[^ "]*/g)).toEqual(["active:not-aria-[haspopup]:translate-y-px"]);
+  });
+
   it("names author and New creator for a community Pack only, and never version, licence or tags", () => {
     const html = card(listing({ newCreator: true, tags: ["Sales"] }), null, true);
     for (const said of ["By Someone", "New creator", "Installed"]) expect(html).toContain(said);
