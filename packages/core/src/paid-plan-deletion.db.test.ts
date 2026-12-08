@@ -1,8 +1,9 @@
 // A running plan keeps the Organisation's last Workspace (GLOSSARY: Workspace Deletion Request, Organisation), against the database.
+import { organisationBoughtPlan, planInMenu } from "./plan-status";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { setCloudFeatureOrganisation } from "./feature-access";
-import { deleteWorkspaceNow, LAST_PAID_WORKSPACE, requestWorkspaceDeletion, runWorkspaceDeletion, workspaceDeletionHeldByPlan } from "./workspace-deletion-request";
+import { deleteWorkspaceNow, LAST_PAID_WORKSPACE, requestWorkspaceDeletion, runWorkspaceDeletion, workspaceDeletionHeldByPlan, workspaceDeletionLosesPlanUntil } from "./workspace-deletion-request";
 
 const orgs: string[] = [];
 const spaces: string[] = [];
@@ -112,5 +113,50 @@ describe("a running plan keeps the Organisation's last Workspace", () => {
     expect((await db().rpc("claim_trial_for_deletion", { p_workspace: only })).data).toBe(false);
     await db().from("organisations").update({ paid_plan: false }).eq("id", org).throwOnError();
     expect((await db().rpc("claim_trial_for_deletion", { p_workspace: only })).data).toBe(true);
+  });
+
+  const until = new Date(Date.now() + 20 * 86_400_000).toISOString();
+  const push = (org: string, extra: Record<string, unknown>) => setCloudFeatureOrganisation({ cloud: true }, org, { size: "Team", overrides: [], paidPlan: true, ...extra });
+
+  it("lets the last Workspace of an ending plan go, and a resumed plan ends the waiting request again", async () => {
+    const org = await organisation();
+    const owner = await person();
+    const ws = await owned(org, owner);
+    const set = await push(org, { scheduled: { size: null, on: until } });
+    expect(set.scheduled).toEqual({ size: null, on: until });
+    expect(await workspaceDeletionLosesPlanUntil(actor(ws, owner))).not.toBeNull();
+    expect(await workspaceDeletionHeldByPlan(actor(ws, owner))).toBe(false);
+    await ask(ws, owner, false, -1);
+    // Left out keeps what is stored, so the request stays.
+    await push(org, {});
+    expect(await request(ws)).not.toBeNull();
+    const back = await push(org, { scheduled: null });
+    expect(back.scheduled).toBeUndefined();
+    expect(await request(ws)).toBeFalsy();
+    expect(await exists(ws)).toBe(true);
+  });
+
+  it("keeps the last Workspace when the plan only changes, and forgets the day once no plan is left", async () => {
+    const org = await organisation();
+    const owner = await person();
+    const ws = await owned(org, owner);
+    const day = until.slice(0, 10);
+    expect((await push(org, { scheduled: { size: "Founder", on: day } })).scheduled).toEqual({ size: "Founder", on: `${day}T00:00:00.000Z` });
+    expect(await workspaceDeletionHeldByPlan(actor(ws, owner))).toBe(true);
+    expect(await workspaceDeletionLosesPlanUntil(actor(ws, owner))).toBeNull();
+    await expect(push(org, { scheduled: { size: null, on: "soon" } })).rejects.toThrow(/scheduled\.on/);
+    expect((await push(org, { size: null, paidPlan: false })).scheduled).toBeUndefined();
+  });
+
+  it("names a bought plan to Owners and Admins, and keeps the menu link", async () => {
+    const org = await organisation();
+    const owner = await person();
+    const ws = await owned(org, owner);
+    await push(org, { overrides: [{ key: "people", value: 10, reason: "test", endsAt: null }, { key: "metric_pool", value: 50, reason: "test", endsAt: null }], scheduled: { size: null, on: until } });
+    const plan = await organisationBoughtPlan(actor(ws, owner));
+    expect(plan).toMatchObject({ name: "Team", people: 10, scheduled: { size: null }, pool: { metrics: 50 } });
+    expect(await planInMenu(actor(ws, owner))).toBe(true);
+    await expect(organisationBoughtPlan({ ...actor(ws, owner), role: "member" })).rejects.toThrow();
+    expect(await planInMenu({ ...actor(ws, owner), role: "member" })).toBe(false);
   });
 });

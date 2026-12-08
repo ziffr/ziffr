@@ -13,19 +13,19 @@ export async function organisationHasPaidPlan(organisationId: string): Promise<b
 /** Stores whether the plan is paid (undefined keeps what is stored) and, while it is, ends the Organisation's trials in one
  * database step, safe to repeat. The caller has established the right to do this (Ziffr Cloud, or settling what it said). */
 export async function applyPaidPlan(organisationId: string, paid?: boolean): Promise<void> {
-  // The database step ends deletion requests that would leave the plan without a Workspace; their Owners are told after.
-  const waiting = await db().from("workspace_deletions").select("workspace_id, workspaces!inner(name, organisation_id)")
-    .eq("workspaces.organisation_id", organisationId).eq("by_installation_admin", false);
-  if (waiting.error) throw new Error("The plan could not be saved.");
-  const { data, error } = await db().rpc("organisation_paid_plan_set", { p_organisation: organisationId, p_paid: paid ?? null });
+  const { data, error } = await db().rpc("organisation_plan_settle", { p_organisation: organisationId, p_paid: paid ?? null });
   if (error) throw new Error("The plan could not be saved.");
-  for (const workspaceId of (data ?? []) as string[]) track({ personId: null, workspaceId }, "trial_ended", { outcome: "converted" });
-  for (const w of waiting.data) {
-    const id = w.workspace_id as string;
-    const still = await db().from("workspace_deletions").select("workspace_id").eq("workspace_id", id).maybeSingle();
-    if (still.data || still.error) continue;
-    const { name } = w.workspaces as unknown as { name: string };
-    await (await import("./workspace-deletion-request")).tellOwnersKeptForPlan(id, name);
+  const done = data as { converted: string[]; ended: string[] };
+  for (const workspaceId of done.converted) track({ personId: null, workspaceId }, "trial_ended", { outcome: "converted" });
+  // The database step ended requests that would have left the plan without a Workspace; their Owners are told. The plan
+  // is saved by now, so nothing here may fail the call.
+  for (const id of done.ended) {
+    try {
+      const w = await db().from("workspaces").select("name").eq("id", id).maybeSingle();
+      await (await import("./workspace-deletion-request")).tellOwnersKeptForPlan(id, String(w.data?.name ?? "your Workspace"));
+    } catch {
+      console.error("Workspace deletion: the Owners could not be told it stays");
+    }
   }
 }
 

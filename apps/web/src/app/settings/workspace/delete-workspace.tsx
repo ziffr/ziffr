@@ -21,17 +21,19 @@ const exportLink = <Link className="underline" href="/settings/export">Workspace
 const inSevenDays = () => new Date(Date.now() + 7 * 86_400_000).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 /** The section: for an Owner the ways to delete; for an Owner or Admin the day while a request waits. */
-export function DeleteWorkspace({ name, day, isOwner, heldByPlan = false }: { name: string; day: string | null; isOwner: boolean; heldByPlan?: boolean }) {
+export function DeleteWorkspace({ name, day, isOwner, heldByPlan = false, planPaidUntil = null }: { name: string; day: string | null; isOwner: boolean; heldByPlan?: boolean; planPaidUntil?: string | null }) {
   const [pending, start] = useTransition();
   const [typed, setTyped] = useState("");
   const { confirm, dialog } = useConfirm();
   const run = (work: () => Promise<unknown>, done: string) => start(async () => {
     try { unwrap(await work()); toast.success(done); setTyped(""); } catch (err) { toast.error("Not done", { description: shown(err) }); }
   });
+  // The last Workspace of a plan that is ending may go; what is left of the paid time goes with it.
+  const lost = planPaidUntil ? ` This is the last Workspace of your plan, which runs until ${planPaidUntil}. Deleting it loses the rest of the paid time.` : "";
   const ask = async () => {
     if (!(await confirm({
       title: "Delete this Workspace in seven days?",
-      description: <>On {inSevenDays()} the Workspace &quot;{name}&quot; will be deleted {GONE} To keep a copy, take the {exportLink} before that day. Until then any Owner can choose Cancel deletion.</>,
+      description: <>On {inSevenDays()} the Workspace &quot;{name}&quot; will be deleted {GONE} To keep a copy, take the {exportLink} before that day. Until then any Owner can choose Cancel deletion.{lost}</>,
       confirmLabel: "Delete in seven days",
     }))) return;
     run(() => requestWorkspaceDeletion(typed), "Deletion requested. Every Owner is emailed.");
@@ -39,7 +41,7 @@ export function DeleteWorkspace({ name, day, isOwner, heldByPlan = false }: { na
   const deleteNow = async () => {
     if (!(await confirm({
       title: "Delete this Workspace now?",
-      description: <>The Workspace &quot;{name}&quot; will be deleted at once {GONE} To keep a copy, take the {exportLink} first. This cannot be cancelled or undone.</>,
+      description: <>The Workspace &quot;{name}&quot; will be deleted at once {GONE} To keep a copy, take the {exportLink} first. This cannot be cancelled or undone.{lost}</>,
       confirmLabel: "Delete everything now",
     }))) return;
     // Not through `run`: success redirects away, which must not be caught as a failure.

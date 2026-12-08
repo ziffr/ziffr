@@ -7,6 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { PaidWorkspace } from "@ziffr/core/billing-owner";
 import type { UpgradeOffer } from "@ziffr/core/upgrade-offer";
+import type { BoughtPlan } from "@ziffr/core/plan-status";
 import { dayWords, type Usage } from "@ziffr/core/workspace-usage";
 import { cn } from "@/lib/utils";
 
@@ -30,13 +31,24 @@ function Handover({ to, children, primary = false }: { to: "size" | "billing"; c
   );
 }
 
+/** "Your plan holds up to 3 Workspaces, 10 people and 20 Guests.", or null where it limits none of them. */
+function holdsWords(p: BoughtPlan): string | null {
+  const parts = ([[p.workspaces, "Workspace", "Workspaces"], [p.people, "person", "people"], [p.guests, "Guest", "Guests"]] as const)
+    .flatMap(([x, one, many]) => (x === null ? [] : [`${n(x)} ${x === 1 ? one : many}`]));
+  if (!parts.length) return null;
+  const last = parts.pop();
+  return `Your plan holds up to ${parts.length ? `${parts.join(", ")} and ${last}` : last}.`;
+}
+
 /** The card of the Plan and billing page, which the banner and the emails link to. `framed`: the page can show the plans itself. `children` is the line on who pays. */
-export function PlanCard({ usage: u, trial: running, owner = false, offer, cloud = false, framed = false, paid = [], children }: { usage: Usage | null; trial: RunningTrial | null; owner?: boolean; offer: UpgradeOffer | null; cloud?: boolean; framed?: boolean; paid?: PaidWorkspace[]; children?: React.ReactNode }) {
+export function PlanCard({ usage: u, plan = null, trial: running, owner = false, offer, cloud = false, framed = false, paid = [], children }: { usage: Usage | null; plan?: BoughtPlan | null; trial: RunningTrial | null; owner?: boolean; offer: UpgradeOffer | null; cloud?: boolean; framed?: boolean; paid?: PaidWorkspace[]; children?: React.ReactNode }) {
   // A bought plan has a name of its own, even while a trial's date is still there.
-  const trial = u?.label ? null : running;
+  const trial = u?.label || plan ? null : running;
+  const coming = plan?.scheduled;
+  const holds = plan ? holdsWords(plan) : null;
   const days = trial?.daysLeft ?? (offer?.kind === "trial" ? offer.daysLeft : null);
   // "Free" only to the person who is offered an upgrade.
-  const name = u?.label ?? (days !== null ? `Free trial · ${daysLeftWords(days)}` : offer?.kind === "free" ? "Free" : "No plan");
+  const name = plan?.name ?? u?.label ?? (days !== null ? `Free trial · ${daysLeftWords(days)}` : offer?.kind === "free" ? "Free" : "No plan");
   return (
     <section id="size" aria-labelledby="plan-name" className="min-w-0 scroll-mt-20">
       <Card className="gap-0 divide-y py-0">
@@ -45,7 +57,10 @@ export function PlanCard({ usage: u, trial: running, owner = false, offer, cloud
             <p className={LABEL}>Current plan</p>
             <h2 id="plan-name" className="mt-1 text-xl leading-tight font-semibold break-words">{name}</h2>
             {trial && <p className={`mt-1 ${LABEL}`}>Ends on {dayWords(trial.endsAt)}. {trial.keeps ? "Your Workspace stays after the trial." : "Upgrade to keep your Workspace, or take your numbers with you."}</p>}
-            {u?.next && <p className={`mt-1 ${LABEL}`}>Changes to {u.next.label} on {dayWords(u.next.on)}.</p>}
+            {coming
+              ? <p className={`mt-1 ${LABEL}`}>{coming.size ? `Changes to ${coming.size}` : "Ends"} on {dayWords(coming.on)}.</p>
+              : u?.next && <p className={`mt-1 ${LABEL}`}>Changes to {u.next.label} on {dayWords(u.next.on)}.</p>}
+            {holds && <p className={`mt-1 ${LABEL}`}>{holds}</p>}
           </div>
           {cloud && (
             <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
@@ -57,7 +72,7 @@ export function PlanCard({ usage: u, trial: running, owner = false, offer, cloud
             </div>
           )}
         </div>
-        {u && <div className={PART}><MetricUsage usage={u} trial={trial} /></div>}
+        {u && <div className={PART}><MetricUsage usage={u} trial={trial} pool={plan?.pool ?? null} /></div>}
         {paid.length > 0 && (
           <div className={PART}>
             <h3 className={LABEL}>Workspaces you pay for</h3>
@@ -84,20 +99,24 @@ export function PlanCard({ usage: u, trial: running, owner = false, offer, cloud
 }
 
 /** The Metrics held, with a bar when there is a limit, and what holds while over it. */
-function MetricUsage({ usage: u, trial }: { usage: Usage; trial: RunningTrial | null }) {
+function MetricUsage({ usage: u, trial, pool }: { usage: Usage; trial: RunningTrial | null; pool: BoughtPlan["pool"] }) {
   // A trial has a limit of its own that is not a Workspace Limit.
-  const of = u.limit ?? trial?.metrics ?? null;
-  const filled = of === null ? 0 : of > 0 ? Math.min(1, u.metrics / of) : 1;
+  // A pool is shared by the Organisation's Workspaces; then no Workspace has a limit of its own.
+  const of = pool?.metrics ?? u.limit ?? trial?.metrics ?? null;
+  const held = pool?.used ?? u.metrics;
+  const filled = of === null ? 0 : of > 0 ? Math.min(1, held / of) : 1;
   return (
     <div className="flex flex-col gap-2">
       <div>
         <h3 className={LABEL}>Metrics in this Workspace</h3>
         <p>
           <span className="fig font-semibold">{n(u.metrics)}</span>{" "}
-          {of === null ? `Metric${u.metrics === 1 ? "" : "s"}, without a limit` : <>of <span className="fig">{n(of)}</span>{u.limit === null ? " in the trial" : ""}</>}
+          {pool
+            ? <>Metric{u.metrics === 1 ? "" : "s"} here. {pool.used === null ? "All Workspaces together hold up to " : <>All Workspaces together hold <span className="fig">{n(pool.used)}</span> of </>}<span className="fig">{n(pool.metrics)}</span>.</>
+            : of === null ? `Metric${u.metrics === 1 ? "" : "s"}, without a limit` : <>of <span className="fig">{n(of)}</span>{u.limit === null ? " in the trial" : ""}</>}
         </p>
       </div>
-      {of !== null && (
+      {of !== null && (!pool || pool.used !== null) && (
         // The words above say the same.
         <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-sidebar-primary" style={{ width: `${Math.round(filled * 100)}%` }} /></span>
       )}

@@ -357,12 +357,33 @@ export async function setCloudFeatureAccount(_caller: CloudCaller, input: CloudF
   await recordServiceEvent("Ziffr Cloud", "feature_access.account_set", input.account);
 }
 
+/** A coming change of an Organisation's plan: the day, and the plan it changes to (null: the plan ends). */
+export type PlanScheduled = { size: string | null; on: string };
+
+/** Refuses a coming change that is not a plan name or null with a day or a time; answers it as it is stored. */
+function scheduledChange(v: PlanScheduled | null | undefined): PlanScheduled | null | undefined {
+  if (v === undefined || v === null) return v;
+  if (typeof v.on !== "string" || !/^2\d{3}-\d{2}-\d{2}(T[0-9:.]{5,}Z)?$/.test(v.on) || Number.isNaN(Date.parse(v.on))) throw new InvalidFeatureInput("scheduled.on is a day or a time in UTC.");
+  if (v.size !== null && (typeof v.size !== "string" || !v.size.trim() || v.size.length > 60 || /[\u0000-\u001f\u007f<>]/.test(v.size))) throw new InvalidFeatureInput("scheduled.size is a plan name or null.");
+  return { size: v.size === null ? null : v.size.trim(), on: new Date(v.on).toISOString() };
+}
+
+/** The coming change an Organisation row holds, as the Cloud API answers it: left out where there is none. */
+const scheduledOf = (o: { plan_scheduled_on?: unknown; plan_scheduled_size?: unknown } | null | undefined): { scheduled?: PlanScheduled } =>
+  o?.plan_scheduled_on ? { scheduled: { size: (o.plan_scheduled_size as string | null) ?? null, on: new Date(o.plan_scheduled_on as string).toISOString() } } : {};
+
+/** Stores the coming change, or clears it. */
+async function storeScheduled(organisationId: string, scheduled: PlanScheduled | null): Promise<void> {
+  const { error } = await db().from("organisations").update({ plan_scheduled_on: scheduled?.on ?? null, plan_scheduled_size: scheduled?.size ?? null }).eq("id", organisationId);
+  if (error) throw new Error("The Organisation could not be saved.");
+}
+
 /** What Ziffr Cloud sets for one Organisation: its plan (or none) and its overrides, each with a reason and an end, and
  * whether it has a paid plan (left out keeps what is stored). */
-export type CloudFeatureOrganisationInput = { size: string | null; overrides: CloudFeatureAccountInput["overrides"]; catalogue?: number | null; paidPlan?: boolean };
+export type CloudFeatureOrganisationInput = { size: string | null; overrides: CloudFeatureAccountInput["overrides"]; catalogue?: number | null; paidPlan?: boolean; scheduled?: PlanScheduled | null };
 
 /** What Ziffr Cloud set for one Organisation, as it reads it back: `set` is false while it never set any. */
-export type CloudFeatureOrganisation = { organisation: string; set: boolean; size: string | null; overrides: CloudFeatureAccountInput["overrides"]; catalogue: number | null; paidPlan: boolean };
+export type CloudFeatureOrganisation = { organisation: string; set: boolean; size: string | null; overrides: CloudFeatureAccountInput["overrides"]; catalogue: number | null; paidPlan: boolean; scheduled?: PlanScheduled };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -393,6 +414,7 @@ export async function setCloudFeatureOrganisation(caller: CloudCaller, organisat
   const catalogue = catalogueVersion(input.catalogue);
   if (input.overrides.length > MAX_KEYS) throw new InvalidFeatureInput("Too many overrides.");
   checkOverrides(input.overrides);
+  const scheduled = scheduledChange(input.scheduled);
   await refuseImplicitOrganisation(organisationId, "This Organisation cannot hold a plan.");
   const id = await knownOrganisation(organisationId);
   const { error } = await db().rpc("feature_access_set_organisation_catalogue", {
@@ -401,9 +423,15 @@ export async function setCloudFeatureOrganisation(caller: CloudCaller, organisat
   });
   if (error) throw new Error("The Organisation could not be saved.");
   await recordServiceEvent("Ziffr Cloud", "feature_access.organisation_set", id);
+  // Before the paid plan is settled: a resumed plan ends a waiting deletion there, an ending one does not.
+  if (scheduled !== undefined) await storeScheduled(id, scheduled);
   await (await import("./metric-limit-grants")).refreshMetricLimits(id);
   // After the Metric limits, so converted trials settle on the new limits. Every push settles a paid Organisation again (#2133).
   await (await import("./paid-plan")).applyPaidPlan(id, input.paidPlan);
+  // With no plan left nothing is coming: a day left behind would otherwise let a later purchase's last Workspace go.
+  const paying = await db().rpc("organisation_is_paying", { p_organisation: id });
+  if (paying.error) throw new Error("The Organisation could not be read.");
+  if (paying.data !== true) await storeScheduled(id, null);
   // Last: the free allowances depend on whether the plan is paid.
   await (await import("./workspace-allowance")).refreshWorkspaceAllowance(id);
   await (await import("./people-allowance")).refreshPeopleAllowance(id);
@@ -417,16 +445,16 @@ export async function getCloudFeatureOrganisation(_caller: CloudCaller, organisa
   const [org, overs, plan] = await Promise.all([
     db().from("feature_access_organisations").select("size, catalogue_version").eq("organisation_id", id).maybeSingle(),
     db().from("feature_access_organisation_overrides").select("key, value, reason, ends_at").eq("organisation_id", id).order("key"),
-    db().from("organisations").select("paid_plan").eq("id", id).maybeSingle(),
+    db().from("organisations").select("paid_plan, plan_scheduled_on, plan_scheduled_size").eq("id", id).maybeSingle(),
   ]);
   if (org.error || overs.error || plan.error) throw new Error("Feature access could not be read.");
-  return { paidPlan: plan.data?.paid_plan === true, organisation: id, set: !!org.data, size: (org.data?.size as string | null | undefined) ?? null, overrides: (overs.data ?? []).map(overrideRow), catalogue: (org.data?.catalogue_version as number | null | undefined) ?? null };
+  return { ...scheduledOf(plan.data), paidPlan: plan.data?.paid_plan === true, organisation: id, set: !!org.data, size: (org.data?.size as string | null | undefined) ?? null, overrides: (overs.data ?? []).map(overrideRow), catalogue: (org.data?.catalogue_version as number | null | undefined) ?? null };
 }
 
 /** One page of what Ziffr Cloud set by Organisation, for reconciling: every plan's values and, by Organisation id, its plan and overrides. */
 export type CloudFeatureOrganisationsPage = {
   sizes: Record<string, Record<string, boolean | number>>;
-  items: { organisation: string; size: string | null; overrides: CloudFeatureAccountInput["overrides"]; catalogue: number | null; paidPlan: boolean }[];
+  items: { organisation: string; size: string | null; overrides: CloudFeatureAccountInput["overrides"]; catalogue: number | null; paidPlan: boolean; scheduled?: PlanScheduled }[];
   next: string | null;
 };
 
@@ -444,14 +472,14 @@ export async function cloudFeatureAccessByOrganisation(_caller: CloudCaller, pag
   const ids = rows.slice(0, size).map((r) => r.organisation_id as string);
   const overs = ids.length ? await db().from("feature_access_organisation_overrides").select("organisation_id, key, value, reason, ends_at").in("organisation_id", ids).order("key") : { data: [], error: null };
   if (overs.error) throw new Error("Feature access could not be read.");
-  const plans = ids.length ? await db().from("organisations").select("id").in("id", ids).eq("paid_plan", true) : { data: [], error: null };
+  const plans = ids.length ? await db().from("organisations").select("id, paid_plan, plan_scheduled_on, plan_scheduled_size").in("id", ids) : { data: [], error: null };
   if (plans.error) throw new Error("Feature access could not be read.");
-  const paid = new Set((plans.data ?? []).map((r) => r.id as string));
+  const byId = new Map((plans.data ?? []).map((r) => [r.id as string, r]));
   const bySize = sizesByName(sizes.data ?? []);
   return {
     sizes: bySize,
     items: ids.map((id, i) => ({
-      paidPlan: paid.has(id), organisation: id, size: (rows[i].size as string | null) ?? null, catalogue: (rows[i].catalogue_version as number | null) ?? null,
+      ...scheduledOf(byId.get(id)), paidPlan: byId.get(id)?.paid_plan === true, organisation: id, size: (rows[i].size as string | null) ?? null, catalogue: (rows[i].catalogue_version as number | null) ?? null,
       overrides: (overs.data ?? []).filter((o) => o.organisation_id === id).map(overrideRow),
     })),
     next: rows.length > size ? ids[size - 1] : null,

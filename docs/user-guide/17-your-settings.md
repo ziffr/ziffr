@@ -98,7 +98,7 @@ The sidebar is on every page once you are in a Workspace ([First Steps](07-getti
 
 Ziffr works best on a phone once you install it: it then opens from the home screen like an app. See [Put Ziffr on your phone or desktop](07-getting-started.md#put-ziffr-on-your-phone-or-desktop).
 
-Owners and Admins also find **Plan and billing** in their own menu at the bottom of the sidebar. It is described in [Workspace settings](16-workspace-settings.md).
+Owners and Admins also find **Plan and billing** in their own menu at the bottom of the sidebar (on a self-hosted Ziffr only where the Workspace has a limit on its Metrics). It is described in [Workspace settings](16-workspace-settings.md).
 
 ## Your settings
 

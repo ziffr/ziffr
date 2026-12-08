@@ -35,8 +35,8 @@ const FAILED = "Ziffr could not do that. Try again.";
 const DAY = 86_400_000;
 const day = (iso: string) => new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(new Date(iso));
 
-/** The refusal for the last Workspace of an Organisation with a running plan. The app does not learn that a cancellation is
- * coming, only that the plan has ended, so it holds until then. */
+/** The refusal for the last Workspace of an Organisation with a running plan. It holds until the plan has ended, or until
+ * Ziffr Cloud says the plan is going to end. */
 export const LAST_PAID_WORKSPACE =
   "This is the last Workspace of a running plan. The Billing Owner cancels the plan first, under Settings, Plan and billing. Once the plan has ended you can delete the Workspace.";
 
@@ -226,6 +226,19 @@ export async function workspaceDeletionHeldByPlan(actor: Actor): Promise<boolean
   return holdsPaidPlan(actor.workspaceId, true);
 }
 
+/** The day the plan ends, when deleting this Workspace now would give up what is left of it: the last Workspace of a plan
+ * that Ziffr Cloud said is going to end. Owners and Admins only; null for anyone else. */
+export async function workspaceDeletionLosesPlanUntil(actor: Actor, now = new Date()): Promise<string | null> {
+  if (actor.key || (actor.role !== "owner" && actor.role !== "admin") || actor.workspaceId === DEMO_WORKSPACE_ID) return null;
+  const { data: w, error } = await db().from("workspaces").select("organisations(plan_scheduled_on, plan_scheduled_size)").eq("id", actor.workspaceId).maybeSingle();
+  if (error) throw new ServerFault("The plan could not be read.");
+  const o = (w as unknown as { organisations: { plan_scheduled_on: string | null; plan_scheduled_size: string | null } | null } | null)?.organisations;
+  if (!o?.plan_scheduled_on || o.plan_scheduled_size !== null || new Date(o.plan_scheduled_on) <= now) return null;
+  const last = await db().rpc("workspace_last_of_plan", { p_workspace: actor.workspaceId, p_waiting_leaves: true });
+  if (last.error) throw new ServerFault("The plan could not be read.");
+  return last.data === true ? o.plan_scheduled_on : null;
+}
+
 /** The day this Workspace will be deleted, for its Owners and Admins; null for anyone else or when nothing waits. */
 export async function workspaceDeletionNotice(actor: Actor): Promise<{ runAt: string } | null> {
   if (actor.key || (actor.role !== "owner" && actor.role !== "admin") || actor.workspaceId === DEMO_WORKSPACE_ID) return null;
@@ -267,6 +280,16 @@ export async function sendWorkspaceDeletionReminders(): Promise<number> {
 /** What one run did for one Workspace. */
 export type WorkspaceDeletionRun = "deleted" | "refused" | "failed" | "busy" | "none";
 
+/** After a due request ended without deleting: audited by id and, where a plan keeps the Workspace, its Owners are told. */
+async function ended(workspaceId: string, forPlan: boolean): Promise<void> {
+  await db().from("installation_audit_events").insert({ actor_id: null, actor_name: "Ziffr", kind: "workspace.deletion_refused", subject: workspaceId });
+  if (!forPlan) return;
+  // A trial the plan left alone while its deletion waited becomes an ordinary Workspace now.
+  await settlePaidPlanOfWorkspace(workspaceId);
+  const { data: ws } = await db().from("workspaces").select("name").eq("id", workspaceId).maybeSingle();
+  await tellOwnersKeptForPlan(workspaceId, String(ws?.name ?? "your Workspace"));
+}
+
 /** Runs one due request: decides again (the database also does, under the Workspace's lock), then deletes with the key
  * destroyed first. A request the Workspace can no longer take (a paid plan appeared) ends and is audited by id. */
 export async function runWorkspaceDeletion(workspaceId: string): Promise<WorkspaceDeletionRun> {
@@ -280,16 +303,17 @@ export async function runWorkspaceDeletion(workspaceId: string): Promise<Workspa
     const why = await whyNot(workspaceId, { person: !claimed[0].by_installation_admin });
     if (why) {
       await db().from("workspace_deletions").delete().eq("workspace_id", workspaceId);
-      await db().from("installation_audit_events").insert({ actor_id: null, actor_name: "Ziffr", kind: "workspace.deletion_refused", subject: workspaceId });
-      if (why === LAST_PAID_WORKSPACE) {
-        // A trial the plan left alone while its deletion waited becomes an ordinary Workspace now.
-        await settlePaidPlanOfWorkspace(workspaceId);
-        const { data: ws } = await db().from("workspaces").select("name").eq("id", workspaceId).maybeSingle();
-        await tellOwnersKeptForPlan(workspaceId, String(ws?.name ?? "your Workspace"));
-      }
+      await ended(workspaceId, why === LAST_PAID_WORKSPACE);
       return "refused";
     }
-    const done = await deleteWorkspaceWith(workspaceId, () => db().rpc("delete_requested_workspace", { p_workspace: workspaceId }), true);
+    // The database decides again under the Workspace's lock; a plan bought in between ends the request there.
+    let outcome: unknown;
+    const done = await deleteWorkspaceWith(workspaceId, async () => {
+      const r = await db().rpc("delete_requested_workspace_outcome", { p_workspace: workspaceId });
+      outcome = r.data;
+      return { data: r.data === "deleted", error: r.error };
+    }, true);
+    if (outcome === "kept_for_plan") await ended(workspaceId, true);
     return done ? "deleted" : "refused";
   } catch {
     await db().from("workspace_deletions").update({ run_started_at: null }).eq("workspace_id", workspaceId);
