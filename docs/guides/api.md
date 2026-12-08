@@ -280,6 +280,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF451` | At most 8 dashboards can be pinned |
 | `ZF452` | A Guest cannot fill in for someone.; A value is entered for someone else.; This Submission Rule combines several people's values. |
 | `ZF453` | people_allowance |
+| `ZF454` | guest_allowance |
 | `ZF460` | A Breakdown row cannot be its own ancestor.; A Breakdown row cannot be its own parent.; A parent must be a row of the same Breakdown.; A parent must be a row of the same Workspace. |
 | `ZF461` | A Breakdown has at most 4 levels. |
 | `ZF462` | A Breakdown with parents has at most 200 rows. |

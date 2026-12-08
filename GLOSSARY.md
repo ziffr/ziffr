@@ -655,8 +655,12 @@ The most Workspaces an Organisation (on a self-hosted Installation: the Installa
 _Avoid_: Workspace quota, Workspace cap
 
 **People Allowance**:
-The most people an Organisation (on a self-hosted Installation: the Installation) may hold, counting Owners, Admins and Members once each, however many Workspaces they are in; Guests, invitations not yet accepted, and the demo, Practice and Trial Workspaces are not counted. Not a Trial Limit, which bounds a Trial Workspace. Lowering it never removes anyone; only adding one waits. A hosted Installation may set one for Organisations without a paid plan.
+The most people an Organisation (on a self-hosted Installation: the Installation) may hold, counting Owners, Admins and Members once each, however many Workspaces they are in; Guests (see Guest Allowance), invitations not yet accepted, and the demo, Practice and Trial Workspaces are not counted. Not a Trial Limit, which bounds a Trial Workspace. Lowering it never removes anyone; only adding one waits. A hosted Installation may set one for Organisations without a paid plan.
 _Avoid_: Seats, users, licences
+
+**Guest Allowance**:
+The most Guests an Organisation (on a self-hosted Installation: the Installation) may hold, each counted once, however many Workspaces they are in. Someone who is also an Owner, Admin or Member in the Organisation counts in the People Allowance instead; Contacts, invitations not yet accepted, and the demo, Practice and Trial Workspaces are not counted. Lowering it never removes anyone; only adding one waits. A hosted Installation may set one for Organisations without a paid plan.
+_Avoid_: Guest seats, viewer licences
 
 **Metric Pool**:
 The most Metrics all Workspaces of one Organisation may hold together, in place of a Workspace Limit for each. Archived Metrics, the demo, Practice Workspaces and Trial Workspaces are not counted. Over it, nothing is removed; only new Metrics wait.

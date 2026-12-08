@@ -409,6 +409,7 @@ After either, the page shows the link so you can send it yourself, for example i
 
 - An email Invitation works for 14 days, once, and only for that address.
 - A link works for 7 days, for anyone who has it, until it ends or you revoke it.
+- A plan may limit how many people (Owners, Admins and Members) and how many Guests your organisation holds, across all its Workspaces. Each person counts once; someone who is an Owner, Admin or Member in one Workspace and a Guest in another counts as a person, not as a Guest. Contacts and open Invitations are not counted. When there is no room, the form says so, for example "No room for another Guest (10 of 10)", and so does accepting an Invitation or changing a role. Nobody is removed; only adding someone waits.
 
 Open Invitations are listed in **People** after the people. An email one shows its name and address, its role and "invited, open until" its day; a link shows "Invite link for" its role, "made" the day it was made and "open until" its day. Where Ziffr sends email, each line also says whether it was emailed, or why not. **Resend** emails it again; an Invitation can be emailed at most three times. The bin icon revokes it.
 

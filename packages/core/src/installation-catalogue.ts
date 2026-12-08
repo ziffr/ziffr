@@ -123,6 +123,8 @@ export const INSTALLATION_SETTINGS: SettingDefinition[] = [
     help: "Hosted Installations only. The most Workspaces an Organisation without a paid plan may hold; trials are not counted. A grant from Ziffr Cloud wins. Empty: no limit. Nothing is removed; only another one waits." },
   { name: "ZIFFR_DEFAULT_PEOPLE_ALLOWANCE", section: "limits", label: "People without a plan", secret: false, placeholder: "No limit",
     help: "Hosted Installations only. The most Owners, Admins and Members an Organisation without a paid plan may hold; Guests and people in trials are not counted. A grant from Ziffr Cloud wins. Empty: no limit. Nobody is removed; only another person waits." },
+  { name: "ZIFFR_DEFAULT_GUEST_ALLOWANCE", section: "limits", label: "Guests without a plan", secret: false, placeholder: "No limit",
+    help: "Hosted Installations only. The most Guests an Organisation without a paid plan may hold; people in trials and Contacts are not counted. A grant from Ziffr Cloud wins. Empty: no limit. Nobody is removed; only another Guest waits." },
   ...TRIAL_LIMITS.map((l): SettingDefinition => ({ name: l.name, section: "trial_limits", label: l.label, secret: false, placeholder: String(l.default),
     help: `${l.help} ${l.min.toLocaleString("en-US")} to ${l.max.toLocaleString("en-US")}; empty: ${l.default.toLocaleString("en-US")}.` })),
   ...SENDING_LIMITS.map((l): SettingDefinition => ({ name: l.name, section: "sending", label: l.label, secret: false, placeholder: String(l.default),

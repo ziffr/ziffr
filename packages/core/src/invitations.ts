@@ -2,10 +2,11 @@
 // Admins invite and change roles; only Owners make or remove Owners, an Owner can transfer ownership, and a workspace
 // never loses its last Owner.
 // Joining by domain is off until an Owner sets the domain, and every request is approved by an Owner or Admin.
+import { GuestAllowanceReached } from "./guest-allowance";
 import { assertRoomToInvite, assertPeopleRoomInWorkspace, PeopleAllowanceReached, withPeopleRoom } from "./people-allowance";
 
 /** withPeopleRoom for someone who is not a member yet (accepting): a refusal carries no headcount. */
-const acceptRoom: typeof withPeopleRoom = async (...a) => { try { return await withPeopleRoom(...a); } catch (e) { throw e instanceof PeopleAllowanceReached ? e.asPlain() : e; } };
+const acceptRoom: typeof withPeopleRoom = async (...a) => { try { return await withPeopleRoom(...a); } catch (e) { throw e instanceof PeopleAllowanceReached || e instanceof GuestAllowanceReached ? e.asPlain() : e; } };
 import { track } from "./analytics";
 import { randomBytes } from "node:crypto";
 import { hashToken } from "./link-token";
@@ -313,9 +314,9 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
     // person made a member, so accepts and invitations at once cannot pass a trial's people limit or reuse it.
     const { data: ex } = await db().from("memberships").select("role").eq("workspace_id", inv.workspace_id).eq("user_id", who.personId).maybeSingle();
     existing = ex;
-    // A person who is not a member yet takes a place under the People Allowance (the database refuses too, in the same step).
-    const joinAs = existing ? "guest" : (inv.role as string);
-    const { data: result, error } = await acceptRoom(inv.workspace_id as string, who.personId, joinAs, () => db().rpc("accept_email_invitation", { p_invitation: inv.id, p_person: who.personId }));
+    // A person who is not a member yet takes a place under the People or Guest Allowance (the database refuses too, in the same step).
+    const accept = () => db().rpc("accept_email_invitation", { p_invitation: inv.id, p_person: who.personId });
+    const { data: result, error } = await (existing ? accept() : acceptRoom(inv.workspace_id as string, who.personId, inv.role as string, accept));
     if (error) throw new Error("Joining did not work. Try again.");
     if (result === "full") throw new Error("This trial already holds as many people as it may. Ask whoever invited you.");
     if (result !== "ok") throw new Error("This invitation does not work any more. Ask for a new one.");
@@ -354,9 +355,11 @@ export async function setRole(actor: Actor, personId: string, role: WorkspaceRol
     const { count } = await db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("owner_id", personId);
     if (count) throw new Error(`They own ${count} Metric${count === 1 ? "" : "s"}. Hand ${count === 1 ? "it" : "them"} over first, or remove them and pick who takes over.`);
   }
-  // A Guest made a Member, Admin or Owner takes a place under the People Allowance (spec 0087 D9); the other changes take none.
+  // A Guest made a Member, Admin or Owner takes a place under the People Allowance (spec 0087 D9), and one of those made a Guest
+  // takes one under the Guest Allowance (ADR 0020); the other changes take none. Checked before anything is changed.
   const promoted = current.role === "guest" && role !== "guest";
-  if (promoted) await assertPeopleRoomInWorkspace(actor.workspaceId, { personId }, role);
+  const demoted = current.role !== "guest" && role === "guest";
+  if (promoted || demoted) await assertPeopleRoomInWorkspace(actor.workspaceId, { personId }, role);
   // The Audit Log's role history decides who was a Guest when an Offer ended (the kept offered numbers of a copy), so a change from or to
   // Guest must never stand without its event, and the log is add-only. Hence such a change goes through one database function that
   // updates the role and inserts the event in the same transaction (sealing stays here: the event row arrives sealed). Other changes
@@ -376,7 +379,7 @@ export async function setRole(actor: Actor, personId: string, role: WorkspaceRol
       throw new Error("The role could not be changed because it could not be recorded in the Audit Log. Try again in a moment.");
     }
     // Written only over the role that was checked above, with its event or not at all: a change made meanwhile (a transfer of ownership) stands.
-    const { data: done, error } = await withPeopleRoom(actor.workspaceId, personId, promoted ? role : "guest", () => db().rpc("set_member_role", { p_workspace: actor.workspaceId, p_person: personId, p_from: current.role, p_to: role, p_event: row }));
+    const { data: done, error } = await withPeopleRoom(actor.workspaceId, personId, role, () => db().rpc("set_member_role", { p_workspace: actor.workspaceId, p_person: personId, p_from: current.role, p_to: role, p_event: row }));
     if (error) throw refused(error.message);
     if (done !== true) throw new Error("The role changed meanwhile; try again.");
   } else {

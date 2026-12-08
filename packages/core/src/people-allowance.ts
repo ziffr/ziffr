@@ -6,10 +6,12 @@
 // new or imported Workspace) and early when inviting; the database guard (trigger memberships_within_people_allowance, ZF453) is the
 // second line. Making a Trial Workspace ordinary or reopening a cancelled one counts its people but is never refused, so it calls
 // nothing here. What it never does: remove, lock or sign out anyone; over the allowance only adding waits. Nothing here returns
-// anything but numbers. While the allowance is "no limit" (every Organisation until spec 0087 ticket 8) nothing is ever refused.
+// anything but numbers. While the allowance is "no limit" nothing is ever refused. Asked about the role Guest, the helpers below
+// check the Guest Allowance instead (guest-allowance.ts, ADR 0020), so every way in is checked against one of the two.
 import { Refused } from "./actor";
 import { db } from "./db";
 import { freeAllowance } from "./free-allowances";
+import { assertGuestRoomInWorkspace, withGuestRoom } from "./guest-allowance";
 import { eachOrganisationOnSize, organisationFeatureAccess, resolveFeature, withoutCloud } from "./feature-access";
 import { cloudEnabled } from "./cloud-api";
 
@@ -102,8 +104,9 @@ async function countingOrganisation(workspaceId: string): Promise<string | null>
   return (data as string | null) ?? null;
 }
 
-/** assertPeopleRoom for a person about to join a Workspace in `role`: nothing for a Guest or a Workspace that is not counted. */
+/** assertPeopleRoom for a person about to join a Workspace in `role` (for a Guest: the Guest Allowance); nothing for a Workspace that is not counted. */
 export async function assertPeopleRoomInWorkspace(workspaceId: string, who: PersonToAdd, role: string, early = false): Promise<void> {
+  if (role === "guest") return assertGuestRoomInWorkspace(workspaceId, who, early);
   if (!countsAsPerson(role)) return;
   const org = await countingOrganisation(workspaceId);
   if (org) await assertPeopleRoom(org, who, early);
@@ -116,10 +119,11 @@ export async function assertRoomToInvite(workspaceId: string, role: string, emai
   await assertPeopleRoomInWorkspace(workspaceId, email ? { email, inviterId } : null, role, true);
 }
 
-/** Runs one write that makes `personId` an Owner, Admin or Member of a Workspace (a PostgREST or rpc call returning `{ error }`)
- * behind the room check and the database guard. If the guard refuses, the allowance is resolved again and the write retried once;
+/** Runs one write that makes `personId` an Owner, Admin, Member or Guest of a Workspace (a PostgREST or rpc call returning
+ * `{ error }`) behind the room check and the database guard. If the guard refuses, the allowance is resolved again and the write retried once;
  * a second refusal is the plain words. Other errors are returned as they came. */
 export async function withPeopleRoom<R extends { error: { code?: string } | null }>(workspaceId: string, personId: string, role: string, write: () => PromiseLike<R>): Promise<R> {
+  if (role === "guest") return withGuestRoom(workspaceId, personId, write);
   if (!countsAsPerson(role)) return write();
   const org = await countingOrganisation(workspaceId);
   if (!org) return write();
