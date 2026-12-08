@@ -23,7 +23,8 @@ import { ensureBaseline, recordVersion } from "./versions";
 import type { ChecklistItem, WorkflowConfig, WorkflowStep } from "./types";
 import { audit } from "./audit-log";
 import { releaseRunningTotals, stopWaiting } from "./lock-wait";
-import { getGroups } from "./access";
+import { getGroups, visibilityOfMany, visibleMetricIdsStrict } from "./access";
+import { getMetrics } from "./workspace-data";
 import { guestWorkflowIds } from "./period-timeline";
 import { validCondition } from "./alert-rules";
 import { CHECKLIST_DAYS_MAX, TELL_GROUPS_PER_STEP, CHECKLIST_ITEMS_PER_WORKFLOW, TELL_PEOPLE_PER_STEP, CHECKLIST_TEXT_MAX, TELL_STEPS_PER_WORKFLOW, TELL_WEBHOOKS_PER_STEP } from "./alert-limits";
@@ -42,7 +43,7 @@ const day = (v: unknown) => {
 
 /** Steps as they may be stored: known types, sane numbers, approvers who are members, at most one check, approval and
  * publish, and publishing last. */
-async function cleanConfig(actor: Actor, c: WorkflowConfig, stored: WorkflowConfig | null = null, keepWebhooks = false): Promise<WorkflowConfig> {
+async function cleanConfig(actor: Actor, c: WorkflowConfig, stored: WorkflowConfig | null = null, keepWebhooks = false, workflowId: number | null = null): Promise<WorkflowConfig> {
   const { data: people } = await db().from("memberships").select("user_id, role").eq("workspace_id", actor.workspaceId);
   const ids = new Set((people ?? []).map((p) => p.user_id as string));
   const roles = new Map((people ?? []).map((p) => [p.user_id as string, p.role as string]));
@@ -73,7 +74,7 @@ async function cleanConfig(actor: Actor, c: WorkflowConfig, stored: WorkflowConf
     else if (s.type === "check" && !steps.some((x) => x.type === "check")) steps.push({ type: "check", changePct: int(s.changePct, 1, 1000), outsideTarget: Boolean(s.outsideTarget) });
     else if (s.type === "approve" && !steps.some((x) => x.type === "approve")) {
       const approvers = [...new Set((Array.isArray(s.approvers) ? s.approvers : []).map(String).filter((a) => ids.has(a)))].slice(0, 3);
-      const standIns = await cleanStandIns(approvers, keepWebhooks ? stored?.steps.find((x) => x.type === "approve")?.standIns : s.standIns, roles);
+      const standIns = await cleanStandIns(approvers, keepWebhooks ? stored?.steps.find((x) => x.type === "approve")?.standIns : s.standIns, roles, { ws: actor.workspaceId, workflowId, saved: savedStandIns(stored) });
       steps.push({ type: "approve", approvers, values: s.values === "every" ? "every" : "unusual", nobodyElse: s.nobodyElse === "count" ? "count" : "self-check", ...(standIns ? { standIns } : {}) });
     }
     else if (s.type === "tell" && steps.filter((x) => x.type === "tell").length < TELL_STEPS_PER_WORKFLOW) {
@@ -96,19 +97,67 @@ async function cleanConfig(actor: Actor, c: WorkflowConfig, stored: WorkflowConf
 }
 
 /** The Approvers' Stand-ins as they may be stored (spec 0094): at most one for each Approver, a member of this Workspace
- * who is no Guest, Feed or blocked person and no Approver of the step. A Stand-in may be shown a Metric's value they do
- * not see otherwise, so only a save of the Workflow names one; who may take an Approval is checked again when it moves. */
-async function cleanStandIns(approvers: string[], sent: unknown, roles: Map<string, string>): Promise<Record<string, string> | null> {
+ * who is no Guest, Feed or blocked person and no Approver of the step. A newly named one must see every Metric the
+ * Workflow is on; one already saved for that Approver stays when they no longer do (a Metric attached since, access
+ * taken away), and is passed over for that Metric only. Naming one shows nobody a number: who may take an Approval is
+ * checked again when it moves. */
+async function cleanStandIns(approvers: string[], sent: unknown, roles: Map<string, string>, on: { ws: string; workflowId: number | null; saved?: Record<string, string> }): Promise<Record<string, string> | null> {
   if (!sent || typeof sent !== "object") return null;
   const out: [string, string][] = [];
+  const asked = on.workflowId ? await metricIdsOn(on.ws, on.workflowId) : [];
+  const metrics = asked.length ? await getMetrics(on.ws) : [];
+  const seesAll = async (who: string) => {
+    if (!asked.length) return true;
+    const seen = await visibleMetricIdsStrict(on.ws, who, metrics);
+    return asked.every((m) => seen.has(m));
+  };
   for (const a of approvers) {
     const who = Object.hasOwn(sent, a) ? (sent as Record<string, unknown>)[a] : null;
     if (typeof who !== "string" || approvers.includes(who) || !roles.has(who) || roles.get(who) === "guest") continue;
     const { data: feed, error } = await db().from("feeds").select("person_id").eq("person_id", who).limit(1);
     if (error) throw new Error("Ziffr could not check this person. Try again in a moment.");
-    if (!feed?.length && !(await personBlocked(who))) out.push([a, who]);
+    if (!feed?.length && !(await personBlocked(who)) && (on.saved?.[a] === who || (await seesAll(who)))) out.push([a, who]);
   }
   return out.length ? Object.fromEntries(out) : null;
+}
+
+/** Every Metric a Workflow is on, whoever sees it: for deciding here, never to be sent on. */
+async function metricIdsOn(ws: string, workflowId: number): Promise<number[]> {
+  const { data, error } = await db().from("metrics").select("id").eq("workspace_id", ws).eq("workflow_id", workflowId);
+  if (error) throw new Error("Ziffr could not check who sees the Metrics. Try again in a moment.");
+  return (data ?? []).map((m) => Number(m.id));
+}
+
+const savedStandIns = (config: WorkflowConfig | null | undefined) => config?.steps?.find((x) => x.type === "approve")?.standIns;
+
+/** What the Workflow's editor needs to name Stand-ins (spec 0094). `ids`: members, no Guests, who see every Metric the
+ * Workflow is on; null while it is on none, when anyone may be. `unseen`, by Approver: a saved Stand-in who no longer
+ * sees them all, with the words for what they miss. */
+export type StandInChoices = { ids: string[] | null; unseen: Record<string, { id: string; misses: string }> };
+
+/** The editor's Stand-in choices. Only for the Workflow's owner, who alone names Stand-ins; it names no Metric the owner
+ * does not see, and says nothing about anyone left out who is not saved already. */
+export async function standInChoices(actor: Actor, workflowId: number): Promise<StandInChoices> {
+  const { data: own } = await db().from("workflows").select("config").eq("id", Number(workflowId)).eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).maybeSingle();
+  if (!own) return { ids: [], unseen: {} };
+  const asked = await metricIdsOn(actor.workspaceId, Number(workflowId));
+  if (!asked.length) return { ids: null, unseen: {} };
+  const [all, { data: members }] = await Promise.all([
+    getMetrics(actor.workspaceId),
+    db().from("memberships").select("user_id").eq("workspace_id", actor.workspaceId).neq("role", "guest"),
+  ]);
+  const sight = await visibilityOfMany(actor.workspaceId, all);
+  const people = (members ?? []).map((m) => String(m.user_id));
+  const missed = (p: string) => { const seen = sight(p).metrics; return asked.filter((m) => !seen.has(m)); };
+  const mine = sight(actor.personId).metrics;
+  const unseen: StandInChoices["unseen"] = {};
+  for (const [approver, id] of Object.entries(savedStandIns(own.config as WorkflowConfig) ?? {})) {
+    const misses = people.includes(id) ? missed(id) : [];
+    if (!misses.length) continue;
+    const names = all.filter((m) => misses.includes(m.id) && mine.has(m.id)).map((m) => m.name);
+    unseen[approver] = { id, misses: names.join(", ") || "one of its Metrics" };
+  }
+  return { ids: people.filter((p) => !missed(p).length), unseen };
 }
 
 /** One Checklist Item as it may be stored (spec 0045): words of 1 to 500 characters, plain; days in range; people, Groups
@@ -174,7 +223,7 @@ async function ownWorkflow(actor: Actor, id: number): Promise<WorkflowConfig | n
 export async function saveWorkflow(actor: Actor, id: number | null, name: string, config: WorkflowConfig, opts: { message?: string; keepPeople?: boolean; keepWebhooks?: boolean } = {}): Promise<number> {
   let stored: WorkflowConfig | null = null;
   if (id) stored = await ownWorkflow(actor, id);
-  const row = { name: String(name ?? "").trim().slice(0, 80) || "Untitled workflow", config: await cleanConfig(actor, config, stored, opts.keepWebhooks), updated_at: new Date().toISOString() };
+  const row = { name: String(name ?? "").trim().slice(0, 80) || "Untitled workflow", config: await cleanConfig(actor, config, stored, opts.keepWebhooks, id), updated_at: new Date().toISOString() };
   // What is stored carries its numbers sealed for the Workflow (spec 0028); everything above works on the opened config.
   const store = async (workflowId: number) => ({ ...row, config: await sealedWorkflowConfig(actor.workspaceId, workflowId, row.config) });
   let before: string | undefined;
@@ -182,7 +231,7 @@ export async function saveWorkflow(actor: Actor, id: number | null, name: string
   if (opts.keepPeople) {
     // The caller (an Access Key without "workflows:people") may not decide who approves or who is told: the Approve and
     // Tell steps must be exactly those stored (none for a new Workflow). Checked here, where every save passes.
-    const was = stored ? await cleanConfig(actor, stored, stored, true) : { dueWorkingDays: 0, steps: [] };
+    const was = stored ? await cleanConfig(actor, stored, stored, true, id) : { dueWorkingDays: 0, steps: [] };
     if (id) seen = ((await db().from("workflows").select("updated_at").eq("id", id).eq("workspace_id", actor.workspaceId).single()).data?.updated_at as string | undefined) ?? null;
     if (peopleSteps(row.config) !== peopleSteps(was)) throw new WorkflowRefused("This key cannot choose who approves or who is told: send the Approve and Tell steps exactly as they were read, or none for a new Workflow.");
     // An Approve step that holds back only Unusual Values holds nothing without the check that finds them.

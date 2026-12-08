@@ -20,7 +20,7 @@ Only the Approver an Approval was given to can decide it. If they are Away, ill 
 ### 2. Handing an Approval over
 
 - On a waiting value, the Workflow's owner and the Workspace's Owners and Admins get **Hand over approval**, and choose who decides instead.
-- The Approver can hand over their own.
+- The step's own Approver can hand over their own.
 - Nobody is passed over in secret: the previous Approver is told who has it now and who moved it.
 
 ## Who may take an Approval
@@ -30,7 +30,9 @@ The same rules for both ways, checked in the core when it moves and again when i
 - Never the person the value is from, nor who entered it.
 - Never someone who is already an Approver of this value, before or after this step: each step is a different person.
 - Never a Guest, a Feed or a person who is blocked or has left.
-- A Metric's owner, a Workflow's owner or a person chosen at hand-over must already see the Metric: moving an Approval never shows a number to someone new. A Stand-in named in the Approve step is chosen for this purpose, as an Approver is.
+- A Metric's owner, a Workflow's owner or a person chosen at hand-over must already see the Metric: moving an Approval never shows a number to someone new. The same holds for a Stand-in (#2308): only someone who sees every Metric the Workflow is on is offered or newly saved as one, and one who does not see the Metric when its Approval moves is passed over, for that Metric only. A saved one is never removed because they stopped seeing one (a Metric attached since, access taken away): they stay through later saves, and the editor tells the Workflow's owner, naming only Metrics the owner sees. Only the step's own Approver needs no other sight of it.
+- Stand-ins never chain (#2308): an Approval moved or handed to someone else goes, if they are Away too, to the Metric's owner or the Workflow's owner, else it stays. The Stand-in for filling in (spec 0046) plays no part.
+- Someone an Approval was moved to cannot hand it on as its holder (#2308). The Workflow's owner, Owners and Admins can, through their role.
 - **Nobody hands an Approval to themselves.** An Owner or Admin who could would be able to approve anything.
 
 ## What happens to the old task
