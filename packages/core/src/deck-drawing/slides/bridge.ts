@@ -13,14 +13,14 @@ import { chartTitle } from "../chart";
 import type { Obj } from "../objects";
 import type { Region, SlideType } from "../slide-type";
 import type { Role } from "../theme";
-import { bigValue } from "./figures";
+import { aimsOf, bigValue } from "./figures";
 import { cannotHeadline, headlineOf } from "./headlines";
 import { afterWord, latestPoint, type Listed, listedData, midLine, nameOf, NOT_THERE, periodWords, readsMore, sourceOf, unitWords, valueIn } from "./listed";
 
 /** One column of a bridge: where it starts and ends, and its figure as written. */
 export type BridgeColumn = { label: string; from: number; to: number; text: string; kind: "end" | "part" | "rest" };
 /** What a bridge slide shows. */
-export type BridgeContent = { title: string; unit: string; columns: BridgeColumn[]; higher: boolean | null };
+export type BridgeContent = { title: string; unit: string; columns: BridgeColumn[]; higher: boolean | null; aims?: { column: number; values: number[]; words: string }[] };
 
 /** The most steps for parts a bridge holds; the smallest beyond them are added together and said to be. */
 export const BRIDGE_STEPS = 8;
@@ -94,10 +94,11 @@ function partsOf(listed: Listed, ids: number[], before: string, after: string): 
 }
 
 /** A waterfall: the two ends, a step for each part, and the figure and name of each column. */
-function draw({ title, unit, columns, higher }: BridgeContent, { x, y, w, h, pen, measure }: Region): Obj[] {
-  const top = y + 54;
+function draw({ title, unit, columns, higher, aims = [] }: BridgeContent, { x, y, w, h, pen, measure }: Region): Obj[] {
+  // A target takes a line of its own above the figure of its end.
+  const top = y + (aims.length ? 72 : 54);
   const bottom = y + h - 74;
-  const ends = columns.flatMap((c) => [c.from, c.to]);
+  const ends = [...columns.flatMap((c) => [c.from, c.to]), ...aims.flatMap((a) => a.values)];
   const low = Math.min(0, ...ends);
   const high = Math.max(0, ...ends);
   const at = (v: number) => bottom - ((v - low) / (high - low || 1)) * (bottom - top);
@@ -122,10 +123,17 @@ function draw({ title, unit, columns, higher }: BridgeContent, { x, y, w, h, pen
     );
     // The dashed line carries the level on to the next step.
     if (i < columns.length - 1) marks.push(pen.line([left + wide, at(c.to)], [left + band, at(c.to)], { color: "muted", dash: true }));
-    // A figure stands over its column, or under a total that reaches below zero.
+    // A figure stands over its column, or under a total that reaches below zero. An end with a target has a mark at it,
+    // and the target is written over the figure, so that neither runs through the other.
     const under = c.kind === "end" && c.to < 0;
+    const aim = aims.find((a) => a.column === i);
+    const over = Math.min(upper, ...(aim?.values ?? []).map(at));
+    if (aim) {
+      for (const v of aim.values) marks.push(pen.rect({ x: left - wide * 0.08, y: at(v) - 1.5, w: wide * 1.16, h: 3 }, "ink", { alt: aim.words }));
+      words.push(pen.text({ x: x + i * band, y: over - (under ? 19 : 36), w: band, h: 17 }, [measure.fit(aim.words, band, { size: 12 }, 1)], { size: 12, color: "muted", align: "center", line: 1.3, wrap: false }));
+    }
     words.push(
-      pen.text({ x: x + i * band, y: under ? upper + tall + 2 : upper - 19, w: band, h: 17 }, [measure.fit(c.text, band, { size: 12, bold: true }, 1)], {
+      pen.text({ x: x + i * band, y: under ? upper + tall + 2 : over - 19, w: band, h: 17 }, [measure.fit(c.text, band, { size: 12, bold: true }, 1)], {
         size: 12,
         bold: true,
         align: "center",
@@ -182,6 +190,11 @@ export const bridge: SlideType<BridgeContent> = {
       level += s.change;
     }
     columns.push({ label: periodWords(metric, data, after), from: 0, to: is, text: write(is), kind: "end" });
+    // The target of each end's own period, marked on its column.
+    const aims = [before, after].flatMap((period, end) => {
+      const values = slide.options.target === false ? [] : aimsOf(metric, listed.data, period);
+      return values.length ? [{ column: end ? columns.length - 1 : 0, values, words: `Target ${values.map((v) => write(v)).join(" – ")}` }] : [];
+    });
     const oneSided = worked.parts.filter((p) => p.appeared || p.gone).map((p) => p.label);
     const notes = [
       others.length ? `Other adds together the ${others.length} smallest changes.` : "",
@@ -196,6 +209,7 @@ export const bridge: SlideType<BridgeContent> = {
         title: `${name}, change since the period before`,
         unit: unitWords(scaleUnit(metric, scale)),
         columns,
+        aims,
         higher: metric.polarity === "target" ? null : metric.polarity === "higher",
       },
     };

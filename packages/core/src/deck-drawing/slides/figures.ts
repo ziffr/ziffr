@@ -128,6 +128,39 @@ export type ChartOptions = {
 /** One chart of a slide: its title, and what is drawn; null where the Metric has no value to draw. */
 export type Trend = { title: string; unit: string; spec: ChartSpec | null; empty: string };
 
+/** A period's target as numbers: one, or the two ends of a range. */
+export function aimsOf(metric: Metric, data: CanvasData, period: string): number[] {
+  const t = targetFor(metric, period, data.targets[metric.id]);
+  const number = (v: number | string | null | undefined) => (v === null || v === undefined ? null : Number(v));
+  const one = number(t.value);
+  const ends = one === null ? [number(t.min), number(t.max)].flatMap((v) => (v === null ? [] : [v])) : [one];
+  return [...new Set(ends)];
+}
+
+/** The target of each period drawn over a chart's own periods and named at its end with the newest period's figure:
+ * short marks over columns, a dashed line beside a line, two of either for a range. Empty where there is no target. */
+export function targetSeries(metric: Metric, data: CanvasData, periods: string[], line: boolean, write: (v: number) => string): ChartSeries[] {
+  const aims = periods.map((p) => aimsOf(metric, data, p));
+  if (!aims.some((a) => a.length)) return [];
+  const newest = aims.at(-1)!;
+  const label = newest.length ? `Target ${newest.map(write).join(" – ")}` : "Target";
+  const look = line ? ({ color: "muted", as: "line", dash: true } as const) : ({ color: "ink", as: "marks" } as const);
+  const low: ChartSeries = { name: "Target", values: aims.map((a) => a[0] ?? null), ...look };
+  if (!aims.some((a) => a.length > 1)) return [{ ...low, endLabel: label }];
+  return [low, { name: "Target", values: aims.map((a) => a[1] ?? null), endLabel: label, ...look }];
+}
+
+/** Where there is no target, the average of the shown periods as a quiet dashed line. Only for values that go up and
+ * down around a level (six or more, the ends closer than half the spread): a steady climb is not read against its
+ * middle, and an average of shares would not be the share of the whole. */
+export function averageSeries(metric: Metric, values: (number | null)[], write: (v: number) => string): ChartSeries[] {
+  const known = values.filter((v): v is number => v !== null);
+  if (metric.unit === "%" || known.length < 6) return [];
+  if (!(Math.abs(known.at(-1)! - known[0]!) < (Math.max(...known) - Math.min(...known)) / 2)) return [];
+  const mean = known.reduce((a, b) => a + b, 0) / known.length;
+  return [{ name: "Average", values: values.map(() => mean), color: "muted", as: "line", dash: true, endLabel: `Average ${write(mean)}` }];
+}
+
 /** The chart of a Metric over its last periods, the newest standing out. */
 export function trendOf(metric: Metric, data: CanvasData, options: ChartOptions): Trend {
   const name = nameOf(metric);
@@ -152,20 +185,10 @@ export function trendOf(metric: Metric, data: CanvasData, options: ChartOptions)
   if (options.part) series.push(other(options.part, { color: "accent", pointColors: values.map(() => "accent") }));
   if (options.reference) series.push(other(options.reference, { color: "ink", as: "line", dash: true }));
   if (options.part) series[0] = { ...series[0]!, color: "neutral2", pointColors: undefined };
-  if (options.target) {
-    const aims = periods.map((p) => {
-      const t = targetFor(metric, p, data.targets[metric.id]);
-      const aim = t.value ?? t.min ?? t.max ?? null;
-      return aim === null ? null : Number(aim);
-    });
-    if (aims.some((a) => a !== null)) {
-      series.push(
-        options.line
-          ? { name: "Target", values: aims, color: "muted", dash: true, endLabel: "Target" }
-          : { name: "Target", values: aims, color: "ink", as: "marks", endLabel: "Target" },
-      );
-    }
-  }
+  const write = (v: number) => bare(v)!;
+  const targets = options.target ? targetSeries(metric, data, periods, options.line, write) : [];
+  series.push(...targets);
+  if (!targets.length && !options.line && !options.part && !options.reference) series.push(...averageSeries(metric, values, write));
   return {
     ...title,
     spec: {

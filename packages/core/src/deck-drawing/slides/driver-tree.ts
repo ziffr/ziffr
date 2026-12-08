@@ -12,15 +12,16 @@ import { scaleOf, writeSlideValue } from "../../slide-figures";
 import { countedParts } from "../../totals";
 import type { CanvasData, Metric } from "../../types";
 import { chartTitle } from "../chart";
+import { ROOM } from "../measure";
 import { para, textBody, type Obj, type ShapeObj } from "../objects";
 import type { Region, SlideType } from "../slide-type";
-import { bigValue } from "./figures";
+import { aimsOf, bigValue } from "./figures";
 import { cannotHeadline, headlineOf } from "./headlines";
 import { latestPoint, type Listed, listedData, midLine, nameOf, NOT_THERE, periodWords, readsMore, sourceOf, valueIn } from "./listed";
 
 /** One Metric of the tree: its figures in words, whether its change is good, how it is calculated where it is opened,
  * and the Metrics that calculation reads. */
-export type TreeNode = { name: string; value: string; change: string; signal: "good" | "bad" | null; formula: string | null; inputs: TreeNode[] };
+export type TreeNode = { name: string; value: string; change: string; target?: string; signal: "good" | "bad" | null; formula: string | null; inputs: TreeNode[] };
 /** What a driver tree slide shows. */
 export type TreeContent = { title: string; root: TreeNode };
 
@@ -64,7 +65,9 @@ function grow(root: Metric, { data }: Listed, period: string, levels: number): T
     const scale = scaleOf(Math.max(Math.abs(value ?? 0), Math.abs(change ?? 0)));
     const parts = level === 1 || level >= levels || !metric.total ? [] : openParts(metric, data, period);
     const inputs = level === 1 ? read.map((slug) => bySlug.get(slug)!) : parts;
+    const aims = aimsOf(metric, data, period);
     return {
+      target: aims.length ? `target ${aims.map((v) => writeSlideValue(metric, v, scaleOf(Math.abs(v)), data)).join(" – ")}` : undefined,
       name: nameOf(metric),
       value: value === null ? "no value" : writeSlideValue(metric, value, scale, data),
       change: change === null ? "" : writeSlideValue(metric, change, scale, data, { change: true }),
@@ -95,7 +98,10 @@ function draw({ title, root }: TreeContent, { x, y, w, h, pen, measure }: Region
     const tall = Math.min(64, span * row - 6);
     const box = { x: x + level * (wide + GAP), y: top + from * row + (span * row - tall) / 2, w: wide, h: tall };
     const room = wide - 24;
-    const figures = [node.value, node.change && `${node.change} on the period before`].filter(Boolean).join(" · ");
+    // The target is always said: where the line would be cut, the change loses its words, not the target.
+    const said = (since: string) => [node.value, node.change && `${node.change}${since}`, node.target].filter(Boolean).join(" · ");
+    const long = said(" on the period before");
+    const figures = measure.width(long, { size: 12 }) <= room * ROOM ? long : said("");
     // The calculation is shown where the box is high enough; it is always in the description of the box.
     const formula = node.formula && tall >= 52 ? [para(measure.fit(`= ${node.formula}`, room, { size: 11 }, 1), { size: 11, color: "muted" })] : [];
     const shape = pen.shape("rect", box, {

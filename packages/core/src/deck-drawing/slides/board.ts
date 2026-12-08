@@ -12,7 +12,7 @@ import { drawChart, type ChartSeries } from "../chart";
 import { textBody, type Box, type Cell, type Obj, type Row } from "../objects";
 import type { Region, SlideSource } from "../slide-type";
 import type { Role } from "../theme";
-import { historyOf, periodCount } from "./figures";
+import { aimsOf, averageSeries, historyOf, periodCount, targetSeries } from "./figures";
 import { nameOf } from "./listed";
 
 /** How a number is shortened: by a million (two decimals), a thousand or not at all. */
@@ -112,14 +112,18 @@ export function questionBox(region: Region, box: Box, heading: string, question:
 }
 
 /** A row of the table under the cards. */
-export type BoardRow = { name: string; latest: string; before: string; change: string; tone: Role; trend: (number | null)[]; onTarget: boolean | null };
+export type BoardRow = { name: string; latest: string; before: string; change: string; tone: Role; trend: (number | null)[]; onTarget: boolean | null; aims: number[]; aim: string };
 
 /** One Metric's row of that table. */
 export function boardRow(metric: Metric, data: CanvasData, periods: number): BoardRow {
   const standing = standingOf(metric, data);
   const found = summary(metric, resolverFrom(data.metrics, data.series, data), data.targets[metric.id], { keys: ["prev"], yearStart: data.yearStart, attainmentMethod: data.attainmentMethod });
   const before = found.comparisons.find((c) => c.key === "prev" && c.available)?.previous;
+  const newest = latestOfEach(data.series[metric.slug] ?? []).filter((p) => Number.isFinite(p.value)).at(-1)?.period;
+  const aims = newest ? aimsOf(metric, data, newest) : [];
   return {
+    aims,
+    aim: aims.map((v) => scaled(metric, data, v, scaleOf(Math.abs(v)))).join(" – "),
     name: nameOf(metric),
     latest: standing?.value ?? "–",
     before: before === undefined ? "–" : scaled(metric, data, before, scaleOf(Math.abs(before))),
@@ -131,15 +135,17 @@ export function boardRow(metric: Metric, data: CanvasData, periods: number): Boa
 }
 
 /** A line of the last periods with its newest value marked; a period without a value leaves a gap. */
-function spark({ pen }: Region, values: (number | null)[], box: Box): Obj[] {
+function spark({ pen }: Region, values: (number | null)[], aims: number[], box: Box): Obj[] {
   const known = values.filter((v): v is number => v !== null);
   if (known.length < 2) return [];
-  const [low, high] = [Math.min(...known), Math.max(...known)];
+  const [low, high] = [Math.min(...known, ...aims), Math.max(...known, ...aims)];
   const at = (v: number, i: number): [number, number] => [box.x + (box.w * i) / (values.length - 1), high > low ? box.y + box.h - ((v - low) / (high - low)) * box.h : box.y + box.h / 2];
   const lines = values.slice(1).flatMap((v, i) => {
     const from = values[i];
     return v === null || from === null || from === undefined ? [] : [pen.line(at(from, i), at(v, i + 1), { color: "accent", width: 2 })];
   });
+  // The newest period's target, as a level to read the line against; the target column names it.
+  lines.unshift(...aims.map((aim) => pen.line([box.x, at(aim, 0)[1]], [box.x + box.w, at(aim, 0)[1]], { color: "muted", dash: true })));
   const last = values.at(-1);
   if (last === null || last === undefined) return lines;
   const [x, y] = at(last, values.length - 1);
@@ -178,7 +184,9 @@ export function boardTable(region: Region, box: Box, rows: BoardRow[], period: s
     { h: HEAD, header: true, cells: headings.map((words, i) => cell(words, i, { header: true })) },
     ...rows.map((r) => {
       const fill: Role | undefined = r.onTarget === false ? "badsoft" : undefined;
-      const state = r.onTarget === null ? "No target" : r.onTarget ? "On target" : "Off target";
+      const word = r.onTarget === null ? "No target" : r.onTarget ? "On target" : "Off target";
+      const withAim = `${word} (${r.aim})`;
+      const state = r.onTarget !== null && r.aim && measure.width(withAim, { size: 13, bold: true }) <= (cols[5]! - 32) * ROOM ? withAim : word;
       return {
         h: high,
         cells: [
@@ -196,7 +204,7 @@ export function boardTable(region: Region, box: Box, rows: BoardRow[], period: s
   const marks = rows.flatMap((r, n) => {
     const top = y + HEAD + n * high;
     const dot = r.onTarget === null ? [] : [pen.shape(r.onTarget ? "ellipse" : "rect", { x: left(5) + 8, y: top + high / 2 - 5, w: 10, h: 10 }, { fill: r.onTarget ? "good" : "bad" })];
-    return [...spark(region, r.trend, { x: left(4) + 24, y: top + high * 0.28, w: cols[4]! - 48, h: high * 0.44 }), ...dot];
+    return [...spark(region, r.trend, r.aims, { x: left(4) + 24, y: top + high * 0.28, w: cols[4]! - 48, h: high * 0.44 }), ...dot];
   });
   return [pen.table(x, y, cols, table, "The figures of each Metric"), ...(marks.length ? [pen.group("Trends", "The trend of each Metric, and whether it is on target", marks)] : [])];
 }
@@ -235,11 +243,12 @@ export function boardChart(region: Region, box: Box, slide: SlideSource, data: C
       right -= 36;
     }
   }
+  const aimed = (v: number) => written(v)!;
+  const targets = slide.options.target === false ? [] : targetSeries(metric, data, periods, false, aimed);
+  series.push(...targets);
+  if (!targets.length && !part) series.push(...averageSeries(metric, values, aimed));
   // The totals of a stack stand above it, so the plot leaves them their line.
   const plot = { x, y: y + (part ? 56 : 40), w, h: h - (part ? 56 : 40) };
-  const drawn = drawChart(pen, measure, plot, { kind: "columns", categories, series, stacked: Boolean(part), strong: true, alt: `${nameOf(metric)} over ${periods.length} periods` });
-  const totals = part
-    ? values.flatMap((v, i) => (v === null ? [] : [pen.text({ x: drawn.scale.x(i) - drawn.scale.band / 2, y: drawn.scale.y(v) - 22, w: drawn.scale.band, h: 20 }, [written(v)!], { size: 14, bold: true, align: "center", wrap: false })]))
-    : [];
-  return [...top, drawn.object, ...(totals.length ? [pen.group("Totals", `The total of each ${metric.period}`, totals)] : [])];
+  const drawn = drawChart(pen, measure, plot, { kind: "columns", categories, series, stacked: Boolean(part), totals: part ? values.map(written) : undefined, strong: true, alt: `${nameOf(metric)} over ${periods.length} periods` });
+  return [...top, drawn.object];
 }
