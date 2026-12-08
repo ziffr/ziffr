@@ -68,7 +68,7 @@ export function SaveWorkflowTemplate({ workflow, mine }: { workflow: Workflow; m
 }
 
 /** "New from a template": a Workflow Template, a name, and the Approvers it asks for, picked from the members. */
-export function NewWorkflowFromTemplate({ templates, people }: { templates: WorkflowTemplateSummary[]; people: { id: string; name: string }[] }) {
+export function NewWorkflowFromTemplate({ templates, people }: { templates: WorkflowTemplateSummary[]; people: { id: string; name: string; guest?: boolean }[] }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
   const [name, setName] = useState("");
@@ -124,7 +124,7 @@ export function NewWorkflowFromTemplate({ templates, people }: { templates: Work
                       <span className="mb-1 block text-xs font-medium">Stand-in while they are Away (optional)</span>
                       <NativeSelect className="w-full" value={standIns[i] ?? ""} onChange={(e) => setStandIns(approvers.map((_, j) => (j === i ? e.target.value : standIns[j] ?? "")))}>
                         <option value="">No Stand-in</option>
-                        {people.filter((p) => !approvers.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                        {people.filter((p) => !p.guest && !approvers.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                       </NativeSelect>
                     </label>
                   </div>

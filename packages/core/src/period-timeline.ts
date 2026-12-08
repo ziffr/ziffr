@@ -226,7 +226,7 @@ async function awayLines(ws: string, states: { metric_id: unknown; state: unknow
     const away = await awayApproval(ws, actionId, day);
     if (!away || away.to) continue;
     const metricId = s.metric_id as number;
-    out.push({ at: new Date(), kind: "approval_asked", metric: named(metricId), text: `${nameOf(away.approverId)} is Away and nobody else may take the approval of ${named(metricId)}, so it waits for them`, metricId, path: `/actions/${actionId}` });
+    out.push({ at: new Date(), kind: "approval_asked", metric: named(metricId), text: `${nameOf(away.approverId)} is Away and nobody else may take the approval of ${named(metricId) ?? "a value"}, so it waits for them`, metricId, path: `/actions/${actionId}` });
   }
   return out;
 }

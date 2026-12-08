@@ -126,7 +126,7 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
         ))}
         <Button variant="ghost" className="w-full justify-start" disabled={pending} onClick={() => run(async () => { const id = unwrap(await saveWorkflow(null, "New workflow", BLANK)); router.push(`/workflows?id=${id}`); })}><Plus aria-hidden /> New workflow</Button>
         {/* With no Workflow Template there is no window to offer a Pack in; an empty page offers it beside this list. */}
-        {canCreate && templates.length > 0 ? <NewWorkflowFromTemplate templates={templates} people={people.filter((p) => !p.contact).map((p) => ({ id: p.id, name: p.name }))} /> : current && <FromAPack variant="ghost" className="w-full justify-start" />}
+        {canCreate && templates.length > 0 ? <NewWorkflowFromTemplate templates={templates} people={people.filter((p) => !p.contact).map((p) => ({ id: p.id, name: p.name, guest: p.role === "guest" }))} /> : current && <FromAPack variant="ghost" className="w-full justify-start" />}
       </nav>
 
       {!current && <FromAPack start className="self-start justify-self-start" />}
