@@ -3,12 +3,14 @@
 // Ziffr Cloud's plan page in a frame. The handover token is fetched when the page is open (so it is in no page source or
 // router cache), lives in this component's memory and reaches the frame in the address fragment, which no server sees.
 // The frame may run its script and call its own server, nothing else: it cannot navigate this page. It asks, and this
-// page goes only to Stripe. If it says nothing in time, the card below keeps its button that opens the full page.
+// page goes only to Stripe. If it says nothing in time, a button here opens the full page.
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { frameAddress, frameMessage } from "@/lib/plan-embed";
 
 const WAIT_MS = 12_000;
+/** Added to the height the frame tells: it can leave out its outer margins, and a few pixels short is a scrollbar. */
+const SLACK_PX = 16;
 
 /** `service` is Ziffr Cloud's origin; the page renders this only for who may use the handover, and the route checks again. */
 export function PlanEmbed({ service }: { service: string }) {
@@ -46,7 +48,7 @@ export function PlanEmbed({ service }: { service: string }) {
       const m = frameMessage(e.data);
       if (!m) return;
       if (m.type === "ready") setState("shown");
-      else if (m.type === "height") setHeight(m.height);
+      else if (m.type === "height") setHeight(m.height + SLACK_PX);
       else if (m.type === "leave") window.location.assign(m.url);
       else { again(); box.current?.scrollIntoView({ block: "nearest" }); }
     };
@@ -62,7 +64,12 @@ export function PlanEmbed({ service }: { service: string }) {
       {state === "loading" && <p role="status" className="text-sm text-muted-foreground">Loading the plans…</p>}
       {state === "failed" ? (
         <div className="flex flex-wrap items-center gap-3">
-          <p role="status" className="min-w-0 text-sm">The plans could not be shown here. The button on the card below opens them.</p>
+          <p role="status" className="min-w-0 text-sm">The plans could not be shown here.</p>
+          {/* The same handover form post as the card's buttons; the route checks the person again. */}
+          <form method="post" action="/settings/size/handover">
+            <input type="hidden" name="to" value="size" />
+            <Button type="submit" size="lg" className="min-h-11">Open the plans</Button>
+          </form>
           <Button type="button" variant="outline" size="lg" className="min-h-11" onClick={again}>Try again</Button>
         </div>
       ) : src && (
