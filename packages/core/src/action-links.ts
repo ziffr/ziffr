@@ -11,6 +11,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { Forbidden, type Actor, type WorkspaceRoleName } from "./actor";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
+import { awayAmong } from "./away-counts";
 import { deliverNotice } from "./deliveries";
 import { openNames, openOne, openRows } from "./sealed-columns";
 import { canSee } from "./sharing";
@@ -112,9 +113,7 @@ async function within(key: string, limit: number, seconds: number): Promise<bool
 
 /** Whether the person is Away today, by their Workspace's day. */
 async function isAway(personId: string, workspaceId: string, now: Date): Promise<boolean> {
-  const today = await workspaceToday(workspaceId, now);
-  const { data: away } = await db().from("away").select("user_id").eq("user_id", personId).lte("starts", today).gte("ends", today).limit(1);
-  return (away ?? []).length > 0;
+  return (await awayAmong(workspaceId, [personId], await workspaceToday(workspaceId, now))).has(personId);
 }
 
 /** The counter of a network address (hashed: the address itself is never stored), or null without a trusted address (no

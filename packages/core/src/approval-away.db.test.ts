@@ -33,7 +33,7 @@ async function setup() {
   await setMetricWorkflow(w.actor(sara), m.id, workflowId);
   await w.token(m.id, ann);
   for (const p of [ada, wim]) await w.share(m.id, p);
-  const away = async (...people: string[]) => { for (const p of people) expect((await db().from("away").upsert({ user_id: p, starts: today(), ends: today() })).error).toBeNull(); };
+  const away = async (...people: string[]) => { for (const p of people) expect((await db().from("away").upsert({ user_id: p, starts: today(), ends: today(), set_by: p })).error).toBeNull(); };
   const back = async (p: string) => { await db().from("away").delete().eq("user_id", p); };
   const submit = async () => { await w.value(m.id, month(), 987654, ann); return onValue(m.id, month(), ann); };
   const run = () => runWorkflows(w.id, today(), sara, { queue: true });
@@ -142,6 +142,28 @@ describe("an Away Approver", () => {
     const lines = (await periodTimeline(s.w.actor(s.sara), s.workflowId, month())).events.map((e) => e.text);
     expect(lines.join("\n")).toMatch(/is Away and nobody else may take the approval of Revenue/);
     expect(lines.find((l) => l.includes("Away"))).not.toContain("987");
+  });
+
+  it("counts only when set by themselves or by an Owner or Admin of this Workspace", async () => {
+    const s = await setup();
+    const other = await workspace(); cleanups.push(other.cleanup);
+    const elsewhere = await other.person("owner");
+    const here = await s.w.person("admin");
+    const setBy = async (by: string, ...people: string[]) => { for (const p of people) expect((await db().from("away").upsert({ user_id: p, starts: today(), ends: today(), set_by: by })).error).toBeNull(); };
+    // Neither a new Approval nor an open one moves, and the timeline says nothing of Away.
+    await setBy(elsewhere, s.ada);
+    await s.submit();
+    const first = await s.task();
+    expect(first).toMatchObject({ assignee_id: s.ada, moved_from: null });
+    await s.run();
+    expect((await s.task()).id).toBe(first.id);
+    const lines = (await periodTimeline(s.w.actor(s.sara), s.workflowId, month())).events.map((e) => e.text);
+    expect(lines.join("\n")).not.toContain("Away");
+    // Set by this Workspace's Admin it moves, and the same rule holds for who may take it: the Stand-in is not skipped.
+    await setBy(here, s.ada);
+    await setBy(elsewhere, s.noa);
+    await s.run();
+    expect(await s.task()).toMatchObject({ assignee_id: s.noa, moved_from: s.ada });
   });
 
   it("is passed over at a later step too", async () => {

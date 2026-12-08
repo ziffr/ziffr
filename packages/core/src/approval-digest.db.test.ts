@@ -61,9 +61,18 @@ describe("one message per Approver per run", () => {
   it("lists nothing a person may not decide: an Away Approver and a value they entered are left out", async () => {
     const { w, ada } = await setup();
     const today = new Date().toISOString().slice(0, 10);
-    await db().from("away").insert({ user_id: ada, starts: today, ends: today });
+    await db().from("away").insert({ user_id: ada, starts: today, ends: today, set_by: ada });
     await sendApprovalDigests(w.id, { queue: true });
     expect(await messageTo(w.id, ada)).toHaveLength(0);
+  });
+
+  it("still reaches an Approver whose Away does not count here, as the Approval stays with them", async () => {
+    const { w, ada } = await setup();
+    const other = await workspace(); cleanups.push(other.cleanup);
+    const today = new Date().toISOString().slice(0, 10);
+    await db().from("away").insert({ user_id: ada, starts: today, ends: today, set_by: await other.person("owner") });
+    await sendApprovalDigests(w.id, { queue: true });
+    expect(await messageTo(w.id, ada)).toHaveLength(1);
   });
 });
 
