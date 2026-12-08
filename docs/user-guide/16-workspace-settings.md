@@ -452,7 +452,22 @@ In the demo, adding a Contact says "The demo can't be changed."
 
 ## Connectors
 
-**Workspace → Connectors** shows how Ziffr reaches people and how their answers come back. Everyone sees it. See [Connecting Ziffr](04-connecting.md) for the bigger picture. On a phone the **Sources**, **Send values** and **Who gets what** tabs say at the top that it is easier on a larger screen (see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen)). It has five tabs, each its own page: **Channels** (below, from Slack to Connected systems), **Sources**, **Send values**, **Outbox** and **Who gets what**. The old address `/sources` leads to the **Sources** tab. Claude and other AI assistants are not set up here but under **Connected assistants** in your own menu; **Channels** says so in one line.
+**Workspace → Connectors** shows how Ziffr reaches people and how their answers come back. Everyone sees it. See [Connecting Ziffr](04-connecting.md) for the bigger picture. On a phone the **Sources**, **Send values** and **Who gets what** tabs say at the top that it is easier on a larger screen (see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen)). It has five tabs, each its own page: **Channels** (below, from [The Channels tab](#the-channels-tab) on), **Sources**, **Send values**, **Outbox** and **Who gets what**. The old address `/sources` leads to the **Sources** tab. Claude and other AI assistants are not set up here but under **Connected assistants** in your own menu; **Channels** says so in one line.
+
+### The Channels tab
+
+Each Workspace sets up its own chat apps, and the first line names the one you are looking at. There is one row each for **Email**, **Slack**, **Microsoft Teams** (where offered), **Telegram** and **WhatsApp**, all built the same way:
+
+- the name, and **Connected** or **Not set up**;
+- one sentence on what it does;
+- **This Workspace**: how it is set up, and what Owners and Admins can do about it;
+- **You**: your own account there. A link to your chat account counts for this Workspace only.
+
+Where a chat app cannot be set up from here, the row says why and links to **How to set up**; whoever runs this Ziffr also gets a link to [Installation settings](18-installation-settings.md). Ticket systems are not available yet, and are named in a line below. In a **Trial Workspace** the first line also says the limit that applies.
+
+### Email
+
+Nothing to set up per Workspace. Messages go to the address you sign in with. Whoever runs this Ziffr sets up its mail server, in the server's settings or on the [Installation settings](18-installation-settings.md) page; until then Ziffr keeps what it would send in the Outbox. If you stopped requests and reminders by email, **Get them by email again** is under **You**.
 
 ### Send values
 
@@ -460,18 +475,19 @@ The **Send values** tab is where everyone finds a working way to put values on t
 
 ### Slack
 
-The Slack box appears when this Ziffr is set up for Slack (never in the demo).
+The Slack row can be used when this Ziffr is set up for Slack (never in the demo).
 
 | Option | Who | What it does |
 | --- | --- | --- |
 | **Add to Slack** | Owners and Admins | Takes you to Slack to connect one Slack workspace. Back in Ziffr, a line says whether it worked. If Ziffr refuses before sending you there, the reason shows below the button. |
 | **Reconnect Slack** | Owners and Admins | Shown only while the connection was made without Slack's permission to send under the Workspace's own name and logo (`chat:write.customize`), and says so above the button. It takes you to Slack again; once granted, messages carry the Workspace's name and its Theme logo instead of the Ziffr app's. If Slack still does not grant it, whoever runs this Ziffr adds the scope to the Slack app first. Nothing is sent wrongly meanwhile: messages keep the app's name and icon. |
 | **Disconnect Slack** | Owners and Admins | After asking, stops all messages there. Who was found on Slack is forgotten. |
-| **Link my Slack account** | Everyone | Gives you a short code. Send the Ziffr app on Slack the message "link" and the code within ten minutes. |
+| **Link my Slack account** | Everyone not yet linked | Gives you a short code. Send the Ziffr app on Slack the message "link" and the code within ten minutes. |
+| **Link another account** | Everyone who is linked | The same code, to put another Slack account in place of the one Ziffr has. |
 | **Forget me on Slack** | Everyone who is linked | Ziffr no longer reaches you on Slack in this Workspace |
 | **Get them on Slack again** | Whoever stopped them | Shown if you pressed "Stop these on Slack" under a Prompt or reminder there |
 
-Once Slack is connected, the box says how Slack knows you: by your email address, or because you linked your account. If your Slack address differs from the one you sign in with, link your account.
+Once Slack is connected, the row says how Slack knows you: by your email address, or because you linked your account. If your Slack address differs from the one you sign in with, link your account.
 
 A Slack workspace can be connected to one Ziffr Workspace only.
 
@@ -479,7 +495,7 @@ When a Slack or Telegram account becomes yours, Ziffr tells you by email: see [W
 
 ### Telegram
 
-The Telegram box appears when this Ziffr has a Telegram bot (never in the demo). Whoever runs this Ziffr sets the bot up, in the server's settings or on the [Installation settings](18-installation-settings.md) page; if Telegram does not accept its token, the box says so and points them there. It names the bot, such as @acme_ziffr_bot, and says whether Telegram is on in this Workspace. It is off until an Owner or Admin turns it on.
+The Telegram row can be used when this Ziffr has a Telegram bot (never in the demo). Whoever runs this Ziffr sets the bot up, in the server's settings or on the [Installation settings](18-installation-settings.md) page; if Telegram does not accept its token, the row says so and points them there. It says whether Telegram is on in this Workspace and then names the bot, such as @acme_ziffr_bot. It is off until an Owner or Admin turns it on.
 
 | Option | Who sees it | What it does |
 | --- | --- | --- |
@@ -491,13 +507,13 @@ The Telegram box appears when this Ziffr has a Telegram bot (never in the demo).
 
 A bot cannot find anyone by email or phone number, so everyone connects their own Telegram, once per Workspace. Contacts without a login connect it on their [personal form](10-metrics.md#the-personal-form-link) and confirm it from an email to the address the Workspace keeps for them, so a Contact needs an email address for this. To stop everything from Ziffr in Telegram, send the bot `/stop`, or block it.
 
-Telegram can read what its bots send and receive, so numbers and questions sent this way pass through Telegram's servers. The box says so as well.
+Telegram can read what its bots send and receive, so numbers and questions sent this way pass through Telegram's servers. The row says so as well.
 
 ### WhatsApp
 
-WhatsApp is a **preview**: its box appears only where whoever runs this Ziffr switched it on, never in the demo. Your Workspace brings its own Meta account and number, and **Meta charges that account**; Ziffr adds nothing and states no prices. Steps at Meta, and what is not yet tried with a real account: the [WhatsApp guide](../guides/whatsapp.md).
+WhatsApp is a **preview**: it can be set up only where whoever runs this Ziffr switched it on, never in the demo. Your Workspace brings its own Meta account and number, and **Meta charges that account**; Ziffr adds nothing and states no prices. Steps at Meta, and what is not yet tried with a real account: the [WhatsApp guide](../guides/whatsapp.md).
 
-An Owner or Admin pastes the **App ID**, the **App secret** and the **System user access token** from Meta and chooses **Connect WhatsApp**. Ziffr may also ask for the **WhatsApp Business Account ID**, the **Number to use** and a six-digit **PIN**. An app and a number serve one Workspace here.
+An Owner or Admin pastes the **App ID**, the **App secret** and the **System user access token** from Meta under **Set up WhatsApp** and chooses **Connect WhatsApp**. Once connected, the options below are under **WhatsApp setup**. Ziffr may also ask for the **WhatsApp Business Account ID**, the **Number to use** and a six-digit **PIN**. An app and a number serve one Workspace here.
 
 | Option | Who sees it | What it does |
 | --- | --- | --- |
@@ -506,20 +522,20 @@ An Owner or Admin pastes the **App ID**, the **App secret** and the **System use
 | **Allow templates Meta classes as marketing** | Owners and Admins | Off by default. Meta charges more for these, so Ziffr does not use one until you allow it. |
 | **Messages a month at most** | Owners and Admins | The most messages Ziffr sends by WhatsApp in a calendar month, 500 at first. Every message counts, hints and confirmations too. At the cap messages wait in the Outbox and the Owners and Admins are emailed once. |
 | **Disconnect WhatsApp** | Owners and Admins | After asking, deletes the credentials Ziffr kept, and queued WhatsApp messages fail with "WhatsApp is not connected". People's links are kept for the same number. |
-| **Connect WhatsApp** (below the checklist) | Everyone, once connected | Opens a chat with the Workspace's number with a one-time code typed; send it within ten minutes and reload. |
+| **Connect WhatsApp** (under **You**) | Everyone, once connected | Opens a chat with the Workspace's number with a one-time code typed; send it within ten minutes and reload. |
 | **Disconnect** | Everyone who is connected | Ziffr no longer reaches you on WhatsApp in this Workspace. Sending `STOP ALL` in the chat does the same. |
 
 WhatsApp is never a fallback: only people who chose it get messages there. Outside 24 hours after someone last wrote, only templates Meta approved can be sent, so a message may wait. Approvals are decided in Ziffr. Meta can read the messages.
 
 ### Microsoft Teams
 
-The box appears only where whoever runs this Ziffr set up a Teams bot. Owners and Admins see it, and once an organisation is connected every member sees their own part of it (never in the demo or a Practice Workspace).
+Teams can be used only where whoever runs this Ziffr set up a Teams bot. Owners and Admins set it up, and once an organisation is connected every member sees their own part of it (never in the demo or a Practice Workspace).
 
-Owners and Admins set it up under **Set up Teams for your workspace** (once connected: **Teams setup for your workspace**).
+Owners and Admins set it up under **Set up Teams** (once connected: **Teams setup**).
 
-1. **Add Ziffr to Teams.** **Download the app file** and upload it in Teams (**Apps**, **Manage your apps**, **Upload an app**). If Teams does not let you, your Teams administrator uploads it in the Teams admin center and installs it for the people concerned. It can take some minutes to appear. Upload it again only when the box shows a new version.
+1. **Add Ziffr to Teams.** **Download the app file** and upload it in Teams (**Apps**, **Manage your apps**, **Upload an app**). If Teams does not let you, your Teams administrator uploads it in the Teams admin center and installs it for the people concerned. It can take some minutes to appear. Upload it again only when the row shows a new version.
 2. **Connect it.** **Open Teams and send** opens your chat with the Ziffr app with a `connect` message typed: press send within ten minutes. Under **Teams didn't open?** you can copy the message instead. A code works once, and only while you are still an Owner or Admin.
-3. The page updates by itself and says who connected and when. Connecting also links your own Teams account when the account that sent the message has the address you sign in with, unless you had already linked one with a code; **Your Teams** names the account, and **Not me** removes it. Otherwise connecting only connects the organisation, and each person links their own account. Sending someone else's code never links the sender. One Teams organisation can be connected to several Workspaces, each with a code of its own.
+3. The page updates by itself and says who connected and when. Connecting also links your own Teams account when the account that sent the message has the address you sign in with, unless you had already linked one with a code; **You** names the account, and **Not me** removes it. Otherwise connecting only connects the organisation, and each person links their own account. Sending someone else's code never links the sender. One Teams organisation can be connected to several Workspaces, each with a code of its own.
 
 When the app is added to a chat, and to `help` or a greeting, it says what it can and cannot do: it collects numbers and is no chat assistant. To an account it does not know it says how to link, in the same words whether or not the organisation is connected. These answers name no workspace, person or number, and one chat gets at most three an hour. A message without a number that it cannot use gets "I didn't understand that."
 
@@ -546,7 +562,7 @@ An answer on a card gets a short reply from the app, or the card changes. The Te
 
 Ziffr looks for a person only among the people of the connected organisation who have the Ziffr app: a member by the address they sign in with, a Contact by the address the Workspace keeps, compared with the sign-in name Teams gives. The email address Teams gives counts too, but only when it ends in the same domain as the sign-in name, because an administrator can set it to any address. Someone Ziffr does not find this way links their account with a code. Nobody can link another person's account, Owners and Admins included.
 
-- **Your address in Teams differs.** Under **Your Teams**, choose **Open Teams and send** (or **Link my Teams account** where Ziffr found another account by your address): Teams opens with a `link` message typed. Send it from your own account within ten minutes. A code works once. This link counts before any match by address. A code does not work from an account someone else in the workspace already linked with a code. **Not me** removes it; Ziffr may then find you by your address again.
+- **Your address in Teams differs.** Under **You** in the Microsoft Teams row, choose **Open Teams and send** (or **Link another account** where Ziffr found another account by your address): Teams opens with a `link` message typed. Send it from your own account within ten minutes. A code works once. This link counts before any match by address. A code does not work from an account someone else in the workspace already linked with a code. **Not me** removes it; Ziffr may then find you by your address again.
 - **A Contact's address differs.** The Contact makes a code on their [personal form](10-metrics.md#the-personal-form-link) with **Link my Teams account**, sends it to the app, and receives an email at the address the Workspace keeps. Nothing is connected until they open its link, type the four-digit number the app showed in their chat, and press **Confirm**, within 30 minutes. Three wrong numbers end the request, and at most three such emails go out in an hour and five in a day. Removing the Ziffr app in Teams disconnects them.
 
 Your Teams administrators can change addresses and take over accounts of the organisation. Connecting it means trusting them with that, as with Slack.
@@ -557,8 +573,8 @@ Ziffr emails a Member when a Telegram, Slack or Teams account becomes theirs in 
 
 | How the account became yours | What the email offers if it was not you |
 | --- | --- |
-| By your own link (**Connect Telegram**) or code (**Link my Slack account**) | A **Not you? Disconnect it** button. It opens a page, without signing in, that asks first; **Disconnect** there ends that connection and any link or code still waiting. The button works for that one connection only. After disconnecting Slack, Ziffr may find your own Slack account again by your email address. |
-| Slack found it by your email address | How to put your own in its place: **Open Connectors**, choose **Link my Slack account** and send the code from your own Slack account. An Owner or Admin can disconnect Slack. |
+| By your own link (**Connect Telegram**) or code (**Link my Slack account** or **Link another account**) | A **Not you? Disconnect it** button. It opens a page, without signing in, that asks first; **Disconnect** there ends that connection and any link or code still waiting. The button works for that one connection only. After disconnecting Slack, Ziffr may find your own Slack account again by your email address. |
+| Slack found it by your email address | How to put your own in its place: **Open Connectors**, choose **Link another account** under Slack and send the code from your own Slack account. An Owner or Admin can disconnect Slack. |
 
 Either way, also tell an Owner or Admin. Where this Ziffr has no secrets key (`ZIFFR_SECRETS_KEY`), there is no **Not you? Disconnect it** button: the email points you to **Connectors** instead.
 
@@ -575,22 +591,6 @@ An email that could not be sent does not count. Where this Ziffr sends no email,
 ### Claude and other AI assistants
 
 How to connect an AI assistant through the **MCP Server** is on **Connected assistants** in your own menu (see [Connecting an assistant](17-your-settings.md#connecting-an-assistant)), filled in with this Ziffr's address; **Channels** has one line that links there. It is not shown in the demo, which has no Access Keys. Assistants that use an **Access Key** need one made first (see [Access Keys](#access-keys)).
-
-### Connected systems
-
-One card per **Connector**, each with what it can do (receives values, sends reminders, sends questions and tasks, brings replies back, keeps task status in step) and its state. A badge says **Real** (it really goes out), **Simulated** (Ziffr only keeps it in the Outbox) or **Off**, followed by why and, in a **Trial Workspace**, the limit that applies, such as "To you only, at most 50 messages a day":
-
-| Connector | What it does |
-| --- | --- |
-| **Email** | Plain emails; replying to one answers in Ziffr. When this Ziffr sends email, the card says "Sends real email". Otherwise nothing goes out and Ziffr keeps what it would send in the Outbox. Whoever runs this Ziffr sets up its mail server, in the server's settings or on the [Installation settings](18-installation-settings.md) page; the card shows the change at once. |
-| **Slack** | Direct messages from the Ziffr app; answers in the thread come back. Real once Slack is connected. |
-| **Telegram** | Messages from Ziffr's bot in Telegram; replying to one answers in Ziffr. Real once the Workspace turned Telegram on, for everyone who connected their own Telegram. |
-| **WhatsApp** | Messages from the Workspace's own WhatsApp number, which Meta bills to its WhatsApp Business account (a [preview](#whatsapp)). Real once an Owner or Admin connected it and people linked their own WhatsApp; otherwise Ziffr only records what it would send. |
-| **Ticket system** | Not live yet, and not a choice for anyone's messages. The demo shows examples of it in its Outbox. |
-
-The cards for Slack, Microsoft Teams, Telegram and WhatsApp each have **How to set up**, which opens that app's page in the documentation ([Slack](../guides/slack.md), [Microsoft Teams](../guides/teams.md), [Telegram](../guides/telegram.md), [WhatsApp](../guides/whatsapp.md)) in a new tab. It says first what an Owner or Admin does, then what whoever runs Ziffr does once.
-
-If you stopped Prompts and reminders by email, a note at the top of **Channels** offers **Get them by email again**. On a card whose Connector is only simulated, an Installation Admin, and nobody else, gets **Set it up on Installation settings**, which also leads to an [Admin Address](18-installation-settings.md#an-address-of-its-own) where there is one.
 
 ### Who gets what, where
 

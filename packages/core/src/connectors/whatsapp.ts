@@ -9,7 +9,7 @@ export const whatsapp: Connector = {
   id: "whatsapp",
   label: "WhatsApp",
   sourceId: "whatsapp",
-  blurb: "Short messages from the Ziffr business number; answers come back.",
+  blurb: "Short messages from your own WhatsApp number; answers come back.",
   capabilities: ["reminders", "actions", "replies"],
   /** Their phone number, if the workspace has one. */
   address: (p) => p.phone ?? "no number",

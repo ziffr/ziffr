@@ -78,7 +78,7 @@ A **Connector** links Ziffr to an outside service people already use. Through it
 
 Each person sets a **Delivery Preference** under **Your channels**: where they want to receive questions, tasks, reminders and replies. The team sets a default, and whoever sends a question can choose another channel for that one message.
 
-The Outbox shows the newest 20 messages and a **Show older** button for the rest. A Guest sees on Connectors only the Channels page, with their own chat-account links, and the Outbox, not the Workspace's channel cards. Everything Ziffr sends shows up in the **Outbox**, newest first, with what it said, where it went and, for email and Slack, whether it was really sent.
+The Outbox shows the newest 20 messages and a **Show older** button for the rest. A Guest sees on Connectors only the Channels page, with their own chat-account links, and the Outbox, not the rows about how the Workspace is set up. Everything Ziffr sends shows up in the **Outbox**, newest first, with what it said, where it went and, for email and Slack, whether it was really sent.
 
 ### Send yourself a test message
 

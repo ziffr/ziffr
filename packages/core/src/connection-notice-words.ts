@@ -7,7 +7,7 @@ export type ChatService = "telegram" | "slack" | "teams" | "whatsapp";
 
 const SERVICE: Record<ChatService, string> = { telegram: "Telegram", slack: "Slack", teams: "Teams", whatsapp: "WhatsApp" };
 /** What the button that disconnects one's own account is called on the Connectors page. */
-const OWN_DISCONNECT: Record<ChatService, string> = { telegram: "Disconnect", slack: "Forget me on Slack", teams: "Not me", whatsapp: "Disconnect WhatsApp" };
+const OWN_DISCONNECT: Record<ChatService, string> = { telegram: "Disconnect", slack: "Forget me on Slack", teams: "Not me", whatsapp: "Disconnect" };
 
 /** Where the page that disconnects an account from an email's link lives, before the link's token. */
 export const DISCONNECT_PATH = "/api/disconnect-chat/";
@@ -58,7 +58,7 @@ export function connectedWords(n: { service: ChatService; workspace: string; whe
   const service = SERVICE[n.service];
   const found = n.by === "email";
   const action = found
-    ? `If this is your account, there is nothing to do. If it is not, open Connectors with the workspace “${n.workspace}” chosen, choose Link my ${service} account and send the code from your own ${service} account: it replaces this one. Tell an Owner or Admin of the workspace too; they can disconnect ${service}.`
+    ? `If this is your account, there is nothing to do. If it is not, open Connectors with the workspace “${n.workspace}” chosen, choose Link another account under ${service === "Teams" ? "Microsoft Teams" : service} and send the code from your own ${service} account: it replaces this one. Tell an Owner or Admin of the workspace too; they can disconnect ${service}.`
     : `If this was you, there is nothing to do. If it was not, ${n.disconnect ? "open the link below and press Disconnect" : `open Connectors with the workspace “${n.workspace}” chosen and choose ${OWN_DISCONNECT[n.service]} there`}, then tell an Owner or Admin of the workspace.`;
   return {
     subject: `${service} was connected to you in Ziffr`,
