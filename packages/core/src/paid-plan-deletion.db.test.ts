@@ -1,0 +1,116 @@
+// A running plan keeps the Organisation's last Workspace (GLOSSARY: Workspace Deletion Request, Organisation), against the database.
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { db } from "./db";
+import { setCloudFeatureOrganisation } from "./feature-access";
+import { deleteWorkspaceNow, LAST_PAID_WORKSPACE, requestWorkspaceDeletion, runWorkspaceDeletion, workspaceDeletionHeldByPlan } from "./workspace-deletion-request";
+
+const orgs: string[] = [];
+const spaces: string[] = [];
+const people: string[] = [];
+const before = process.env.ZIFFR_CLOUD_KEY;
+let wasHosted = false;
+
+beforeAll(async () => {
+  process.env.ZIFFR_CLOUD_KEY = "k".repeat(40);
+  wasHosted = !!(await db().from("installation_settings").select("name").eq("name", "ZIFFR_HOSTED").maybeSingle()).data;
+  await db().from("installation_settings").upsert({ name: "ZIFFR_HOSTED", value: "true" }).throwOnError();
+});
+afterAll(async () => {
+  if (before === undefined) delete process.env.ZIFFR_CLOUD_KEY;
+  else process.env.ZIFFR_CLOUD_KEY = before;
+  if (spaces.length) await db().from("workspaces").delete().in("id", spaces).throwOnError();
+  if (orgs.length) {
+    await db().from("feature_access_organisations").delete().in("organisation_id", orgs).throwOnError();
+    await db().from("organisations").delete().in("id", orgs).throwOnError();
+  }
+  if (people.length) await db().from("profiles").delete().in("id", people).throwOnError();
+  if (!wasHosted) await db().from("installation_settings").delete().eq("name", "ZIFFR_HOSTED").throwOnError();
+});
+
+const days = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
+const pay = (org: string, paidPlan: boolean) => setCloudFeatureOrganisation({ cloud: true } as never, org, { size: null, overrides: [], paidPlan });
+const exists = async (id: string) => !!(await db().from("workspaces").select("id").eq("id", id).maybeSingle()).data;
+const request = async (id: string) => (await db().from("workspace_deletions").select("workspace_id").eq("workspace_id", id).maybeSingle()).data;
+const ask = (id: string, by: string, byAdmin = false, ago = 0) =>
+  db().from("workspace_deletions").insert({ workspace_id: id, requested_by: by, by_installation_admin: byAdmin, requested_at: days(-ago), run_at: days(7 - ago) }).throwOnError();
+const actor = (workspaceId: string, personId: string) => ({ workspaceId, personId, role: "owner" as const });
+
+async function organisation(): Promise<string> {
+  const { data } = await db().from("organisations").insert({ name: "Plan test" }).select("id").single().throwOnError();
+  orgs.push(data.id as string);
+  return data.id as string;
+}
+async function person(): Promise<string> {
+  const id = `plan-${crypto.randomUUID()}`;
+  await db().from("profiles").insert({ id, role: "member", color: "#336699", name: "Plan Test", email: `${id}@ziffr.test` }).throwOnError();
+  people.push(id);
+  return id;
+}
+async function owned(org: string, owner: string, over: Record<string, unknown> = {}): Promise<string> {
+  const { data } = await db().from("workspaces").insert({ name: "Plan test", organisation_id: org, ...over }).select("id").single().throwOnError();
+  spaces.push(data.id as string);
+  await db().from("memberships").insert({ workspace_id: data.id, user_id: owner, role: "owner" }).throwOnError();
+  return data.id as string;
+}
+
+describe("a running plan keeps the Organisation's last Workspace", () => {
+  it("refuses to ask and to delete now for the last one, not for the others, until the plan has ended", async () => {
+    const org = await organisation();
+    const owner = await person();
+    const first = await owned(org, owner);
+    const second = await owned(org, owner);
+    await pay(org, true);
+    expect(await workspaceDeletionHeldByPlan(actor(first, owner))).toBe(false);
+    await requestWorkspaceDeletion(actor(first, owner), "Plan test");
+    // The first one waits to go, so asking for the second is asking for both.
+    await expect(requestWorkspaceDeletion(actor(second, owner), "Plan test")).rejects.toThrow(LAST_PAID_WORKSPACE);
+    await deleteWorkspaceNow(actor(first, owner), "Plan test");
+    expect(await exists(first)).toBe(false);
+
+    expect(await workspaceDeletionHeldByPlan(actor(second, owner))).toBe(true);
+    await expect(deleteWorkspaceNow(actor(second, owner), "Plan test")).rejects.toThrow(LAST_PAID_WORKSPACE);
+    await expect(requestWorkspaceDeletion(actor(second, owner), "Plan test")).rejects.toThrow(LAST_PAID_WORKSPACE);
+    expect((await db().rpc("delete_workspace_now", { p_workspace: second, p_person: owner })).data).toBe(false);
+    expect(await exists(second)).toBe(true);
+
+    await pay(org, false);
+    await deleteWorkspaceNow(actor(second, owner), "Plan test");
+    expect(await exists(second)).toBe(false);
+  });
+
+  it("ends a request made before the purchase and makes the trial ordinary", async () => {
+    const org = await organisation();
+    const owner = await person();
+    const only = await owned(org, owner, { trial_ends_at: days(3) });
+    await ask(only, owner);
+    await pay(org, true);
+    expect(await request(only)).toBeNull();
+    const { data } = await db().from("workspaces").select("trial_ends_at").eq("id", only).single().throwOnError();
+    expect(data.trial_ends_at).toBeNull();
+  });
+
+  it("does not delete on the day when the Organisation pays by then, but an Installation Admin's request runs", async () => {
+    const org = await organisation();
+    const owner = await person();
+    const only = await owned(org, owner);
+    await pay(org, true);
+    await ask(only, owner, false, 8);
+    expect((await db().rpc("delete_requested_workspace", { p_workspace: only })).data).toBe(false);
+    expect(await request(only)).toBeNull();
+    await ask(only, owner, false, 8);
+    expect(await runWorkspaceDeletion(only)).toBe("refused");
+    expect(await exists(only)).toBe(true);
+    await ask(only, owner, true, 8);
+    expect(await runWorkspaceDeletion(only)).toBe("deleted");
+    expect(await exists(only)).toBe(false);
+  });
+
+  it("is not claimed for deletion as an ended trial", async () => {
+    const org = await organisation();
+    await db().from("organisations").update({ paid_plan: true }).eq("id", org).throwOnError();
+    const only = await owned(org, await person(), { trial_ends_at: days(-30) });
+    expect((await db().rpc("claim_trial_for_deletion", { p_workspace: only })).data).toBe(false);
+    await db().from("organisations").update({ paid_plan: false }).eq("id", org).throwOnError();
+    expect((await db().rpc("claim_trial_for_deletion", { p_workspace: only })).data).toBe(true);
+  });
+});

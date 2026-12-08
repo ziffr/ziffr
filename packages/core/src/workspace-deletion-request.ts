@@ -3,7 +3,8 @@
 // asks. The request waits seven days, which the table forbids to shorten; any Owner may instead delete at once
 // (deleteWorkspaceNow; an Installation Admin never), and the other Owners are then told. For a request, every Owner is
 // emailed at once and a day before, with how to take the Workspace Export and how to cancel, and any Owner may cancel. The job decides
-// again on the day (still requested, not the demo or a Practice Workspace, no plan paid through Ziffr Cloud) and then
+// again on the day (still requested, not the demo or a Practice Workspace, no plan paid through Ziffr Cloud, and, for a
+// person's request, not the last Workspace of an Organisation with a running plan) and then
 // destroys the Workspace Key first and deletes the Workspace. The Installation's audit keeps its id, never its name, and
 // the operator never receives an export or any content: the emails name only the Workspace to its own Owners.
 // Security: the typed name is compared on the server with an attempt cap per person; ids are validated; nothing here
@@ -34,13 +35,28 @@ const FAILED = "Ziffr could not do that. Try again.";
 const DAY = 86_400_000;
 const day = (iso: string) => new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(new Date(iso));
 
-/** Why a Workspace may not be deleted on request, or null. Reads no content: the Workspace's kind and whether Ziffr Cloud set its limit. */
-async function whyNot(workspaceId: string): Promise<string | null> {
+/** The refusal for the last Workspace of an Organisation with a running plan. The app does not learn that a cancellation is
+ * coming, only that the plan has ended, so it holds until then. */
+export const LAST_PAID_WORKSPACE =
+  "This is the last Workspace of a running plan. The Billing Owner cancels the plan first, under Settings, Plan and billing. Once the plan has ended you can delete the Workspace.";
+
+/** Whether deleting would leave a running plan without a Workspace; the database decides, as it does again when deleting. */
+async function holdsPaidPlan(workspaceId: string, waitingLeaves: boolean): Promise<boolean> {
+  const { data, error } = await db().rpc("workspace_holds_paid_plan", { p_workspace: workspaceId, p_waiting_leaves: waitingLeaves });
+  if (error) throw new ServerFault(FAILED);
+  return data === true;
+}
+
+/** Why a Workspace may not be deleted on request, or null. Reads no content: the Workspace's kind and its plan. `person` is
+ * false for an Installation Admin's request, which a plan on the Organisation does not stop; `asking` counts Workspaces
+ * already waiting as gone. */
+async function whyNot(workspaceId: string, { person = true, asking = false } = {}): Promise<string | null> {
   if (workspaceId === DEMO_WORKSPACE_ID) return "The demo cannot be deleted.";
   if (await isPracticeWorkspace(workspaceId)) return "A Practice Workspace is deleted with Start over, not here.";
   const { data, error } = await db().from("workspace_limits").select("set_by").eq("workspace_id", workspaceId).maybeSingle();
   if (error) throw new ServerFault(FAILED);
   if (data?.set_by === "cloud") return "This Workspace has a paid plan. Cancel the plan first, then ask again.";
+  if (person && (await holdsPaidPlan(workspaceId, asking))) return LAST_PAID_WORKSPACE;
   return null;
 }
 
@@ -114,7 +130,7 @@ async function start(workspaceId: string, by: string, byAdmin: boolean, name: st
 export async function requestWorkspaceDeletion(actor: Actor, typedName: unknown): Promise<{ runAt: string }> {
   refuseInDemo(actor);
   if (actor.key || actor.role !== "owner") throw new Forbidden("Only an Owner can delete the Workspace.");
-  const refusal = await whyNot(actor.workspaceId);
+  const refusal = await whyNot(actor.workspaceId, { asking: true });
   if (refusal) throw new Refused(refusal);
   const { data: ws, error } = await db().from("workspaces").select("name").eq("id", actor.workspaceId).single();
   if (error) throw new ServerFault(FAILED);
@@ -128,7 +144,7 @@ export async function requestWorkspaceDeletion(actor: Actor, typedName: unknown)
 export async function requestWorkspaceDeletionAsAdmin(actor: InstallationActor, workspaceId: unknown, typedName: unknown): Promise<{ runAt: string }> {
   await actingAdmin(actor, { fresh: true });
   if (typeof workspaceId !== "string" || !UUID.test(workspaceId)) throw new Refused("There is no such Workspace any more.");
-  const refusal = await whyNot(workspaceId);
+  const refusal = await whyNot(workspaceId, { person: false });
   if (refusal) throw new Refused(refusal);
   const { data: ws, error } = await db().from("workspaces").select("name").eq("id", workspaceId).maybeSingle();
   if (error) throw new ServerFault(FAILED);
@@ -192,6 +208,24 @@ export async function deleteWorkspaceNow(actor: Actor, typedName: unknown, trans
   await mailDeletedNow(others, name, transport);
 }
 
+/** Tells every Owner a waiting deletion ended because the plan is running. Names only the Workspace, to its own Owners;
+ * never throws. */
+export async function tellOwnersKeptForPlan(workspaceId: string, name: string): Promise<void> {
+  try {
+    await emailOwners(workspaceId, "Your Ziffr Workspace will not be deleted",
+      `The Workspace "${name}" is the last one of a running plan, so it was not deleted and the request to delete it has ended. To delete it, the Billing Owner cancels the plan first, under Settings, Plan and billing; once the plan has ended, an Owner can ask again in Workspace settings.`);
+  } catch {
+    console.error("Workspace deletion: the Owners could not be told it stays");
+  }
+}
+
+/** Whether this Workspace is held by a running plan, so the settings page says so instead of offering deletion. Owners and
+ * Admins only; false for anyone else, so it tells nobody more than their Plan and billing page does. */
+export async function workspaceDeletionHeldByPlan(actor: Actor): Promise<boolean> {
+  if (actor.key || (actor.role !== "owner" && actor.role !== "admin") || actor.workspaceId === DEMO_WORKSPACE_ID) return false;
+  return holdsPaidPlan(actor.workspaceId, true);
+}
+
 /** The day this Workspace will be deleted, for its Owners and Admins; null for anyone else or when nothing waits. */
 export async function workspaceDeletionNotice(actor: Actor): Promise<{ runAt: string } | null> {
   if (actor.key || (actor.role !== "owner" && actor.role !== "admin") || actor.workspaceId === DEMO_WORKSPACE_ID) return null;
@@ -239,14 +273,20 @@ export async function runWorkspaceDeletion(workspaceId: string): Promise<Workspa
   const now = Date.now();
   const lapsed = new Date(now - RUN_LEASE_MINUTES * 60_000).toISOString();
   const { data: claimed, error } = await db().from("workspace_deletions").update({ run_started_at: new Date(now).toISOString() })
-    .eq("workspace_id", workspaceId).lte("run_at", new Date(now).toISOString()).or(`run_started_at.is.null,run_started_at.lt.${lapsed}`).select("workspace_id");
+    .eq("workspace_id", workspaceId).lte("run_at", new Date(now).toISOString()).or(`run_started_at.is.null,run_started_at.lt.${lapsed}`).select("workspace_id, by_installation_admin");
   if (error) throw new ServerFault(FAILED);
   if (!claimed?.length) return (await db().from("workspace_deletions").select("workspace_id").eq("workspace_id", workspaceId).maybeSingle()).data ? "busy" : "none";
   try {
-    const why = await whyNot(workspaceId);
+    const why = await whyNot(workspaceId, { person: !claimed[0].by_installation_admin });
     if (why) {
       await db().from("workspace_deletions").delete().eq("workspace_id", workspaceId);
       await db().from("installation_audit_events").insert({ actor_id: null, actor_name: "Ziffr", kind: "workspace.deletion_refused", subject: workspaceId });
+      if (why === LAST_PAID_WORKSPACE) {
+        // A trial the plan left alone while its deletion waited becomes an ordinary Workspace now.
+        await settlePaidPlanOfWorkspace(workspaceId);
+        const { data: ws } = await db().from("workspaces").select("name").eq("id", workspaceId).maybeSingle();
+        await tellOwnersKeptForPlan(workspaceId, String(ws?.name ?? "your Workspace"));
+      }
       return "refused";
     }
     const done = await deleteWorkspaceWith(workspaceId, () => db().rpc("delete_requested_workspace", { p_workspace: workspaceId }), true);

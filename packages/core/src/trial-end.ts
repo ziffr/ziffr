@@ -197,7 +197,7 @@ export async function closeEndedTrials(now = new Date()): Promise<number> {
  * half-way what is left cannot be opened, with the Installation's one audit line by its id, never its name; then the
  * workspace (its rows go with it), the person rows of its Contacts and Feeds, and its Owner with their sign-in when
  * they are in no other workspace. A trial that is already gone is left as it is. */
-async function deleteTrial(workspaceId: string): Promise<void> {
+async function deleteTrial(workspaceId: string): Promise<boolean> {
   const [{ data: members }, { data: contacts }, { data: feeds }] = await Promise.all([
     db().from("memberships").select("user_id").eq("workspace_id", workspaceId),
     db().from("contacts").select("person_id").eq("workspace_id", workspaceId),
@@ -206,7 +206,7 @@ async function deleteTrial(workspaceId: string): Promise<void> {
   // Only a trial or a cancelled Workspace is deleted here, and it is claimed in one statement first: a reopening (Ziffr
   // Cloud undoing a cancellation) can no longer win, so the two never interleave. The key is destroyed only after that.
   const { data: claimed } = await db().rpc("claim_trial_for_deletion", { p_workspace: workspaceId });
-  if (claimed !== true) return;
+  if (claimed !== true) return false;
   // What is still open is closed, and everything queued is sent now: the send rows go with the Workspace, its key next.
   await closeForSystem(workspaceId, { statuses: ["open", "answered"] }, "workspace_closing");
   await sendWebhooksNow(workspaceId);
@@ -226,6 +226,7 @@ async function deleteTrial(workspaceId: string): Promise<void> {
     if (e3) throw new Error("A member of the trial could not be deleted.");
     if (typeof authUser === "string") await db().auth.admin.deleteUser(authUser);
   }
+  return true;
 }
 
 /** The days a trial's data stays: the later of the days promised (kept at its reminder or closing; the usual 7 for one
@@ -250,8 +251,7 @@ export async function deleteExpiredTrials(now = new Date()): Promise<number> {
   // Each on its own: one that fails waits for the next run and never holds back the others.
   for (const w of data ?? []) {
     try {
-      await deleteTrial(w.id as string);
-      n++;
+      if (await deleteTrial(w.id as string)) n++;
     } catch (e) {
       console.error(`Trial ${w.id} could not be deleted: ${(e as Error).message}`);
     }
