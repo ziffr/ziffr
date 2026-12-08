@@ -1,6 +1,6 @@
 // Feature Access push shapes (spec 0081): a partial plan is fine, an unknown key, a repeated key or a blank reason is not.
 import { describe, expect, it } from "vitest";
-import { Account, Size } from "./feature-access-schemas";
+import { Account, OrganisationAccess, Size } from "./feature-access-schemas";
 
 describe("Size", () => {
   it("takes a partial values object", () => {
@@ -29,5 +29,26 @@ describe("Account", () => {
     expect(Account.safeParse({ account: "a", size: null, overrides: [ov("release_lists"), ov("release_lists")] }).success).toBe(false);
     expect(Account.safeParse({ account: "a", size: null, overrides: [ov("release_lists", "   ")] }).success).toBe(false);
     expect(Account.safeParse({ account: "a", size: null, overrides: [ov("release_lists")] }).success).toBe(true);
+  });
+});
+
+const body = (extra: Record<string, unknown>) => OrganisationAccess.safeParse({ size: "Team", overrides: [], ...extra }).success;
+
+describe("the Organisation plan body", () => {
+  it("takes a coming change or an end, by day or time", () => {
+    expect(body({})).toBe(true);
+    expect(body({ scheduled: null })).toBe(true);
+    expect(body({ scheduled: { size: "Founder", on: "2027-01-31" } })).toBe(true);
+    expect(body({ scheduled: { size: null, on: "2027-01-31T23:00:00Z" } })).toBe(true);
+  });
+
+  it("refuses anything else, and any field it does not know", () => {
+    expect(body({ scheduled: { size: null } })).toBe(false);
+    expect(body({ scheduled: { on: "2027-01-31" } })).toBe(false);
+    expect(body({ scheduled: { size: "<b>", on: "2027-01-31" } })).toBe(false);
+    expect(body({ scheduled: { size: null, on: "31.01.2027" } })).toBe(false);
+    expect(body({ scheduled: { size: null, on: "2027-01-31", price: 1 } })).toBe(false);
+    // The body was already strict before this field, so a version without it answers 400 to a call that carries it.
+    expect(body({ unknown: null })).toBe(false);
   });
 });

@@ -14,6 +14,7 @@ import { billingOwnerName, billingScreen, workspacesPaidBy } from "@ziffr/core/b
 import { trialStatus } from "@ziffr/core/trial-end";
 import { cloudUrl, handoverOffered } from "@ziffr/core/cloud-api";
 import { upgradeOffer } from "@ziffr/core/upgrade-offer";
+import { organisationBoughtPlan } from "@ziffr/core/plan-status";
 import { PlanCard } from "../workspace/size-usage";
 import { BillingSection } from "../workspace/billing";
 import { PlanEmbed } from "./plan-embed";
@@ -49,12 +50,13 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       </FormPage>
     );
   }
+  const plan = await organisationBoughtPlan(actor).catch(() => null);
   const status = await trialStatus(actor.workspaceId);
   const numbers = status && !status.ended ? await trialMetricNumbers(actor) : null;
   const trial = status && numbers ? { endsAt: status.endsAt, daysLeft: status.daysLeft, keeps: status.keeps, metrics: numbers.inTrial, afterwards: hosted && status.keeps ? numbers.afterwards : null } : null;
   return (
     <FormPage title="Plan and billing" sub={sub(paid.length)}>
-      <PlanCard usage={usage} trial={trial} owner={actor.role === "owner"} offer={offer} cloud={cloud} framed={!!service} paid={paid}>
+      <PlanCard usage={usage} plan={plan} trial={trial} owner={actor.role === "owner"} offer={offer} cloud={cloud} framed={!!service} paid={paid}>
         {billing
           ? <BillingSection me={actor.personId} billingOwner={billing.billingOwner} pending={billing.pending} owners={billing.owners} />
           : <p className="text-sm">{payer ? <>Billing Owner: <span className="font-medium">{payer}</span>.</> : "This Workspace has no Billing Owner."}</p>}

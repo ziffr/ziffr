@@ -2,8 +2,16 @@
 // a person paid or started a trial with Ziffr Cloud. It grants nothing: it only reads whether Ziffr Cloud has pushed a plan
 // for the person's Organisation, and words what to tell them. Nothing in the address it was opened with is trusted.
 import { Forbidden, type Actor } from "./actor";
+import { billingOwnerOf } from "./billing-owner";
+import { cloudEnabled } from "./cloud-api";
 import { db } from "./db";
-import { organisationFeatureAccess, payerOf } from "./feature-access";
+import { resolveGuestAllowance } from "./guest-allowance";
+import { resolvePeopleAllowance } from "./people-allowance";
+import { isPracticeWorkspace } from "./practice";
+import { DEMO_WORKSPACE_ID } from "./team";
+import { resolveWorkspaceAllowance } from "./workspace-allowance";
+import { limitOf } from "./workspace-limits";
+import { organisationFeatureAccess, payerOf, type PlanScheduled } from "./feature-access";
 import type { PlanStatus } from "./activating-words";
 
 export type { PlanStatus } from "./activating-words";
@@ -26,4 +34,51 @@ export async function organisationPlanStatus(actor: Actor, now = new Date()): Pr
   // A plan whose every date has passed is not active; the daily sweep of Ziffr Cloud clears it later.
   const lapsed = endsAt !== null && new Date(endsAt).getTime() <= now.getTime();
   return { active: size !== null && !lapsed, size, endsAt: lapsed ? null : endsAt };
+}
+
+/** A bought plan as the Plan and billing page shows it: its name, a coming change, the Metrics all Workspaces share (and
+ * how many of them are used, for the Billing Owner only), and the most Workspaces, people and Guests (null: no limit). */
+export type BoughtPlan = {
+  name: string;
+  scheduled: PlanScheduled | null;
+  pool: { metrics: number; used: number | null } | null;
+  workspaces: number | null;
+  people: number | null;
+  guests: number | null;
+};
+
+/** The plan of the Organisation of the Actor's Workspace, or null where it has none, so the page says what it said before.
+ * Owners and Admins only. Numbers and plan names, never a price or anything naming another Workspace; the count across
+ * Workspaces goes to the Billing Owner alone. */
+export async function organisationBoughtPlan(actor: Actor, now = new Date()): Promise<BoughtPlan | null> {
+  if (actor.key || (actor.role !== "owner" && actor.role !== "admin")) throw new Forbidden();
+  if (!cloudEnabled() || actor.workspaceId === DEMO_WORKSPACE_ID || (await isPracticeWorkspace(actor.workspaceId))) return null;
+  const status = await organisationPlanStatus(actor, now);
+  const id = (await payerOf(actor)).id;
+  const [org, pool] = await Promise.all([
+    db().from("organisations").select("implicit, paid_plan, plan_scheduled_on, plan_scheduled_size").eq("id", id).maybeSingle(),
+    db().from("organisation_pools").select("metrics, used").eq("organisation_id", id).maybeSingle(),
+  ]);
+  if (org.error || pool.error) throw new Error("The plan could not be read.");
+  if (!org.data || org.data.implicit || (org.data.paid_plan !== true && !status.active)) return null;
+  const on = org.data.plan_scheduled_on as string | null;
+  const mayCount = pool.data ? (await billingOwnerOf(actor.workspaceId)) === actor.personId : false;
+  const [workspaces, people, guests] = await Promise.all([resolveWorkspaceAllowance(id, now), resolvePeopleAllowance(id, now), resolveGuestAllowance(id, now)]);
+  return {
+    name: status.size ?? "Paid plan",
+    // A day that has passed is no longer coming.
+    scheduled: on && new Date(on) > now ? { size: (org.data.plan_scheduled_size as string | null) ?? null, on } : null,
+    pool: pool.data ? { metrics: pool.data.metrics as number, used: mayCount ? (pool.data.used as number) : null } : null,
+    workspaces, people, guests,
+  };
+}
+
+/** Whether the menu offers Plan and billing to this person: an Owner or Admin where there is a billing service (Ziffr
+ * Cloud) or a limit on the Workspace's Metrics. Without both there is nothing to see there. */
+export async function planInMenu(actor: Actor): Promise<boolean> {
+  if (actor.key || (actor.role !== "owner" && actor.role !== "admin")) return false;
+  if (cloudEnabled() || (await limitOf(actor.workspaceId))) return true;
+  const pooled = await db().from("organisation_pools").select("organisation_id").eq("organisation_id", (await payerOf(actor)).id).maybeSingle();
+  if (pooled.error) throw new Error("The plan could not be read.");
+  return !!pooled.data;
 }

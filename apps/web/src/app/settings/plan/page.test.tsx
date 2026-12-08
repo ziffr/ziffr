@@ -3,6 +3,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const bought = vi.hoisted(() => ({ plan: null as unknown }));
 const billing = vi.hoisted(() => ({ owner: "me" }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/lib/viewer", () => ({ currentActor: async () => ({ personId: "me", role: "owner", workspaceId: "w" }) }));
@@ -11,6 +12,7 @@ vi.mock("@ziffr/core/workspace-usage", () => ({ sizeAndUsage: async () => null, 
 vi.mock("@ziffr/core/billing-owner", () => ({ billingOwnerName: vi.fn(), billingScreen: async () => ({ billingOwner: { id: billing.owner }, pending: null, owners: [] }), workspacesPaidBy: async () => [] }));
 vi.mock("@ziffr/core/trial-end", () => ({ trialStatus: async () => null }));
 vi.mock("@ziffr/core/cloud-api", () => ({ cloudUrl: () => "https://cloud.example", handoverOffered: () => true }));
+vi.mock("@ziffr/core/plan-status", () => ({ organisationBoughtPlan: async () => bought.plan }));
 vi.mock("@ziffr/core/upgrade-offer", () => ({ upgradeOffer: async () => null }));
 vi.mock("../workspace/billing", () => ({ BillingSection: () => null }));
 vi.mock("./plan-embed", () => ({ PlanEmbed: () => <div data-frame /> }));
@@ -19,7 +21,16 @@ import PlanPage from "./page";
 const page = async (view?: string) => renderToStaticMarkup(await PlanPage({ searchParams: Promise.resolve({ view }) }));
 
 describe("Plan and billing page", () => {
-  beforeEach(() => { billing.owner = "me"; });
+  beforeEach(() => { billing.owner = "me"; bought.plan = null; });
+
+  it("names a bought plan, what it holds and what is coming", async () => {
+    bought.plan = { name: "Team", scheduled: { size: null, on: "2027-01-31" }, pool: null, workspaces: 3, people: 10, guests: null };
+    const html = await page();
+    expect(html).toContain("Team");
+    expect(html).not.toContain("No plan");
+    expect(html).toContain("Ends on 2027-01-31");
+    expect(html).toContain("up to 3 Workspaces and 10 people");
+  });
 
   it("opens on the card, without the frame", async () => {
     const html = await page();
