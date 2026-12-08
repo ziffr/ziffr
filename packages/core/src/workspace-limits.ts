@@ -83,7 +83,8 @@ export function limitRefusal(count: number, limit: WorkspaceLimit, graceOn: Date
   const what = limit.label ? `its ${limit.label} plan` : "its limit";
   const allows = count > limit.metrics ? `, more than the ${limit.metrics.toLocaleString("en-US")} ${what} allows` : `, as many as ${what} allows`;
   const change = limit.label ? "ask an Owner to change the plan" : "ask whoever runs this Ziffr to raise the limit";
-  const grace = graceOn ? ` The Workspace had its ${graceDays} days over the limit recently; the next ones are possible from ${graceOn.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}.` : "";
+  // With no days over the limit there is no such period to speak of.
+  const grace = graceOn && graceDays > 0 ? ` The Workspace had its ${graceDays === 1 ? "1 day" : `${graceDays} days`} over the limit recently; the next ${graceDays === 1 ? "one is" : "ones are"} possible from ${graceOn.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}.` : "";
   return `${holds}${allows}.${grace} Archive a Metric, or ${change}.`;
 }
 
@@ -221,14 +222,14 @@ export async function newMetricRefusal(actor: Actor): Promise<string | null> {
   if (!can(actor, "create")) return null;
   const limit = await limitOf(actor.workspaceId);
   if (!limit) return null;
-  const [count, { data }] = await Promise.all([
-    metricCount(actor.workspaceId),
+  const [count, grace, { data }] = await Promise.all([
+    metricCount(actor.workspaceId), graceNow(),
     db().from("workspaces").select("over_limit_since, last_grace_started_at").eq("id", actor.workspaceId).maybeSingle(),
   ]);
   const since = data?.over_limit_since ? new Date(data.over_limit_since as string) : null;
   const last = data?.last_grace_started_at ? new Date(data.last_grace_started_at as string) : null;
   const now = new Date();
-  return limitRule(count, limit.metrics, since, now, last) === "refuse" ? limitRefusal(count, limit, since ? null : nextGraceOn(last, now)) : null;
+  return limitRule(count, limit.metrics, since, now, last, grace) === "refuse" ? limitRefusal(count, limit, since ? null : nextGraceOn(last, now, grace.every), grace.days) : null;
 }
 
 /** Whether one person may own only one Workspace on the Installation's default limit (ZIFFR_ONE_DEFAULT_PER_PERSON=1,

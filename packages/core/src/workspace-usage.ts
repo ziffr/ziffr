@@ -84,8 +84,10 @@ export function overLimitBanner(u: Usage): string | null {
   if (u.limit === null || !u.overSince || u.metrics <= u.limit) return null;
   const size = u.label ? `its ${u.label} plan` : "its limit";
   const holds = `This Workspace holds ${u.metrics.toLocaleString("en-US")} Metrics, more than the ${u.limit.toLocaleString("en-US")} ${size} allows.`;
+  // No days over the limit: the limit simply holds, so say what to do instead.
+  if (u.waiting && u.graceDays === 0) return `${holds} New Metrics wait now. Archive Metrics you no longer track, or change the plan. Everything else keeps working.`;
   return u.waiting
-    ? `${holds} New Metrics wait now${u.nextGraceOn ? `; the next ${u.graceDays} days over the limit are possible from ${dayWords(u.nextGraceOn)}` : ""}. Everything else keeps working.`
+    ? `${holds} New Metrics wait now${u.nextGraceOn ? `; the next ${u.graceDays === 1 ? "1 day over the limit is" : `${u.graceDays} days over the limit are`} possible from ${dayWords(u.nextGraceOn)}` : ""}. Everything else keeps working.`
     : `${holds} New Metrics can be made until ${dayWords(u.graceEnds!)}. Everything else keeps working.`;
 }
 
@@ -114,10 +116,11 @@ export async function sendLimitNotices(now: Date = new Date()): Promise<number> 
   return sent;
 }
 
-/** The words of the two emails. */
-function noticeWords(kind: "started" | "ended", u: Usage): { subject: string; text: string } {
+/** The words of the two emails. With no days over the limit there is only the second, which says nothing about days. */
+export function noticeWords(kind: "started" | "ended", u: Usage): { subject: string; text: string } {
   const size = u.label ? `its ${u.label} plan` : "its limit";
-  return kind === "started"
+  const ended = u.graceDays === 0 ? "" : u.graceDays === 1 ? "The 1 day over the limit has ended. " : `The ${u.graceDays} days over the limit have ended. `;
+  return kind === "started" && u.graceDays > 0
     ? { subject: "Your Workspace is over its limit", text: `Your Workspace holds ${u.metrics} Metrics, more than the ${u.limit} ${size} allows. Until ${dayWords(u.graceEnds!)} new Metrics can still be made, up to ${u.room}. After that they wait until it holds fewer than ${u.limit}. Everything else keeps working, and values keep arriving. Archive Metrics you no longer track, or change the plan.` }
-    : { subject: "New Metrics now wait in your Workspace", text: `The ${u.graceDays} days over the limit have ended. Your Workspace holds ${u.metrics} Metrics and ${size} allows ${u.limit}, so new Metrics wait until it holds fewer. Everything else keeps working, and values keep arriving. Archive Metrics you no longer track, or change the plan.` };
+    : { subject: "New Metrics now wait in your Workspace", text: `${ended}Your Workspace holds ${u.metrics} Metrics and ${size} allows ${u.limit}, so new Metrics wait until it holds fewer. Everything else keeps working, and values keep arriving. Archive Metrics you no longer track, or change the plan.` };
 }
