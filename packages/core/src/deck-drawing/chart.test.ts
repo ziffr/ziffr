@@ -184,7 +184,7 @@ it("keeps a column's value by its own column when the target line is in the way"
       { name: "Target", values: [93, 6, 100], color: "ink", as: "level" },
     ],
   });
-  values.forEach((v, i) => {
+  values.forEach((v) => {
     const label = said(String(v))!;
     expect(Math.abs(label.y + label.h / 2 - scale.y(v)), String(v)).toBeLessThan(label.h * 1.2);
     for (const line of rects.filter((r) => !r.alt?.includes("Value"))) expect(meet(label, line), String(v)).toBe(false);

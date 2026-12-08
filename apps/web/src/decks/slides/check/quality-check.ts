@@ -1,7 +1,8 @@
 // The automatic half of the quality bar for slides (spec 0069; GLOSSARY: Slide): measures one slide as the browser laid
 // it out and says what fails. It checks that nothing stands outside its place, is clipped or overlaps, that headlines
 // keep to their lines, words to the type scale and colours to a readable contrast, and that every slide carries what
-// every slide must. This file is bundled into the test page by slides.browser.test.ts; it runs nowhere else.
+// every slide must; on charts, that a value stands by its mark, none is left out though there is room, and no level
+// line runs through words. This file is bundled into the test page by slides.browser.test.ts; it runs nowhere else.
 import type { Box } from "@ziffr/core/deck-drawing/objects";
 
 /** What the drawing says a slide's places are. */

@@ -132,7 +132,11 @@ function draw({ title, unit, columns, higher, aims = [] }: BridgeContent, { x, y
     if (aim) {
       // Light where it runs inside the strong column.
       for (const v of aim.values) marks.push(pen.rect({ x: left, y: at(v) - 0.75, w: wide, h: 1.5 }, fill(c) === "accent" && at(v) > upper + 2 ? "onaccent" : "ink", { alt: aim.words }));
-      words.push(pen.text({ x: x + i * band, y: over - (under ? 19 : 38), w: band, h: 17 }, [measure.fit(aim.words, band, { size: 12 }, 1)], { size: 12, color: "muted", align: "center", line: 1.3, wrap: false }));
+      // A target far down inside its column is named there, by its line, not up at the figure.
+      const line = Math.min(...aim.values.map(at));
+      const inside = !under && line > upper + 60 && measure.width(aim.words, { size: 12 }) <= wide - 8;
+      const color: Role = !inside ? "muted" : fill(c) === "accent" ? "onaccent" : "ink";
+      words.push(pen.text({ x: x + i * band, y: inside ? line - 19 : over - (under ? 19 : 38), w: band, h: 17 }, [measure.fit(aim.words, band, { size: 12 }, 1)], { size: 12, color, align: "center", line: 1.3, wrap: false }));
     }
     words.push(
       pen.text({ x: x + i * band, y: under ? upper + tall + 2 : over - 21, w: band, h: 19 }, [measure.fit(c.text, band, { size: 14, bold: true }, 1)], {

@@ -297,7 +297,7 @@ describe("the deck slides in a browser", () => {
     const designs = Object.keys(DECK_DESIGNS) as DeckDesignId[];
     const shots: string[] = [];
     await page.setViewportSize({ width: 1280, height: 720 });
-    for (const [i, name] of (process.env.ZIFFR_STRESS_CASES?.split(";") ?? HARDEST).entries()) {
+    for (const [i, name] of HARDEST.entries()) {
       const stress = all.get(name)!;
       const design = designs[i % designs.length]!;
       const input = realistic(design, "ziffr-light", { slides: [slideOf(stress.slide.type, stress.slide)], data: { ...DECK.data, ...stress.data } });
