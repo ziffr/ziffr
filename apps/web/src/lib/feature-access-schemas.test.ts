@@ -51,4 +51,12 @@ describe("the Organisation plan body", () => {
     // The body was already strict before this field, so a version without it answers 400 to a call that carries it.
     expect(body({ unknown: null })).toBe(false);
   });
+
+  it("takes a payment problem with a real day only", () => {
+    expect(body({ paymentProblem: null })).toBe(true);
+    expect(body({ paymentProblem: { endsOn: "2027-01-31" } })).toBe(true);
+    for (const bad of [{}, { endsOn: "2027-02-30" }, { endsOn: "2027-01-31T00:00:00Z" }, { endsOn: null }, { endsOn: "2027-01-31", amount: 1 }, true]) {
+      expect(body({ paymentProblem: bad })).toBe(false);
+    }
+  });
 });

@@ -7,11 +7,12 @@ import { cloudEnabled } from "./cloud-api";
 import { db } from "./db";
 import { resolveGuestAllowance } from "./guest-allowance";
 import { resolvePeopleAllowance } from "./people-allowance";
+import { planDayStillComing } from "./paid-plan";
 import { isPracticeWorkspace } from "./practice";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { resolveWorkspaceAllowance } from "./workspace-allowance";
 import { limitOf } from "./workspace-limits";
-import { organisationFeatureAccess, payerOf, type PlanScheduled } from "./feature-access";
+import { organisationFeatureAccess, payerOf, type PlanPaymentProblem, type PlanScheduled } from "./feature-access";
 import type { PlanStatus } from "./activating-words";
 
 export type { PlanStatus } from "./activating-words";
@@ -36,11 +37,12 @@ export async function organisationPlanStatus(actor: Actor, now = new Date()): Pr
   return { active: size !== null && !lapsed, size, endsAt: lapsed ? null : endsAt };
 }
 
-/** A bought plan as the Plan and billing page shows it: its name, a coming change, the Metrics all Workspaces share (and
+/** A bought plan as the Plan and billing page shows it: its name, a coming change, a payment that did not go through, the Metrics all Workspaces share (and
  * how many of them are used, for the Billing Owner only), and the most Workspaces, people and Guests (null: no limit). */
 export type BoughtPlan = {
   name: string;
   scheduled: PlanScheduled | null;
+  paymentProblem: PlanPaymentProblem | null;
   pool: { metrics: number; used: number | null } | null;
   workspaces: number | null;
   people: number | null;
@@ -56,18 +58,20 @@ export async function organisationBoughtPlan(actor: Actor, now = new Date()): Pr
   const status = await organisationPlanStatus(actor, now);
   const id = (await payerOf(actor)).id;
   const [org, pool] = await Promise.all([
-    db().from("organisations").select("implicit, paid_plan, plan_scheduled_on, plan_scheduled_size").eq("id", id).maybeSingle(),
+    db().from("organisations").select("implicit, paid_plan, plan_scheduled_on, plan_scheduled_size, plan_payment_ends_on").eq("id", id).maybeSingle(),
     db().from("organisation_pools").select("metrics, used").eq("organisation_id", id).maybeSingle(),
   ]);
   if (org.error || pool.error) throw new Error("The plan could not be read.");
   if (!org.data || org.data.implicit || (org.data.paid_plan !== true && !status.active)) return null;
   const on = org.data.plan_scheduled_on as string | null;
+  const payBy = org.data.plan_payment_ends_on as string | null;
   const mayCount = pool.data ? (await billingOwnerOf(actor.workspaceId)) === actor.personId : false;
   const [workspaces, people, guests] = await Promise.all([resolveWorkspaceAllowance(id, now), resolvePeopleAllowance(id, now), resolveGuestAllowance(id, now)]);
   return {
     name: status.size ?? "Paid plan",
     // A day that has passed is no longer coming.
-    scheduled: on && new Date(on) > now ? { size: (org.data.plan_scheduled_size as string | null) ?? null, on } : null,
+    scheduled: on && planDayStillComing(on, now) ? { size: (org.data.plan_scheduled_size as string | null) ?? null, on } : null,
+    paymentProblem: payBy && planDayStillComing(payBy, now) ? { endsOn: payBy } : null,
     pool: pool.data ? { metrics: pool.data.metrics as number, used: mayCount ? (pool.data.used as number) : null } : null,
     workspaces, people, guests,
   };

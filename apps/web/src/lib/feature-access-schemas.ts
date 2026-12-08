@@ -31,6 +31,9 @@ export const Account = z.object({
 // A coming change: `size` null says the plan ends. `on` is a day (2027-01-31) or a time in UTC.
 const Scheduled = z.object({ size: plain(60).nullable(), on: z.union([z.iso.date(), z.iso.datetime()]) }).strict();
 
+// A payment that did not go through: the day the plan ends unless the card is updated.
+const PaymentProblem = z.object({ endsOn: z.iso.date() }).strict();
+
 /** PUT body for one Organisation (Cloud API v2, spec 0086 step 2): its plan and overrides, the shapes of an account's push.
- * `scheduled` left out keeps what is stored; null says nothing is coming. */
-export const OrganisationAccess = Account.omit({ account: true }).extend({ paidPlan: z.boolean().optional(), scheduled: Scheduled.nullable().optional() });
+ * `scheduled` and `paymentProblem` left out keep what is stored; null says there is none. */
+export const OrganisationAccess = Account.omit({ account: true }).extend({ paidPlan: z.boolean().optional(), scheduled: Scheduled.nullable().optional(), paymentProblem: PaymentProblem.nullable().optional() });
