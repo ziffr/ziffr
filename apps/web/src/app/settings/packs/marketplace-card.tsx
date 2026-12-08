@@ -102,7 +102,9 @@ export function MarketplacePackCard({ listing: l, drawing, because, installed, p
       <div className="flex flex-1 flex-col gap-0.5 px-3 py-2">
         <div className="flex flex-wrap items-start justify-between gap-x-2">
           <h4 className="min-w-0 text-base leading-snug font-medium [overflow-wrap:anywhere]">
-            <Button type="button" variant="ghost" size="text" className="font-medium hover:bg-transparent after:absolute after:inset-0 after:z-10 aria-disabled:after:cursor-progress" aria-disabled={pending || undefined} onClick={() => { if (!pending) onOpen(); }}>{l.name}</Button>
+            {/* The button is stretched over the card. aria-haspopup also keeps Button's press-down shift off it: while
+                shifted, the stretched area would shrink to the name, and a press beside the name would never click. */}
+            <Button type="button" aria-haspopup="dialog" variant="ghost" size="text"className="font-medium hover:bg-transparent after:absolute after:inset-0 after:z-10 aria-disabled:after:cursor-progress" aria-disabled={pending || undefined} onClick={() => { if (!pending) onOpen(); }}>{l.name}</Button>
           </h4>
           {installed && <span className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs"><Check aria-hidden className="size-3" /> Installed</span>}
         </div>
