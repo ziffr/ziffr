@@ -6,12 +6,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowLeft, ArrowUp, BellRing, Camera, CheckCheck, CircleUserRound, ListChecks, Lock, Megaphone, Plus, Play, ScanSearch, Send, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, BellRing, Camera, CheckCheck, CircleUserRound, Copy, ListChecks, Lock, Megaphone, Plus, Play, ScanSearch, Send, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { closeWorkflowPeriod, deleteWorkflow, runTodayNow, runWorkflowsNow, saveWorkflow, setMetricWorkflow } from "@/app/workflow-actions";
+import { closeWorkflowPeriod, deleteWorkflow, duplicateWorkflow, runTodayNow, runWorkflowsNow, saveWorkflow, setMetricWorkflow } from "@/app/workflow-actions";
 import type { RunInfo } from "@ziffr/core/workflows";
 import { dueDate, stepLabel, STEP_TITLE, workingPeriod } from "@ziffr/core/workflow-rules";
 import { CHECKLIST_DAYS_MAX, TELL_GROUPS_PER_STEP, CHECKLIST_ITEMS_PER_WORKFLOW, TELL_PEOPLE_PER_STEP, CHECKLIST_TEXT_MAX, TELL_STEPS_PER_WORKFLOW, TELL_WEBHOOKS_PER_STEP } from "@ziffr/core/alert-limits";
@@ -41,6 +41,8 @@ const newTell = (): WorkflowStep => ({ type: "tell", id: crypto.randomUUID(), co
 const newItem = (): WorkflowStep => ({ type: "checklist", id: crypto.randomUUID(), kind: "info", text: "", day: 1, people: [], groups: [] });
 /** A new Send Snapshot step with no dashboard picked yet; its id names it for its claim and is kept by the server. */
 const newSend = (): WorkflowStep => ({ type: "send_snapshot", id: crypto.randomUUID(), dashboardId: 0, people: [], groups: [] });
+/** How many steps besides Checklist Items a Workflow keeps when saved (the core drops the rest). */
+const OTHER_STEPS_PER_WORKFLOW = 12;
 const NEW_STEP: Record<Exclude<WorkflowStep["type"], "tell" | "checklist" | "send_snapshot">, WorkflowStep> = {
   remind: { type: "remind", daysBefore: 2 },
   escalate: { type: "escalate", to: "stand-in", daysAfter: 0 },
@@ -92,6 +94,18 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
   const steps = cfg.steps;
   const setStep = (i: number, s: WorkflowStep) => setCfg({ ...cfg, steps: steps.map((x, j) => (j === i ? s : x)) });
   const move = (i: number, d: -1 | 1) => { const s = [...steps]; [s[i], s[i + d]] = [s[i + d], s[i]]; setCfg({ ...cfg, steps: s }); };
+  const countOf = (type: WorkflowStep["type"]) => steps.filter((x) => x.type === type).length;
+  // Whether one more Tell step or Checklist Item still fits, as the core counts them.
+  const fits = (type: "tell" | "checklist") => type === "checklist" ? countOf(type) < CHECKLIST_ITEMS_PER_WORKFLOW
+    : countOf(type) < TELL_STEPS_PER_WORKFLOW && steps.length - countOf("checklist") < OTHER_STEPS_PER_WORKFLOW;
+  // The copy goes right below with an id of its own: the id names a step's memory and claims, so it is never shared.
+  const duplicateStep = (i: number, s: Extract<WorkflowStep, { type: "tell" | "checklist" }>) => {
+    const copy = { ...structuredClone(s), id: crypto.randomUUID() };
+    if (copy.type === "checklist") delete copy.addedOn;
+    // Only who may name Webhooks gives a new step any (the core drops them otherwise): the copy shows what Save keeps.
+    if (copy.type === "tell" && tellFacts.webhooks.length === 0) delete copy.webhooks;
+    setCfg({ ...cfg, steps: [...steps.slice(0, i + 1), copy, ...steps.slice(i + 1)] });
+  };
   const onIt = metrics.filter((m) => current && m.workflow_id === current.id);
   // Who submits to the Metrics on this Workflow, for the Approve step's warning.
   const submitters = new Set(tokens.filter((t) => onIt.some((m) => m.id === t.metric_id)).map((t) => t.submitter_id));
@@ -149,6 +163,7 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
                     <span className="flex gap-0.5 max-sm:self-end">
                       {s.type !== "publish" && i > 0 && <IconBtn label={`Move ${STEP_TITLE[s.type]} (step ${i + 1}) earlier`} onClick={() => move(i, -1)}><ArrowUp className="size-3.5" /></IconBtn>}
                       {s.type !== "publish" && i < steps.length - 1 && steps[i + 1]?.type !== "publish" && <IconBtn label={`Move ${STEP_TITLE[s.type]} (step ${i + 1}) later`} onClick={() => move(i, 1)}><ArrowDown className="size-3.5" /></IconBtn>}
+                      {(s.type === "tell" || s.type === "checklist") && <IconBtn label={fits(s.type) ? `Duplicate ${STEP_TITLE[s.type]} (step ${i + 1})` : `No room to duplicate ${STEP_TITLE[s.type]} (step ${i + 1})`} disabled={!fits(s.type)} onClick={() => duplicateStep(i, s)}><Copy className="size-3.5" /></IconBtn>}
                       {s.type !== "publish" && <IconBtn label={`Remove ${STEP_TITLE[s.type]} (step ${i + 1})`} onClick={() => setCfg({ ...cfg, steps: steps.filter((_, j) => j !== i) })}><Trash2 className="size-3.5" /></IconBtn>}
                     </span>
                   )}
@@ -165,7 +180,7 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
                 <DropdownMenu>
                   <DropdownMenuTrigger className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-input bg-card px-3 text-sm"><Plus aria-hidden className="size-4" /> Add step</DropdownMenuTrigger>
                   <DropdownMenuContent className="max-sm:min-w-48">
-                    {(["remind", "escalate", "check", "approve", "tell", "checklist", "send_snapshot"] as const).filter((t) => t === "tell" ? steps.filter((x) => x.type === "tell").length < TELL_STEPS_PER_WORKFLOW : t === "checklist" ? steps.filter((x) => x.type === "checklist").length < CHECKLIST_ITEMS_PER_WORKFLOW : (t !== "check" && t !== "approve" && t !== "send_snapshot") || !steps.some((x) => x.type === t)).map((t) => {
+                    {(["remind", "escalate", "check", "approve", "tell", "checklist", "send_snapshot"] as const).filter((t) => t === "checklist" || steps.length - countOf("checklist") < OTHER_STEPS_PER_WORKFLOW).filter((t) => t === "tell" ? steps.filter((x) => x.type === "tell").length < TELL_STEPS_PER_WORKFLOW : t === "checklist" ? steps.filter((x) => x.type === "checklist").length < CHECKLIST_ITEMS_PER_WORKFLOW : (t !== "check" && t !== "approve" && t !== "send_snapshot") || !steps.some((x) => x.type === t)).map((t) => {
                       const Icon = ICON[t];
                       // Send Snapshot goes when the period is finished, which needs a locking Publish step: adding it ticks the lock.
                       return <DropdownMenuItem key={t} onClick={() => { const at = steps.findIndex((x) => x.type === "publish"); const s = (t === "send_snapshot" ? steps.map((x) => (x.type === "publish" ? { ...x, lock: true } : x)) : [...steps]); s.splice(at < 0 ? s.length : at, 0, t === "tell" ? newTell() : t === "checklist" ? newItem() : t === "send_snapshot" ? newSend() : NEW_STEP[t]); setCfg({ ...cfg, steps: s }); }}><Icon aria-hidden /> {STEP_TITLE[t]}</DropdownMenuItem>;
@@ -174,6 +189,12 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
                 </DropdownMenu>
                 <Button disabled={pending} onClick={() => run(async () => { unwrap(await saveWorkflow(current.id, name, cfg)); toast.success("Workflow saved"); router.refresh(); })}>Save workflow</Button>
                 {canCreate && <SaveWorkflowTemplate workflow={current} mine={templates.filter((t) => t.owner_id === viewer)} />}
+                {canCreate && <Button variant="outline" disabled={pending} onClick={async () => {
+                  // The copy is made from what is saved, and opening it leaves this editor.
+                  const unsaved = name !== current.name || JSON.stringify(cfg) !== JSON.stringify(current.config);
+                  if (unsaved && !(await confirm({ title: "Duplicate without your unsaved changes?", description: "The copy is made from what is saved. Your changes here are lost when the copy opens; save first to keep them.", confirmLabel: "Duplicate anyway" }))) return;
+                  run(async () => { const id = unwrap(await duplicateWorkflow(current.id)); toast.success("Workflow duplicated. The copy has no Metrics yet."); router.push(`/workflows?id=${id}`); });
+                }}><Copy aria-hidden /> Duplicate workflow</Button>}
                 {onIt.length === 0 && <Button variant="ghost" className="text-destructive" disabled={pending} onClick={async () => { if (await confirm({ title: `Delete ${current.name}?`, description: "No metric uses this workflow. It goes away for everyone, with its steps.", confirmLabel: "Delete workflow" })) run(async () => { unwrap(await deleteWorkflow(current.id)); router.push("/workflows"); }); }}><Trash2 aria-hidden /> Delete</Button>}
               </div>
             )}
@@ -254,8 +275,8 @@ function Node({ icon: Icon, title, text, controls, children }: { icon: typeof Se
   );
 }
 
-function IconBtn({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
-  return <Button type="button" variant="ghost" size="icon-sm" aria-label={label} title={label} onClick={onClick} className="text-muted-foreground">{children}</Button>;
+function IconBtn({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
+  return <Button type="button" variant="ghost" size="icon-sm" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="text-muted-foreground">{children}</Button>;
 }
 
 function StepFields({ s, people, submitters, tellFacts, dashboards, lockHeld, onChange }: { s: WorkflowStep; people: Profile[]; submitters: Set<string>; tellFacts: TellEditorFacts; dashboards: { id: number; name: string; pick: boolean }[]; lockHeld: boolean; onChange: (s: WorkflowStep) => void }) {
@@ -342,11 +363,26 @@ function Recipients({ named, people, groups, onChange }: { named: { people: stri
   );
 }
 
-/** A Checklist Item's fields: its words, its day, who is told and which Group reads its words on the page. Plain text,
- * as everywhere it is shown; the server checks every limit again. */
+/** A Checklist Item's fields: its kind, its words, who is told or who ticks it off, by when, and which Group reads its words on
+ * the page. Plain text, as everywhere it is shown; the server checks every limit again. */
 function ChecklistFields({ s, people, tellFacts, onChange }: { s: Extract<WorkflowStep, { type: "checklist" }>; people: Profile[]; tellFacts: TellEditorFacts; onChange: (s: WorkflowStep) => void }) {
+  // Changing the kind keeps the words, the readers and the id; the day carries over between "sent on" and "due".
+  const setKind = (kind: "info" | "tick") => {
+    if (kind === s.kind) return;
+    const kept = { type: "checklist" as const, id: s.id, text: s.text, ...(s.readGroup === undefined ? {} : { readGroup: s.readGroup }), ...(s.addedOn ? { addedOn: s.addedOn } : {}) };
+    onChange(s.kind === "info" ? { ...kept, kind: "tick", assignee: null, dueWorkingDays: s.day } : { ...kept, kind: "info", day: Math.max(1, s.dueWorkingDays), people: [], groups: [] });
+  };
+  const kind = (
+    <label className="flex basis-full flex-wrap items-center gap-1.5">
+      <span>Kind</span>
+      <NativeSelect size="sm" aria-label="Kind of checklist item" value={s.kind} onChange={(e) => setKind(e.target.value === "tick" ? "tick" : "info")}>
+        <option value="info">For information</option>
+        <option value="tick">To tick off</option>
+      </NativeSelect>
+    </label>
+  );
   const readers = (
-    <label className="flex items-center gap-1.5">
+    <label className="flex items-center gap-1.5 max-sm:flex-wrap">
       <span>Its words are read on this page by</span>
       <NativeSelect size="sm" aria-label="Who reads its words" value={s.readGroup ?? ""} onChange={(e) => { const next = { ...s }; if (e.target.value) next.readGroup = Number(e.target.value); else delete next.readGroup; onChange(next); }}>
         <option value="">everyone who sees the Workflow</option>
@@ -361,10 +397,34 @@ function ChecklistFields({ s, people, tellFacts, onChange }: { s: Extract<Workfl
     </label>
   );
   if (s.kind === "tick") {
-    return <>{text}<span className="basis-full">To tick off by a person: it is not given as a Task yet, so nothing is sent for it.</span>{readers}</>;
+    // Members and Guests of the Workspace, never Contacts. A stored person who is not listed stays chosen as "Someone"
+    // until changed; the core leaves out who is no longer a member when it saves.
+    const choice = (label: string, value: string, none: string, without: string | null, set: (id: string) => void) => (
+      <label className="flex items-center gap-1.5">
+        <span>{label}</span>
+        <NativeSelect size="sm" aria-label={label} value={value} onChange={(e) => set(e.target.value)}>
+          <option value="">{none}</option>
+          {value && !people.some((p) => p.id === value) && <option value={value}>Someone</option>}
+          {people.filter((p) => !p.contact && p.id !== without).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </NativeSelect>
+      </label>
+    );
+    return (
+      <>
+        {kind}
+        {text}
+        {choice("Who does it", s.assignee ?? "", "Nobody yet", null, (id) => onChange({ ...s, assignee: id || null, standIn: id && id === s.standIn ? null : s.standIn }))}
+        {choice("Stand-in (optional)", s.standIn ?? "", "Nobody", s.assignee, (id) => onChange({ ...s, standIn: id || null }))}
+        <label className="flex items-center gap-1.5 max-sm:flex-wrap">due <Input type="number" aria-label="Due, working days after the period ends" min={0} max={CHECKLIST_DAYS_MAX} value={s.dueWorkingDays} onChange={(e) => onChange({ ...s, dueWorkingDays: Number(e.target.value) })} className="w-16" /> working days after the period ends</label>
+        {!s.assignee && <span role="note" className="basis-full text-[var(--foreground)]">Nobody is chosen yet, so no Task is given.</span>}
+        <span className="basis-full">Once for each period it gives that person a Task to tick off; the Stand-in gets it while they are away. The Remind and Escalate steps count for it too.</span>
+        {readers}
+      </>
+    );
   }
   return (
     <>
+      {kind}
       {text}
       <label className="flex items-center gap-1.5"><Input type="number" aria-label="Working days after the period" min={1} max={CHECKLIST_DAYS_MAX} value={s.day} onChange={(e) => onChange({ ...s, day: Number(e.target.value) })} className="w-16" /> working days after the period ends (1 is the first working day after it)</label>
       <span className="basis-full">Tell</span>

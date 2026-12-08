@@ -205,6 +205,36 @@ export async function saveWorkflow(actor: Actor, id: number | null, name: string
   return id;
 }
 
+/** "<name> (copy)", cut so the whole stays within the 80 characters a name holds, never through a character. */
+function copyName(name: string): string {
+  const tail = " (copy)";
+  let head = "";
+  for (const ch of name) {
+    if (head.length + ch.length + tail.length > 80) break;
+    head += ch;
+  }
+  return head.trimEnd() + tail;
+}
+
+/** Duplicates a Workflow the actor owns (Guests create nothing): the same steps and settings, with its own Asking Schedule,
+ * and no Metric, so creating it runs and sends nothing. Every step gets a new id, because the id names its memory and its
+ * claims. It is saved as any new Workflow is, so what is no longer valid is left out: people and Groups who left, a
+ * dashboard the actor may no longer take a Snapshot of (none is picked then), and Webhooks unless the actor may name them.
+ * Returns the copy's id. */
+export async function duplicateWorkflow(actor: Actor, id: number): Promise<number> {
+  const stored = await ownWorkflow(actor, id);
+  assertCan(actor, "create");
+  const { data } = await db().from("workflows").select("name").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (!stored || !data) throw new Forbidden();
+  const steps: WorkflowStep[] = [];
+  for (const s of stored.steps) {
+    if (s.type === "send_snapshot") steps.push({ ...s, id: randomUUID(), dashboardId: s.dashboardId && (await mayTakeSnapshot(actor, s.dashboardId)) ? s.dashboardId : 0 });
+    else if (s.type === "tell" || s.type === "checklist") steps.push({ ...s, id: randomUUID() });
+    else steps.push(s);
+  }
+  return saveWorkflow(actor, null, copyName(String(data.name)), { ...stored, steps }, { message: `Duplicated from “${data.name}”` });
+}
+
 /** Records a change of a Workflow's Checklist Items in the Audit Log (spec 0045): ids and counts only, never the words. */
 async function auditChecklist(actor: Actor, id: number, name: string, before: WorkflowConfig | null, after: WorkflowConfig): Promise<void> {
   // The stored config comes back from the database with its keys in another order: compare by sorted keys.

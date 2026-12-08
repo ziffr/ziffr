@@ -179,6 +179,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `contactRoom` (pack-start.ts): Packs
 - `joinPeriodWorkflows` (period-workflows.ts): First Steps and a Pack's guided set-up put Metrics into a Workflow for their period; a program uses set_metric_workflow
 - `setUpStep` (pack-setup.ts): Packs
+- `duplicateWorkflow` (workflows.ts): a convenience of the Workflow editor; a program reads the Workflow and saves a new one
 - `setSendSnapshot` (workflows.ts): the dashboard a Set up from a Pack gives a Send Snapshot step; a program saves the Workflow
 - `roomFor` (pack-setup-install.ts): Packs
 - `roomNow` (pack-setup-install.ts): Packs
