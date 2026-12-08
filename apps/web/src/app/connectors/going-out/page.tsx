@@ -12,6 +12,7 @@ import { personalWebhooksAllowed } from "@ziffr/core/personal-webhook-state";
 import { listAccessKeys } from "@ziffr/core/access-keys";
 import { listCalendarLinks } from "@ziffr/core/calendar-links";
 import { listSpreadsheetLinks } from "@ziffr/core/spreadsheet-links";
+import { listWorkspaceViewLinks } from "@ziffr/core/workspace-view-links";
 import { count, HowTo, Row, Rows } from "../rows";
 import { goingOut } from "./data";
 
@@ -23,7 +24,7 @@ export default async function GoingOutPage() {
   // A Member's own (spec 0037): never in the demo or to a Guest, and only where the Workspace allows them.
   const own = !demo && actor.role === "member" && (await webhookRules(actor.workspaceId)).allowed && (await personalWebhooksAllowed(actor.workspaceId));
   const keys = admin ? await listAccessKeys(actor) : null;
-  const links = admin ? (await listCalendarLinks(actor)).length + (await listSpreadsheetLinks(actor)).length : null;
+  const links = admin ? (await listWorkspaceViewLinks(actor)).length + (await listCalendarLinks(actor)).length + (await listSpreadsheetLinks(actor)).length : null;
   return (
     <div className="space-y-1">
       <Rows>
