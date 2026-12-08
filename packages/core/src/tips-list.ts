@@ -7,6 +7,11 @@
 /** The Installation Admin's switch as the settings in effect give it: off unless it says "true" (spec 0091). */
 export const tipsSwitchedOn = (settings: Record<string, string | undefined>): boolean => settings.ZIFFR_TIPS?.trim().toLowerCase() === "true";
 
+/** Whether people who try Ziffr get Tips without asking: Tips are on and ZIFFR_TIPS_DEFAULT_FOR_TRIALS says "true".
+ * Off unless set, so a self-hosted Installation stays opt-in. */
+export const tipsByDefaultForTrials = (settings: Record<string, string | undefined>): boolean =>
+  tipsSwitchedOn(settings) && settings.ZIFFR_TIPS_DEFAULT_FOR_TRIALS?.trim().toLowerCase() === "true";
+
 /** A Tip's id, as stored with what a person was sent. Never reuse or rename one. */
 export type TipId = "pack" | "report" | "reply" | "chat-app" | "your-way" | "spreadsheet" | "colleagues" | "stand-in" | "alert"
   | "history" | "snapshot" | "deck" | "assistant" | "assistant-ideas" | "spreadsheet-link";

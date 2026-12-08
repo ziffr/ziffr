@@ -10,6 +10,8 @@
 # Only `proxy` is reachable from outside (ports 80 and 443), and Mailpit's inbox on this machine only (127.0.0.1:8025).
 # The database, Auth, PostgREST and the app sit on the project's own network. With a domain, the demo is off unless
 # ZIFFR_DEMO=1, and a mail server should be set before anyone else signs in.
+# Tips by email are off (ZIFFR_TIPS) and, once on, wait for a person's yes. ZIFFR_TIPS_DEFAULT_FOR_TRIALS=true switches
+# them on without asking for the people of a running trial; leave it unset unless you offer trials and your law allows it.
 
 name: ziffr
 

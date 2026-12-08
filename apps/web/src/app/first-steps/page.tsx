@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { firstStepsState } from "@ziffr/core/first-steps";
 import { joinableWorkspaces } from "@ziffr/core/invitations";
 import { newWorkspacePlacement } from "@ziffr/core/new-workspace-placement";
+import { noteTipsDefault } from "@ziffr/core/tips-default-since";
 import { newWorkspaceOffer, trialEnded, trialEndsAt } from "@ziffr/core/trials";
 import { trialWelcome } from "@ziffr/core/trial-welcome";
 import { importOffered } from "@ziffr/core/workspace-import";
@@ -59,5 +60,7 @@ export default async function FirstStepsPage({ searchParams }: { searchParams: P
     importOffered: !workspace && importOffered(),
     unsaved: query.unsaved === "1",
   };
+  // The page says that Tips come by email, so the Installation notes since when it has (spec 0091).
+  if (context.trial?.tips) await noteTipsDefault();
   return <FirstStepsFlow context={context} />;
 }

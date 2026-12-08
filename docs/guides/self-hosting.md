@@ -385,7 +385,8 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 
 | Setting | On the page | Example or choices | What it does |
 | --- | --- | --- | --- |
-| `ZIFFR_TIPS` | Tips by email | `true`, `false` | Offered: Home asks each Owner, Admin and Member once, after their first value, and the Emails page has the switch. Only a person's own yes counts; never the demo, Guests or Contacts. Empty: off. |
+| `ZIFFR_TIPS` | Tips by email | `true`, `false` | Offered: Home asks each Owner, Admin and Member once, after their first value, and the Emails page has the switch. Only a person's own yes counts, unless Tips are on by default in trials; never the demo, Guests or Contacts. Empty: off. |
+| `ZIFFR_TIPS_DEFAULT_FOR_TRIALS` | Tips on by default in trials | `true`, `false` | Meant for hosted Ziffr, and only while Tips are offered. On by default: Owners, Admins and Members of a running trial get Tips unless they said no or stopped Ziffr's emails; the sign-in and joining pages say so. Check what your law asks first. Empty: only after a yes. |
 | `ZIFFR_TIPS_MAIL_FROM` | Sender of Tips | `Ziffr Tips <tips@example.com>` | An address only for Tips, so that a complaint about one does not hurt the emails that ask for numbers. Your mail server must be allowed to send as it. Empty: the usual sender. |
 | `ZIFFR_WELCOME_MAIL` | Welcome email | `true`, `false` | Meant for hosted Ziffr: it links Ziffr's own user guide and YouTube channel. Sent: one email to each new Owner, Admin and Member who signs up from now on, never to people who are already here, the demo or Guests. Empty: off. |
 

@@ -1,7 +1,7 @@
 // Sending Tips (GLOSSARY: Tip; spec 0091): the mail and the scheduled job. A Tip belongs to no Workspace, so it is not a
 // Delivery and waits in no queue: the job chooses, records and hands it to the mail server in one go.
-// Consent: nothing unless the Installation Admin's switch is on, and only to a person whose own yes still stands at the
-// moment it is recorded (claim_tip). The mail goes to the very person nextTip chose it for.
+// Consent: nothing unless the Installation Admin's switch is on, and only to a person whose Tips are still on at the
+// moment it is recorded (claim_tip): their own yes, or the default for people who try Ziffr, checked again at each send (nextTip). The mail goes to the very person nextTip chose it for.
 // Never twice: the Tip is recorded before it is sent, under a lock on the person's choice, so runs at once send one.
 // Nothing private: fixed words, the person's own name and links to screens that ask for sign-in. No Metric, value,
 // Workspace or other person, no open pixel and no click redirect. A Tip's second link is a public page, linked and never
@@ -12,13 +12,14 @@ import { headerSafe, isAddress, mailEnabled, sendMail, smtpTransport, type MailT
 import { unlinked } from "./mail-links";
 import { neverRouted } from "./practice";
 import { settingsInEffectFresh, type Settings } from "./settings-in-effect";
-import { nextTip, tipsOn } from "./tips";
-import { tipsSwitchedOn, type Tip } from "./tips-list";
+import { nextTip, startDefaultTips, tipsOn } from "./tips";
+import { tipsByDefaultForTrials, tipsSwitchedOn, type Tip } from "./tips-list";
 import { signTipsStopToken, tipsStopAvailable } from "./tips-stop";
 
 /** A Tip as an email to one person: their name, the Tip's fixed words, its button and their own stop link. `site` is
- * this Ziffr's address; a picture is a file this Ziffr serves, so the mail loads nothing from anyone else. */
-export function tipMail(i: { tip: Tip; to: string; name: string | null; site: string; stopToken: string }): OutgoingMail {
+ * this Ziffr's address; a picture is a file this Ziffr serves, so the mail loads nothing from anyone else. `byDefault`: Tips
+ * are on because they tried Ziffr, so the mail does not claim they said yes. */
+export function tipMail(i: { tip: Tip; to: string; name: string | null; site: string; stopToken: string; byDefault?: boolean }): OutgoingMail {
   const site = i.site.replace(/\/+$/, "");
   // Only people with a sign-in get Tips, and their names are stored as written (only Contacts' are sealed).
   const name = i.name ? unlinked(headerSafe(i.name)) : "";
@@ -33,7 +34,7 @@ export function tipMail(i: { tip: Tip; to: string; name: string | null; site: st
     more,
     stop: { label: "To get no more tips", link: "Stop these tips", url: stop },
     preferences: `${site}/settings/emails`,
-    sentBy: "Sent by Ziffr, because you said yes to tips.",
+    sentBy: i.byDefault ? "Sent by Ziffr, because tips are on for people who try Ziffr. You can stop them at any time." : "Sent by Ziffr, because you said yes to tips.",
   });
   const link = more.map((m) => `\n\n${m.label}: ${m.url}`).join("");
   return { to: i.to, subject: i.tip.heading, text: `${words}${link}\n\n${closing}\n\n--\nTo get no more tips: ${stop}\nEmail preferences:\n<${site}/settings/emails>`, html, action, unsubscribe: stop };
@@ -66,6 +67,9 @@ export async function tipsJob(opts: { now?: Date; limit?: number; transport?: Ma
   const settings = await settingsInEffectFresh();
   // Without working mail or a key for the stop link nothing is chosen, so no Tip is used up unsent.
   if (!tipsSwitchedOn(settings) || !mailEnabled(settings) || !tipsStopAvailable()) return result;
+  if (tipsByDefaultForTrials(settings)) {
+    await startDefaultTips(now, opts.only ?? null).catch(() => console.error("Tips: the default for trials could not be recorded."));
+  }
   let query = db().from("tip_choices").select("person_id").eq("wants", true)
     .lte("chosen_at", new Date(now.getTime() - DAY_MS).toISOString()).lte("looked_at", new Date(now.getTime() - LOOK_AGAIN_MS).toISOString());
   if (opts.only) query = query.in("person_id", opts.only);
@@ -74,7 +78,7 @@ export async function tipsJob(opts: { now?: Date; limit?: number; transport?: Ma
   for (const { person_id: personId } of (waiting ?? []) as { person_id: string }[]) {
     try {
       // Read before choosing: claim_tip refuses if either changed since.
-      const { data: choice, error: noChoice } = await db().from("tip_choices").update({ looked_at: now.toISOString() }).eq("person_id", personId).eq("wants", true).select("chosen_at").maybeSingle();
+      const { data: choice, error: noChoice } = await db().from("tip_choices").update({ looked_at: now.toISOString() }).eq("person_id", personId).eq("wants", true).select("chosen_at, chosen_where").maybeSingle();
       const { count, error: noCount } = await db().from("tips_sent").select("tip", { count: "exact", head: true }).eq("person_id", personId);
       if (noChoice || noCount || count === null) throw new Error("unread");
       if (!choice) continue;
@@ -86,7 +90,7 @@ export async function tipsJob(opts: { now?: Date; limit?: number; transport?: Ma
       if (!isAddress(to) || neverRouted(to) || !stopToken) continue;
       // Switched off while this run was going: stop here.
       if (!(await tipsOn())) break;
-      const mail = tipMail({ tip, to, name: (who?.name as string | null) ?? null, site: String(settings.ZIFFR_SITE_URL), stopToken });
+      const mail = tipMail({ tip, to, name: (who?.name as string | null) ?? null, site: String(settings.ZIFFR_SITE_URL), stopToken, byDefault: choice.chosen_where === "trial_default" });
       const from = tipsSender(settings);
       const { data: mine, error: unclaimed } = await db().rpc("claim_tip", { p_person: personId, p_tip: tip.id, p_chosen_at: choice.chosen_at, p_sent_before: count, p_now: now.toISOString() });
       if (unclaimed) throw new Error("unclaimed");
