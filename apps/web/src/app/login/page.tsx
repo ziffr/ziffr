@@ -28,11 +28,11 @@ const DEMO_LINK = <a href="/demo" className="font-medium text-foreground underli
 
 const PLAIN_LINK = "underline underline-offset-4 hover:text-foreground max-md:inline-flex max-md:min-h-11 max-md:items-center";
 
-/** Under the demo-only page: hosted Ziffr is the way to one's own numbers; the source is the quiet second line. */
+/** Under the demo-only page: hosted Ziffr is the way to one's own numbers; the public source is the second line. */
 const DEMO_ONLY_BELOW = (
   <>
     <p>To use Ziffr with your own numbers, <a href="https://app.ziffr.net" className={cn(PLAIN_LINK, "font-medium text-foreground")}>start a free trial</a>.</p>
-    <p className="mt-2 text-xs"><a href="https://github.com/ziffr/ziffr" className={PLAIN_LINK}>Source code on GitHub</a></p>
+    <p className="mt-2">The code is public: <a href="https://github.com/ziffr/ziffr" className={PLAIN_LINK}>see it on GitHub</a>, or run Ziffr yourself.</p>
   </>
 );
 
