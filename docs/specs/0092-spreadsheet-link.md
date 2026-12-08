@@ -1,6 +1,6 @@
 # 0092 Spreadsheet Link: your numbers in Google Sheets and Excel
 
-**Status:** done: all three tickets are built. Still open: the owner's hand test in Google Sheets and Excel, the look at 390 and 320 wide, light and dark, and the Tip's picture.
+**Status:** done: all three tickets are built. Still open: the owner's hand test in Google Sheets and Excel and the Tip's picture.
 
 ## Problem
 
