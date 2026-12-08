@@ -6,7 +6,6 @@
 import { createHash } from "node:crypto";
 import type { Actor } from "./actor";
 import { addressKey, networkKey, type DemoRequester } from "./demo-budget";
-import { DEMO_DECK_BYTES } from "./demo-limits";
 import { bumpDemoVisitCount, resetWindowStart } from "./demo-visit";
 import { DemoSizeRefused } from "./demo-visitor-limits";
 import { inDemoVisit } from "./demo-visitor-words";
@@ -42,13 +41,4 @@ export async function chargeShares(
   if (await add(actor, "address", key(address), by) > shares.address) throw new DemoSizeRefused(words);
   if (await add(actor, "network", key(network), by) > shares.network) throw new DemoSizeRefused(words);
   if (shares.demo !== undefined && await add(actor, "network", key("the whole demo"), by) > shares.demo) throw new DemoSizeRefused(DEMO_BUSY);
-}
-
-/** In a demo visit, counts the bytes of a deck's save above the threshold against the address's, the network's and the demo's
- * share of the window, before the save is made. Smaller saves cost only the write budget. */
-export async function chargeDeckSave(actor: Pick<Actor, "workspaceId">, who: DemoRequester | null, document: unknown, words: string, secret?: string): Promise<void> {
-  if (!inDemoVisit(actor)) return;
-  const bytes = Math.min(DEMO_DECK_BYTES.maxCountedBytes, new TextEncoder().encode(JSON.stringify(document ?? null) ?? "").length);
-  if (bytes < DEMO_DECK_BYTES.thresholdBytes) return;
-  await chargeShares(actor, who, "deck-bytes", Math.ceil(bytes / 1024), { address: DEMO_DECK_BYTES.perAddressKb, network: DEMO_DECK_BYTES.perNetworkKb, demo: DEMO_DECK_BYTES.demoKb }, words, secret);
 }

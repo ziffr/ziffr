@@ -8,7 +8,7 @@
 // whole width to the lines, with fewer period names, and says the values in one line below. It reaches no
 // Metric outside the widget's own.
 import { format } from "date-fns";
-import { formatValue } from "@ziffr/core/format";
+import { formatValue, longUnit, tickUnit } from "@ziffr/core/format";
 import { runningTotal } from "@ziffr/core/running-total";
 import type { DesignValues } from "./design-view";
 import { useBoxSize } from "./use-box-size";
@@ -38,7 +38,7 @@ function CumulativeChart({ v, model }: { v: DesignValues; model: Extract<ReturnT
   const line = fs * 1.2;
   const detail = W / scale >= 430 ? "full" : "narrow";
   const top = Math.max(...model.lines.flatMap((l) => l.points.map((p) => p.total)), 1);
-  const axis = Math.max(...[0, 0.5, 1].map((f) => formatValue(m, top * f, data.numberStyle).length)) * 0.62 * fs * 0.9 + 8;
+  const axis = Math.max(...[0, 0.5, 1].map((f) => formatValue(tickUnit(m), top * f, data.numberStyle).length)) * 0.62 * fs * 0.9 + 8;
   const L = axis;
   const R = detail === "full" ? Math.min(W * 0.34, 150 * scale) : 8;
   const T = fs + 2;
@@ -68,12 +68,13 @@ function CumulativeChart({ v, model }: { v: DesignValues; model: Extract<ReturnT
   const tall = all.h === 0 || all.h / scale >= 170;
   return (
     <div ref={whole} className="flex min-h-0 w-full flex-1 flex-col">
+      {longUnit(m) && <p className="widget-text-xs text-muted-foreground" data-axis-unit>{longUnit(m)}</p>}
       <div ref={box} className="relative min-h-[5rem] w-full flex-1">
         <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 size-full" role="img" aria-label={model.alt}>
           {[0, 0.5, 1].map((f) => (
             <g key={f}>
               <line x1={L} x2={W - R} y1={y(top * f)} y2={y(top * f)} stroke="var(--border)" strokeWidth={0.8} />
-              <text x={L - 4} y={y(top * f) + 3} textAnchor="end" fontSize={fs * 0.9} fill="var(--muted-foreground)" fontFamily="var(--font-mono)">{formatValue(m, top * f, data.numberStyle)}</text>
+              <text x={L - 4} y={y(top * f) + 3} textAnchor="end" fontSize={fs * 0.9} fill="var(--muted-foreground)" fontFamily="var(--font-mono)">{formatValue(tickUnit(m), top * f, data.numberStyle)}</text>
             </g>
           ))}
           {model.ticks.filter((t, i, all) => detail !== "narrow" || i % Math.ceil(all.length / 4) === 0).map((t) => <text key={t.at} x={x(t.at)} y={H - fs * 0.7} textAnchor={t.at === 0 ? "start" : "middle"} fontSize={fs * 0.9} fill="var(--muted-foreground)">{t.label}</text>)}

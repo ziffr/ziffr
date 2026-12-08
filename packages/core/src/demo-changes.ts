@@ -34,7 +34,9 @@ const READS: readonly string[] = [
   "connector-actions:simulatePromptAnswer",
   "connector-actions:simulateReply",
   "connector-actions:simulateTicketClose",
+  "convert-actions:deckChoices",
   "dashboard-template-actions:draftDashboardTemplate",
+  "deck-actions:deckShareLeftOut",
   "deck-file-actions:readDeckForFile",
   "metric-actions-actions:metricActions",
   "observation-actions:observationDetailsAction",
@@ -422,6 +424,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "heads-up-actions:setHeadsUpChoices",
     "heads-up-actions:unmuteHeadsUpMetric",
     "worth-a-look-actions:dismissWorthALook",
+    // The demo sends no Tips and asks nobody (spec 0091).
+    "tip-actions:chooseTips",
     "snapshot-actions:setAutoSnapshots",
     "tell-actions:setTellStopped",
     "workflow-actions:runTodayNow",
@@ -554,7 +558,10 @@ const LIMITED: Readonly<Record<string, readonly string[]>> = {
     "canvas-actions:saveToPool",
   ],
   decks: [
+    "convert-actions:addSnapshotToDeck",
+    "convert-actions:addToDeck",
     "convert-actions:makeDeck",
+    "convert-actions:makeDeckFromSnapshot",
     "deck-workflow-template-actions:createDeckFromTemplate",
   ],
   snapshots: [
@@ -562,6 +569,7 @@ const LIMITED: Readonly<Record<string, readonly string[]>> = {
   ],
   templates: [
     "dashboard-template-actions:saveAsDashboardTemplate",
+    "deck-workflow-template-actions:saveAsDeckTemplate",
     "template-actions:saveTemplate",
   ],
   themes: [

@@ -1,12 +1,13 @@
 "use client";
 // PROTOTYPE: Views are hardcoded. This folder is where the View plugin seam would go.
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { axisLabels, compactValue, formatValue, niceAxis } from "@ziffr/core/format";
+import { axisLabels, compactValue, formatValue, longUnit, targetAxis, tickUnit } from "@ziffr/core/format";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { MetricDescription, Point } from "@ziffr/core/types";
 import type { ForecastPoint } from "@ziffr/core/forecast";
 import { periodLabel, shiftPeriod, type Span, type YearStart } from "@ziffr/core/periods";
 import { NoValuesNote } from "./no-values-note";
+import { WithAxisUnit } from "./axis-unit";
 
 type Row = { period: string; value?: number; fc?: number; band?: [number, number]; partial?: number; target?: number };
 
@@ -91,13 +92,13 @@ export function MetricChart({
   // The axis follows what was recorded, the forecast line and the Target Range, never the forecast's range: that fans out wide from few points and
   // would squash the real values into a line. The range is clipped to the axis below.
   const values = rows.flatMap((r) => [r.value, r.partial, r.target, r.fc]).filter((v): v is number => v !== undefined);
-  const lo = Math.min(...values, metric.target_min ?? Infinity);
-  const hi = Math.max(...values, metric.target_max ?? -Infinity);
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
   // Nice steps in one notation (ticket #184): never 92.35, 3,592.35, 10.6k on one axis.
-  const axis = niceAxis(values.length ? lo : 0, values.length ? hi : 1);
+  const axis = targetAxis(values.length ? lo : (metric.target_min ?? metric.target_max ?? 0), values.length ? hi : (metric.target_max ?? metric.target_min ?? 1), metric.target_min, metric.target_max);
   const domain = axis.domain;
   for (const r of rows) if (r.band) r.band = [Math.min(Math.max(r.band[0], domain[0]), domain[1]), Math.min(Math.max(r.band[1], domain[0]), domain[1])];
-  const axisText = new Map(axis.ticks.map((t, i) => [t, axisLabels(metric, axis.ticks, axis.step, numberStyle)[i]]));
+  const axisText = new Map(axis.ticks.map((t, i) => [t, axisLabels(tickUnit(metric), axis.ticks, axis.step, numberStyle)[i]]));
   const byPeriod = new Map(rows.map((r) => [r.period, r]));
   const mp = by ?? metric.period;
   const label = (p: string) => name?.(p) ?? periodLabel(p, mp, yearStart);
@@ -107,6 +108,7 @@ export function MetricChart({
 
   return (
     <div style={{ height }} role="img" aria-label={`${metric.name}, ${points.length} ${metric.period}s${points.length ? `, latest ${formatValue(metric, points[points.length - 1].value, numberStyle)}` : ""}`}>
+      <WithAxisUnit left={longUnit(metric)}>
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart
           accessibilityLayer={false}
@@ -125,7 +127,7 @@ export function MetricChart({
             />
           )}
           <XAxis dataKey="period" tickFormatter={(p) => periodLabel(p, mp, yearStart, true)} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} minTickGap={24} stroke="var(--border)" />
-          <YAxis domain={domain} ticks={axis.ticks.length ? axis.ticks : undefined} interval={axis.ticks.length ? 0 : undefined} tickFormatter={(v) => axisText.get(v) ?? compactValue(metric, v, numberStyle)} tick={{ fontSize: 12, fill: "var(--muted-foreground)", fontFamily: "var(--font-mono)" }} width={68} stroke="var(--border)" />
+          <YAxis domain={domain} ticks={axis.ticks.length ? axis.ticks : undefined} interval={axis.ticks.length ? "preserveStartEnd" : undefined} tickFormatter={(v) => axisText.get(v) ?? compactValue(tickUnit(metric), v, numberStyle)} tick={{ fontSize: 12, fill: "var(--muted-foreground)", fontFamily: "var(--font-mono)" }} width={68} stroke="var(--border)" />
           <Tooltip
             content={({ active, payload }) => {
               const r = payload?.[0]?.payload as Row | undefined;
@@ -181,6 +183,7 @@ export function MetricChart({
           )}
         </ComposedChart>
       </ResponsiveContainer>
+      </WithAxisUnit>
     </div>
   );
 }

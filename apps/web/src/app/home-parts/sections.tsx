@@ -11,6 +11,7 @@ import { ownFormCodes } from "@ziffr/core/schedule";
 import { keyNumbers } from "@ziffr/core/home-key-numbers";
 import { stuckWithOthers } from "@ziffr/core/home-stuck";
 import { worthALook } from "@ziffr/core/home-worth-a-look";
+import { tipsQuestionDue } from "@ziffr/core/tips";
 import { demoChangesInEffect } from "@ziffr/core/demo-reset-decision";
 import { settingsInEffect } from "@ziffr/core/settings-in-effect";
 import { buttonVariants } from "@/components/ui/button";
@@ -20,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { DemoTourCard } from "./demo-tour-card";
 import { KeyNumbersSection } from "./key-numbers";
 import { NextStepCard } from "./next-step-card";
+import { TipsCard } from "./tips-card";
 import { WaitingSection } from "./waiting-for-you";
 import { StuckWithOthersSection } from "./stuck-with-others";
 import { WorthALookSection } from "./worth-a-look";
@@ -40,6 +42,11 @@ export async function DemoSection({ actor }: { actor: Actor }) {
 export async function NextStepSection({ actor }: { actor: Actor }) {
   const first = await openFirstSteps(actor).catch(() => null);
   return first && !first.hidden ? <NextStepCard next={first.next} invitesClosed={first.invitesClosed} /> : null;
+}
+
+/** The one-time question about Tips; nothing when the read fails or it is not time to ask. */
+export async function TipsBlock({ actor }: { actor: Actor }) {
+  return (await tipsQuestionDue(actor).catch(() => false)) ? <TipsCard /> : null;
 }
 
 /** Waiting for you, and the line that says nothing needs the person when nothing does. */

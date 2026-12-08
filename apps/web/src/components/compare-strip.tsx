@@ -1,7 +1,7 @@
 "use client";
 // The comparison strip under a widget (GLOSSARY: Comparison, Attainment): one engine, one look everywhere.
 import { compactValue, formatChange, formatValue, MINUS } from "@ziffr/core/format";
-import { attainmentShown, attainmentText, COMPARE_LABEL, gapText, resolverFrom, summary, type CompareKey } from "@ziffr/core/compare";
+import { attainmentShown, attainmentText, COMPARE_LABEL, gapText, limitText, resolverFrom, summary, type CompareKey } from "@ziffr/core/compare";
 import type { CanvasData, Metric } from "@ziffr/core/types";
 import { attainmentMethodNote } from "@ziffr/core/attainment-method";
 import { cn } from "@/lib/utils";
@@ -22,9 +22,15 @@ export function CompareStrip({ metric, data, keys = DEFAULT_COMPARE, target = tr
   // Without period Comparisons and without a target to speak of, an empty ruled line would be left.
   if (!keys.length && s.gap === null && !attainmentShown(s.attainment)) return null;
   const style = data.numberStyle;
+  const limit = s.target ? limitText(metric, s.value, s.target, style) : null;
   return (
     <div className="widget-text-xs flex flex-wrap items-baseline gap-x-[1em] gap-y-0.5 border-t border-border pt-[0.5em] leading-snug text-muted-foreground">
-      {!target ? null : attainmentShown(s.attainment) ? (
+      {!target ? null : limit !== null ? (
+        // No method note: the distance to a limit is the same by either method.
+        <span title={`Target ${formatValue(metric, s.target?.value ?? null, style)}${s.target?.fromSeries ? " from the target series" : ""}`}>
+          <span className={cn("fig font-medium", s.onTarget ? "text-[var(--good)]" : "text-destructive")}>{limit}</span>
+        </span>
+      ) : attainmentShown(s.attainment) ? (
         // The tooltip names the method, so the same number is never read two ways (spec 0022, #130).
         <span title={`Target ${formatValue(metric, s.target?.value ?? null, style)}${s.target?.fromSeries ? " from the target series" : ""}. ${attainmentMethodNote(s.method)}`}>
           <span className={cn("fig font-medium", s.onTarget ? "text-[var(--good)]" : "text-destructive")}>{attainmentText(s.attainment, style)}</span> of target

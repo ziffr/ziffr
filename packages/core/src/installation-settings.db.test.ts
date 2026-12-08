@@ -107,7 +107,7 @@ describe("who may see and change Installation Settings", () => {
     await expect(installationSettingsView(owner)).rejects.toThrow(/Only Installation Admins/);
     await expect(saveInstallationSettings(owner, "mail", { ZIFFR_MAIL_FROM: "Ziffr <z@example.test>" })).rejects.toThrow(/Only Installation Admins/);
     await expect(sendTestEmail(owner)).rejects.toThrow(/Only Installation Admins/);
-    expect((await installationSettingsView(a)).sections.map((s) => s.id)).toEqual(["mail", "replies", "mailbox", "telegram", "slack", "teams", "limits", "sending", "keep", "marketplace", "bots", "usage", "feedback", "demo"]);
+    expect((await installationSettingsView(a)).sections.map((s) => s.id)).toEqual(["mail", "replies", "mailbox", "telegram", "slack", "teams", "limits", "sending", "keep", "marketplace", "bots", "usage", "feedback", "tips", "demo"]);
   });
 
   it("shows the Microsoft Teams section without any switch, and never returns its secret", async () => {

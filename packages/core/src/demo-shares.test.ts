@@ -6,9 +6,8 @@ const rpc = vi.hoisted(() => vi.fn());
 vi.mock("./db", () => ({ db: () => ({ rpc }) }));
 
 import { runAsVisit } from "./demo-visit-scope";
-import { chargeDeckSave, chargeShares } from "./demo-shares";
+import { chargeShares } from "./demo-shares";
 import { DemoSizeRefused } from "./demo-visitor-limits";
-import { DEMO_DECK_BYTES } from "./demo-limits";
 import { DEMO_WORKSPACE_ID } from "./team";
 
 const demo = { workspaceId: DEMO_WORKSPACE_ID };
@@ -48,22 +47,5 @@ describe("chargeShares", () => {
   it("does nothing outside a demo visit", async () => {
     await chargeShares(demo, who, "x", 1, { address: 0, network: 0 }, "w", SECRET);
     expect(rpc).not.toHaveBeenCalled();
-  });
-});
-
-describe("chargeDeckSave", () => {
-  it("counts the kilobytes of a save above the threshold, at most the cap, and nothing below it", async () => {
-    await visit(() => chargeDeckSave(demo, who, { pad: "x".repeat(DEMO_DECK_BYTES.thresholdBytes - 100) }, "w", SECRET));
-    expect(rpc).not.toHaveBeenCalled();
-    await visit(() => chargeDeckSave(demo, who, { pad: "x".repeat(100 * 1024) }, "w", SECRET));
-    expect(bumps().filter((b) => b.p_kind === "address").map((b) => b.p_by)).toEqual([101]);
-    rpc.mockClear();
-    await visit(() => chargeDeckSave(demo, who, { pad: "x".repeat(5 * 1024 * 1024) }, "w", SECRET));
-    expect(bumps().filter((b) => b.p_kind === "address").reduce((n, b) => n + b.p_by, 0)).toBe(600);
-  });
-
-  it("refuses a save past the address's share of the window, in the words it is given", async () => {
-    counts.push(DEMO_DECK_BYTES.perAddressKb + 1);
-    await expect(visit(() => chargeDeckSave(demo, who, { pad: "x".repeat(50 * 1024) }, "used up", SECRET))).rejects.toThrow("used up");
   });
 });

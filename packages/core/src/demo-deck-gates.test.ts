@@ -70,13 +70,16 @@ describe("every writer of a made deck in deck-write.ts", () => {
 });
 
 describe("what makes a deck, or puts onto one, besides decks.ts", () => {
-  it("names a deck after what exists already only through createDeck's derived name, and a typed name through the rules", () => {
+  it("names a deck after what exists already only through the derived name, and a typed name through the rules", () => {
     expect(body("deck-templates.ts", "createDeckFromTemplate")).toContain("{ derived: !given }");
-    expect(body("deck-additions.ts", "newDeckFor")).toContain("{ derived: true }");
+    for (const fn of ["makeDeckFromWidget", "makeMadeDeckFromSnapshot"]) {
+      expect(body("deck-write.ts", fn), fn).toContain("deckName(actor, ");
+      gatedBefore("deck-write.ts", fn, "insertMadeDeck(");
+    }
   });
 
-  it("refuses to add to the seed's deck before the editor tries to save it", () => {
-    gatedBefore("deck-additions.ts", "deckAddition", 'refuseSeeded(actor, "decks", deckId)');
+  it("refuses to add to the seed's deck before anything is written", () => {
+    for (const fn of ["addWidgetToMadeDeck", "addSnapshotToMadeDeck"]) gatedBefore("deck-write.ts", fn, "writableDeck(");
   });
 
   it("puts the shapes of a slide layout through the deck's words and shapes rules before it is stored", () => {
@@ -132,7 +135,7 @@ describe("the web app's actions that run these writers", () => {
   it("run each opened one in attemptAsVisitor, and take a Snapshot only through the turn", () => {
     for (const [file, op] of [
       ["deck-actions.ts", "deck-actions:renameDeck"], ["deck-actions.ts", "deck-actions:setDeckFooter"], ["deck-actions.ts", "deck-actions:deleteDeck"],
-      ["convert-actions.ts", "convert-actions:makeDeck"],
+      ["convert-actions.ts", "convert-actions:makeDeck"], ["convert-actions.ts", "convert-actions:makeDeckFromSnapshot"], ["convert-actions.ts", "convert-actions:addToDeck"], ["convert-actions.ts", "convert-actions:addSnapshotToDeck"],
       ["deck-workflow-template-actions.ts", "deck-workflow-template-actions:createDeckFromTemplate"],
       ["theme-actions.ts", "theme-actions:setDeckTheme"],
       ["snapshot-actions.ts", "snapshot-actions:takeSnapshot"], ["snapshot-actions.ts", "snapshot-actions:editSnapshotWords"], ["snapshot-actions.ts", "snapshot-actions:showSnapshot"], ["snapshot-actions.ts", "snapshot-actions:deleteSnapshot"],

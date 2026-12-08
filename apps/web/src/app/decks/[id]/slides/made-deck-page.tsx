@@ -11,6 +11,7 @@ import { clearMadeAnswers, footerOfMadeDeck, renameMadeDeck, saveMadeSlides, the
 import { setDeckFontSet } from "@/app/theme-actions";
 import { useConfirm } from "@/components/confirm-dialog";
 import { FontsPicker } from "@/components/fonts-picker";
+import { SaveMadeDeckDialog } from "@/components/save-template-dialog";
 import { ShareSheet } from "@/components/share-sheet";
 import { ThemePicker } from "@/components/theme-picker";
 import { Button } from "@/components/ui/button";
@@ -31,7 +32,9 @@ import { DeleteDeckDialog } from "../delete-deck";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Checkbox } from "@/components/ui/checkbox";
 
-type Props = { id: number; name: string; footer: string | null; themeId: number | null; themes: Theme[]; canAddThemes?: boolean; fontSet?: string | null; teamFontSet?: string; description: DeckDescription; drawing: DeckDrawing | null; leftOut: number; offeredGone?: number; sharing?: Sharing | null };
+type Props = { id: number; name: string; footer: string | null; themeId: number | null; themes: Theme[]; canAddThemes?: boolean; fontSet?: string | null; teamFontSet?: string; description: DeckDescription; drawing: DeckDrawing | null; leftOut: number; offeredGone?: number; sharing?: Sharing | null; asTemplate?: AsTemplate | null };
+/** What saving the deck as a Deck Template needs; sent to its owner only. */
+type AsTemplate = Pick<ComponentProps<typeof SaveMadeDeckDialog>, "metrics" | "existing">;
 
 /** What the owner's Share panel needs; nobody else is sent it. */
 type Sharing = Pick<ComponentProps<typeof ShareSheet>, "ownerId" | "people" | "shares" | "groups" | "reveals" | "canInvite">;
@@ -41,11 +44,14 @@ const ACTION = "inline-flex min-h-11 items-center justify-center rounded-[var(--
 const SELECT = "mt-1 w-full";
 
 /** The deck as an owner or Editor sees it. */
-export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, fontSet = null, teamFontSet, description, drawing, leftOut, offeredGone = 0, sharing = null }: Props) {
+export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, fontSet = null, teamFontSet, description, drawing, leftOut, offeredGone = 0, sharing = null, asTemplate = null }: Props) {
+  const [savingTemplate, setSavingTemplate] = useState(false);
   const router = useRouter();
   const [pending, start] = useTransition();
   const [deleting, setDeleting] = useState(false);
   const showLinks = useShowViewLinks();
+  // The slides a View Link leaves out, which its panel says (spec 0061).
+  const parts = description.slides.filter((s) => s.type === "snapshot").length;
   const { confirm, dialog } = useConfirm();
   const [design, setDesign] = useState(description.design);
   const [emphasis, setEmphasis] = useState(description.emphasis);
@@ -121,14 +127,16 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
             <ShareSheet objectType="deck" objectId={id} name={name} {...sharing} />
           </div>
         )}
-        {sharing && <Button type="button" variant="outline" className="min-h-11" onClick={() => showLinks("deck", id)}>View links</Button>}
+        {sharing && <Button type="button" variant="outline" className="min-h-11" onClick={() => (parts ? showLinks("deck", id, undefined, parts) : showLinks("deck", id))}>View links</Button>}
+        {asTemplate && <Button type="button" variant="outline" className="min-h-11" onClick={() => (unsaved ? toast.error("Save your changes first", { description: "A Deck Template is made from the deck as saved." }) : setSavingTemplate(true))}>Save as Deck Template…</Button>}
+        {asTemplate && savingTemplate && <SaveMadeDeckDialog deckId={id} description={description} {...asTemplate} onClose={() => setSavingTemplate(false)} />}
         <Link href={`/decks/${id}/print`} onClick={leave("print")} className={ACTION}>Print or PDF</Link>
         <DownloadDeck id={id} className="rounded-[var(--radius-control)] border border-input px-4" />
         <Link href={`/decks/${id}/present`} onClick={leave("present")} className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] bg-primary px-4 text-sm font-medium text-primary-foreground no-underline">Present</Link>
       </div>
 
       {offeredGone > 0 && <p className="mb-4 rounded-[var(--radius-control)] border border-dashed border-[var(--border)] p-3 text-sm">{offeredGone === 1 ? "1 slide shows" : `${offeredGone} slides show`} a Metric that is no longer available.</p>}
-      {leftOut - offeredGone > 0 && <p className="mb-4 rounded-[var(--radius-control)] border border-dashed border-[var(--border)] p-3 text-sm">{leftOut - offeredGone === 1 ? "1 slide is left out" : `${leftOut - offeredGone} slides are left out`}: it shows a Metric you cannot see.</p>}
+      {leftOut - offeredGone > 0 && <p className="mb-4 rounded-[var(--radius-control)] border border-dashed border-[var(--border)] p-3 text-sm">{leftOut - offeredGone === 1 ? "1 slide is left out" : `${leftOut - offeredGone} slides are left out`}: it shows a Metric or a Snapshot you cannot see.</p>}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-sm">

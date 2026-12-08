@@ -54,7 +54,7 @@ export function Pool({ data, saved, onAdd, hint, metricsOnly, inPanel }: { data:
   const metrics = inUse(data.metrics).filter((m) => match(m.name));
   // Metrics with the same name are told apart by owner, then period and unit.
   const notes = tellApart(inUse(data.metrics), (id) => people[id]?.name.split(" ")[0] ?? "someone");
-  // A saved free layout is offered only where one can be drawn.
+  // A saved free layout is not offered: Ziffr no longer draws one.
   const widgets = saved.filter((w) => w.template !== "canvas" && match(w.title ?? ""));
   // Slide layouts live under + Slide in decks; the Pool holds templates for single widgets.
   const templates = data.templates.filter((t): t is WidgetTemplate => t.kind === "widget" && match(t.name));

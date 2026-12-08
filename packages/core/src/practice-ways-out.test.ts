@@ -14,6 +14,7 @@ const KEPT_BY: Record<string, string> = {
   // Email.
   "packages/core/src/mail.ts": "sendMail is refused for a Practice Workspace; sendDelivery asks heldBack with the very address it sends to; the SMTP transport takes no .invalid address",
   "packages/core/src/account-deletion-mail.ts": "the emails go to the account's own address, nobody's Workspace (sendMail gets null), and only for a confirmed deletion the core has already refused in the demo; a .invalid address is refused by sendMail",
+  "packages/core/src/tips-send.ts": "a Tip goes to the person's own sign-in address, nobody's Workspace (sendMail gets null); the demo and made-up people get none (nextTip), and a .invalid address is skipped and refused by sendMail",
   "packages/core/src/account-deletion.ts": "the code email is the person's own, nobody's Workspace (sendMail gets null); the demo and keys are refused first, and a .invalid address is refused by sendMail",
   "packages/core/src/auth-email.ts":"a sign-in email, nobody's Workspace; a .invalid address is refused by sendMail",
   "packages/core/src/invitations.ts": "no invitation is made (assertMayLeave, and the database); sendMail gets the Workspace, for invitations and the Transfer ownership emails",

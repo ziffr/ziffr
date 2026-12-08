@@ -40,6 +40,7 @@ import { isArchived } from "@ziffr/core/metric-row";
 import { StatusDot } from "@/components/status";
 import { SaveTemplateDialog } from "@/components/save-template-dialog";
 import { WidgetKeepMenu, type KeepMenuKit } from "@/components/widget-keep-menu";
+import { AddToDeckDialog } from "@/components/add-to-deck-dialog";
 import { CHOOSABLE_CONNECTOR_IDS, CONNECTORS, CONNECTOR_IDS, type ConnectorId } from "@ziffr/core/connectors/index";
 import { useSlotFill } from "@/components/slot-dialog";
 import { WidgetTitleEditor } from "./widget-title-editor";
@@ -73,8 +74,6 @@ type Props = {
   /** Analysis results: restyling isn't offered. */
   className?: string;
   dragHandle?: boolean;
-  /** Saved widgets, for the Pool inside the layout editor. */
-  saved?: Widget[];
   /** The viewer may change this dashboard but is not editing it: an empty Note Widget still offers to be written. */
   mayWrite?: boolean;
   /** Draw the chart only when the widget is near the screen (a dashboard): its frame and a same-sized skeleton show at once. */
@@ -96,8 +95,9 @@ export function WidgetFrame(props: Props) {
 }
 
 /** A widget seen through a View Link (GLOSSARY: View Link): what it shows, nothing it can do. */
-function InteractiveFrame({ widget, data, targets, editable = false, className, dragHandle, saved = [], mayWrite = false, mayCompare = false, lazy }: Props) {
+function InteractiveFrame({ widget, data, targets, editable = false, className, dragHandle, mayWrite = false, mayCompare = false, lazy }: Props) {
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
+  const [deckOpen, setDeckOpen] = useState(false);
   const slotFill = useSlotFill(data);
   const { confirm, dialog: confirmDialog } = useConfirm();
   const router = useRouter();
@@ -293,6 +293,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
         canSaveTemplate={!isLayout && !isNote}
         hasDesign={!!ownDesign}
         onAddToDashboard={(d) => start(async () => { if (told(await placeWidget(d.id, source), "Not added")) return; toast.success(`Added to ${d.name}`); })}
+        onAddToDeck={() => setTimeout(() => setDeckOpen(true), 0)}
         onSaveWidget={() => {
           const name = window.prompt("Save to your widgets as:", isNote ? called : title ?? "My widget");
           if (name) start(async () => { if (told(await saveToPool(source, name), "Not saved")) return; toast.success("Saved to My Widgets", { description: "Add it to any dashboard with Add widget." }); });
@@ -371,6 +372,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
 
       {slotFill.dialog}
       {confirmDialog}
+      {deckOpen && widget.id && <AddToDeckDialog widgetId={widget.id} open={deckOpen} onOpenChange={setDeckOpen} />}
       {saveTemplateOpen && widget.id && <SaveTemplateDialog widget={widget as Widget} data={data} onClose={() => setSaveTemplateOpen(false)} />}
       <Popover open={panel !== null} onOpenChange={(o) => { if (!o) { setPanel(null); setPeriod(null); setRow(null); } }}>
         <PopoverContent anchor={frame} side="right" align="start" sideOffset={8} className={cn("p-0", panel === "history" || panel === "story" || panel === "versions" ? "w-[26rem]" : "w-80")}>

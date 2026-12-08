@@ -92,8 +92,33 @@ export function niceAxis(lo: number, hi: number, count = 5): { domain: [number, 
   return { domain: [first, last], ticks, step };
 }
 
+/** `niceAxis` for values drawn with a Target Range: its ticks reach both bounds, wherever they lie among the values, or
+ * the drawing widens past the ticks and squashes them at one end (#2196). A target open to one side ("at least 88")
+ * that would be the very edge of the axis gets one step more, so its band can be seen. */
+export function targetAxis(lo: number, hi: number, min: number | null, max: number | null): ReturnType<typeof niceAxis> {
+  const bounds = [min, max].filter((x): x is number => x !== null);
+  const low = Math.min(lo, ...bounds);
+  const high = Math.max(hi, ...bounds);
+  const axis = niceAxis(low, high);
+  if (min !== null && max === null && axis.domain[1] <= min) return niceAxis(low, min + axis.step);
+  if (max !== null && min === null && axis.domain[0] >= max) return niceAxis(max - axis.step, high);
+  return axis;
+}
+
 /** The most ticks `niceAxis` draws; more means the values defeat its steps, and the chart picks its own. */
 export const MAX_AXIS_TICKS = 50;
+
+/** A unit too long to repeat beside every axis tick or at a headline's size: words such as "rides per hour". Signs and
+ * short codes ("%", "€", "CHF ", "pts") are not long. Empty when the unit is short or there is none (#2196). */
+export function longUnit(m: Pick<ValueUnit, "unit">): string {
+  const unit = (m.unit ?? "").trim();
+  return unit.length > 3 ? unit : "";
+}
+
+/** The Metric as its axis ticks write it: without a long unit, which the chart then writes once. */
+export function tickUnit<T extends Pick<ValueUnit, "unit">>(m: T): T {
+  return longUnit(m) ? { ...m, unit: "" } : m;
+}
 
 /** The labels of an axis's ticks in one notation: all shortened (k or M, as `compactValue`) when the largest reaches
  * 10,000, otherwise all written in full, with as many decimals as the step needs and never more than the Metric's. */

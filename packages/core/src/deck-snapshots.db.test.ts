@@ -9,8 +9,9 @@ import { setAttainmentMethod } from "./workspace-settings";
 import { submitObservation } from "./api-submissions";
 import { createDashboard, placeWidget, removeWidget } from "./dashboards";
 import { db } from "./db";
-import { deckShareGaps, KEPT_READS_PER_MINUTE, newDeckFromSnapshot, readKeptNumbers, snapshotAddition, snapshotSlides, type KeptSnapshot } from "./deck-snapshots";
-import { saveDeck } from "./decks";
+import { deckShareGaps, KEPT_READS_PER_MINUTE, readKeptNumbers, snapshotSlides, type KeptSnapshot } from "./deck-snapshots";
+import { createDeck, saveDeck } from "./decks";
+import { makeMadeDeckFromSnapshot } from "./deck-write";
 import { setYearStart } from "./fiscal-year";
 import { deleteMetric, saveSeriesRows } from "./metrics";
 import { dashboardWidgets, deckView } from "./page-data";
@@ -56,6 +57,9 @@ const frame = (id: string) => shape(id, "frame", "page:page", { w: 1280, h: 720,
 const part = (id: string, parentId: string, snapshotId: number, n: number) => shape(id, SNAPSHOT_PART_SHAPE, parentId, { w: 600, h: 300, snapshotId, part: n });
 const widget = (id: string, parentId: string, metricId: number) => shape(id, "ziffr-widget", parentId, { w: 600, h: 300, template: "line", metricIds: [metricId], settings: "{}", title: "" });
 const deckOf = (...shapes: { id: string }[]) => ({ store: Object.fromEntries(shapes.map((s) => [s.id, s])) });
+
+/** A deck made with the old editor, which still holds Snapshot Parts. */
+const drawnDeck = (actor: Actor) => createDeck(actor, "Sales, October 2026", { derived: true });
 
 const read = async (actor: Actor, snapshotId: number, parts: number[], metricIds: number[] = []) => (await readKeptNumbers(actor, [{ snapshotId, parts, metricIds }]))[0];
 function shown(s: KeptSnapshot) {
@@ -188,7 +192,7 @@ describe("who sees a Snapshot Part", () => {
 describe("a deck with kept numbers", () => {
   it("opens no Metric through its Share, by a part or by a widget beside one", async () => {
     const { w, ann, dana, rev, cost, snap, revPart } = await setup();
-    const deck = await newDeckFromSnapshot(ann, snap);
+    const deck = await drawnDeck(ann);
     const document = deckOf(frame("shape:kept"), part("shape:p", "shape:kept", snap, revPart), widget("shape:beside", "shape:kept", cost.id));
     await saveDeck(ann, deck, document);
     await share(ann, "deck", deck, dana.personId, "viewer");
@@ -207,7 +211,7 @@ describe("a deck with kept numbers", () => {
     const { w, ann, snap, revPart } = await setup();
     const sam = await w.person("member");
     const secret = await w.metric(sam, { name: "Payroll" });
-    const deck = await newDeckFromSnapshot(ann, snap);
+    const deck = await drawnDeck(ann);
     const kept = [frame("shape:kept"), part("shape:p", "shape:kept", snap, revPart)];
     await expect(saveDeck(ann, deck, deckOf(...kept, widget("shape:w", "shape:kept", secret.id)))).rejects.toEqual(forbidden);
     // Nothing of it was stored: its owner deletes it.
@@ -217,7 +221,7 @@ describe("a deck with kept numbers", () => {
   it("asks that whoever moves a widget to a live slide sees its Metric, and whoever restores a Version too", async () => {
     const { w, ann, snap, revPart } = await setup();
     const mine = await w.metric(ann.personId, { name: "Pipeline" });
-    const deck = await newDeckFromSnapshot(ann, snap);
+    const deck = await drawnDeck(ann);
     const dana = await w.person("member");
     const editor = w.actor(dana, "member");
     const kept = [frame("shape:kept"), part("shape:p", "shape:kept", snap, revPart)];
@@ -237,7 +241,7 @@ describe("a deck with kept numbers", () => {
 
   it("restores no Version with a Snapshot Part Ziffr cannot read", async () => {
     const { w, ann, snap } = await setup();
-    const deck = await newDeckFromSnapshot(ann, snap);
+    const deck = await drawnDeck(ann);
     const named = shape("shape:p", SNAPSHOT_PART_SHAPE, "shape:s", { w: 1, h: 1, snapshotId: snap, part: 0, title: "Revenue" });
     const { data } = await db().from("versions").insert({ object_type: "deck", object_id: deck, version: 99, snapshot: { name: "Old", document: deckOf(frame("shape:s"), named) }, author_id: ann.personId, workspace_id: w.id }).select("id").single();
     await expect(restoreVersion(ann, data!.id as number)).rejects.toThrow(/cannot read/);
@@ -255,7 +259,7 @@ describe("a deck with kept numbers", () => {
 
   it("is saved only with well-formed parts, and no free layout or dashboard holds one", async () => {
     const { owner, ann, rev, dash, snap } = await setup();
-    const deck = await newDeckFromSnapshot(ann, snap);
+    const deck = await drawnDeck(ann);
     const named = shape("shape:p", SNAPSHOT_PART_SHAPE, "shape:s", { w: 1, h: 1, snapshotId: snap, part: 0, title: "Revenue" });
     await expect(saveDeck(ann, deck, deckOf(frame("shape:s"), named))).rejects.toThrow(/cannot read/);
     const layout = deckOf(part("shape:p", "page:page", snap, 0));
@@ -264,7 +268,7 @@ describe("a deck with kept numbers", () => {
 
   it("goes out through a View Link without any part or kept number, live or frozen", async () => {
     const { owner, rev, cost, snap, revPart } = await setup();
-    const deck = await newDeckFromSnapshot(owner, snap);
+    const deck = await drawnDeck(owner);
     await saveDeck(owner, deck, deckOf(
       frame("shape:kept"), part("shape:p", "shape:kept", snap, revPart), widget("shape:beside", "shape:kept", cost.id),
       frame("shape:live"), widget("shape:w", "shape:live", rev.id),
@@ -282,24 +286,6 @@ describe("a deck with kept numbers", () => {
 });
 
 describe("putting a Snapshot on a deck (#1207)", () => {
-  it("is for the deck's owner and Editors with any role on the dashboard, not for deck Viewers or Guests", async () => {
-    const { w, owner, ann, dana, snap, revPart, costPart } = await setup();
-    // Ann is only a Viewer of the dashboard.
-    const deck = await newDeckFromSnapshot(ann, snap);
-    expect(await snapshotAddition(ann, deck, snap)).toEqual({ snapshotId: snap, name: "Sales, October 2026", parts: expect.arrayContaining([0, revPart, costPart]), leftOut: 0 });
-    expect((await deckView(ann, deck))?.deck?.name).toBe("Sales, October 2026");
-    await share(ann, "deck", deck, owner.personId, "viewer");
-    await expect(snapshotAddition(owner, deck, snap)).rejects.toThrow(/owner and its Editors/);
-    await share(ann, "deck", deck, owner.personId, "editor");
-    expect((await snapshotAddition(owner, deck, snap)).parts).toHaveLength(3);
-    const gus = await w.person("guest");
-    await share(owner, "dashboard", (await openSnapshot(owner, snap)).dashboardId, gus, "viewer");
-    await share(ann, "deck", deck, gus, "viewer");
-    await expect(snapshotAddition(w.actor(gus, "guest"), deck, snap)).rejects.toEqual(forbidden);
-    // Dana may not open the dashboard.
-    await expect(newDeckFromSnapshot(dana, snap)).rejects.toEqual(forbidden);
-  });
-
   it("refuses a draft and a Snapshot the person may not see anything of, and leaves no empty deck behind", async () => {
     const { w, owner, ann, dana, dash, snap } = await setup();
     const draft = await takeSnapshot(owner, dash, { kind: "month", start: "2026-09-01" });
@@ -308,7 +294,7 @@ describe("putting a Snapshot on a deck (#1207)", () => {
     await expect(snapshotSlides(dana, draft)).rejects.toEqual(forbidden);
     // Every Metric taken off the live dashboard: its Viewer sees none of the Snapshot's widgets now.
     for (const x of await dashboardWidgets(owner, dash)) await removeWidget(owner, x.id);
-    await expect(newDeckFromSnapshot(ann, snap)).rejects.toThrow(/may not see any part/);
+    await expect(makeMadeDeckFromSnapshot(ann, snap)).rejects.toThrow(/may not see any part/);
     expect((await db().from("decks").select("id").eq("workspace_id", w.id)).data).toEqual([]);
   });
 });
@@ -316,7 +302,7 @@ describe("putting a Snapshot on a deck (#1207)", () => {
 describe("what a deck's owner is told before sharing (#1208)", () => {
   it("counts what each person and Group will not see, by Snapshot, and names nothing the owner cannot see", async () => {
     const { owner, ann, dana, cost, snap, revPart, costPart } = await setup();
-    const deck = await newDeckFromSnapshot(ann, snap);
+    const deck = await drawnDeck(ann);
     await saveDeck(ann, deck, deckOf(frame("shape:s"), part("shape:a", "shape:s", snap, 0), part("shape:b", "shape:s", snap, revPart), part("shape:c", "shape:s", snap, costPart)));
     await expect(deckShareGaps(owner, deck)).rejects.toEqual(forbidden);
     const group = await createGroup(owner, "Review");
@@ -347,7 +333,7 @@ describe("what a deck's owner is told before sharing (#1208)", () => {
   it("says who lacks a Metric of a part", async () => {
     const { owner, ben, ann, dana, cost, snap, costPart } = await setup();
     const dash = (await openSnapshot(owner, snap)).dashboardId;
-    const deck = await newDeckFromSnapshot(owner, snap);
+    const deck = await drawnDeck(owner);
     await saveDeck(owner, deck, deckOf(frame("shape:s"), part("shape:c", "shape:s", snap, costPart)));
     // Dana may open the dashboard later, once Cost is no longer on it.
     const live = (await dashboardWidgets(owner, dash)).find((x) => x.metric_ids.includes(cost.id))!;

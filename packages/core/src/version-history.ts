@@ -10,7 +10,8 @@ import { visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
 import { cleanSlides, cleanTokens } from "./theme-tokens";
 import { deckMetricIds, deckMetricIdsAdded } from "./visibility";
 import { snapshotPartProblem } from "./snapshot-parts";
-import { isDescribed, madeRestoreProblem } from "./deck-form";
+import { describedDeck, isDescribed, madeRestoreProblem, partKey } from "./deck-form";
+import { readKeptSlides } from "./deck-kept-slides";
 import { widgetMetricIds } from "./widget-metrics";
 import { withoutUnaskedMetrics } from "./slide-text";
 import { isDashboardView, isView } from "./widget-templates";
@@ -184,7 +185,14 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
     const seen = await visible();
     if (deckMetricIdsAdded(cur?.document, s.document, deckMade).some((m) => !seen.has(m))) throw new Error(HIDDEN);
     // A made deck, or a form no reader knows, is held to more (spec 0069).
-    const refused = isDescribed(cur?.document) || isDescribed(s.document) ? madeRestoreProblem(cur?.document, s.document, deckMade, seen) : null;
+    // Its Snapshot Parts too: a restore puts their headlines back, so the restorer is one who is sent each of them.
+    const parts = new Set<string>();
+    for (const document of [cur?.document, s.document]) {
+      const slides = describedDeck(document, deckMade)?.slides ?? [];
+      const sent = await readKeptSlides(actor, slides);
+      for (const slide of slides) if (slide.type === "snapshot" && sent.has(slide.id)) parts.add(partKey(slide.snapshot));
+    }
+    const refused = isDescribed(cur?.document) || isDescribed(s.document) ? madeRestoreProblem(cur?.document, s.document, deckMade, seen, parts) : null;
     if (refused === "hidden") throw new Error(HIDDEN);
     if (refused) throw new Refused("Ziffr cannot read the slides of this Version, so it is not restored.");
   }

@@ -24,8 +24,8 @@ const OPENED_9 = [
   "theme-actions:addStandardTheme", "theme-actions:deleteTheme", "theme-actions:duplicateTheme", "theme-actions:saveTheme", "theme-actions:setDashboardFontSet", "theme-actions:setDashboardTheme",
   "version-actions:nameVersion", "version-actions:restoreVersion", "version-actions:saveNamedVersion",
   // Ticket 10: decks and Snapshots.
-  "convert-actions:makeDeck", "deck-actions:deleteDeck", "deck-actions:renameDeck",
-  "deck-actions:setDeckFooter", "deck-workflow-template-actions:createDeckFromTemplate",
+  "convert-actions:addSnapshotToDeck", "convert-actions:addToDeck", "convert-actions:makeDeck", "convert-actions:makeDeckFromSnapshot", "deck-actions:deleteDeck", "deck-actions:renameDeck",
+  "deck-actions:setDeckFooter", "deck-workflow-template-actions:createDeckFromTemplate", "deck-workflow-template-actions:saveAsDeckTemplate",
   "snapshot-actions:deleteSnapshot", "snapshot-actions:editSnapshotWords", "snapshot-actions:showSnapshot", "snapshot-actions:takeSnapshot",
   "theme-actions:setDeckFontSet", "theme-actions:setDeckTheme",
 ];

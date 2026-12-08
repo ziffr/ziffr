@@ -26,7 +26,12 @@ import { chargeVisitorBytes, visitorSize } from "./demo-visitor-limits";
 import { DEMO_STORE_MAX } from "./demo-limits";
 import { assertWidgetDesigns } from "./widget-designs";
 import { fontSet } from "./font-sets";
-import type { AnchorRule, SlideShape, Widget, WidgetSettings, WorkflowConfig } from "./types";
+import type { AnchorRule, DeckTemplateBody, SlideShape, Widget, WidgetSettings, WorkflowConfig } from "./types";
+import type { DeckDescription } from "@ziffr/pack/deck-description";
+import { checkDescribedDeckTemplateFileValue } from "@ziffr/pack/described-deck-template";
+import { describedDeck, describedMetricIds } from "./deck-form";
+import { namedTemplateFile, toDescribedTemplate } from "./deck-template-from-deck";
+import { refuseInDemo } from "./demo";
 
 const RULES: AnchorRule[] = ["max", "min", "last", "first", "largest-step"];
 const cleanChoices = (c: Choices): Choices => Object.fromEntries(Object.entries(c ?? {}).filter(([, v]) => v === "drop" || RULES.includes(v as AnchorRule)));
@@ -159,7 +164,10 @@ export function storedSlides(document: unknown): SlideShape[][] {
  * Metric on it. */
 export async function saveDeckTemplate(actor: Actor, input: { deckId: number; name: string; description: string; labels: string[]; choices: Choices; keepTyped?: boolean; replaceId?: number | null }): Promise<number> {
   const t = await deckAsTemplate(actor, input);
-  return store(actor, "deck", input.replaceId, { ...names(actor, input.name, input.description, "Untitled deck template"), view: "deck", slots: t.slots, body: t.body, w: 0, h: 0, updated_at: new Date().toISOString() });
+  const named = names(actor, input.name, input.description, "Untitled deck template");
+  // A made deck's template is a file of its own, which carries the name and description too.
+  const body = "made" in t.body && t.body.made ? { ...t.body, made: namedTemplateFile(t.body.made, named.name, named.description) } : t.body;
+  return store(actor, "deck", input.replaceId, { ...named, view: "deck", slots: t.slots, body, w: 0, h: 0, updated_at: new Date().toISOString() });
 }
 
 /** Why a Pack Draft leaves out a deck that shows no Metric. */
@@ -169,8 +177,10 @@ export const PACK_DECK_NEEDS_METRIC = "A Pack takes a deck only when a slide sho
  * every Metric on it gets it; anyone else is Forbidden. For saving a template, and for a Pack Draft (spec 0073), which
  * sets `forPack`: a Deck Template in a Pack needs a Metric, so a deck that shows none is refused with what to do. */
 export async function deckAsTemplate(actor: Actor, input: { deckId: number; labels?: string[]; choices?: Choices; keepTyped?: boolean; forPack?: boolean }) {
-  const { data: deck } = await db().from("decks").select("name, owner_id, theme_id, font_set, document").eq("id", Number(input.deckId)).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data: deck } = await db().from("decks").select("name, owner_id, theme_id, font_set, document, made").eq("id", Number(input.deckId)).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!deck || deck.owner_id !== actor.personId) throw new Forbidden();
+  const described = describedDeck(deck.document, deck.made);
+  if (described) return madeDeckAsTemplate(actor, deck, described, input);
   const slides = storedSlides(deck.document);
   if (!slides.length) throw new Refused(input.forPack ? PACK_DECK_NEEDS_METRIC : "This deck has no slides to keep.");
   if (slides.length > MAX_DECK_TEMPLATE.slides || JSON.stringify(slides).length > MAX_DECK_TEMPLATE.bytes) throw new Refused("This deck is too large to save as a template.");
@@ -184,6 +194,26 @@ export async function deckAsTemplate(actor: Actor, input: { deckId: number; labe
   const shapes = slides.reduce((n, s) => n + s.length, 0);
   const fonts = fontSet(deck.font_set)?.key;
   return { name: String(deck.name), slots: t.slots, body: { ...t.body, themeId: deck.theme_id ?? null, ...(fonts ? { fontSet: fonts } : {}) }, notices: t.notices, shapes };
+}
+
+/** The made deck's side of `deckAsTemplate`: a Deck Template that lists Slide Types, built from the stored slides.
+ * A deck with a Metric the owner does not see, on any slide, hidden ones included, is refused whole, as for a drawn
+ * deck: leaving that slide out would give the team a template that is silently not the owner's deck. Refused in the
+ * demo, where a made deck's words are not saved for the next visitor as a template. */
+async function madeDeckAsTemplate(actor: Actor, deck: { name: unknown; theme_id: number | null; font_set: unknown }, description: DeckDescription, input: { labels?: string[]; keepTyped?: boolean; forPack?: boolean }) {
+  refuseInDemo(actor);
+  const metricIds = describedMetricIds(description);
+  await assertSeesMetrics(actor, metricIds).catch((e) => {
+    throw e instanceof Forbidden ? new Refused("A slide shows a Metric you do not see, so this deck cannot be saved as a Deck Template.") : e;
+  });
+  const metrics = (await getMetrics(actor.workspaceId)).filter((m) => metricIds.includes(m.id));
+  const names = [...metrics.map((m) => m.name), ...(await breakdownRows(actor, metricIds))];
+  const t = toDescribedTemplate(description, { names, labels: cleanLabels(actor, input.labels), keep: input.keepTyped === true });
+  if (!t.slots.length) throw new Refused("No slide of this deck that shows has a Metric, so there is nothing a Deck Template can keep.");
+  if (!checkDescribedDeckTemplateFileValue(t.made).ok) throw new Refused("This deck holds more than a Deck Template can keep.");
+  const fonts = fontSet(deck.font_set)?.key;
+  const body: DeckTemplateBody = { slides: [], made: t.made, themeId: deck.theme_id ?? null, ...(fonts ? { fontSet: fonts } : {}) };
+  return { name: String(deck.name), slots: t.slots, body, notices: t.notices, shapes: 0 };
 }
 
 /** Saves a Workflow of the actor's Workspace as a team Workflow Template, new or replacing one of the actor's own. Its

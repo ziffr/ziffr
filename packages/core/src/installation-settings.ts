@@ -8,6 +8,7 @@ import { INSTALLATION_SETTINGS, MAILBOX_AUTHSERV_FOR_SETTING, MAILBOX_AUTHSERV_S
 import { db } from "./db";
 import { demoChangesInEffect } from "./demo-reset-decision";
 import { trialSettings } from "./trials";
+import { tipsSwitchedOn } from "./tips-list";
 import { TRIAL_LIMITS, trialLimitProblem } from "./trial-limits";
 import { trialLimitEnvironment } from "./trial-limits-in-effect";
 import { composed, forwardEnabled, headerSafe, isAddress, mailEnabled, smtpOptions, smtpTransportWith, type MailTransport } from "./mail";
@@ -93,6 +94,13 @@ export function testEmailError(e: unknown): string {
 }
 
 // The check each setting's value must pass before it is stored; a message for the page when it does not.
+/** What is wrong with a sender's address, or null. */
+function senderProblem(v: string): string | null {
+  const address = v.match(/<([^>]+)>\s*$/)?.[1] ?? v.trim();
+  if (!isAddress(address)) return "The sender is one email address, with a name if you like: Ziffr <ziffr@example.com>.";
+  return headerSafe(v) !== v.trim() ? "The sender fits on one line." : null;
+}
+
 const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_SMTP_URL: (v) => {
     let url: URL;
@@ -115,12 +123,8 @@ const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_MAILBOX_PORT: mailboxPortProblem,
   ZIFFR_MAILBOX_USER: (v) => mailboxLoginProblem(v, "user"),
   ZIFFR_MAILBOX_PASSWORD: (v) => mailboxLoginProblem(v, "password"),
-  ZIFFR_MAIL_FROM: (v) => {
-    const address = v.match(/<([^>]+)>\s*$/)?.[1] ?? v.trim();
-    if (!isAddress(address)) return "The sender is one email address, with a name if you like: Ziffr <ziffr@example.com>.";
-    if (headerSafe(v) !== v.trim()) return "The sender fits on one line.";
-    return null;
-  },
+  ZIFFR_MAIL_FROM: (v) => senderProblem(v),
+  ZIFFR_TIPS_MAIL_FROM: (v) => senderProblem(v),
   ZIFFR_INBOUND_DOMAIN: (v) => (/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(v) ? null : "The domain for replies looks like in.ziffr.example.com."),
   ZIFFR_INBOUND_SECRET: (v) => (/^\S{32,200}$/.test(v) ? null : "The signing secret has 32 to 200 characters, without spaces."),
   ZIFFR_TELEGRAM_BOT_TOKEN: (v) => (TELEGRAM_TOKEN.test(v) ? null : "A bot token looks like 1234567890:AA… : the numbers, a colon, and the rest, as @BotFather wrote it."),
@@ -138,6 +142,7 @@ const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_TURNSTILE_SECRET: (v) => (/^[A-Za-z0-9_-]{10,200}$/.test(v) ? null : "The secret key is letters, digits, - and _, as Cloudflare shows it."),
   ZIFFR_TRIAL_THEN: (v) => (v === "delete" || v === "keep" ? null : "Pick what happens when a trial ends."),
   ZIFFR_TRIAL_WEBHOOKS: (v) => (v === "true" || v === "false" ? null : "Pick whether trials may have Webhooks."),
+  ZIFFR_TIPS: (v) => (v === "true" || v === "false" ? null : "Pick whether Tips are offered."),
   ZIFFR_FEEDBACK_PROMPT: (v) => (v === "true" || v === "false" ? null : "Pick whether people are asked."),
   ZIFFR_FEEDBACK_MODE: (v) => (v === "direct" || v === "review" ? null : "Pick whether feedback is posted directly or reviewed first."),
   ZIFFR_FEEDBACK_PER_DAY: (v) => feedbackInstallationCapProblem(v),
@@ -251,6 +256,9 @@ async function sectionWorks(id: SettingsSectionId, settings: Record<string, stri
     if (settings.ZIFFR_DEMO_ONLY === "1") return { working: true, detail: `This Ziffr is a public demo and nothing else (ZIFFR_DEMO_ONLY on the server): nobody signs in here.${demoChangesInEffect(settings) ? " Visitors may change the demo; it starts fresh every 15 minutes." : ""}` };
     if (settings.ZIFFR_DEMO_CHANGES === "1") return { working: false, detail: "Only a Ziffr that is a demo and nothing else lets visitors change the demo." };
     return settings.ZIFFR_DEMO !== "0" ? { working: true, detail: "The login page offers Try the demo." } : { working: false, detail: "The login page does not offer the demo." };
+  }
+  if (id === "tips") {
+    return tipsSwitchedOn(settings) ? { working: true, detail: mailEnabled(settings) ? "People are asked whether they want Tips." : "People are asked whether they want Tips. Needs Mail to send any." } : { working: false, detail: "Nobody is asked." };
   }
   if (id === "feedback") {
     const on = feedbackPromptOn(settings, hostedByCloud(settings));

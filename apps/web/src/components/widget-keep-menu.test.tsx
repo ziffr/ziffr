@@ -12,13 +12,13 @@ const K: KeepMenuKit = {
   SubContent: ({ children }) => <ul data-content>{children}</ul>,
 };
 const noop = () => {};
-const full = { K, targets: [{ id: 1, name: "Sales" }], saved: true, canSaveTemplate: true, hasDesign: true, onAddToDashboard: noop, onSaveWidget: noop, onSaveTemplate: noop, onSaveDesign: noop, onDownloadDesign: noop };
+const full = { K, targets: [{ id: 1, name: "Sales" }], saved: true, canSaveTemplate: true, hasDesign: true, onAddToDashboard: noop, onAddToDeck: noop, onSaveWidget: noop, onSaveTemplate: noop, onSaveDesign: noop, onDownloadDesign: noop };
 const text = (props: typeof full) => renderToStaticMarkup(<WidgetKeepMenu {...props} />).replace(/<svg[^>]*>.*?<\/svg>/g, "").replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
 
 describe("WidgetKeepMenu", () => {
   it("groups by intent, in order, and drops the old group names", () => {
     const t = text(full);
-    expect(t).toBe("| Add to…| Dashboard|Sales| Save as…| Widget| Template…| View Design| Download View Design file|");
+    expect(t).toBe("| Add to…| Dashboard|Sales| Deck…| Save as…| Widget| Template…| View Design| Download View Design file|");
     expect(t).not.toMatch(/Copy to|For View Designs|Export View Design|Duplicate as View Design/);
     expect(renderToStaticMarkup(<WidgetKeepMenu {...full} />)).toContain("<hr/>");
   });

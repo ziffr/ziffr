@@ -6,11 +6,21 @@ import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { attemptAsVisitor } from "@/lib/demo-write";
-import { saveWorkflowTemplate } from "@ziffr/core/templates";
+import { saveDeckTemplate, saveWorkflowTemplate } from "@ziffr/core/templates";
 import { makeDeckFromTemplate } from "@ziffr/core/deck-write";
+import type { Choices } from "@ziffr/core/team-templates";
 import { createWorkflowFromTemplate as createWorkflow } from "@ziffr/core/workflow-templates";
 
 const done = () => revalidatePath("/", "layout");
+
+/** Saves the viewer's own deck, as stored, as a team Deck Template; returns its id. */
+export async function saveAsDeckTemplate(input: { deckId: number; name: string; description: string; labels: string[]; choices: Choices; keepTyped?: boolean; replaceId?: number | null }) {
+  return attemptAsVisitor("deck-workflow-template-actions:saveAsDeckTemplate", async () => {
+    const id = await saveDeckTemplate(await currentActor(), input);
+    done();
+    return id;
+  });
+}
 
 /** Makes a deck of the viewer's from a Deck Template, its Slots filled. Answers where it opens and what Ziffr says of
  * the slides it left out or cut short; the core checks the template and every Metric. */

@@ -51,8 +51,6 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `canvasRemove` (dashboards.ts): the dashboard canvas
 - `canvasSet` (dashboards.ts): the dashboard canvas
 - `canvasExplain` (dashboards.ts): the dashboard canvas
-- `newDeckFor` (deck-additions.ts): Deck building
-- `newDeckFromSnapshot` (deck-snapshots.ts): Deck building
 - `createDeckFromTemplate` (deck-templates.ts): Deck Templates
 - `createFilledDeck` (deck-templates.ts): Deck Templates
 - `createDeck` (decks.ts): Deck building
@@ -69,6 +67,11 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `clearDeckAnswers` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `makeDeckFromDashboard` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `makeDeckAgain` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `readKeptSlides` (deck-kept-slides.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `addSnapshotToMadeDeck` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `addWidgetToMadeDeck` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `makeDeckFromWidget` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `makeMadeDeckFromSnapshot` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `makeDeckFromTemplate` (deck-write.ts): part of setting up a Pack, which calls it (spec 0069)
 - `dropSlidesOfMetrics` (deck-write.ts): part of deleting Metrics, which calls it
 - `setHomeDashboard` (home.ts): choosing one's own home dashboard
@@ -358,6 +361,7 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `setUsageDigest` (usage-digest.ts): one's own usage digest
 - `tipChoice` (tips.ts): a person's own yes or no to Tips, for the app's card and message settings (spec 0091)
 - `setTipChoice` (tips.ts): consent to be sent Tips is given by the person on a screen, never by a program
+- `tipsQuestionDue` (tips.ts): whether Home shows the person its one question about Tips; only that screen asks
 
 - `erasePerson` (erase-person.ts): deleting your own account and details: only ever the person's own, signed-in choice; a key never does it
 - `requestAccountDeletion` (account-deletion.ts): emails the person a code to confirm deleting their own account; never a key (spec 0071)
@@ -575,15 +579,12 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `createOfferedAlert` (alerts.ts): a member of the target Workspace only, never a key; Offered Metrics have no API or MCP until the switch is on (spec 0088 ticket 8)
 - `alertChoices` (alerts.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `archivableMetric` (archived-metrics.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
-- `deckSeed` (conversions.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `dashboardTemplateChoices` (dashboard-templates.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `dashboardRole` (dashboards.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `editableWidget` (dashboards.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `specFrom` (dashboards.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
-- `deckAddition` (deck-additions.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `readKeptNumbers` (deck-snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `snapshotSlides` (deck-snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
-- `snapshotAddition` (deck-snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `deckShareGaps` (deck-snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `shownForReader` (snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `recordedNow` (snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// A dashboard's Add widget panel (#1338): it offers the Note Widget, every style, the Metrics, saved widgets, templates
-// and, only where the slide editor has a key, the free layout (#1359); + asks nothing for a style of one Metric; beside the dashboard a card is dragged, in the Slide-over it is tapped; and
+// A dashboard's Add widget panel (#1338): it offers the Note Widget, every style, the Metrics, saved widgets and templates, and
+// no free layout; + asks nothing for a style of one Metric; beside the dashboard a card is dragged, in the Slide-over it is tapped; and
 // Escape closes it. Server actions and the drawings are replaced.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";

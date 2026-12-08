@@ -254,7 +254,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
       {slotFill.dialog}
       {snapshotEntry.dialogs}
       {newOpen && <NewDashboardDialog open onOpenChange={setNewOpen} templates={dashboardTemplates} metrics={inUse(data.metrics).map((m) => ({ id: m.id, name: m.name }))} tags={data.tags} viewer={data.viewer} numberStyle={data.numberStyle} />}
-      {makingDeck && current && <MakeDeckDialog key={current.id} dashboardId={current.id} onClose={() => setMakingDeck(false)} />}
+      {makingDeck && current && <MakeDeckDialog key={current.id} source={{ dashboardId: current.id, snapshots: snapshots.filter((s) => s.shownAt) }} onClose={() => setMakingDeck(false)} />}
       {savingTemplate && current && <SaveDashboardTemplateDialog dashboardId={current.id} dashboardName={current.name} metricName={(id) => data.metrics.find((m) => m.id === id)?.name} onClose={() => setSavingTemplate(false)} />}
       <div className="min-w-0">
 
@@ -352,11 +352,11 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                   {widgets.map((w) => (
                     <div key={String(w.id)} data-widget={w.id}>
                       {changing || !w.id ? (
-                        <WidgetFrame lazy widget={w} data={data} targets={targets.filter((d) => d.id !== current.id)} editable={changing} dragHandle={changing} saved={saved} />
+                        <WidgetFrame lazy widget={w} data={data} targets={targets.filter((d) => d.id !== current.id)} editable={changing} dragHandle={changing} />
                       ) : (
                         // Outside Edit mode a tap on the card opens it large, as Present does one at a time (#826).
                         <OpenLarge className="h-full" title={frameTitle(w, widgetMetrics(w, data), data)} onOpen={() => router.push(largeHref(current.id, w.id!))}>
-                          <WidgetFrame lazy widget={w} data={data} targets={targets.filter((d) => d.id !== current.id)} editable={false} saved={saved} mayWrite={mayChange} mayCompare={mayCompare} />
+                          <WidgetFrame lazy widget={w} data={data} targets={targets.filter((d) => d.id !== current.id)} editable={false} mayWrite={mayChange} mayCompare={mayCompare} />
                         </OpenLarge>
                       )}
                     </div>

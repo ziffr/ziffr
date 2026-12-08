@@ -102,6 +102,7 @@ describe("runningTotal", () => {
     expect(line(m, "plan")!.points).toEqual([{ at: 0, total: 10 }, { at: 2, total: 20 }]);
     // At February the target holds 10 (January only), the total 16: more than planned, so off for a Metric where lower is better.
     expect(m.status).toBe("off");
+    expect(line(m, "now")!.words).toBe("60 % above target, 6 behind");
     const low = ok(run({ metric: metric({ polarity: "lower" }), points: months("2026-01-01", 8, 8), targets: months("2026-01-01", 10, 10), today: "2026-04-10" }));
     expect(line(low, "now")!.words).toBe("ahead of target by 4");
     expect(low.status).toBe("on");

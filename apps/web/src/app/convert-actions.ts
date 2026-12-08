@@ -1,18 +1,55 @@
 "use server";
-// Turning one into another (spec 0010, ticket #149; spec 0069): a deck from a dashboard. The core checks the person
-// may open the source, may create, and sees every Metric copied.
+// Turning one into another (spec 0010, ticket #149; specs 0061 and 0069): a deck from a dashboard or a Snapshot, and a
+// Widget or a Snapshot added to a deck. Ziffr makes every such deck, also in the demo, where the core counts it against
+// the visit and keeps the decks the demo came with as they are. The core checks the person may open the source, may
+// create or change the deck, and sees every Metric copied.
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
+import { attempt } from "@/lib/action-result";
 import { attemptAsVisitor } from "@/lib/demo-write";
-import { makeDeckFromDashboard } from "@ziffr/core/deck-write";
+import { addSnapshotToMadeDeck, addWidgetToMadeDeck, makeDeckFromDashboard, makeDeckFromWidget, makeMadeDeckFromSnapshot } from "@ziffr/core/deck-write";
+import { deckTargets } from "@ziffr/core/deck-additions";
 
-/** Makes a new deck from a dashboard's Metrics and opens it; the core checks the person opens the dashboard, may
- * create and sees every Metric it shows. */
+/** Makes a new deck from a dashboard's Metrics as they are now and opens it; the core checks the person opens the
+ * dashboard, may create and sees every Metric it shows. */
 export async function makeDeck(sourceId: number) {
-  return attemptAsVisitor("convert-actions:makeDeck", async () => {
-    const made = await makeDeckFromDashboard(await currentActor(), Number(sourceId));
-    revalidatePath("/", "layout");
-    redirect(`/decks/${made}/slides`);
+  return attemptAsVisitor("convert-actions:makeDeck", async () => openSlides(await makeDeckFromDashboard(await currentActor(), Number(sourceId))));
+}
+
+/** Makes a deck of a shown Snapshot's kept numbers and opens it. */
+export async function makeDeckFromSnapshot(snapshotId: number) {
+  return attemptAsVisitor("convert-actions:makeDeckFromSnapshot", async () => openSlides(await makeMadeDeckFromSnapshot(await currentActor(), Number(snapshotId))));
+}
+
+/** The decks the viewer may add a widget or a Snapshot to, for "Add to deck…". */
+export async function deckChoices() {
+  return attempt(async () => deckTargets(await currentActor()));
+}
+
+/** Adds a shown Snapshot's slides at the end of a deck (or a new one, `deckId` null) and opens it. The core checks both ends. */
+export async function addSnapshotToDeck(snapshotId: number, deckId: number | null) {
+  return attemptAsVisitor("convert-actions:addSnapshotToDeck", async () => {
+    const actor = await currentActor();
+    if (deckId === null) return openSlides(await makeMadeDeckFromSnapshot(actor, Number(snapshotId)));
+    await addSnapshotToMadeDeck(actor, Number(deckId), Number(snapshotId));
+    return openSlides(Number(deckId));
   });
+}
+
+/** Adds a widget as a new slide at the end of a deck (or a new one, `deckId` null) and opens it. The core checks the
+ * viewer may open the widget, change the deck and see every Metric. */
+export async function addToDeck(widgetId: number, deckId: number | null) {
+  return attemptAsVisitor("convert-actions:addToDeck", async () => {
+    const actor = await currentActor();
+    if (deckId === null) return openSlides(await makeDeckFromWidget(actor, Number(widgetId)));
+    await addWidgetToMadeDeck(actor, Number(deckId), Number(widgetId));
+    return openSlides(Number(deckId));
+  });
+}
+
+/** Opens a made deck's slides after making or changing them. */
+function openSlides(deckId: number): never {
+  revalidatePath("/", "layout");
+  redirect(`/decks/${deckId}/slides`);
 }

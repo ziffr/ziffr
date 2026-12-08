@@ -34,6 +34,15 @@ describe("progressModel", () => {
     expect(r.status).toBe("below");
   });
 
+  it("where lower is better says how far from the limit, not a share of it (#2184)", () => {
+    const words = (value: number, change: Partial<Metric> = {}) => rows([metric({ polarity: "lower", target_max: 100, ...change })], data({ m: pts(value) }))[0].words;
+    expect(words(36)).toBe("64 % below target");
+    expect(words(112)).toBe("12 % above target, too high");
+    expect(words(100)).toBe("on target");
+    // Under a lower bound too, "below target" is said once.
+    expect(words(36, { target_min: 50 })).toBe("64 % below target");
+  });
+
   it("on target says only the percentage", () => {
     const [r] = rows([metric({ target_min: 100 })], data({ m: pts(120) }));
     expect(r.words).toBe("120 % of target");

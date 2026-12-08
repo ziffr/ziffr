@@ -219,13 +219,17 @@ const CASES: Record<string, Case> = {
   "connector-actions:askForMissingValues": { nothing: "the seed already asked for every missing value", open: () => [] },
   "connector-actions:simulatePromptAnswer": { reads: (i) => [i.promptDelivery, "42"] },
   "convert-actions:makeDeck": { open: (i) => [i.dashboard] },
-  // Onto a new deck, as addToDeck below.
-  "deck-file-actions:readDeckForFile": { reads: (i) => [i.deck, "powerpoint"] },
-  // Clears this browser's own Add to deck… cookie; nothing of the demo.
+  "convert-actions:makeDeckFromSnapshot": { open: (i) => [i.snapshot] },
   // Onto a new deck: making it is the change.
+  "convert-actions:addSnapshotToDeck": { open: (i) => [i.snapshot, null] },
+  "convert-actions:addToDeck": { open: (i) => [i.widget, null] },
+  "convert-actions:deckChoices": { reads: () => [] },
+  "deck-actions:deckShareLeftOut": { reads: (i) => [i.deck] },
+  "deck-file-actions:readDeckForFile": { reads: (i) => [i.deck, "powerpoint"] },
   "dashboard-template-actions:createFromDashboardTemplate": { open: (i) => ["overview", "From a template", [[i.metric], [i.metric], [i.metric], [i.metric]]] },
   "dashboard-template-actions:draftDashboardTemplate": { reads: (i) => [i.dashboard] },
   "dashboard-template-actions:saveAsDashboardTemplate": { open: (i) => [{ dashboardId: i.dashboard, name: "Visitor template", description: "", labels: [] }] },
+  "deck-workflow-template-actions:saveAsDeckTemplate": { nothing: "Sara's seeded deck is a drawn one, which holds nothing to save", open: (i) => [{ deckId: i.deck, name: "Visitor deck template", description: "", labels: [], choices: {} }] },
   "deck-workflow-template-actions:createDeckFromTemplate": { nothing: "the demo has no Deck Templates", open: () => [1, "From a template", []] },
   "deck-workflow-template-actions:saveAsWorkflowTemplate": { blocked: (i) => [{ workflowId: i.workflow, name: "Visitor workflow template", description: "" }] },
   "made-deck-actions:clearMadeAnswers": { blocked: (i) => [i.deck] },
@@ -477,6 +481,7 @@ const CASES: Record<string, Case> = {
   "heads-up-actions:muteHeadsUpMetric": { blocked: () => [1] },
   "heads-up-actions:unmuteHeadsUpMetric": { blocked: () => [1] },
   "heads-up-actions:setHeadsUpChoices": { blocked: () => [{ byMessage: true }] },
+  "tip-actions:chooseTips": { blocked: () => [true, "home"] },
   "settings-actions:setUsageDigestOn": { blocked: () => [false] },
   "snapshot-actions:snapshotChoices": { reads: (i) => [i.dashboard] },
   "snapshot-actions:takeSnapshot": { open: (i) => [i.dashboard, "month", i.lastMonth] },
@@ -700,8 +705,6 @@ describe("with the setting in effect, a visit", () => {
     expect(wrong).toEqual([]);
   }, 180_000);
 
-  // A slide as the deck editor saves it: one frame with a text in it (and, for a layout, the same text as a shape of the slide).
-
   // Spec 0051, ticket 10. Decks and Snapshots, as one made-up person: every opened action once, each on the visitor's own.
   it("makes, writes, versions and removes its own decks and Snapshots, and takes the Snapshot's turn and gives it back", async () => {
     // Another visit: one visit may change 30 things a minute, and the test above has used much of it.
@@ -720,6 +723,10 @@ describe("with the setting in effect, a visit", () => {
     await ok("theme-actions:setDeckFontSet", deck, "editorial");
     await ok("version-actions:saveNamedVersion", "deck", deck, "A deck version");
     await ok("version-actions:restoreVersion", await demoLatestId("versions", { object_type: "deck", object_id: deck }));
+    await ok("convert-actions:addToDeck", ids.widget, deck);
+    await ok("convert-actions:addSnapshotToDeck", ids.snapshot, deck);
+    await ok("convert-actions:addToDeck", ids.widget, null);
+    await ok("convert-actions:makeDeckFromSnapshot", ids.snapshot);
     await ok("deck-actions:deleteDeck", deck);
     // A Snapshot of a dashboard of its own, written up, shown and deleted.
     const dash = (await ok("canvas-actions:createDashboardNamed", "Snapshot dashboard")) as number;
@@ -740,6 +747,8 @@ describe("with the setting in effect, a visit", () => {
     const asked =async (key: string, ...args: unknown[]) => ((await call(key, ...args).catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }))) as { error?: string })?.error;
     const kept = "Everyone sees this one as it is. Make your own to change it.";
     // The seed's deck and Snapshots, and a Snapshot of a showcase dashboard.
+    expect(await asked("convert-actions:addToDeck", ids.widget, ids.deck)).toBe(kept);
+    expect(await asked("convert-actions:addSnapshotToDeck", ids.snapshot, ids.deck)).toBe(kept);
     expect(await asked("deck-actions:renameDeck", ids.deck, "Renamed")).toBe(kept);
     expect(await asked("deck-actions:deleteDeck", ids.deck)).toBe(kept);
     expect(await asked("snapshot-actions:deleteSnapshot", ids.snapshot, ids.snapshotDashboard)).toBe(kept);

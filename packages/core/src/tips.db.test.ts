@@ -1,5 +1,6 @@
 // Tips against the database (GLOSSARY: Tip; spec 0091): the right next Tip for each kind of person, none for those who
-// get none, the person's own switch, the rhythm, and that erasing a person removes what was kept.
+// get none, the person's own switch, the Installation Admin's switch, when Home asks, the rhythm, and that erasing a person
+// removes what was kept.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
@@ -9,12 +10,16 @@ import { erasePerson } from "./erase-person";
 import { MADE_DECKS_ON } from "./made-decks-on";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
-import { nextTip, setTipChoice, tipChoice } from "./tips";
+import { nextTip, setTipChoice, tipChoice, tipsOn, tipsQuestionDue } from "./tips";
 import { tipDueAt, TIPS } from "./tips-list";
 
 const made: (() => Promise<unknown>)[] = [];
-beforeAll(() => { process.env.ZIFFR_SECRETS_KEY ??= Buffer.alloc(32, 61).toString("base64"); });
-afterAll(async () => { for (const undo of made.reverse()) await undo(); });
+const savedSwitch = process.env.ZIFFR_TIPS;
+beforeAll(() => { process.env.ZIFFR_SECRETS_KEY ??= Buffer.alloc(32, 61).toString("base64"); process.env.ZIFFR_TIPS = "true"; });
+afterAll(async () => {
+  if (savedSwitch === undefined) delete process.env.ZIFFR_TIPS; else process.env.ZIFFR_TIPS = savedSwitch;
+  for (const undo of made.reverse()) await undo();
+});
 
 const DAY = 86_400_000;
 const T0 = new Date();
@@ -217,6 +222,71 @@ describe("a person's switch", () => {
       const { data } = await db().from(table).select("person_id").eq("person_id", me).throwOnError();
       expect(data).toEqual([]);
     }
+  });
+});
+
+describe("the Installation Admin's switch", () => {
+  it("is off unless it says true", async () => {
+    expect(await tipsOn({})).toBe(false);
+    expect(await tipsOn({ ZIFFR_TIPS: "1" })).toBe(false);
+    expect(await tipsOn({ ZIFFR_TIPS: "false" })).toBe(false);
+    expect(await tipsOn({ ZIFFR_TIPS: "true" })).toBe(true);
+  });
+
+  it("off: nothing is asked or offered and no new yes is taken, but a no is", async () => {
+    const w = await space();
+    const me = await w.person("member");
+    const actor = w.actor(me, "member");
+    const m = await w.metric(me);
+    await w.value(m.id, "2026-02-01", 2, me);
+    process.env.ZIFFR_TIPS = "false";
+    try {
+      expect(await tipsQuestionDue(actor)).toBe(false);
+      expect(await tipChoice(actor)).toEqual({ offered: false, wants: null });
+      await expect(setTipChoice(actor, true, "home")).rejects.toThrow(Forbidden);
+      await setTipChoice(actor, false, "settings");
+      expect((await tipChoice(actor)).wants).toBe(false);
+      await expect(setTipChoice(actor, true, "settings")).rejects.toThrow(Forbidden);
+    } finally { process.env.ZIFFR_TIPS = "true"; }
+  });
+});
+
+describe("the question on Home", () => {
+  it("comes after the person's own first value, and either answer puts it away", async () => {
+    const w = await space();
+    const owner = await w.person("owner");
+    const me = await w.person("member");
+    const actor = w.actor(me, "member");
+    const m = await w.metric(owner);
+    await w.value(m.id, "2026-01-01", 1, owner);
+    expect(await tipsQuestionDue(actor)).toBe(false);
+    await w.value(m.id, "2026-02-01", 2, me);
+    expect(await tipsQuestionDue(actor)).toBe(true);
+    expect(await tipsQuestionDue({ ...actor, key: { id: 1 } } as never)).toBe(false);
+    await setTipChoice(actor, false, "home");
+    expect(await tipsQuestionDue(actor)).toBe(false);
+
+    expect(await tipsQuestionDue(w.actor(owner))).toBe(true);
+    await setTipChoice(w.actor(owner), true, "home");
+    expect(await tipsQuestionDue(w.actor(owner))).toBe(false);
+  });
+
+  it("is never for a Guest, in a Practice Workspace or in the demo", async () => {
+    const w = await space();
+    const owner = await w.person("owner");
+    const guest = await w.person("guest");
+    const m = await w.metric(owner);
+    await w.value(m.id, "2026-01-01", 1, guest);
+    expect(await tipsQuestionDue(w.actor(guest, "guest"))).toBe(false);
+
+    const practice = await space({ practice: true });
+    const alone = await practice.person("owner", { id: practice.practiceFor! });
+    const own = await practice.metric(alone);
+    await practice.value(own.id, "2026-01-01", 1, alone);
+    expect(await tipsQuestionDue(practice.actor(alone))).toBe(false);
+
+    await w.value(m.id, "2026-02-01", 2, owner);
+    expect(await tipsQuestionDue({ personId: owner, workspaceId: DEMO_WORKSPACE_ID, role: "owner" })).toBe(false);
   });
 });
 

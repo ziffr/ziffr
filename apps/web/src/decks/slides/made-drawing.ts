@@ -3,6 +3,7 @@
 // deck may show), to the drawing the viewer shows. Visibility: reads nothing but its argument. Pure, so a page and its
 // tests can call it anywhere.
 import type { ReadDeck } from "@ziffr/core/deck-read";
+import { formatDate } from "@ziffr/core/format";
 import { drawDeck, type DeckDrawing, type DeckDrawingInput } from "@ziffr/core/deck-drawing/draw-deck";
 import { periodLabel } from "@ziffr/core/periods";
 import { themeFor } from "@ziffr/core/themes";
@@ -13,7 +14,7 @@ import { plainTheme } from "../file/plain";
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 /** What a drawing is made from: of readDeck's answer, the deck's own words and choices and its slides' data. */
-type Drawable = { deck: Pick<ReadDeck["deck"], "name" | "themeId" | "footer" | "description">; data: ReadDeck["data"] };
+type Drawable = { deck: Pick<ReadDeck["deck"], "name" | "themeId" | "footer" | "description">; data: ReadDeck["data"]; kept?: ReadDeck["kept"] };
 
 /** The latest period any Metric of the slides that are shown has a value for, written as the period of the first of
  * them. A hidden slide's Metric does not count: nothing of a hidden slide reaches the cover or a file. */
@@ -22,7 +23,9 @@ function periodOf(read: Drawable): string {
   const metrics = read.data.metrics.filter((m) => shown.has(m.id));
   const first = metrics[0];
   const latest = metrics.flatMap((m) => (read.data.series[m.slug] ?? []).map((p) => p.period)).sort().at(-1);
-  return first && latest ? periodLabel(latest, first.period, read.data.yearStart) : "";
+  if (first && latest) return periodLabel(latest, first.period, read.data.yearStart);
+  // A deck of Snapshot Parts only is of the first one's period.
+  return read.deck.description.slides.filter((s) => !s.hidden).map((s) => read.kept?.[s.id]?.label).find(Boolean) ?? "";
 }
 
 /** The drawing of every slide of a deck as one person is sent it, or null when the Workspace has no Theme to draw in.
@@ -44,6 +47,7 @@ export function drawMadeDeck(read: Drawable, today: string, { plain, ...file }: 
     subtitle: description.subtitle,
     slides: description.slides,
     data: read.data,
+    ...(read.kept ? { kept: Object.fromEntries(Object.entries(read.kept).map(([slideId, k]) => [slideId, { type: k.type, metrics: k.metrics, options: k.options, data: k.data, title: k.title, line: `Numbers as of ${formatDate(k.takenAt)} · ${k.name}, ${k.label}`, period: k.label }])) } : {}),
     theme: plain ? plainTheme(look) : look,
     footer: read.deck.footer,
     period: periodOf(read),

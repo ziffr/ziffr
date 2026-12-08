@@ -1,7 +1,7 @@
 "use client";
 // A dashboard's Add widget panel (GLOSSARY: Pool, Widget Template, Preview, Slot, Slide-over; #1338): the Pool as cards. Every
 // style is drawn with the picked Metric, as in the Gallery, after the Note Widget; then come the Metrics, the saved widgets, the
-// team's templates, the View Designs and, where this Ziffr can draw one, the free layout. On a wide screen it stands beside the dashboard, so cards are dragged onto it; on a narrower one
+// team's templates and the View Designs. On a wide screen it stands beside the dashboard, so cards are dragged onto it; on a narrower one
 // it is the Slide-over and a card is tapped. It draws only what the page holds of the person (series it lacks are fetched
 // through the core, for Metrics they see), and adding goes through the caller, to the same placeWidget as before.
 import { useMemo, useState, useTransition } from "react";
@@ -85,7 +85,6 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag }: Props
   const [about, setAbout] = useState<number | null>(null);
 
   const match = (...words: string[]) => words.some((w) => w.toLowerCase().includes(q.trim().toLowerCase()));
-  // A free layout is offered only where this Ziffr has the key of the editor that draws it; the core refuses it elsewhere.
   const note = match(TEMPLATES.note.label, TEMPLATES.note.blurb, "text", "words");
   const styles = TEMPLATE_GROUPS.map((g) => ({ ...g, items: builtinTemplates().filter((t) => t.kind === g.kind && match(t.label, t.blurb)) })).filter((g) => g.items.length);
   const metrics = choices.filter((m) => match(m.name));

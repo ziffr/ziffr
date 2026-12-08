@@ -194,6 +194,7 @@ export const SAMPLES: Record<string, Sample[]> = {
   questions: questionSamples,
   review: reviewSamples,
   definitions: definitionSamples,
+  snapshot: [{}],
   about: [aboutSample(14), aboutSample(0)],
 };
 

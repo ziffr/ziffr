@@ -464,7 +464,7 @@ A part of a drawn slide of the old editor that named what it showed: words, a bo
 _Avoid_: Block, component, shape (for this)
 
 **Snapshot Part**:
-One part of a dashboard's shown Snapshot on a slide of a deck made with the old editor: one Widget as the Snapshot kept it, or the **opening part**. The deck stores only which Snapshot and which part. Ziffr no longer draws it and adds none; the words of a slide that holds one are listed only to the deck's owner and Editors, and View Links leave it out.
+One part of a dashboard's shown Snapshot on a deck's slide: one Widget as the Snapshot kept it, or the **opening part**. The deck stores only which Snapshot and which part; each person sees it only if the Snapshot itself would show it to them, so a deck's Share opens nothing through it, and View Links leave it out. On a deck Ziffr makes, a part is a slide of its own, of the Slide Type for a Snapshot, and **keeps numbers**: it draws that Snapshot's, lists no Metric, and a person who may not see it does not get the slide; the opening part is not carried. On a deck made with the old editor Ziffr no longer draws parts and adds none; the words of a slide that holds one are listed only to the deck's owner and Editors.
 _Avoid_: Embed, frozen widget, imported slide
 
 **Theme**:

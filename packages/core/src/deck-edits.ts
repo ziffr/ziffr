@@ -1,7 +1,7 @@
 // What may become of a made deck's description (GLOSSARY: Deck Description, Slide Type; spec 0069): the changes a
 // person's form makes, clearing the answers, and the slides made from a list of Metrics. Pure: deck-write.ts decides who
 // may do it and stores the result. A form sends changes, never a whole document, so a browser can name no Metric.
-import { checkDeckDescription, SLIDE_TYPE_RULES, DECK_DESCRIPTION_FORMAT, DECK_DESCRIPTION_LIMITS as LIMITS, type DeckDescription, type DeckDesign, type DeckEmphasis, type SlideDescription, type SlideType } from "@ziffr/pack/deck-description";
+import { checkDeckDescription, isTypedLine, SLIDE_TYPE_RULES, DECK_DESCRIPTION_FORMAT, DECK_DESCRIPTION_LIMITS as LIMITS, type DeckDescription, type DeckDesign, type DeckEmphasis, type SlideDescription, type SlideType } from "@ziffr/pack/deck-description";
 import { Forbidden, Refused } from "./actor";
 
 /** What a form changes of a made deck. A field left out stays; an empty headline means Ziffr's own. */
@@ -99,6 +99,36 @@ export function describedFrom(metricIds: readonly number[]): DeckDescription {
     ["about", []],
   ];
   return describedAs(slides);
+}
+
+/** Widgets that list values read as a table, whatever they draw; and those that draw a line over time. */
+const AS_TABLE = new Set(["table", "scoreboard"]);
+const AS_LINE = new Set(["line", "story-line", "forecast"]);
+
+/** The one slide a Widget becomes (spec 0069): a chart of 1 or 2 Metrics, a chart each, or else a table. Its title is
+ * the slide's own headline where a headline can hold it; else Ziffr writes one. A Widget with no Metric (a note) or more
+ * than one slide lists becomes none, and says why. */
+export function widgetSlide(widget: { template: string; title: string | null }, metricIds: readonly number[], id: string): SlideDescription {
+  const metrics = [...new Set(metricIds)];
+  if (!metrics.length) throw new Refused("This widget shows no Metric, so there is no slide to make from it.");
+  if (metrics.length > LIMITS.metrics) throw new Refused(`A slide takes ${LIMITS.metrics} Metrics at most, and this widget shows ${metrics.length}.`);
+  const title = widget.title?.trim() ?? "";
+  const rest = { id, metrics, headline: title && title.length <= LIMITS.headline && isTypedLine(title) ? title : null, hidden: false, answers: [] };
+  if (metrics.length > 2 || AS_TABLE.has(widget.template)) return { ...rest, type: "table", options: {} };
+  return { ...rest, type: "chart", options: AS_LINE.has(widget.template) ? { form: "line" } : {} };
+}
+
+/** The description with one more slide at the end, before the about slide, which stays last. */
+export function descriptionWithSlide(stored: DeckDescription, slide: SlideDescription): DeckDescription {
+  if (stored.slides.length >= LIMITS.slides) throw new Refused(`A deck takes ${LIMITS.slides} slides at most, and this one has ${stored.slides.length}.`);
+  const end = stored.slides.at(-1)?.type === "about" ? stored.slides.length - 1 : stored.slides.length;
+  return checked({ ...stored, slides: [...stored.slides.slice(0, end), slide, ...stored.slides.slice(end)] });
+}
+
+/** A new deck around one slide: a cover before it and the about slide after it. */
+export function descriptionAround(slide: SlideDescription): DeckDescription {
+  const frame = describedAs([["cover", []], ["about", []]]);
+  return descriptionWithSlide(frame, slide);
 }
 
 /** A new description with these slides, in the first design: Ziffr's headlines, nothing hidden, no answers. */

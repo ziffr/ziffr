@@ -42,6 +42,28 @@ Ziffr makes a deck named after the dashboard with these slides: a cover, a summa
 
 A Widget added to the dashboard later does not appear in the deck: make the deck again.
 
+### From a Snapshot's numbers
+
+**Make a deck…** on a dashboard or a Snapshot offers two kinds of deck, and you choose one before it is made:
+
+| Choice | What you get | The default on |
+|---|---|---|
+| **Live numbers** | A deck Ziffr makes from the Metrics of the dashboard as it is now (see [From a dashboard](#from-a-dashboard)). The numbers change as values are recorded or corrected. You must see every one of the Metrics. | a dashboard, and a Snapshot that is still a draft |
+| **A Snapshot's numbers** | A cover, then one slide for each part of the Snapshot that draws a Metric you may see. The numbers never change. The deck is named after the dashboard and the period. | a Snapshot that has been shown |
+
+Only shown Snapshots are offered. While there is none, the panel says to take one and show it.
+
+### Adding a Snapshot to a deck
+
+On a Snapshot that has been shown, **Add to a deck…** puts its slides at the end of a deck you own or may edit, or of a **New deck**. Nothing already on the deck changes. You need to be able to create things in the Workspace (Guests cannot) and to open the Snapshot; any role on its dashboard is enough. Adding the same Snapshot twice adds it twice. A deck takes parts from at most 20 Snapshots.
+
+Each part becomes one slide, drawn as a chart or a table, with the part's title as its headline and the line "Numbers as of …" with the dashboard and the period. A made deck holds at most 40 slides, so a Snapshot that does not fit is refused. Not carried: the Snapshot's opening part and its introduction, sentences written on its Widgets, notes and other parts that draw no Metric, and a part with more than 12 Metrics. Such a slide does not say "Corrected since".
+
+- **The numbers stay.** A value corrected or recorded later, or a changed target, changes nothing on the slide.
+- **Each person sees only what the Snapshot would show them.** Sharing the deck opens none of it: someone gets such a slide only if they may open that dashboard, the Snapshot is shown, and they may see every Metric the part draws. Otherwise the slide is left out, and the deck says how many slides are. To let an audience see them, ask each dashboard's owner to share it.
+- **A deleted Snapshot takes its numbers with it.**
+- **Not carried elsewhere.** View Links, Deck Templates, Packs and the Workspace Export never carry these slides.
+
 ### The slides Ziffr makes
 
 | Slide | What it shows |
@@ -88,7 +110,13 @@ A deck has its fonts picked apart from its colours: **Fonts** stands beside its 
 
 The **PowerPoint or Keynote** file of a deck that Ziffr makes uses Arial and Georgia, which any computer has, so there the fonts change only serif or sans: **Editorial** is Georgia throughout, **Classic** has Georgia headlines, every other Font Set is Arial.
 
-A made deck has no Versions panel yet, cannot be saved as a Deck Template or put into a Pack, takes no Widget or Snapshot (there is no deck of a Snapshot's numbers; present the [Snapshot](12-dashboards.md#snapshots) itself), and is not carried by a [Workspace Export](16-workspace-settings.md#from-a-workspace-export).
+A made deck has no Versions panel yet and is not carried by a [Workspace Export](16-workspace-settings.md#from-a-workspace-export).
+
+**Adding a Widget.** From a dashboard or a story, choose **Add to…** → **Deck…** in a Widget's **⋯** menu and pick a made deck, or **New deck**. The Widget becomes a new slide at the end (before **About these slides**), and the deck opens. One or two Metrics make a chart slide, a chart each, as a line where the Widget draws a line; three to twelve Metrics, or a table or scoreboard Widget, make a table slide. The Widget's title becomes the slide's headline; without a title, or with one longer than 140 characters, Ziffr writes it. The slide takes the Metrics and the title only, not the Widget's other settings. A Widget that follows a Tag brings the Metrics you see now, and the slide does not follow the Tag. A Note Widget, a Widget with more than twelve Metrics, and a deck that has 40 slides already are refused. You need to own the deck or be its Editor, and to see every Metric of the Widget. Everyone the deck is shared with then sees the slide and its Metrics; a View Link made earlier does not show it. A new deck is named after the Widget and has a cover, this slide and **About these slides**.
+
+### Saving a made deck as a Deck Template
+
+On a deck of your own, choose **Save as Deck Template…** at the top, after saving your changes. Every Metric becomes a Slot, one for each however many slides show it. Name the Slots; the whole team reads these names. The template keeps the design, the slides that show, their questions and the deck's Theme and Fonts. It keeps no number, no answer and no hidden slide. Your own headlines, and numbers, Metric names and Breakdown row names typed into other words, are left out unless you tick to keep them. The footer is not carried. You can do this only when you see every Metric of the deck, hidden slides included. A [Pack](19-packs.md) can take a made deck, and then keeps none of the typed words.
 
 ### Compact
 
