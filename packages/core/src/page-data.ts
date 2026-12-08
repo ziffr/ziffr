@@ -12,6 +12,7 @@ import { openWorkflowRows } from "./workflow-rows";
 import { guestWorkflowIds } from "./period-timeline";
 import { feedIdsAmong } from "./feed-people";
 import { db } from "./db";
+import { withoutRound } from "./approval-takers";
 import { openNames, openOne, openRows } from "./sealed-columns";
 import { Forbidden, type Actor } from "./actor";
 import { readableActions, systemTextFor, threadReader, getGroups, visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
@@ -367,7 +368,7 @@ export async function actionThread(actor: Actor, id: number) {
   if (!found) return null;
   const [opened] = (await openRows("actions", ws, [found])) as Action[];
   const hideSystem = await systemTextFor(actor);
-  const action = { ...opened, question: hideSystem(opened.question, Boolean(opened.purpose)) } as Action;
+  const action = { ...withoutRound(opened), question: hideSystem(opened.question, Boolean(opened.purpose)) } as Action;
   const [groups, metrics] = await Promise.all([getGroups(ws), getMetrics(ws)]);
   const visible = await visibleMetricIds(ws, actor.personId, metrics);
   const can = threadReader(actor.personId, groups, (m) => metrics.find((x) => x.id === m)?.owner_id, ws, visible, actor.role);

@@ -6,10 +6,11 @@ import { notesAfterValue } from "./value-note-store";
 import { openWorkflowRow, openWorkflowRows } from "./workflow-rows";
 import { format } from "date-fns";
 import { db } from "./db";
-import { insertSealed, openOne, openRows, sealRow } from "./sealed-columns";
+import { takerRefusal, type ApprovalRound } from "./approval-takers";
+import { insertSealed, openNames, openOne, openRows, sealRow } from "./sealed-columns";
 import { formatValue } from "./format";
 import { normalizeMetric } from "./metric-row";
-import { deliver, deliverPrompt } from "./deliveries";
+import { deliver, deliverNotice, deliverPrompt } from "./deliveries";
 import { targetFor } from "./compare";
 import { dueDate, unusualReasons, workingPeriod } from "./workflow-rules";
 import { localTime } from "./workspace-clock";
@@ -663,7 +664,7 @@ async function roundTasks(ctx: Ctx): Promise<number[]> {
 }
 
 /** Asks the next approver for Approval, as a task. */
-async function requestApproval(ctx: Ctx, approver: string, submitterId: string, reasons: string[], value: number, withheld = false) {
+async function requestApproval(ctx: Ctx, approver: string, submitterId: string, reasons: string[], value: number, withheld = false, round: TaskRound = {}) {
   // A task's asker reads its Thread, which holds the value: a submitter who must not be told it never asks. The Metric
   // Owner does, or, where they are the approver, the Workflow's owner if they see the Metric.
   const instead = async () => (approver === ctx.m.owner_id && ctx.wf.owner_id !== submitterId && (await seesMetric(ctx, ctx.wf.owner_id)) ? ctx.wf.owner_id : ctx.m.owner_id);
@@ -672,11 +673,15 @@ async function requestApproval(ctx: Ctx, approver: string, submitterId: string, 
     metric_id: ctx.m.id, period_start: ctx.period, asker_id: asker, assignee_id: approver,
     // Without reasons the value waits because every value is approved here, not because it is unusual.
     question: `Approve ${ctx.m.name} for ${periodLabel(ctx.period, ctx.m.period, ctx.yearStart)}: ${formatValue(ctx.m, value, ctx.numberStyle)}${reasons.length ? `, ${reasons.join(", ")}` : ""}. Reply “approve”, or “send back:” with what to check.`,
-    kind: "task", purpose: "approval",
+    kind: "task", purpose: "approval", ...round.row,
   }], "id, asker_id") as { id: number; asker_id: string }[];
-  if (data) await deliver({ kind: "task", actionId: data.id, senderId: data.asker_id, recipientId: approver, source: { type: "workflow" } });
+  const send = async () => { if (data) await deliver({ kind: "task", actionId: data.id, senderId: data.asker_id, recipientId: approver, source: { type: "workflow" } }); };
+  if (round.sendLater) round.sendLater(send); else await send();
   return (data?.id as number | undefined) ?? null;
 }
+
+/** What a task keeps about its round (spec 0094), and, for a moved one, a way to send it once the move holds. */
+type TaskRound = { row?: { earlier_approvers?: string[]; moved_from?: string; moved_by?: string | null; moved_from_action?: number }; sendLater?: (send: () => Promise<void>) => void };
 
 /** Asks the submitter to check their own value, as a task (GLOSSARY: Self-check): only when nobody else could
  * approve it. Its purpose is not "approval", so approve() never takes it and the four-eyes rule there stays whole.
@@ -798,6 +803,131 @@ export async function correctSelfCheck(ws: string, actionId: number, by: string,
   return (await onValue(a.metric_id, a.period_start, by, { selfChecked: was.id, finish: true })).join("; ");
 }
 
+const approveStep = (wf: Workflow) => wf.config.steps.find((s): s is Extract<WorkflowStep, { type: "approve" }> => s.type === "approve");
+
+/** What a waiting Approval's round is, for the rules of who may take it (approval-takers.ts). */
+async function roundOf(ctx: Ctx, state: PeriodState, task: { asker_id: string; earlier_approvers?: string[] | null }): Promise<{ round: ApprovalRound; about: string; value: number }> {
+  const latest = await latestValue(ctx.ws, ctx.m.id, ctx.period);
+  const about: string = state.approval_for ?? latest?.submitter_id ?? task.asker_id;
+  const step = approveStep(ctx.wf);
+  const enteredBy: string | null = latest?.entered_by ?? null;
+  return {
+    about, value: Number(latest?.value),
+    round: {
+      ws: ctx.ws, metricId: ctx.m.id, metrics: await getMetrics(ctx.ws), step, named: await approversFor(ctx, step, about, enteredBy), index: state.approval_step ?? 0,
+      from: [about, latest?.submitter_id].filter((p): p is string => Boolean(p)), enteredBy, earlier: task.earlier_approvers ?? [],
+    },
+  };
+}
+
+/** The rules of who may take an Approval, asked again of whoever decides it (spec 0094). A task that was moved meets all
+ * of them; any task refuses a person who already approved this value at an earlier step. */
+async function mayStillDecide(ctx: Ctx, state: PeriodState, task: { asker_id: string; earlier_approvers?: string[] | null; moved_from?: string | null }, by: string): Promise<void> {
+  const refusal = task.moved_from ? await takerRefusal((await roundOf(ctx, state, task)).round, by)
+    : (task.earlier_approvers ?? []).includes(by) ? "You already approved it at an earlier step, and each step is a different person." : null;
+  // Begins with "This approval": a sign-in-free link that meets it is given back (action-links.ts).
+  if (refusal) throw new Error(`This approval cannot be decided by you. ${refusal}`);
+}
+
+/** The task, state and Metric of an Approval that waits right now, or null. */
+async function waitingApproval(ws: string, actionId: number) {
+  const { data: a } = await db().from("actions").select("*").eq("id", actionId).eq("workspace_id", ws).maybeSingle();
+  if (!a || a.purpose !== "approval" || a.kind !== "task" || a.status !== "open" || a.metric_id === null) return null;
+  const state = await getState(a.metric_id, a.period_start);
+  const ctx = await metricCtx(a.metric_id, a.period_start);
+  if (!ctx || ctx.ws !== ws || state?.state !== "approval" || state.approval_action_id !== actionId || state.approval_step === null) return null;
+  return { a, state, ctx };
+}
+
+/** Who a waiting Approval is with and who owns its Workflow, or null. For callers that then check the acting person. */
+export async function approvalHolder(ws: string, actionId: number): Promise<{ approverId: string; workflowOwnerId: string } | null> {
+  const w = await waitingApproval(ws, actionId);
+  return w ? { approverId: w.a.assignee_id as string, workflowOwnerId: w.ctx.wf.owner_id } : null;
+}
+
+/** Which of these people may take a waiting Approval (spec 0094), in the order given. */
+export async function approvalTakersAmong(ws: string, actionId: number, personIds: string[]): Promise<string[]> {
+  const w = await waitingApproval(ws, actionId);
+  if (!w) return [];
+  const { round } = await roundOf(w.ctx, w.state, w.a);
+  const may: string[] = [];
+  for (const p of personIds) if (p !== w.a.assignee_id && !(await takerRefusal(round, p))) may.push(p);
+  return may;
+}
+
+/** Why an Approval moves: its Approver is Away (a Workflow run), or a person handed it over. `holder` is the Approver
+ * that person was checked against. */
+export type ApprovalMove = { kind: "away" } | { kind: "handed_over"; by: string; holder: string };
+
+const NOT_WAITING = "This approval is not waiting any more.";
+const NOT_MOVED = "The approval could not be moved. Try again.";
+
+/** Moves a waiting Approval to another person (spec 0094): the old task closes and can decide nothing, the new Approver
+ * gets an ordinary Approval task, the previous one is told, and the Audit Log keeps from whom, to whom and why. It
+ * decides nothing about the value and puts it in no record or notice. Who may ask for a move is the caller's check
+ * (approval-hand-over.ts); who may take it is checked here. Returns the new task's id. */
+export async function moveApproval(ws: string, actionId: number, to: string, why: ApprovalMove, source: ChangeSource = FROM_APP): Promise<number> {
+  const w = await waitingApproval(ws, actionId);
+  if (!w) throw new Error(NOT_WAITING);
+  const { a, state, ctx } = w;
+  const previous = a.assignee_id as string;
+  const by = why.kind === "handed_over" ? why.by : null;
+  if (why.kind === "handed_over" && why.holder !== previous) throw new Error(NOT_WAITING);
+  if (to === by) throw new Error("Nobody hands an Approval to themselves.");
+  if (to === previous) throw new Error("This approval is theirs already.");
+  const { round, about, value } = await roundOf(ctx, state, a);
+  const refusal = await takerRefusal(round, to);
+  if (refusal) throw new Error(refusal);
+  let made = null as number | null;
+  let send: () => Promise<void> = async () => {};
+  // The race with a decision: both close the task in one conditional update, so only one of them happens. The new task
+  // and the state follow while it is held; if they fail, the old task is open again.
+  const { changed } = await changeActionState(ws, actionId, {
+    to: "closed", from: ["open"], reason: "closed", guard: { purpose: "approval", assigneeId: previous },
+    whileHeld: async () => {
+      const next = await requestApproval(ctx, to, about, (state.note ?? "").split("; ").filter(Boolean), value, a.asker_id !== about, {
+        row: { earlier_approvers: round.earlier, moved_from: previous, moved_by: by, moved_from_action: actionId },
+        sendLater: (s) => { send = s; },
+      });
+      if (next === null) throw new Error(NOT_MOVED);
+      // Only while the value still waits at the old task: a newer value or an Undo has its own round.
+      const { data, error } = await db().from("period_states").update({ approval_action_id: next, updated_at: new Date().toISOString() })
+        .eq("metric_id", ctx.m.id).eq("period_start", ctx.period).eq("state", "approval").eq("approval_action_id", actionId).select("metric_id");
+      if (error || !data?.length) await closeActions(ws, { ids: [next] }, { type: "workflow" }, "closed");
+      else made = next;
+      if (error) throw new Error(NOT_MOVED);
+    },
+  }, source);
+  if (!changed || made === null) throw new Error(NOT_WAITING);
+  const names = await namesOf(ws, [previous, to, ...(by ? [by] : [])]);
+  await recordAudit(ws, by, { kind: "approval.moved", object: { type: "metric", id: ctx.m.id, name: ctx.m.name }, details: { period: ctx.period, step: round.index + 1, from_id: previous, from_name: names.get(previous) ?? null, to_id: to, to_name: names.get(to) ?? null, reason: why.kind } });
+  await send();
+  await tellPreviousApprover(ctx, actionId, previous, to, by, names);
+  return made;
+}
+
+async function namesOf(ws: string, ids: string[]): Promise<Map<string, string>> {
+  const { data } = await db().from("profiles").select("id, name").in("id", ids);
+  return new Map((await openNames(ws, data)).map((p) => [p.id as string, String(p.name)]));
+}
+
+/** Nobody is passed over in secret: the previous Approver learns who has it now and who moved it, never the value. A
+ * failure here leaves the move as it is; the record has it. */
+async function tellPreviousApprover(ctx: Ctx, oldActionId: number, previous: string, to: string, by: string | null, names: Map<string, string>): Promise<void> {
+  try {
+    const { data: member } = await db().from("memberships").select("role").eq("workspace_id", ctx.ws).eq("user_id", previous).maybeSingle();
+    if (!member) return;
+    // A Guest sees nobody else of the Workspace, also not in what is sent to them.
+    const name = (id: string) => (member.role === "guest" ? null : names.get(id) ?? null);
+    const what = `your approval of ${ctx.m.name} for ${periodLabel(ctx.period, ctx.m.period, ctx.yearStart)}`;
+    const now = name(to) ?? "someone else";
+    const text = by === null ? `You are Away, so Ziffr gave ${what} to ${now}.` : `${name(by) ?? "Someone"} handed ${what} to ${now}.`;
+    await deliverNotice(ctx.ws, { recipientId: previous, senderId: by, subject: `Your approval of ${ctx.m.name} moved`, text: `${text} There is nothing for you to do.`, link: `/actions/${oldActionId}`, quiet: true });
+  } catch (e) {
+    console.error("The previous Approver could not be told of a moved approval:", e instanceof Error ? e.message : e);
+  }
+}
+
 /** The approver of an approval task approves; the next approver is asked, or the value is published. */
 export async function approve(ws: string, actionId: number, by: string, source: ChangeSource = FROM_APP) {
   const { data: a } = await db().from("actions").select("*").eq("id", actionId).eq("workspace_id", ws).maybeSingle();
@@ -812,6 +942,7 @@ export async function approve(ws: string, actionId: number, by: string, source: 
   if (by === from) throw new Error("Nobody approves their own value. Ask someone else to approve it.");
   // Nor a value one entered for someone else (spec 0046, GLOSSARY: Filled-in Value).
   if (value?.entered_by && by === value.entered_by) throw new Error("Nobody approves a value they entered. Ask someone else to approve it.");
+  await mayStillDecide(ctx, state, a, by);
   // An Approval by somebody else ends the sender's Undo (GLOSSARY: Undo). Marked first: an Undo that comes before this
   // closes the task, so the claim below fails; one that comes after finds the mark.
   const { error: unmarked } = await db().from("value_recordings").update({ approved_at: new Date().toISOString() })
@@ -828,11 +959,11 @@ export async function approve(ws: string, actionId: number, by: string, source: 
   await recordAudit(ws, by, { kind: "approval.given", object: { type: "metric", id: a.metric_id, name: ctx.m.name }, details: { period: a.period_start, step: (state.approval_step ?? 0) + 1, entered_by: value?.entered_by ?? null } });
   // The same people, in the same order, as when the round started: skipping the one the round is about (also when
   // it began with an accepted Correction), not whoever submitted the latest value.
-  const approvers = await approversFor(ctx, ctx.wf.config.steps.find((s): s is Extract<WorkflowStep, { type: "approve" }> => s.type === "approve"), from, value?.entered_by ?? null);
+  const approvers = await approversFor(ctx, approveStep(ctx.wf), from, value?.entered_by ?? null);
   const next = (state.approval_step ?? 0) + 1;
   if (next < approvers.length) {
     // A round whose task was not asked by the one it is about withholds the value from them to the end.
-    const nextAction = await requestApproval(ctx, approvers[next], from, (state.note ?? "").split("; ").filter(Boolean), Number(value?.value), a.asker_id !== from);
+    const nextAction = await requestApproval(ctx, approvers[next], from, (state.note ?? "").split("; ").filter(Boolean), Number(value?.value), a.asker_id !== from, { row: { earlier_approvers: [...(a.earlier_approvers ?? []), by] } });
     await setState(a.metric_id, a.period_start, { state: "approval", approval_step: next, approval_action_id: nextAction, approval_for: from, note: state.note });
     return `Approved; ${approvers[next]} approves next.`;
   }
@@ -853,6 +984,8 @@ export async function sendBack(ws: string, actionId: number, by: string, comment
   if (!a || a.purpose !== "approval" || a.assignee_id !== by || a.status !== "open") throw new Error("This approval is not yours, or it is done.");
   const current = await getState(a.metric_id, a.period_start);
   if (current?.state !== "approval" || current.approval_action_id !== actionId) throw new Error("This value is not waiting for this approval.");
+  const ctx = await metricCtx(a.metric_id, a.period_start);
+  if (ctx) await mayStillDecide(ctx, current, a, by);
   // Decided first, in one conditional update, so two presses at once send it back once.
   if (!(await changeActionState(ws, actionId, { to: "answered", from: ["open"], reason: "done", guard: { purpose: "approval", assigneeId: by } }, source)).changed) throw new Error("This approval is not yours, or it is done.");
   await insertSealed("thread_messages", ws, [{ action_id: actionId, author_id: by, body: `Sent back: ${comment}` }]);

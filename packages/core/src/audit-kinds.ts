@@ -126,6 +126,7 @@ export const AUDIT_KINDS = {
   "value.filled_in": "filled in a value for someone, of",
   "approval.given": "approved a value of",
   "approval.sent_back": "sent back a value of",
+  "approval.moved": "moved an Approval to someone else, for a value of",
   "approval.skipped": "counted without Approval, as nobody else could approve it, a value of",
   "self_check.confirmed": "confirmed, as its submitter, a value of",
   "self_check.corrected": "corrected, as its submitter, a value of",

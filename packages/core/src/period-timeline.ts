@@ -243,7 +243,7 @@ export async function periodTimelineAbout(actor: Actor | KeyActor, workflowId: n
   const [{ data: prompts }, { data: valueRows }, { data: actions }, { data: states }, { data: tasks }] = await Promise.all([
     db().from("prompts").select("id, metric_id, submitter_id, sent_at").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period).order("sent_at").order("id"),
     db().from("observations").select("id, metric_id, value, value_sealed, submitter_id, entered_by, created_at").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period).order("created_at").order("id"),
-    db().from("actions").select("id, metric_id, asker_id, assignee_id, read_group_id, purpose, kind, question, created_at, workspace_id").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period).order("id"),
+    db().from("actions").select("id, metric_id, asker_id, assignee_id, read_group_id, purpose, kind, question, created_at, workspace_id, moved_from, moved_by").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period).order("id"),
     db().from("period_states").select("metric_id, state, updated_at").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period),
     // The Workflow's Checklist Tasks of the period: no Metric, so they are found by their Workflow.
     db().from("actions").select("id, asker_id, assignee_id, previous_assignee_id, read_group_id, status, question, created_at, updated_at, workspace_id, metric_id").eq("workspace_id", ws).eq("workflow_id", workflowId).eq("purpose", "checklist").eq("period_start", period).order("id"),
@@ -293,7 +293,7 @@ export async function periodTimelineAbout(actor: Actor | KeyActor, workflowId: n
   const peopleIds = new Set<string>();
   for (const p of prompts ?? []) if (visible.has(p.metric_id as number)) peopleIds.add(p.submitter_id as string);
   for (const v of values) if (visible.has(v.metric_id as number) && v.submitter_id) { peopleIds.add(v.submitter_id as string); if (v.entered_by) peopleIds.add(v.entered_by as string); }
-  for (const a of [...opened, ...openedTasks]) if (mayRead.has(a.id as number)) { peopleIds.add(a.asker_id as string); peopleIds.add(a.assignee_id as string); }
+  for (const a of [...opened, ...openedTasks]) if (mayRead.has(a.id as number)) { peopleIds.add(a.asker_id as string); peopleIds.add(a.assignee_id as string); for (const p of [a.moved_from, a.moved_by]) if (p) peopleIds.add(p as string); }
   for (const m of messages) peopleIds.add(m.author_id as string);
   const { data: profileRows } = await db().from("profiles").select("id, name").in("id", [...peopleIds]);
   // A Guest is told only their own name (peopleFor): everyone else reads "Someone".
@@ -331,7 +331,9 @@ export async function periodTimelineAbout(actor: Actor | KeyActor, workflowId: n
     if (!mayRead.has(a.id as number)) continue;
     const path = `/actions/${a.id}`;
     const purpose = a.purpose as string | null;
-    if (purpose === "approval") raw.push({ at, kind: "approval_asked", metric, text: `${nameOf(a.assignee_id as string)} was asked to approve ${metric}`, detail: approvalDetail(a.question as string | null) ?? undefined, path, metricId });
+    // A moved Approval says from whom, to whom and why, never the value (spec 0094).
+    if (purpose === "approval" && a.moved_from) raw.push({ at, kind: "approval_asked", metric, text: a.moved_by ? `${nameOf(a.moved_by as string)} handed the approval of ${metric} from ${nameOf(a.moved_from as string)} to ${nameOf(a.assignee_id as string)}` : `The approval of ${metric} moved from ${nameOf(a.moved_from as string)}, who is Away, to ${nameOf(a.assignee_id as string)}`, path, metricId });
+    else if (purpose === "approval") raw.push({ at, kind: "approval_asked", metric, text: `${nameOf(a.assignee_id as string)} was asked to approve ${metric}`, detail: approvalDetail(a.question as string | null) ?? undefined, path, metricId });
     else if (purpose === "self_check") raw.push({ at, kind: "action", metric, text: `${nameOf(a.assignee_id as string)} was asked to check their own value of ${metric}`, path, metricId });
     else if (purpose === "escalation") raw.push({ at, kind: "action", metric, text: `${metric} was missing: ${nameOf(a.assignee_id as string)} was asked to follow up`, path, metricId });
     else raw.push({ at, kind: "action", metric, text: `${nameOf(a.asker_id as string)} ${a.kind === "task" ? "gave" : "asked"} ${nameOf(a.assignee_id as string)} ${a.kind === "task" ? "a task" : "a question"} about ${metric}`, detail: typeof a.question === "string" ? firstWords(a.question) : undefined, path, metricId });
