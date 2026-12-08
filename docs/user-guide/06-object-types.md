@@ -60,7 +60,7 @@ This chapter lists the kinds of things you meet in Ziffr, what each one is for, 
 | **Group** | A named set of people, such as "Management", to share things with. Every Workspace also has "Everyone in the workspace" | Owners and Admins |
 | **Share** | Giving a person or a Group access to a Metric or a dashboard, as a Viewer or an Editor | The thing's owner |
 | **View Link** | A link that shows one dashboard or deck to someone outside the team, without a login, until a set date | The dashboard's or deck's owner |
-| **Stand-in** | The person asked instead of a Submitter who is Away or has not answered by the Due Date | The Metric Owner, per Submitter |
+| **Stand-in** | The person asked instead of a Submitter who is Away or has not answered by the Due Date; also who decides an [Away Approver's Approval](11-workflows.md#when-the-approver-is-not-there) | The Metric Owner, per Submitter; the Workflow's owner, per Approver |
 | **Away** | The dates a person is not available; their Prompts go to their Stand-in meanwhile | Each person for themselves, or Owners and Admins |
 | **Access Key** | A secret that lets a program act for a person, for chosen actions only, until a set date | Each person, for themselves |
 | **Feed Key** | An Access Key that acts for a Feed instead of a person | Owners and Admins |

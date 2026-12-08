@@ -311,17 +311,22 @@ function StepFields({ s, people, submitters, tellFacts, dashboards, lockHeld, on
           </NativeSelect>
           <span>approved by</span>
           {s.approvers.map((a, i) => (
-            <span key={i} className="flex flex-wrap items-center gap-1">
-              {i > 0 && <span>then</span>}
-              <NativeSelect size="sm" aria-label={`Approver ${i + 1}`} value={a} onChange={(e) => onChange({ ...s, approvers: s.approvers.map((x, j) => (j === i ? e.target.value : x)) })}>
-                {people.filter((p) => !p.contact).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </NativeSelect>
-              <IconBtn label={`Remove approver ${i + 1}`} onClick={() => onChange({ ...s, approvers: s.approvers.filter((_, j) => j !== i) })}><Trash2 className="size-3.5" /></IconBtn>
-              <span>Stand-in</span>
-              <NativeSelect size="sm" aria-label={`Stand-in for approver ${i + 1}`} value={s.standIns?.[a] ?? ""} onChange={(e) => onChange({ ...s, standIns: { ...s.standIns, [a]: e.target.value } })}>
-                <option value="">None</option>
-                {people.filter((p) => !p.contact && p.role !== "guest" && !s.approvers.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </NativeSelect>
+            <span key={i} className="flex max-w-full flex-wrap items-center gap-x-4 gap-y-1">
+              {/* Two groups, so the bin stays with its Approver when the Stand-in wraps to its own line. The first never wraps: a long name shrinks its field instead. */}
+              <span className="flex max-w-full items-center gap-1">
+                {i > 0 && <span>then</span>}
+                <NativeSelect size="sm" className="min-w-0" aria-label={`Approver ${i + 1}`} value={a} onChange={(e) => onChange({ ...s, approvers: s.approvers.map((x, j) => (j === i ? e.target.value : x)) })}>
+                  {people.filter((p) => !p.contact).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </NativeSelect>
+                <IconBtn label={`Remove approver ${i + 1}`} onClick={() => onChange({ ...s, approvers: s.approvers.filter((_, j) => j !== i) })}><Trash2 className="size-3.5" /></IconBtn>
+              </span>
+              <span className="flex max-w-full flex-wrap items-center gap-1">
+                <span>Stand-in</span>
+                <NativeSelect size="sm" aria-label={`Stand-in for approver ${i + 1}`} value={s.standIns?.[a] ?? ""} onChange={(e) => onChange({ ...s, standIns: { ...s.standIns, [a]: e.target.value } })}>
+                  <option value="">None</option>
+                  {people.filter((p) => !p.contact && p.role !== "guest" && !s.approvers.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </NativeSelect>
+              </span>
             </span>
           ))}
           {s.approvers.length < 3 && <Button type="button" variant="link" size="text" onClick={() => onChange({ ...s, approvers: [...s.approvers, people[0]?.id ?? ""] })} className="text-foreground">Add approver</Button>}
