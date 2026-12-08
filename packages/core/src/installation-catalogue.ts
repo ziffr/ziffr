@@ -106,7 +106,7 @@ export const INSTALLATION_SETTINGS: SettingDefinition[] = [
     help: "The central version (ziffr.net) only. Post directly (the default): each feedback is filed on GitHub as it arrives. Review first: each waits in the review queue until a maintainer approves it, edits it or rejects it with a reason. A change applies to new feedback; what already waits stays waiting." },
   { name: FEEDBACK_INSTALLATION_CAP.name, section: "feedback", label: FEEDBACK_INSTALLATION_CAP.label, secret: false, placeholder: String(FEEDBACK_INSTALLATION_CAP.default), help: FEEDBACK_INSTALLATION_CAP_HELP },
   { name: "ZIFFR_TIPS", section: "tips", label: "Tips by email", secret: false, choices: [{ value: "true", label: "Offered" }, { value: "false", label: "Off" }],
-    help: "Offered: Home asks each Owner, Admin and Member once, after their first value, and Your channels has the switch. Only a person's own yes counts; never the demo, Guests or Contacts. Empty: off." },
+    help: "Offered: Home asks each Owner, Admin and Member once, after their first value, and the Emails page has the switch. Only a person's own yes counts; never the demo, Guests or Contacts. Empty: off." },
   { name: "ZIFFR_TIPS_MAIL_FROM", section: "tips", label: "Sender of Tips", secret: false, placeholder: "Ziffr Tips <tips@example.com>",
     help: "An address only for Tips, so that a complaint about one does not hurt the emails that ask for numbers. Your mail server must be allowed to send as it. Empty: the usual sender." },
   { name: "ZIFFR_WELCOME_MAIL", section: "tips", label: "Welcome email", secret: false, choices: [{ value: "true", label: "Sent" }, { value: "false", label: "Off" }],

@@ -37,7 +37,7 @@ export function HeadsUpsHint({ state, children }: { state: HintState; children?:
         {state.kind === "count" && <span className="fig font-normal text-muted-foreground">{state.count}</span>}
       </h2>
       {state.kind === "unread" && <p role="status" className="text-muted-foreground">Heads-ups could not be read just now.</p>}
-      {state.kind === "off" && <p className="py-2 text-muted-foreground">You turned Heads-ups off for yourself. Turn them on under <Link href="/settings/deliveries" className="underline underline-offset-4">Your channels</Link>.</p>}
+      {state.kind === "off" && <p className="py-2 text-muted-foreground">You turned Heads-ups off for yourself. Turn them on under <Link href="/settings/emails" className="underline underline-offset-4">Emails</Link>.</p>}
       {look && <Button type="button" variant="outline" size="sm" onClick={show} aria-haspopup="dialog" className="ml-auto">Look</Button>}
     </section>
   );

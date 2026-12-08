@@ -42,6 +42,7 @@ export function welcomeMail(i: { to: string; site: string; owns: boolean; trial:
     { url: GUIDE, label: "Read the user guide" },
     { url: YOUTUBE, label: "Watch Ziffr on YouTube", video: true },
     { url: `${site}/settings/deliveries`, label: "Your channels: choose how Ziffr reaches you" },
+    { url: `${site}/settings/emails`, label: "Email preferences" },
   ];
   const about = i.owns
     ? "Ziffr keeps the record of your numbers. It asks people for each value when it is due, or takes it as it is sent in, so you can see, share and discuss your numbers over time."

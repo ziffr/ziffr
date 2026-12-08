@@ -123,7 +123,7 @@ describe("the Welcome Email", () => {
     expect(welcomeMail({ to: "a@example.test", site: "https://z.example.test", owns: true, trial: { ...trial, keeps: true } }).text).toContain("nothing is deleted");
     const colleague = welcomeMail({ to: "a@example.test", site: "https://z.example.test", owns: false, trial });
     expect(colleague.text).not.toContain("trial");
-    for (const link of ["https://z.example.test/settings/deliveries", "https://docs.ziffr.net", "https://www.youtube.com/@Ziffr-app"]) {
+    for (const link of ["https://z.example.test/settings/deliveries", "https://z.example.test/settings/emails", "https://docs.ziffr.net", "https://www.youtube.com/@Ziffr-app"]) {
       expect(colleague.text).toContain(link);
       expect(colleague.html).toContain(link);
     }

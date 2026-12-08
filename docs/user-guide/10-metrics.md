@@ -648,7 +648,7 @@ The Metric shows it too, to its owner, its Editors and the person themselves, an
 
 - Under the person in **Who submits**: **Not asked by email (unsubscribed)** in place of the next request, or beside it when another way still reaches them.
 - Above the numbers, for the owner and Editors, when nobody is left to ask: **Nobody is asked for this number, so it will stay empty**, with **Choose someone else**.
-- Above the numbers, for the person: **You are not asked for this number by email**, with **Get them by email again**.
+- Above the numbers, for the person: **You are not asked for this number by email**, with **Get them by email again**; **Ask me now** says nothing was sent and leads to [Emails](17-your-settings.md#emails).
 
 Under the person, **Copy a link to send …** copies their personal form link, for those who may open it (the owner, Owners and Admins), when the Metric takes values by **Web form**: send it to them and they can still enter the number. The owner also has **Ask whether they want the emails again**: Ziffr sends the person one email, and nothing changes unless they confirm. It can be sent once in 30 days, only to the address they unsubscribed from, and the owner never sees its link. If a Contact's address was changed since, it is not sent.
 

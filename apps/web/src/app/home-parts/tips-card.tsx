@@ -1,6 +1,6 @@
 "use client";
 // Home's one question about Tips (spec 0091; GLOSSARY: Home, Tip): asked once, where the core says it is time. Either
-// answer puts it away for good; the same switch is under Your channels. It shows fixed words only.
+// answer puts it away for good; the same switch is on the Emails page. It shows fixed words only.
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -16,7 +16,7 @@ export function TipsCard() {
   const answer = (wants: boolean) => start(async () => {
     try {
       unwrap(await chooseTips(wants, "home"));
-      toast.success(wants ? "Tips will come by email" : "No tips", { description: "You can change this under Your channels." });
+      toast.success(wants ? "Tips will come by email" : "No tips", { description: "You can change this under Emails in your settings." });
       router.refresh();
     } catch (e) { toast.error("Not saved", { description: shown(e) }); }
   });
