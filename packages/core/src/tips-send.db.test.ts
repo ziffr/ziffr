@@ -154,6 +154,7 @@ describe("on by default in trials", () => {
   afterEach(() => { delete process.env.ZIFFR_TIPS_DEFAULT_FOR_TRIALS; });
 
   it("records the default as such, sends a day later, says why, and stays stopped", async () => {
+    await db().from("tip_default_since").upsert({ one: true }, { onConflict: "one", ignoreDuplicates: true }).throwOnError();
     const p = await member();
     await db().from("tip_choices").delete().eq("person_id", p.id).throwOnError();
     await db().from("workspaces").update({ trial_ends_at: after(30).toISOString() }).eq("id", p.w.id).throwOnError();
