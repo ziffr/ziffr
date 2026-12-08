@@ -10,6 +10,7 @@ import type { Actor, WorkspaceRoleName } from "./actor";
 import type { ConnectorId } from "./connectors/index";
 import { connectorFor, insertDelivery, plainBody } from "./deliveries";
 import { db } from "./db";
+import { awayAmong } from "./away-counts";
 import { yearStartFor } from "./fiscal-year";
 import { periodLabel } from "./periods";
 import { initialDeliveryState, sendQueuedNow } from "./outbound";
@@ -81,9 +82,7 @@ async function waitingFor(ws: string, approverId: string, limit: number): Promis
 
 /** Whether the person is Away today, by their Workspace's day: a Stand-in has taken over, so the message waits for them. */
 async function isAway(ws: string, personId: string): Promise<boolean> {
-  const today = await workspaceToday(ws);
-  const { data } = await db().from("away").select("user_id").eq("user_id", personId).lte("starts", today).gte("ends", today).limit(1);
-  return (data ?? []).length > 0;
+  return (await awayAmong(ws, [personId], await workspaceToday(ws))).has(personId);
 }
 
 /** Sends each Approver of the Workspace one message listing what waits for them, as a run's own part (GLOSSARY: Approval). Nobody
