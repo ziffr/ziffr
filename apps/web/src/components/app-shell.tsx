@@ -25,6 +25,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { signOut } from "@/app/auth-actions";
 import { setViewer } from "@/app/actions";
 import type { Profile } from "@ziffr/core/types";
+import { FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
 import { cn } from "@/lib/utils";
 import { MenuRow, TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import { PhoneMenuProvider, usePhoneMenu } from "@/components/phone-menu";
@@ -76,6 +77,9 @@ function isOn(path: string, href: string) {
   return path === href || path.startsWith(href + "/");
 }
 
+/** Whether Home is the marked place: on Home, and on First Steps, which is where an unfinished start leads (spec 0093). */
+const isHome = (path: string) => path === "/" || path === FIRST_STEPS_PATH;
+
 /** The count's words for a row or tab: Home's number counts only what is waiting for the person. */
 const waitingWords = (n: number) => (n > 0 ? `Home, ${n} waiting for you` : "Home");
 
@@ -126,7 +130,7 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
           <SidebarContent>
             <nav aria-label="Main" className="flex flex-col gap-3">
               <SidebarGroup>
-                <WaitingCount due={due}>{(n) => <SidebarItem render={<Link href="/" onClick={() => go("/")} />} icon={<House aria-hidden />} label="Home" active={on("/", path === "/")} badge={n > 0 ? n : undefined} tooltip={waitingWords(n)} aria-label={waitingWords(n)} />}</WaitingCount>
+                <WaitingCount due={due}>{(n) => <SidebarItem render={<Link href="/" onClick={() => go("/")} />} icon={<House aria-hidden />} label="Home" active={on("/", isHome(path))} badge={n > 0 ? n : undefined} tooltip={waitingWords(n)} aria-label={waitingWords(n)} />}</WaitingCount>
                 {phone.list(TOP_ORDER.map((href) => MAIN.find((l) => l.href === href)!)).map((l) => (
                   <Fragment key={l.href}>
                     {/* On a pinned dashboard the pin is marked, not Dashboards as well. */}
@@ -351,7 +355,7 @@ function PhoneTabs({ due, dashboardsHref, pinned, workspace, account, guide, dem
   return (
     <>
       <TabBar aria-label="Tabs">
-        <WaitingCount due={due}>{(n) => <TabBarItem render={<Link href="/" onClick={() => go("/")} />} icon={<House aria-hidden />} label="Home" active={on("/", path === "/")} badge={n > 0 ? n : undefined} aria-label={n ? waitingWords(n) : undefined} />}</WaitingCount>
+        <WaitingCount due={due}>{(n) => <TabBarItem render={<Link href="/" onClick={() => go("/")} />} icon={<House aria-hidden />} label="Home" active={on("/", isHome(path))} badge={n > 0 ? n : undefined} aria-label={n ? waitingWords(n) : undefined} />}</WaitingCount>
         {!phone.hides(dashboardsHref) && <TabBarItem render={<Link href={dashboardsHref} onClick={() => go(dashboardsHref)} />} icon={<LayoutDashboard aria-hidden />} label="Dashboards" active={on(dashboardsHref, isOn(path, "/dashboards"))} />}
         {!phone.hides("/metrics") && <TabBarItem render={<Link href="/metrics" onClick={() => go("/metrics")} />} icon={<Hash aria-hidden />} label="Metrics" active={on("/metrics", isOn(path, "/metrics"))} />}
         <TabBarItem icon={<Search aria-hidden />} label="Search" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))} />

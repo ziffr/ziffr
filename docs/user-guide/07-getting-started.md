@@ -66,7 +66,9 @@ On a trial the box takes the place of the trial's line above the page: on a wide
 
 ## First Steps
 
-**First Steps** is the guided start of a new Workspace: two questions, then a ready-made set, in two chapters, **Your Workspace** and **Your numbers**. A panel at the side (a bar at the top on a phone) shows the chapters and your answers so far. It works from start to end on a phone, and takes about two minutes. Starting one more Workspace (**New workspace**), you can leave with **Back to Home** until it is made; for your first one, that place holds **Sign out**, beside [**Download my data**](17-your-settings.md#download-my-data).
+**First Steps** is the guided start of a new Workspace: two questions, then a ready-made set, in two chapters, **Your Workspace** and **Your numbers**. It works from start to end on a phone, and takes about two minutes.
+
+It runs inside Ziffr's usual frame: the [sidebar](17-your-settings.md#the-sidebar) on a computer, the bar at the bottom on a phone, with **Home** marked. Before your Workspace exists, you see the entries but cannot open them yet, and the Workspace's place reads **Your workspace** until you type its name. **Help** opens the user guide in a new tab, and your own menu (on a phone, **More**) has **Sign out** and [**Download my data**](17-your-settings.md#download-my-data). Starting one more Workspace (**New workspace**) looks the same, so nothing of the Workspace you came from shows beside the new one, and **Back to Home** under the question takes you back. Once the Workspace is made, the sidebar works as everywhere.
 
 ### The welcome
 
@@ -111,7 +113,7 @@ Nothing on this screen asks anyone for a value at once. The last screen, **Your 
 
 ### Leaving and coming back
 
-- **Finish later** (once the Workspace exists) opens Ziffr. Home leads you to First Steps once if you closed it without choosing that, and its **Next step** card has **Continue**, which opens the screen where you left off.
+- **Finish later** (once the Workspace exists) opens Ziffr, and so does choosing a place in the sidebar or in the bar at the bottom. Home leads you to First Steps once if you closed it without doing either, and its **Next step** card has **Continue**, which opens the screen where you left off.
 - While a step is open, **Home** shows it once, as the **Next step** card, with **Continue** and **Hide**; in a trial it also says that invitations stay closed. No other page repeats it. If you left Home in the middle of setting up, choose **Home**, the first item of the menu, to find the card again. **Continue setting up** on [Where would you like to start?](#where-would-you-like-to-start) and in **Help** brings you back too, also after you hid the card.
 - **Start over** asks the two questions again. It deletes nothing and makes no second Workspace.
 
@@ -127,7 +129,7 @@ Nothing on this screen asks anyone for a value at once. The last screen, **Your 
 | A **Guest** | Nothing. |
 | The demo and a Practice Workspace | Never. |
 
-Where a new Workspace is a trial, **New workspace** first says whether you can make another one. One trial holds [three Workspaces](16-workspace-settings.md#three-workspaces-in-a-trial): the page names the day the new one ends, or says why you cannot make one, with **Back to Home** (**Sign out** if you have no Workspace yet) and any Workspace you may ask to join.
+Where a new Workspace is a trial, **New workspace** first says whether you can make another one. One trial holds [three Workspaces](16-workspace-settings.md#three-workspaces-in-a-trial): the page names the day the new one ends, or says why you cannot make one, with **Back to Home** (if you have no Workspace yet, **Sign out** is in your own menu) and any Workspace you may ask to join.
 
 ## The Setup Guide
 

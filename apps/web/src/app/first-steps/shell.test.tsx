@@ -1,27 +1,25 @@
-// The way out of First Steps (spec 0067): Home for someone with a Workspace, Sign out only where there is nowhere to go.
+// The way out of First Steps (specs 0067 and 0093): Finish later or Back to Home under the screen; Sign out and
+// Download my data are the frame's, in the person's menu.
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Shell } from "./shell";
 
-vi.mock("@/app/auth-actions", () => ({ signOut: vi.fn() }));
-
 const page = (made: boolean, home: boolean) => renderToStaticMarkup(
-  <Shell screen="who" answers={{ name: "" } as never} made={made} home={home} onBack={null} onStartOver={() => {}} onSignOut={() => {}} onLater={() => {}}>x</Shell>,
+  <Shell screen="who" made={made} home={home} onBack={null} onStartOver={() => {}} onLater={() => {}}>x</Shell>,
 );
 
 describe("the way out of First Steps", () => {
-  it("is Sign out while the person has no Workspace", () => {
-    expect(page(false, false)).toContain("Sign out");
+  it("is none on the screen itself while the person has no Workspace", () => {
     expect(page(false, false)).not.toContain("Back to Home");
+    expect(page(false, false)).not.toContain("Finish later");
   });
 
   it("is Home for someone who starts one more Workspace", () => {
     expect(page(false, true)).toContain("Back to Home");
-    expect(page(false, true)).not.toContain("Sign out");
   });
 
-  it("counts no step on a phone, as the set-up after a set counts its own", () => {
-    expect(page(false, false)).not.toMatch(/Step \d+ of/);
+  it("draws no side panel and no main of its own, as the app frame has both", () => {
+    expect(page(true, true)).not.toMatch(/<aside|<main/);
   });
 
   it("is Finish later once the Workspace is made", () => {

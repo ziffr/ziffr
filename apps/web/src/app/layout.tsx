@@ -13,6 +13,7 @@ import { featureAccess } from "@ziffr/core/feature-access";
 import { PackOffers } from "@/components/from-a-pack";
 import { GuideLink } from "@/components/nav-parts";
 import { AppShell } from "@/components/app-shell";
+import { StartFrame } from "@/components/start-frame";
 import { sidebarCollapsed } from "@/lib/sidebar-state";
 import { guideHref } from "@/lib/user-guide";
 import { ViewAs } from "@/components/view-as";
@@ -126,14 +127,16 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const user = demo ? null : await sessionUser();
   const person = user ? await personFor(user) : null;
   const workspaces = person ? await myWorkspaces(person) : [];
-  // First Steps (spec 0067) draws its own frame, before a Workspace exists and after, and so does "Use this pack"
-  // (spec 0068) for someone who has a Workspace.
   const asks = await headers();
+  const atFirstSteps = asks.get("x-ziffr-first-steps");
+  const starting = startsAWorkspace(user, person, atFirstSteps, workspaces.length);
+  if (starting) return <StartPage person={starting}>{children}</StartPage>;
+  // "Use this pack" (spec 0068) draws its own frame, for someone who has a Workspace.
   const usesPack = workspaces.length > 0 && asks.get("x-ziffr-use-pack") === "1";
-  if (!demo && (asks.get("x-ziffr-first-steps") === "1" || usesPack)) {
-    const lines = user ? fromInstallation(await activeInstallationAnnouncements({ demo: false })) : [];
-    // A Practice Workspace says so on every page (spec 0063), also in this frame; First Steps never runs in one.
-    const practice = usesPack && (await isPracticeWorkspace(await currentWorkspaceId()).catch(() => false));
+  if (usesPack) {
+    const lines = fromInstallation(await activeInstallationAnnouncements({ demo: false }));
+    // A Practice Workspace says so on every page (spec 0063), also in this frame.
+    const practice = (await isPracticeWorkspace(await currentWorkspaceId()).catch(() => false));
     const startOver = practice && person && (await isInstallationAdmin({ personId: person })) ? panelHref("practice") : null;
     return (
       <Plain bare appearance={await appearanceForPerson(person)} actions={null}
@@ -268,7 +271,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         </PrefsScope>
         <LegalFooter className="border-t border-border" />
         {demo && offersTrials && <DemoRefusalLinks />}
-        {feedback && <FeedbackPrompt askForStar={feedback.askForStar} />}
+        {feedback && !atFirstSteps && <FeedbackPrompt askForStar={feedback.askForStar} />}
         <Toaster />
         <FlashMessage />
         {phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK) && <PhoneBlockGuard />}
@@ -282,6 +285,25 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
 /** The stylesheets of the interface fonts, for the `head` of every shell: the App Router's root layout, so they load on
  * every route. Each is the Theme font's own address and carries ThemeScope's mark, so a Theme that uses the same font
  * does not ask for it again. */
+// Who is at First Steps without a Workspace, or for one more (never in the demo: there is no user there).
+function startsAWorkspace(user: { email?: string } | null, person: string | null, atFirstSteps: string | null, workspaces: number): { id: string; email?: string } | null {
+  return user && person && atFirstSteps && (atFirstSteps === "another" || !workspaces) ? { id: person, email: user.email } : null;
+}
+
+// First Steps (spec 0093) before a Workspace exists, or for one more: the app's frame with nothing of any Workspace in
+// it. No name, pin or number of a Workspace is read for it or sent.
+async function StartPage({ person, children }: { person: { id: string; email?: string }; children: React.ReactNode }) {
+  const lines = fromInstallation(await activeInstallationAnnouncements({ demo: false }));
+  return (
+    <Plain bare appearance={await appearanceForPerson(person.id)} actions={null}>
+      <StartFrame person={{ id: person.id, email: person.email ?? "" }} guide={guideHref()} collapsed={await sidebarCollapsed()}
+        banners={lines.length > 0 && <AnnouncementLine items={shellOrder([], lines, false)} scope={await announcementScope(false)} />}>
+        {children}
+      </StartFrame>
+    </Plain>
+  );
+}
+
 function InterfaceFonts() {
   return (
     <>

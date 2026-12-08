@@ -138,8 +138,9 @@ async function handle(req: NextRequest) {
     to.pathname = "/installation";
     return NextResponse.redirect(to);
   }
-  // First Steps (spec 0067) has a frame of its own: the root layout learns it from a header only this sets.
-  if (path === "/first-steps") headers.set("x-ziffr-first-steps", "1");
+  // First Steps (specs 0067 and 0093): the root layout learns from a header only this sets that it is asked for, and
+  // whether for one more Workspace, whose frame shows nothing of the current one.
+  if (path === "/first-steps") headers.set("x-ziffr-first-steps", req.nextUrl.searchParams.get("another") === "1" ? "another" : "1");
   // And Download my data, which also opens without a Workspace and after an ended trial.
   if (path === "/my-data") headers.set("x-ziffr-my-data", "1");
   // So has "Use this pack" (spec 0068).

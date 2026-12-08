@@ -3,8 +3,9 @@
 // and each step as an entry in the browser's history, so that a reload and the browser's Back both work.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
-import { NO_ANSWERS, offersSets, questionScreens, screenBefore, screenFor, type FirstStepsAnswers, type FirstStepsScreen } from "@ziffr/core/first-steps-screens";
+import { FIRST_STEPS_PATH, NO_ANSWERS, offersSets, questionScreens, screenBefore, screenFor, type FirstStepsAnswers, type FirstStepsScreen } from "@ziffr/core/first-steps-screens";
 import { useConfirm } from "@/components/confirm-dialog";
+import { setNewWorkspaceName } from "@/lib/new-workspace-name";
 import { browserDefaults } from "./browser";
 import { leaveFirstSteps } from "./actions";
 import { draftKey, dropDraft, keepDraft, loadDraft } from "./draft";
@@ -67,6 +68,26 @@ function Flow({ context }: { context: FirstStepsContext }) {
     return () => window.removeEventListener("pageshow", again);
   }, []);
 
+  // Before the Workspace exists, the frame shows its name as it is typed (spec 0093).
+  useEffect(() => {
+    if (made) return;
+    setNewWorkspaceName(answers.name);
+    return () => setNewWorkspaceName("");
+  }, [made, answers.name]);
+
+  // Leaving by the app frame (sidebar, tabs, search) is leaving on purpose too, so it is noted like Finish later. A
+  // closed tab or a page loaded anew is not: Home then leads the Owner back once. The wait lets the address change
+  // first, and tells a real leave from React drawing this again in place.
+  const madeId = made?.id ?? null;
+  useEffect(() => {
+    if (!madeId) return;
+    return () => {
+      window.setTimeout(() => {
+        if (window.location.pathname !== FIRST_STEPS_PATH) void leaveFirstSteps(madeId).catch(() => {});
+      });
+    };
+  }, [madeId]);
+
   function update(patch: Partial<FirstStepsAnswers>): FirstStepsAnswers {
     const kept = { ...answers, ...patch };
     setAnswers(kept);
@@ -85,7 +106,7 @@ function Flow({ context }: { context: FirstStepsContext }) {
     // Opened or reloaded here: step to the screen before this one.
     window.history.replaceState({ firstSteps: 0 }, "", urlOf(screenBefore(screen, answers.who, sets)));
   }
-  // Start over and signing out forget everything this browser kept.
+  // Start over forgets everything this browser kept.
   function forget() {
     dropDraft(key);
   }
@@ -107,7 +128,7 @@ function Flow({ context }: { context: FirstStepsContext }) {
 
   const Screen = SCREENS[screen];
   return (
-    <Shell screen={welcome ? "welcome" : screen} welcomed={newcomer} answers={answers} made={made !== null} home={context.hasWorkspace} onBack={welcome || (screen === "who" && !(newcomer && depth() === 1)) ? null : back} onStartOver={() => void startOver()} onSignOut={forget} onLater={() => away("/")}>
+    <Shell screen={welcome ? "welcome" : screen} made={made !== null} home={context.hasWorkspace} onBack={welcome || (screen === "who" && !(newcomer && depth() === 1)) ? null : back} onStartOver={() => void startOver()} onLater={() => away("/")}>
       {welcome
         ? <Welcome trial={context.trial ?? null} onStart={() => go("who")} />
         : <Screen key={screen} context={context} answers={answers} update={update} go={go} next={next} leave={leave} />}
