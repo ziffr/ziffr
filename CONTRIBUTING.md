@@ -10,7 +10,7 @@ Thank you for helping. This page says how we work; `CLAUDE.md` says the same for
 
 ## Before you start
 
-- **License:** Ziffr is source-available under the BSL 1.1, with MIT for the connector kit and client libraries (`docs/adr/0002-source-available-license.md`). On your first pull request, CLA Assistant asks you to accept the [CLA](CLA.md) with one click.
+- **License:** Ziffr is source-available under the BSL 1.1, with MIT for the client libraries and other packages for programs, and a license of its own for the paid features in `ee/` (`docs/adr/0002-source-available-license.md`, `ee/LICENSE`). On your first pull request, CLA Assistant asks you to accept the [CLA](CLA.md) with one click.
 - **Bigger changes:** open an issue first. A new concept or a change to an existing one starts with the words: see "Domain language" below.
 
 ## Domain language
@@ -21,9 +21,15 @@ Thank you for helping. This page says how we work; `CLAUDE.md` says the same for
 
 - **One core:** every change to data, and every read that depends on who is asking, goes through a function in the core that takes the acting person and checks permissions itself. The UI (server actions), the REST API and the MCP server are thin layers that call those functions; they never query the database on their own.
 - **Pure where possible:** rules that need no database (comparisons, formulas, placeholders, templates, workflow rules) live in pure modules with unit tests.
-- **Connectors** implement the Connector interface from the connector kit and never reach into the core's internals.
+- **Connectors** implement the Connector interface (`packages/core/src/connectors/types.ts`) and never reach into the core's internals. A connector kit of its own is still to come.
 - **Built, not committed:** the Help panel's search index (`apps/web/src/lib/help-index.generated.json`) is made from `docs/user-guide` by `apps/web/scripts/help-index.mjs` after `pnpm install`, before the web package's build, dev, test, typecheck and lint, and when its unit tests start. Git ignores it; never commit it: a check refuses an ignored file that is tracked (`.github/scripts/ignored-not-tracked.mjs`). If merging `main` reports it as deleted on one side, delete it (`git rm`). `pnpm --filter @ziffr/web help:index` rebuilds it by hand, for example before running `tsc` or `next` directly in a checkout that does not have it yet.
-- **Paid features**, once there are any, live in `ee/` under a license of their own and only add to what works without them.
+- **Paid features**, such as Release Lists, live in `ee/` under a license of their own and only add to what works without them.
+
+## Code style
+
+- **ESLint is the rule.** `pnpm lint` must pass; it holds the doc comments, the complexity ceilings and the import guards.
+- **There is no formatter.** Match the code around your change: its quotes, its line length, its way of naming and splitting things.
+- **Do not reformat lines you did not change.** It hides the real change in review.
 
 ## Naming
 
@@ -48,7 +54,7 @@ A new window that opens over a page follows [docs/guides/side-panel.md](docs/gui
 
 ## Specs and tickets
 
-Work bigger than one pull request starts with a spec in `docs/specs/` and is split into tickets: GitHub issues that are sub-issues of the spec's tracking issue. Every pull request closes a ticket (`Closes #123`), so progress shows itself. Details: [docs/specs/README.md](docs/specs/README.md).
+Work bigger than one pull request starts with a spec in `docs/specs/` and is split into tickets: GitHub issues that are sub-issues of the spec's tracking issue. A pull request for a ticket closes it (`Closes #123`), so progress shows itself. A small fix, such as a typo, a doc correction or an obvious bug, needs no ticket. Details: [docs/specs/README.md](docs/specs/README.md).
 
 ## Calculations
 
@@ -105,7 +111,7 @@ Once a quarter, a reminder issue (`.github/workflows/simplification.yml`) asks f
 
 ### Files that need the maintainer's review
 
-`.github/CODEOWNERS` lists them, and the `main` ruleset requires the code owner's review for a change to any of them. They are the files that make the standards enforced rather than hoped for, so a change there could weaken a check without anyone noticing:
+`.github/CODEOWNERS` lists them, so GitHub asks the maintainer to review a change to any of them. The `main` ruleset does not enforce that review: the maintainer, who alone merges others' pull requests, reads these files before merging. They are the files that make the standards enforced rather than hoped for, so a change there could weaken a check without anyone noticing:
 
 - `.github/workflows/`, `.github/scripts/` and `scripts/`: the checks and the release run with the repository's rights.
 - The ceilings and rules of the checks: `knip.jsonc`, `.jscpd.json`, `eslint.code-health.mjs`, `packages/core/stryker.config.mjs` (mutation thresholds), `.vale.ini` and `.vale/`, `.github/calculation-paths.txt`.

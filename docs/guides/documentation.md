@@ -8,13 +8,13 @@ One standard for everyone who contributes, people and coding agents alike. Most 
 | --- | --- | --- |
 | What words mean | `GLOSSARY.md` | Definitions only, no implementation. New or changed concepts update it in the same pull request. |
 | Why we decided something hard to reverse | `docs/adr/NNNN-slug.md` | Only when the decision is hard to reverse, surprising without context and a real trade-off. A paragraph is enough. |
-| How to do something | `docs/guides/` | Self-hosting, writing a connector, using the API, using the MCP server, [which component to use](components.md), this page. |
-| What exactly exists | `docs/reference/` | **Generated, never written by hand**: the REST API from its OpenAPI spec, MCP tools from their schemas, connectors from their manifests, the database from its migrations. |
+| How to do something | `docs/guides/` | Self-hosting, connecting a system, using the API, using the MCP server, [which component to use](components.md), this page. |
+| What exactly exists | `docs/reference/` | The REST API page and the JSON schemas are **generated, never written by hand**, from the code that checks input; tests fail when they are out of date. A page that says it is generated is never edited. |
 | How to use Ziffr, for the people who use it | `docs/user-guide/` | Plain words, no code. Shown in the app at `/guide`. Each screen chapter names the files of its screens; a pull request that changes a screen changes its chapter (README in that folder). |
 | What changed for users | `.changeset/`, then the GitHub release | A release note with every user-visible change (tests, docs and comment-only changes need none), written in the same pull request (`.changeset/README.md`). The Release button turns the notes added since the last release into the text of the GitHub release (ADR 0014). `CHANGELOG.md` keeps the versions up to 0.11.0; never edit its sections. |
 | Why this code is the way it is | Comments in the code | See below. |
 
-Generated reference cannot drift from the code: the schemas that validate input at runtime are the same ones the reference is built from.
+Generated reference cannot drift from the code: the definitions that validate input at runtime are the same ones it is built from.
 
 ## Comments in code
 
@@ -36,10 +36,10 @@ Generated reference cannot drift from the code: the schemas that validate input 
 
 | Check | Runs | Catches |
 | --- | --- | --- |
-| ESLint doc rules (`eslint-plugin-jsdoc`, a header-comment rule) | Editor, commit, CI | Exported code without a doc comment, modules without a header |
-| Vale with a Ziffr style | Commit, CI | Prose: _Avoid_ words from the glossary, passive voice, long sentences, in docs and UI strings |
+| ESLint doc rules (`eslint-plugin-jsdoc`, a header-comment rule) | Editor, optional pre-push hook, CI | Exported code without a doc comment, modules without a header |
+| Vale with a Ziffr style | CI | Prose: _Avoid_ words from the glossary, passive voice, long sentences, in docs and UI strings |
 | Reference generation | CI | Fails when generated reference is out of date with the code |
-| Docs-touched check (Danger) | CI on pull requests | A change to the public surface (core exports, API routes, MCP tools, connector interface, migrations) without a matching change in docs, glossary or a release note |
+| Docs-touched check (`.github/scripts/docs-touched.sh`) | CI on pull requests | A change to the public surface (core exports, API routes, MCP tools, connector interface, migrations) without a matching change in docs, glossary or a release note |
 | User guide checks (`scripts/guide-screens.test.mjs`, `scripts/guide-labels.mjs`, `.github/scripts/guide-touched.mjs`) | Tests, `pnpm precheck`, CI (`bookkeeping` job and pull requests) | A page no chapter describes, a chapter naming files that are gone, a chapter with no `covers:` line or naming a path or GLOSSARY term that does not exist, a bold label or quoted button, tab or menu name, in any chapter or any guide in `docs/guides`, that is in no string of the app (`scripts/guide-labels-allow.json` lists the deliberate exceptions, each with a reason), a changed screen whose chapter did not change (a line `No guide change: <reason>` in a commit message or the pull request description waives it; tests, generated files and comment-only changes ask for no chapter) |
 | Docs audit (`scripts/docs-audit.mjs`) | A person, before a release | Chapters whose `screens:` or `covers:` code, or GLOSSARY terms, changed since the chapter last changed, and the pull requests that used `no-guide-change` with their reasons |
 | Release-note check | CI on pull requests | A change to anything people use or run (not only docs, CI or agent settings) without a new file in `.changeset/`; the label `no-release-note` lets a maintainer waive it |
