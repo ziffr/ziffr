@@ -5,7 +5,7 @@ import type { CanvasData, Metric } from "../../types";
 import type { SlideSource, SlideType } from "../slide-type";
 import { chartDetail, DETAIL_GAP, detailFacts, detailHeight, detailTable, FACTS_W, type ChartDetail } from "./dense";
 import { boardChart, card, questionBox, standingOf, type Standing } from "./board";
-import { bigNewest, drawTrend, periodCount, trendOf, type Trend } from "./figures";
+import { bigNewest, drawTrend, drawTrends, periodCount, trendOf, type Trend } from "./figures";
 import { cannotHeadline, headlineOf, subjectOf } from "./headlines";
 import { listedData, nameOf, NOT_THERE, sourceOf } from "./listed";
 
@@ -90,7 +90,7 @@ export const chartSlide: SlideType<ChartContent> = {
     if (why) return { headline: cannotHeadline("chart", nameOf(metrics[0]!)), source, cannot: why };
     const { charted, part, reference } = rolesOf(slide, metrics);
     const headline = headlineOf(subjectOf(charted), listed.data, deck.today);
-    const options = { count: periodCount(slide), line: slide.options.form === "line", target: slide.options.target === true, part, reference };
+    const options = { count: periodCount(slide), line: slide.options.form === "line", target: slide.options.target !== false, change: charted.length === 1, part, reference };
     const charts = charted.map((m) => trendOf(m, listed.data, options));
     if (charts.every((c) => !c.spec)) return { headline, source, cannot: charts.map((c) => c.empty).join(" ") };
     // Two charts have no one main figure.
@@ -113,12 +113,16 @@ export const chartSlide: SlideType<ChartContent> = {
       const question = board.slide.answers?.[0];
       const beside = board.cards.length || question ? SIDE + 48 : 0;
       const left = x + w - SIDE;
-      const under = y + 16 + board.cards.length * 128;
+      // The column beside the chart runs from the chart's title to its foot: the cards share it, or the question takes
+      // what the cards leave.
+      const [top, tall] = [y + 12, h - 24];
+      const each = question || !board.cards.length ? 112 : Math.min(224, (tall - 16 * (board.cards.length - 1)) / board.cards.length);
+      const under = top + board.cards.length * (each + 16);
       const heading = typeof board.slide.options.ask === "string" ? board.slide.options.ask : "Why";
       return [
         ...(boardChart(region, { x, y: y + 12, w: w - beside, h: h - 24 }, board.slide, board.data, board.metric, board.part) ?? []),
-        ...board.cards.flatMap((c, i) => card(region, { x: left, y: y + 16 + i * 128, w: SIDE, h: 112 }, c.standing, c.name)),
-        ...(question ? questionBox(region, { x: left, y: under + 8, w: SIDE, h: y + h - under - 18 }, heading, question.question, question.text) : []),
+        ...board.cards.flatMap((c, i) => card(region, { x: left, y: top + i * (each + 16), w: SIDE, h: each }, c.standing, c.name)),
+        ...(question ? questionBox(region, { x: left, y: under, w: SIDE, h: top + tall - under }, heading, question.question, question.text) : []),
       ];
     }
     if (detail) {
@@ -131,6 +135,6 @@ export const chartSlide: SlideType<ChartContent> = {
       ];
     }
     const each = (w - GAP * (charts.length - 1)) / charts.length;
-    return charts.flatMap((chart, i) => drawTrend(chart, { x: x + i * (each + GAP), y, w: each, h }, region));
+    return drawTrends(charts, charts.map((_, i) => ({ x: x + i * (each + GAP), y, w: each, h })), region);
   },
 };

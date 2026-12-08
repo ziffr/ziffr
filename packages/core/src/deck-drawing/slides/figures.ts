@@ -1,6 +1,7 @@
 // A Metric's figures as the summary, chart and table slides write them (spec 0069; GLOSSARY: Metric, Period, Target):
 // its latest value, the one before, the change, whether it is on target, its values over the last periods and the chart
 // of them. Visibility: it reads the data it is given, which `listedData` has cut to the slide's Metrics. Pure.
+import { difference } from "../../exact";
 import { writeNumber } from "@ziffr/figures";
 import { summary, targetFor } from "../../compare";
 import { latestOfEach, resolverFrom } from "../../display-periods";
@@ -10,7 +11,7 @@ import type { CanvasData, Metric } from "../../types";
 import { chartTitle, drawChart, type ChartSeries, type ChartSpec } from "../chart";
 import type { Box, Obj } from "../objects";
 import type { BigFigure, Region, SlideSource } from "../slide-type";
-import { afterWord, nameOf, unitWords } from "./listed";
+import { afterWord, midLine, nameOf, unitWords } from "./listed";
 
 /** How many periods a slide shows where its description does not say. */
 const PERIODS = 8;
@@ -46,13 +47,20 @@ export type Figure = {
   onTarget: boolean | null;
 };
 
-/** The newest figures of a Metric, from the same working as its widgets. */
-export function figureOf(metric: Metric, data: CanvasData): Figure {
-  const found = summary(metric, resolverFrom(data.metrics, data.series, data), data.targets[metric.id], {
+/** A Metric's summary against the period before, from its own values only. A calculated Metric is read as it is kept:
+ * a slide is cut to the Metrics it lists, so working the earlier period out again from its inputs would find nothing
+ * where they are not listed. Visibility: nothing but this Metric's own values and targets is read. */
+export function ownSummary(metric: Metric, data: CanvasData) {
+  return summary(metric, resolverFrom([{ ...metric, formula: null }], data.series, data), data.targets[metric.id], {
     keys: ["prev"],
     yearStart: data.yearStart,
     attainmentMethod: data.attainmentMethod,
   });
+}
+
+/** The newest figures of a Metric, from the same working as its widgets. */
+export function figureOf(metric: Metric, data: CanvasData): Figure {
+  const found = ownSummary(metric, data);
   const prev = found.comparisons.find((c) => c.key === "prev" && c.available);
   const change = prev?.abs === undefined ? "–" : changeText(metric, data, prev.abs, prev.pct);
   const previous = found.period ? shiftPeriod(found.period, metric.period, -1) : null;
@@ -116,6 +124,8 @@ export function historyOf(metric: Metric, data: CanvasData, count: number, end?:
 
 /** How a chart of a slide draws its Metric. */
 export type ChartOptions = {
+  /** Say the newest change over the chart: the slide's one main chart. */
+  change?: boolean;
   count: number;
   line: boolean;
   target: boolean;
@@ -128,6 +138,57 @@ export type ChartOptions = {
 /** One chart of a slide: its title, and what is drawn; null where the Metric has no value to draw. */
 export type Trend = { title: string; unit: string; spec: ChartSpec | null; empty: string };
 
+/** A period's target as numbers: one, or the two ends of a range. */
+export function aimsOf(metric: Metric, data: CanvasData, period: string): number[] {
+  const t = targetFor(metric, period, data.targets[metric.id]);
+  const number = (v: number | string | null | undefined) => (v === null || v === undefined ? null : Number(v));
+  const one = number(t.value);
+  const both = [number(t.min), number(t.max)].flatMap((v) => (v === null ? [] : [v]));
+  // A range has both ends, which `value` alone does not say.
+  const ends = both.length === 2 || one === null ? both : [one];
+  return [...new Set(ends)];
+}
+
+/** The target of each period drawn over a chart's own periods and named at its end with the newest period's figure:
+ * one thin line over columns, stepped where it changes, a dashed line beside a line, two of either for a range. Empty where there is no target. */
+export function targetSeries(metric: Metric, data: CanvasData, periods: string[], line: boolean, write: (v: number) => string): ChartSeries[] {
+  const aims = periods.map((p) => aimsOf(metric, data, p));
+  if (!aims.some((a) => a.length)) return [];
+  const newest = aims.at(-1)!;
+  const label = newest.length ? `Target ${newest.map(write).join(" – ")}` : "Target";
+  const look = line ? ({ color: "muted", as: "line", dash: true, quiet: true } as const) : ({ color: "ink", as: "level", quiet: true } as const);
+  const low: ChartSeries = { name: "Target", values: aims.map((a) => a[0] ?? null), ...look };
+  if (!aims.some((a) => a.length > 1)) return [{ ...low, endLabel: label }];
+  return [low, { name: "Target", values: aims.map((a) => a[1] ?? null), endLabel: label, ...look }];
+}
+
+/** Where there is no target, the average of the shown periods as a quiet dashed line. Only for values that go up and
+ * down around a level (six or more, the ends closer than half the spread): a steady climb is not read against its
+ * middle, and an average of shares would not be the share of the whole. */
+export function averageSeries(metric: Metric, values: (number | null)[], write: (v: number) => string): ChartSeries[] {
+  const known = values.filter((v): v is number => v !== null);
+  if (metric.unit === "%" || known.length < 6) return [];
+  if (!(Math.abs(known.at(-1)! - known[0]!) < (Math.max(...known) - Math.min(...known)) / 2)) return [];
+  const mean = known.reduce((a, b) => a + b, 0) / known.length;
+  return [{ name: "Average", values: values.map(() => mean), color: "muted", as: "line", dash: true, quiet: true, endLabel: `Average ${write(mean)}` }];
+}
+
+/** The change of the newest period, for a bracket over a chart: on the same period a year before where the chart shows
+ * it, else on the period before. Nothing where either figure is missing. */
+export function changeBracket(metric: Metric, data: CanvasData, periods: string[], categories: string[], values: (number | null)[]): ChartSpec["bracket"] {
+  const to = values.length - 1;
+  const newest = periods[to];
+  const yearAgo = newest ? periods.indexOf(newest.replace(/^\d{4}/, (year) => String(Number(year) - 1))) : -1;
+  const from = yearAgo >= 0 ? yearAgo : to - 1;
+  const [then, now] = [values[from], values[to]];
+  if (then === null || then === undefined || now === null || now === undefined) return undefined;
+  const abs = difference(now, then);
+  const change = changeText(metric, data, abs, then > 0 ? (abs / then) * 100 : null);
+  // A change that is written as nothing is not worth a note.
+  if (!/[1-9]/.test(change)) return undefined;
+  return { from, to, words: `${change} ${yearAgo >= 0 ? "in a year" : `on ${midLine(categories[from]!)}`}` };
+}
+
 /** The chart of a Metric over its last periods, the newest standing out. */
 export function trendOf(metric: Metric, data: CanvasData, options: ChartOptions): Trend {
   const name = nameOf(metric);
@@ -138,7 +199,7 @@ export function trendOf(metric: Metric, data: CanvasData, options: ChartOptions)
   const series: ChartSeries[] = [
     options.line
       ? { name, values, color: "accent", words: values.map(bare) }
-      : { name, values, color: "neutral", pointColors: values.map((_, i) => (i === values.length - 1 ? "accent" : "neutral")), words: values.map(bare) },
+      : { name, values, color: "past", pointColors: values.map((_, i) => (i === values.length - 1 ? "accent" : "past")), words: values.map(bare) },
   ];
   /** Another Metric over the same periods, named at its end with its newest value. */
   const other = (m: Metric, look: Omit<ChartSeries, "name" | "values" | "endLabel">): ChartSeries => {
@@ -152,26 +213,25 @@ export function trendOf(metric: Metric, data: CanvasData, options: ChartOptions)
   if (options.part) series.push(other(options.part, { color: "accent", pointColors: values.map(() => "accent") }));
   if (options.reference) series.push(other(options.reference, { color: "ink", as: "line", dash: true }));
   if (options.part) series[0] = { ...series[0]!, color: "neutral2", pointColors: undefined };
-  if (options.target) {
-    const aims = periods.map((p) => {
-      const t = targetFor(metric, p, data.targets[metric.id]);
-      const aim = t.value ?? t.min ?? t.max ?? null;
-      return aim === null ? null : Number(aim);
-    });
-    if (aims.some((a) => a !== null)) {
-      series.push(
-        options.line
-          ? { name: "Target", values: aims, color: "muted", dash: true, endLabel: "Target" }
-          : { name: "Target", values: aims, color: "ink", as: "marks", endLabel: "Target" },
-      );
-    }
+  const write = (v: number) => bare(v)!;
+  let targets = options.target ? targetSeries(metric, data, periods, options.line, write) : [];
+  // A target that is the line the values are read against (a quota that is the target) is drawn once, under one name.
+  const at = series.findIndex((s) => options.reference && s.name === nameOf(options.reference) && s.as === "line");
+  const aim = targets.length === 1 ? targets[0]!.values : null;
+  if (at >= 0 && aim && aim.at(-1) != null && aim.every((v, i) => v === null || v === series[at]!.values[i])) {
+    series[at] = { ...series[at]!, endLabel: `${series[at]!.name} and target ${write(aim.at(-1)!)}` };
+    targets = [];
   }
+  series.push(...targets);
+  if (!targets.length && !options.line && !options.part && !options.reference) series.push(...averageSeries(metric, values, write));
+  const categories = periods.map((p) => periodLabel(p, metric.period, data.yearStart, true).replaceAll(" ", "\u00a0"));
   return {
     ...title,
     spec: {
+      bracket: options.change ? changeBracket(metric, data, periods, categories, values) : undefined,
       kind: options.line ? "line" : "columns",
       // A period stays on one line ("May 26"): a narrow chart then names every n-th period instead of wrapping each.
-      categories: periods.map((p) => periodLabel(p, metric.period, data.yearStart, true).replaceAll(" ", "\u00a0")),
+      categories,
       series,
       alt: `${name} over ${periods.length === 1 ? "one period" : `${periods.length} periods`}`,
     },
@@ -179,10 +239,19 @@ export function trendOf(metric: Metric, data: CanvasData, options: ChartOptions)
 }
 
 /** A chart under its title in a box, or the sentence that there is nothing to chart. */
-export function drawTrend(trend: Trend, box: Box, { pen, measure }: Region): Obj[] {
+export function drawTrend(trend: Trend, box: Box, { pen, measure }: Region, match: Pick<ChartSpec, "endRoom"> = {}): Obj[] {
   const title = chartTitle(pen, measure, box, trend.title, trend.unit);
-  const under = { x: box.x, y: box.y + 32, w: box.w, h: box.h - 32 };
-  if (trend.spec) return [...title, drawChart(pen, measure, under, trend.spec).object];
+  const under = chartUnder(box);
+  if (trend.spec) return [...title, drawChart(pen, measure, under, { ...trend.spec, ...match }).object];
   const words = measure.fit(trend.empty, under.w, { size: 16 }, 3);
   return [...title, pen.text({ ...under, h: 72 }, [words], { size: 16, color: "muted" })];
+}
+
+const chartUnder = (box: Box): Box => ({ x: box.x, y: box.y + 32, w: box.w, h: box.h - 32 });
+
+/** Charts side by side, read as one: the same room for names, so their columns are as wide. */
+export function drawTrends(trends: Trend[], boxes: Box[], region: Region): Obj[] {
+  const { pen, measure } = region;
+  const endRoom = Math.max(0, ...trends.flatMap((t, i) => (t.spec ? [drawChart(pen, measure, chartUnder(boxes[i]!), t.spec).endRoom] : [])));
+  return trends.flatMap((t, i) => drawTrend(t, boxes[i]!, region, { endRoom }));
 }

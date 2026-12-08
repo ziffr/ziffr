@@ -80,7 +80,9 @@ Each part becomes one slide, drawn as a chart or a table, with the part's title 
 | **Definitions** | Each Metric and how it is calculated. |
 | **About** | **About these slides**: always last, and it cannot be changed, hidden or moved. |
 
-You cannot add or reorder slides yet. Ziffr writes each headline from the numbers and never claims a cause. A long table goes on to another slide. A slide reads only the Metrics it was made with, each time it is shown; where the numbers can no longer carry it, it says so.
+**In the charts**, a Metric with a target shows it: a thin line across the columns, stepping up or down where it changes (a dashed line beside a line chart), named at the end with the newest figure. The newest period is in the deck's colour, earlier ones in a soft shade of it. A slide with one chart says the newest change over it, on the same period a year before where the chart shows that period, else on the period before; a change of nothing is not noted. Without a target, a dashed average appears only where the values go up and down around a level. Bridges, driver trees and tables name the target too; a mosaic shows shares, so it has none.
+
+You cannot add or reorder slides yet. Ziffr writes each headline from the numbers and never claims a cause. A table shows the latest value in bold, colours a change for the better or worse, and shades a row that is off target. A long table goes on to another slide. A slide reads only the Metrics it was made with, each time it is shown; where the numbers can no longer carry it, it says so.
 
 **About these slides** says that Ziffr made them and when, that changes to a downloaded file stay in that file, and for each Metric where its numbers come from (typed in, a connected system or calculated), the latest period and a link that asks for sign-in. It names no people, Feeds or email addresses.
 
@@ -91,7 +93,7 @@ The deck's page is a form beside the slides.
 | Field | What it does |
 |---|---|
 | **Name** | The deck's name. |
-| **Design** | **Band** puts the headline in a top band; **Column left** and **Column right** add a side column; **Takeaway bar** names the sections on top, with the so-what in a bottom bar; **Editorial** rules off large headlines and names the section top right; **Open** has no filled area, the so-what in columns underneath; **Big number** sets one figure large at the left: the slide's own, or how many of its Metrics are on target. Slides with neither use the width. **Compact** is dense: small headlines, the sections as tabs, and [more figures on a slide](#compact). Applies at once. |
+| **Design** | **Band** puts the headline in a top band; **Column left** and **Column right** add a side column; **Takeaway bar** names the sections on top, with the so-what in a bottom bar; **Editorial** rules off large headlines and names the section top right; **Open** has no filled area, the so-what in columns underneath; **Big number** sets one figure large at the left: the slide's own, or how many of its Metrics are on target. Slides with neither use the width. **Compact** is dense: the sections as tabs, and [more figures on a slide](#compact). Applies at once. |
 | **Emphasis** | **Strong** fills that area (**Open**: the bottom rule; **Big number**: the rule above the figure; **Compact**: the rule above the foot) with the Theme's cover colour; **Quiet** keeps it pale. A plain download is always plain. |
 | **Theme** | Colours, fonts, logo and footer words. The first choice is the team default. Applies at once. |
 | **Fonts** | **From the Theme (…)**, or **Team default (…)** where the team has one, picks no fonts of the deck's own. Any other choice is a [Font Set](#fonts-of-a-deck). Applies at once. |

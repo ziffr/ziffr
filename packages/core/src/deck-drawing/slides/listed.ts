@@ -65,7 +65,7 @@ export const latestPoint = (metric: Metric, data: CanvasData): Point | undefined
 export const periodWords = (metric: Metric, data: CanvasData, period: string) => periodLabel(period, metric.period, data.yearStart);
 
 /** A period's words further on in a line, where "Week of" has no capital: "€, week of 7 September 2026". */
-export const midLine = (words: string) => words.replace(/^Week of/, "week of");
+export const midLine = (words: string) => words.replace(/^Week(?=\sof)/, "week");
 
 /** A period's words after "since" or "for": "since the week of 31 August 2026". */
 export const afterWord = (words: string) => words.replace(/^Week of/, "the week of");

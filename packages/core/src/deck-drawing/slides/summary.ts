@@ -76,7 +76,7 @@ export const summary: SlideType<SummaryContent> = {
     for (const [i, m] of metrics.entries()) if (listed.data.targets[m.id]?.length) figures[i]!.target = "as set for the period";
     // A strip has narrow blocks, so it writes the newest period's target short.
     if (metrics.length > FIGURES) for (const [i, m] of metrics.entries()) figures[i]!.target = latestAim(m, listed.data) ?? figures[i]!.target;
-    const chart = trendOf(first, listed.data, { count: periodCount(slide), line: slide.options.form === "line", target: slide.options.target === true });
+    const chart = trendOf(first, listed.data, { count: periodCount(slide), line: slide.options.form === "line", target: slide.options.target !== false });
     const note = listed.metrics.length > most ? `A summary shows ${most} figures; the other Metrics listed are not shown.` : undefined;
     const big = figures.length === 1 ? bigNewest(first, listed.data) : onTargetCount(figures);
     return { headline, source, note, big, content: { figures, chart } };

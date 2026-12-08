@@ -62,6 +62,56 @@ describe("a chart's axis", () => {
   });
 });
 
+describe("a chart's target, average and change", () => {
+  const spec = (m: Metric, from: CanvasData, more: Record<string, unknown> = {}) => trendOf(m, from, { count: 12, line: false, target: true, ...more }).spec!;
+  const named = (s: ReturnType<typeof spec>) => s.series.flatMap((one) => one.endLabel ?? []);
+
+  it("names the Metric's target with its figure, and both ends of a range", () => {
+    expect(named(spec(revenue, both))).toEqual(["Target 20"]);
+    const ranged = metric(1, "Revenue", { target_min: 20, target_max: 30 });
+    expect(named(spec(ranged, data([ranged], { 1: [10, 15] })))).toEqual(["Target 20 – 30"]);
+  });
+
+  it("draws a quota that is the target once, under one name", () => {
+    const quota = metric(2, "Quota");
+    const from = data([revenue, quota], { 1: [10, 15], 2: [20, 20] });
+    expect(named(spec(revenue, from, { reference: quota }))).toEqual(["Quota and target 20"]);
+    expect(named(spec(revenue, data([revenue, quota], { 1: [10, 15], 2: [20, 25] }), { reference: quota }))).toEqual(["Quota 25", "Target 20"]);
+  });
+
+  it("steps one target line between the columns where it changes", () => {
+    const drawn = drawChart(createPen(), createMeasure({ head: "arial", body: "arial" }), { x: 0, y: 0, w: 600, h: 300 }, {
+      kind: "columns", categories: ["a", "b", "c"], alt: "x",
+      series: [{ name: "Value", values: [5, 6, 7], color: "past" }, { name: "Target", values: [8, 8, 9], color: "ink", as: "level" }],
+    });
+    const lines = flatten([drawn.object]).flatMap((o) => (o.type === "shape" && o.alt?.startsWith("Target") ? [o] : []));
+    const flat = lines.filter((o) => o.h < 2).sort((a, b) => a.x - b.x);
+    const [rise] = lines.filter((o) => o.h >= 2);
+    expect(flat).toHaveLength(2);
+    expect(flat[0]!.x + flat[0]!.w).toBeCloseTo(flat[1]!.x, 0);
+    expect(rise!.x + rise!.w / 2).toBeCloseTo(flat[1]!.x, 0);
+  });
+
+  it("gives an average only without a target, for values that go up and down around a level", () => {
+    const m = metric(4, "Tickets");
+    const of = (...values: number[]) => {
+      const from = data([m]);
+      from.series[m.slug] = values.map((value, i) => ({ period: `2026-0${i + 1}-01`, value }));
+      return named(spec(m, from));
+    };
+    expect(of(10, 14, 8, 12, 9, 11)).toEqual(["Average 11"]);
+    expect(of(1, 2, 3, 4, 5, 6)).toEqual([]);
+  });
+
+  it("says the change on the period before, and in a year where the chart shows that period", () => {
+    expect(spec(revenue, both, { change: true }).bracket).toMatchObject({ words: expect.stringMatching(/^\+50\.0\s%\son Aug\s26$/) });
+    const from = data([revenue]);
+    from.series[revenue.slug] = [{ period: "2025-09-01", value: 10 }, { period: "2026-09-01", value: 12 }];
+    const year = trendOf(revenue, from, { count: 13, line: false, target: false, change: true }).spec!.bracket;
+    expect(year!.words).toMatch(/ in a year$/);
+  });
+});
+
 describe("a week inside a sentence", () => {
   it("reads \"since the week of\" and, further on in a line, \"week of\"", () => {
     const leads = metric(4, "Leads", { unit: "leads", period: "week" });
@@ -69,6 +119,14 @@ describe("a week inside a sentence", () => {
     weeks.series[leads.slug] = [{ period: "2026-08-31", value: 1 }, { period: "2026-09-07", value: 3 }];
     expect(filled(summary, slide("summary", [4]), weeks).content.figures[0]!.since).toMatch(/ since the week of /);
     expect(JSON.stringify(deckOf([slide("table", [4])], weeks).slides[0]!.objects)).toContain("leads, week of ");
+  });
+});
+
+describe("a calculated Metric listed without its inputs", () => {
+  it("still says its change, from its own values", () => {
+    const net = metric(5, "Net result", { formula: "m1 - m2" });
+    const found = filled(summary, slide("summary", [5]), data([net], { 5: [10, 15] })).content.figures[0]!;
+    expect(found.since).toMatch(/^\+50\.0\s% since /);
   });
 });
 
@@ -84,6 +142,11 @@ describe("a summary and a table in one deck", () => {
     expect(first).toBe(alone);
     expect(second).not.toBe(first);
     expect(headlines([tab, sum])).toEqual([second, first]);
+  });
+
+  it("do not give the table the headline a chart has", () => {
+    const [chart, below] = headlines([slide("chart", [1]), slide("table", [1])]);
+    expect(below).not.toBe(chart);
   });
 
   it("give the table a plain headline where the rules have no other", () => {

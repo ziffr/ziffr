@@ -56,6 +56,8 @@ const PAINTS: Record<Role, PlainPaint> = {
   badsoft: { slot: "lt2" },
   // Drawn behind shapes only, where every program lets through; table cells are not always let through.
   accentsoft: { slot: "accent1", alpha: 0.12 },
+  accentmid: { slot: "accent1", alpha: 0.42 },
+  past: { slot: "accent1", alpha: 0.38 },
 };
 
 /** The theme place a role stands for in a plain file, whatever the Theme and the deck's emphasis. */

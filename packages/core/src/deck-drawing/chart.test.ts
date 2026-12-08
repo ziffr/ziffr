@@ -24,7 +24,7 @@ const columns: ChartSpec = {
   alt: "Revenue against target",
   series: [
     { name: "Revenue", values: [10, -4, 12], color: "accent", words: ["10", "−4", "12"] },
-    { name: "Target", values: [10.4, 0, 11], color: "ink", as: "marks", endLabel: "Target" },
+    { name: "Target", values: [10.4, 0, 11], color: "ink", as: "level", endLabel: "Target" },
   ],
 };
 
@@ -39,12 +39,14 @@ describe("a column chart", () => {
     expect(said("Target")).toBeDefined();
   });
 
-  it("keeps every label inside the chart, off the columns, the marks and the other labels", () => {
+  it("keeps every label inside the chart, off the columns, the target line and the other labels", () => {
     const { texts, rects } = draw(columns);
     for (const label of texts) {
       expect(label.x).toBeGreaterThanOrEqual(box.x - 1);
       expect(label.x + label.w).toBeLessThanOrEqual(box.x + box.w + 1);
-      for (const rect of rects) expect(meet(label, rect), label.body.paras[0]!.runs[0]!.t).toBe(false);
+      // A value may stand wholly inside its own column, never across an edge.
+      const within = (r: Box) => label.x >= r.x - 0.5 && label.x + label.w <= r.x + r.w + 0.5 && label.y >= r.y && label.y + label.h <= r.y + r.h;
+      for (const rect of rects) expect(meet(label, rect) && !within(rect), label.body.paras[0]!.runs[0]!.t).toBe(false);
       for (const other of texts) if (other !== label) expect(meet(label, other)).toBe(false);
     }
   });
@@ -152,5 +154,69 @@ describe("a chart's title", () => {
     expect(words("New orders, web", "orders")).toEqual(["New orders, web", "orders"]);
     expect(words("Preorders", "orders")).toEqual(["Preorders, orders", "orders"]);
     expect(words("Revenue", "€")).toEqual(["Revenue, €", "€"]);
+  });
+});
+
+it("writes every column's value clear of a dashed average that would run through some", () => {
+  const values = [100, 104, 118, 96, 103, 102];
+  const drawn = drawChart(createPen(), createMeasure({ head: "arial", body: "arial" }), { x: 0, y: 0, w: 600, h: 300 }, {
+    kind: "columns",
+    categories: values.map((_, i) => `P${i}`),
+    alt: "x",
+    series: [
+      { name: "Value", values, color: "past", words: values.map(String) },
+      { name: "Average", values: values.map(() => 105), color: "muted", as: "line", dash: true },
+    ],
+  });
+  const written = flatten([drawn.object]).flatMap((o) => (o.type === "text" ? o.body.paras.flatMap((p) => p.runs.map((r) => r.t)) : []));
+  expect(values.every((v) => written.includes(String(v)))).toBe(true);
+});
+
+it("keeps a column's value by its own column when the target line is in the way", () => {
+  // Just above the first column, just above the second which is too short to hold its value, far above the third.
+  const values = [90, 3, 40];
+  const { rects, scale, said } = draw({
+    kind: "columns",
+    categories: ["Q1", "Q2", "Q3"],
+    alt: "x",
+    series: [
+      { name: "Value", values, color: "past", words: values.map(String) },
+      { name: "Target", values: [93, 6, 100], color: "ink", as: "level" },
+    ],
+  });
+  values.forEach((v) => {
+    const label = said(String(v))!;
+    expect(Math.abs(label.y + label.h / 2 - scale.y(v)), String(v)).toBeLessThan(label.h * 1.2);
+    for (const line of rects.filter((r) => !r.alt?.includes("Value"))) expect(meet(label, line), String(v)).toBe(false);
+  });
+});
+
+describe("a target and a change that would outweigh the columns", () => {
+  const months = ["A", "B", "C", "D"];
+  const chart = (target: number[], values: number[]): ChartSpec => ({
+    kind: "columns",
+    categories: months,
+    alt: "Revenue",
+    bracket: { from: 2, to: 3, words: "up on C" },
+    series: [
+      { name: "Revenue", values, color: "accent" },
+      { name: "Target", values: target, color: "ink", as: "level" },
+    ],
+  });
+  const thin = (spec: ChartSpec) => draw(spec).rects.filter((r) => r.alt?.startsWith("Target"));
+  const leaders = (spec: ChartSpec) => draw(spec).all.filter((o) => o.type === "line" && o.arrow);
+
+  it("draws large steps as separate level lines with nothing between them", () => {
+    const apart = thin(chart([90, 30, 90, 30], [20, 25, 20, 22]));
+    expect(apart).toHaveLength(4);
+    expect(apart.every((r) => r.h < 2)).toBe(true);
+    expect(thin(chart([30, 33, 30, 33], [20, 25, 20, 90])).some((r) => r.h > 2)).toBe(true);
+  });
+
+  it("says a change by the words alone where a leg would be long", () => {
+    const far = chart([5, 5, 5, 5], [10, 10, 5, 90]);
+    expect(leaders(far)).toHaveLength(0);
+    expect(draw(far).said("up on C")).toBeDefined();
+    expect(leaders(chart([5, 5, 5, 5], [90, 10, 10, 11]))).toHaveLength(1);
   });
 });

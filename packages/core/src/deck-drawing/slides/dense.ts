@@ -107,17 +107,19 @@ export function detailTable(detail: ChartDetail, at: { x: number; y: number; w: 
 
 /** The changes beside a chart, each under a rule, as many as the height holds. */
 export function detailFacts(detail: ChartDetail, box: Box, { pen, measure }: Region): Obj[] {
-  const each = 80;
   const { x, w } = box;
-  return detail.facts.slice(0, Math.floor(box.h / each)).flatMap((fact, i) => {
+  const shown = detail.facts.slice(0, Math.floor(box.h / 80));
+  // They share the height, so the column ends where the chart and its table end.
+  const each = Math.min(120, Math.floor(box.h / Math.max(1, shown.length)));
+  return shown.flatMap((fact, i) => {
     const y = box.y + i * each;
     const label = { size: 11, bold: true, caps: true, track: 0.08 };
-    const value = { size: 22, face: "head" as const, bold: true };
+    const value = { size: each >= 100 ? 26 : 22, face: "head" as const, bold: true };
     return [
       pen.rect({ x, y, w, h: 2 }, i ? "rule" : "ink"),
       pen.text({ x, y: y + 8, w, h: 18 }, [measure.fit(fact.label, w, label, 1)], { ...label, color: "muted" }),
-      pen.text({ x, y: y + 28, w, h: 28 }, [measure.fit(fact.value, w, value, 1)], { ...value, line: 1.2 }),
-      pen.text({ x, y: y + 57, w, h: 16 }, [measure.fit(fact.words ?? "", w, { size: 11 }, 1)], { size: 11, color: "muted" }),
+      pen.text({ x, y: y + 28, w, h: 34 }, [measure.fit(fact.value, w, value, 1)], { ...value, line: 1.2 }),
+      pen.text({ x, y: y + (each >= 100 ? 66 : 57), w, h: 16 }, [measure.fit(fact.words ?? "", w, { size: 11 }, 1)], { size: 11, color: "muted" }),
     ];
   });
 }

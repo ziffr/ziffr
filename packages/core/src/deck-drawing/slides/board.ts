@@ -4,16 +4,15 @@
 // `listedData` has cut to the slide's Metrics, so no word or figure comes from another. Pure.
 import { ROOM } from "../measure";
 import { writeNumber } from "@ziffr/figures";
-import { summary } from "../../compare";
-import { latestOfEach, resolverFrom } from "../../display-periods";
+import { latestOfEach } from "../../display-periods";
 import { periodLabel } from "../../periods";
 import type { CanvasData, Metric } from "../../types";
 import { drawChart, type ChartSeries } from "../chart";
 import { textBody, type Box, type Cell, type Obj, type Row } from "../objects";
 import type { Region, SlideSource } from "../slide-type";
 import type { Role } from "../theme";
-import { historyOf, periodCount } from "./figures";
-import { nameOf } from "./listed";
+import { aimsOf, averageSeries, changeBracket, historyOf, ownSummary, periodCount, targetSeries } from "./figures";
+import { nameOf, unitWords } from "./listed";
 
 /** How a number is shortened: by a million (two decimals), a thousand or not at all. */
 type Scale = { by: number; letter: "" | "k" | "M" };
@@ -37,11 +36,7 @@ export type Standing = { name: string; value: string; delta: string; moved: stri
 
 /** The newest figures of a Metric; null without a value. */
 export function standingOf(metric: Metric, data: CanvasData): Standing | null {
-  const found = summary(metric, resolverFrom(data.metrics, data.series, data), data.targets[metric.id], {
-    keys: ["prev"],
-    yearStart: data.yearStart,
-    attainmentMethod: data.attainmentMethod,
-  });
+  const found = ownSummary(metric, data);
   if (found.value === undefined) return null;
   const prev = found.comparisons.find((c) => c.key === "prev" && c.available);
   const since = `on the ${metric.period} before`;
@@ -83,13 +78,21 @@ export function card(region: Region, box: Box, standing: Standing | null, name: 
   const line = standing?.delta ? `${standing.delta} ${standing.since}` : "";
   // A long value or change line is set smaller before it would run out of its card or be cut off.
   const value = standing?.value ?? "–";
-  const large = ([40, 32, 26] as const).find((size) => measure.width(value, { size, bold: true, face: "head" }) <= w - 32) ?? 22;
+  // A tall card keeps its words together in its middle and sets the value larger.
+  const roomy = h >= 160;
+  const drop = Math.max(0, (h - (roomy ? 140 : 112)) / 2);
+  const fits = (size: 56 | 40 | 32 | 26 | 22 | 18) => measure.width(value, { size, bold: true, face: "head" }) <= (w - 32) * ROOM;
+  const found = ([...(roomy ? [56 as const] : []), 40, 32, 26, 22, 18] as const).find(fits);
+  // A value too long for one line even then (a long unit word) takes two, whole: a figure is never cut.
+  const large = found ?? 16;
   const small = ([13, 12] as const).find((size) => measure.width(line, { size, bold: true }) <= (w - 32) * ROOM) ?? 11;
+  // Where the change and its period do not fit together, the change alone is written whole.
+  const said = measure.width(line, { size: small, bold: true }) <= (w - 32) * ROOM ? line : (standing?.delta ?? "");
   return [
     pen.rect(box, dark ? "cover" : "canvas"),
-    pen.text({ x: x + 20, y: y + 10, w: w - 32, h: 20 }, [measure.fit(name, w - 32, { size: 13 }, 1)], { size: 13, color: dark ? "covertext" : "muted", wrap: false }),
-    pen.text({ x: x + 20, y: y + 32, w: w - 32, h: 52 }, [value], { size: large, color: words, bold: true, face: "head", wrap: false }),
-    ...(line ? [pen.text({ x: x + 20, y: y + h - 28, w: w - 32, h: 20 }, [measure.fit(line, w - 32, { size: small, bold: true }, 1)], { size: small, bold: true, color: dark ? "covertext" : standing!.tone, wrap: false })] : []),
+    pen.text({ x: x + 20, y: y + drop + 8, w: w - 32, h: 20 }, [measure.fit(name, w - 32, { size: 13 }, 1)], { size: 13, color: dark ? "covertext" : "muted", wrap: false }),
+    pen.text({ x: x + 20, y: y + drop + 28, w: w - 32, h: roomy ? 78 : 56 }, [found ? value : measure.fit(value, (w - 32) * ROOM, { size: large, bold: true, face: "head" }, 2)], { size: large, color: words, bold: true, face: "head", wrap: !found, line: 1.2 }),
+    ...(said ? [pen.text({ x: x + 20, y: y + h - drop - 26, w: w - 32, h: 20 }, [measure.fit(said, w - 32, { size: small, bold: true }, 1)], { size: small, bold: true, color: dark ? "covertext" : standing!.tone, wrap: false })] : []),
   ];
 }
 
@@ -98,28 +101,40 @@ export function questionBox(region: Region, box: Box, heading: string, question:
   const { pen, measure } = region;
   const { x, y, w, h } = box;
   const inner = w - 40;
-  const size = 16;
-  const asked = measure.fit(question, inner, { size }, answer ? 2 : 4);
-  const high = measure.wrap(asked, inner, { size }).length * size * 1.45 + 6;
+  // A tall box is read from across the room: its words are set larger. A question is never cut short to keep that size:
+  // the box takes the largest sizes at which the question and its answer both stand whole.
+  const sizes = h >= 200 ? ([[22, 16], [19, 15], [16, 14], [14, 12]] as const) : ([[16, 14], [14, 12]] as const);
+  const most = answer ? 3 : 4;
+  const lines = (text: string, size: number) => measure.wrap(text, inner, { size }).length;
+  const [size, small] = sizes.find(([big, little]) => {
+    const asks = lines(question, big);
+    return asks <= most && (!answer || lines(answer, little) * little * 1.35 <= h - 66 - asks * big * 1.45);
+  }) ?? sizes[sizes.length - 1];
+  const asked = measure.fit(question, inner, { size }, most);
+  const high = lines(asked, size) * size * 1.45 + 6;
   const rest = h - 48 - high - 12;
   return [
     pen.rect(box, "canvas"),
     pen.rect({ x, y, w, h: 4 }, "coveraccent"),
     pen.text({ x: x + 20, y: y + 20, w: inner, h: 20 }, [measure.fit(heading, inner, { size: 12, bold: true }, 1)], { size: 12, bold: true, caps: true, track: 0.12, wrap: false }),
     pen.text({ x: x + 20, y: y + 48, w: inner, h: high }, [asked], { size, line: 1.45 }),
-    ...(answer && rest > 20 ? [pen.text({ x: x + 20, y: y + 52 + high, w: inner, h: rest }, [measure.fit(answer, inner, { size: 14 }, Math.floor(rest / 19))], { size: 14, line: 1.35 })] : []),
+    ...(answer && rest > 20 ? [pen.text({ x: x + 20, y: y + 52 + high, w: inner, h: rest }, [measure.fit(answer, inner, { size: small }, Math.floor(rest / (small * 1.4)))], { size: small, line: 1.35 })] : []),
   ];
 }
 
 /** A row of the table under the cards. */
-export type BoardRow = { name: string; latest: string; before: string; change: string; tone: Role; trend: (number | null)[]; onTarget: boolean | null };
+export type BoardRow = { name: string; latest: string; before: string; change: string; tone: Role; trend: (number | null)[]; onTarget: boolean | null; aims: number[]; aim: string };
 
 /** One Metric's row of that table. */
 export function boardRow(metric: Metric, data: CanvasData, periods: number): BoardRow {
   const standing = standingOf(metric, data);
-  const found = summary(metric, resolverFrom(data.metrics, data.series, data), data.targets[metric.id], { keys: ["prev"], yearStart: data.yearStart, attainmentMethod: data.attainmentMethod });
+  const found = ownSummary(metric, data);
   const before = found.comparisons.find((c) => c.key === "prev" && c.available)?.previous;
+  const newest = latestOfEach(data.series[metric.slug] ?? []).filter((p) => Number.isFinite(p.value)).at(-1)?.period;
+  const aims = newest ? aimsOf(metric, data, newest) : [];
   return {
+    aims,
+    aim: aims.map((v) => scaled(metric, data, v, scaleOf(Math.abs(v)))).join(" – "),
     name: nameOf(metric),
     latest: standing?.value ?? "–",
     before: before === undefined ? "–" : scaled(metric, data, before, scaleOf(Math.abs(before))),
@@ -131,15 +146,17 @@ export function boardRow(metric: Metric, data: CanvasData, periods: number): Boa
 }
 
 /** A line of the last periods with its newest value marked; a period without a value leaves a gap. */
-function spark({ pen }: Region, values: (number | null)[], box: Box): Obj[] {
+function spark({ pen }: Region, values: (number | null)[], aims: number[], box: Box): Obj[] {
   const known = values.filter((v): v is number => v !== null);
   if (known.length < 2) return [];
-  const [low, high] = [Math.min(...known), Math.max(...known)];
+  const [low, high] = [Math.min(...known, ...aims), Math.max(...known, ...aims)];
   const at = (v: number, i: number): [number, number] => [box.x + (box.w * i) / (values.length - 1), high > low ? box.y + box.h - ((v - low) / (high - low)) * box.h : box.y + box.h / 2];
   const lines = values.slice(1).flatMap((v, i) => {
     const from = values[i];
     return v === null || from === null || from === undefined ? [] : [pen.line(at(from, i), at(v, i + 1), { color: "accent", width: 2 })];
   });
+  // The newest period's target, as a level to read the line against; the target column names it.
+  lines.unshift(...aims.map((aim) => pen.line([box.x, at(aim, 0)[1]], [box.x + box.w, at(aim, 0)[1]], { color: "muted", dash: true })));
   const last = values.at(-1);
   if (last === null || last === undefined) return lines;
   const [x, y] = at(last, values.length - 1);
@@ -178,7 +195,9 @@ export function boardTable(region: Region, box: Box, rows: BoardRow[], period: s
     { h: HEAD, header: true, cells: headings.map((words, i) => cell(words, i, { header: true })) },
     ...rows.map((r) => {
       const fill: Role | undefined = r.onTarget === false ? "badsoft" : undefined;
-      const state = r.onTarget === null ? "No target" : r.onTarget ? "On target" : "Off target";
+      const word = r.onTarget === null ? "No target" : r.onTarget ? "On target" : "Off target";
+      const withAim = `${word} (${r.aim})`;
+      const state = r.onTarget !== null && r.aim && measure.width(withAim, { size: 13, bold: true }) <= (cols[5]! - 32) * ROOM ? withAim : word;
       return {
         h: high,
         cells: [
@@ -196,27 +215,32 @@ export function boardTable(region: Region, box: Box, rows: BoardRow[], period: s
   const marks = rows.flatMap((r, n) => {
     const top = y + HEAD + n * high;
     const dot = r.onTarget === null ? [] : [pen.shape(r.onTarget ? "ellipse" : "rect", { x: left(5) + 8, y: top + high / 2 - 5, w: 10, h: 10 }, { fill: r.onTarget ? "good" : "bad" })];
-    return [...spark(region, r.trend, { x: left(4) + 24, y: top + high * 0.28, w: cols[4]! - 48, h: high * 0.44 }), ...dot];
+    return [...spark(region, r.trend, r.aims, { x: left(4) + 24, y: top + high * 0.28, w: cols[4]! - 48, h: high * 0.44 }), ...dot];
   });
   return [pen.table(x, y, cols, table, "The figures of each Metric"), ...(marks.length ? [pen.group("Trends", "The trend of each Metric, and whether it is on target", marks)] : [])];
 }
 
-/** A large chart under its title: every column in the accent with its value, or, with a part, stacked with the totals
+/** A large chart under its title: the newest column in the accent and the earlier ones quieter, or, with a part, stacked with the totals
  * above and a legend. Null where there is no value to draw. */
 export function boardChart(region: Region, box: Box, slide: SlideSource, data: CanvasData, metric: Metric, part: Metric | undefined): Obj[] | null {
   const { pen, measure } = region;
   const { x, y, w, h } = box;
   const { periods, values } = historyOf(metric, data, periodCount(slide));
   if (!periods.length) return null;
-  const { by, letter } = scaleOf(Math.max(...values.map((v) => Math.abs(v ?? 0))));
-  const written = (v: number | null) => (v === null ? null : writeNumber(v / by, by === 1e6 ? 2 : by === 1e3 ? 0 : metric.decimals, data.numberStyle, {}));
+  // Scaled to the largest value, unless that is one far above the rest: then to the middle one.
+  const sizes = values.flatMap((v) => (v === null ? [] : [Math.abs(v)])).sort((a, b) => a - b);
+  const [largest, middle] = [sizes.at(-1) ?? 0, sizes[Math.floor(sizes.length / 2)] ?? 0];
+  const { by, letter } = scaleOf(middle < scaleOf(largest).by / 10 ? middle : largest);
+  // A value far smaller than the scale keeps two figures of its own, never a bare "0".
+  const places = (n: number) => (by > 1 && n !== 0 && Math.abs(n) < 1 ? Math.min(6, 1 - Math.floor(Math.log10(Math.abs(n)))) : by === 1e6 ? (Math.abs(n) >= 1000 ? 0 : 2) : by === 1e3 ? 0 : metric.decimals);
+  const written = (v: number | null) => (v === null ? null : writeNumber(v / by, places(v / by), data.numberStyle, {}));
   const unit = isWord(metric.unit) && letter ? `${letter === "k" ? "thousand" : "million"} ${metric.unit}` : metric.unit_position === "after" ? `${letter}${metric.unit === "%" ? "%" : metric.unit}` : `${metric.unit}${letter}`;
   // A unit that is only a word the name already says ("leads") is left out of the title.
   const said = !unit || nameOf(metric).toLowerCase().includes(unit.toLowerCase());
   const categories = periods.map((p) => periodLabel(p, metric.period, data.yearStart, true).replaceAll(" ", " "));
   const title = measure.fit(said ? nameOf(metric) : `${nameOf(metric)}, ${unit}`, part ? w * 0.5 : w, { size: 16, bold: true }, 1);
-  const top: Obj[] = [pen.text({ x, y, w: part ? w * 0.5 : w, h: 24 }, [title], { size: 16, bold: true, role: "chart-title", unit, wrap: false }), pen.rect({ x, y: y + 30, w, h: 2 }, "ink")];
-  let series: ChartSeries[] = [{ name: nameOf(metric), values, color: "accent", words: values.map(written) }];
+  const top: Obj[] = [pen.text({ x, y, w: part ? w * 0.5 : w, h: 24 }, [title], { size: 16, bold: true, role: "chart-title", unit: unit || unitWords(metric.unit), wrap: false }), pen.rect({ x, y: y + 30, w, h: 2 }, "ink")];
+  let series: ChartSeries[] = [{ name: nameOf(metric), values, color: "accent", pointColors: part ? undefined : values.map((_, i) => (i === values.length - 1 ? "accent" : "past")), words: values.map(written) }];
   if (part) {
     const known = new Map(latestOfEach(data.series[part.slug] ?? []).map((p) => [p.period, p.value]));
     const inside = periods.map((p, i) => (values[i] === null || !known.has(p) ? null : Math.min(known.get(p)!, values[i]!)));
@@ -235,11 +259,12 @@ export function boardChart(region: Region, box: Box, slide: SlideSource, data: C
       right -= 36;
     }
   }
+  const aimed = (v: number) => written(v)!;
+  const targets = slide.options.target === false ? [] : targetSeries(metric, data, periods, false, aimed);
+  series.push(...targets);
+  if (!targets.length && !part) series.push(...averageSeries(metric, values, aimed));
   // The totals of a stack stand above it, so the plot leaves them their line.
   const plot = { x, y: y + (part ? 56 : 40), w, h: h - (part ? 56 : 40) };
-  const drawn = drawChart(pen, measure, plot, { kind: "columns", categories, series, stacked: Boolean(part), strong: true, alt: `${nameOf(metric)} over ${periods.length} periods` });
-  const totals = part
-    ? values.flatMap((v, i) => (v === null ? [] : [pen.text({ x: drawn.scale.x(i) - drawn.scale.band / 2, y: drawn.scale.y(v) - 22, w: drawn.scale.band, h: 20 }, [written(v)!], { size: 14, bold: true, align: "center", wrap: false })]))
-    : [];
-  return [...top, drawn.object, ...(totals.length ? [pen.group("Totals", `The total of each ${metric.period}`, totals)] : [])];
+  const drawn = drawChart(pen, measure, plot, { kind: "columns", categories, series, stacked: Boolean(part), totals: part ? values.map(written) : undefined, strong: true, bracket: changeBracket(metric, data, periods, categories, values), alt: `${nameOf(metric)} over ${periods.length} periods` });
+  return [...top, drawn.object];
 }

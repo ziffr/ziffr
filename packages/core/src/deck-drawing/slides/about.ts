@@ -8,7 +8,7 @@ import type { CanvasData, Metric } from "../../types";
 import type { Measure } from "../measure";
 import type { Region, SlideType } from "../slide-type";
 import { latestPoint, nameOf, periodWords } from "./listed";
-import { FOOT, pagesOf, rowsShown, tableCell } from "./rows";
+import { FOOT, onOneLine, pagesOf, rowsShown, tableCell } from "./rows";
 
 /** One Metric's row. `href` is null where the slides carry no links. */
 export type AboutRow = { name: string; kind: string; latest: string; href: string | null };
@@ -17,11 +17,17 @@ export type AboutRow = { name: string; kind: string; latest: string; href: strin
 export type AboutContent = { words: string[]; rows: AboutRow[]; from: number; of: number };
 
 const HEAD = 36;
-const ROW = 38;
-const SIZE = 14;
-const KIND = 250;
+/** The least and the most height of a Metric's row: close enough for a usual deck to fit one slide. */
+const ROW = 28;
+const MOST_ROW = 44;
+const TWO_LINES = 38;
+/** The first sentence, what the slides are, leads; the rest are the small print. */
+const LEAD = 18;
+const SIZE = 13;
+const KIND = 296;
 const LATEST = 150;
-const LINK = 120;
+/** Wide enough for the link on one line in every font. */
+const LINK = 140;
 
 /** Where a Metric's numbers come from, as a kind and never by name. */
 function kindOf(metric: Metric) {
@@ -41,32 +47,57 @@ function rowOf(metric: Metric, data: CanvasData, address: string | null): AboutR
   };
 }
 
-/** The height of the words over the table; nothing where there are none. */
-const wordsHeight = (measure: Measure, words: string[], w: number) =>
-  words.length ? words.reduce((sum, p) => sum + Math.ceil(measure.wrap(p, w, { size: SIZE }).length * SIZE * 1.35) + 4, 16) : 0;
+/** A paragraph's size: the first leads. */
+const sizeOf = (paragraph: number) => (paragraph ? SIZE : LEAD);
+
+/** The words as paragraphs, each broken into its lines, and the height they take together. */
+function wordsSet(measure: Measure, words: string[], w: number) {
+  // A line of small print as wide as the slide is too long to read.
+  const set = words.map((p, i) => ({ lines: measure.wrap(p, Math.min(w, i ? 920 : w), { size: sizeOf(i), bold: !i }), size: sizeOf(i) }));
+  return { set, height: words.length ? set.reduce((sum, p) => sum + Math.ceil(p.lines.length * p.size * 1.35) + 6, 12) : 0 };
+}
+
+/** The table's columns, with room for the link where there is one. */
+function columnsOf(rows: AboutRow[], w: number) {
+  const rest = rows.some((r) => r.href) ? [KIND, LATEST, LINK] : [KIND, LATEST];
+  return [w - rest.reduce((a, b) => a + b, 0), ...rest];
+}
+
+/** The height a Metric's row needs: more where any of its words take two lines. */
+const needed = (measure: Measure, row: AboutRow, cols: number[]) =>
+  [row.name, row.kind, row.latest].every((words, i) => onOneLine(measure, words, cols[i]!, { size: 13, bold: !i })) ? ROW : TWO_LINES;
 
 /** The words, and the table of this slide's Metrics under them. */
-function draw(content: AboutContent, { x, y, w, pen, measure }: Region) {
-  const above = wordsHeight(measure, content.words, w);
-  const text = above ? [pen.text({ x, y, w, h: above - 12 }, content.words, { size: SIZE, line: 1.35 })] : [];
+function draw(content: AboutContent, { x, y, w, h, pen, measure }: Region) {
+  const { set, height: above } = wordsSet(measure, content.words, w);
+  let at = y;
+  const text = set.map((p, i) => {
+    const tall = Math.ceil(p.lines.length * p.size * 1.35);
+    const box = pen.text({ x, y: at, w, h: tall }, [p.lines.join("\n")], { size: p.size, bold: !i, color: i ? "muted" : "ink", line: 1.35 });
+    at += tall + 6;
+    return box;
+  });
   if (!content.rows.length) return text;
   const links = content.rows.some((r) => r.href);
-  const rest = links ? [KIND, LATEST, LINK] : [KIND, LATEST];
-  const cols = [w - rest.reduce((a, b) => a + b, 0), ...rest];
+  const cols = columnsOf(content.rows, w);
   const headings = ["Metric", "Where it comes from", "Latest period", "Link"].slice(0, cols.length);
-  const rows = content.rows.map((row) => {
-    const cells = [row.name, row.kind, row.latest].map((words, i) => tableCell(measure, words, cols[i]!));
-    if (!links) return { h: ROW, cells };
-    const link = tableCell(measure, "Open in Ziffr", cols[3]!);
+  // Spare room is shared out between the rows.
+  const need = content.rows.map((row) => needed(measure, row, cols));
+  const spare = Math.max(0, Math.min(MOST_ROW - ROW, Math.floor((h - above - HEAD - FOOT - need.reduce((a, b) => a + b, 0)) / content.rows.length)));
+  const rows = content.rows.map((row, n) => {
+    const high = need[n]! + spare;
+    const cells = [row.name, row.kind, row.latest].map((words, i) => tableCell(measure, words, cols[i]!, { bold: !i, color: i === 1 ? "muted" : "ink" }));
+    if (!links) return { h: high, cells };
+    const link = tableCell(measure, "Open in Ziffr", cols[3]!, { color: "accent" });
     const run = link.body.paras[0]?.runs[0];
     if (run && row.href) run.href = row.href;
-    return { h: ROW, cells: [...cells, link] };
+    return { h: high, cells: [...cells, link] };
   });
   const head = { h: HEAD, header: true, cells: headings.map((words, i) => tableCell(measure, words, cols[i]!, { header: true })) };
   return [
     ...text,
     pen.table(x, y + above, cols, [head, ...rows], "Where each number comes from"),
-    ...rowsShown(pen, { x, y: y + above + HEAD + rows.length * ROW + 4, w }, content.from, rows.length, content.of),
+    ...rowsShown(pen, { x, y: y + above + HEAD + rows.reduce((sum, r) => sum + r.h, 0) + 4, w }, content.from, rows.length, content.of),
   ];
 }
 
@@ -92,9 +123,9 @@ export const about: SlideType<AboutContent> = {
   /** The words and as many rows as fit under them, then rows alone. */
   pages(content, region) {
     if (!content.rows.length) return [content];
-    const above = wordsHeight(region.measure, content.words, region.w);
+    const above = wordsSet(region.measure, content.words, region.w).height;
     let from = content.from;
-    return pagesOf(content.rows, () => ROW, (page) => region.h - HEAD - FOOT - (page ? 0 : above)).map((rows, page) => {
+    return pagesOf(content.rows, (row) => needed(region.measure, row, columnsOf(content.rows, region.w)), (page) => region.h - HEAD - FOOT - (page ? 0 : above)).map((rows, page) => {
       const piece = { ...content, words: page ? [] : content.words, rows, from };
       from += rows.length;
       return piece;

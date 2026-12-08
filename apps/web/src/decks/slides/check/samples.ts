@@ -228,7 +228,7 @@ const revenue: ChartSpec = {
   alt: "Revenue by quarter against its target",
   series: [
     { name: "Revenue", values: [9.6, 10.1, 10.8, 11.0, 11.7, 11.2, 11.9, 12.4], color: "neutral", pointColors: [...Array<Role>(7).fill("neutral"), "accent"], words: [9.6, 10.1, 10.8, 11.0, 11.7, 11.2, 11.9, 12.4].map(one) },
-    { name: "Target", values: [9.5, 10.0, 10.5, 11.0, 11.4, 11.5, 11.8, 12.0], color: "ink", as: "marks", endLabel: "Target" },
+    { name: "Target", values: [9.5, 10.0, 10.5, 11.0, 11.4, 11.5, 11.8, 12.0], color: "ink", as: "level", endLabel: "Target" },
   ],
 };
 

@@ -13,14 +13,14 @@ import { chartTitle } from "../chart";
 import type { Obj } from "../objects";
 import type { Region, SlideType } from "../slide-type";
 import type { Role } from "../theme";
-import { bigValue } from "./figures";
+import { aimsOf, bigValue } from "./figures";
 import { cannotHeadline, headlineOf } from "./headlines";
 import { afterWord, latestPoint, type Listed, listedData, midLine, nameOf, NOT_THERE, periodWords, readsMore, sourceOf, unitWords, valueIn } from "./listed";
 
 /** One column of a bridge: where it starts and ends, and its figure as written. */
 export type BridgeColumn = { label: string; from: number; to: number; text: string; kind: "end" | "part" | "rest" };
 /** What a bridge slide shows. */
-export type BridgeContent = { title: string; unit: string; columns: BridgeColumn[]; higher: boolean | null };
+export type BridgeContent = { title: string; unit: string; columns: BridgeColumn[]; higher: boolean | null; aims?: { column: number; values: number[]; words: string }[] };
 
 /** The most steps for parts a bridge holds; the smallest beyond them are added together and said to be. */
 export const BRIDGE_STEPS = 8;
@@ -94,17 +94,19 @@ function partsOf(listed: Listed, ids: number[], before: string, after: string): 
 }
 
 /** A waterfall: the two ends, a step for each part, and the figure and name of each column. */
-function draw({ title, unit, columns, higher }: BridgeContent, { x, y, w, h, pen, measure }: Region): Obj[] {
-  const top = y + 54;
+function draw({ title, unit, columns, higher, aims = [] }: BridgeContent, { x, y, w, h, pen, measure }: Region): Obj[] {
+  // A target takes a line of its own above the figure of its end.
+  const top = y + (aims.length ? 72 : 54);
   const bottom = y + h - 74;
-  const ends = columns.flatMap((c) => [c.from, c.to]);
+  const ends = [...columns.flatMap((c) => [c.from, c.to]), ...aims.flatMap((a) => a.values)];
   const low = Math.min(0, ...ends);
   const high = Math.max(0, ...ends);
   const at = (v: number) => bottom - ((v - low) / (high - low || 1)) * (bottom - top);
   const band = w / columns.length;
   const wide = Math.min(110, band * 0.64);
   const fill = (c: BridgeColumn): Role => {
-    if (c.kind === "end") return "neutral";
+    // The two ends are the Metric itself, so they wear the deck's colour: the period before quieter than the newest.
+    if (c.kind === "end") return c === columns.at(-1) ? "accent" : "past";
     if (c.kind === "rest" || higher === null) return "neutral2";
     return c.to > c.from === higher ? "good" : "bad";
   };
@@ -122,18 +124,36 @@ function draw({ title, unit, columns, higher }: BridgeContent, { x, y, w, h, pen
     );
     // The dashed line carries the level on to the next step.
     if (i < columns.length - 1) marks.push(pen.line([left + wide, at(c.to)], [left + band, at(c.to)], { color: "muted", dash: true }));
-    // A figure stands over its column, or under a total that reaches below zero.
+    // A figure stands over its column, or under a total that reaches below zero. An end with a target has a mark at it,
+    // and the target is written over the figure, so that neither runs through the other.
     const under = c.kind === "end" && c.to < 0;
+    const aim = aims.find((a) => a.column === i);
+    const over = Math.min(upper, ...(aim?.values ?? []).map(at));
+    if (aim) {
+      // Light where it runs inside the strong column.
+      for (const v of aim.values) marks.push(pen.rect({ x: left, y: at(v) - 0.75, w: wide, h: 1.5 }, fill(c) === "accent" && at(v) > upper + 2 ? "onaccent" : "ink", { alt: aim.words }));
+      // The same target at a later end is named there only.
+      if (!aims.some((a) => a.column > i && a.words === aim.words)) {
+        // A target far down inside its column is named there, by its line, not up at the figure. One on the zero line is
+        // never inside a column: under the line where nothing reaches below zero, else over the figure.
+        const line = Math.min(...aim.values.map(at));
+        const zero = aim.values.every((v) => v === 0);
+        const inside = !zero && !under && line > upper + 60 && measure.width(aim.words, { size: 12 }) <= wide - 8;
+        const color: Role = !inside ? "muted" : fill(c) === "accent" ? "onaccent" : "ink";
+        const nameY = zero && low === 0 ? bottom + 2 : inside ? line - 19 : over - (under ? 19 : 38);
+        words.push(pen.text({ x: x + i * band, y: nameY, w: band, h: 17 }, [measure.fit(aim.words, band, { size: 12 }, 1)], { size: 12, color, align: "center", line: 1.3, wrap: false }));
+      }
+    }
     words.push(
-      pen.text({ x: x + i * band, y: under ? upper + tall + 2 : upper - 19, w: band, h: 17 }, [measure.fit(c.text, band, { size: 12, bold: true }, 1)], {
-        size: 12,
+      pen.text({ x: x + i * band, y: under ? upper + tall + 2 : over - 21, w: band, h: 19 }, [measure.fit(c.text, band, { size: 14, bold: true }, 1)], {
+        size: 14,
         bold: true,
         align: "center",
         line: 1.3,
         wrap: false,
       }),
     );
-    words.push(pen.text({ x: x + i * band + 2, y: y + h - 52, w: band - 4, h: 50 }, [measure.fit(c.label, band - 4, { size: 12 }, 3)], { size: 12, align: "center", line: 1.3 }));
+    words.push(pen.text({ x: x + i * band + 2, y: y + h - 52, w: band - 4, h: 50 }, [measure.fit(c.label, band - 4, { size: 13 }, 3)], { size: 13, align: "center", line: 1.3 }));
   }
   const alt = `${title}: ${columns.map((c) => `${c.label} ${c.text}`).join(", ")}`;
   return [...chartTitle(pen, measure, { x, y, w }, title, unit), pen.group("Bridge", alt, [...marks, ...words])];
@@ -182,6 +202,11 @@ export const bridge: SlideType<BridgeContent> = {
       level += s.change;
     }
     columns.push({ label: periodWords(metric, data, after), from: 0, to: is, text: write(is), kind: "end" });
+    // The target of each end's own period, marked on its column.
+    const aims = [before, after].flatMap((period, end) => {
+      const values = slide.options.target === false ? [] : aimsOf(metric, listed.data, period);
+      return values.length ? [{ column: end ? columns.length - 1 : 0, values, words: `Target ${values.map((v) => write(v)).join(" – ")}` }] : [];
+    });
     const oneSided = worked.parts.filter((p) => p.appeared || p.gone).map((p) => p.label);
     const notes = [
       others.length ? `Other adds together the ${others.length} smallest changes.` : "",
@@ -196,6 +221,7 @@ export const bridge: SlideType<BridgeContent> = {
         title: `${name}, change since the period before`,
         unit: unitWords(scaleUnit(metric, scale)),
         columns,
+        aims,
         higher: metric.polarity === "target" ? null : metric.polarity === "higher",
       },
     };

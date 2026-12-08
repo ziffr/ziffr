@@ -241,7 +241,7 @@ describe("the big number design", () => {
 
   it("writes the period large on the cover, its year under it, and nothing where there is no period", () => {
     const [cover] = drawn([slide("cover")], { period: "Q3 2026" });
-    const left = (objects: Obj[]) => large(objects).filter((o) => o.x === 64).map(said);
+    const left = (objects: Obj[]) => large(objects).filter((o) => o.x === 88).map(said);
     expect(left(cover!.objects)).toEqual(["Q3", "2026"]);
     expect(left(drawn([slide("cover")], { period: "" })[0]!.objects)).toEqual([]);
   });
