@@ -47,6 +47,23 @@ describe("PlanCard", () => {
     expect(html(plan, false)).not.toContain("Cancel plan");
   });
 
+  it("says both days in one line when a payment failed and an end is booked", () => {
+    const plan: BoughtPlan = { name: "Team", scheduled: { size: null, on: "2027-03-31" }, paymentProblem: { endsOn: "2027-01-31" }, pool: null, workspaces: null, people: null, guests: null };
+    const html = (p: BoughtPlan) => renderToStaticMarkup(<PlanCard usage={null} plan={p} trial={null} offer={null} cloud framed />);
+    expect(html(plan)).toContain("The plan ends on 2027-01-31 unless the open payment goes through, in which case it runs until 2027-03-31.");
+    expect(html(plan)).not.toContain("Ends on");
+    // A booked end that comes first keeps its own line.
+    expect(html({ ...plan, scheduled: { size: null, on: "2027-01-15" } })).toContain("Ends on 2027-01-15.");
+  });
+
+  it("says how often a coming plan is paid", () => {
+    const plan: BoughtPlan = { name: "Team", scheduled: null, paymentProblem: null, pool: null, workspaces: null, people: null, guests: null };
+    const html = (size: string, interval: "month" | "year") => renderToStaticMarkup(<PlanCard usage={null} plan={{ ...plan, scheduled: { size, on: "2027-01-31", interval } }} trial={null} offer={null} />);
+    expect(html("Team", "month")).toContain("Changes to monthly payment on 2027-01-31.");
+    expect(html("Team", "year")).toContain("Changes to yearly payment on 2027-01-31.");
+    expect(html("Founder", "month")).toContain("Changes to Founder, paid monthly, on 2027-01-31.");
+  });
+
   it("says where a plan bought in another Workspace is managed", () => {
     const plan: BoughtPlan = { name: "Team", scheduled: null, paymentProblem: { endsOn: "2027-01-31" }, pool: null, workspaces: null, people: null, guests: null };
     const html = renderToStaticMarkup(<PlanCard usage={null} plan={plan} trial={null} offer={null} managedIn="Acme" />);

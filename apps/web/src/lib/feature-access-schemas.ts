@@ -28,8 +28,10 @@ export const Account = z.object({
 }).strict();
 
 
-// A coming change: `size` null says the plan ends. `on` is a day (2027-01-31) or a time in UTC.
-const Scheduled = z.object({ size: plain(60).nullable(), on: z.union([z.iso.date(), z.iso.datetime()]) }).strict();
+// A coming change: `size` null says the plan ends. `on` is a day (2027-01-31) or a time in UTC. `interval`, how often the
+// coming plan is paid, goes only with a plan name.
+const Scheduled = z.object({ size: plain(60).nullable(), on: z.union([z.iso.date(), z.iso.datetime()]), interval: z.enum(["month", "year"]).optional() }).strict()
+  .refine((s) => s.interval === undefined || s.size !== null, "An interval needs a plan name.");
 
 // A payment that did not go through: the day the plan ends unless the card is updated.
 const PaymentProblem = z.object({ endsOn: z.iso.date() }).strict();

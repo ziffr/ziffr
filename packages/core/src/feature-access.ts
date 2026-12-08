@@ -357,24 +357,28 @@ export async function setCloudFeatureAccount(_caller: CloudCaller, input: CloudF
   await recordServiceEvent("Ziffr Cloud", "feature_access.account_set", input.account);
 }
 
-/** A coming change of an Organisation's plan: the day, and the plan it changes to (null: the plan ends). */
-export type PlanScheduled = { size: string | null; on: string };
+/** A coming change of an Organisation's plan: the day, the plan it changes to (null: the plan ends) and, where that
+ * plan says so, how often it is then paid. */
+export type PlanScheduled = { size: string | null; on: string; interval?: "month" | "year" };
 
 /** Refuses a coming change that is not a plan name or null with a day or a time; answers it as it is stored. */
 function scheduledChange(v: PlanScheduled | null | undefined): PlanScheduled | null | undefined {
   if (v === undefined || v === null) return v;
   if (typeof v.on !== "string" || !/^2\d{3}-\d{2}-\d{2}(T[0-9:.]{5,}Z)?$/.test(v.on) || Number.isNaN(Date.parse(v.on))) throw new InvalidFeatureInput("scheduled.on is a day or a time in UTC.");
   if (v.size !== null && (typeof v.size !== "string" || !v.size.trim() || v.size.length > 60 || /[\u0000-\u001f\u007f<>]/.test(v.size))) throw new InvalidFeatureInput("scheduled.size is a plan name or null.");
-  return { size: v.size === null ? null : v.size.trim(), on: new Date(v.on).toISOString() };
+  if (v.interval !== undefined && v.interval !== "month" && v.interval !== "year") throw new InvalidFeatureInput("scheduled.interval is month or year.");
+  // A plan that ends is not paid again.
+  if (v.interval !== undefined && v.size === null) throw new InvalidFeatureInput("scheduled.interval needs scheduled.size.");
+  return { size: v.size === null ? null : v.size.trim(), on: new Date(v.on).toISOString(), ...(v.interval ? { interval: v.interval } : {}) };
 }
 
 /** The coming change an Organisation row holds, as the Cloud API answers it: left out where there is none. */
-const scheduledOf = (o: { plan_scheduled_on?: unknown; plan_scheduled_size?: unknown } | null | undefined): { scheduled?: PlanScheduled } =>
-  o?.plan_scheduled_on ? { scheduled: { size: (o.plan_scheduled_size as string | null) ?? null, on: new Date(o.plan_scheduled_on as string).toISOString() } } : {};
+const scheduledOf = (o: { plan_scheduled_on?: unknown; plan_scheduled_size?: unknown; plan_scheduled_interval?: unknown } | null | undefined): { scheduled?: PlanScheduled } =>
+  o?.plan_scheduled_on ? { scheduled: { size: (o.plan_scheduled_size as string | null) ?? null, on: new Date(o.plan_scheduled_on as string).toISOString(), ...(o.plan_scheduled_interval ? { interval: o.plan_scheduled_interval as "month" | "year" } : {}) } } : {};
 
 /** Stores the coming change, or clears it. */
 async function storeScheduled(organisationId: string, scheduled: PlanScheduled | null): Promise<void> {
-  const { error } = await db().from("organisations").update({ plan_scheduled_on: scheduled?.on ?? null, plan_scheduled_size: scheduled?.size ?? null }).eq("id", organisationId);
+  const { error } = await db().from("organisations").update({ plan_scheduled_on: scheduled?.on ?? null, plan_scheduled_size: scheduled?.size ?? null, plan_scheduled_interval: scheduled?.interval ?? null }).eq("id", organisationId);
   if (error) throw new Error("The Organisation could not be saved.");
 }
 
@@ -493,7 +497,7 @@ export async function getCloudFeatureOrganisation(_caller: CloudCaller, organisa
   const [org, overs, plan] = await Promise.all([
     db().from("feature_access_organisations").select("size, catalogue_version").eq("organisation_id", id).maybeSingle(),
     db().from("feature_access_organisation_overrides").select("key, value, reason, ends_at").eq("organisation_id", id).order("key"),
-    db().from("organisations").select("paid_plan, plan_scheduled_on, plan_scheduled_size, plan_payment_ends_on, plan_managed_by").eq("id", id).maybeSingle(),
+    db().from("organisations").select("paid_plan, plan_scheduled_on, plan_scheduled_size, plan_scheduled_interval, plan_payment_ends_on, plan_managed_by").eq("id", id).maybeSingle(),
   ]);
   if (org.error || overs.error || plan.error) throw new Error("Feature access could not be read.");
   return { ...scheduledOf(plan.data), ...paymentProblemOf(plan.data), ...managedByOf(plan.data), paidPlan: plan.data?.paid_plan === true, organisation: id, set: !!org.data, size: (org.data?.size as string | null | undefined) ?? null, overrides: (overs.data ?? []).map(overrideRow), catalogue: (org.data?.catalogue_version as number | null | undefined) ?? null };
@@ -520,7 +524,7 @@ export async function cloudFeatureAccessByOrganisation(_caller: CloudCaller, pag
   const ids = rows.slice(0, size).map((r) => r.organisation_id as string);
   const overs = ids.length ? await db().from("feature_access_organisation_overrides").select("organisation_id, key, value, reason, ends_at").in("organisation_id", ids).order("key") : { data: [], error: null };
   if (overs.error) throw new Error("Feature access could not be read.");
-  const plans = ids.length ? await db().from("organisations").select("id, paid_plan, plan_scheduled_on, plan_scheduled_size, plan_payment_ends_on, plan_managed_by").in("id", ids) : { data: [], error: null };
+  const plans = ids.length ? await db().from("organisations").select("id, paid_plan, plan_scheduled_on, plan_scheduled_size, plan_scheduled_interval, plan_payment_ends_on, plan_managed_by").in("id", ids) : { data: [], error: null };
   if (plans.error) throw new Error("Feature access could not be read.");
   const byId = new Map((plans.data ?? []).map((r) => [r.id as string, r]));
   const bySize = sizesByName(sizes.data ?? []);
