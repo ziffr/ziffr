@@ -136,6 +136,22 @@ describe("a running plan keeps the Organisation's last Workspace", () => {
     expect(await exists(ws)).toBe(true);
   });
 
+  it("does not count an end whose day has passed, neither for deleting nor for a waiting request", async () => {
+    const org = await organisation();
+    const owner = await person();
+    const ws = await owned(org, owner);
+    await push(org, { scheduled: { size: null, on: until } });
+    await ask(ws, owner, false, -1);
+    await db().from("organisations").update({ plan_scheduled_on: days(-1) }).eq("id", org).throwOnError();
+    expect(await workspaceDeletionHeldByPlan(actor(ws, owner))).toBe(true);
+    await expect(deleteWorkspaceNow(actor(ws, owner), "Plan test")).rejects.toThrow(LAST_PAID_WORKSPACE);
+    expect((await db().rpc("delete_workspace_now", { p_workspace: ws, p_person: owner })).data).toBe(false);
+    // Left out keeps the stored day, and settling ends the request because that day is over.
+    await push(org, {});
+    expect(await request(ws)).toBeNull();
+    expect(await exists(ws)).toBe(true);
+  });
+
   it("keeps the last Workspace when the plan only changes, and forgets the day once no plan is left", async () => {
     const org = await organisation();
     const owner = await person();

@@ -38,7 +38,7 @@ const day = (iso: string) => new Intl.DateTimeFormat("en-GB", { dateStyle: "long
 /** The refusal for the last Workspace of an Organisation with a running plan. It holds until the plan has ended, or until
  * Ziffr Cloud says the plan is going to end. */
 export const LAST_PAID_WORKSPACE =
-  "This is the last Workspace of a running plan. The Billing Owner cancels the plan first, under Settings, Plan and billing. Once the plan has ended you can delete the Workspace.";
+  "This is the last Workspace of a running plan. The Billing Owner cancels the plan first, under Settings, Plan and billing. You can delete the Workspace as soon as the plan is cancelled.";
 
 /** Whether deleting would leave a running plan without a Workspace; the database decides, as it does again when deleting. */
 async function holdsPaidPlan(workspaceId: string, waitingLeaves: boolean): Promise<boolean> {
@@ -213,7 +213,7 @@ export async function deleteWorkspaceNow(actor: Actor, typedName: unknown, trans
 export async function tellOwnersKeptForPlan(workspaceId: string, name: string): Promise<void> {
   try {
     await emailOwners(workspaceId, "Your Ziffr Workspace will not be deleted",
-      `The Workspace "${name}" is the last one of a running plan, so it was not deleted and the request to delete it has ended. To delete it, the Billing Owner cancels the plan first, under Settings, Plan and billing; once the plan has ended, an Owner can ask again in Workspace settings.`);
+      `The Workspace "${name}" is the last one of a running plan, so it was not deleted and the request to delete it has ended. To delete it, the Billing Owner cancels the plan first, under Settings, Plan and billing; as soon as it is cancelled, an Owner can ask again in Workspace settings.`);
   } catch {
     console.error("Workspace deletion: the Owners could not be told it stays");
   }

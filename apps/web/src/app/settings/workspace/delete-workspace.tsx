@@ -52,7 +52,7 @@ export function DeleteWorkspace({ name, day, isOwner, heldByPlan = false, planPa
   // A running plan: no way to delete is offered, only the way to the plan. A waiting request keeps its Cancel below.
   if (heldByPlan && !day) return (
     <SettingsSection title={TITLE}>
-      <p className="text-sm">This is the last Workspace of a running plan. The Billing Owner cancels the plan first; once the plan has ended you can delete the Workspace.</p>
+      <p className="text-sm">This is the last Workspace of a running plan. The Billing Owner cancels the plan first; you can delete the Workspace as soon as the plan is cancelled.</p>
       <p><Link href="/settings/plan" className="inline-flex min-h-11 items-center text-sm underline underline-offset-2">Go to Plan and billing</Link></p>
     </SettingsSection>
   );
