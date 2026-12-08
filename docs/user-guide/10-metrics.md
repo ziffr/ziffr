@@ -51,6 +51,19 @@ The columns are `metric` (the Metric's slug), `name`, `period`, `period_start`, 
 
 Anyone who signs in can download the values of the Metrics they may see, a Guest those shared with them; a Metric you may not see is never in the file. The History tab of a single Metric has **Download values** beside **Paste history** for that Metric alone. Each download is written in the [Audit Log](16-workspace-settings.md) as a count of Metrics and values, never their names or numbers. The demo does not offer it, and programs read values through the API instead.
 
+### Use in a spreadsheet
+
+A **Spreadsheet Link** gives your own spreadsheet the values of Metrics you pick, so you do not copy them by hand. Tick up to 50 Metrics, press **Use in a spreadsheet**, give the address a name such as "Board sheet" and press **Make the address**.
+
+The address is shown once. **Copy** it, then:
+
+- **Google Sheets:** click an empty cell, paste `=IMPORTDATA("address")` and press Enter. **Copy formula** gives you that line with your address in it.
+- **Excel:** choose **Data**, **Get Data**, **From Web**, paste the address, press **OK**, then **Load**. If Excel asks how to sign in, choose **Anonymous**. **Refresh All** fetches the numbers again.
+
+Your spreadsheet fetches the numbers now and then, not the moment they change. Each line has the Metric, its unit, the period, the period's first day, the value and its status, for the newest 120 periods of each Metric. Notes, comments and targets are not in it.
+
+The address can only read, and shows only what you may see at that moment. Anyone who can open your spreadsheet may be able to read the address and the numbers, and the values pass through Google or Microsoft. You can have 5 addresses in a Workspace; the Metrics of one cannot be changed, so make a new one instead. Revoke an address on [Your profile](17-your-settings.md#your-spreadsheet-links). One that nobody read for 180 days ends by itself. The demo has none, and an Owner can [switch them off](16-workspace-settings.md#spreadsheet-links).
+
 ## Paste values from a spreadsheet
 
 **Paste values** in the Metrics list, or **Paste history** on a Metric's History tab, opens a page for values you already keep in a spreadsheet. Copy the cells in Excel, Google Sheets, LibreOffice or Numbers and press Ctrl+V (⌘V on a Mac) anywhere on the page, or paste them into the text box. Ziffr reads only the cells' text: no add-on and no connection to Microsoft or Google is needed.
