@@ -314,7 +314,7 @@ It keeps its Metrics and the count by their ids. It counts against the page's al
 - **Work bound:** the slowest case (6 Metrics, 60 periods, wide values) is refused in words within the allowance; values at more than 40 decimal places are refused before any arithmetic.
 - **Visibility** (database suite): a widget of three Metrics drawn by someone who may see two is refused whole and says nothing about the third; a View Link carries only the sentence, the strip and the table; a Metric hidden after a draw makes the next draw refuse.
 - **Words:** a table of cases for every sentence, caution, refusal and the footer; spec 0041's forbidden-word test, extended for this Takeaway with "cluster", "segment" and "group".
-- **Reader trial** (spec 0041's, five people who have not studied statistics): each reads three Takeaways (clear kinds, can't tell, a seasonal kind) and says what they mean and what they would do. Anything two of five misread is reworded; above all, whether anyone reads a kind as a cause despite the footer. Kept in `docs/reviews/`.
+- **Reader trial** (spec 0041's, five people who have not studied statistics): each reads three Takeaways (clear kinds, can't tell, a seasonal kind) and says what they mean and what they would do. Anything two of five misread is reworded; above all, whether anyone reads a kind as a cause despite the footer. Kept on the ticket.
 
 ## Tickets
 
@@ -327,7 +327,7 @@ Each is one pull request; blocked-by in brackets.
 5. **The picker entry.** The want `alike`, the entry, the greyed reasons in the person's Metric names, the Methods guide entry and its texts, user guide chapter 13. *Done when* the picker's table of canvas states includes the entry and a Metric the person may not see is never offered in its Slot. [4]
 6. **The widget and the `strip` mark.** The view, the strip, recomputing on each draw with the kept results, `onPage`, all or nothing, what a View Link and a Snapshot carry, user guide chapter 12. *Done when* the visibility and same-number tests pass, and in the running app the widget changes after a new value. [5]
 7. **The recipe format.** `lookAlike` in `/2`, the kinds result, `strip` in View Designs, the refusal of other marks, the guides, the Playground. *Done when* a recipe with `lookAlike` is checked, drawn and exported in a Pack. [4, 6]
-8. **Reader trial, mutation run and release note.** The five-person trial and rewording, the Stryker run, the Methods guide completed, the changeset. *Done when* the review is in `docs/reviews/` and nothing is misread by two of five. [6, 7]
+8. **Reader trial, mutation run and release note.** The five-person trial and rewording, the Stryker run, the Methods guide completed, the changeset. *Done when* the review is on the ticket and nothing is misread by two of five. [6, 7]
 
 ## Out of Scope
 

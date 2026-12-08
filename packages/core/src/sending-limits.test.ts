@@ -9,7 +9,7 @@ import { FEED_VALUES_PER_DAY } from "./feeds";
 import { WEBHOOKS_PER_WORKSPACE, WEBHOOK_SENDS_PER_WORKSPACE_PER_DAY } from "./webhook-limits";
 import { ALERTS_PER_WORKSPACE, ALERT_MESSAGES_PER_WORKSPACE_PER_DAY } from "./alert-limits";
 
-/** The review's rows 1 to 17 (docs/reviews/2026-11-fixed-values.md, section 2): [key, name, min, max, default]. */
+/** The 17 sending limits: [key, name, min, max, default]. */
 const REVIEW: [string, string, number, number, number][] = [
   ["mailPerWorkspace", "ZIFFR_LIMIT_EMAILS_PER_WORKSPACE_PER_DAY", 50, 100_000, 500],
   ["chatPerWorkspace", "ZIFFR_LIMIT_CHAT_MESSAGES_PER_WORKSPACE_PER_DAY", 50, 50_000, 500],
