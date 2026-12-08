@@ -1,6 +1,6 @@
 "use client";
 // Access Keys (GLOSSARY: Access Key) in the workspace settings (spec 0006): a person's own keys, and for Owners every key of the workspace.
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
 import { Trash2 } from "lucide-react";
@@ -14,16 +14,30 @@ import { createKey, revokeKey } from "@/app/key-actions";
 import type { AccessKeyInfo } from "@ziffr/core/access-keys";
 import type { AccessLogEntry } from "@ziffr/core/access-log";
 import { RecentCalls } from "@/components/recent-calls";
-import { can, CREATING_SCOPES, type Scope, type WorkspaceRoleName } from "@ziffr/core/actor";
+import type { Scope, WorkspaceRoleName } from "@ziffr/core/actor";
 import { formatDate } from "@ziffr/core/format";
+import { offeredScopeGroups } from "./scope-groups";
 
 const SCOPE_LABEL: Record<Scope, string> = { "metrics:read": "Read metrics", "values:submit": "Submit values", "metrics:write": "Create metrics", "metrics:edit": "Change metrics", "dashboards:read": "Read dashboards", "dashboards:write": "Build dashboards", "alerts:write": "Manage alerts", "actions:read": "Read questions and tasks", "actions:write": "Answer questions and tasks", "values:approve": "Approve values", "view-links:write": "Manage View Links", "usage:read": "Read usage figures", "workflows:write": "Build workflows", "workflows:people": "Name who approves and who is told", "shares:write": "Share and answer access requests", "groups:write": "Manage groups", "people:write": "Invite and remove people", "tags:write": "Rename and merge Tags", "feeds:write": "Create, rename and delete Feeds", "workflows:run": "Run Workflows now", "shares:propose": "Propose sharing" };
 /** What a scope covers, where its label alone does not say. */
-const SCOPE_HINT: Partial<Record<Scope, string>> = { "metrics:edit": "targets, Target Series, Projections, the Unusual Value check, how values come in and who sends them, for the Metrics you own or edit", "values:approve": "approve a value or send it back, as you: only for programs, never for an assistant, and never for your own values", "usage:read": "read counts of how your Workspace is used (views, values by Source, what goes unused), never a name or a value: only for Owners and Admins, only for programs, never for an assistant", "view-links:write": "make, list and revoke View Links to your dashboards, which publish data outside the workspace: only for programs, never for an assistant", "workflows:people": "choose the Approvers of a Workflow and who a Tell step tells: only for programs, never for an assistant; needs Build workflows" };
-/** The scopes only a program's own key may hold (ticket #434) need a role with the matching right, as the core checks. */
-const ROLE_SCOPE: Partial<Record<Scope, "share" | "manage-groups" | "manage-members">> = { "shares:write": "share", "groups:write": "manage-groups", "people:write": "manage-members" };
+const SCOPE_HINT: Partial<Record<Scope, string>> = { "metrics:edit": "Targets, Target Series, Projections, the Unusual Value check, how values come in and who sends them, for the Metrics you own or edit.", "values:approve": "Approve a value or send it back, as you: only for programs, never for an assistant, and never for your own values.", "usage:read": "Read counts of how your Workspace is used (views, values by Source, what goes unused), never a name or a value: only for Owners and Admins, only for programs, never for an assistant.", "view-links:write": "Make, list and revoke View Links to your dashboards, which publish data outside the workspace: only for programs, never for an assistant.", "workflows:people": "Choose the Approvers of a Workflow and who a Tell step tells: only for programs, never for an assistant; needs Build workflows." };
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 
+/** One box with its label and, directly under the label, what it covers. The whole row ticks it. */
+function ScopeBox({ scope, checked, onChange }: { scope: Scope; checked: boolean; onChange: (checked: boolean) => void }) {
+  const id = useId();
+  const hint = SCOPE_HINT[scope];
+  return (
+    <label className="flex min-h-11 min-w-0 items-start gap-3 py-3 text-sm leading-5">
+      {/* Named by the label alone, so the explanation is read as a description, not as part of the name. */}
+      <Checkbox className="mt-0.5" checked={checked} onCheckedChange={onChange} aria-labelledby={`${id}-label`} aria-describedby={hint ? `${id}-hint` : undefined} />
+      <span className="min-w-0">
+        <span id={`${id}-label`} className="block">{SCOPE_LABEL[scope]}</span>
+        {hint && <span id={`${id}-hint`} className="mt-0.5 block text-xs leading-normal text-muted-foreground">{hint}</span>}
+      </span>
+    </label>
+  );
+}
 
 /** The keys the viewer may see with their recent calls (the Access Log), a form to make one (not for a Guest, who creates nothing), and
  * the new secret once.
@@ -65,28 +79,21 @@ export function AccessKeys({ keys, logs, people, viewer, isOwner, canCreate, can
           <FieldLabel htmlFor="new-key-name">Name</FieldLabel>
           <Input id="new-key-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Shop export" />
         </Field>
-        {/* A key may create Metrics or build dashboards only if its creator may (Guests may not); the core refuses it too. */}
-        <FieldSet className="gap-1">
+        <FieldSet className="min-w-0 gap-3">
           <FieldLegend variant="label">What it may do</FieldLegend>
-          <div className="flex flex-wrap gap-x-5">
-            {(Object.keys(SCOPE_LABEL) as Scope[]).filter((s) => (canCreate || !CREATING_SCOPES.includes(s)) && (canReadUsage || (s !== "usage:read" && s !== "tags:write" && s !== "feeds:write" && s !== "workflows:run")) && (!ROLE_SCOPE[s] || can({ personId: "", workspaceId: "", role }, ROLE_SCOPE[s]!))).map((s) => (
-              <label key={s} className="flex min-h-11 items-center gap-2 text-sm">
-                <Checkbox checked={scopes.includes(s)} onCheckedChange={(v) => setScopes(v ? [...scopes, s] : scopes.filter((x) => x !== s))} />
-                {SCOPE_LABEL[s]}
-              </label>
-            ))}
-          </div>
+          {offeredScopeGroups({ canCreate, canReadUsage, role }).map((g) => (
+            <FieldSet key={g.title} className="min-w-0 gap-0">
+              <FieldLegend variant="label" className="mb-0 text-muted-foreground">{g.title}</FieldLegend>
+              <div className="grid items-start gap-x-6 sm:grid-cols-2">
+                {g.scopes.map((s) => <ScopeBox key={s} scope={s} checked={scopes.includes(s)} onChange={(v) => setScopes(v ? [...scopes, s] : scopes.filter((x) => x !== s))} />)}
+              </div>
+            </FieldSet>
+          ))}
         </FieldSet>
         <Field>
           <FieldLabel htmlFor="new-key-until">Until</FieldLabel>
           <Input id="new-key-until" type="date" value={expires} min={inDays(1)} max={inDays(365)} onChange={(e) => setExpires(e.target.value)} />
         </Field>
-        {/* Below the row of boxes, not inside it, so the row stays one short line per box. */}
-        {canCreate && <FieldDescription>{SCOPE_LABEL["metrics:edit"]}: {SCOPE_HINT["metrics:edit"]}.</FieldDescription>}
-        <FieldDescription>{SCOPE_LABEL["values:approve"]}: {SCOPE_HINT["values:approve"]}.</FieldDescription>
-        {canCreate && <FieldDescription>{SCOPE_LABEL["view-links:write"]}: {SCOPE_HINT["view-links:write"]}.</FieldDescription>}
-        {canReadUsage && <FieldDescription>{SCOPE_LABEL["usage:read"]}: {SCOPE_HINT["usage:read"]}.</FieldDescription>}
-        {canCreate && <FieldDescription>{SCOPE_LABEL["workflows:people"]}: {SCOPE_HINT["workflows:people"]}.</FieldDescription>}
         <FieldDescription>Give a key only what its program needs, one key per program. Keep it secret, and revoke it if in doubt.</FieldDescription>
         {secret && (
           <Field>
