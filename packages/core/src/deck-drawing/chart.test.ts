@@ -44,7 +44,9 @@ describe("a column chart", () => {
     for (const label of texts) {
       expect(label.x).toBeGreaterThanOrEqual(box.x - 1);
       expect(label.x + label.w).toBeLessThanOrEqual(box.x + box.w + 1);
-      for (const rect of rects) expect(meet(label, rect), label.body.paras[0]!.runs[0]!.t).toBe(false);
+      // A value may stand wholly inside its own column, never across an edge.
+      const within = (r: Box) => label.x >= r.x - 0.5 && label.x + label.w <= r.x + r.w + 0.5 && label.y >= r.y && label.y + label.h <= r.y + r.h;
+      for (const rect of rects) expect(meet(label, rect) && !within(rect), label.body.paras[0]!.runs[0]!.t).toBe(false);
       for (const other of texts) if (other !== label) expect(meet(label, other)).toBe(false);
     }
   });
@@ -168,4 +170,23 @@ it("writes every column's value clear of a dashed average that would run through
   });
   const written = flatten([drawn.object]).flatMap((o) => (o.type === "text" ? o.body.paras.flatMap((p) => p.runs.map((r) => r.t)) : []));
   expect(values.every((v) => written.includes(String(v)))).toBe(true);
+});
+
+it("keeps a column's value by its own column when the target line is in the way", () => {
+  // Just above the first column, just above the second which is too short to hold its value, far above the third.
+  const values = [90, 3, 40];
+  const { rects, scale, said } = draw({
+    kind: "columns",
+    categories: ["Q1", "Q2", "Q3"],
+    alt: "x",
+    series: [
+      { name: "Value", values, color: "past", words: values.map(String) },
+      { name: "Target", values: [93, 6, 100], color: "ink", as: "level" },
+    ],
+  });
+  values.forEach((v, i) => {
+    const label = said(String(v))!;
+    expect(Math.abs(label.y + label.h / 2 - scale.y(v)), String(v)).toBeLessThan(label.h * 1.2);
+    for (const line of rects.filter((r) => !r.alt?.includes("Value"))) expect(meet(label, line), String(v)).toBe(false);
+  });
 });

@@ -1,7 +1,7 @@
 // Charts of a deck's slides (spec 0069; GLOSSARY: Slide), drawn as shapes: one group of columns or lines, markers,
 // category names and direct labels. It looks the same in a browser, PowerPoint, Keynote and Google Slides. There are no
-// legend boxes: a series is named at the end of its line. Labels never collide: a label with no free place is left out,
-// the latest first to get one. Numbers come written by the caller, so there is one way figures are written. Pure.
+// legend boxes: a series is named at the end of its line. Labels never collide, and a value stays by its own mark: a
+// label with no free place there is left out, the latest first to get one. Numbers come written by the caller, so there is one way figures are written. Pure.
 import type { Measure } from "./measure";
 import type { Box, GroupObj, Obj, Pen } from "./objects";
 import type { Role } from "./theme";
@@ -38,7 +38,7 @@ export type ChartSpec = {
   /** The value range; absent: from the values, with zero for columns. */
   min?: number;
   max?: number;
-  /** The total of each stack as written, set above it and above a target line there. */
+  /** The total of each stack as written, set above it. */
   totals?: (string | null)[];
   /** A change said over the chart: a bracket from one category to another with its words. Left out of a low chart. */
   bracket?: { from: number; to: number; words: string };
@@ -63,6 +63,27 @@ const MARK = 8;
 const READS: Role[] = ["ink", "muted", "accent", "good", "bad"];
 
 type Point = { x: number; y: number };
+
+/** A flat line or the riser of a step: drawn last, in pieces, so that it can be left open around a value that has no
+ * other place by its own mark. */
+type Flat = { box: Box; make: (piece: Box) => Obj };
+
+/** What is left of a thin box, along its length, once the holes that meet it are taken out. */
+function cut(box: Box, holes: Box[]): Box[] {
+  const [at, long] = box.w >= box.h ? (["x", "w"] as const) : (["y", "h"] as const);
+  let pieces = [box];
+  for (const hole of holes) {
+    pieces = pieces.flatMap((p) => {
+      if (!overlaps(p, hole)) return [p];
+      const ends = [
+        { ...p, [long]: hole[at] - 2 - p[at] },
+        { ...p, [at]: hole[at] + hole[long] + 2, [long]: p[at] + p[long] - hole[at] - hole[long] - 2 },
+      ];
+      return ends.filter((e) => e[long] > 2);
+    });
+  }
+  return pieces;
+}
 
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
@@ -161,7 +182,7 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
   const namesHeight = Math.ceil(names.lines * nameSize * LINE_HEIGHT) + 6;
   const [low, high] = rangeOf(spec, columns);
   // Room above the highest value for its label, and below the lowest where one stands under a column or a point.
-  const under = spec.series.some((s) => s.words && (kindOf(s) !== "columns" || s.values.some((v) => v !== null && v < 0))) ? labelHeight + 4 : 0;
+  const under = spec.series.some((s) => (s.words || spec.totals) && (kindOf(s) !== "columns" || s.values.some((v) => v !== null && v < 0))) ? labelHeight + 4 : 0;
   // A bracket has a band of its own above everything else, so that nothing runs into it.
   const bracket = spec.bracket && box.h >= 220 ? spec.bracket : undefined;
   const head = bracket ? labelHeight + 24 : 0;
@@ -170,25 +191,30 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
   const y = (v: number) => plot.y + plot.h - ((v - low) / (high - low)) * plot.h;
   const column = band * 0.62;
 
-  const marks: Obj[] = [];
+  const marks: (Obj | Flat)[] = [];
+  /** The level lines among the solids, and the values written over a gap in them. */
+  const levels = new Set<Box>();
+  const holes: Box[] = [];
   const segments: [Point, Point][] = [];
   /** Columns, level lines and points: a label stands beside them, never on them. */
   const solids: Box[] = [];
   const taken: Box[] = [];
   const labels: Obj[] = [];
-  /** Writes a value at the first of these places that is free, if any is. `on` names a column it is written inside. */
-  const place = (words: string, places: Box[], color: Role, bold: boolean, on?: Box) => {
+  /** Writes a value at the first of these places that is free, if any is. `on` names a column it is written inside;
+   * `through` opens the level lines there, for a value that has no other place by its mark. */
+  const place = (words: string, places: Box[], color: Role, bold: boolean, { on, through }: { on?: Box; through?: boolean } = {}) => {
     const free = places.find(
       (p) =>
         p.x >= box.x - 1 &&
         p.x + p.w <= box.x + box.w + 1 &&
         p.y >= box.y - 1 &&
         !taken.some((t) => overlaps(t, p)) &&
-        !solids.some((t) => t !== on && overlaps(t, p)) &&
-        !segments.some(([a, b]) => crosses(a, b, p)),
+        !solids.some((t) => t !== on && !(through && levels.has(t)) && overlaps(t, p)) &&
+        !segments.some(([a, b]) => !(through && a.y === b.y) && crosses(a, b, p)),
     );
     if (!free) return false;
     taken.push(free);
+    if (through) holes.push(free);
     labels.push(pen.text(free, [words], { size, line: LINE_HEIGHT, color, bold: bold || spec.strong === true, align: "center", wrap: false }));
     return true;
   };
@@ -196,17 +222,6 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
   const around = (words: string, centre: number, top: number, bold: boolean): Box => {
     const w = measure.columnFor([[words, { size, bold: bold || spec.strong === true }]], 2);
     return { x: Math.max(box.x, Math.min(centre - w / 2, box.x + box.w - w)), y: top, w, h: labelHeight };
-  };
-  /** A value's place beyond the end of its column (above it, or below where `down`), moved on past every line, column or
-   * point in the way, so that nothing runs through it. Null where that would take it far from its column. */
-  const clear = (at: Box, down = false): Box | null => {
-    let spot = at;
-    for (;;) {
-      const crossing = segments.filter(([a, b]) => crosses(a, b, spot)).map(([a, b]) => ({ y: Math.min(a.y, b.y), h: Math.abs(a.y - b.y) }));
-      const hit = [...solids.filter((s) => overlaps(s, spot)), ...crossing];
-      if (!hit.length) return Math.abs(spot.y - at.y) <= labelHeight * 2.5 ? spot : null;
-      spot = { ...spot, y: down ? Math.max(...hit.map((s) => s.y + s.h)) + 2 : Math.min(...hit.map((s) => s.y)) - labelHeight - 2 };
-    }
   };
   /**
    * How a series' values are written. The order is the order they get a place in: the latest, the first, the highest and
@@ -233,8 +248,6 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
   const dark: Box[] = [];
   for (const series of columns) {
     const { order, wordsAt } = labelling(series);
-    /** Where this series' values would stand with no target line. */
-    const ends: Box[] = [];
     for (const i of order) {
       const v = series.values[i]!;
       const from = spec.stacked ? (v >= 0 ? top[i]! : bottom[i]!) : Math.max(low, Math.min(0, high));
@@ -252,20 +265,18 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
       if (spec.stacked) {
         // Inside its part, where the part is tall and wide enough for it.
         const inside = around(words, x(i), shape.y + (shape.h - labelHeight) / 2, true);
-        if (shape.h >= labelHeight + 2 && inside.w <= column) columnLabels.push(() => place(words, [inside], series.wordColor ?? "ink", true, shape));
+        if (shape.h >= labelHeight + 2 && inside.w <= column) columnLabels.push(() => place(words, [inside], series.wordColor ?? "ink", true, { on: shape }));
       } else {
-        const at = around(words, x(i), v >= 0 ? b - labelHeight - 3 : b + 3, i === count - 1);
-        // Beyond the column's end or, where a target line or a taller neighbour stands there, a little further. Where a
-        // line runs through one value, those it passes close over go above it too: some above and some below the same
-        // line would read as some figures having met it.
-        if (v >= 0) ends.push(at);
+        // A value stays with its own column: just beyond its end or, where a target line or a taller neighbour stands
+        // there, just inside its end. Only a column too short or narrow for that opens the line around its value.
+        const bold = i === count - 1;
+        const at = around(words, x(i), v >= 0 ? b - labelHeight - 3 : b + 3, bold);
+        const fill = series.pointColors?.[i] ?? series.color;
+        const onFill: Role = fill === "accent" || fill === "good" || fill === "bad" ? "onaccent" : "ink";
+        const inside = at.w <= column ? [2, labelHeight * 0.6].filter((down) => down + labelHeight + 1 <= shape.h).map((down) => ({ ...at, y: v >= 0 ? b + down : b - down - labelHeight })) : [];
         columnLabels.push(() => {
-          // Target lines, and level dashed lines such as an average.
-          const lines = [...solids.filter((l) => l.h <= 2), ...segments.filter(([a, b]) => a.y === b.y).map(([a, b]) => ({ x: a.x, y: a.y - 0.5, w: b.x - a.x, h: 1 }))];
-          const crossed = ends.some((end) => lines.some((l) => overlaps(l, end)));
-          const near = crossed && v >= 0 ? lines.filter((l) => l.x < at.x + at.w && l.x + l.w > at.x && l.y < at.y + at.h && at.y - l.y <= labelHeight * 1.5) : [];
-          const beyond = clear(near.length ? { ...at, y: Math.min(...near.map((l) => l.y)) - labelHeight - 2 } : at, v < 0);
-          if (beyond) place(words, [beyond], series.wordColor ?? "ink", i === count - 1);
+          const color = series.wordColor ?? "ink";
+          if (!place(words, [at], color, bold) && !place(words, inside, onFill, bold, { on: shape })) place(words, [at], color, bold, { through: true });
         });
       }
     }
@@ -276,12 +287,14 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
   const endLabels: { words: string; at: number; color: Role; bold: boolean }[] = [];
   /** A thin level across a stretch, drawn light where it runs inside a strong column. */
   const level = (from: number, to: number, atY: number, color: Role, height: number, alt?: string) => {
-    marks.push(pen.rect({ x: from, y: atY - height / 2, w: to - from, h: height }, color, { alt }));
+    const whole = { x: from, y: atY - height / 2, w: to - from, h: height };
+    marks.push({ box: whole, make: (piece) => pen.rect(piece, color, { alt }) });
     for (const c of dark) {
       const [left, right] = [Math.max(from, c.x), Math.min(to, c.x + c.w)];
-      if (right > left && atY > c.y + 2 && atY < c.y + c.h) marks.push(pen.rect({ x: left, y: atY - height / 2, w: right - left, h: height }, "onaccent"));
+      if (right > left && atY > c.y + 2 && atY < c.y + c.h) marks.push({ box: { ...whole, x: left, w: right - left }, make: (piece) => pen.rect(piece, "onaccent") });
     }
-    solids.push({ x: from, y: atY - height / 2, w: to - from, h: height });
+    solids.push(whole);
+    levels.add(whole);
   };
   for (const series of spec.series) {
     const as = kindOf(series);
@@ -299,7 +312,9 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
       for (const [a, b] of pairs) {
         if (!a || !b) continue;
         segments.push([a, b]);
-        marks.push(pen.line([a.x, a.y], [b.x, b.y], { color: series.color, width: series.dash ? 1 : 2.5, dash: series.dash }));
+        const look = { color: series.color, width: series.dash ? 1 : 2.5, dash: series.dash };
+        if (series.dash && a.y === b.y) marks.push({ box: { x: a.x, y: a.y - 0.5, w: b.x - a.x, h: 1 }, make: (piece) => pen.line([piece.x, a.y], [piece.x + piece.w, a.y], look) });
+        else marks.push(pen.line([a.x, a.y], [b.x, b.y], look));
       }
     }
     if (as === "level") {
@@ -339,7 +354,11 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
       const lowest = [points[i - 1], points[i + 1]].every((q) => !q || q.y <= p.y) && Boolean(points[i - 1] || points[i + 1]);
       // Where the lines run through both, beside the point: above or below it, to the side the lines leave free.
       const beside = [above, below].flatMap((at) => [at.w / 2 + 3, -at.w / 2 - 3].map((step) => ({ ...at, x: at.x + step })));
-      pointLabels.push(() => place(words, [...(lowest ? [below, above] : [above, below]), ...beside], series.wordColor ?? "ink", bold));
+      const spots = [...(lowest ? [below, above] : [above, below]), ...beside];
+      pointLabels.push(() => {
+        const color = series.wordColor ?? "ink";
+        if (!place(words, spots, color, bold)) place(words, spots, color, bold, { through: true });
+      });
     }
   }
 
@@ -360,11 +379,11 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
     labels.push(pen.text(spot, [e.words], { size: VALUE, line: LINE_HEIGHT, color: e.color, bold: e.bold }));
   }
   for (const write of [...columnLabels, ...pointLabels]) write();
-  // The total of each stack above it, clear of a target line that stands there.
+  // The total of each stack by its end, the target line left open where it stands there.
   for (const [i, words] of (spec.totals ?? []).entries()) {
     if (!words) continue;
-    const at = clear(around(words, x(i), y(top[i]!) - labelHeight - 2, true));
-    if (at) place(words, [at], "ink", true);
+    const at = around(words, x(i), top[i] === 0 && bottom[i]! < 0 ? y(bottom[i]!) + 2 : y(top[i]!) - labelHeight - 2, true);
+    if (!place(words, [at], "ink", true)) place(words, [at], "ink", true, { through: true });
   }
 
   if (bracket) {
@@ -388,5 +407,6 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
     labels.push(pen.text({ x: left + 2, y: plot.y + plot.h + under + 6, w: w - 4, h: namesHeight - 6 }, [name], { size: nameSize, line: LINE_HEIGHT, color: "muted", align }));
   }
 
-  return { object: pen.group("Chart", spec.alt, [...marks, ...labels]), scale: { plot, band, column, x, y }, endRoom };
+  const drawn = marks.flatMap((m) => ("make" in m ? cut(m.box, holes).map(m.make) : [m]));
+  return { object: pen.group("Chart", spec.alt, [...drawn, ...labels]), scale: { plot, band, column, x, y }, endRoom };
 }
