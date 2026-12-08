@@ -139,8 +139,9 @@ jobs:
           build-args: |
             ZIFFR_VERSION=${{ needs.tag.outputs.version }}
             ZIFFR_RELEASE_DATE=${{ needs.tag.outputs.date }}
-          cache-from: type=gha,scope=release-${{ matrix.arch }}
-          cache-to: type=gha,scope=release-${{ matrix.arch }},mode=max
+          # Read without signing in: the job signs in only after the tests. The push below writes it, so it only ever holds
+          # the layers of an image that passed. These tags are the release's own; no other workflow writes them.
+          cache-from: type=registry,ref=ghcr.io/ziffr/ziffr-buildcache:release-${{ matrix.arch }}
       # Supabase's images come from public.ecr.aws, which refuses anonymous pulls from a busy address ("Rate exceeded");
       # they come from the Actions cache here, see the action.
       - uses: ./.github/actions/stack-images
@@ -164,8 +165,9 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      # The same build again, from the cache the first one just filled (a minute or so), pushed by its digest and by no tag:
-      # nothing can pull it until "image-tags" names it.
+      # The same build again, from this builder's own cache of the first one (a minute or so), pushed by its digest and by no
+      # tag: nothing can pull it until "image-tags" names it. It also writes the layer cache for the next release; if that
+      # fails, the release goes on.
       - name: Push by digest, no tag
         id: push
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
@@ -177,7 +179,7 @@ jobs:
           build-args: |
             ZIFFR_VERSION=${{ needs.tag.outputs.version }}
             ZIFFR_RELEASE_DATE=${{ needs.tag.outputs.date }}
-          cache-from: type=gha,scope=release-${{ matrix.arch }}
+          cache-to: type=registry,ref=ghcr.io/ziffr/ziffr-buildcache:release-${{ matrix.arch }},mode=max,ignore-error=true
       - name: Hand the digest to image-tags
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
