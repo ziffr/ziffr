@@ -111,10 +111,14 @@ export const TIPS: readonly Tip[] = [
   {
     id: "assistant-ideas", heading: "Three things to ask your assistant", button: "See your assistants", path: "/settings/assistants",
     text: "Try: What changed this week? Which numbers are missing? Build me a dashboard for Monday.",
+    film: film("VkGwborP8gQ"),
+    picture: picture("assistant-ideas", "An example chat: an assistant is asked what changed this week and which numbers are missing, then makes a dashboard for Monday."),
   },
   {
     id: "spreadsheet-link", heading: "Your numbers in your own spreadsheet", button: "Open your Metrics", path: "/metrics",
     text: "Tick the Metrics you need and press Use in a spreadsheet. Google Sheets or Excel then reads them through a private address; it is not live, so numbers arrive when the spreadsheet reloads.",
+    film: film("h3duI2JrUr4"),
+    picture: picture("spreadsheet-link", "Use in a spreadsheet is pressed for ticked Metrics and the formula is copied. In an example spreadsheet the values then appear."),
   },
 ];
 
