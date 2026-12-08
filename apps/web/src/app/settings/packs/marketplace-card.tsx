@@ -75,8 +75,9 @@ function CardPicture({ drawing, viewer, numberStyle }: { drawing: PackCardDrawin
   if (drawing !== undefined && !drawing?.picture) return null;
   return (
     <div
-      // A card's tile is narrow: a large amount shrinks so its unit stays beside it. Dashboards are untouched.
-      className="border-b border-border bg-[var(--muted)] p-2 [&_[data-headline]]:text-[length:min(var(--text-3xl),15cqw)] [&_[data-headline]]:whitespace-nowrap"
+      // A card's tile is narrow: a large amount shrinks so its unit stays beside it. The tile's headline figure is found
+      // by its own size class, so that the Views draw as before everywhere.
+      className="border-b border-border bg-[var(--muted)] p-2 [&_span[class*=text-3xl]]:text-[length:min(var(--text-3xl),15cqw)] [&_span[class*=text-3xl]]:whitespace-nowrap"
       data-card-picture
     >
       <div ref={box} className="mx-auto flex aspect-[2/1] w-full max-w-[15rem] items-center justify-center overflow-hidden sm:max-w-[18rem]">

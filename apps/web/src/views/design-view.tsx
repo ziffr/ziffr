@@ -350,7 +350,7 @@ function TextView({ style, pieces, v }: { style?: TextStyle; pieces: Piece[]; v:
       </span>
     );
   });
-  if (style === "headline") return <div className="flex items-baseline gap-2"><span data-headline className={STYLE.headline}>{body}</span></div>;
+  if (style === "headline") return <div className="flex items-baseline gap-2"><span className={STYLE.headline}>{body}</span></div>;
   if (style === "body" || style === "note") return <p className={STYLE[style]}>{body}</p>;
   // A value under a gauge that fills a large card grows with the card's width, so it stays in proportion (#778).
   if (style === "value" && v.roomy) return <div className={cn(STYLE.value, ROOMY_VALUE)}>{body}</div>;
