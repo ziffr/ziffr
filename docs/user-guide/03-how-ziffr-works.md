@@ -27,7 +27,7 @@ Think of Ziffr as a house with one front desk. People and programs come in throu
 
 ## Workspaces keep teams apart
 
-A **Workspace** is one team's own space: its people, Metrics, dashboards, decks, Themes and Connectors. A person can belong to several Workspaces, for example a bookkeeper who works for three companies, and switches between them. What happens in one Workspace never shows up in another.
+A **Workspace** is the home for everything you track together: your Metrics and their values, the dashboards and widgets that show them, your decks, and the people involved, along with its Themes and Connectors. Only people you invite get in. A person can belong to several Workspaces, for example a bookkeeper who works for three companies, and switches between them. What happens in one Workspace never shows up in another.
 
 ## What runs on its own
 
