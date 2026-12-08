@@ -2,6 +2,7 @@
 // Lock, Feed).
 // Entry points that take an id from outside look it up in one Workspace only. Time-based steps run once a day by the
 // clock (scheduled-runs.ts, spec 0005), or as of a pretended day in the demo.
+import { awayAmong } from "./away-counts";
 import { notesAfterValue } from "./value-note-store";
 import { openWorkflowRow, openWorkflowRows } from "./workflow-rows";
 import { format } from "date-fns";
@@ -862,13 +863,6 @@ export async function approvalTakersAmong(ws: string, actionId: number, personId
   return may;
 }
 
-/** Who of these people is Away on a day (GLOSSARY: Away). */
-async function awayAmong(personIds: string[], day: string): Promise<Set<string>> {
-  const { data, error } = await db().from("away").select("user_id").in("user_id", personIds).lte("starts", day).gte("ends", day);
-  if (error) throw new Error("Ziffr could not read who is Away.", { cause: error });
-  return new Set((data ?? []).map((a) => String(a.user_id)));
-}
-
 /** For a waiting Approval whose Approver is Away on `day` (spec 0094): who takes it, the first of their Stand-in, the
  * Metric's owner and the Workflow's owner who may and is not Away, or nobody. Null when no Approval waits there or its
  * Approver is not Away. */
@@ -876,11 +870,11 @@ export async function awayApproval(ws: string, actionId: number, day: string): P
   const w = await waitingApproval(ws, actionId);
   if (!w) return null;
   const approverId = w.a.assignee_id as string;
-  if (!(await awayAmong([approverId], day)).size) return null;
+  if (!(await awayAmong(ws, [approverId], day)).size) return null;
   const { round } = await roundOf(w.ctx, w.state, w.a);
   const order = [round.step?.standIns?.[round.named[round.index]], w.ctx.m.owner_id, w.ctx.wf.owner_id].filter((p): p is string => Boolean(p));
   const may = await approvalTakersAmong(ws, actionId, [...new Set(order)]);
-  const away = may.length ? await awayAmong(may, day) : new Set<string>();
+  const away = may.length ? await awayAmong(ws, may, day) : new Map<string, string>();
   return { approverId, to: may.find((p) => !away.has(p)) ?? null };
 }
 
@@ -904,7 +898,7 @@ async function moveIfAway(ws: string, actionId: number, day: string): Promise<st
 async function askApproval(ctx: Ctx, approver: string, ask: (round: TaskRound) => Promise<number | null>, record: (actionId: number | null) => Promise<boolean>): Promise<{ actionId: number | null; holder: string | null }> {
   const day = ctx.asOf ?? (await todayIn(ctx.ws));
   let send = null as (() => Promise<void>) | null;
-  const actionId = await ask((await awayAmong([approver], day)).size ? { sendLater: (s) => { send = s; } } : {});
+  const actionId = await ask((await awayAmong(ctx.ws, [approver], day)).size ? { sendLater: (s) => { send = s; } } : {});
   if (!(await record(actionId))) return { actionId, holder: null };
   if (!send || actionId === null) return { actionId, holder: approver };
   const to = await moveIfAway(ctx.ws, actionId, day);
@@ -923,7 +917,7 @@ async function moveAwayApprovals(ws: string, day: string, metrics: Metric[], yea
   if (!states?.length) return [];
   const { data: tasks, error: unread } = await db().from("actions").select("id, assignee_id").eq("workspace_id", ws).eq("status", "open").in("id", states.map((s) => s.approval_action_id as number));
   if (unread) throw new Error("The waiting Approvals could not be read.", { cause: unread });
-  const away = await awayAmong([...new Set((tasks ?? []).map((t) => t.assignee_id as string))], day);
+  const away = await awayAmong(ws, [...new Set((tasks ?? []).map((t) => t.assignee_id as string))], day);
   const log: string[] = [];
   for (const task of tasks ?? []) {
     if (!away.has(task.assignee_id as string) || !(await moveIfAway(ws, task.id as number, day))) continue;
