@@ -73,7 +73,8 @@ export function PlanEmbed({ service }: { service: string }) {
           <Button type="button" variant="outline" size="lg" className="min-h-11" onClick={again}>Try again</Button>
         </div>
       ) : src && (
-        <iframe key={attempt} ref={frame} src={src} title="Plans" sandbox="allow-scripts allow-same-origin" referrerPolicy="no-referrer"
+        // Popups so that the terms and the right of withdrawal, linked on the plans page, open in a tab of their own.
+        <iframe key={attempt} ref={frame} src={src} title="Plans" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer"
           className={`block w-full border-0 ${state === "shown" ? "" : "opacity-0"}`} style={{ height }} />
       )}
     </div>
