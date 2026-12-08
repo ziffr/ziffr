@@ -23,24 +23,25 @@ insert into person_references (table_name, column_name, treatment, erasing) valu
   ('welcome_mails', 'person_id', 'erased', 'row');
 
 -- Who is due: a sign-in made after p_after with a confirmed address, not yet recorded, who is an Owner, Admin or Member
--- of a Workspace that is in use. Security definer because only the sign-in records say when an account was made and
--- which address it proved. `owns` and `trial` say which of the fixed texts they get.
+-- of a Workspace that is in use. It goes only to the address Ziffr kept for them (profiles.email): some sign-in providers
+-- mark an address confirmed that nobody proved. Security definer because only the sign-in records say when an account
+-- was made. `owns` and `trial` say which of the fixed texts they get.
 create function welcome_mail_due(p_after timestamptz, p_demo uuid, p_limit int, p_only text[] default null)
 returns table (person_id text, email text, owns boolean, trial boolean)
 language sql stable security definer set search_path = public as $$
-  select p.id, u.email::text, bool_or(m.role = 'owner'), bool_or(m.role = 'owner' and w.trial_ends_at is not null)
+  select p.id, p.email::text, bool_or(m.role = 'owner'), bool_or(m.role = 'owner' and w.trial_ends_at is not null)
   from auth.users u
   join profiles p on p.auth_user_id = u.id
   join memberships m on m.user_id = p.id and m.role in ('owner', 'admin', 'member')
   join workspaces w on w.id = m.workspace_id
-  where u.created_at >= p_after and u.email_confirmed_at is not null
+  where u.created_at >= p_after and u.email_confirmed_at is not null and p.email is not null
     and p.erased_at is null and p.made_up_in is null
     and w.id <> p_demo and w.practice_for is null and w.importing_at is null and w.closed_by_admin_at is null
     and w.closed_because is null and w.trial_closed_at is null and (w.trial_ends_at is null or w.trial_ends_at > now())
     and (p_only is null or p.id = any (p_only))
     and not exists (select 1 from welcome_mails s where s.person_id = p.id)
     and not exists (select 1 from account_deletions d where d.person_id = p.id and d.confirmed_at is not null)
-  group by p.id, u.email, u.created_at
+  group by p.id, p.email, u.created_at
   order by u.created_at, p.id
   limit p_limit
 $$;

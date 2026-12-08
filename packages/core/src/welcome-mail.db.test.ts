@@ -85,6 +85,16 @@ describe("the Welcome Email", () => {
     expect((await db().from("welcome_mails").select("person_id").eq("person_id", people[2]!.id).throwOnError()).data).toEqual([]);
   });
 
+  it("goes only to the address Ziffr kept, never to one the sign-in alone claims", async () => {
+    await switchedOn();
+    const w = await space();
+    const claimed = await joins(w, "owner");
+    await db().from("profiles").update({ email: null }).eq("id", claimed.id).throwOnError();
+    const o = outbox();
+    expect((await run([claimed.id], o)).sent).toBe(0);
+    expect(o.mails).toEqual([]);
+  });
+
   it("goes to no Guest, Contact or person of a Practice Workspace", async () => {
     await switchedOn();
     const w = await space();
