@@ -36,7 +36,7 @@ export function tipMail(i: { tip: Tip; to: string; name: string | null; site: st
     sentBy: "Sent by Ziffr, because you said yes to tips.",
   });
   const link = more.map((m) => `\n\n${m.label}: ${m.url}`).join("");
-  return { to: i.to, subject: i.tip.heading, text: `${words}${link}\n\n${closing}\n\n--\nTo get no more tips: ${stop}\nEmail preferences: ${site}/settings/emails`, html, action, unsubscribe: stop };
+  return { to: i.to, subject: i.tip.heading, text: `${words}${link}\n\n${closing}\n\n--\nTo get no more tips: ${stop}\nEmail preferences:\n<${site}/settings/emails>`, html, action, unsubscribe: stop };
 }
 
 /** The sender of Tips: ZIFFR_TIPS_MAIL_FROM where it is one plain address (with a name if given), else null for the

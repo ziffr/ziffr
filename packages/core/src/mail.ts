@@ -386,7 +386,7 @@ export async function sendDelivery(id: number, transport: MailTransport = smtpTr
     text += `\n\n--\n${stop.label}: ${unsubscribe}`;
   }
   const preferences = (await signsIn(claimed.workspace_id, claimed.recipient_id)) ? `${site}/settings/emails` : undefined;
-  if (preferences) text += `${stop ? "\n" : "\n\n--\n"}Email preferences: ${preferences}`;
+  if (preferences) text += `${stop ? "\n" : "\n\n--\n"}Email preferences:\n<${preferences}>`;
   // Its own reply address, made the first time it is sent while replies come back (24 random bytes, unguessable).
   let replyTo: string | undefined;
   // An Alert, a Checklist Item or the message about a Filled-in Value cannot be answered (GLOSSARY: Alert, Checklist Item, Filled-in Value): its email has no reply address of its own.

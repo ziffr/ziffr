@@ -55,7 +55,7 @@ export function welcomeMail(i: { to: string; site: string; owns: boolean; trial:
   ].join("\n\n");
   const subject = "Welcome to Ziffr";
   const html = ziffrEmailHtml({ heading: subject, text: words, action, more, preheader: next, sentBy: "Sent by Ziffr, once, because you joined." });
-  return { to: i.to, subject, text: `${words}\n\n${more.map((m) => `${m.label}: ${m.url}`).join("\n")}`, html, action };
+  return { to: i.to, subject, text: `${words}\n\n${more.map((m) => `${m.label}:\n<${m.url}>`).join("\n")}`, html, action };
 }
 
 /** How many one run sends, and how old a new sign-in may be: a scheduler that stood still sends no stale welcomes. */
