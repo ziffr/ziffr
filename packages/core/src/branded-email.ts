@@ -55,8 +55,8 @@ export type EmailContent = { text: string;
   heading?: string;
   /** One picture under the heading, at an http(s) address, never an attachment of the words' own. */
   picture?: { src: string; alt: string };
-  /** A second link after the words, such as a film; never the button. */
-  more?: { url: string; label: string };
+  /** Further links after the words, such as a film; never the button. */
+  more?: { url: string; label: string }[];
   /** The one-click stop link Ziffr added, shown in the footer as the words `link` (else `label`). */
   stop?: { label: string; url: string; link?: string }; preheader?: string;
   /** The button, where the line of the text that ends with its address stood. Only an address Ziffr itself added:
@@ -172,7 +172,7 @@ function layout(frame: Frame, content: EmailContent, scheme: Scheme | undefined)
   const { picture, more } = content;
   if (picture) words = `<img src="${esc(safeUrl(picture.src))}" alt="${esc(picture.alt)}" width="504" class="ink" style="display:block;width:100%;max-width:504px;height:auto;border:0;margin:0 0 16px;color:${base.ink};">${words}`;
   if (content.heading) words = `<h1 class="ink" style="margin:0 0 16px;font:600 22px/1.3 ${heading};color:${base.ink};overflow-wrap:break-word;">${esc(content.heading)}</h1>${words}`;
-  if (more) words += `<p style="margin:0 0 16px;"><a href="${esc(safeUrl(more.url))}" class="accent" style="color:${base.accent};text-decoration:underline;">${esc(more.label)}</a></p>`;
+  for (const m of more ?? []) words += `<p style="margin:0 0 16px;"><a href="${esc(safeUrl(m.url))}" class="accent" style="color:${base.accent};text-decoration:underline;">${esc(m.label)}</a></p>`;
   const stop = content.stop ? `<p style="margin:0 0 8px;font-size:13px;"><a href="${esc(safeUrl(content.stop.url))}" class="muted" style="color:${base.muted};text-decoration:underline;">${esc(content.stop.link ?? content.stop.label)}</a></p>` : "";
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(name)}</title><style>${css}</style></head>

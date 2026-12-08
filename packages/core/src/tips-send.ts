@@ -23,18 +23,18 @@ export function tipMail(i: { tip: Tip; to: string; name: string | null; site: st
   // Only people with a sign-in get Tips, and their names are stored as written (only Contacts' are sealed).
   const name = i.name ? unlinked(headerSafe(i.name)) : "";
   const action = { url: `${site}${i.tip.path}`, label: i.tip.button };
-  const more = i.tip.more ?? (i.tip.film ? { url: i.tip.film, label: "Watch how it works" } : null);
+  const more = [...(i.tip.film ? [{ url: i.tip.film, label: "Watch how it works" }] : []), ...(i.tip.more ? [i.tip.more] : [])];
   const stop = `${site}/api/unsubscribe/tips/${i.stopToken}`;
   const words = `${name ? `Hi ${name},` : "Hi,"}\n\n${i.tip.text}\n\nHave a look: ${action.url}`;
   const closing = "Stopping tips changes nothing else: you are still asked for your numbers as before.";
   const html = ziffrEmailHtml({
     heading: i.tip.heading, text: `${words}\n\n${closing}`, action, preheader: i.tip.text.slice(0, 120),
     ...(i.tip.picture ? { picture: { src: `${site}${i.tip.picture.path}`, alt: i.tip.picture.alt } } : {}),
-    ...(more ? { more } : {}),
+    more,
     stop: { label: "To get no more tips", link: "Stop these tips", url: stop },
     sentBy: "Sent by Ziffr, because you said yes to tips.",
   });
-  const link = more ? `\n\n${more.label}: ${more.url}` : "";
+  const link = more.map((m) => `\n\n${m.label}: ${m.url}`).join("");
   return { to: i.to, subject: i.tip.heading, text: `${words}${link}\n\n${closing}\n\n--\nTo get no more tips: ${stop}`, html, action, unsubscribe: stop };
 }
 

@@ -160,10 +160,11 @@ describe("the mail", () => {
     expect(mail.text.startsWith("Hi,")).toBe(true);
   });
 
-  it("links the instructions for a report beside the button, and loads nothing from there", () => {
+  it("links the film and the instructions for a report beside the button, and loads nothing from there", () => {
     const mail = tipMail({ tip: TIPS.find((t) => t.id === "report")!, to: "a@example.test", name: null, site: "https://ziffr.example.test", stopToken: "t" });
     expect(mail.html).toContain('href="https://docs.ziffr.net/packs-and-themes/powerpoint-to-pack/"');
     expect(mail.html).toContain("Read the instructions");
+    expect(mail.text).toContain("Watch how it works: https://www.youtube.com/watch?v=p9R7xDtNkoo");
     expect(mail.text).toContain("Read the instructions: https://docs.ziffr.net/packs-and-themes/powerpoint-to-pack/");
     expect(mail.action!.url).toBe("https://ziffr.example.test/settings/packs");
     expect(mail.html).not.toMatch(/src="https:\/\/docs\./);
