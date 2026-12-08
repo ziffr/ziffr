@@ -13,12 +13,12 @@ const unknown = () => page("Link not known", "<p>This link does not work. You ca
 export async function GET(_req: Request, ctx: Ctx) {
   const { token } = await ctx.params;
   if (!tipsStopTokenValid(token)) return unknown();
-  return page("Stop the tips?", `<p>You will get no more tips from Ziffr. You are still asked for your numbers as before.</p><form method="post"><button type="submit">Stop the tips</button></form>`);
+  return page("Stop the tips?", `<p>You will get no more tips from Ziffr. You are still asked for your numbers as before.</p><form method="post"><button type="submit">Stop the tips</button></form>`, 200, { preferences: true });
 }
 
 /** Stops them: from the page's button, or a mail client's one-click unsubscribe. */
 export async function POST(_req: Request, ctx: Ctx) {
   const { token } = await ctx.params;
   if (!(await stopTipsByToken(token))) return unknown();
-  return page("Tips stopped", "<p>You will get no more tips. You are still asked for your numbers as before. If you change your mind, switch them on again under Emails in your Ziffr settings.</p>");
+  return page("Tips stopped", "<p>You will get no more tips. You are still asked for your numbers as before. If you change your mind, switch them on again under Emails in your Ziffr settings.</p>", 200, { preferences: true });
 }

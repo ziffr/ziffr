@@ -51,9 +51,9 @@ export async function POST(req: Request, ctx: Ctx) {
   const heads = await unsubscribeIsHeadsUp(token);
   const stopped = await optOutByToken(token);
   if (!stopped) return unknown();
-  if (tell) return page("Stopped", "<p>This Workflow will tell you no more. You can switch it on again in Your settings in Ziffr.</p>");
-  if (heads) return page("Stopped", "<p>You will get no more Heads-ups by message. You can switch them on again under Emails in your settings in Ziffr.</p>");
-  if (alert) return page("Paused", "<p>This Alert will send you no more messages. You can switch it on again in Ziffr.</p>");
+  if (tell) return page("Stopped", "<p>This Workflow will tell you no more. You can switch it on again in Your settings in Ziffr.</p>", 200, { preferences: true });
+  if (heads) return page("Stopped", "<p>You will get no more Heads-ups by message. You can switch them on again under Emails in your settings in Ziffr.</p>", 200, { preferences: true });
+  if (alert) return page("Paused", "<p>This Alert will send you no more messages. You can switch it on again in Ziffr.</p>", 200, { preferences: true });
   // Stopped before: no Undo, which would let whoever holds an old email switch them on.
   if (!stopped.undo) return page("You are not asked by email", `<p>These emails were stopped before, so nothing changed now.</p><p>${BACK_LATER}</p>`);
   return page("You are no longer asked by email", `<p>You will get no more requests for numbers or reminders by email from this workspace. ${KEEPS_COMING}</p><p>Pressed this by mistake?</p><form method="post"><input type="hidden" name="undo" value="${escapeHtml(stopped.undo)}"><button type="submit">Undo</button></form><p>Undo works on this page for ${UNDO_MINUTES} minutes.</p><p>${BACK_LATER}</p>`);

@@ -13,12 +13,12 @@ const unknown = () => page("Link not known", "<p>This link does not work. It may
 export async function GET(_req: Request, ctx: Ctx) {
   const { token } = await ctx.params;
   if (!usageDigestTokenValid(token)) return unknown();
-  return page("Stop the monthly usage email?", `<p>You will get no more emails from Ziffr about Metrics, dashboards and decks that nobody uses, from any workspace of yours.</p><form method="post"><button type="submit">Stop them</button></form>`);
+  return page("Stop the monthly usage email?", `<p>You will get no more emails from Ziffr about Metrics, dashboards and decks that nobody uses, from any workspace of yours.</p><form method="post"><button type="submit">Stop them</button></form>`, 200, { preferences: true });
 }
 
 /** Stops it: from the page's button, or a mail client's one-click unsubscribe. */
 export async function POST(_req: Request, ctx: Ctx) {
   const { token } = await ctx.params;
   if (!(await optOutOfUsageDigestByToken(token))) return unknown();
-  return page("Stopped", "<p>You will get no more emails about what is unused. You can turn them on again under Emails in your Ziffr settings.</p>");
+  return page("Stopped", "<p>You will get no more emails about what is unused. You can turn them on again under Emails in your Ziffr settings.</p>", 200, { preferences: true });
 }
