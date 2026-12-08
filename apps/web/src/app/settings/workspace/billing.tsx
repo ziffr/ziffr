@@ -1,10 +1,9 @@
 "use client";
-// Billing in Workspace settings (spec 0081; GLOSSARY: Billing Owner, Owner, Feature Access): for Owners, who pays for the
+// Billing on the Plan and billing page (spec 0081; GLOSSARY: Billing Owner, Owner, Feature Access): for Owners, who pays for the
 // Workspace's features, an open offer, and the ways billing moves, always by consent. Only Owners are shown it.
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
-import { SettingsSection } from "@/components/page-templates";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { acceptBillingOffer, declineBillingOffer, offerBillingTo, takeOverBilling, withdrawBillingOffer } from "./billing-actions";
@@ -21,15 +20,20 @@ export function BillingSection({ me, billingOwner, pending, owners }: { me: stri
   });
   const mine = billingOwner?.id === me;
   const offeredToMe = pending?.id === me;
+  const [handing, setHanding] = useState(false);
+  const mayOffer = (mine || !billingOwner) && others.length > 0;
   return (
-    <SettingsSection id="billing" className="scroll-mt-20" title="Billing" description="The Owner who pays for this Workspace. Only they change the plan.">
-      <p className="text-sm">
-        {billingOwner ? <>Billing Owner: <span className="font-medium">{mine ? "you" : billingOwner.name}</span>.</> : "This Workspace has no Billing Owner. Features that need a plan are off until an Owner takes billing over."}
-      </p>
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <p className="text-sm">
+          {billingOwner ? <>Billing Owner: <span className="font-medium">{mine ? "you" : billingOwner.name}</span>.</> : "This Workspace has no Billing Owner. Features that need a plan are off until an Owner takes billing over."}
+        </p>
+        {mayOffer && <Button variant="link" className="min-h-11 px-0 text-foreground underline md:min-h-8" aria-expanded={handing} onClick={() => setHanding(!handing)}>Hand over billing</Button>}
+      </div>
       {pending && (
         <p className="text-sm">{offeredToMe ? "Billing is offered to you." : <>Billing is offered to <span className="font-medium">{pending.name}</span>, who has not answered yet.</>}</p>
       )}
-      <div className="flex flex-wrap items-center gap-2 pt-1">
+      <div className="flex flex-wrap items-center gap-2 empty:hidden">
         {offeredToMe && (
           <>
             <Button size="sm" disabled={busy} onClick={() => run(acceptBillingOffer, "You are the Billing Owner")}>Accept billing</Button>
@@ -39,7 +43,7 @@ export function BillingSection({ me, billingOwner, pending, owners }: { me: stri
         {!billingOwner && !offeredToMe && <Button size="sm" disabled={busy} onClick={() => run(takeOverBilling, "You are the Billing Owner")}>Take over billing</Button>}
         {(mine || !billingOwner) && pending && !offeredToMe && <Button size="sm" variant="outline" disabled={busy} onClick={() => run(withdrawBillingOffer, "Offer withdrawn")}>Withdraw the offer</Button>}
       </div>
-      {(mine || !billingOwner) && others.length > 0 && (
+      {mayOffer && handing && (
         <div className="flex flex-wrap items-end gap-2 pt-2">
           <label className="grid gap-1 text-sm" htmlFor="billing-offer">
             Offer billing to another Owner (it moves when they accept)
@@ -48,6 +52,6 @@ export function BillingSection({ me, billingOwner, pending, owners }: { me: stri
           <Button size="sm" variant="outline" disabled={busy || !to} onClick={() => run(() => offerBillingTo(to), "Offer sent")}>Offer billing</Button>
         </div>
       )}
-    </SettingsSection>
+    </div>
   );
 }

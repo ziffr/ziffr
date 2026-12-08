@@ -5,7 +5,9 @@
 import { can, Forbidden, type Actor } from "./actor";
 import { db } from "./db";
 import { deliverNotice } from "./deliveries";
-import { graceNow, limitOf, limitRule, metricCount, nextGraceOn, roomOf } from "./workspace-limits";
+import { settingsInEffect } from "./settings-in-effect";
+import { trialLimitsInEffect } from "./trial-limits-in-effect";
+import { defaultLimitFrom, graceNow, limitOf, limitRule, metricCount, nextGraceOn, roomOf } from "./workspace-limits";
 
 /** A Workspace's Plan and usage: how many Metrics it holds, its limit and the name to show, its room over the limit,
  * when it went over and when new Metrics start to wait, whether they wait now, and a coming change if one is set. */
@@ -50,6 +52,14 @@ async function usageOf(ws: string): Promise<Usage> {
 export async function sizeAndUsage(actor: Actor): Promise<Usage> {
   if (actor.key || (actor.role !== "owner" && actor.role !== "admin")) throw new Forbidden("Only Owners and Admins see the plan and usage.");
   return usageOf(actor.workspaceId);
+}
+
+/** The Metric numbers a trial's card shows its Owners and Admins: the trial's own limit, and the Installation's default
+ * limit that holds afterwards (null for none). Numbers of the Installation, none of a Workspace. */
+export async function trialMetricNumbers(actor: Actor): Promise<{ inTrial: number; afterwards: number | null }> {
+  if (actor.key || (actor.role !== "owner" && actor.role !== "admin")) throw new Forbidden("Only Owners and Admins see the plan and usage.");
+  const [{ metrics }, settings] = await Promise.all([trialLimitsInEffect(), settingsInEffect()]);
+  return { inTrial: metrics, afterwards: defaultLimitFrom(settings).metrics };
 }
 
 /** How many Metrics the actor's Workspace holds of how many, for the New Metric form near the limit: only for

@@ -527,6 +527,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `sizeAndUsage` (workspace-usage.ts): the Usage page
 - `upgradeOffer` (upgrade-offer.ts): the upgrade box in the app's menu, for the Billing Owner signed in as themselves; a key never may
 - `metricsOfLimit` (workspace-usage.ts): the Usage page
+- `trialMetricNumbers` (workspace-usage.ts): the card of the Plan and billing page only
 - `tagImpact` (tags.ts): Owners and Admins on the page only, spec 0038
 - `deleteTag` (tags.ts): Owners and Admins on the Tags page only, spec 0038; a program renames and merges Tags with `renameTagWithKey` and `mergeTagsWithKey` (spec 0082, #1734) but never deletes one
 

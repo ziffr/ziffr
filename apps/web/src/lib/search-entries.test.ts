@@ -22,7 +22,7 @@ describe("pageEntries", () => {
   });
 
   it("offers Owners and Admins the management pages, a Member not", () => {
-    expect(labels(pageEntries("admin"))).toEqual(expect.arrayContaining(["Webhooks", "Audit log", "Usage", "Themes", "Plan", "Retention"]));
+    expect(labels(pageEntries("admin"))).toEqual(expect.arrayContaining(["Webhooks", "Audit log", "Usage", "Themes", "Plan and billing", "Retention"]));
     expect(labels(pageEntries("member"))).not.toContain("Webhooks");
     expect(labels(pageEntries("member"))).not.toContain("Retention");
     expect(labels(pageEntries("member"))).toContain("Themes");
@@ -47,7 +47,7 @@ describe("matchEntries", () => {
     expect(labels(matchEntries(all, "settings"))).toContain("General");
   });
   it("sends size and limit words to Plan", () => {
-    for (const w of ["size", "limit", "workspace limit"]) expect(labels(matchEntries(all, w))[0]).toBe("Plan");
+    for (const w of ["size", "limit", "workspace limit"]) expect(labels(matchEntries(all, w))[0]).toBe("Plan and billing");
   });
   it("ranks a label that starts with the word before one that holds it or only has it as a plain word", () => {
     expect(labels(matchEntries(all, "met"))[0]).toBe("Metrics");

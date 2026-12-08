@@ -32,7 +32,7 @@ const PAGES: Entry[] = [
   page("/settings/feeds", "Feeds", "Workspace settings", "sql import automatic programs"),
   page("/settings/webhooks", "Webhooks", "Workspace settings", "webhook callback events http notify"),
   page("/changes", "Changes", "Workspace settings", "history versions activity log recent"),
-  page("/settings/plan", "Plan", "Workspace settings", "plan size upgrade billing invoices pay trial limit limits workspace limit"),
+  page("/settings/plan", "Plan and billing", "Your settings", "plan size upgrade billing invoices pay trial limit limits workspace limit"),
   page("/settings/workspace#retention", "Retention", "Workspace settings", "retention storage keep delete older values"),
   page("/settings/usage", "Usage", "Workspace settings", "usage tidy unused counts"),
   page("/audit", "Audit log", "Workspace settings", "security who did history export"),
