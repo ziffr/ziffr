@@ -1,6 +1,6 @@
 # 0094: When the Approver is not there
 
-Status: in progress · Tracking issue #2270
+**Status:** built (tickets 1 to 4). **Tracking issue:** #2270.
 
 ## Why
 

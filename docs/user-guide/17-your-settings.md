@@ -306,7 +306,7 @@ If you set nothing, you follow the Workspace's default, if its Owners or Admins 
 
 ### Away
 
-Under **Away**, pick the first and the last day you are **Away**. The page names your **Stand-ins** and the Metrics each one covers (only Metrics you can see; a Guest is told no names). While you are away, Prompts meant for you go to your **Stand-in**, and the Metric Owner and the Workflow's owner may enter a value for you (marked as entered by them; you are told through your Delivery Preference, and Quiet Hours hold the message). You can replace it with your own until the period is locked. The dates are saved as soon as both are set; **Clear** removes them. Owners and Admins can also set your Away dates on **Members and Groups**.
+Under **Away**, pick the first and the last day you are **Away**. The page names your **Stand-ins** and the Metrics each one covers (only Metrics you can see; a Guest is told no names). While you are away, Prompts meant for you go to your **Stand-in**, and the Metric Owner and the Workflow's owner may enter a value for you (marked as entered by them; you are told through your Delivery Preference, and Quiet Hours hold the message). You can replace it with your own until the period is locked. An Approval waiting for you [moves to someone else](11-workflows.md#when-the-approver-is-not-there). The dates are saved as soon as both are set; **Clear** removes them. Owners and Admins can also set your Away dates on **Members and Groups**.
 
 ### Heads-ups
 

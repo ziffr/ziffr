@@ -428,7 +428,7 @@ Domain Joining is off by default and does not work for public mail providers.
 
 A **Group** is a named set of people, such as Management or Sales. You share things with a Group, or limit a question's Thread to one, and whoever joins the Group later gets the same.
 
-**Away.** The dates a person is not available, from and to. While someone is **Away**, Prompts meant for them go to their **Stand-in**. Each person sets their own dates in their panel on **People** or under **Your channels**, and Ziffr saves them as soon as both dates are picked. Owners and Admins can set them for anyone. **Clear** removes them. The person's row shows "Away" with the dates while they apply.
+**Away.** The dates a person is not available, from and to. While someone is **Away**, Prompts meant for them go to their **Stand-in**, and [Approvals move to someone else](11-workflows.md#when-the-approver-is-not-there). Each person sets their own dates in their panel on **People** or under **Your channels**, and Ziffr saves them as soon as both dates are picked. Owners and Admins can set them for anyone. **Clear** removes them. The person's row shows "Away" with the dates while they apply.
 
 **Groups tab.** It lists each Group with the number of people in it. **Everyone in the workspace** comes first and is fixed: all members except Guests, kept up to date by Ziffr. Choose a Group to open its people beside the page. Owners and Admins:
 
