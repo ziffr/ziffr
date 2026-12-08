@@ -43,7 +43,8 @@ function ConfirmDialog({ title, description, confirmLabel, destructive = true, o
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onAnswer(false); }}>
       <DialogContent role="alertdialog" showCloseButton={false} className="sm:max-w-md">
-        <DialogHeader>
+        {/* A name that is one very long word would otherwise widen the dialog past a phone's edge. */}
+        <DialogHeader className="min-w-0 break-words">
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>

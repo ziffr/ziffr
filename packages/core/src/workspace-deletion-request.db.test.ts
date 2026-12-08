@@ -168,3 +168,32 @@ describe("an Owner's Delete now", () => {
     expect((audit ?? []).find((a) => a.kind === "workspace.deleted_now")).toMatchObject({ actor_id: o2 });
   });
 });
+
+describe("the email about a request", () => {
+  const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:55424";
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it("goes to every Owner at once where email is set up, and stays in the Outbox where it is not", async () => {
+    const w = await ws(); const o1 = await w.person("owner"); const o2 = await w.person("owner");
+    const addresses = [o1, o2].map((id) => `${id}@example.test`);
+    for (const [i, id] of [o1, o2].entries()) await db().from("profiles").update({ email: addresses[i] }).eq("id", id).throwOnError();
+    const states = async () => (await db().from("deliveries").select("mail_state").eq("workspace_id", w.id)).data?.map((d) => d.mail_state);
+
+    vi.stubEnv("ZIFFR_SMTP_URL", "");
+    await requestWorkspaceDeletion(w.actor(o1), "Acme Ltd");
+    expect(await states()).toEqual(["outbox", "outbox"]);
+    await cancelWorkspaceDeletion(w.actor(o1));
+    await db().from("deliveries").delete().eq("workspace_id", w.id).throwOnError();
+
+    vi.stubEnv("ZIFFR_SMTP_URL", process.env.TEST_SMTP_URL ?? "smtp://127.0.0.1:55425");
+    vi.stubEnv("ZIFFR_MAIL_FROM", "Ziffr <ziffr@example.test>");
+    vi.stubEnv("ZIFFR_SITE_URL", "https://ziffr.example.test");
+    await requestWorkspaceDeletion(w.actor(o1), "Acme Ltd");
+    expect(await states()).toEqual(["sent", "sent"]);
+    for (const to of addresses) {
+      const found = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`);
+      const { messages } = (await found.json()) as { messages: { Subject: string }[] };
+      expect(messages.map((m) => m.Subject)).toEqual(["Your Ziffr Workspace will be deleted"]);
+    }
+  });
+});

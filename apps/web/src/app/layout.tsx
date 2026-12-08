@@ -43,6 +43,7 @@ import { Suspense } from "react";
 import { PhoneBlockGuard } from "@/components/phone-block-guard";
 import { isPhone, phoneBlockOn } from "@/lib/phone-block";
 import { Toaster } from "@/components/ui/sonner";
+import { FlashMessage } from "@/components/flash-message";
 import { Button } from "@/components/ui/button";
 import { DemoRefusalLinks } from "@/components/demo-refusal";
 import { DemoResetLine } from "@/components/demo-reset-line";
@@ -269,6 +270,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         {demo && offersTrials && <DemoRefusalLinks />}
         {feedback && <FeedbackPrompt askForStar={feedback.askForStar} />}
         <Toaster />
+        <FlashMessage />
         {phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK) && <PhoneBlockGuard />}
         <Suspense fallback={null}><QuickLookHost /><MetricActionsHost /></Suspense>
         <ServiceWorker />
@@ -318,6 +320,7 @@ function Plain({ appearance, actions, lines, children, bare }: { appearance: App
         </SlideOverProvider>
         <LegalFooter className="[body:has([data-auth-split])_&]:hidden" />
         <Toaster />
+        <FlashMessage />
         <ServiceWorker />
       </body>
     </html>
