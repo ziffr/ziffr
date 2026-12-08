@@ -25,10 +25,11 @@ export function workspaceLinks(role: WorkspaceRoleName): { href: string; label: 
     // Tags are listed from what a person sees; only Owners and Admins change them (spec 0038). Guests have no page.
     ...(member ? [{ href: "/settings/tags", label: "Tags" }] : []),
     ...(member ? [{ href: "/settings/keys", label: "Access Keys" }] : []),
-    // Feeds write into the workspace without a person, so only Owners and Admins set them up (spec 0012).
-    ...(admin ? [{ href: "/settings/feeds", label: "Feeds" }] : []),
-    // Webhooks send Workspace data to addresses outside Ziffr, so the same people set them (spec 0034).
-    ...(admin ? [{ href: "/settings/webhooks", label: "Webhooks" }] : []),
+    // Under Connectors (spec 0095), listed so search finds them. Feeds write into the workspace without a person and
+    // Webhooks send its data outside Ziffr, so only Owners and Admins (specs 0012, 0034); the pages and the core check again.
+    ...(admin ? [{ href: "/connectors/coming-in/feeds", label: "Feeds" }] : []),
+    ...(admin ? [{ href: "/connectors/going-out/webhooks", label: "Webhooks" }] : []),
+    ...(admin ? [{ href: "/connectors/going-out/keys", label: "All Access Keys" }] : []),
     { href: "/changes", label: "Changes" },
     // What could be tidied: counts only, for those who manage the Workspace (spec 0031).
     ...(admin ? [{ href: "/settings/usage", label: "Usage" }] : []),
@@ -65,15 +66,15 @@ export function packsInSidebar(role: WorkspaceRoleName, { demo, packDrafts }: { 
   return !demo && (role === "owner" || role === "admin" || (role === "member" && packDrafts));
 }
 
-/** The one Settings page's grouped list (#529): what Owners and Admins set up, in three groups. Rows only for roles that
- * can use them: Feeds, Webhooks, Retention, Usage and the Audit log are for Owners and Admins (specs 0012,
- * 0029, 0031, 0033, 0034); Guests have none of it. Release Lists (spec 0081) show for an Owner only, and only where Feature Access has it on. Packs is left out for whoever has it in the sidebar. */
-export function settingsGroups(role: WorkspaceRoleName, packsElsewhere = false, releaseLists = false): { label: string; links: TreeLink[] }[] {
+/** The one Settings page's grouped list (#529, spec 0095): what the Workspace itself is, in three groups. What connects it to
+ * other systems is under Connectors. Rows only for roles that can use them: Usage and the Audit log are for Owners and
+ * Admins (specs 0031, 0033); Guests have none of it. Retention is a section of General. Packs is left out for whoever has it in the sidebar. */
+export function settingsGroups(role: WorkspaceRoleName, packsElsewhere = false): { label: string; links: TreeLink[] }[] {
   if (role === "guest") return [];
   const admin = role === "owner" || role === "admin";
   return [
-    { label: "Workspace", links: [{ href: "/settings/workspace", label: "General" }, ...(admin ? [{ href: "/settings/workspace#retention", label: "Retention" }] : []), { href: "/themes", label: "Themes" }, ...(packsElsewhere ? [] : [{ href: "/settings/packs", label: "Packs" }]), { href: "/settings/library", label: "Library" }, { href: "/settings/tags", label: "Tags" }, ...(role === "owner" ? [{ href: "/settings/export", label: "Workspace Export" }] : [])] },
-    { label: "Programs", links: [{ href: "/settings/keys", label: "Access Keys" }, ...(admin ? [{ href: "/settings/feeds", label: "Feeds" }, { href: "/settings/webhooks", label: "Webhooks" }] : []), ...(role === "owner" && releaseLists ? [{ href: "/settings/release-lists", label: "Release Lists" }] : [])] },
+    { label: "Workspace", links: [{ href: "/settings/workspace", label: "General" }, ...(role === "owner" ? [{ href: "/settings/export", label: "Workspace Export" }] : [])] },
+    { label: "Design and content", links: [{ href: "/themes", label: "Themes" }, { href: "/settings/library", label: "Library" }, { href: "/settings/tags", label: "Tags" }, ...(packsElsewhere ? [] : [{ href: "/settings/packs", label: "Packs" }])] },
     { label: "Records", links: [{ href: "/changes", label: "Changes" }, ...(admin ? [{ href: "/settings/usage", label: "Usage" }, { href: "/audit", label: "Audit log" }] : [])] },
   ];
 }

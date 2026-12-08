@@ -32,6 +32,6 @@ export async function revokeCalendarLink(personId?: string) {
     const actor = await currentActor();
     await links.revokeCalendarLink(actor, typeof personId === "string" ? personId : actor.personId);
     revalidatePath("/schedule");
-    revalidatePath("/settings/keys");
+    revalidatePath("/connectors/going-out", "layout");
   });
 }

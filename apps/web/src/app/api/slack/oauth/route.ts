@@ -9,7 +9,7 @@ import { currentActor } from "@/lib/viewer";
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const site = String(process.env.ZIFFR_SITE_URL ?? url.origin).replace(/\/+$/, "");
-  const back = (outcome: string) => Response.redirect(`${site}/connectors?slack=${encodeURIComponent(outcome)}`, 303);
+  const back = (outcome: string) => Response.redirect(`${site}/connectors/apps/slack?slack=${encodeURIComponent(outcome)}`, 303);
   // The person said no at Slack: nothing to take.
   if (url.searchParams.get("error")) return back("cancelled");
   const actor = await currentActor();

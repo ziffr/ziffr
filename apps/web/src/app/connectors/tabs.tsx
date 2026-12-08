@@ -1,6 +1,6 @@
 "use client";
-// The tabs of Workspace → Connectors (#532): Channels, Sources, Send values, Outbox and Who gets what, each its own page so a deep
-// link lands on one thing. On a phone they scroll sideways inside their own row, with a fade at the edge.
+// The tabs of Workspace → Connectors (spec 0095): Apps, Coming in and Going out, each a card of rows with a page behind each row.
+// A Guest has no Coming in tab; which rows a tab holds is decided by its page. On a phone they scroll sideways inside their own row, with a fade at the edge.
 // The line under the row is an inset shadow: a border with tabs pulled over it by a pixel gave the row a vertical scrollbar.
 import Link from "next/link";
 import { useEffect, useRef } from "react";
@@ -8,11 +8,9 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const TABS = [
-  { href: "/connectors", label: "Channels" },
-  { href: "/connectors/sources", label: "Sources" },
-  { href: "/connectors/send", label: "Send values" },
-  { href: "/connectors/outbox", label: "Outbox" },
-  { href: "/connectors/who-gets-what", label: "Who gets what" },
+  { href: "/connectors", label: "Apps", under: ["/connectors/apps"] },
+  { href: "/connectors/coming-in", label: "Coming in", under: [] },
+  { href: "/connectors/going-out", label: "Going out", under: ["/connectors/outbox", "/connectors/who-gets-what"] },
 ];
 
 /** The tab row; the open page's tab is marked. */
@@ -27,8 +25,9 @@ export function ConnectorsTabs({ guest = false }: { guest?: boolean }) {
   return (
     <nav aria-label="Connectors" className="relative -mx-4 mb-6 md:mx-0">
       <ul ref={row} className="flex gap-1 overflow-x-auto px-4 shadow-[inset_0_-1px_0_var(--border)] md:px-0">
-        {TABS.filter((t) => !guest || t.href === "/connectors" || t.href === "/connectors/outbox").map((t) => {
-          const active = t.href === "/connectors" ? path === t.href : path === t.href || path.startsWith(t.href + "/");
+        {TABS.filter((t) => !guest || t.href !== "/connectors/coming-in").map((t) => {
+          // Every page is below /connectors, so the first tab matches itself only, plus its own pages.
+          const active = path === t.href || [...(t.href === "/connectors" ? [] : [t.href]), ...t.under].some((h) => path === h || path.startsWith(h + "/"));
           return (
             <li key={t.href} className="shrink-0">
               <Link href={t.href} aria-current={active ? "page" : undefined} className={cn("flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring", active ? "border-foreground font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>

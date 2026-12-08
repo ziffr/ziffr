@@ -1,6 +1,7 @@
 // Access Keys in the workspace settings (spec 0006, ticket #96; GLOSSARY: Access Key, Access Log), moved from the
 // Team page: a person's own keys, and for Owners and Admins every key of the workspace who has a Calendar Link, and the Workspace's Spreadsheet
 // Links with the Owner's switch (spec 0092).
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
@@ -9,10 +10,6 @@ import { listAccessKeys } from "@ziffr/core/access-keys";
 import { accessLog } from "@ziffr/core/access-log";
 import { FormPage } from "@/components/page-templates";
 import { AccessKeys } from "./keys";
-import { listCalendarLinks } from "@ziffr/core/calendar-links";
-import { CalendarLinks } from "./calendar-links";
-import { listSpreadsheetLinks, spreadsheetLinksOn } from "@ziffr/core/spreadsheet-links";
-import { SpreadsheetLinks } from "./spreadsheet-links";
 
 export default async function KeysPage() {
   const actor = await currentActor();
@@ -28,16 +25,14 @@ export default async function KeysPage() {
     );
   }
   const admin = actor.role === "owner" || actor.role === "admin";
-  // Who has a Calendar Link, for Owners and Admins only (spec 0027).
-  const [keys, people, calendarLinks] = await Promise.all([listAccessKeys(actor), getProfiles(), admin ? listCalendarLinks(actor) : Promise.resolve(null)]);
-  const spreadsheets = admin ? await Promise.all([spreadsheetLinksOn(actor), listSpreadsheetLinks(actor)]) : null;
-  // Each key's recent calls, for the same people who see the key (its creator, Owners and Admins): the Access Log.
+  // Only your own keys here; every key of the Workspace is on Connectors → Going out.
+  const [all, people] = await Promise.all([listAccessKeys(actor), getProfiles()]);
+  const keys = all.filter((k) => k.created_by === actor.personId);
   const logs = Object.fromEntries(await Promise.all(keys.map(async (k) => [k.id, await accessLog(actor, k.id, 20)] as const)));
   return (
     <FormPage title="Access Keys">
-      <AccessKeys keys={keys} logs={logs} people={Object.fromEntries(people.map((p) => [p.id, p.name]))} viewer={actor.personId} isOwner={actor.role === "owner"} canCreate={actor.role !== "guest"} canReadUsage={actor.role === "owner" || actor.role === "admin"} role={actor.role} />
-      {calendarLinks && <CalendarLinks links={calendarLinks} />}
-      {spreadsheets && <SpreadsheetLinks on={spreadsheets[0]} links={spreadsheets[1]} isOwner={actor.role === "owner"} />}
+      <AccessKeys keys={keys} logs={logs} people={Object.fromEntries(people.map((p) => [p.id, p.name]))} viewer={actor.personId} isOwner={actor.role === "owner"} canCreate={actor.role !== "guest"} canReadUsage={admin} role={actor.role} />
+      {admin && <p className="text-sm text-muted-foreground">Looking for other people&rsquo;s keys? <Link href="/connectors/going-out/keys" className="font-medium text-foreground underline underline-offset-4">All keys of the Workspace</Link></p>}
     </FormPage>
   );
 }

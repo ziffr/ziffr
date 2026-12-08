@@ -11,6 +11,7 @@ export async function createKey(input: { name: string; scopes: Scope[]; expiresO
   return attempt(async () => {
     const r = await keys.createAccessKey(await currentActor(), { name: String(input?.name ?? ""), scopes: input?.scopes ?? [], expiresOn: String(input?.expiresOn ?? "") });
     revalidatePath("/settings/keys");
+    revalidatePath("/connectors/going-out", "layout");
     return r.secret;
   });
 }
@@ -20,5 +21,6 @@ export async function revokeKey(id: number) {
   return attempt(async () => {
     await keys.revokeAccessKey(await currentActor(), Number(id));
     revalidatePath("/settings/keys");
+    revalidatePath("/connectors/going-out", "layout");
   });
 }

@@ -42,7 +42,7 @@ function ScopeBox({ scope, checked, onChange }: { scope: Scope; checked: boolean
 /** The keys the viewer may see with their recent calls (the Access Log), a form to make one (not for a Guest, who creates nothing), and
  * the new secret once.
  * Admins see every key but may revoke only their own; Owners may revoke any (the core checks this again). */
-export function AccessKeys({ keys, logs, people, viewer, isOwner, canCreate, canReadUsage, role }: { keys: AccessKeyInfo[]; logs: Record<number, AccessLogEntry[]>; people: Record<string, string>; viewer: string; isOwner: boolean; canCreate: boolean; canReadUsage: boolean; role: WorkspaceRoleName }) {
+export function AccessKeys({ keys, logs, people, viewer, isOwner, canCreate, canReadUsage, role, title = "Your keys", description }: { title?: string; description?: string; keys: AccessKeyInfo[]; logs: Record<number, AccessLogEntry[]>; people: Record<string, string>; viewer: string; isOwner: boolean; canCreate: boolean; canReadUsage: boolean; role: WorkspaceRoleName }) {
   const [pending, start] = useTransition();
   const [name, setName] = useState("");
   const [scopes, setScopes] = useState<Scope[]>(["metrics:read"]);
@@ -52,10 +52,11 @@ export function AccessKeys({ keys, logs, people, viewer, isOwner, canCreate, can
   return (
     <form onSubmit={(e) => { e.preventDefault(); run(async () => { setSecret(unwrap(await createKey({ name, scopes, expiresOn: expires }))); setName(""); }, "Key created"); }}>
       <SettingsSection
-        title="Access Keys"
-        description={canCreate ? "For programs and assistants that read metrics, submit values, create or change metrics or build dashboards for you, in this workspace only, through the end of the day you pick (UTC). A key sees no more than you do." : "A Guest has no Access Keys. Those listed here no longer work."}
+        title={title}
+        description={description ?? (canCreate ? "For programs and assistants that read metrics, submit values, create or change metrics or build dashboards for you. A key sees no more than you do, in this workspace only." : "A Guest has no Access Keys. Those listed here no longer work.")}
         footer={canCreate ? <Button type="submit" disabled={pending || !scopes.length}>Create key</Button> : undefined}
       >
+        {keys.length === 0 && !canCreate && <p className="text-sm text-muted-foreground">No keys yet.</p>}
         {keys.length > 0 && (
           <ul className="divide-y divide-border text-sm">
             {keys.map((k) => (

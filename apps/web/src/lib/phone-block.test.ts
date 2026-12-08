@@ -39,7 +39,7 @@ describe("phone block: never blocked", () => {
     "/api/v1/metrics", "/api/cloud/x", "/api/jobs/tick", "/api/inbound/mail", "/api/webhooks/0f8fad5b-d9cb-469f-a165-70867728950e/in", "/api/unsubscribe/t", "/api/brand/logo/x/y",
     "/api/confirm-reply/t", "/api/confirm-telegram/t", "/api/confirm-teams/t", "/api/disconnect-chat/t", "/api/health", "/api/slack/events", "/api/slack/interactions",
     "/api/telegram/updates", "/api/teams/messages", "/api/auth/send-email", "/mcp", "/cal/abc.ics", "/oauth/register", "/oauth/token", "/oauth/revoke", "/oauth/authorize",
-    "/.well-known/oauth-authorization-server", "/settings/keys", "/settings/feeds", "/act", "/submit/abc", "/submit/all/abc", "/r", "/r/in", "/v/abc", "/v/open/abc", "/login",
+    "/.well-known/oauth-authorization-server", "/settings/keys", "/connectors/coming-in/feeds", "/act", "/submit/abc", "/submit/all/abc", "/r", "/r/in", "/v/abc", "/v/open/abc", "/login",
     "/invite/abc", "/demo", "/demo/confirm", "/try", "/try/start", "/_next/static/x.js", "/favicon.ico", "/phone-notice",
   ];
   for (const path of paths) {

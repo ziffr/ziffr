@@ -10,7 +10,7 @@ import { SITE_URL } from "@/lib/sign-in";
 
 function refresh() {
   revalidatePath("/settings/profile");
-  revalidatePath("/settings/keys");
+  revalidatePath("/connectors/going-out", "layout");
 }
 
 /** Makes a Spreadsheet Link for the picked Metrics and answers its address this once. */

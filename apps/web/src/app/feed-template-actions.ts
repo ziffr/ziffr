@@ -21,7 +21,7 @@ export async function downloadFeedTemplate(input: { template: string; metrics: n
       makeKey: input?.makeKey === true,
     });
     revalidatePath("/metrics/[slug]", "page");
-    revalidatePath("/settings/feeds");
+    revalidatePath("/connectors/coming-in/feeds");
     return r;
   });
 }

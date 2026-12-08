@@ -259,7 +259,7 @@ async function tellOwnersSwitchedOff(ws: string, name: string, address: string, 
   try {
     const { data } = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("role", "owner");
     const why = reason === "gone" ? "its address answered that it is gone (410)" : `it kept failing: ${WEBHOOK_FAILURES_BEFORE_OFF} sends in a row, or no success for ${WEBHOOK_DAYS_FAILING_BEFORE_OFF} days`;
-    for (const o of data ?? []) await deliverNotice(ws, { recipientId: String(o.user_id), senderId: null, subject: `Webhook switched off: ${name}`, text: `The Webhook "${name}" (${address}) was switched off because ${why}. Nothing more is sent to it until you switch it on again; nothing is resent then.`, link: "/settings/webhooks" });
+    for (const o of data ?? []) await deliverNotice(ws, { recipientId: String(o.user_id), senderId: null, subject: `Webhook switched off: ${name}`, text: `The Webhook "${name}" (${address}) was switched off because ${why}. Nothing more is sent to it until you switch it on again; nothing is resent then.`, link: "/connectors/going-out/webhooks" });
   } catch (e) {
     console.error("Webhooks: could not tell the Owners:", (e as Error).message);
   }
