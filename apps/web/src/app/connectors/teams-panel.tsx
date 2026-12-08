@@ -134,7 +134,7 @@ export function TeamsPanel({ connection, link, stopped, head }: { connection: Te
       {link && (link.linked ? (
         <p>
           {link.account ? <><span className="font-medium">{link.account.name}</span>{link.account.address ? ` (${link.account.address})` : ""}. </> : "Your account is linked. "}
-          {link.linked === "code" ? "Linked with your code." : "Found by your email address."}
+          {link.linked !== "code" ? "Found by your email address." : link.account ? "Linked with your code." : null}
         </p>
       ) : (
         <p>Ziffr has not found you by your email address yet.</p>
