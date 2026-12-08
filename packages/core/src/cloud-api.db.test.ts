@@ -140,7 +140,7 @@ describe("the handover and the Billing Owner (owner decision 2026-12-03)", () =>
       await db().from("profiles").update({ auth_user_id: auth.user!.id }).eq("id", id);
     }
     // Sara created the Workspace, so she pays; a second Owner may not change the plan or open billing.
-    for (const purpose of ["size", "billing"] as const) {
+    for (const purpose of ["size", "billing", "cancel"] as const) {
       await expect(handover(w.actor(sara), purpose, env)).resolves.toMatchObject({ url: "https://cloud.example.test/pricing" });
       await expect(handover(w.actor(ola), purpose, env)).rejects.toThrow(/Only the Billing Owner.*another Owner can change their role under Workspace, Members and Groups.*Workspace, Plan, Billing/);
     }

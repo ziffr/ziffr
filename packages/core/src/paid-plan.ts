@@ -14,6 +14,33 @@ export async function organisationHasPaidPlan(organisationId: string): Promise<b
   return data?.paid_plan === true;
 }
 
+/** Where the running paid plan of a Workspace's Organisation is managed, when that is ANOTHER Workspace of it: its id,
+ * else null (none named, it is gone or not the Organisation's, or no plan runs). A failed read throws: it never reads as
+ * "anyone may change the plan". Says nothing about who is asking: callers decide what of it a person sees. */
+export async function planManagedElsewhere(workspaceId: string): Promise<string | null> {
+  const here = await db().from("workspaces").select("organisation_id, organisations(plan_managed_by)").eq("id", workspaceId).maybeSingle();
+  if (here.error) throw new Error("The plan could not be read.");
+  const w = here.data as unknown as { organisation_id: string; organisations: { plan_managed_by: string | null } | null } | null;
+  const managed = w?.organisations?.plan_managed_by ?? null;
+  if (!w || !managed || managed === workspaceId) return null;
+  const [there, paying] = await Promise.all([
+    db().from("workspaces").select("id").eq("id", managed).eq("organisation_id", w.organisation_id)
+      // A Workspace nobody can enter manages nothing, or the plan could not be cancelled at all.
+      .is("closed_by_admin_at", null).is("importing_at", null).maybeSingle(),
+    db().rpc("organisation_is_paying", { p_organisation: w.organisation_id }),
+  ]);
+  if (there.error || paying.error) throw new Error("The plan could not be read.");
+  return there.data && paying.data === true ? managed : null;
+}
+
+/** The name of a Workspace for a person who is in it, else words that name nothing. */
+export async function managingWorkspaceName(workspaceId: string, personId: string): Promise<string> {
+  const m = await db().from("memberships").select("workspaces(name)").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle();
+  if (m.error) throw new Error("The Workspace could not be read.");
+  const name = (m.data as unknown as { workspaces: { name: string } | null } | null)?.workspaces?.name;
+  return name ?? "another Workspace of your Organisation";
+}
+
 /** Stores whether the plan is paid (undefined keeps what is stored) and, while it is, ends the Organisation's trials in one
  * database step, safe to repeat. The caller has established the right to do this (Ziffr Cloud, or settling what it said). */
 export async function applyPaidPlan(organisationId: string, paid?: boolean): Promise<void> {

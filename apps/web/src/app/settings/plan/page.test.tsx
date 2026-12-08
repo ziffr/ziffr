@@ -12,7 +12,7 @@ vi.mock("@ziffr/core/workspace-usage", () => ({ sizeAndUsage: async () => null, 
 vi.mock("@ziffr/core/billing-owner", () => ({ billingOwnerName: vi.fn(), billingScreen: async () => ({ billingOwner: { id: billing.owner }, pending: null, owners: [] }), workspacesPaidBy: async () => [] }));
 vi.mock("@ziffr/core/trial-end", () => ({ trialStatus: async () => null }));
 vi.mock("@ziffr/core/cloud-api", () => ({ cloudUrl: () => "https://cloud.example", handoverOffered: () => true }));
-vi.mock("@ziffr/core/plan-status", () => ({ organisationBoughtPlan: async () => bought.plan }));
+vi.mock("@ziffr/core/plan-status", () => ({ organisationBoughtPlan: async () => bought.plan, planManagedIn: async () => null }));
 vi.mock("@ziffr/core/upgrade-offer", () => ({ upgradeOffer: async () => null }));
 vi.mock("../workspace/billing", () => ({ BillingSection: () => null }));
 vi.mock("./plan-embed", () => ({ PlanEmbed: () => <div data-frame /> }));

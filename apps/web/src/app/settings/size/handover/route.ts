@@ -1,5 +1,5 @@
-// POST /settings/size/handover (spec 0029, ticket #267): hands an Owner over to Ziffr Cloud to change the plan or see
-// billing and invoices. The core checks that they are an Owner of the Workspace, signed in as themselves, and signs a
+// POST /settings/size/handover (spec 0029, ticket #267): hands an Owner over to Ziffr Cloud to change or cancel the plan,
+// or see billing and invoices. The core checks that they are an Owner of the Workspace, signed in as themselves, and signs a
 // token that works for five minutes. The page opens Ziffr Cloud with the token in the address FRAGMENT (#handover=...),
 // which a browser never sends to a server, so it never sits in a server log or a Referer, and never in a query string. Only from this app's own pages (the Origin), never cached.
 // With `embed=1` (the Plan and billing page, ticket #2302) the same checks answer the frame's address as JSON instead:
@@ -32,7 +32,8 @@ function ownOrigin(req: Request): boolean {
 export async function POST(req: Request) {
   if (!ownOrigin(req)) return new Response("Not from this site.", { status: 403, headers: { "cache-control": "no-store" } });
   const form = await req.formData().catch(() => null);
-  const purpose = form?.get("to") === "billing" ? "billing" : "size";
+  const to = form?.get("to");
+  const purpose = to === "billing" || to === "cancel" ? to : "size";
   try {
     const { url, token } = await handover(await currentActor(), purpose);
     if (form?.get("embed") === "1") {

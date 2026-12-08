@@ -1,5 +1,6 @@
 // A running plan keeps the Organisation's last Workspace (GLOSSARY: Workspace Deletion Request, Organisation), against the database.
-import { organisationBoughtPlan, planInMenu } from "./plan-status";
+import { handover } from "./cloud-api";
+import { organisationBoughtPlan, planInMenu, planManagedIn } from "./plan-status";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { setCloudFeatureOrganisation } from "./feature-access";
@@ -208,5 +209,40 @@ describe("a running plan keeps the Organisation's last Workspace", () => {
     expect(await planInMenu(actor(ws, owner))).toBe(true);
     await expect(organisationBoughtPlan({ ...actor(ws, owner), role: "member" })).rejects.toThrow();
     expect(await planInMenu({ ...actor(ws, owner), role: "member" })).toBe(false);
+  });
+
+  it("hands over only in the Workspace that bought the plan, and names it only to who is in it", async () => {
+    const org = await organisation();
+    const [buyer, other] = [await person(), await person()];
+    const bought = await owned(org, buyer);
+    const second = await owned(org, other);
+    const env = { ZIFFR_CLOUD_KEY: "k".repeat(40), ZIFFR_CLOUD_URL: "https://cloud.example.test", ZIFFR_SITE_URL: "https://ziffr.example.test" };
+    const refusal = (who: string, purpose: "size" | "billing" | "cancel" = "billing") => handover(actor(second, who), purpose, env).then(() => "", (e: Error) => e.message);
+
+    expect((await push(org, { managedBy: bought.toUpperCase() })).managedBy).toBe(bought);
+    // Left out keeps what is stored.
+    expect((await push(org, {})).managedBy).toBe(bought);
+    for (const purpose of ["size", "billing", "cancel"] as const) expect(await refusal(other, purpose)).toBe("This plan is managed in another Workspace of your Organisation. Its Billing Owner changes or cancels it there.");
+    expect(await planManagedIn(actor(second, other))).toBe("another Workspace of your Organisation");
+    expect(await planManagedIn(actor(bought, buyer))).toBeNull();
+    await db().from("memberships").insert({ workspace_id: bought, user_id: other, role: "member" }).throwOnError();
+    expect(await planManagedIn(actor(second, other))).toBe("Plan test");
+
+    await expect(push(org, { managedBy: "nonsense" })).rejects.toThrow(/managedBy/);
+    // A Workspace of another Organisation, a deleted one and none all leave things as they were.
+    const foreign = await owned(await organisation(), buyer);
+    for (const managedBy of [foreign, crypto.randomUUID(), null]) {
+      await push(org, { managedBy });
+      expect(await planManagedIn(actor(second, other))).toBeNull();
+      expect(await refusal(other)).not.toContain("managed in");
+    }
+    // Nobody can enter a Workspace an Installation Admin closed, so it must not keep everyone else from cancelling.
+    await push(org, { managedBy: bought });
+    await db().from("workspaces").update({ closed_by_admin_at: new Date().toISOString() }).eq("id", bought).throwOnError();
+    expect(await planManagedIn(actor(second, other))).toBeNull();
+    await db().from("workspaces").update({ closed_by_admin_at: null }).eq("id", bought).throwOnError();
+    // A push that leaves no plan forgets it.
+    await push(org, { managedBy: bought });
+    expect((await push(org, { size: null, paidPlan: false })).managedBy).toBeUndefined();
   });
 });

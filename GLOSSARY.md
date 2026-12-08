@@ -627,7 +627,7 @@ What a Workspace on hosted Ziffr is booked for, named by how many Metrics it may
 _Avoid_: Size (the word screens used before; code, the Cloud API and the database still say `size`), tier, package, edition, subscription
 
 **Billing Owner**:
-The one Owner whose account pays for a Workspace's Feature Access. It is recorded, starts as the person who created the Workspace (for an older Workspace, its earliest Owner) and moves only by consent: the Billing Owner offers it to another Owner, who accepts. Transferring ownership or changing a role never moves it. When the Billing Owner is no longer an Owner, features that need Feature Access are off until an Owner takes billing over the same way. Not an organisation: a shared pool of several Workspaces is a later spec.
+The one Owner whose account pays for a Workspace's Feature Access. It is recorded, starts as the person who created the Workspace (for an older Workspace, its earliest Owner) and moves only by consent: the Billing Owner offers it to another Owner, who accepts. Transferring ownership or changing a role never moves it. When the Billing Owner is no longer an Owner, features that need Feature Access are off until an Owner takes billing over the same way. A bought plan is changed, cancelled and billed only by the Billing Owner of the Workspace that bought it. Not an organisation: a shared pool of several Workspaces is a later spec.
 _Avoid_: Payer, billing contact
 
 **Feature Access**:
