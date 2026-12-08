@@ -62,7 +62,7 @@ Making a Workspace is part of **First Steps**, which the next section describes.
 
 ## The Upgrade box
 
-On hosted Ziffr, the Billing Owner of a Workspace sees a small box at the foot of the menu, above **Help**; on a phone it is the first row under **More**. On a trial it says **Free trial** and how many days are left; on a Workspace without a Plan, on the limit every such Workspace has, it says **Free** and how many of its Metrics are used. **Upgrade** leads to the same place as **Change plan** under [Plan and usage](16-workspace-settings.md#plan-and-usage). Nobody else sees the box, and it is gone once the Workspace has a Plan or the Organisation has a paid plan.
+On hosted Ziffr, the Billing Owner of a Workspace sees a small box at the foot of the menu, above **Help**; on a phone it is the first row under **More**. On a trial it says **Free trial** and how many days are left; on a Workspace without a Plan, on the limit every such Workspace has, it says **Free** and how many of its Metrics are used. **Upgrade** opens the plans on Ziffr Cloud, the ones **Change plan** shows under [Plan and usage](16-workspace-settings.md#plan-and-usage). Nobody else sees the box, and it is gone once the Workspace has a Plan or the Organisation has a paid plan.
 
 On a trial the box takes the place of the trial's line above the page: on a wide screen that line comes back only to say that one of the trial's limits is reached, and **Try it**, **Download your values** and **Workspace Export** are on the [Plan](16-workspace-settings.md#plan) page. On a phone, where the box is inside **More**, the short line stays.
 
