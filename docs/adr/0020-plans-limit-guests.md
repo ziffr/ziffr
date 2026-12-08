@@ -13,3 +13,5 @@ The open code stays generic, as ADR 0013 asks: a **Guest Allowance** per Organis
 ## Consequences
 
 - Removing someone's last Owner, Admin or Member role can leave them a Guest elsewhere and the Organisation over its Guest Allowance. Removals are never refused.
+
+**Accepted gap:** an Organisation with several Workspaces can end up holding more Guests than its allowance when someone who is also a Member elsewhere loses that membership. Removing a person is never refused. The plans with a Guest limit hold one Workspace, so it needs an Organisation that moved to a smaller plan.
