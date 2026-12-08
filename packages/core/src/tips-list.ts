@@ -32,10 +32,10 @@ export const TIPS: readonly Tip[] = [
     picture: picture("pack", "Use this pack is pressed on the Sales Pack. Ziffr then says Sales is set up, with a dashboard and slides to open."),
   },
   {
-    id: "report", heading: "Bring your report with you", button: "Add a Pack from a file", path: "/settings/packs",
+    id: "report", heading: "Bring your report with you", button: "Import a Pack", path: "/settings/packs",
     text: "Have a monthly report in PowerPoint or PDF? Give it to your AI assistant with our instructions, and it writes a Pack with your Metrics, a dashboard and slides. Check the result before you rely on it.",
     more: { url: "https://docs.ziffr.net/packs-and-themes/powerpoint-to-pack/", label: "Read the instructions" },
-    picture: picture("report", "Under Add a Pack from a file, a file is chosen. Ziffr lists everything the Pack brings before anything is added."),
+    picture: picture("report", "A Pack file is chosen. Ziffr lists everything the Pack brings before anything is added."),
   },
   {
     id: "reply", heading: "Just reply with the number", button: "See how you are asked", path: "/settings/deliveries",

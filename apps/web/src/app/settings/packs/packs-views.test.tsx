@@ -15,13 +15,14 @@ vi.mock("./find", () => ({ FindPacks: () => <p>The Marketplace search</p> }));
 vi.mock("./marketplace", () => ({ MarketplaceUpdate: ({ version }: { version: string }) => <button>Version {version} on the Marketplace…</button> }));
 vi.mock("./included", () => ({ IncludedPacks: () => <p>Ziffr&rsquo;s own Packs</p>, IncludedUpdate: () => null }));
 vi.mock("./export", () => ({ ExportPack: () => <button>Export as Pack…</button> }));
-const actions = vi.hoisted(() => ({ removePackDraft: vi.fn(), checkDraftStatuses: vi.fn(), checkDraftStatus: vi.fn() }));
-vi.mock("@/app/pack-actions", () => ({ removePackDraft: actions.removePackDraft }));
+const actions = vi.hoisted(() => ({ removePackDraft: vi.fn(), checkDraftStatuses: vi.fn(), checkDraftStatus: vi.fn(), readPack: vi.fn() }));
+vi.mock("@/app/pack-actions", () => ({ removePackDraft: actions.removePackDraft, readPack: actions.readPack, installPack: vi.fn() }));
 vi.mock("@/app/pack-draft-actions", () => ({ checkDraftStatuses: actions.checkDraftStatuses, checkDraftStatus: actions.checkDraftStatus }));
 vi.mock("@/app/pack-guide-actions", () => ({}));
 vi.mock("@/app/pack-setup-actions", () => ({}));
 vi.mock("@/app/use-pack/actions", () => ({}));
 import { stepPath } from "./draft-steps";
+import { ImportFromFile } from "./import-file";
 import type { ShownPack } from "./installed";
 import { PacksScreen } from "./screen";
 
@@ -67,7 +68,6 @@ describe("the views each person gets", () => {
     expect(tabs()).toEqual(["Find a Pack", "Installed (1)", "My Packs (1)"]);
     expect(selected()).toBe("Find a Pack");
     expect(host.textContent).toContain("The Marketplace search");
-    expect(offered()).toContain("Choose a Pack file…");
     expect(host.textContent).toContain("Sports club was withdrawn from the Marketplace: Broken.");
     expect(host.textContent).toContain("Sports club: version 1.6.0 is on the Marketplace.");
     await press("See Installed");
@@ -102,7 +102,7 @@ describe("the views each person gets", () => {
     await show({ ...who, installed });
     expect(tabs()).toEqual([]);
     expect(host.textContent).toContain(words);
-    expect(host.textContent).not.toContain("Choose a Pack file");
+    expect(host.textContent).not.toContain("Import from file");
   });
 });
 
@@ -167,5 +167,18 @@ describe("My Packs", () => {
     expect(host.querySelector("#pack-github-address")).not.toBeNull();
     await press("Import");
     expect(host.querySelector("#pack-github-address")).toBeNull();
+  });
+});
+
+describe("Import from file", () => {
+  it("lists what is wrong with a file under the button, and adds nothing", async () => {
+    actions.readPack.mockResolvedValue({ ok: false, problems: [{ path: "id", line: 3, message: "is missing" }] });
+    await act(async () => root.render(<ImportFromFile viewer="me" numberStyle="1,234.5" />));
+    expect(offered()).toContain("Import from file");
+    const field = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(field, "files", { value: [new File(["{}"], "a.pack.json")] });
+    await act(async () => { field.dispatchEvent(new Event("change", { bubbles: true })); });
+    await tick();
+    expect(host.querySelector('[role="alert"]')!.textContent).toContain("Line 3: id is missing");
   });
 });

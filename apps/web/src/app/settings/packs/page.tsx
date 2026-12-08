@@ -18,6 +18,7 @@ import { ListPage } from "@/components/page-templates";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { listIncludedPacks } from "@ziffr/core/included-packs";
 import { PacksScreen } from "./screen";
+import { ImportFromFile } from "./import-file";
 import { DesktopOnly } from "@/components/desktop-only";
 import { offersMadeUpNumbers } from "@ziffr/core/practice-fill";
 import { packCards } from "@ziffr/core/pack-after-card";
@@ -53,7 +54,8 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
   const drafts = !demo && mayHavePackDrafts(actor) ? await listPackDrafts(actor) : null;
   const publishing = !!drafts?.length && (await packPublishing(actor)) === "on";
   return (
-    <ListPage title="Packs" sub="Ready-made dashboards, decks and Workflows for your kind of work." trail={
+    <ListPage title="Packs" sub="Ready-made dashboards, decks and Workflows for your kind of work."
+      actions={manages ? <ImportFromFile viewer={actor.personId} numberStyle={numberStyle} /> : undefined} trail={
       <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink render={<Link href="/settings/workspace" />}>Workspace</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>Packs</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
     }>
       <DesktopOnly path="/settings/packs" />

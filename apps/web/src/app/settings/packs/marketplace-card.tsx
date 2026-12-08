@@ -1,11 +1,12 @@
 "use client";
-// The card of a Marketplace Pack (spec 0072; GLOSSARY: Marketplace, Pack, New creator, Sample Data): a small dashboard
-// drawn with Sample Data, the name, one sentence and whether the Workspace has it; a community Pack also names its
-// author. Name and sentence show at once from the listing; the picture follows when the Installation has fetched and
-// checked the Pack's file, and a Pack without one has a plain card. The listing is not signed: all of it is shown as
-// text. The browser only names Packs and versions.
+// A Marketplace Pack as a card or a row (spec 0072; GLOSSARY: Marketplace, Pack, New creator, Sample Data): both give
+// the name, one sentence and whether the Workspace has it; a community Pack also names its author. A card adds a small
+// tile drawn with Sample Data, which follows when the Installation has fetched and checked the Pack's file, and a Pack
+// without one has a plain card; a row adds the Business Function and draws nothing. The listing is not signed: all of
+// it is shown as text. The browser only names Packs and versions.
 import { Component, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, ChevronRight } from "lucide-react";
+import { BUSINESS_FUNCTION_LABELS } from "@ziffr/pack/business-functions";
 import type { MarketplaceListing } from "@ziffr/core/marketplace";
 import type { PackCardDrawing } from "@ziffr/core/marketplace-drawings";
 import type { NumberStyle } from "@ziffr/core/number-style";
@@ -61,15 +62,21 @@ class PlainWhenBroken extends Component<{ children: React.ReactNode }, { broken:
   render() { return this.state.broken ? null : this.props.children; }
 }
 
-function Picture({ picture, viewer, numberStyle, width }: { picture: NonNullable<PackCardDrawing["picture"]>; viewer: string; numberStyle: NumberStyle; width: number }) {
+/** A compact picture's height, and the width of its one tile at that height (four columns by three rows). */
+const COMPACT_HEIGHT = 96;
+const COMPACT_WIDTH = (384 / 140) * COMPACT_HEIGHT;
+
+function Picture({ picture, viewer, numberStyle, width, compact }: { picture: NonNullable<PackCardDrawing["picture"]>; viewer: string; numberStyle: NumberStyle; width: number; compact: boolean }) {
   const sample = useMemo(() => {
     const s = packSample(picture.sample.pack, picture.sample.metrics);
     return { ...s, data: { ...s.data, metrics: s.data.metrics.map((m) => (m.unit && COUNTED.test(m.unit) ? { ...m, unit: "" } : m)) } };
   }, [picture.sample]);
-  return <DashboardTemplatePreview template={picture} viewer={viewer} numberStyle={numberStyle} pack={sample} width={width} columns={4} unmarked />;
+  // Compact: the first widget alone, as one low and wide tile.
+  const template = useMemo(() => (compact ? { slots: picture.slots, body: { widgets: picture.body.widgets.slice(0, 1).map((w) => ({ ...w, x: 0, y: 0, w: 4, h: 3 })) } } : picture), [picture, compact]);
+  return <DashboardTemplatePreview template={template} viewer={viewer} numberStyle={numberStyle} pack={sample} width={compact ? Math.min(width, COMPACT_WIDTH) : width} columns={4} unmarked />;
 }
 
-function CardPicture({ drawing, viewer, numberStyle }: { drawing: PackCardDrawing | null | undefined; viewer: string; numberStyle: NumberStyle }) {
+function CardPicture({ drawing, viewer, numberStyle, compact }: { drawing: PackCardDrawing | null | undefined; viewer: string; numberStyle: NumberStyle; compact: boolean }) {
   const [box, { w }] = useBoxSize<HTMLDivElement>();
   // The room is held while the picture is on its way, so a card does not jump when it arrives.
   if (drawing !== undefined && !drawing?.picture) return null;
@@ -80,8 +87,8 @@ function CardPicture({ drawing, viewer, numberStyle }: { drawing: PackCardDrawin
       className="border-b border-border bg-[var(--muted)] p-2 [&_span[class*=text-3xl]]:text-[length:min(var(--text-3xl),15cqw)] [&_span[class*=text-3xl]]:whitespace-nowrap"
       data-card-picture
     >
-      <div ref={box} className="mx-auto flex aspect-[2/1] w-full max-w-[15rem] items-center justify-center overflow-hidden sm:max-w-[18rem]">
-        {drawing?.picture && w > 0 && <Picture picture={drawing.picture} viewer={viewer} numberStyle={numberStyle} width={w} />}
+      <div ref={box} className={cn("mx-auto flex w-full items-center justify-center overflow-hidden", compact ? "h-24" : "aspect-[2/1] max-w-[15rem] sm:max-w-[18rem]")}>
+        {drawing?.picture && w > 0 && <Picture picture={drawing.picture} viewer={viewer} numberStyle={numberStyle} width={w} compact={compact} />}
       </div>
     </div>
   );
@@ -89,8 +96,8 @@ function CardPicture({ drawing, viewer, numberStyle }: { drawing: PackCardDrawin
 
 /** The picture on a Pack's card, drawn with Sample Data: its room while the drawing is on its way (`undefined`),
  * nothing for a Pack without one or a drawing that cannot be drawn. */
-export function PackCardPicture({ name, drawing, viewer, numberStyle }: { name: string; drawing: PackCardDrawing | null | undefined; viewer: string; numberStyle: NumberStyle }) {
-  return <PlainWhenBroken key={name}><CardPicture drawing={drawing} viewer={viewer} numberStyle={numberStyle} /></PlainWhenBroken>;
+export function PackCardPicture({ name, drawing, viewer, numberStyle, compact = false }: { name: string; drawing: PackCardDrawing | null | undefined; viewer: string; numberStyle: NumberStyle; /** Only one low tile, for the cards of Find a Pack. */ compact?: boolean }) {
+  return <PlainWhenBroken key={name}><CardPicture drawing={drawing} viewer={viewer} numberStyle={numberStyle} compact={compact} /></PlainWhenBroken>;
 }
 
 // How a card answers the pointer and the keyboard: an edge and a deeper shadow, nothing that moves (a card or button that
@@ -99,40 +106,76 @@ const CARD_LIT = "outline-1 outline-transparent transition-[box-shadow,outline-c
   + "hover:outline-primary/60 hover:[box-shadow:var(--card-edge,0_0_0_1px_var(--border)),var(--shadow-card),var(--shadow-card)]! "
   + "has-focus-visible:outline-primary/60 has-focus-visible:[box-shadow:var(--card-edge,0_0_0_1px_var(--border)),var(--shadow-card),var(--shadow-card)]!";
 
-/** One Marketplace Pack in a list; the whole card opens it. */
-export function MarketplacePackCard({ listing: l, drawing, because, installed, pending, onOpen, viewer, numberStyle }: {
-  listing: MarketplaceListing; drawing: PackCardDrawing | null | undefined; installed: boolean;
+// The one button of a card or row, stretched over all of it. aria-haspopup also keeps Button's press-down shift off it:
+// while shifted, the stretched area would shrink to the name, and a press beside the name would never click.
+function OpenButton({ name, pending, onOpen, className }: { name: string; pending: boolean; onOpen: () => void; className?: string }) {
+  return <Button type="button" aria-haspopup="dialog" variant="ghost" size="text" className={cn("font-medium hover:bg-transparent after:absolute after:inset-0 after:z-10 aria-disabled:after:cursor-progress", className)} aria-disabled={pending || undefined} onClick={() => { if (!pending) onOpen(); }}>{name}</Button>;
+}
+
+const InstalledMark = () => <span className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-normal"><Check aria-hidden className="size-3" /> Installed</span>;
+
+/** Who made a community Pack, and whether that creator is new; nothing for one of Ziffr's. */
+function Creator({ listing: l }: { listing: MarketplaceListing }) {
+  if (l.id.startsWith("ziffr/")) return null;
+  return (
+    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+      <span>By {l.author}</span>
+      {l.newCreator && <span className="rounded-full border border-input px-2 py-0.5 text-foreground">New creator</span>}
+    </p>
+  );
+}
+
+type ShownListing = {
+  listing: MarketplaceListing; installed: boolean;
+  /** A Pack is being opened: no second one is asked for. */
+  pending: boolean; onOpen: () => void;
+};
+
+/** One of the few Marketplace Packs shown as a card; the whole card opens it. */
+export function MarketplacePackCard({ listing: l, drawing, because, installed, pending, onOpen, viewer, numberStyle }: ShownListing & {
+  drawing: PackCardDrawing | null | undefined;
   /** Why the Pack is suggested for this Workspace, in words. */
   because?: string;
-  /** A Pack is being opened: no second one is asked for. */
-  pending: boolean; onOpen: () => void; viewer: string; numberStyle: NumberStyle;
+  viewer: string; numberStyle: NumberStyle;
 }) {
-  const community = !l.id.startsWith("ziffr/");
   return (
     <li className={cn("stock group/card relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] text-sm", CARD_LIT)}>
-      <PackCardPicture name={drawingName(l)} drawing={drawing} viewer={viewer} numberStyle={numberStyle} />
+      <PackCardPicture name={drawingName(l)} drawing={drawing} viewer={viewer} numberStyle={numberStyle} compact />
       <div className="flex flex-1 flex-col gap-0.5 px-3 py-2">
         <div className="flex flex-wrap items-start justify-between gap-x-2">
-          <h4 className="min-w-0 text-base leading-snug font-medium [overflow-wrap:anywhere]">
-            {/* The button is stretched over the card. aria-haspopup also keeps Button's press-down shift off it: while
-                shifted, the stretched area would shrink to the name, and a press beside the name would never click. */}
-            <Button type="button" aria-haspopup="dialog" variant="ghost" size="text"className="font-medium hover:bg-transparent after:absolute after:inset-0 after:z-10 aria-disabled:after:cursor-progress" aria-disabled={pending || undefined} onClick={() => { if (!pending) onOpen(); }}>{l.name}</Button>
-          </h4>
-          {installed && <span className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs"><Check aria-hidden className="size-3" /> Installed</span>}
+          <h3 className="min-w-0 text-base leading-snug font-medium [overflow-wrap:anywhere]"><OpenButton name={l.name} pending={pending} onOpen={onOpen} /></h3>
+          {installed && <InstalledMark />}
         </div>
-        <p className="leading-snug text-muted-foreground [overflow-wrap:anywhere]">{l.description ?? drawing?.line ?? l.summary}</p>
+        <p className="line-clamp-3 leading-snug text-muted-foreground [overflow-wrap:anywhere]">{l.description ?? drawing?.line ?? l.summary}</p>
         {because && <p className="text-xs text-muted-foreground">Matches {because}</p>}
-        {community && (
-          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-            <span>By {l.author}</span>
-            {l.newCreator && <span className="rounded-full border border-input px-2 py-0.5 text-foreground">New creator</span>}
-          </p>
-        )}
+        <Creator listing={l} />
         {/* Says that there is more to see. Only a picture of a button: the card's one button lies over it. */}
         <div aria-hidden className="mt-auto pt-2">
           <span className={cn(buttonVariants({ variant: "outline", size: "sm" }), "group-hover/card:bg-muted group-has-focus-visible/card:bg-muted")}>Details <ArrowRight /></span>
         </div>
       </div>
+    </li>
+  );
+}
+
+/** A Marketplace Pack as one line of a list; the whole row opens it. Wraps to a few lines where there is little room. */
+export function MarketplacePackRow({ listing: l, installed, pending, onOpen }: ShownListing) {
+  const areas = (l.audience?.functions ?? []).map((f) => BUSINESS_FUNCTION_LABELS[f]).filter(Boolean).join(", ");
+  return (
+    <li className="relative flex min-h-11 min-w-0 items-center gap-3 px-3 py-2.5 text-sm hover:bg-muted has-focus-visible:bg-muted">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 @2xl:flex-row @2xl:items-center @2xl:gap-4">
+        <div className="min-w-0 @2xl:w-52 @2xl:shrink-0">
+          <div className="flex flex-wrap items-center gap-x-2 text-base leading-snug [overflow-wrap:anywhere]">
+            <OpenButton name={l.name} pending={pending} onOpen={onOpen} className="h-auto min-w-0 shrink text-left whitespace-normal" />
+            {installed && <InstalledMark />}
+          </div>
+          <Creator listing={l} />
+        </div>
+        <p className="line-clamp-2 min-w-0 flex-1 text-muted-foreground [overflow-wrap:anywhere] @2xl:line-clamp-1">{l.description ?? l.summary}</p>
+        {/* Kept as a column also when empty, so that the sentences end at the same place. */}
+        <span className={cn("text-xs text-muted-foreground @2xl:w-32 @2xl:shrink-0", !areas && "@max-2xl:hidden")}>{areas}</span>
+      </div>
+      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
     </li>
   );
 }

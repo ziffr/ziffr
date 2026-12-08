@@ -11,7 +11,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/settings/packs" }));
 vi.mock("@/components/preview", () => ({ DashboardTemplatePreview: () => <div data-testid="drawing" />, Preview: () => <div />, PackWidgetPreview: () => <div /> }));
 vi.mock("@/components/pack-numbers", () => ({ PackNumbersView: () => <div>where the numbers come from</div> }));
 vi.mock("@/components/slide-over-host", () => ({ useSlideOver: () => ({ back: () => {}, open: () => {} }) }));
-import { MarketplacePackCard } from "./marketplace-card";
+import { MarketplacePackCard, MarketplacePackRow } from "./marketplace-card";
 import { MarketplacePackView } from "./marketplace-pack";
 
 const listing = (over: Partial<MarketplaceListing> = {}): MarketplaceListing => ({ id: "someone/forecast", name: "Forecast", summary: "A weekly call.", author: "Someone", license: "MIT", version: "3.1.4", ...over });
@@ -47,6 +47,24 @@ describe("a Marketplace Pack's card", () => {
     for (const said of ["By Someone", "New creator", "Installed"]) expect(html).toContain(said);
     for (const left of ["3.1.4", "MIT", "Sales"]) expect(html).not.toContain(left);
     expect(card(listing({ id: "ziffr/forecast", author: "Ziffr" }), null)).not.toContain("By Ziffr");
+  });
+});
+
+describe("a Marketplace Pack's row", () => {
+  const row = (l: MarketplaceListing, installed = false) => renderToStaticMarkup(<ul><MarketplacePackRow listing={l} installed={installed} pending={false} onOpen={() => {}} /></ul>);
+
+  it("keeps the card's markers, names the area, and opens from anywhere on the row", () => {
+    const html = row(listing({ newCreator: true, audience: { functions: ["sales", "finance"] } }), true);
+    for (const said of ["Forecast", "A weekly call.", "Sales, Finance", "By Someone", "New creator", "Installed"]) expect(html).toContain(said);
+    for (const left of ["3.1.4", "MIT"]) expect(html).not.toContain(left);
+    const host = new DOMParser().parseFromString(html, "text/html").body;
+    expect(host.querySelectorAll("button, a")).toHaveLength(1);
+    expect(host.querySelector("button")!.className).toContain("after:inset-0");
+    expect(host.querySelector("button")!.getAttribute("aria-haspopup")).toBe("dialog");
+  });
+
+  it("says nothing of a creator for a Pack of Ziffr's", () => {
+    expect(row(listing({ id: "ziffr/forecast", author: "Ziffr" }))).not.toContain("By Ziffr");
   });
 });
 

@@ -1,8 +1,9 @@
 "use client";
 // Find a Pack while the Marketplace connection is on (specs 0030, 0059 and 0072, GLOSSARY: Marketplace, Pack, Pack
 // Audience, Business Function, Workspace Profile): search while typing, filters by the Pack Audience and one tag; without
-// either, the Packs suggested for this Workspace and then the others, From Ziffr and Community; each as a card
-// (marketplace-card.tsx) that opens the Pack's page (marketplace-pack.tsx) before it is added. The first list comes with
+// either, up to three cards (the Packs suggested for this Workspace, else a few good first ones) and then every other
+// Pack as a row, From Ziffr and Community; with either, rows only. A card or row (marketplace-card.tsx) opens the Pack's
+// page (marketplace-pack.tsx) before it is added. The first list comes with
 // the page from Ziffr's server, so nothing is asked just because the page was shown. Every request goes from that server;
 // the browser only names what the person typed or pressed, and Packs and their versions.
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -25,7 +26,7 @@ import { Refused, shown, unwrap } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
 import { useAfterInstall } from "./after-install";
 import { byFit, isPlain, namedFor, NO_CHOICE, type Choice, type Filter } from "./find-filter";
-import { drawingName, MarketplacePackCard, useCardDrawings } from "./marketplace-card";
+import { drawingName, MarketplacePackCard, MarketplacePackRow, useCardDrawings } from "./marketplace-card";
 import { useOpenMarketplacePack } from "./marketplace-pack";
 
 /** The pause after the last letter typed before the Marketplace is asked. */
@@ -47,6 +48,11 @@ type Answer = { choice: Choice; found: FoundPacks } | { choice: Choice; problem:
 const asked = (c: Choice) => JSON.stringify(Object.values({ ...c, q: c.q.trim() }));
 const counted = (n: number) => `${n} ${n === 1 ? "Pack" : "Packs"}`;
 const fromZiffr = (l: MarketplaceListing) => l.id.startsWith("ziffr/");
+/** The cards where nothing is suggested, of those listed and not installed. */
+const START_WITH = ["ziffr/sales-forecast", "ziffr/board-meeting", "ziffr/finance"];
+/** Packs about Ziffr itself, which few look for: they end their list. */
+const LAST = ["ziffr/workspace-usage", "ziffr/ziffr-operations"];
+const lastOnes = (packs: MarketplaceListing[]) => [...packs].sort((a, b) => Number(LAST.includes(a.id)) - Number(LAST.includes(b.id)));
 
 function NotReachable({ pending, onCheck }: { pending: boolean; onCheck: () => void }) {
   return (
@@ -111,13 +117,18 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
   const suggested = first.reachable ? first.suggested.flatMap((s) => {
     const pack = newest.find((l) => l.id === s.id);
     return pack ? [{ pack, because: becauseText(s.because) }] : [];
-  }) : [];
-  const rest = newest.filter((l) => !suggested.some((s) => s.pack.id === l.id));
+  }).slice(0, 3) : [];
+  const start: { pack: MarketplaceListing; because?: string }[] = suggested.length ? [] : START_WITH.flatMap((id) => {
+    const pack = installed.includes(id) ? undefined : newest.find((l) => l.id === id);
+    return pack ? [{ pack }] : [];
+  });
+  const cards = suggested.length ? suggested : start;
+  const rest = lastOnes(newest.filter((l) => !cards.some((c) => c.pack.id === l.id)));
   const parts = rest.some((l) => !fromZiffr(l))
     ? [{ id: "from-ziffr", title: "From Ziffr", packs: rest.filter(fromZiffr) }, { id: "community", title: "Community", packs: rest.filter((l) => !fromZiffr(l)) }].filter((p) => p.packs.length)
     : [{ id: "all", title: null, packs: rest }];
-  // In the order they are shown, so the first cards are drawn first.
-  const drawings = useCardDrawings(filtering ? [...(result?.matches ?? []), ...(result?.open ?? [])] : [...suggested.map((s) => s.pack), ...parts.flatMap((p) => p.packs)]);
+  // Only the cards have a picture, so only their files are asked for.
+  const drawings = useCardDrawings(filtering ? [] : cards.map((c) => c.pack));
 
   if (!first.reachable) return <NotReachable pending={checking} onCheck={() => startChecking(() => router.refresh())} />;
 
@@ -139,17 +150,15 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
       });
     } catch (e) { toast.error("Not done", { description: shown(e) }); }
   });
-  const cards = (packs: { pack: MarketplaceListing; because?: string }[], labelledBy: string) => (
-    // The columns follow the room the cards have, which beside two menus is far less than the screen's width.
+  const rows = (packs: MarketplaceListing[], labelledBy: string) => (
+    // The rows follow the room they have, which beside two menus is far less than the screen's width.
     <div className="@container">
-      <ul aria-labelledby={labelledBy} className="grid gap-4 sm:gap-6 @md:grid-cols-2 @2xl:grid-cols-3">
-        {packs.map(({ pack: l, because }) => (
-          <MarketplacePackCard key={l.id} listing={l} because={because} drawing={drawings[drawingName(l)]} installed={installed.includes(l.id)} pending={opening} onOpen={() => open(l)} viewer={viewer} numberStyle={numberStyle} />
-        ))}
+      <ul aria-labelledby={labelledBy} className="stock divide-y divide-[var(--border)] overflow-hidden rounded-[var(--radius-card)]">
+        {packs.map((l) => <MarketplacePackRow key={l.id} listing={l} installed={installed.includes(l.id)} pending={opening} onOpen={() => open(l)} />)}
       </ul>
     </div>
   );
-  const plainCards = (packs: MarketplaceListing[], labelledBy: string) => cards(packs.map((pack) => ({ pack })), labelledBy);
+  const profile = <Link href="/settings/workspace" className={PHONE_TEXT_LINK}>Workspace Profile</Link>;
   const clear = () => ask(NO_CHOICE);
   const pick = (patch: Partial<Choice>) => ask({ ...choice, ...patch });
   // Counts, and leaving out what no Pack names, are only true while the newest list holds every Pack.
@@ -209,21 +218,29 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
       {!filtering ? (
         <>
           {!newest.length && <p role="status" className="text-sm text-muted-foreground">The Marketplace lists no free Pack yet.</p>}
-          {suggested.length > 0 && (
-            <section aria-labelledby="suggested-packs">
-              <Heading id="suggested-packs" title="Suggested for you">From your <Link href="/settings/workspace" className={PHONE_TEXT_LINK}>Workspace Profile</Link>.</Heading>
-              {cards(suggested, "suggested-packs")}
+          {cards.length > 0 && (
+            <section aria-labelledby="first-packs">
+              <Heading id="first-packs" title={suggested.length ? "Suggested for you" : "Good to start with"}>
+                {suggested.length ? <>From your {profile}.</> : <>Suggestions come from your {profile}.</>}
+              </Heading>
+              <div className="@container">
+                <ul aria-labelledby="first-packs" className="grid gap-4 @md:grid-cols-2 @2xl:grid-cols-3">
+                  {cards.map(({ pack: l, because }) => (
+                    <MarketplacePackCard key={l.id} listing={l} because={because} drawing={drawings[drawingName(l)]} installed={installed.includes(l.id)} pending={opening} onOpen={() => open(l)} viewer={viewer} numberStyle={numberStyle} />
+                  ))}
+                </ul>
+              </div>
             </section>
           )}
           {rest.length > 0 && (
-            <section aria-labelledby="more-packs" className="space-y-5 sm:space-y-6">
-              <Heading id="more-packs" title={suggested.length ? "More Packs" : "All Packs"}>
-                {!suggested.length && <>Suggestions come from your <Link href="/settings/workspace" className={PHONE_TEXT_LINK}>Workspace Profile</Link>.</>}
+            <section aria-labelledby="more-packs" className="space-y-4">
+              <Heading id="more-packs" title={cards.length ? "More Packs" : "All Packs"}>
+                {!cards.length && <>Suggestions come from your {profile}.</>}
               </Heading>
-              {parts.map((part) => part.title === null ? <div key={part.id}>{plainCards(part.packs, "more-packs")}</div> : (
-                <div key={part.id} className="space-y-4">
+              {parts.map((part) => part.title === null ? <div key={part.id}>{rows(part.packs, "more-packs")}</div> : (
+                <div key={part.id} className="space-y-3">
                   <h3 id={`marketplace-${part.id}`} className="text-sm font-medium">{part.title} <span className="fig text-muted-foreground">{part.packs.length}</span></h3>
-                  {plainCards(part.packs, `marketplace-${part.id}`)}
+                  {rows(part.packs, `marketplace-${part.id}`)}
                 </div>
               ))}
             </section>
@@ -247,13 +264,13 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
           {result && result.matches.length > 0 && (
             <section aria-labelledby="matching-packs">
               <Heading id="matching-packs" title={counted(result.matches.length)} />
-              {plainCards(result.matches, "matching-packs")}
+              {rows(lastOnes(result.matches), "matching-packs")}
             </section>
           )}
           {result && result.open.length > 0 && (
             <section aria-labelledby="open-packs">
               <Heading id="open-packs" title="Not limited to your choice">{result.matches.length === 0 ? "No Pack is made for this choice. These name no limit." : "These name no limit, so they may fit too."}</Heading>
-              {plainCards(result.open, "open-packs")}
+              {rows(lastOnes(result.open), "open-packs")}
             </section>
           )}
           {result?.full && !waiting && firstFifty}

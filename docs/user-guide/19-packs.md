@@ -11,7 +11,7 @@ Owners and Admins are also led here from where something new begins: an empty Da
 
 | View | Who has it | What is there |
 | --- | --- | --- |
-| **Find a Pack** | Owners and Admins. It opens first. | [From the Marketplace](#from-the-marketplace), or [Ziffr's own Packs](#ziffrs-own-packs) while the Marketplace connection is off, and under it [Add a Pack from a file](#installing-from-a-file). A line names each installed Pack that was withdrawn or has a newer version, with **See Installed**. |
+| **Find a Pack** | Owners and Admins. It opens first. | [From the Marketplace](#from-the-marketplace), or [Ziffr's own Packs](#ziffrs-own-packs) while the Marketplace connection is off. **Import from file**, at the top right of the page (under the title on a phone), [adds a Pack from a file](#installing-from-a-file). A line names each installed Pack that was withdrawn or has a newer version, with **See Installed**. |
 | **Installed** | Everyone but Guests. The number says how many Packs there are. | [The installed Packs](#the-installed-packs), new versions offered and, where My Packs is off, [Export as Pack](#export-as-pack). |
 | **My Packs** | Owners, Admins and Members, where [My Packs](#my-packs) is switched on. | Your own Pack Drafts. |
 
@@ -115,9 +115,9 @@ Ziffr makes thirteen starting Packs: SaaS metrics, Online shop, Agency or freela
 
 **SaaS metrics** is the fullest: 13 Metrics with Tags, a monthly management report (a dashboard and a deck), a quarterly board deck, Workflows for the monthly and the quarterly close, an Analysis Recipe with its View Design, and a Theme that shows the Pack's logo. It holds a Theme, so an Owner installs it. **Choose parts yourself** makes its Metrics, the monthly dashboard and a close Workflow in one go; its decks start from **From a Deck Template** on the Decks page, with the Pack's Theme already chosen.
 
-**Add a Pack from a file**, at the end of **Find a Pack**, is for Owners and Admins. A Pack that holds Themes needs an Owner, since only Owners change Themes. The demo installs no Packs and opens none. To make such a file from slides you have, see [Turn a PowerPoint into a Pack](../guides/powerpoint-to-pack.md). The screen links to these instructions too: **Get the instructions**.
+**Import from file**, at the top right of the Packs page, is for Owners and Admins. A Pack that holds Themes needs an Owner, since only Owners change Themes. The demo installs no Packs and opens none. To make such a file from slides you have, see [Turn a PowerPoint into a Pack](../guides/powerpoint-to-pack.md). The page links to these instructions too, under the button: **Get the instructions**.
 
-1. Choose **Choose a Pack file…** and pick the Pack's file (at most 1 MiB). Ziffr checks the whole file before it shows anything. If something in it is wrong, it lists every problem with its line, and installs nothing.
+1. Choose **Import from file** and pick the Pack's file (at most 1 MiB). Ziffr checks the whole file before it shows anything. If something in it is wrong, it lists every problem with its line under the button, and installs nothing.
 2. Ziffr opens the Pack's Preview, laid out as for [Ziffr's own Packs](#ziffrs-own-packs): name, version, summary, author with its logo and who vouches for them, the first dashboard, **Use this pack** (or **Add to my Workspace**) with the license, **How it works** and, under **What it brings**, every item the Pack adds. A Theme that comes with the Pack's logo says so. Dashboard Templates, Widget Templates and View Designs are drawn with Sample Data, never your own values; Themes show their colours. Where the Pack says what it is made for, the Preview says **Checked by the publisher on desktop and phone** (or the one of them): the publisher's statement, which Ziffr does not check. After installing, a Pack's Widget Templates are listed under the Pack's name where you [add a widget](12-dashboards.md#adding-a-widget), in a deck's Pool and in **Change view**.
 3. It says **Uploaded file. The Marketplace did not check it.** Tick **I add a file the Marketplace did not check.**
 4. If any text in the Pack reads like an instruction to an AI assistant, such as "ignore your instructions", Ziffr lists each one. Assistants connected to the Workspace read Metric descriptions, but can only do what their key allows. Read them, then tick **I read the words aimed at assistants.**
@@ -270,14 +270,15 @@ What it makes are ordinary Metrics, a dashboard and a Workflow, as if you made t
 
 When an Installation Admin turned on the Marketplace connection, **Find a Pack** shows the Marketplace's free Packs to Owners and Admins, in place of the Packs that come with Ziffr. The newest ones are there as soon as the page opens:
 
-- **Suggested for you**: up to three Packs that fit your [Workspace Profile](16-workspace-settings.md) and the Business Functions of those who manage the Workspace, each with the reason, such as **Matches your industry**. A Pack installed already is not suggested.
-- **More Packs** (**All Packs** where nothing is suggested): the others, newest first. Where there are Packs from others, they are in two parts: **From Ziffr**, the Packs published under `ziffr/`, and **Community**, everyone else's. No Pack is listed twice.
+- **Suggested for you**: cards for up to three Packs that fit your [Workspace Profile](16-workspace-settings.md) and the Business Functions of those who manage the Workspace, each with the reason, such as **Matches your industry**. A Pack installed already is not suggested.
+- **Good to start with**, where nothing is suggested: cards for Sales forecast, Board meeting deck and Finance, as far as the Marketplace lists them and your Workspace does not have them.
+- **More Packs** (**All Packs** where there is no card): every other Pack as one line of a list, with its name, one sentence and Business Function, newest first, with Workspace usage and Ziffr operations at the end. Where there are Packs from others, they are in two parts: **From Ziffr**, the Packs published under `ziffr/`, and **Community**, everyone else's. No Pack is listed twice.
 
-Each card ends with **Details**. A click anywhere on the card, there too, opens the Pack's page.
+Each card ends with **Details**. A click anywhere on a card or a line opens the Pack's page. While you search or filter, the Packs are shown as lines only.
 
 When the Marketplace has more Packs than these, the page says it shows the first 50.
 
-If your server cannot reach the Marketplace, or the Marketplace has not admitted your Ziffr yet, the page says **The Marketplace is not reachable at the moment. Please check back later.** with **Check again**. **Add a Pack from a file** works as before, and so does **Installed**. The Packs that come with Ziffr are not offered meanwhile; whoever runs the Installation can switch the connection off to get them back.
+If your server cannot reach the Marketplace, or the Marketplace has not admitted your Ziffr yet, the page says **The Marketplace is not reachable at the moment. Please check back later.** with **Check again**. **Import from file** works as before, and so does **Installed**. The Packs that come with Ziffr are not offered meanwhile; whoever runs the Installation can switch the connection off to get them back.
 
 ### Search, filters and tags
 
@@ -288,9 +289,9 @@ If your server cannot reach the Marketplace, or the Marketplace has not admitted
 - A **tag** pressed on a Pack's page shows the Packs with that tag, one tag at a time. Press the tag again, above the Packs, to take it away.
 - **Clear** takes away the words, the filters and the tag. Filters always start empty: Ziffr never fills one in from your Workspace Profile.
 
-Each Pack is a card with a small dashboard, its name and one sentence. The dashboard is drawn with Sample Data from the Pack's own file; the name and the sentence show at once, and the picture follows. A card stays without a picture when the file cannot be fetched or fails a check, when the Pack was withdrawn, when it has nothing to draw, or when Ziffr has fetched many files in the last hour. A card says **Installed** when your Workspace has the Pack already, also when it came with Ziffr or from a file. A Community card names the author, and says **New creator** while that creator has published only recently (or a report against them was upheld).
+A card has a small tile of the Pack's dashboard, its name and one sentence. The tile is drawn with Sample Data from the Pack's own file; the name and the sentence show at once, and the picture follows. A card stays without a picture when the file cannot be fetched or fails a check, when the Pack was withdrawn, when it has nothing to draw, or when Ziffr has fetched many files in the last hour. A card or line says **Installed** when your Workspace has the Pack already, also when it came with Ziffr or from a file. A Community card or line names the author, and says **New creator** while that creator has published only recently (or a report against them was upheld).
 
-Choose a card to open the Pack's page. Ziffr first checks that the Marketplace signed exactly that file; a file that fails is not shown. From the top, the page has:
+Choose a card or a line to open the Pack's page. Ziffr first checks that the Marketplace signed exactly that file; a file that fails is not shown. From the top, the page has:
 
 - The name and one sentence.
 - Who published it, **Checked by program**, **No person reviewed it** unless one did, and **New creator** where it applies. It needs no warning about where it came from.
