@@ -139,9 +139,15 @@ function MetricUsage({ usage: u, trial, pool }: { usage: Usage; trial: RunningTr
         </p>
       )}
       {/* Ticket #457: one 14-day grace per 90 days; say when the next is possible. */}
-      {u.limit !== null && u.nextGraceOn && !(u.overSince && !u.waiting) && (
+      {u.limit !== null && u.graceDays > 0 && u.nextGraceOn && !(u.overSince && !u.waiting) && (
         <p className="text-sm">
-          The {u.graceDays} days over the limit were used recently{u.waiting ? ", so new Metrics wait now" : ""}. The next ones are possible from {dayWords(u.nextGraceOn)}.
+          The {u.graceDays === 1 ? "1 day over the limit was" : `${u.graceDays} days over the limit were`} used recently{u.waiting ? ", so new Metrics wait now" : ""}. The next {u.graceDays === 1 ? "one is" : "ones are"} possible from {dayWords(u.nextGraceOn)}.
+        </p>
+      )}
+      {/* No days over the limit: at the limit, say so and what to do. Over it, the line above already does. */}
+      {u.limit !== null && u.graceDays === 0 && u.waiting && !(u.overSince && u.metrics > u.limit) && (
+        <p className="text-sm">
+          The limit is reached, so new Metrics wait. <Link href="/metrics" className="underline underline-offset-2">Archive Metrics</Link> you no longer track, or {u.label ? "change the plan" : "ask whoever runs this Ziffr to raise the limit"}.
         </p>
       )}
     </div>
