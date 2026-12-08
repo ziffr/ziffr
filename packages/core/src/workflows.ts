@@ -33,6 +33,7 @@ import { mayTakeSnapshot } from "./snapshots";
 import { PLAIN, textPasses } from "./file-text";
 import { randomUUID } from "node:crypto";
 import { personBlocked } from "./user-block";
+import { dropBlindStandIns } from "./stand-in-sight";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const int = (v: unknown, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(Number(v) || 0)));
@@ -380,6 +381,7 @@ export async function setMetricWorkflow(actor: Actor, metricId: number, workflow
   if (opts.from !== undefined && !changed?.length) throw new WorkflowRefused("The Metric's Workflow changed meanwhile. Read it again and retry.");
   // With no Workflow nothing takes a running total onward: it counts as it is, like every value of such a Metric.
   if (workflowId === null) await releaseRunningTotals([metricId]);
+  else if (had !== workflowId) await dropBlindStandIns(actor, metricId, workflowId);
   if ((m.workflow_id ?? null) !== workflowId) {
     await audit(actor, { kind: "metric.workflow_set", object: { type: "metric", id: metricId, name: m.name }, details: { workflow_id: workflowId, workflow_name: (wf?.name as string | undefined) ?? null, from_workflow_id: m.workflow_id ?? null } });
   }
