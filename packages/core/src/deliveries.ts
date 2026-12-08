@@ -129,12 +129,14 @@ export async function deliver(input: { kind: DeliveryKind; actionId: number; sen
     about = { name: metric.name, period: periodLabel(a.period_start, metric.period, await yearStartFor(a.workspace_id, metric.period)) };
   }
   const ref = refFor(a.id);
+  const asksToDecide = a.kind === "task" && a.assignee_id === recipient.id && (input.kind === "task" || input.kind === "reminder");
   const { subject, body } = c.render({
     kind: input.kind,
     action: { id: a.id, kind: a.kind, question: a.question, metric: about.name, period: about.period, due: a.due_date },
     sender, recipient, text: input.text, correction: input.correction == null ? null : String(input.correction),
     // An open Approval's task goes to its Approver with the Approve panel open; the id is the only thing in the path, and opening it acts on nothing.
     link: linkTo(`/actions/${a.id}${a.purpose === "approval" && input.kind === "task" && a.assignee_id === recipient.id ? "?do=approve" : ""}`), ref, repliesReturn: repliesReturn(via, a.workspace_id, await settingsInEffect()),
+    approval: a.purpose !== "approval" ? undefined : asksToDecide ? "decide" : "about",
   });
   const mail_state = await initialDeliveryState(via, a.workspace_id, recipient.id);
   const d = await insertDelivery(a.workspace_id, {

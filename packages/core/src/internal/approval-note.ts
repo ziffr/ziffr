@@ -63,8 +63,8 @@ function above(body: string, lines: string[], via: ConnectorId): string {
 
 /** A Delivery's words, with what an Approval's message adds where it is the task of an open Approval going to its
  * Approver: the period before and the target (only if they see the Metric), the period's newest Value Note quoted, and,
- * given `site` (where this Ziffr is), a "send it back" link to the task with that panel open. Any other message comes
- * back as it was. */
+ * given `site` (where this Ziffr is), a "send it back" link to the task with that panel open (not on WhatsApp, whose
+ * message already ends "Approve or send back in Ziffr"). Any other message comes back as it was. */
 export async function withApprovalNote(body: string, d: { workspace_id: string; recipient_id: string; kind: string; action_id?: number | null }, via: ConnectorId, site?: string): Promise<string> {
   if (d.kind !== "task" || !d.action_id) return body;
   try {
@@ -81,7 +81,7 @@ export async function withApprovalNote(body: string, d: { workspace_id: string; 
     const withFacts = above(body, facts ? [facts] : [], via);
     const quoted = newest ? withQuotedNote(withFacts, via, { author: newest.author, words: newest.words, more: others.length }) : withFacts;
     // The link names the task by its id alone and opens a page that asks for sign-in; nothing is done by opening it.
-    const root = site?.replace(/\/+$/, "");
+    const root = via === "whatsapp" ? undefined : site?.replace(/\/+$/, "");
     return root ? above(quoted, [`Send it back instead: ${root}/actions/${Number(d.action_id)}?do=send-back`], via) : quoted;
   } catch (e) {
     // The approval is asked either way: the note is on the task's page. The error's own words never hold the note's.

@@ -282,7 +282,7 @@ Whoever asks you a question can still pick another way for that one message. Own
 
 WhatsApp is a [preview](16-workspace-settings.md#whatsapp), offered once an Owner or Admin connected the Workspace's own Meta account. Choose **Connect WhatsApp** on **Connectors**, then **Open WhatsApp** and send the message as it is within ten minutes. Only you can connect your own number. **Disconnect**, or `STOP ALL` in the chat, ends it.
 
-Picking **WhatsApp** here is your choice alone: Ziffr never turns to it when another way fails, because **Meta charges the Workspace's WhatsApp Business account** (Ziffr adds nothing). Answer by replying, or with a number alone when one request waits. **Stop these** stops requests and reminders there only. Approvals are decided in Ziffr, never on WhatsApp.
+Picking **WhatsApp** here is your choice alone: Ziffr never turns to it when another way fails, because **Meta charges the Workspace's WhatsApp Business account** (Ziffr adds nothing). Answer by replying, or with a number alone when one request waits. **Stop these** stops requests and reminders there only. Approvals are decided in Ziffr, never on WhatsApp: the message about one asks for no reply and ends with the link to approve or send back.
 
 ### Requests for numbers by email
 
