@@ -143,7 +143,7 @@ const inAYear = () => new Date(Date.now() + 300 * 86400_000).toISOString().slice
 // --- Steps ------------------------------------------------------------------------------------------------------------
 /** The Workspace, an Access Key and the Metric with its Workflow, as far as both the upgrade step and step 4 need. */
 async function makeWorkspaceAndKey() {
-  const made = await action("/first-steps", "makeWorkspace", [{ who: "team", name: "E2E Test Company", timeZone: "UTC" }]);
+  const made = await action("/first-steps", "makeWorkspace", [{ name: "E2E Test Company", timeZone: "UTC" }]);
   must(made.value && !made.value.error, `making the Workspace was refused: ${JSON.stringify(made.value)}`);
   const key = await action("/settings/keys", "createKey", [{ name: "e2e", scopes: ["metrics:read", "metrics:write", "metrics:edit", "values:submit", "workflows:write", "people:write"], expiresOn: inAYear() }]);
   const secret = typeof key.value === "string" ? key.value : key.value?.secret ?? key.value?.value;
