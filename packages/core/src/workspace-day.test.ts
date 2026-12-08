@@ -55,6 +55,7 @@ const ALLOWED: Record<string, [places: number, why: string]> = {
   "packages/core/src/installation-usage.ts": [1, "The Installation's usage is counted in UTC days across Workspaces."],
   "packages/core/src/metric-delete.ts": [1, "Which View Links still work: an expiry."],
   "packages/core/src/metrics.ts": [1, "Which View Links still work: an expiry."],
+  "packages/core/src/paid-plan.ts": [1, "The day a paid plan changes or ends, counted in UTC as billing names it; not a day of a Period."],
   "packages/core/src/personal-data.ts": [1, "A date in a file name."],
   "packages/core/src/questions.ts": [1, "Compared with `sent_at`, an instant: whether a Prompt already went out today."],
   "packages/core/src/send-snapshot.ts": [1, "The day a sending limit counts in: the same for every Workspace, not a day of a Period."],
