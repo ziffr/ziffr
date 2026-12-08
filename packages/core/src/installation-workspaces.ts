@@ -38,8 +38,9 @@ type WorkspaceRow = FoundLimit & {
   closed_because: string | null; deleting_at: string | null; people: number; dashboards: number; total: number;
 };
 
-/** The Owners of each of these Workspaces: their name and address, which are account facts. */
-async function ownersOf(ids: string[]): Promise<Map<string, { name: string; email: string | null }[]>> {
+/** The Owners of each of these Workspaces: their name and address, which are account facts. For the panel and the
+ * Trial Summary, both for Installation Admins only. */
+export async function ownersOf(ids: string[]): Promise<Map<string, { name: string; email: string | null }[]>> {
   const owners = new Map<string, { name: string; email: string | null }[]>();
   if (!ids.length) return owners;
   const { data, error } = await db().from("memberships").select("workspace_id, profiles(name, email, contact_workspace)").in("workspace_id", ids).eq("role", "owner").order("created_at").order("user_id");

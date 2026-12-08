@@ -331,6 +331,8 @@ Trials are something hosted Ziffr offers, so this section exists only on a Ziffr
 
 On hosted Ziffr this section holds what happens when a trial ends and whether trials may have Webhooks. The numbers that bound a trial are in the next section.
 
+**New trials, daily summary** (`ZIFFR_TRIAL_SUMMARY`, off unless you choose **Sent**) emails the Installation Admins who have signed in once a day, from 06:00 UTC, when at least one trial has started since the last summary. It says how many trials are running and how many customers are paying, then names the new ones, newest first: Workspace name, Owners, start and end, at most 20, then how many more. Its button opens [Workspaces](#workspaces) with the trials. The first one covers trials started after you switch it on. The demo and Practice Workspaces are left out. It needs [Mail](#mail) and the `POST /api/jobs/deliveries` [scheduled job](../guides/jobs.md).
+
 ## Trial Limits
 
 Like Trials, this section exists only on hosted Ziffr. It lists the Trial Limits, the numbers that bound every trial, each with its range:
