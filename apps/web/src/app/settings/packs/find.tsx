@@ -17,7 +17,7 @@ import { becauseText } from "@ziffr/core/pack-ranking";
 import { EMPLOYEE_BANDS, INDUSTRIES, INDUSTRY_LABEL, SEGMENTS, SEGMENT_LABEL } from "@ziffr/core/workspace-profile";
 import { installFromTheMarketplace, readFromMarketplace, searchPacks } from "@/app/pack-actions";
 import { PHONE_TEXT_LINK } from "@/app/setup/phone";
-import { marketplaceSetUpPath, setsUp } from "@/app/use-pack/paths";
+import { fromPath, marketplaceSetUpPath, setsUp } from "@/app/use-pack/paths";
 import { useSlideOver } from "@/components/slide-over-host";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,7 +59,7 @@ function NotReachable({ pending, onCheck }: { pending: boolean; onCheck: () => v
 
 function Heading({ id, title, children }: { id: string; title: string; children?: React.ReactNode }) {
   return (
-    <div className="mb-2 flex flex-wrap items-baseline gap-x-3">
+    <div className="mb-3 flex flex-wrap items-baseline gap-x-3">
       <h2 id={id} className="text-base font-medium">{title}</h2>
       {children && <p className="text-sm text-muted-foreground">{children}</p>}
     </div>
@@ -131,8 +131,9 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
         onTag: (tag) => { panel.close(); ask({ ...NO_CHOICE, tag }); },
         install: async ({ assistantTexts }) => {
           // A Pack that sets something up is installed by the guided set-up, at "Set it up", which is where the person
-          // confirms what it asks. The whole page is loaded: the flow is drawn without the app around it.
-          if (setsUp(res.preview.items.map((i) => i.kind))) return window.location.assign(marketplaceSetUpPath(l.id, l.version));
+          // confirms what it asks. The whole page is loaded, with nothing of this one left open. The preview has been
+          // seen here, so the flow opens at its first question and "Use this pack" is pressed only once.
+          if (setsUp(res.preview.items.map((i) => i.kind))) return window.location.assign(fromPath(marketplaceSetUpPath(l.id, l.version), "preview"));
           added(unwrap(await installFromTheMarketplace(l.id, l.version, { assistantTexts })), res.preview);
         },
       });
@@ -141,7 +142,7 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
   const cards = (packs: { pack: MarketplaceListing; because?: string }[], labelledBy: string) => (
     // The columns follow the room the cards have, which beside two menus is far less than the screen's width.
     <div className="@container">
-      <ul aria-labelledby={labelledBy} className="grid gap-3 @md:grid-cols-2 @2xl:grid-cols-3">
+      <ul aria-labelledby={labelledBy} className="grid gap-4 sm:gap-6 @md:grid-cols-2 @2xl:grid-cols-3">
         {packs.map(({ pack: l, because }) => (
           <MarketplacePackCard key={l.id} listing={l} because={because} drawing={drawings[drawingName(l)]} installed={installed.includes(l.id)} pending={opening} onOpen={() => open(l)} viewer={viewer} numberStyle={numberStyle} />
         ))}
@@ -159,7 +160,7 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
   const firstFifty = <p className="text-sm text-muted-foreground">Showing the first 50 Packs the Marketplace found. Narrow the search or choose a filter to see others.</p>;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6 sm:space-y-8">
       <div className="space-y-2">
         <form role="search" className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); ask(choice); }}>
           <div className="relative min-w-0 flex-1 basis-40 sm:max-w-md">
@@ -215,12 +216,12 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
             </section>
           )}
           {rest.length > 0 && (
-            <section aria-labelledby="more-packs" className="space-y-3">
+            <section aria-labelledby="more-packs" className="space-y-5 sm:space-y-6">
               <Heading id="more-packs" title={suggested.length ? "More Packs" : "All Packs"}>
                 {!suggested.length && <>Suggestions come from your <Link href="/settings/workspace" className={PHONE_TEXT_LINK}>Workspace Profile</Link>.</>}
               </Heading>
               {parts.map((part) => part.title === null ? <div key={part.id}>{plainCards(part.packs, "more-packs")}</div> : (
-                <div key={part.id} className="space-y-1.5">
+                <div key={part.id} className="space-y-3">
                   <h3 id={`marketplace-${part.id}`} className="text-sm font-medium">{part.title} <span className="fig text-muted-foreground">{part.packs.length}</span></h3>
                   {plainCards(part.packs, `marketplace-${part.id}`)}
                 </div>

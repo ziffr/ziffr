@@ -36,6 +36,12 @@ describe("a Marketplace Pack's card", () => {
     expect(button.match(/active:[^ "]*translate[^ "]*/g)).toEqual(["active:not-aria-[haspopup]:translate-y-px"]);
   });
 
+  it("shows a Details cue that is only a picture: no second button or link", () => {
+    const host = new DOMParser().parseFromString(card(listing(), null), "text/html").body;
+    expect(host.querySelectorAll("button, a")).toHaveLength(1);
+    expect(host.querySelector('[aria-hidden="true"] > span')!.textContent!.trim()).toBe("Details");
+  });
+
   it("names author and New creator for a community Pack only, and never version, licence or tags", () => {
     const html = card(listing({ newCreator: true, tags: ["Sales"] }), null, true);
     for (const said of ["By Someone", "New creator", "Installed"]) expect(html).toContain(said);

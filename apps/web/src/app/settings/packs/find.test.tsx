@@ -140,6 +140,17 @@ describe("search, filters and tags", () => {
     expect(spies.searchPacks).toHaveBeenCalledTimes(2);
   });
 
+  it("opens the set-up at its first question: the preview was seen here", async () => {
+    spies.readFromMarketplace.mockResolvedValue({ ok: true, preview: { items: [{ kind: "dashboard" }] } });
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+    await show();
+    await act(async () => [...host.querySelectorAll<HTMLButtonElement>("li button")].find((b) => b.textContent === "Sales")!.click());
+    await wait(0);
+    await act(async () => spies.openPack.mock.calls[0]![0].install({ assistantTexts: false }));
+    expect(assign).toHaveBeenCalledWith("/use-pack/ziffr~sales~1.0.0?from=preview");
+    assign.mockRestore();
+  });
+
   it("shows the Packs with a tag pressed on a Pack's page, and takes the tag away again", async () => {
     spies.readFromMarketplace.mockResolvedValue({ ok: true, preview: { items: [] } });
     await show();
