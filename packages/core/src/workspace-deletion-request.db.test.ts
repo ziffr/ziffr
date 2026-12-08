@@ -152,6 +152,7 @@ describe("an Owner's Delete now", () => {
     await requestWorkspaceDeletion(w.actor(o1), "Secret Name Inc");
     vi.stubEnv("ZIFFR_SMTP_URL", "smtp://127.0.0.1:55425");
     vi.stubEnv("ZIFFR_MAIL_FROM", "Ziffr <ziffr@example.test>");
+    vi.stubEnv("ZIFFR_SITE_URL", "https://ziffr.example.test");
     const sent: { to: string; text: string }[] = [];
     await deleteWorkspaceNow(w.actor(o2), " Secret Name Inc ", async (mail) => { sent.push(mail); return { messageId: "x" }; });
     vi.unstubAllEnvs();
