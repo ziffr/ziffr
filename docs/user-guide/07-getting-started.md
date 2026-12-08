@@ -56,6 +56,8 @@ In that demo the line above the page ends with a countdown, "Resets in 9 min.", 
 
 Sign in with your work email: Ziffr sends you a sign-in link (on hosted Ziffr the sign-in page also offers a trial of your own, next to the demo; on a Ziffr that somebody else runs it has no trial), and the page then says **Check your email** with the address it went to; **Use another address** takes you back to the form. Then Ziffr welcomes you and asks you to give your Workspace a name, such as your name, your team or your company, and makes it when you choose **Create Workspace**. You become its Owner and can invite others later. If a colleague already uses Ziffr, ask them to invite you instead, so you join their Workspace.
 
+On hosted Ziffr you also get one email, **Welcome to Ziffr**, shortly after you join: your next step, where to find help, a link to **Your channels** and, for the Owner of a trial, how long it lasts, its limits and what happens at its end. A colleague who joins by invitation gets a shorter one; Guests get none.
+
 Making a Workspace is part of **First Steps**, which the next section describes.
 
 ## The Upgrade box

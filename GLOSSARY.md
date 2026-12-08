@@ -868,6 +868,10 @@ _Avoid_: Banner, notification (a message sent through a Delivery Preference), to
 A short mail about one thing Ziffr can do that the person has not used yet: a heading, a few sentences, mostly a moving picture, and one button that opens the right screen (spec 0091). Only a person who said yes gets Tips, and only they can say yes; one yes or no and one rhythm for a person, however many Workspaces they are in. It is for a person with a sign-in who is an Owner, Admin or Member of a Workspace: never a Contact, a Guest, a demo visitor, a blocked person or one whose account waits to be deleted. Ziffr takes the first Tip of a fixed list that the person can use, has not used and has not had, decided only from what that person may see; the first comes the day after the yes, the next four three days apart, then one a week, and after the first eight at most one in two weeks. When none fits, nothing is sent. The words are the same for everyone and name no Metric, value, Workspace or person. Not an Announcement (a line above every screen), not a Heads-up (found in a person's own Metrics), not an Alert (a person's own standing request on one Metric) and never a Prompt.
 _Avoid_: Newsletter, nudge, campaign, drip
 
+**Welcome Email**:
+One short mail to a person who has just joined, sent once, where the Installation has it switched on (meant for hosted Ziffr): what Ziffr is, the one next step, the user guide, the YouTube channel and Your channels. The Owner of a Trial Workspace also reads the trial's terms; a colleague who joined gets a shorter one. Only for a person who made their sign-in after it was switched on and is an Owner, Admin or Member: never the demo, a Guest, a Contact or a Release List Recipient. Its words are fixed and name no person or Workspace. Not a Tip (which needs the person's yes) and not an Invitation.
+_Avoid_: Onboarding mail, welcome message
+
 **Share**:
 Giving another user or a Group access to a metric or a dashboard. Sharing a dashboard also gives view access to every metric on it.
 _Avoid_: Invite, publish

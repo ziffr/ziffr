@@ -45,9 +45,9 @@ export function tipsSender(settings: Settings): string | null {
   return isAddress(raw.match(/<([^>]+)>\s*$/)?.[1] ?? raw) ? raw : null;
 }
 
-/** Failures that happen before a mail server can have taken a message: the connection or the sign-in to it. A time-out
+/** Failures (also asked by the Welcome Email) that happen before a mail server can have taken a message: the connection or the sign-in to it. A time-out
  * or a dropped connection is not among them, since the message may be on its way. */
-const neverLeft = (e: unknown) => {
+export const neverLeft = (e: unknown) => {
   const { code, syscall } = (e ?? {}) as { code?: string; syscall?: string };
   return ["EAUTH", "EDNS", "EPRIVATEHOST", "EBADADDRESS"].includes(code ?? "") || syscall === "connect" || syscall === "getaddrinfo";
 };
