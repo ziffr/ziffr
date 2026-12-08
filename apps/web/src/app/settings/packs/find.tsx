@@ -221,7 +221,7 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
                 {!suggested.length && <>Suggestions come from your <Link href="/settings/workspace" className={PHONE_TEXT_LINK}>Workspace Profile</Link>.</>}
               </Heading>
               {parts.map((part) => part.title === null ? <div key={part.id}>{plainCards(part.packs, "more-packs")}</div> : (
-                <div key={part.id} className="space-y-3">
+                <div key={part.id} className="space-y-4">
                   <h3 id={`marketplace-${part.id}`} className="text-sm font-medium">{part.title} <span className="fig text-muted-foreground">{part.packs.length}</span></h3>
                   {plainCards(part.packs, `marketplace-${part.id}`)}
                 </div>
