@@ -10,7 +10,7 @@ const config: WorkflowConfig = {
   dueWorkingDays: 3,
   steps: [
     { type: "remind", daysBefore: 1 },
-    { type: "approve", approvers: ["ben", "sara", "gone"] },
+    { type: "approve", approvers: ["ben", "sara", "gone"], standIns: { ben: "sara", sara: "gone", gone: "ben" } },
     { type: "tell", id: "t", condition: { kind: "below", value: "1" }, people: ["ben", "gone"], groups: [1, 2], webhooks: ["hook-of-the-demo"] },
     { type: "checklist", id: "a", text: "Look", kind: "info", day: 1, people: ["sara"], groups: [1], readGroup: 1 },
     { type: "checklist", id: "b", text: "Tick", kind: "tick", assignee: "ben", standIn: "gone", dueWorkingDays: 2 },
@@ -25,7 +25,7 @@ describe("a Workflow copied from the demo", () => {
   it("names the copy's people, Groups and dashboard, and carries no Webhook", () => {
     expect(steps).toEqual([
       { type: "remind", daysBefore: 1 },
-      { type: "approve", approvers: ["p-ben", "me"] },
+      { type: "approve", approvers: ["p-ben", "me"], standIns: { "p-ben": "me" } },
       { type: "tell", id: "t", condition: { kind: "below", value: "1" }, people: ["p-ben"], groups: [11], webhooks: [] },
       { type: "checklist", id: "a", text: "Look", kind: "info", day: 1, people: ["me"], groups: [11], readGroup: 11 },
       { type: "checklist", id: "b", text: "Tick", kind: "tick", assignee: "p-ben", standIn: null, dueWorkingDays: 2 },

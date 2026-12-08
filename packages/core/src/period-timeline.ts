@@ -8,6 +8,7 @@
 // words, opened from their seal here and nowhere else. A value with a Value Note (spec 0064) is only marked "with a
 // note", for whom the note core says may read it; no word of a note is on a timeline.
 import { db } from "./db";
+import { awayApproval } from "./workflow-engine";
 import { openWorkflowRow } from "./workflow-rows";
 import { mayReadItem } from "./checklist-rules";
 import { periodFinishedAt } from "./period-finished";
@@ -215,6 +216,21 @@ export async function workflowPeriods(actor: Actor | KeyActor, workflowId: numbe
   return [...out].sort().reverse().slice(0, Math.max(1, Math.min(24, Math.floor(limit))));
 }
 
+/** An Approval that stays with an Away Approver because nobody else may take it says why (spec 0094): only for a task the
+ * viewer may read (`readable`), and never with the value. The caller leaves a Guest out. */
+async function awayLines(ws: string, states: { metric_id: unknown; state: unknown; approval_action_id: unknown }[], day: string, readable: ReadonlyMap<number, unknown>, named: (id: number) => string | null, nameOf: (id: string) => string): Promise<Raw[]> {
+  const out: Raw[] = [];
+  for (const s of states) {
+    const actionId = s.approval_action_id as number | null;
+    if (s.state !== "approval" || !actionId || !readable.has(actionId)) continue;
+    const away = await awayApproval(ws, actionId, day);
+    if (!away || away.to) continue;
+    const metricId = s.metric_id as number;
+    out.push({ at: new Date(), kind: "approval_asked", metric: named(metricId), text: `${nameOf(away.approverId)} is Away and nobody else may take the approval of ${named(metricId)}, so it waits for them`, metricId, path: `/actions/${actionId}` });
+  }
+  return out;
+}
+
 /** A Workflow's period as the actor may see it: ordered events, grouped where that reads better, with "N of M in". A
  * Metric they cannot see is a count ("1 value"), never a name or a word. `period` is a period's first day. */
 export async function periodTimeline(actor: Actor | KeyActor, workflowId: number, period: string): Promise<PeriodTimeline> {
@@ -244,7 +260,7 @@ export async function periodTimelineAbout(actor: Actor | KeyActor, workflowId: n
     db().from("prompts").select("id, metric_id, submitter_id, sent_at").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period).order("sent_at").order("id"),
     db().from("observations").select("id, metric_id, value, value_sealed, submitter_id, entered_by, created_at").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period).order("created_at").order("id"),
     db().from("actions").select("id, metric_id, asker_id, assignee_id, read_group_id, purpose, kind, question, created_at, workspace_id, moved_from, moved_by").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period).order("id"),
-    db().from("period_states").select("metric_id, state, updated_at").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period),
+    db().from("period_states").select("metric_id, state, updated_at, approval_action_id").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period),
     // The Workflow's Checklist Tasks of the period: no Metric, so they are found by their Workflow.
     db().from("actions").select("id, asker_id, assignee_id, previous_assignee_id, read_group_id, status, question, created_at, updated_at, workspace_id, metric_id").eq("workspace_id", ws).eq("workflow_id", workflowId).eq("purpose", "checklist").eq("period_start", period).order("id"),
   ]);
@@ -367,6 +383,7 @@ export async function periodTimelineAbout(actor: Actor | KeyActor, workflowId: n
     const seen = visible.has(s.metric_id as number);
     raw.push({ at: new Date(s.updated_at as string), kind: s.state, metric: seen ? named(s.metric_id as number) : null, metricId: s.metric_id as number });
   }
+  if (actor.role !== "guest") raw.push(...await awayLines(ws, states ?? [], localTime(new Date(), zone).day, actionById, named, nameOf));
   for (const s of snapshots ?? []) {
     const dash = dashboards.find((d) => d.id === s.dashboard_id)!;
     raw.push({ at: new Date(s.shown_at as string), kind: "snapshot", metric: null, text: `Snapshot ${s.label} of ${dash.name} is ready`, path: `/dashboards/${dash.id}/snapshots/${s.id}` });

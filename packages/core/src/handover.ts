@@ -19,13 +19,13 @@ export async function ownedBy(actor: Actor, personId: string) {
   return { metric, dashboard, deck, template, theme, workflow } satisfies Record<Exclude<VersionType, "widget" | "snapshot">, number[]>;
 }
 
-type StepRow = { type?: string; assignee?: string | null; standIn?: string; people?: string[] };
+type StepRow = { type?: string; assignee?: string | null; standIn?: string; people?: string[]; standIns?: Record<string, string> };
 
 /** Takes a leaver out of the Workflow steps that name them (spec 0045): a Checklist Item's Assignee becomes nobody (the
  * item pauses until the owner picks someone) and its Stand-in goes, and they leave the people an item for information or a
  * Send Snapshot step sends to, so someone invited again later is not told by these steps until the owner names them
  * again. Only those fields change, in the stored config, so the sealed words stay at their places (`steps.<i>.text`).
- * Approvers are taken out by `hand_over` in the database. */
+ * Approvers are taken out by `hand_over` in the database; here goes every Approver's Stand-in that is them or was for them. */
 async function dropFromWorkflowSteps(ws: string, personId: string): Promise<void> {
   const { data: flows, error } = await db().from("workflows").select("id").eq("workspace_id", ws);
   // The member is already removed: a failure here is logged, never undoes that. Messages still check membership when they leave.
@@ -40,6 +40,12 @@ async function dropFromWorkflowSteps(ws: string, personId: string): Promise<void
       const steps = (f.config as { steps?: StepRow[] } | null)?.steps ?? [];
       let changed = false;
       const next = steps.map((s) => {
+        if (s?.type === "approve") {
+          const kept = Object.entries(s.standIns ?? {}).filter(([a, b]) => a !== personId && b !== personId);
+          if (kept.length === Object.keys(s.standIns ?? {}).length) return s;
+          changed = true;
+          return { ...s, standIns: Object.fromEntries(kept) };
+        }
         if (s?.type !== "checklist" && s?.type !== "send_snapshot") return s;
         const out: StepRow = { ...s };
         if (out.assignee === personId) { out.assignee = null; changed = true; }

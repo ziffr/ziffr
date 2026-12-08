@@ -45,7 +45,12 @@ export function mappedWorkflow(config: WorkflowConfig, maps: Pick<CopyMaps, "per
   const step = (s: WorkflowStep): WorkflowStep[] => {
     if (s.type === "approve") {
       const approvers = people(s.approvers);
-      return approvers.length ? [{ ...s, approvers }] : [];
+      // A Stand-in is carried only where both people have a counterpart; the demo's own map is never spread into the copy.
+      const standIns = Object.entries(s.standIns ?? {}).flatMap(([a, b]) => {
+        const [from, to] = [maps.person.get(a), maps.person.get(b)];
+        return from && to ? [[from, to] as const] : [];
+      });
+      return approvers.length ? [{ ...s, approvers, ...(s.standIns ? { standIns: Object.fromEntries(standIns) } : {}) }] : [];
     }
     if (s.type === "tell") return [{ ...s, people: people(s.people), groups: groups(s.groups), webhooks: [] }];
     if (s.type === "send_snapshot") return [{ ...s, dashboardId: maps.dashboard.get(s.dashboardId) ?? 0, people: people(s.people), groups: groups(s.groups) }];

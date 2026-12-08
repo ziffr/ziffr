@@ -73,6 +73,7 @@ export function NewWorkflowFromTemplate({ templates, people }: { templates: Work
   const [picked, setPicked] = useState<number | null>(null);
   const [name, setName] = useState("");
   const [approvers, setApprovers] = useState<string[]>([]);
+  const [standIns, setStandIns] = useState<string[]>([]);
   const [pending, start] = useTransition();
   const router = useRouter();
   const t = templates.find((x) => x.id === picked) ?? null;
@@ -80,7 +81,7 @@ export function NewWorkflowFromTemplate({ templates, people }: { templates: Work
   const ready = !!t && approvers.length === wanted && approvers.every(Boolean) && new Set(approvers).size === wanted;
   const make = () => start(async () => {
     try {
-      const id = unwrap(await createWorkflowFromTemplate(t!.id, name, approvers));
+      const id = unwrap(await createWorkflowFromTemplate(t!.id, name, approvers, standIns));
       setOpen(false);
       router.push(`/workflows?id=${id}`);
     } catch (e) {
@@ -97,7 +98,7 @@ export function NewWorkflowFromTemplate({ templates, people }: { templates: Work
           <form className="space-y-4 text-sm" onSubmit={(e) => { e.preventDefault(); if (ready) make(); }}>
             <label className="block">
               <span className="mb-1 block text-xs font-medium">Template</span>
-              <NativeSelect className="w-full" value={picked ?? ""} onChange={(e) => { const id = e.target.value ? Number(e.target.value) : null; setPicked(id); const next = templates.find((x) => x.id === id); setApprovers(next ? Array(approversWanted(next)).fill("") : []); }}>
+              <NativeSelect className="w-full" value={picked ?? ""} onChange={(e) => { const id = e.target.value ? Number(e.target.value) : null; setPicked(id); const next = templates.find((x) => x.id === id); setApprovers(next ? Array(approversWanted(next)).fill("") : []); setStandIns([]); }}>
                 <option value="">Choose a Workflow Template</option>
                 {templates.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </NativeSelect>
@@ -111,13 +112,22 @@ export function NewWorkflowFromTemplate({ templates, people }: { templates: Work
                 </ol>
                 <label className="block"><span className="mb-1 block text-xs font-medium">Name</span><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={t.name} /></label>
                 {approvers.map((a, i) => (
-                  <label key={i} className="block">
-                    <span className="mb-1 block text-xs font-medium">Approver {wanted > 1 ? i + 1 : ""}</span>
-                    <NativeSelect className="w-full" value={a} onChange={(e) => setApprovers(approvers.map((x, j) => (j === i ? e.target.value : x)))}>
-                      <option value="">Choose a person</option>
-                      {people.map((p) => <option key={p.id} value={p.id} disabled={approvers.includes(p.id) && a !== p.id}>{p.name}</option>)}
-                    </NativeSelect>
-                  </label>
+                  <div key={i} className="space-y-2">
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-medium">Approver {wanted > 1 ? i + 1 : ""}</span>
+                      <NativeSelect className="w-full" value={a} onChange={(e) => setApprovers(approvers.map((x, j) => (j === i ? e.target.value : x)))}>
+                        <option value="">Choose a person</option>
+                        {people.map((p) => <option key={p.id} value={p.id} disabled={approvers.includes(p.id) && a !== p.id}>{p.name}</option>)}
+                      </NativeSelect>
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-medium">Stand-in while they are Away (optional)</span>
+                      <NativeSelect className="w-full" value={standIns[i] ?? ""} onChange={(e) => setStandIns(approvers.map((_, j) => (j === i ? e.target.value : standIns[j] ?? "")))}>
+                        <option value="">No Stand-in</option>
+                        {people.filter((p) => !approvers.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                      </NativeSelect>
+                    </label>
+                  </div>
                 ))}
               </>
             )}

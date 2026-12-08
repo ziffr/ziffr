@@ -260,6 +260,11 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
     // Then the catch-up of the Send Snapshot step: a period may have finished while nothing changed (a Task closed by the owner, a step added).
     try { log.push(...(await runSendSnapshot(workspaceId, wf, metrics, asOf, yearStart))); } catch (e) { console.error("Send Snapshot could not be run:", e instanceof Error ? e.message : e); }
   }
+  // Open Approvals whose Approver is now Away go on (spec 0094). The Workspace's daily run looks at those of every
+  // Workflow, also one with an Asking Schedule of its own, whose next run may be weeks off. Before the digests below.
+  const flowOf = new Map((rows ?? []).map((r) => [Number(r.id), r.workflow_id as number]));
+  const moving = metrics.filter((m) => !m.formula && !m.archived_at && !skip?.has(flowOf.get(m.id)!) && (typeof scope === "string" || flowOf.get(m.id) === scope.workflowId));
+  try { log.push(...(await moveAwayApprovals(workspaceId, asOf, moving, yearStart))); } catch (e) { console.error("Approvals of Away Approvers could not be moved:", e instanceof Error ? e.message : e); }
   // A whole run tells each Approver once what waits for them (spec 0080 ticket 16); a run of one Workflow or of what has no
   // schedule does not, and a failure never fails the run.
   if (scope === "all") {
@@ -643,13 +648,15 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
     return ["nobody else can approve it: its submitter checks it"];
   }
   if ((reasons.length || every) && approvers.length) {
-    const actionId = await requestApproval(ctx, approvers[0], submitterId, reasons, Number(value.value), opts.withheld);
     // An Unusual Value waits for Approval: the Webhooks that chose it hear of the Metric and period, never of the value.
-    if (!(await write({ state: "approval", approval_step: 0, approval_action_id: actionId, approval_for: submitterId, note: reasons.join("; ") }))) return withdraw(actionId);
+    const asked = await askApproval(ctx, approvers[0],
+      (round) => requestApproval(ctx, approvers[0], submitterId, reasons, Number(value.value), opts.withheld, round),
+      async (actionId) => Boolean(await write({ state: "approval", approval_step: 0, approval_action_id: actionId, approval_for: submitterId, note: reasons.join("; ") })));
+    if (!asked.holder) return withdraw(asked.actionId);
     // Queued after the state is set, so a send can never see the value as published.
     if (reasons.length) await queueWebhookEvent(ctx.ws, "value.unusual", { type: "workflow" }, { metricId, period });
     const why = !reasons.length ? "every value is approved" : opts.withoutDetails ? "unusual" : `unusual (${reasons.join("; ")})`;
-    return [`${why}, approval asked${opts.withoutDetails ? "" : ` from ${approvers[0]}`}`];
+    return [`${why}, approval asked${opts.withoutDetails ? "" : ` from ${asked.holder}`}`];
   }
   const published = await publish(ctx, undos);
   return published ? [published] : null;
@@ -855,6 +862,78 @@ export async function approvalTakersAmong(ws: string, actionId: number, personId
   return may;
 }
 
+/** Who of these people is Away on a day (GLOSSARY: Away). */
+async function awayAmong(personIds: string[], day: string): Promise<Set<string>> {
+  const { data, error } = await db().from("away").select("user_id").in("user_id", personIds).lte("starts", day).gte("ends", day);
+  if (error) throw new Error("Ziffr could not read who is Away.", { cause: error });
+  return new Set((data ?? []).map((a) => String(a.user_id)));
+}
+
+/** For a waiting Approval whose Approver is Away on `day` (spec 0094): who takes it, the first of their Stand-in, the
+ * Metric's owner and the Workflow's owner who may and is not Away, or nobody. Null when no Approval waits there or its
+ * Approver is not Away. */
+export async function awayApproval(ws: string, actionId: number, day: string): Promise<{ approverId: string; to: string | null } | null> {
+  const w = await waitingApproval(ws, actionId);
+  if (!w) return null;
+  const approverId = w.a.assignee_id as string;
+  if (!(await awayAmong([approverId], day)).size) return null;
+  const { round } = await roundOf(w.ctx, w.state, w.a);
+  const order = [round.step?.standIns?.[round.named[round.index]], w.ctx.m.owner_id, w.ctx.wf.owner_id].filter((p): p is string => Boolean(p));
+  const may = await approvalTakersAmong(ws, actionId, [...new Set(order)]);
+  const away = may.length ? await awayAmong(may, day) : new Set<string>();
+  return { approverId, to: may.find((p) => !away.has(p)) ?? null };
+}
+
+/** Moves a waiting Approval on from an Away Approver, if somebody may take it. Returns who has it then, else null. It never
+ * fails its caller: what did not move stays with the Approver, and the next run tries again. */
+async function moveIfAway(ws: string, actionId: number, day: string): Promise<string | null> {
+  try {
+    const found = await awayApproval(ws, actionId, day);
+    if (!found?.to) return null;
+    await moveApproval(ws, actionId, found.to, { kind: "away" });
+    return found.to;
+  } catch (e) {
+    console.error("An Approval of an Away Approver could not be moved:", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
+/** Asks for a new Approval and has `record` write it on the period. One due to an Away Approver goes at once to who takes
+ * it, without a request to them; with nobody to take it they are asked as ever. `holder` is who has it, null when
+ * `record` refused. */
+async function askApproval(ctx: Ctx, approver: string, ask: (round: TaskRound) => Promise<number | null>, record: (actionId: number | null) => Promise<boolean>): Promise<{ actionId: number | null; holder: string | null }> {
+  const day = ctx.asOf ?? (await todayIn(ctx.ws));
+  let send = null as (() => Promise<void>) | null;
+  const actionId = await ask((await awayAmong([approver], day)).size ? { sendLater: (s) => { send = s; } } : {});
+  if (!(await record(actionId))) return { actionId, holder: null };
+  if (!send || actionId === null) return { actionId, holder: approver };
+  const to = await moveIfAway(ctx.ws, actionId, day);
+  if (to) return { actionId, holder: to };
+  if (await waitingApproval(ctx.ws, actionId)) await send();
+  return { actionId, holder: approver };
+}
+
+/** The open Approvals of these Metrics whose Approver became Away go on (spec 0094). Running it again moves nothing: a move
+ * only goes to someone who is not Away, and one nobody may take stays as it is, without a word to anyone. */
+async function moveAwayApprovals(ws: string, day: string, metrics: Metric[], yearStart: YearStart): Promise<string[]> {
+  if (!metrics.length) return [];
+  const { data: states, error } = await db().from("period_states").select("metric_id, period_start, approval_action_id").eq("workspace_id", ws)
+    .in("metric_id", metrics.map((m) => m.id)).eq("state", "approval").not("approval_step", "is", null).not("approval_action_id", "is", null);
+  if (error) throw new Error("The waiting Approvals could not be read.", { cause: error });
+  if (!states?.length) return [];
+  const { data: tasks, error: unread } = await db().from("actions").select("id, assignee_id").eq("workspace_id", ws).eq("status", "open").in("id", states.map((s) => s.approval_action_id as number));
+  if (unread) throw new Error("The waiting Approvals could not be read.", { cause: unread });
+  const away = await awayAmong([...new Set((tasks ?? []).map((t) => t.assignee_id as string))], day);
+  const log: string[] = [];
+  for (const task of tasks ?? []) {
+    if (!away.has(task.assignee_id as string) || !(await moveIfAway(ws, task.id as number, day))) continue;
+    const state = states.find((s) => s.approval_action_id === task.id)!;
+    const m = metrics.find((x) => x.id === state.metric_id)!;
+    log.push(`${m.name}, ${periodLabel(state.period_start as string, m.period, yearStart)}: approval moved, its Approver is Away`);
+  }
+  return log;
+}
+
 /** Why an Approval moves: its Approver is Away (a Workflow run), or a person handed it over. `holder` is the Approver
  * that person was checked against. */
 export type ApprovalMove = { kind: "away" } | { kind: "handed_over"; by: string; holder: string };
@@ -866,7 +945,7 @@ const NOT_MOVED = "The approval could not be moved. Try again.";
  * gets an ordinary Approval task, the previous one is told, and the Audit Log keeps from whom, to whom and why. It
  * decides nothing about the value and puts it in no record or notice. Who may ask for a move is the caller's check
  * (approval-hand-over.ts); who may take it is checked here. Returns the new task's id. */
-export async function moveApproval(ws: string, actionId: number, to: string, why: ApprovalMove, source: ChangeSource = FROM_APP): Promise<number> {
+export async function moveApproval(ws: string, actionId: number, to: string, why: ApprovalMove, source: ChangeSource = why.kind === "away" ? { type: "workflow" } : FROM_APP): Promise<number> {
   const w = await waitingApproval(ws, actionId);
   if (!w) throw new Error(NOT_WAITING);
   const { a, state, ctx } = w;
@@ -963,9 +1042,10 @@ export async function approve(ws: string, actionId: number, by: string, source: 
   const next = (state.approval_step ?? 0) + 1;
   if (next < approvers.length) {
     // A round whose task was not asked by the one it is about withholds the value from them to the end.
-    const nextAction = await requestApproval(ctx, approvers[next], from, (state.note ?? "").split("; ").filter(Boolean), Number(value?.value), a.asker_id !== from, { row: { earlier_approvers: [...(a.earlier_approvers ?? []), by] } });
-    await setState(a.metric_id, a.period_start, { state: "approval", approval_step: next, approval_action_id: nextAction, approval_for: from, note: state.note });
-    return `Approved; ${approvers[next]} approves next.`;
+    const asked = await askApproval(ctx, approvers[next],
+      (round) => requestApproval(ctx, approvers[next], from, (state.note ?? "").split("; ").filter(Boolean), Number(value?.value), a.asker_id !== from, { ...round, row: { earlier_approvers: [...(a.earlier_approvers ?? []), by] } }),
+      async (nextAction) => { await setState(a.metric_id, a.period_start, { state: "approval", approval_step: next, approval_action_id: nextAction, approval_for: from, note: state.note }); return true; });
+    return `Approved; ${asked.holder} approves next.`;
   }
   const published = await publishDecided(ctx, actionId);
   if (!published) return "Approved; a newer value came in, and it is checked instead.";
