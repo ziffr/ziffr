@@ -30,8 +30,10 @@ let host: HTMLElement; let root: Root;
 async function draw(chart: ResultChart | undefined) {
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
   await act(async () => { root.render(<ResultCharts chart={chart} describedBy="words" style="1,234.5" yearStart={1} />); });
-  // The forecast's chart code is a separate chunk, fetched on first draw; wait for it.
-  await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+  // The forecast's chart code is a separate chunk, fetched on first draw; on a busy machine that takes a while, so wait for its line.
+  const until = Date.now() + 4000;
+  do await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+  while (chart?.some((p) => p.kind === "forecast") && !host.querySelector("path.recharts-line-curve") && Date.now() < until);
 }
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 

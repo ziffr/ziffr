@@ -45,7 +45,12 @@ function SidebarEntry() { const open = useOpenHelp("/guide"); return <button typ
 let host: HTMLElement; let root: Root;
 const inPanel = (text: string) => [...dialog()!.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent!.includes(text))!;
 const dialog = () => document.querySelector<HTMLElement>("[data-slide-over]");
-const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 40)); });
+const pause = () => act(async () => { await new Promise((r) => setTimeout(r, 40)); });
+// The index and the pages arrive in their own time, which on a busy machine is more than one pause: wait while the panel says it is loading.
+const tick = async () => {
+  const until = Date.now() + 4000;
+  do await pause(); while (dialog()?.textContent?.includes("Loading") && Date.now() < until);
+};
 const button = () => host.querySelector<HTMLButtonElement>("button[aria-label='Help for this screen']")!;
 function type(input: HTMLInputElement, value: string) {
   const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
