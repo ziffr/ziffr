@@ -2,7 +2,7 @@
 // frame. The frame is another origin, so everything it says is untrusted input and is read here, strictly.
 
 /** Where a payment or the billing portal may take the whole page: Stripe's own two hosts, nothing else. */
-export const PAYMENT_HOSTS: readonly string[] = ["checkout.stripe.com", "billing.stripe.com"];
+const PAYMENT_HOSTS: readonly string[] = ["checkout.stripe.com", "billing.stripe.com"];
 
 /** What the frame may say. */
 export type FrameMessage = { type: "ready" } | { type: "reload" } | { type: "height"; height: number } | { type: "leave"; url: string };
