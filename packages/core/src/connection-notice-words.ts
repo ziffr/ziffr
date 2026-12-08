@@ -58,7 +58,7 @@ export function connectedWords(n: { service: ChatService; workspace: string; whe
   const service = SERVICE[n.service];
   const found = n.by === "email";
   const action = found
-    ? `If this is your account, there is nothing to do. If it is not, open Connectors with the workspace “${n.workspace}” chosen, choose Link my ${service} account and send the code from your own ${service} account: it replaces this one. Tell an Owner or Admin of the workspace too; they can disconnect ${service}.`
+    ? `If this is your account, there is nothing to do. If it is not, open Connectors with the workspace “${n.workspace}” chosen, choose Link another account under ${service === "Teams" ? "Microsoft Teams" : service} and send the code from your own ${service} account: it replaces this one. Tell an Owner or Admin of the workspace too; they can disconnect ${service}.`
     : `If this was you, there is nothing to do. If it was not, ${n.disconnect ? "open the link below and press Disconnect" : `open Connectors with the workspace “${n.workspace}” chosen and choose ${OWN_DISCONNECT[n.service]} there`}, then tell an Owner or Admin of the workspace.`;
   return {
     subject: `${service} was connected to you in Ziffr`,

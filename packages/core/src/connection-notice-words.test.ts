@@ -19,7 +19,7 @@ describe("the notices", () => {
     expect(connectedWords({ ...base, by: "code", disconnect: true }).text).toMatch(/open the link below and press Disconnect/);
     expect(connectedWords({ ...base, by: "code", disconnect: false }).text).toMatch(/open Connectors with the workspace “Acme” chosen and choose Disconnect there/);
     expect(connectedWords({ ...base, service: "slack", by: "code", disconnect: false }).text).toMatch(/choose Forget me on Slack there/);
-    expect(connectedWords({ ...base, service: "slack", by: "email", disconnect: false }).text).toMatch(/found your Slack account by your email address[\s\S]*Link my Slack account/);
+    expect(connectedWords({ ...base, service: "slack", by: "email", disconnect: false }).text).toMatch(/found your Slack account by your email address[\s\S]*Link another account under Slack/);
     expect(disconnectedWords({ ...base, member: false }).text).toMatch(/use your personal form/);
     expect(disconnectedWords({ ...base, member: true }).text).toMatch(/open Connectors/);
     expect(summaryWords({ ...base, member: true }).text).toMatch(/holds back further emails[\s\S]*Open Connectors[\s\S]*tell an Owner or Admin/);

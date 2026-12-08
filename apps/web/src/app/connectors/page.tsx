@@ -1,18 +1,20 @@
-// Connectors → Channels (spec 0021; GLOSSARY: Connector): the Slack and Telegram connections and one card per Connector.
+// Connectors → Channels (spec 0021; GLOSSARY: Connector): one row per channel, each with the Workspace's setup and the person's own link.
 // AI assistants have their own place, Connected assistants, with a line pointing there (#532).
 import Link from "next/link";
-import { currentActor } from "@/lib/viewer";
 import { signedInActor } from "@/lib/installation";
 import { isInstallationAdmin } from "@ziffr/core/installation-admins";
 import { installationHref } from "@ziffr/core/admin-address";
 import { emailOptedOut } from "@ziffr/core/email-opt-out";
-import { inboundOn, mailOn } from "@ziffr/core/mail";
+import { inboundOn } from "@ziffr/core/mail";
 import { slackConnection } from "@ziffr/core/slack-connection";
 import { mySlackLink, slackOptedOut } from "@ziffr/core/slack-people";
 import { telegramConnection } from "@ziffr/core/telegram-connection";
 import { myTelegramLink, telegramOptedOut } from "@ziffr/core/telegram-people";
 import { isDemo } from "@/lib/auth";
-import { ChannelCards } from "./channels";
+import { CONNECTORS } from "@ziffr/core/connectors/index";
+import { currentActor, myWorkspaces, viewerId } from "@/lib/viewer";
+import { EmailRow, TryLink, UnofferedRow } from "./channels";
+import type { ChannelId } from "./channel-row";
 import { OptedOutNote } from "./opted-out";
 import { SlackPanel } from "./slack-panel";
 import { TeamsPanel } from "./teams-panel";
@@ -43,7 +45,7 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
   // The Slack connection comes as its name only; its token never leaves the core (spec 0007). Telegram's bot comes as
   // its username only; its token stays in the environment (spec 0016). Teams comes as who connected and when. Only whether the person runs the Installation
   // is passed on, for a link.
-  const [optedOut, demo, slack, slackLink, slackStopped, telegram, telegramLink, telegramStopped, { slack: outcome }, installer, ways, mail, inbound] = await Promise.all([emailOptedOut(actor), isDemo(), slackConnection(actor), mySlackLink(actor), slackOptedOut(actor), telegramConnection(actor), myTelegramLink(actor), telegramOptedOut(actor), searchParams, signedInActor(), whatWorksHere(actor), mailOn(), inboundOn()]);
+  const [optedOut, demo, slack, slackLink, slackStopped, telegram, telegramLink, telegramStopped, { slack: outcome }, installer, ways, inbound] = await Promise.all([emailOptedOut(actor), isDemo(), slackConnection(actor), mySlackLink(actor), slackOptedOut(actor), telegramConnection(actor), myTelegramLink(actor), telegramOptedOut(actor), searchParams, signedInActor(), whatWorksHere(actor), inboundOn()]);
   // Nothing of Teams unless it is set up here (spec 0076): connecting for Owners and Admins, and for every member
   // their own link once an organisation is connected.
   const [teams, teamsLink, teamsStopped] = await Promise.all([teamsConnection(actor), myTeamsLink(actor), teamsOptedOut(actor)]);
@@ -56,16 +58,37 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
   // Meta tells the templates' state when asked (no webhook): once a minute at most, and a failure leaves the old state.
   if (!guest) await refreshWhatsAppTemplatesForPage(actor).catch(() => undefined);
   const whatsapp = guest ? null : await getWhatsAppStatus(actor);
+  // The name of the Workspace looked at: read from the person's own memberships only. The demo is nobody's.
+  const mine = demo ? [] : await myWorkspaces(await viewerId());
+  const workspaceName = mine.find((w) => w.id === actor.workspaceId)?.name ?? "this Workspace";
+  const wayOf = (id: string) => ways.find((w) => w.way === id);
+  const head = (id: Exclude<ChannelId, "email">) => ({ connected: wayOf(id)?.state === "real" && (id !== "telegram" || telegram.bot !== null), sentence: CONNECTORS[id].blurb });
+  const installation = runsIt ? installationHref("/installation") : null;
+  // A chat app with nothing to do here: described for the Workspace's people, left out for a Guest.
+  const unoffered = (id: Exclude<ChannelId, "email">, label: string) => !guest && <UnofferedRow id={id} label={label} sentence={CONNECTORS[id].blurb} way={wayOf(id)} demo={demo} canTry={Boolean(CONNECTORS[id].sourceId)} installationHref={id === "slack" || id === "telegram" ? installation : null} />;
+  const hasSlack = slack.enabled || Boolean(slack.team);
+  const hasTeams = teams.enabled || Boolean(teamsLink);
+  const nothing = guest && !hasSlack && !hasTeams && !telegram.configured;
+  // A trial's limit is the same for every way, so it is said once.
+  const limit = guest ? null : wayOf("email")?.limit;
   return (
-    <div className="space-y-12">
+    <div className="max-w-5xl space-y-3">
+      {!nothing && (
+        <p className="max-w-prose pb-1 text-sm">
+          {demo ? wayOf("email")?.reason : guest ? `Your chat links here count for ${workspaceName} only.` : `Chat apps are set up for ${workspaceName} only.${mine.length > 1 ? " Each of your Workspaces is set up separately." : ""}`}
+          {limit ? ` ${limit}` : ""}
+        </p>
+      )}
       {toYourself && <PracticePanel ways={toYourself} />}
-      {optedOut && <OptedOutNote />}
-      {(slack.enabled || slack.team) && <SlackPanel connection={slack} link={slackLink} stopped={slackStopped} notice={outcome ? SLACK_OUTCOME[String(outcome)] : undefined} />}
-      {(teams.enabled || teamsLink) && <TeamsPanel connection={teams.enabled ? teams : null} link={teamsLink} stopped={teamsStopped} />}
-      {telegram.configured && <TelegramPanel connection={telegram} linked={Boolean(telegramLink)} stopped={telegramStopped} />}
-      {whatsapp && (whatsapp.available || whatsapp.connected) && <WhatsAppPanel status={whatsapp} linked={Boolean(await myWhatsAppLink(actor))} />}
-      {guest && !slack.enabled && !slack.team && !teams.enabled && !teamsLink && !telegram.configured && <p className="text-sm text-muted-foreground">No chat app is set up for you here. Messages that Ziffr sends you appear in the Outbox.</p>}
-      {!guest && <ChannelCards demo={demo} email={mail ? (inbound ? "both" : "send") : "off"} slack={slack.team ? "connected" : "off"} telegram={telegram.enabled ? "on" : "off"} ways={ways} installationHref={runsIt ? installationHref("/installation") : null} />}
+      {guest && optedOut && <OptedOutNote />}
+      {!guest && <EmailRow way={wayOf("email")} replies={inbound} optedOut={optedOut} demo={demo} installationHref={wayOf("email")?.state === "simulated" ? installation : null} />}
+      {hasSlack ? <SlackPanel connection={slack} link={slackLink} stopped={slackStopped} notice={outcome ? SLACK_OUTCOME[String(outcome)] : undefined} head={head("slack")} /> : unoffered("slack", "Slack")}
+      {/* Teams has a row only where the server offers it: whatWorksHere then names it (spec 0076). */}
+      {hasTeams ? <TeamsPanel connection={teams.enabled ? teams : null} link={teamsLink} stopped={teamsStopped} head={head("teams")} /> : wayOf("teams") && unoffered("teams", "Teams")}
+      {telegram.configured ? <TelegramPanel connection={telegram} linked={Boolean(telegramLink)} stopped={telegramStopped} workspaceName={workspaceName} head={head("telegram")} /> : unoffered("telegram", "Telegram")}
+      {whatsapp && (whatsapp.available || whatsapp.connected) ? <WhatsAppPanel status={whatsapp} linked={Boolean(await myWhatsAppLink(actor))} workspaceName={workspaceName} head={head("whatsapp")} /> : unoffered("whatsapp", "WhatsApp")}
+      {nothing && <p className="text-sm text-muted-foreground">No chat app is set up for you here. Messages that Ziffr sends you appear in the Outbox.</p>}
+      {!guest && <p className="max-w-prose pt-3 text-sm text-muted-foreground">Ticket systems are not available yet: tickets stay in the Outbox. {demo && <TryLink label="Ticket system" />}</p>}
       {/* The demo has no Access Keys, so it offers no assistant. */}
       {!demo && !guest && <p className="text-sm text-muted-foreground">To connect Claude or another AI assistant, open <Link href="/settings/assistants" className="underline">Connected assistants</Link>.</p>}
     </div>

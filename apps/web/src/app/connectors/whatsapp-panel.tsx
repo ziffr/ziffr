@@ -6,14 +6,16 @@
 import { shown, unwrap } from "@/lib/action-error";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Check, Circle, MessageCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Check, Circle } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useConfirm } from "@/components/confirm-dialog";
 import { connectWhatsApp, disconnectWhatsApp, setWhatsAppCap, setWhatsAppMarketingAllowed, whatsappTemplatesSubmitAgain, whatsappLinkStart, whatsappUnlink } from "@/app/connector-actions";
 import type { WhatsAppStatus } from "@ziffr/core/whatsapp-connection";
+import { ChannelRow, QUIET, TAP, type ChannelHead } from "./channel-row";
+import { SetupGuide } from "./channels";
 
 type Needs = { needs: "waba" | "number" | "pin"; say: string; numbers?: { id: string; display: string }[] } | null;
 
@@ -28,8 +30,8 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-/** Connect, check and disconnect WhatsApp; set its monthly cap. */
-export function WhatsAppPanel({ status, linked }: { status: WhatsAppStatus; linked: boolean }) {
+/** Connect, check and disconnect WhatsApp; set its monthly cap. `workspaceName`: the one a person's link counts for. */
+export function WhatsAppPanel({ status, linked, workspaceName, head }: { status: WhatsAppStatus; linked: boolean; workspaceName: string; head: ChannelHead }) {
   const [link, setLink] = useState<{ url: string; minutes: number } | null>(null);
   const [pending, start] = useTransition();
   const { confirm, dialog } = useConfirm();
@@ -46,20 +48,9 @@ export function WhatsAppPanel({ status, linked }: { status: WhatsAppStatus; link
     toast.success("WhatsApp is connected", r.linksRemoved ? { description: r.say } : undefined);
   });
   const input = "min-h-11 md:min-h-9";
-  return (
-    <section aria-labelledby="whatsapp-h" className="stock mb-12 rounded-[var(--radius-card)] p-4 text-sm">
-      {dialog}
-      <h2 id="whatsapp-h" className="flex items-center gap-2 text-[length:var(--text-lg)]"><MessageCircle aria-hidden className="size-4" /> WhatsApp</h2>
-      <p className="mt-2 text-muted-foreground">
-        {status.costNotice}{" "}
-        <a href={status.pricingUrl} target="_blank" rel="noreferrer" className="underline">Meta&apos;s prices</a>
-      </p>
-      {!status.connected && !status.canManage && <p className="mt-2 text-muted-foreground">Not connected: messages by WhatsApp are only recorded in the Outbox. An Owner or Admin can connect it.</p>}
-      {status.connected && !status.canManage && <p className="mt-2">WhatsApp is connected for this Workspace.</p>}
-      {status.connected && status.canManage && (
-        <>
-          <p className="mt-2">Connected{status.displayNumber ? <> with <span className="font-medium">{status.displayNumber}</span></> : null}. Messages by WhatsApp cost nothing here; they are charged by Meta.</p>
-          <ul className="mt-3 grid gap-2" aria-label="WhatsApp checklist">
+  const settings = (
+    <>
+          <ul className="mt-2 grid gap-2" aria-label="WhatsApp checklist">
             {status.checklist.map((c) => (
               <li key={c.key} className="flex items-start gap-2">
                 {c.state === "done" ? <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-[var(--success,currentColor)]" /> : <Circle aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
@@ -97,34 +88,29 @@ export function WhatsAppPanel({ status, linked }: { status: WhatsAppStatus; link
             </div>
             <span className="text-xs text-muted-foreground">Every message counts, hints and confirmations too. At the cap messages wait.</span>
           </form>
-          <div className="mt-4">
-            <Button variant="outline" disabled={pending} className="min-h-11 md:min-h-9" onClick={async () => { if (await confirm({ title: "Disconnect WhatsApp?", description: "Ziffr forgets the app secret and the token and sends nothing by WhatsApp until it is connected again. People's links are kept only if the same number is connected again; another number means everyone links again.", confirmLabel: "Disconnect WhatsApp" })) run(async () => unwrap(await disconnectWhatsApp()), "WhatsApp is disconnected"); }}>Disconnect WhatsApp</Button>
+          <div className="mt-3">
+            <Button size="sm" variant="ghost" disabled={pending} className={QUIET} onClick={async () => { if (await confirm({ title: "Disconnect WhatsApp?", description: "Ziffr forgets the app secret and the token and sends nothing by WhatsApp until it is connected again. People's links are kept only if the same number is connected again; another number means everyone links again.", confirmLabel: "Disconnect WhatsApp" })) run(async () => unwrap(await disconnectWhatsApp()), "WhatsApp is disconnected"); }}>Disconnect WhatsApp</Button>
           </div>
-        </>
-      )}
-      {status.connected && (
-        <div className="mt-4 border-t border-border pt-3">
-          {linked ? (
-            <p className="flex flex-wrap items-center gap-3">
-              Your WhatsApp is connected: Ziffr messages for this workspace reach you there. To stop them, send STOP ALL in that chat.
-              <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(async () => { unwrap(await whatsappUnlink()); }, "WhatsApp is disconnected")} className="min-h-11 md:min-h-8">Disconnect</Button>
-            </p>
-          ) : link ? (
-            <p className="flex flex-wrap items-center gap-3">
-              {/* A link the person opens themselves: a window opened after the round trip would be blocked. */}
-              <a href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] border border-input px-3 text-sm font-medium hover:bg-muted md:min-h-8">Open WhatsApp</a>
-              <span className="text-muted-foreground">and send the message as it is within {link.minutes} minutes. Then reload this page.</span>
-            </p>
-          ) : (
-            <p className="flex flex-wrap items-center gap-3">
-              Get Ziffr messages for this workspace in WhatsApp.
-              <Button size="sm" variant="outline" disabled={pending} onClick={() => run(async () => setLink(unwrap(await whatsappLinkStart())))} className="min-h-11 md:min-h-8">Connect WhatsApp</Button>
-            </p>
-          )}
-        </div>
-      )}
-      {!status.connected && status.canManage && (
-        status.available ? (
+    </>
+  );
+  const open = status.checklist.some((c) => c.state !== "done");
+  const summary = "flex min-h-8 cursor-pointer items-center text-muted-foreground underline max-md:min-h-11 pointer-coarse:min-h-11";
+  const workspace = status.connected ? (
+    status.canManage ? (
+      <>
+        <p>{status.displayNumber ? <>Number <span className="font-medium">{status.displayNumber}</span>.</> : "Your own number."}{open ? " Some steps are still open." : ""}</p>
+        <details>
+          <summary className={summary}>WhatsApp setup</summary>
+          {settings}
+        </details>
+      </>
+    ) : <p>Connected by an Owner or Admin.</p>
+  ) : !status.canManage ? (
+    <p>Until it is connected, messages by WhatsApp stay in the Outbox. An Owner or Admin can connect it.</p>
+  ) : status.available ? (
+    <>
+      <details open={needs ? true : undefined}>
+        <summary className={buttonVariants({ className: `cursor-pointer list-none [&::-webkit-details-marker]:hidden ${TAP}` })}>Set up WhatsApp</summary>
           <form className="mt-3 grid max-w-md gap-3" onSubmit={(e) => { e.preventDefault(); connect(); }} autoComplete="off">
             <p className="text-muted-foreground">Bring your own Meta account. Make an app with the WhatsApp use case and a system user with a token; the guide lists the steps.</p>
             <Field label="App ID"><Input required inputMode="numeric" value={v.appId} onChange={set("appId")} className={input} /></Field>
@@ -145,10 +131,38 @@ export function WhatsAppPanel({ status, linked }: { status: WhatsAppStatus; link
             {needs?.needs === "pin" && <Field label="Six-digit PIN" hint={needs.say}><Input required type="password" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="off" value={v.pin} onChange={set("pin")} className={input} /></Field>}
             <div><Button type="submit" disabled={pending} className="min-h-11 md:min-h-9">Connect WhatsApp</Button></div>
           </form>
-        ) : (
-          <p className="mt-2 text-muted-foreground">Not available yet: messages by WhatsApp are only recorded in the Outbox.</p>
-        )
-      )}
-    </section>
+      </details>
+      <SetupGuide id="whatsapp" label="WhatsApp" />
+    </>
+  ) : (
+    <p>Not available yet: messages by WhatsApp stay in the Outbox.</p>
+  );
+  const you = status.connected && (
+    linked ? (
+      <>
+        <p>Your WhatsApp is linked, for {workspaceName} only. To stop all messages, send STOP ALL in that chat.</p>
+        <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(async () => { unwrap(await whatsappUnlink()); }, "WhatsApp is disconnected")} className={QUIET}>Disconnect</Button>
+      </>
+    ) : link ? (
+      <p className="flex flex-wrap items-center gap-2">
+        {/* A link the person opens themselves: a window opened after the round trip would be blocked. */}
+        <a href={link.url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", size: "sm", className: TAP })}>Open WhatsApp</a>
+        <span className="text-muted-foreground">and send the message as it is within {link.minutes} minutes. Then reload this page.</span>
+      </p>
+    ) : (
+      <>
+        <p>Link your WhatsApp. The link counts for {workspaceName} only.</p>
+        <Button size="sm" variant="outline" disabled={pending} onClick={() => run(async () => setLink(unwrap(await whatsappLinkStart())))} className={TAP}>Connect WhatsApp</Button>
+      </>
+    )
+  );
+  return (
+    <ChannelRow id="whatsapp" {...head} workspace={workspace} you={you || undefined}>
+      {dialog}
+      <p className="mt-1 text-xs text-muted-foreground">
+        {status.costNotice}{" "}
+        <a href={status.pricingUrl} target="_blank" rel="noreferrer" className="underline">Meta&apos;s prices</a>
+      </p>
+    </ChannelRow>
   );
 }
