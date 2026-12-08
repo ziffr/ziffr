@@ -3,9 +3,10 @@
 // changes only the acting person's own profile and email choice, and lets only Owners and Admins change the workspace.
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { isDemo } from "@/lib/auth";
 import { APPEARANCE_COOKIE, parseAppearance } from "@ziffr/core/appearance";
-import { currentActor } from "@/lib/viewer";
+import { currentActor, WORKSPACE_COOKIE } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import * as profile from "@ziffr/core/profile";
 import * as businessFunction from "@ziffr/core/business-function";
@@ -273,6 +274,16 @@ export async function requestWorkspaceDeletion(typedName: string) {
     const asked = await workspaceDeletion.requestWorkspaceDeletion(await currentActor(), typedName);
     revalidatePath("/", "layout");
     return { runAt: asked.runAt };
+  });
+}
+
+/** An Owner deletes the Workspace at once, typing its name, and goes Home: another Workspace of theirs, or the welcome. */
+export async function deleteWorkspaceNow(typedName: string) {
+  return attempt(async () => {
+    await workspaceDeletion.deleteWorkspaceNow(await currentActor(), typedName);
+    (await cookies()).delete(WORKSPACE_COOKIE);
+    revalidatePath("/", "layout");
+    redirect("/");
   });
 }
 

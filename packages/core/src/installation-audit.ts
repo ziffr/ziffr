@@ -15,7 +15,7 @@ export const AUDIT_KINDS = [
   "session.expired", "session.signed_out", "session.signed_out_everywhere", "setting.test_replies", "setting.test_telegram", "trial_limits.set", "usage_key.made", "usage_key.revoked",
   "user.blocked", "user.unblocked", "user.signed_out", "user.items_ended", "user.deleting", "user.deleted", "user.delete_failed",
   "workspace_limit.removed", "workspace_limit.set", "workspace.cancelled", "workspace.closed", "workspace.reopened", "workspace.key_changed",
-  "workspace.key_destroyed", "workspace.deleted_unused", "workspace.trial_extended", "account_deletion.admin_cancelled", "workspace.deletion_cancelled_admin",
+  "workspace.key_destroyed", "workspace.deleted_unused", "workspace.deleted_now", "workspace.trial_extended", "account_deletion.admin_cancelled", "workspace.deletion_cancelled_admin",
 ] as const;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

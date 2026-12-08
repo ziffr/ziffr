@@ -11,7 +11,7 @@ export default async function Page() {
   const actor = await panelPageActor(panelPath("deletions"));
   const rows = await waitingDeletions(actor);
   return (
-    <PanelShell current="deletions" title="Deletions" sub="Accounts and Workspaces that wait to be deleted. Each waits seven days, and nothing shortens that. Only Installation Admins see this page.">
+    <PanelShell current="deletions" title="Deletions" sub="Accounts and Workspaces that wait to be deleted. Each waits seven days; only an Owner of a Workspace can delete it sooner. Only Installation Admins see this page.">
       <DeletionList rows={rows} />
     </PanelShell>
   );

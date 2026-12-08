@@ -16,6 +16,7 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/account-deletion-mail.ts": "the emails go to the account's own address, nobody's Workspace (sendMail gets null), and only for a confirmed deletion the core has already refused in the demo; a .invalid address is refused by sendMail",
   "packages/core/src/tips-send.ts": "a Tip goes to the person's own sign-in address, nobody's Workspace (sendMail gets null); the demo and made-up people get none (nextTip), and a .invalid address is skipped and refused by sendMail",
   "packages/core/src/account-deletion.ts": "the code email is the person's own, nobody's Workspace (sendMail gets null); the demo and keys are refused first, and a .invalid address is refused by sendMail",
+  "packages/core/src/workspace-deletion-request.ts": "Delete now tells the other Owners their Workspace is gone (sendMail gets null); the demo, keys and a Practice Workspace are refused before anything is deleted or sent, and a .invalid address is refused by sendMail",
   "packages/core/src/auth-email.ts":"a sign-in email, nobody's Workspace; a .invalid address is refused by sendMail",
   "packages/core/src/invitations.ts": "no invitation is made (assertMayLeave, and the database); sendMail gets the Workspace, for invitations and the Transfer ownership emails",
   "packages/core/src/inbound-email.ts": "the answer to an email goes through sendMail with the Workspace",

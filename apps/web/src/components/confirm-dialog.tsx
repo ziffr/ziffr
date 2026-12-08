@@ -1,7 +1,7 @@
 "use client";
 // Asking before something that cannot be undone, such as deleting a Workflow, a Group or a Theme: one dialog
 // that names the thing, says what happens and offers a clearly marked button, instead of the browser's confirm().
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
@@ -10,7 +10,7 @@ export type ConfirmOptions = {
   /** Names the thing and the act, e.g. "Delete Monthly finance close?" */
   title: string;
   /** What happens to other things, in one or two sentences. */
-  description?: string;
+  description?: ReactNode;
   /** The button that goes ahead, e.g. "Delete workflow". */
   confirmLabel: string;
   /** Red button for acts that remove or end something; true unless said otherwise. */

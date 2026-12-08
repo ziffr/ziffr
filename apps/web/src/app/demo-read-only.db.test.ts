@@ -449,6 +449,7 @@ const CASES: Record<string, Case> = {
   "settings-actions:keepMyAccount": { blocked: () => [] },
   "settings-actions:requestWorkspaceDeletion": { blocked: () => ["Visitor company"] },
   "settings-actions:cancelWorkspaceDeletion": { blocked: () => [] },
+  "settings-actions:deleteWorkspaceNow": { blocked: () => ["Visitor company"] },
   "settings-actions:setAppearance": { outside: "in the demo the choice is a cookie of the visitor's browser, no row" },
   "settings-actions:renameWorkspace": { blocked: () => ["Visitor's company"] },
   "settings-actions:setYearStart": { blocked: () => [4] },
