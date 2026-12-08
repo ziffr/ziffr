@@ -284,10 +284,6 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 
 <!-- vale Ziffr.Terms = YES -->
 
-
-| Setting | On the page | Example or choices | What it does |
-| --- | --- | --- | --- |
-
 **Workspace Limits**
 
 | Setting | On the page | Example or choices | What it does |
