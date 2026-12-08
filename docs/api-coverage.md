@@ -379,6 +379,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `setJoinDomain` (invitations.ts): domain joining rests on the Owner's own verified address, which only a sign-in proves
 - `transferOwnership` (invitations.ts): Transfer ownership is the Owner's own act at the screen; a key must not change who runs the Workspace (spec 0071)
 - `requestWorkspaceDeletion` (workspace-deletion-request.ts): deleting the Workspace is the Owner's own act at the screen, with the name typed; a key must not delete a Workspace (spec 0084)
+- `deleteWorkspaceNow` (workspace-deletion-request.ts): deleting the Workspace at once is an Owner's own act at the screen, with the name typed and a warning confirmed; a key must not delete a Workspace (spec 0084)
 - `cancelWorkspaceDeletion` (workspace-deletion-request.ts): cancelling a waiting deletion is an Owner's or Admin's own act at the screen (spec 0084)
 - `requestWorkspaceDeletionAsAdmin` (workspace-deletion-request.ts): an Installation Admin's request, with the name typed; Installation administration, never a key (spec 0084)
 - `offerBilling` (billing-owner.ts): Billing is the Owner's own act, with their own sign-in; a key must not change who pays (spec 0081, #1886)
