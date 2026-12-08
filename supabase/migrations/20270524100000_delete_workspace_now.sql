@@ -9,7 +9,7 @@
 create function delete_workspace_now(p_workspace uuid, p_person text) returns boolean
 language plpgsql security definer set search_path = public as $$
 begin
-  perform 1 from workspaces where id = p_workspace and id <> 'd3e00000-0000-4000-8000-000000000001'::uuid and practice_for is null for update;
+  perform 1 from workspaces where id = p_workspace and id <> 'd3e00000-0000-4000-8000-000000000001'::uuid and practice_for is null and closed_by_admin_at is null for update;
   if not found then return false; end if;
   perform 1 from memberships where workspace_id = p_workspace and user_id = p_person and role = 'owner' for update;
   if not found then return false; end if;

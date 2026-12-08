@@ -183,7 +183,12 @@ export async function deleteWorkspaceNow(actor: Actor, typedName: unknown, trans
   const others = await otherOwnerAddresses(actor.workspaceId, actor.personId);
   // The database decides again under the Workspace's lock: still an Owner, and no paid plan appeared.
   const done = await deleteWorkspaceWith(actor.workspaceId, () => db().rpc("delete_workspace_now", { p_workspace: actor.workspaceId, p_person: actor.personId }), true);
-  if (!done) throw new Refused((await whyNot(actor.workspaceId)) ?? "The Workspace was not deleted. Reload the page and try again.");
+  if (!done) {
+    // Gone already (the job or another Owner was first): what was asked has happened, and whoever did it told the Owners.
+    const { data: still, error: unread } = await db().from("workspaces").select("id").eq("id", actor.workspaceId).maybeSingle();
+    if (!still && !unread) return;
+    throw new Refused((await whyNot(actor.workspaceId)) ?? "The Workspace was not deleted. Reload the page and try again.");
+  }
   await mailDeletedNow(others, name, transport);
 }
 
