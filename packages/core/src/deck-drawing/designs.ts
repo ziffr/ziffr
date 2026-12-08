@@ -42,8 +42,7 @@ export type Design = {
   badge?: "ellipse";
   /** True: its slides set their content closer and show further blocks of the figures they read. */
   dense?: true;
-  /** The cover's form: a panel across the top, or a column at one side. `x` is where the words that stand under or
-   * beside the panel start. */
+  /** The cover's form: a panel across the top, a block, a column at one side or a rule. `x` is where its name starts. */
   cover: { panel: Box; logo: Box; x: number };
   /** The form of a slide with a so-what beside it. */
   full: Form;
@@ -211,7 +210,7 @@ export const DECK_DESIGNS: Record<DeckDesignId, Design> = {
   compact: {
     id: "compact",
     dense: true,
-    cover: { panel: { x: 40, y: 80, w: 1200, h: 3 }, logo: { x: 1100, y: 40, w: 140, h: 28 }, x: 40 },
+    cover: { panel: { x: 40, y: 96, w: 1200, h: 240 }, logo: { x: 1100, y: 40, w: 140, h: 28 }, x: 80 },
     // The thick rule stands over the so-what; on a slide without one it is just above the source line.
     full: { ...compactCommon, panel: { x: 40, y: 584, w: 1200, h: 3 }, body: { x: 40, y: 112, w: 1200, h: 462 }, lead: { x: 40, y: 592, w: 1200, h: 64 } },
     wide: { ...compactCommon, panel: { x: 40, y: 655, w: 1200, h: 3 }, body: { x: 40, y: 112, w: 1200, h: 532 } },
