@@ -79,7 +79,8 @@ function cut(box: Box, holes: Box[]): Box[] {
         { ...p, [long]: hole[at] - 2 - p[at] },
         { ...p, [at]: hole[at] + hole[long] + 2, [long]: p[at] + p[long] - hole[at] - hole[long] - 2 },
       ];
-      return ends.filter((e) => e[long] > 2);
+      // A stub of a level between two values reads as a minus sign: only a stretch long enough to be a line stays.
+      return ends.filter((e) => e[long] > (long === "w" ? 14 : 2));
     });
   }
   return pieces;
@@ -171,7 +172,21 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
   const count = Math.max(1, spec.categories.length);
   const ends = spec.series.filter((s) => s.endLabel);
   const named = ends.length ? Math.min(box.w * 0.28, Math.max(...ends.map((s) => measure.columnFor([[s.endLabel!, { size: VALUE, bold: !s.quiet }]], 10)))) : 0;
-  const endRoom = Math.max(named, spec.endRoom ?? 0);
+  // Room beside the last column for its value where that is wider than the column's share: beside the column where the
+  // columns before it stand in its way, else only so far that the names at the ends do not.
+  const lead = (() => {
+    const only = !spec.stacked && columns.length === 1 ? columns[0]! : undefined;
+    const known = only?.values.flatMap((v, i) => (v === null ? [] : [{ v, i }])) ?? [];
+    const last = known.at(-1);
+    const words = last && only?.words?.[last.i];
+    if (!last || !words) return 0;
+    const share = (box.w - Math.max(named, spec.endRoom ?? 0)) / count;
+    const wide = measure.columnFor([[words, { size: STRONG, bold: true }]], 2);
+    if (wide <= share) return 0;
+    const walled = known.slice(-3, -1).some((k) => Math.sign(k.v) === Math.sign(last.v) && Math.abs(k.v) >= Math.abs(last.v));
+    return walled ? wide + 3 : ends.length ? (wide - share * 0.62) / 2 : 0;
+  })();
+  const endRoom = Math.max(named, spec.endRoom ?? 0) + lead;
   const band = (box.w - endRoom) / count;
   // Type a step larger where the chart has the room for it.
   const roomy = band >= 52 && box.h >= 300;
@@ -189,7 +204,8 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
   const plot: Box = { x: box.x, y: box.y + head + labelHeight + 6, w: box.w - endRoom, h: Math.max(1, box.h - head - labelHeight - 6 - under - namesHeight) };
   const x = (i: number) => plot.x + i * band + band / 2;
   const y = (v: number) => plot.y + plot.h - ((v - low) / (high - low)) * plot.h;
-  const column = band * 0.62;
+  // One or two periods do not make columns as wide as half a slide.
+  const column = Math.min(band * 0.62, 140);
 
   const marks: (Obj | Flat)[] = [];
   /** The level lines among the solids, and the values written over a gap in them. */
@@ -242,6 +258,7 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
   const top = Array<number>(count).fill(0);
   const bottom = Array<number>(count).fill(0);
   const columnLabels: (() => void)[] = [];
+  const latestLabels: (() => void)[] = [];
   /** The middle of each series' latest column, where a series that stands in a stack is named. */
   const middles = new Map<ChartSeries, number>();
   /** The columns in the strong colour, over which a target is drawn light. */
@@ -274,9 +291,11 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
         const fill = series.pointColors?.[i] ?? series.color;
         const onFill: Role = fill === "accent" || fill === "good" || fill === "bad" ? "onaccent" : "ink";
         const inside = at.w <= column ? [2, labelHeight * 0.6].filter((down) => down + labelHeight + 1 <= shape.h).map((down) => ({ ...at, y: v >= 0 ? b + down : b - down - labelHeight })) : [];
-        columnLabels.push(() => {
+        const beside = bold ? [{ ...at, x: x(i) + column / 2 + 2, y: b - labelHeight / 2 }] : [];
+        (bold && lead ? latestLabels : columnLabels).push(() => {
           const color = series.wordColor ?? "ink";
-          if (!place(words, [at], color, bold) && !place(words, inside, onFill, bold, { on: shape })) place(words, [at], color, bold, { through: true });
+          if (place(words, [at], color, bold) || place(words, inside, onFill, bold, { on: shape })) return;
+          if (!place(words, [at], color, bold, { through: true }) && !place(words, beside, color, bold)) place(words, beside, color, bold, { through: true });
         });
       }
     }
@@ -362,10 +381,12 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
     }
   }
 
-  // The names at the ends first, spread so none stands on another; then the values, which give way to them.
+  // The latest value first of all. Then the names at the ends, spread so none stands on another and past that value
+  // where the two would meet; then the other values, which give way to both.
+  for (const write of latestLabels) write();
   endLabels.sort((a, b) => a.at - b.at);
   const spread = endLabels.map((e) => {
-    const words = measure.fit(e.words, endRoom - 6, { size: VALUE, bold: e.bold }, 2);
+    const words = measure.fit(e.words, endRoom - lead - 6, { size: VALUE, bold: e.bold }, 2);
     return { ...e, words, h: labelHeight * words.split("\n").length };
   });
   let free = box.y;
@@ -374,7 +395,8 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
     const at = Math.min(Math.max(e.at - e.h / 2, free), plot.y + plot.h - below);
     free = at + e.h;
     below -= e.h;
-    const spot = { x: plot.x + plot.w + 6, y: at, w: endRoom - 6, h: e.h };
+    const near = { x: plot.x + plot.w + 6, y: at, w: endRoom - lead - 6, h: e.h };
+    const spot = taken.some((t) => overlaps(t, near)) ? { ...near, x: near.x + lead } : near;
     taken.push(spot);
     labels.push(pen.text(spot, [e.words], { size: VALUE, line: LINE_HEIGHT, color: e.color, bold: e.bold }));
   }

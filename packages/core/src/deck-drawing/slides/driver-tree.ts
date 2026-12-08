@@ -109,7 +109,7 @@ function draw({ title, root }: TreeContent, { x, y, w, h, pen, measure }: Region
     const shape = pen.shape("rect", box, {
       fill: level === 0 ? "neutral2" : node.inputs.length ? "canvas" : "surface",
       stroke: { color: "rule", width: 1 },
-      body: textBody([para(measure.fit(node.name, room, { size: strong, bold: true }, 1), { size: strong, bold: true }), para(measure.fit(figures, room, { size }, 1)), ...formula], {
+      body: textBody([para(measure.fit(node.name, room, { size: strong, bold: true }, 1), { size: strong, bold: true }), para(measure.fit(figures, room, { size }, tall >= 96 ? 2 : 1)), ...formula], {
         size,
         line: tall >= 96 ? 1.4 : 1.2,
         valign: "middle",

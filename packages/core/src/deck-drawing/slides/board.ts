@@ -227,9 +227,12 @@ export function boardChart(region: Region, box: Box, slide: SlideSource, data: C
   const { x, y, w, h } = box;
   const { periods, values } = historyOf(metric, data, periodCount(slide));
   if (!periods.length) return null;
-  const { by, letter } = scaleOf(Math.max(...values.map((v) => Math.abs(v ?? 0))));
+  // Scaled to the largest value, unless that is one far above the rest: then to the middle one.
+  const sizes = values.flatMap((v) => (v === null ? [] : [Math.abs(v)])).sort((a, b) => a - b);
+  const [largest, middle] = [sizes.at(-1) ?? 0, sizes[Math.floor(sizes.length / 2)] ?? 0];
+  const { by, letter } = scaleOf(middle < scaleOf(largest).by / 10 ? middle : largest);
   // A value far smaller than the scale keeps two figures of its own, never a bare "0".
-  const places = (n: number) => (by > 1 && n !== 0 && Math.abs(n) < 1 ? Math.min(6, 1 - Math.floor(Math.log10(Math.abs(n)))) : by === 1e6 ? 2 : by === 1e3 ? 0 : metric.decimals);
+  const places = (n: number) => (by > 1 && n !== 0 && Math.abs(n) < 1 ? Math.min(6, 1 - Math.floor(Math.log10(Math.abs(n)))) : by === 1e6 ? (Math.abs(n) >= 1000 ? 0 : 2) : by === 1e3 ? 0 : metric.decimals);
   const written = (v: number | null) => (v === null ? null : writeNumber(v / by, places(v / by), data.numberStyle, {}));
   const unit = isWord(metric.unit) && letter ? `${letter === "k" ? "thousand" : "million"} ${metric.unit}` : metric.unit_position === "after" ? `${letter}${metric.unit === "%" ? "%" : metric.unit}` : `${metric.unit}${letter}`;
   // A unit that is only a word the name already says ("leads") is left out of the title.

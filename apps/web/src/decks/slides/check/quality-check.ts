@@ -276,7 +276,8 @@ function checkCharts(slide: HTMLElement, words: Word[], rel: Rel, fail: Fail) {
     // A column ends at its top, or below the line it stands on where its value is below zero.
     const below = (m: Mark) => !m.point && /^[-−]/.test(m.words);
     for (const m of marks) m.end = below(m) ? m.y + m.h : m.y;
-    const endOf = (m: Mark): Box => (m.point ? m : { x: m.x, y: m.end, w: m.w, h: 0 });
+    // A value written as nothing may stand for a little above or below zero: either end of its column will do.
+    const endOf = (m: Mark): Box => (m.point || !/[1-9]/.test(m.words) ? m : { x: m.x, y: m.end, w: m.w, h: 0 });
     // Each value written is given to the nearest mark that says it.
     const written = new Set(marks.map((m) => m.words));
     const values = texts.filter((t) => written.has(t.said));
@@ -295,15 +296,16 @@ function checkCharts(slide: HTMLElement, words: Word[], rel: Rel, fail: Fail) {
     for (const series of new Set(marks.filter((m) => m.label).map((m) => m.series))) {
       const own = marks.filter((m) => m.series === series).sort((a, b) => a.x - b.x);
       const band = own.length > 1 ? Math.min(...own.slice(1).map((m, i) => centre(m) - centre(own[i]!))) : Infinity;
-      // Where values are too wide to stand side by side, a chart writes only the first, latest, highest and lowest.
+      // Where values are too wide to stand side by side a chart writes only a few: the first and the latest are asked
+      // for here, as which is highest or lowest cannot be told from columns drawn equally high.
       const crowded = own.some((m) => probe.measureText(m.words).width > band + 4);
-      const byEnd = [...own].sort((a, b) => a.end - b.end);
-      const keys = new Set([own[0], own.at(-1), byEnd[0], byEnd.at(-1)]);
       if (!own.at(-1)!.label) fail("latest value not written", `${series}: ${own.at(-1)!.words}`);
-      for (const m of own.filter((m) => !m.label && (!crowded || keys.has(m)))) {
-        const w = probe.measureText(m.words).width + 4;
+      for (const m of own.filter((m) => !m.label && (!crowded || m === own[0]))) {
+        // As wide as a chart sets a value: its words and the room to spare a line of a slide keeps.
+        const w = probe.measureText(m.words).width / 0.92 + 10;
         const down = below(m);
-        const spot = { x: centre(m) - w / 2, y: down ? m.end + 3 : m.end - values[0]!.h - 3, w, h: values[0]!.h };
+        // A chart keeps its words inside it: by its left edge, where the line it stands on starts, a value moves right.
+        const spot = { x: Math.max(centre(m) - w / 2, ...lines.map((l) => l.x).sort((a, b) => a - b).slice(0, 1)), y: down ? m.end + 3 : m.end - values[0]!.h - 3, w, h: values[0]!.h };
         if (![...texts, ...shapes, ...lines].some((b) => meet(spot, b, 0))) fail("value dropped though there is room", `${series}: ${m.words}`);
       }
     }

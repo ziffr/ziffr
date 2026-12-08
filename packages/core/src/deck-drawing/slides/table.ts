@@ -65,7 +65,8 @@ function columnsOf(content: TableContent, region: Region): Column[] {
   // The newest value is what the slide is read for: large and bold, the one before it muted, the change in its tone.
   const roomy = !content.dense && region.w >= ROOMY;
   const set = (heading: string, at: "latest" | "before" | "change", size: number, bold: boolean): Column => {
-    const words = rows.map((r) => r[at]);
+    // A figure too long for its column leaves its unit to the line under the Metric's name: a figure is never cut.
+    const words = rows.map((r) => (r.unit && r[at].endsWith(r.unit) && region.measure.width(r[at], { size, bold }) > 150 ? r[at].slice(0, -r.unit.length).trimEnd() : r[at]));
     return { heading, words, w: figureColumn(region.measure, words, roomy ? 108 : 96, 190, { size, bold }, heading), look: { size, bold, color: at === "before" ? "muted" : "ink" } };
   };
   const [big, small] = roomy ? [18, 14] : [14, 13];

@@ -220,6 +220,15 @@ describe("the deck slides in a browser", () => {
     expect(await planted(pen.text(at, ["Too pale to read"], { color: "neutral2" }))).toContain("contrast");
     expect(await planted(pen.line([at.x, at.y + 8], [at.x + 200, at.y + 8]), pen.text(at, ["Struck through"]))).toContain("line through words");
 
+    // On a chart: a value far from its column, one left out though there is room, and a level line through words.
+    const column = (x: number, words: string) => pen.rect({ x: at.x + x, y: at.y + 150, w: 30, h: 60 }, "accent", { alt: `Aug 26, Planted: ${words}` });
+    const value = (x: number, y: number, words: string) => pen.text({ x: at.x + x - 10, y: at.y + y, w: 50, h: 18 }, [words], { size: 12, wrap: false });
+    const chart = (...objects: SlideDrawing["objects"]) => planted(pen.group("Planted", "A planted chart", objects.map((o, i) => ({ ...o, id: `mark ${i}` }))));
+    expect(await chart(column(0, "123"), value(0, 40, "123"))).toContain("value far from its mark");
+    expect(await chart(column(0, "123"), column(100, "456"), value(0, 128, "123"))).toContain("latest value not written");
+    expect(await chart(column(0, "123"), column(100, "456"), value(100, 128, "456"))).toContain("value dropped though there is room");
+    expect(await chart(pen.rect({ x: at.x, y: at.y + 136, w: 100, h: 1 }, "ink"), value(0, 128, "Target"))).toContain("level line through words");
+
     const long = slide.objects.map((o) => (o.type === "text" && o.role === "title" ? { ...o, body: { ...o.body, paras: [{ runs: [{ t: "One line of the headline\nand a second line of it\nand a third one" }] }] } } : o));
     expect((await faults({ ...slide, objects: long }, drawing, input)).join("\n")).toContain("title: 3 lines");
     expect((await faults({ ...slide, objects: slide.objects.filter((o) => o.role !== "source") }, drawing, input)).join("\n")).toContain("source: missing");
@@ -288,7 +297,7 @@ describe("the deck slides in a browser", () => {
     const designs = Object.keys(DECK_DESIGNS) as DeckDesignId[];
     const shots: string[] = [];
     await page.setViewportSize({ width: 1280, height: 720 });
-    for (const [i, name] of HARDEST.entries()) {
+    for (const [i, name] of (process.env.ZIFFR_STRESS_CASES?.split(";") ?? HARDEST).entries()) {
       const stress = all.get(name)!;
       const design = designs[i % designs.length]!;
       const input = realistic(design, "ziffr-light", { slides: [slideOf(stress.slide.type, stress.slide)], data: { ...DECK.data, ...stress.data } });
