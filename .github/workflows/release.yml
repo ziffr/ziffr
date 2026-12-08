@@ -142,6 +142,8 @@ jobs:
           # Read without signing in: the job signs in only after the tests. The push below writes it, so it only ever holds
           # the layers of an image that passed. These tags are the release's own; no other workflow writes them.
           cache-from: type=registry,ref=ghcr.io/ziffr/ziffr-buildcache:release-${{ matrix.arch }}
+          # Also on this runner's disk, so the push below publishes these layers even if the builder dropped some during the tests.
+          cache-to: type=local,dest=${{ runner.temp }}/layers,mode=max
       # Supabase's images come from public.ecr.aws, which refuses anonymous pulls from a busy address ("Rate exceeded");
       # they come from the Actions cache here, see the action.
       - uses: ./.github/actions/stack-images
@@ -179,6 +181,7 @@ jobs:
           build-args: |
             ZIFFR_VERSION=${{ needs.tag.outputs.version }}
             ZIFFR_RELEASE_DATE=${{ needs.tag.outputs.date }}
+          cache-from: type=local,src=${{ runner.temp }}/layers
           cache-to: type=registry,ref=ghcr.io/ziffr/ziffr-buildcache:release-${{ matrix.arch }},mode=max,ignore-error=true
       - name: Hand the digest to image-tags
         env:
