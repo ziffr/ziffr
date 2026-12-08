@@ -41,7 +41,7 @@ The set-up runs inside the app: the sidebar (on a phone, the bar at the bottom) 
 
 | Screen | When you see it | What it asks |
 | --- | --- | --- |
-| **Preview** | First, for one of Ziffr's own Packs or a Pack from the Marketplace that is not installed yet | The Pack's name and one sentence, its first dashboard (or first slides) drawn with Sample Data, what happens once it is set up and what to have ready. For a file, its [Preview](#installing-from-a-file) comes first, and the questions follow |
+| **Preview** | First, for one of Ziffr's own Packs that is not installed yet. For a Pack from the Marketplace, its page under **Find a Pack** is the preview, and the set-up opens at the first question; **Back** from there shows this screen | The Pack's name and one sentence, its first dashboard (or first slides) drawn with Sample Data, what happens once it is set up and what to have ready. For a file, its [Preview](#installing-from-a-file) comes first, and the questions follow |
 | **A list**, such as your sales team | For each Repeat | A name and email address for each line, or someone already here. **+ Add another**, or paste a list |
 | **A place**, such as who approves | For each other Position that is used | **I do**, **Someone already here**, or **Someone else** by name and email address |
 | **Who provides these numbers?** | When no Position submits them | **I do**, other people (up to 5), or **Nobody for now** |
@@ -273,6 +273,8 @@ When an Installation Admin turned on the Marketplace connection, **Find a Pack**
 - **Suggested for you**: up to three Packs that fit your [Workspace Profile](16-workspace-settings.md) and the Business Functions of those who manage the Workspace, each with the reason, such as **Matches your industry**. A Pack installed already is not suggested.
 - **More Packs** (**All Packs** where nothing is suggested): the others, newest first. Where there are Packs from others, they are in two parts: **From Ziffr**, the Packs published under `ziffr/`, and **Community**, everyone else's. No Pack is listed twice.
 
+Each card ends with **Details**. A click anywhere on the card, there too, opens the Pack's page.
+
 When the Marketplace has more Packs than these, the page says it shows the first 50.
 
 If your server cannot reach the Marketplace, or the Marketplace has not admitted your Ziffr yet, the page says **The Marketplace is not reachable at the moment. Please check back later.** with **Check again**. **Add a Pack from a file** works as before, and so does **Installed**. The Packs that come with Ziffr are not offered meanwhile; whoever runs the Installation can switch the connection off to get them back.
@@ -293,7 +295,7 @@ Choose a card to open the Pack's page. Ziffr first checks that the Marketplace s
 - The name and one sentence.
 - Who published it, **Checked by program**, **No person reviewed it** unless one did, and **New creator** where it applies. It needs no warning about where it came from.
 - Texts aimed at AI assistants, when the file has any. They are listed. Before **Add to my Workspace** you tick **I read the words aimed at assistants.** A Pack with **Use this pack** asks for no tick here: you tick it once in the set-up, before **Set it up**.
-- **Use this pack** when the Pack sets something up, otherwise **Add to my Workspace**. **Add to my Workspace** adds it at once. **Use this pack** adds nothing yet: it opens the first screen of [Use this pack](#use-this-pack), and the Pack is added when you press **Set it up**; **Finish later** leads back and installs nothing. A Pack that cannot be added here says why, and the button stays off.
+- **Use this pack** when the Pack sets something up, otherwise **Add to my Workspace**. **Add to my Workspace** adds it at once. **Use this pack** adds nothing yet: it opens the first question of [Use this pack](#use-this-pack), and the Pack is added when you press **Set it up**; **Finish later** leads back and installs nothing. A Pack that cannot be added here says why, and the button stays off.
 - **What happens** and **What you need**, when the Pack says so.
 - The first part of its dashboard, drawn with Sample Data, with **Show the whole dashboard**.
 - **What it adds**, closed until you choose it: the longer description, version, author and license, where the numbers come from, and every item.

@@ -5,7 +5,7 @@
 // checked the Pack's file, and a Pack without one has a plain card. The listing is not signed: all of it is shown as
 // text. The browser only names Packs and versions.
 import { Component, useEffect, useMemo, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import type { MarketplaceListing } from "@ziffr/core/marketplace";
 import type { PackCardDrawing } from "@ziffr/core/marketplace-drawings";
 import type { NumberStyle } from "@ziffr/core/number-style";
@@ -14,7 +14,8 @@ import { drawMarketplacePacks } from "@/app/pack-actions";
 import { DashboardTemplatePreview } from "@/components/preview";
 import { unwrap } from "@/lib/action-error";
 import { useBoxSize } from "@/views/use-box-size";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 /** How many Packs one question names. Server actions run one at a time, so a press waits for at most one question. */
 const BATCH = 4;
@@ -73,7 +74,12 @@ function CardPicture({ drawing, viewer, numberStyle }: { drawing: PackCardDrawin
   // The room is held while the picture is on its way, so a card does not jump when it arrives.
   if (drawing !== undefined && !drawing?.picture) return null;
   return (
-    <div className="border-b border-border bg-[var(--muted)] p-2" data-card-picture>
+    <div
+      // A card's tile is narrow: a large amount shrinks so its unit stays beside it. The tile's headline figure is found
+      // by its own size class, so that the Views draw as before everywhere.
+      className="border-b border-border bg-[var(--muted)] p-2 [&_span[class*=text-3xl]]:text-[length:min(var(--text-3xl),15cqw)] [&_span[class*=text-3xl]]:whitespace-nowrap"
+      data-card-picture
+    >
       <div ref={box} className="mx-auto flex aspect-[2/1] w-full max-w-[15rem] items-center justify-center overflow-hidden sm:max-w-[18rem]">
         {drawing?.picture && w > 0 && <Picture picture={drawing.picture} viewer={viewer} numberStyle={numberStyle} width={w} />}
       </div>
@@ -87,6 +93,12 @@ export function PackCardPicture({ name, drawing, viewer, numberStyle }: { name: 
   return <PlainWhenBroken key={name}><CardPicture drawing={drawing} viewer={viewer} numberStyle={numberStyle} /></PlainWhenBroken>;
 }
 
+// How a card answers the pointer and the keyboard: an edge and a deeper shadow, nothing that moves (a card or button that
+// shifts under a press loses the click). `.stock` is unlayered CSS and sets box-shadow itself, hence the `!`.
+const CARD_LIT = "outline-1 outline-transparent transition-[box-shadow,outline-color] duration-[var(--dur-short)] motion-reduce:transition-none "
+  + "hover:outline-primary/60 hover:[box-shadow:var(--card-edge,0_0_0_1px_var(--border)),var(--shadow-card),var(--shadow-card)]! "
+  + "has-focus-visible:outline-primary/60 has-focus-visible:[box-shadow:var(--card-edge,0_0_0_1px_var(--border)),var(--shadow-card),var(--shadow-card)]!";
+
 /** One Marketplace Pack in a list; the whole card opens it. */
 export function MarketplacePackCard({ listing: l, drawing, because, installed, pending, onOpen, viewer, numberStyle }: {
   listing: MarketplaceListing; drawing: PackCardDrawing | null | undefined; installed: boolean;
@@ -97,7 +109,7 @@ export function MarketplacePackCard({ listing: l, drawing, because, installed, p
 }) {
   const community = !l.id.startsWith("ziffr/");
   return (
-    <li className="stock relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] text-sm transition-shadow focus-within:ring-2 focus-within:ring-ring hover:ring-1 hover:ring-primary/60">
+    <li className={cn("stock group/card relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] text-sm", CARD_LIT)}>
       <PackCardPicture name={drawingName(l)} drawing={drawing} viewer={viewer} numberStyle={numberStyle} />
       <div className="flex flex-1 flex-col gap-0.5 px-3 py-2">
         <div className="flex flex-wrap items-start justify-between gap-x-2">
@@ -116,6 +128,10 @@ export function MarketplacePackCard({ listing: l, drawing, because, installed, p
             {l.newCreator && <span className="rounded-full border border-input px-2 py-0.5 text-foreground">New creator</span>}
           </p>
         )}
+        {/* Says that there is more to see. Only a picture of a button: the card's one button lies over it. */}
+        <div aria-hidden className="mt-auto pt-2">
+          <span className={cn(buttonVariants({ variant: "outline", size: "sm" }), "group-hover/card:bg-muted group-has-focus-visible/card:bg-muted")}>Details <ArrowRight /></span>
+        </div>
       </div>
     </li>
   );
