@@ -116,10 +116,10 @@ export function CardMore({ href, children }: { href: string; children: React.Rea
   return <Link href={href} scroll={false} className="mt-1 inline-flex min-h-8 items-center text-sm font-medium max-md:min-h-11 pointer-coarse:min-h-11">{children}</Link>;
 }
 
-/** A page that is one form: a narrow column, so lines and fields stay easy to read. */
-export function FormPage({ children, ...head }: PageTemplateProps) {
+/** A page that is one form: a narrow column, so lines and fields stay easy to read. `wide` makes room for the framed plans. */
+export function FormPage({ children, wide = false, ...head }: PageTemplateProps & { wide?: boolean }) {
   return (
-    <div className="max-w-2xl">
+    <div className={wide ? "max-w-6xl" : "max-w-2xl"}>
       <Head {...head} />
       {/* The same larger, stacked fields on a phone as on the Settings pages. */}
       <div className={cn(stack, "phone-fields")}>{children}</div>

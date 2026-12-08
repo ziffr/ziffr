@@ -35,13 +35,18 @@ export default async function PlanPage() {
   const trial = status && numbers ? { endsAt: status.endsAt, daysLeft: status.daysLeft, keeps: status.keeps, metrics: numbers.inTrial, afterwards: hosted && status.keeps ? numbers.afterwards : null } : null;
   const paid = await workspacesPaidBy(actor).catch(() => []);
   return (
-    <FormPage title="Plan and billing" sub={paid.length ? "Your plan, and the Workspaces you pay for." : "What this Workspace is on, how much of it is used, and who pays."}>
-      {service && <PlanEmbed service={new URL(service).origin} />}
-      <PlanCard usage={usage} trial={trial} owner={actor.role === "owner"} offer={offer} cloud={cloud} paid={paid}>
+    <FormPage title="Plan and billing" sub={paid.length ? "Your plan, and the Workspaces you pay for." : "What this Workspace is on, how much of it is used, and who pays."} wide={!!service}>
+      <PlanCard usage={usage} trial={trial} owner={actor.role === "owner"} offer={offer} cloud={cloud} framed={!!service} paid={paid}>
         {billing
           ? <BillingSection me={actor.personId} billingOwner={billing.billingOwner} pending={billing.pending} owners={billing.owners} />
           : <p className="text-sm">{payer ? <>Billing Owner: <span className="font-medium">{payer}</span>.</> : "This Workspace has no Billing Owner."}</p>}
       </PlanCard>
+      {service && (
+        <section aria-labelledby="plans-heading" className="flex min-w-0 flex-col gap-3">
+          <h2 id="plans-heading" className="text-base leading-snug font-semibold">Plans</h2>
+          <PlanEmbed service={new URL(service).origin} />
+        </section>
+      )}
     </FormPage>
   );
 }
