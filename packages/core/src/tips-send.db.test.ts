@@ -155,15 +155,16 @@ describe("the mail", () => {
     const mail = tipMail({ tip: { ...TIPS[0]!, picture: { path: "/tips/reply.gif", alt: "A reply being written" }, film: "https://films.example.test/reply" }, to: "a@example.test", name: null, site: "https://ziffr.example.test/", stopToken: "t" });
     expect(mail.html).toContain('src="https://ziffr.example.test/tips/reply.gif"');
     expect(mail.html).toContain('alt="A reply being written"');
-    expect(mail.html).toContain("Watch how it works");
+    expect(mail.html).toContain("Watch the video on YouTube");
     expect(mail.text).toContain("https://films.example.test/reply");
     expect(mail.text.startsWith("Hi,")).toBe(true);
   });
 
-  it("links the instructions for a report beside the button, and loads nothing from there", () => {
+  it("links the film and the instructions for a report beside the button, and loads nothing from there", () => {
     const mail = tipMail({ tip: TIPS.find((t) => t.id === "report")!, to: "a@example.test", name: null, site: "https://ziffr.example.test", stopToken: "t" });
     expect(mail.html).toContain('href="https://docs.ziffr.net/packs-and-themes/powerpoint-to-pack/"');
     expect(mail.html).toContain("Read the instructions");
+    expect(mail.text).toContain("Watch the video on YouTube: https://www.youtube.com/watch?v=p9R7xDtNkoo");
     expect(mail.text).toContain("Read the instructions: https://docs.ziffr.net/packs-and-themes/powerpoint-to-pack/");
     expect(mail.action!.url).toBe("https://ziffr.example.test/settings/packs");
     expect(mail.html).not.toMatch(/src="https:\/\/docs\./);
