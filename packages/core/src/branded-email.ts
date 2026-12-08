@@ -55,7 +55,7 @@ export type EmailContent = { text: string;
   heading?: string;
   /** One picture under the heading, at an http(s) address, never an attachment of the words' own. */
   picture?: { src: string; alt: string };
-  /** Further links after the words, such as a film; never the button. */
+  /** Further links under the button, or after the words without one, such as a film; never the button. */
   more?: { url: string; label: string }[];
   /** The one-click stop link Ziffr added, shown in the footer as the words `link` (else `label`). */
   stop?: { label: string; url: string; link?: string }; preheader?: string;
@@ -165,14 +165,15 @@ function layout(frame: Frame, content: EmailContent, scheme: Scheme | undefined)
   const corners = `border-radius:${EMAIL_RADIUS.control}px`;
   const button = (a: MailAction) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px;border-collapse:separate;"><tr><td class="bar" align="center" bgcolor="${base.accent}" style="background-color:${base.accent};${corners};mso-padding-alt:14px 28px;"><a href="${esc(safeUrl(a.url))}" class="btn" style="display:inline-block;padding:14px 28px;font:600 16px/1.2 ${heading};color:${onFill(base.accent)};text-decoration:none;${corners};">${esc(a.label)}</a></td></tr></table>`;
   let words: string;
+  // Straight under the button: a film belongs with it, not below the closing words.
+  const links = (content.more ?? []).map((m) => `<p style="margin:0 0 16px;"><a href="${esc(safeUrl(m.url))}" class="accent" style="color:${base.accent};text-decoration:underline;">${esc(m.label)}</a></p>`).join("");
   if (action) {
     const { before, after } = aroundAction(content.text, action.url);
-    words = `${prose(before)}${button(action)}${prose(after)}`;
-  } else words = prose(content.text);
-  const { picture, more } = content;
+    words = `${prose(before)}${button(action)}${links}${prose(after)}`;
+  } else words = `${prose(content.text)}${links}`;
+  const { picture } = content;
   if (picture) words = `<img src="${esc(safeUrl(picture.src))}" alt="${esc(picture.alt)}" width="504" class="ink" style="display:block;width:100%;max-width:504px;height:auto;border:0;margin:0 0 16px;color:${base.ink};">${words}`;
   if (content.heading) words = `<h1 class="ink" style="margin:0 0 16px;font:600 22px/1.3 ${heading};color:${base.ink};overflow-wrap:break-word;">${esc(content.heading)}</h1>${words}`;
-  for (const m of more ?? []) words += `<p style="margin:0 0 16px;"><a href="${esc(safeUrl(m.url))}" class="accent" style="color:${base.accent};text-decoration:underline;">${esc(m.label)}</a></p>`;
   const stop = content.stop ? `<p style="margin:0 0 8px;font-size:13px;"><a href="${esc(safeUrl(content.stop.url))}" class="muted" style="color:${base.muted};text-decoration:underline;">${esc(content.stop.link ?? content.stop.label)}</a></p>` : "";
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(name)}</title><style>${css}</style></head>
