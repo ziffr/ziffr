@@ -1,4 +1,4 @@
-// Sending limits (ticket #516, review 2026-11-fixed-values; GLOSSARY: Installation Settings): the abuse safeguards
+// Sending limits (ticket #516; GLOSSARY: Installation Settings): the abuse safeguards
 // an Installation's operator may move within a range, each its own Installation Setting named ZIFFR_LIMIT_*. Pure, so
 // the page can list them and a test can check every range and default; the value in effect is read in
 // sending-limit.ts. Every lower bound is above zero on purpose: no setting switches a safeguard off, and a value

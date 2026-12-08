@@ -1,8 +1,8 @@
 // The demo runs every analysis (ticket #987; GLOSSARY: Demo Mode, Method, Takeaway, Heads-up, Analysis Recipe, Breakdown, Formula Tree). The demo has three
 // years of monthly and weekly history (prototype_seed_history), with the relations that each analysis has something to find: so every entry of the method
 // picker gives a Takeaway (an answer, never "not enough"), the four tiles (Forecast, Correlation, Drivers, Correlation matrix) show results, the built-in
-// Recipes and the marks have what they draw, and the Heads-ups say a few things, not a flood. What each analysis needs of the data is in
-// docs/reviews/2026-11-demo-data-for-analyses.md; the canvas chosen for each entry is in CASES below.
+// Recipes and the marks have what they draw, and the Heads-ups say a few things, not a flood. The canvas chosen for each entry is in CASES
+// below.
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { seriesFor, visibleMetricIds } from "./access";
 import { listPicker, runPicker } from "./analysis-picker";
