@@ -4,7 +4,7 @@ Write a [Ziffr](https://github.com/ziffr/ziffr) Feed: a program that brings valu
 
 ## A first Feed
 
-1. In Ziffr, an Owner or Admin opens Settings, Feeds, creates a Feed and a Feed Key for it, and copies the key (shown once).
+1. In Ziffr, an Owner or Admin opens Connectors → Coming in → Feeds, creates a Feed and a Feed Key for it, and copies the key (shown once).
 2. On each Metric the Feed should fill, its owner opens Settings, "Who submits", and adds the Feed.
 3. Write the Feed:
 

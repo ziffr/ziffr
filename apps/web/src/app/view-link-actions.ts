@@ -1,9 +1,11 @@
 "use server";
-// View Links (GLOSSARY: View Link): made, listed and revoked by the owner of the dashboard or deck, through the core.
+// View Links (GLOSSARY: View Link): made, listed and revoked by the owner of the dashboard or deck, through the core;
+// Owners and Admins may also revoke any of the Workspace from Connectors → Going out.
 import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import * as links from "@ziffr/core/view-links";
+import * as workspaceLinks from "@ziffr/core/workspace-view-links";
 import { listSnapshots } from "@ziffr/core/snapshots";
 import { fixTagLists, tagWidgetCount } from "@ziffr/core/tag-lists";
 import { visibleDashboards } from "@ziffr/core/access";
@@ -67,6 +69,14 @@ export async function setViewLinkNames(linkId: number, showNames: boolean) {
 export async function revokeViewLink(linkId: number) {
   return attempt(async () => {
     await links.revokeViewLink(await currentActor(), Number(linkId));
+    revalidatePath("/", "layout");
+  });
+}
+
+/** Revokes any View Link of the Workspace, for Owners and Admins; the core says who may. */
+export async function revokeWorkspaceViewLink(linkId: number) {
+  return attempt(async () => {
+    await workspaceLinks.revokeWorkspaceViewLink(await currentActor(), Number(linkId));
     revalidatePath("/", "layout");
   });
 }

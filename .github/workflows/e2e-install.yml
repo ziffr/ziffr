@@ -1,6 +1,8 @@
 # The fresh-install test of the Docker image (ticket #1748, docs/guides/self-hosting.md): builds the image from this
 # checkout the way the release does for its smoke test, starts it with docker/compose.yml, then walks a new operator's
 # path (docker/e2e-test.sh). Nothing is pushed or published, no registry login, no secrets.
+# It only reads the layer cache that next-image.yml writes from main, without signing in, and writes no cache: a pull
+# request must not be able to leave layers that a later build trusts. Without a readable cache the build is only slower.
 # It also runs every night on main, on GitHub's servers, so a change that breaks "install it and it works" (a migration,
 # the compose file) shows up the next morning and not on release day. A failed night mails the person who last changed
 # this schedule; GitHub switches a schedule off after 60 days without any activity in the repository.
@@ -44,8 +46,7 @@ jobs:
           platforms: linux/amd64
           load: true
           tags: ziffr:candidate
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=registry,ref=ghcr.io/ziffr/ziffr-buildcache:next-amd64
       - uses: ./.github/actions/stack-images
       - name: Start it with the compose file and check it from outside
         working-directory: docker

@@ -14,7 +14,7 @@ Each tab is one card of rows: a name, a short status, a chevron. No form, code, 
 
 - **Apps** (was Channels): one row per chat app and email, with its status and "Set up" or "Manage".
 - **Coming in** (was Sources and Send values, plus Feeds): Replies from people, Your form links, Feeds, Send from a program, What arrived.
-- **Going out** (was Outbox and Who gets what, plus Webhooks): Messages to people, Release Lists, Webhooks, Access Keys (every key of the Workspace), Links that show data (Calendar and Spreadsheet Links).
+- **Going out** (was Outbox and Who gets what, plus Webhooks): Messages to people, Release Lists, Webhooks, Access Keys (every key of the Workspace), Links that show data (View, Calendar and Spreadsheet Links).
 
 ### Settings
 
@@ -31,6 +31,9 @@ Where a subject has two sides, each links the other: your keys and all keys; you
 ## Rules
 
 - Nobody sees or changes more than before: every page and row keeps the role check it has today, in the core.
+  The one exception, decided by the owner for ticket 3: Owners and Admins see that each live View Link exists, with its
+  maker and end date, and can revoke it (one on an Owner's dashboard or deck only an Owner). Names and labels stay as
+  hidden as on the Content page; Access Keys, Members, Guests and the demo get nothing.
 - Guests keep what they had: linking their own chat accounts and their Outbox.
 - Old addresses redirect.
 

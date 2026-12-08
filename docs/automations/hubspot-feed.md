@@ -22,7 +22,7 @@ Only HubSpot's own total comes back: the template asks for one record (only its 
 ## Set up
 
 1. In HubSpot, **Settings → Integrations → Private Apps → Create a private app**, with the scopes **`crm.objects.deals.read`** and **`crm.objects.contacts.read`** and no other. Copy its access token.
-2. In Ziffr, **Settings → Feeds**: make a Feed, and make a Feed Key for it with an end date within a year. Copy the key (shown once).
+2. In Ziffr, **Connectors → Coming in → Feeds**: make a Feed, and make a Feed Key for it with an end date within a year. Copy the key (shown once).
 3. Make the Metrics (monthly, any names), and on each open **Who submits** and add the Feed.
 4. In n8n, import `hubspot-feed.json` (**Workflows → Import from file**), or get it from Ziffr with your address already in it (**Fill from n8n** on a Metric or after **Set up from a Pack**).
 5. Open the **Settings** node: your Ziffr address and the slug of each Metric (the slug is in the Metric's address; leave a figure's slug empty to skip it).
@@ -35,5 +35,5 @@ Only HubSpot's own total comes back: the template asks for one record (only its 
 - **Two figures only.** For the value of deals, a pipeline or a team's own numbers, change the **Count** nodes' filters in n8n, or use a sheet.
 - **Past months are not filled.** Use the assistant text on a Metric ("Fill past periods with my assistant…") for the history.
 - **A refused value fails the run**, so n8n shows it as failed. Last month has no value yet, so it is an Import: it is recorded without the Unusual Value check. Look at the first run's numbers yourself.
-- **The private app can only read deals and contacts**, and its token stays in n8n. The Feed Key can write values for its Feed's Metrics and nothing else. Both are secrets: if one leaks, revoke it (HubSpot: the app's token; Ziffr: **Settings → Feeds**).
+- **The private app can only read deals and contacts**, and its token stays in n8n. The Feed Key can write values for its Feed's Metrics and nothing else. Both are secrets: if one leaks, revoke it (HubSpot: the app's token; Ziffr: **Connectors → Coming in → Feeds**).
 - **HubSpot can change.** If its search API asks for other settings, import the workflow again from this repository or fix the node; a template that stops working is fixed by a pull request.

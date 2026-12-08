@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "HubSpot to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and which Metric each figure is for.\n2. Add the credentials: HubSpot on the read nodes, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Settings, Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs on the 1st of every month at 9, for the month that has just ended (UTC).\n\nTwo counts, read only: deals won and new contacts, for the month that has just ended.",
+        "content": "HubSpot to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and which Metric each figure is for.\n2. Add the credentials: HubSpot on the read nodes, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs on the 1st of every month at 9, for the month that has just ended (UTC).\n\nTwo counts, read only: deals won and new contacts, for the month that has just ended.",
         "width": 460,
         "height": 340
       },

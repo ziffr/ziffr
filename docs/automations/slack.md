@@ -14,7 +14,7 @@ This is for **a channel**. It does not replace the Slack Connector, which reache
 ## Set up
 
 1. In Slack, create an app with a bot token and the scopes `chat:write`, `reactions:write`, `reactions:read`, `channels:history` (and `groups:history` for a private channel). Invite the bot to the channel. Note the channel's id and the bot's user id (Slack: `auth.test`).
-2. In Ziffr, **Workspace → Webhooks**: add a Webhook with the events `action.created`, `action.done` and `alert.fired`. Copy its **id** and its **secret** (shown once). The address comes in step 6.
+2. In Ziffr, **Connectors → Going out → Webhooks**: add a Webhook with the events `action.created`, `action.done` and `alert.fired`. Copy its **id** and its **secret** (shown once). The address comes in step 6.
 3. In n8n, import both files (**Workflows → Import from file**).
 4. In each workflow open the **Settings** node and fill in your Ziffr address, the Webhook's id and secret, the channel id and the bot's user id. In *Slack to Ziffr* also fill in **allowedUsers**: the Slack user ids (comma separated) of the people whose reaction or reply counts, or `ANYONE` to let everyone in the channel answer.
 5. Add the credential **Slack API** (the bot token) in n8n and choose it in the HTTP Request nodes.

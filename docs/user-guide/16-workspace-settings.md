@@ -747,6 +747,12 @@ A Guest has no Access Keys. Someone who becomes a Guest has theirs revoked.
 
 The demo has no Access Keys, because a key there would act as a made-up person for anyone.
 
+### View Links of the Workspace
+
+Owners and Admins see every working **View Link** of the Workspace under **Connectors → Going out → Links that show data**: what it shows, who made it and when it ends. The address itself is never shown. A dashboard or deck that is not shared with you appears only as **A dashboard** or **A deck**, and a link's own name is shown only if you made the link or own what it shows.
+
+The bin icon revokes a link after you confirm: it stops working at once, for good. Owners can revoke any link; Admins any except those on an Owner's dashboard or deck.
+
 ### Calendar Links
 
 Under [Connectors → Going out → Links that show data](app:/connectors/going-out/links), Owners and Admins see who has a **Calendar Link**: a secret address that shows a person's schedule in their calendar app (see [My schedule and your calendar](17-your-settings.md#the-schedule-and-your-calendar)). Each line shows the person's name, when they made it, and when a calendar last fetched it. The address itself is never shown. The bin icon revokes the link at once, and it then answers "not found". Its person can make a new one. A Calendar Link also ends when its person leaves the Workspace.
