@@ -1,13 +1,15 @@
 // The demo's roles and their Packs (#2162; GLOSSARY: Demo Mode, Pack, Share, Home Dashboard): after a reset each
 // person of the made-up company has the Pack of their job in the demo Workspace, with its Metrics and made-up values,
-// its Dashboard to open on and its Deck, made from the bundled Pack file so the demo stays in step with the Pack.
+// its Dashboard to open on and its Deck, made from the bundled Pack file so the demo stays in step with the Pack. Each
+// Deck gets a Deck Design of its own, so the demo shows more than the two the Packs name (#2249).
 // Only ever the demo Workspace, only from the reset (seedingDemo). Visitors still install nothing: installPack and its
 // refusal in the demo are untouched, and the seed calls the database's install step itself.
 // Visibility: every Share is written here by name. The Guest is named nowhere, so she sees what she saw before.
+import type { DeckDesign } from "@ziffr/pack/deck-description";
 import type { Actor } from "./actor";
 import { createDashboardFromTemplate } from "./dashboard-templates";
 import { db, seedingDemo } from "./db";
-import { makeDeckFromTemplate } from "./deck-write";
+import { makeDeckFromTemplate, saveMadeDeck } from "./deck-write";
 import { bundledPacks, INCLUDED } from "./included-packs";
 import { JANUARY } from "./periods";
 import { itemKeys, keptManifest, storedItems } from "./packs";
@@ -19,18 +21,18 @@ import { readTags } from "./tag-rows";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspaceToday } from "./workspace-clock";
 
-/** One role of the demo: whose it is, who else works in it, and which parts of which Pack it gets. */
-type Role = { pack: string; lead: string; tag: string; also?: string[]; dashboard?: string; deck: string };
+/** One role of the demo: whose it is, who else works in it, and which parts of which Pack it gets, and its Deck's design. */
+type Role = { pack: string; lead: string; tag: string; also?: string[]; dashboard?: string; deck: string; design: DeckDesign };
 
 /** The roles in the order they are seeded: a number two Packs share belongs to the Pack that comes first. */
 export const DEMO_ROLES: readonly Role[] = [
-  { pack: "ziffr/finance", tag: "finance", lead: "mia", dashboard: "finance-monthly", deck: "month-end-report" },
-  { pack: "ziffr/people", tag: "operations", lead: "priya", dashboard: "people-monthly", deck: "monthly-people-report" },
-  { pack: "ziffr/board-meeting", tag: "board", lead: "sara", deck: "board-meeting-slides" },
-  { pack: "ziffr/sales", tag: "sales", lead: "anna", dashboard: "sales-monthly", deck: "monthly-sales-review" },
-  { pack: "ziffr/sales-forecast", tag: "sales", lead: "anna", dashboard: "forecast-weekly", deck: "forecast-meeting-slides" },
-  { pack: "ziffr/fulfilment", tag: "operations", lead: "ben", dashboard: "operations-weekly", deck: "weekly-operations-review" },
-  { pack: "ziffr/customer-support", tag: "customers", lead: "tom", also: ["lena", "jonas"], dashboard: "support-weekly", deck: "weekly-service-review" },
+  { pack: "ziffr/finance", tag: "finance", lead: "mia", dashboard: "finance-monthly", deck: "month-end-report", design: "compact" },
+  { pack: "ziffr/people", tag: "operations", lead: "priya", dashboard: "people-monthly", deck: "monthly-people-report", design: "editorial" },
+  { pack: "ziffr/board-meeting", tag: "board", lead: "sara", deck: "board-meeting-slides", design: "band" },
+  { pack: "ziffr/sales", tag: "sales", lead: "anna", dashboard: "sales-monthly", deck: "monthly-sales-review", design: "big-number" },
+  { pack: "ziffr/sales-forecast", tag: "sales", lead: "anna", dashboard: "forecast-weekly", deck: "forecast-meeting-slides", design: "takeaway-bar" },
+  { pack: "ziffr/fulfilment", tag: "operations", lead: "ben", dashboard: "operations-weekly", deck: "weekly-operations-review", design: "column" },
+  { pack: "ziffr/customer-support", tag: "customers", lead: "tom", also: ["lena", "jonas"], dashboard: "support-weekly", deck: "weekly-service-review", design: "open" },
 ];
 
 /** A Pack's number the demo has already, by `pack/key`: the Pack's Dashboard and Deck draw the demo's own Metric. */
@@ -297,6 +299,8 @@ async function seed(today: string): Promise<void> {
     const t = template("deck", role.deck);
     const input = { template: Number(t.id), name: "", fills: fills("deck", role.deck) };
     const deck = (await makeDeckFromTemplate(lead, input)).id;
+    // Only the design: the Theme, colours and slides stay the Pack's.
+    await saveMadeDeck(lead, deck, { design: role.design });
     madeDecks.push(deck);
     await writeShares(readers.map((user_id) => ({ object_type: "deck" as const, object_id: deck, user_id })));
   }

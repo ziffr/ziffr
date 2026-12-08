@@ -101,10 +101,14 @@ describe("the demo's roles", () => {
   });
 
   it("makes each role's Deck in place of the plain one", async () => {
-    const decks = await rows("decks", "name, owner_id, made");
+    const decks = await rows("decks", "name, owner_id, made, document");
     expect(decks).toHaveLength(DEMO_ROLES.length);
     expect(decks.some((d) => String(d.name).startsWith("Board update"))).toBe(false);
     // Every role's Deck is one Ziffr makes itself, so each shows in the demo.
     expect(decks.filter((d) => d.made).map((d) => d.owner_id).sort()).toEqual(DEMO_ROLES.map((r) => r.lead).sort());
+    // Each in a Deck Design of its own (#2249), so the demo shows them.
+    const designs = decks.map((d) => (d.document as { design: string }).design).sort();
+    expect(designs).toEqual(DEMO_ROLES.map((r) => r.design).sort());
+    expect(new Set(designs).size).toBe(DEMO_ROLES.length);
   });
 });
