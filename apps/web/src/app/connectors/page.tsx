@@ -8,7 +8,7 @@ import { appsView } from "./apps-data";
 import { APP_LABEL, type ChannelId } from "./channel-row";
 import { OptedOutNote } from "./opted-out";
 import { PracticePanel } from "./practice-panel";
-import { HowTo, Row, Rows } from "./rows";
+import { Row, Rows } from "./rows";
 
 export default async function ConnectorsPage({ searchParams }: { searchParams: Promise<{ account?: string }> }) {
   const [{ actor, guest, apps, connected }, demo, { account }] = await Promise.all([appsView(), isDemo(), searchParams]);
@@ -18,18 +18,20 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
   const toYourself = demo ? null : await practiceWays(actor);
   // A Guest has no email row, where this note would otherwise be.
   const optedOut = guest && (await emailOptedOut(actor));
+  // The demo has no Access Keys and a Guest creates nothing, so neither is offered an assistant.
+  const assistant = !demo && !guest;
   return (
     <div className="max-w-3xl space-y-3">
       {toYourself && <PracticePanel ways={toYourself} />}
       {optedOut && <OptedOutNote />}
-      {apps.length === 0 ? <p className="text-sm text-muted-foreground">No chat app is set up for you here. Messages that Ziffr sends you appear in the Outbox.</p> : (
+      {apps.length === 0 && <p className="text-sm text-muted-foreground">No chat app is set up for you here. Messages that Ziffr sends you appear in the Outbox.</p>}
+      {/* The assistant row stands without any app too: it is the way to the instructions. */}
+      {(apps.length > 0 || assistant) && (
         <Rows>
           {apps.map((id) => <Row key={id} id={`${id}-h`} href={`/connectors/apps/${id}`} title={APP_LABEL[id]} status={connected(id) ? "Connected" : "Not set up"} action={connected(id) ? "Manage" : "Set up"} />)}
-          {/* The demo has no Access Keys, so it offers no assistant. */}
-          {!demo && !guest && <Row href="/settings/assistants" title="AI assistants" status="Claude and others" />}
+          {assistant && <Row href="/settings/assistants" title="AI assistants" status="Claude and others" />}
         </Rows>
       )}
-      {!demo && !guest && <HowTo path="user-guide/your-settings/#connecting-an-assistant">How to connect an AI assistant</HowTo>}
     </div>
   );
 }
