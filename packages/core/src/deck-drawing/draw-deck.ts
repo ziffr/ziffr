@@ -154,10 +154,11 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
     const said = listed ? worded(s.source.says!, listed.metrics, listed.data) : null;
     return { ...s, filled, headline: s.source.headline || kept?.title || said || filled.headline };
   });
-  // A slide that has other headlines does not repeat a summary's, wherever the two stand. A person's own stays.
-  const summed = new Set(filling.filter((s) => s.type.id === "summary").map((s) => s.headline));
+  // A slide that has other headlines does not repeat what a summary or a chart says, wherever they stand. A person's own
+  // stays.
+  const taken = new Set(filling.filter((s) => !s.filled.others).map((s) => s.headline));
   const content = filling.map((s) => {
-    const other = !s.kept && !s.source.headline && !s.source.says && summed.has(s.headline) ? s.filled.others?.find((words) => !summed.has(words)) : undefined;
+    const other = !s.kept && !s.source.headline && !s.source.says && taken.has(s.headline) ? s.filled.others?.find((words) => !taken.has(words)) : undefined;
     return other ? { ...s, headline: other } : s;
   });
   const sections = [...new Set(content.map((s) => s.type.section))];

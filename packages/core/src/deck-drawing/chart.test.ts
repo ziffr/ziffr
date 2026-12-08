@@ -24,7 +24,7 @@ const columns: ChartSpec = {
   alt: "Revenue against target",
   series: [
     { name: "Revenue", values: [10, -4, 12], color: "accent", words: ["10", "−4", "12"] },
-    { name: "Target", values: [10.4, 0, 11], color: "ink", as: "marks", endLabel: "Target" },
+    { name: "Target", values: [10.4, 0, 11], color: "ink", as: "level", endLabel: "Target" },
   ],
 };
 
@@ -39,7 +39,7 @@ describe("a column chart", () => {
     expect(said("Target")).toBeDefined();
   });
 
-  it("keeps every label inside the chart, off the columns, the marks and the other labels", () => {
+  it("keeps every label inside the chart, off the columns, the target line and the other labels", () => {
     const { texts, rects } = draw(columns);
     for (const label of texts) {
       expect(label.x).toBeGreaterThanOrEqual(box.x - 1);
@@ -153,4 +153,19 @@ describe("a chart's title", () => {
     expect(words("Preorders", "orders")).toEqual(["Preorders, orders", "orders"]);
     expect(words("Revenue", "€")).toEqual(["Revenue, €", "€"]);
   });
+});
+
+it("writes every column's value clear of a dashed average that would run through some", () => {
+  const values = [100, 104, 118, 96, 103, 102];
+  const drawn = drawChart(createPen(), createMeasure({ head: "arial", body: "arial" }), { x: 0, y: 0, w: 600, h: 300 }, {
+    kind: "columns",
+    categories: values.map((_, i) => `P${i}`),
+    alt: "x",
+    series: [
+      { name: "Value", values, color: "past", words: values.map(String) },
+      { name: "Average", values: values.map(() => 105), color: "muted", as: "line", dash: true },
+    ],
+  });
+  const written = flatten([drawn.object]).flatMap((o) => (o.type === "text" ? o.body.paras.flatMap((p) => p.runs.map((r) => r.t)) : []));
+  expect(values.every((v) => written.includes(String(v)))).toBe(true);
 });

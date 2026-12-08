@@ -106,7 +106,7 @@ const bigNumberCommon = {
 /** What both forms of a compact slide share. The logo stands at the top, after the deck's name. */
 const compactCommon = {
   tracker: { x: 40, y: 14, w: 800 },
-  title: { x: 40, y: 48, w: 1200, h: 52 },
+  title: { x: 40, y: 40, w: 1200, h: 66 },
   aside: "foot" as const,
   footer: { x: 40, w: 1200 },
   logo: { x: 1128, y: 12, w: 112, h: 22 },

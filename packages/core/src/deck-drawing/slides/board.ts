@@ -4,15 +4,14 @@
 // `listedData` has cut to the slide's Metrics, so no word or figure comes from another. Pure.
 import { ROOM } from "../measure";
 import { writeNumber } from "@ziffr/figures";
-import { summary } from "../../compare";
-import { latestOfEach, resolverFrom } from "../../display-periods";
+import { latestOfEach } from "../../display-periods";
 import { periodLabel } from "../../periods";
 import type { CanvasData, Metric } from "../../types";
 import { drawChart, type ChartSeries } from "../chart";
 import { textBody, type Box, type Cell, type Obj, type Row } from "../objects";
 import type { Region, SlideSource } from "../slide-type";
 import type { Role } from "../theme";
-import { aimsOf, averageSeries, changeBracket, historyOf, periodCount, targetSeries } from "./figures";
+import { aimsOf, averageSeries, changeBracket, historyOf, ownSummary, periodCount, targetSeries } from "./figures";
 import { nameOf } from "./listed";
 
 /** How a number is shortened: by a million (two decimals), a thousand or not at all. */
@@ -37,11 +36,7 @@ export type Standing = { name: string; value: string; delta: string; moved: stri
 
 /** The newest figures of a Metric; null without a value. */
 export function standingOf(metric: Metric, data: CanvasData): Standing | null {
-  const found = summary(metric, resolverFrom(data.metrics, data.series, data), data.targets[metric.id], {
-    keys: ["prev"],
-    yearStart: data.yearStart,
-    attainmentMethod: data.attainmentMethod,
-  });
+  const found = ownSummary(metric, data);
   if (found.value === undefined) return null;
   const prev = found.comparisons.find((c) => c.key === "prev" && c.available);
   const since = `on the ${metric.period} before`;
@@ -128,7 +123,7 @@ export type BoardRow = { name: string; latest: string; before: string; change: s
 /** One Metric's row of that table. */
 export function boardRow(metric: Metric, data: CanvasData, periods: number): BoardRow {
   const standing = standingOf(metric, data);
-  const found = summary(metric, resolverFrom(data.metrics, data.series, data), data.targets[metric.id], { keys: ["prev"], yearStart: data.yearStart, attainmentMethod: data.attainmentMethod });
+  const found = ownSummary(metric, data);
   const before = found.comparisons.find((c) => c.key === "prev" && c.available)?.previous;
   const newest = latestOfEach(data.series[metric.slug] ?? []).filter((p) => Number.isFinite(p.value)).at(-1)?.period;
   const aims = newest ? aimsOf(metric, data, newest) : [];

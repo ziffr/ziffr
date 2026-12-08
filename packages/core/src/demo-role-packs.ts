@@ -30,7 +30,7 @@ type Role = { pack: string; lead: string; tag: string; also?: string[]; dashboar
 
 /** The roles in the order they are seeded: a number two Packs share belongs to the Pack that comes first. */
 export const DEMO_ROLES: readonly Role[] = [
-  { pack: "ziffr/finance", tag: "finance", lead: "mia", dashboard: "finance-monthly", deck: "month-end-report", design: "compact" },
+  { pack: "ziffr/finance", tag: "finance", lead: "mia", dashboard: "finance-monthly", deck: "month-end-report", design: "kicker" },
   { pack: "ziffr/people", tag: "operations", lead: "priya", dashboard: "people-monthly", deck: "monthly-people-report", design: "editorial" },
   { pack: "ziffr/board-meeting", tag: "board", lead: "sara", deck: "board-meeting-slides", design: "band" },
   { pack: "ziffr/sales", tag: "sales", lead: "anna", dashboard: "sales-monthly", deck: "monthly-sales-review", design: "big-number" },

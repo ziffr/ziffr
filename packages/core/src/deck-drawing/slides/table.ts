@@ -170,7 +170,7 @@ export const table: SlideType<TableContent> = {
     });
     const [headline = "", ...next] = headlinesOf(subjectOf(metrics), listed.data, deck.today);
     const source = sourceOf(metrics);
-    // A summary of the same Metrics says the same first: the table then takes the next, or this where there is none.
+    // A summary or a chart of the same Metrics says the same first: the table then takes the next, or this where there is none.
     const others = [...next, "The figures, Metric by Metric"];
     if (rows.every((r) => !r.period)) return { headline, others, source, cannot: "No value to show yet." };
     const big = rows.length === 1 ? bigNewest(metrics[0]!, listed.data) : onTargetCount(rows);

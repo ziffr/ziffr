@@ -72,6 +72,26 @@ describe("a chart's target, average and change", () => {
     expect(named(spec(ranged, data([ranged], { 1: [10, 15] })))).toEqual(["Target 20 – 30"]);
   });
 
+  it("draws a quota that is the target once, under one name", () => {
+    const quota = metric(2, "Quota");
+    const from = data([revenue, quota], { 1: [10, 15], 2: [20, 20] });
+    expect(named(spec(revenue, from, { reference: quota }))).toEqual(["Quota and target 20"]);
+    expect(named(spec(revenue, data([revenue, quota], { 1: [10, 15], 2: [20, 25] }), { reference: quota }))).toEqual(["Quota 25", "Target 20"]);
+  });
+
+  it("steps one target line between the columns where it changes", () => {
+    const drawn = drawChart(createPen(), createMeasure({ head: "arial", body: "arial" }), { x: 0, y: 0, w: 600, h: 300 }, {
+      kind: "columns", categories: ["a", "b", "c"], alt: "x",
+      series: [{ name: "Value", values: [5, 6, 7], color: "past" }, { name: "Target", values: [8, 8, 9], color: "ink", as: "level" }],
+    });
+    const lines = flatten([drawn.object]).flatMap((o) => (o.type === "shape" && o.alt?.startsWith("Target") ? [o] : []));
+    const flat = lines.filter((o) => o.h < 2).sort((a, b) => a.x - b.x);
+    const [rise] = lines.filter((o) => o.h >= 2);
+    expect(flat).toHaveLength(2);
+    expect(flat[0]!.x + flat[0]!.w).toBeCloseTo(flat[1]!.x, 0);
+    expect(rise!.x + rise!.w / 2).toBeCloseTo(flat[1]!.x, 0);
+  });
+
   it("gives an average only without a target, for values that go up and down around a level", () => {
     const m = metric(4, "Tickets");
     const of = (...values: number[]) => {
@@ -102,6 +122,14 @@ describe("a week inside a sentence", () => {
   });
 });
 
+describe("a calculated Metric listed without its inputs", () => {
+  it("still says its change, from its own values", () => {
+    const net = metric(5, "Net result", { formula: "m1 - m2" });
+    const found = filled(summary, slide("summary", [5]), data([net], { 5: [10, 15] })).content.figures[0]!;
+    expect(found.since).toMatch(/^\+50\.0\s% since /);
+  });
+});
+
 describe("a summary and a table in one deck", () => {
   const two = data([revenue, heads], { 1: [10, 15], 3: [4, 5] });
   const headlines = (slides: DeckDrawingInput["slides"], from = two) => deckOf(slides, from).slides.map((s) => s.headline);
@@ -114,6 +142,11 @@ describe("a summary and a table in one deck", () => {
     expect(first).toBe(alone);
     expect(second).not.toBe(first);
     expect(headlines([tab, sum])).toEqual([second, first]);
+  });
+
+  it("do not give the table the headline a chart has", () => {
+    const [chart, below] = headlines([slide("chart", [1]), slide("table", [1])]);
+    expect(below).not.toBe(chart);
   });
 
   it("give the table a plain headline where the rules have no other", () => {

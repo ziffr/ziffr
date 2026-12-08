@@ -14,9 +14,9 @@ export type ChartSeries = {
   color: Role;
   /** A colour per column, where some stand out. */
   pointColors?: Role[];
-  /** How it is drawn; absent: as the chart's kind says. A `marks` series is a short mark per category, as a target over columns; where it is the
-   * same everywhere it is one thin line. */
-  as?: "columns" | "line" | "marks";
+  /** How it is drawn; absent: as the chart's kind says. A `level` series is one thin line across the columns, as a
+   * target: straight where it is the same everywhere, in steps between the columns where it changes. */
+  as?: "columns" | "line" | "level";
   dash?: boolean;
   /** Each value as written, null for none. Absent: no value labels. */
   words?: (string | null)[];
@@ -38,12 +38,10 @@ export type ChartSpec = {
   /** The value range; absent: from the values, with zero for columns. */
   min?: number;
   max?: number;
-  /** The total of each stack as written, set above it and above a target mark there. */
+  /** The total of each stack as written, set above it and above a target line there. */
   totals?: (string | null)[];
   /** A change said over the chart: a bracket from one category to another with its words. Left out of a low chart. */
   bracket?: { from: number; to: number; words: string };
-  /** False writes every value beyond its column, as a chart beside this one does. */
-  inside?: boolean;
   /** The room kept for names at the right, so that charts side by side match. */
   endRoom?: number;
   /** A large chart: every value larger and bold. */
@@ -146,7 +144,7 @@ export function chartTitle(pen: Pen, measure: Measure, at: { x: number; y: numbe
 }
 
 /** Draws a chart into a box. */
-export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec): { object: GroupObj; scale: ChartScale; inside: boolean; endRoom: number } {
+export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec): { object: GroupObj; scale: ChartScale; endRoom: number } {
   const kindOf = (s: ChartSeries) => s.as ?? spec.kind;
   const columns = spec.series.filter((s) => kindOf(s) === "columns");
   const count = Math.max(1, spec.categories.length);
@@ -174,7 +172,7 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
 
   const marks: Obj[] = [];
   const segments: [Point, Point][] = [];
-  /** Columns, marks and points: a label stands beside them, never on them. */
+  /** Columns, level lines and points: a label stands beside them, never on them. */
   const solids: Box[] = [];
   const taken: Box[] = [];
   const labels: Obj[] = [];
@@ -199,6 +197,17 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
     const w = measure.columnFor([[words, { size, bold: bold || spec.strong === true }]], 2);
     return { x: Math.max(box.x, Math.min(centre - w / 2, box.x + box.w - w)), y: top, w, h: labelHeight };
   };
+  /** A value's place beyond the end of its column (above it, or below where `down`), moved on past every line, column or
+   * point in the way, so that nothing runs through it. Null where that would take it far from its column. */
+  const clear = (at: Box, down = false): Box | null => {
+    let spot = at;
+    for (;;) {
+      const crossing = segments.filter(([a, b]) => crosses(a, b, spot)).map(([a, b]) => ({ y: Math.min(a.y, b.y), h: Math.abs(a.y - b.y) }));
+      const hit = [...solids.filter((s) => overlaps(s, spot)), ...crossing];
+      if (!hit.length) return Math.abs(spot.y - at.y) <= labelHeight * 2.5 ? spot : null;
+      spot = { ...spot, y: down ? Math.max(...hit.map((s) => s.y + s.h)) + 2 : Math.min(...hit.map((s) => s.y)) - labelHeight - 2 };
+    }
+  };
   /**
    * How a series' values are written. The order is the order they get a place in: the latest, the first, the highest and
    * the lowest before the others, from the latest back. Where values are too wide to stand side by side only those four
@@ -220,24 +229,12 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
   const columnLabels: (() => void)[] = [];
   /** The middle of each series' latest column, where a series that stands in a stack is named. */
   const middles = new Map<ChartSeries, number>();
-  /** The foot of the columns: where they all stand on one line, their values are written inside them, which leaves
-   * the room above to targets and notes. All or none, so that one chart reads one way. */
-  const foot = y(Math.max(low, Math.min(0, high)));
-  const levels = spec.series.filter((s) => kindOf(s) === "marks");
-  const fitsInside = (series: ChartSeries) =>
-    spec.inside !== false &&
-    columns.length === 1 &&
-    !spec.stacked &&
-    // A target low in a column would run through its value.
-    levels.every((s) => s.values.every((v) => v === null || y(v) < foot - labelHeight - 6 || y(v) > foot)) &&
-    series.values.every((v, i) => v === null || v === undefined || (v >= 0 && foot - y(v) >= labelHeight + 8 && (!series.words?.[i] || measure.columnFor([[series.words[i]!, { size, bold: true }]], 2) <= column)));
-  let inside = false;
   /** The columns in the strong colour, over which a target is drawn light. */
   const dark: Box[] = [];
   for (const series of columns) {
     const { order, wordsAt } = labelling(series);
-    const inFoot = fitsInside(series);
-    inside ||= inFoot;
+    /** Where this series' values would stand with no target line. */
+    const ends: Box[] = [];
     for (const i of order) {
       const v = series.values[i]!;
       const from = spec.stacked ? (v >= 0 ? top[i]! : bottom[i]!) : Math.max(low, Math.min(0, high));
@@ -258,20 +255,23 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
         if (shape.h >= labelHeight + 2 && inside.w <= column) columnLabels.push(() => place(words, [inside], series.wordColor ?? "ink", true, shape));
       } else {
         const at = around(words, x(i), v >= 0 ? b - labelHeight - 3 : b + 3, i === count - 1);
-        // Beyond the column's end or, where a target mark or a taller neighbour stands there, a little further.
-        const fill = series.pointColors?.[i] ?? series.color;
+        // Beyond the column's end or, where a target line or a taller neighbour stands there, a little further. Where a
+        // line runs through one value, those it passes close over go above it too: some above and some below the same
+        // line would read as some figures having met it.
+        if (v >= 0) ends.push(at);
         columnLabels.push(() => {
-          if (inFoot && place(words, [around(words, x(i), foot - labelHeight - 4, i === count - 1)], fill === "accent" ? "onaccent" : "ink", i === count - 1, shape)) return;
-          const inWay = solids.filter((s) => overlaps(s, { ...at, y: at.y - labelHeight, h: labelHeight * 3 }));
-          const beyond = v >= 0 ? Math.min(b, ...inWay.map((s) => s.y)) - labelHeight - 2 : Math.max(b, ...inWay.map((s) => s.y + s.h)) + 2;
-          const near = Math.abs(beyond - at.y) <= labelHeight * 1.5;
-          place(words, near ? [at, { ...at, y: beyond }] : [at], series.wordColor ?? "ink", i === count - 1);
+          // Target lines, and level dashed lines such as an average.
+          const lines = [...solids.filter((l) => l.h <= 2), ...segments.filter(([a, b]) => a.y === b.y).map(([a, b]) => ({ x: a.x, y: a.y - 0.5, w: b.x - a.x, h: 1 }))];
+          const crossed = ends.some((end) => lines.some((l) => overlaps(l, end)));
+          const near = crossed && v >= 0 ? lines.filter((l) => l.x < at.x + at.w && l.x + l.w > at.x && l.y < at.y + at.h && at.y - l.y <= labelHeight * 1.5) : [];
+          const beyond = clear(near.length ? { ...at, y: Math.min(...near.map((l) => l.y)) - labelHeight - 2 } : at, v < 0);
+          if (beyond) place(words, [beyond], series.wordColor ?? "ink", i === count - 1);
         });
       }
     }
   }
 
-  // ---- lines and marks
+  // ---- lines and levels
   const pointLabels: (() => void)[] = [];
   const endLabels: { words: string; at: number; color: Role; bold: boolean }[] = [];
   /** A thin level across a stretch, drawn light where it runs inside a strong column. */
@@ -302,18 +302,31 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
         marks.push(pen.line([a.x, a.y], [b.x, b.y], { color: series.color, width: series.dash ? 1 : 2.5, dash: series.dash }));
       }
     }
-    // A target that is the same in every period is one thin line, not a mark per column.
-    const same = as === "marks" && count > 1 && series.values.length === count && series.values.every((v) => v !== null && v === series.values[0]);
-    if (same) level(x(0) - column / 2, x(count - 1) + column / 2, points[0]!.y, series.color, 1, `${series.name}: ${series.endLabel ?? series.values[0]}`);
+    if (as === "level") {
+      // One line across the columns, stepping in the gap between two of them where the value changes.
+      const alt = `${series.name}: ${series.endLabel ?? series.name}`;
+      const [start, end] = [x(0) - column / 2, x(count - 1) + column / 2];
+      for (let i = 0; i < count; ) {
+        const p = points[i];
+        let next = i + 1;
+        while (p && points[next]?.y === p.y) next++;
+        if (p) {
+          const before = points[i - 1];
+          level(Math.max(start, p.x - band / 2), Math.min(end, x(next - 1) + band / 2), p.y, series.color, 1.25, alt);
+          if (before) level(p.x - band / 2 - 0.625, p.x - band / 2 + 0.625, (p.y + before.y) / 2, series.color, Math.abs(p.y - before.y) + 1.25, alt);
+        }
+        i = next;
+      }
+      continue;
+    }
     const { order, wordsAt } = labelling(series);
-    for (const i of same ? [] : order) {
+    for (const i of order) {
       const p = points[i]!;
       if (!p) continue;
       const words = wordsAt(i);
       const alt = `${spec.categories[i]}, ${series.name}: ${series.words?.[i] ?? series.values[i]}`;
       // A dashed line is a level to read against: it gets no points of its own.
-      if (as === "marks") level(p.x - column / 2, p.x + column / 2, p.y, series.color, 1.5, alt);
-      else if (!series.dash) {
+      if (!series.dash) {
         const solid = { x: p.x - MARK / 2, y: p.y - MARK / 2, w: MARK, h: MARK };
         marks.push(pen.shape("ellipse", solid, { fill: series.color, alt }));
         solids.push(solid);
@@ -347,12 +360,11 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
     labels.push(pen.text(spot, [e.words], { size: VALUE, line: LINE_HEIGHT, color: e.color, bold: e.bold }));
   }
   for (const write of [...columnLabels, ...pointLabels]) write();
-  // The total of each stack above it, clear of a target mark that stands there.
+  // The total of each stack above it, clear of a target line that stands there.
   for (const [i, words] of (spec.totals ?? []).entries()) {
     if (!words) continue;
-    const at = around(words, x(i), y(top[i]!) - labelHeight - 2, true);
-    const over = Math.min(y(top[i]!), ...solids.filter((s) => s.h <= 2 && overlaps(s, { ...at, h: labelHeight + 4 })).map((s) => s.y));
-    place(words, [{ ...at, y: over - labelHeight - 2 }], "ink", true);
+    const at = clear(around(words, x(i), y(top[i]!) - labelHeight - 2, true));
+    if (at) place(words, [at], "ink", true);
   }
 
   if (bracket) {
@@ -376,5 +388,5 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
     labels.push(pen.text({ x: left + 2, y: plot.y + plot.h + under + 6, w: w - 4, h: namesHeight - 6 }, [name], { size: nameSize, line: LINE_HEIGHT, color: "muted", align }));
   }
 
-  return { object: pen.group("Chart", spec.alt, [...marks, ...labels]), scale: { plot, band, column, x, y }, inside, endRoom };
+  return { object: pen.group("Chart", spec.alt, [...marks, ...labels]), scale: { plot, band, column, x, y }, endRoom };
 }

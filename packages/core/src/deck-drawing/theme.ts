@@ -33,8 +33,9 @@ export type Paint = { slot: Slot; satMod?: number; lumMod?: number; lumOff?: num
 const PALE = {
   accentsoft: ["accent1", 0.12],
   accentmid: ["accent1", 0.42],
-  // A chart's earlier periods: the Theme's quiet text colour, so the newest alone carries the accent.
-  past: ["accent5", 0.45],
+  // A chart's earlier periods: a soft shade of the accent, so the chart keeps the deck's colour and the newest, in full,
+  // still stands out.
+  past: ["accent1", 0.38],
   badsoft: ["accent4", 0.09],
   neutral: ["dk1", 0.22],
   neutral2: ["dk1", 0.1],

@@ -22,8 +22,8 @@ const FOOTER_Y = 668;
 const PAGE_W = 44;
 const SMALL = 11;
 const ARROW_W = 196;
-/** The sizes a compact headline takes. */
-const DENSE_SIZES = [18, 16, 14] as const;
+/** The sizes a compact headline takes: the first at which its lines fit the box. */
+const DENSE_SIZES = [26, 22, 18, 16] as const;
 /** The width a compact slide's foot gives the so-what's heading. */
 const FOOT_HEAD_W = 112;
 
@@ -99,7 +99,11 @@ export function badge(pen: Pen, cx: number, cy: number, label: string | number, 
 function headlineObject(pen: Pen, measure: Measure, box: Box, words: string, color: Role, editorial: boolean, dense: boolean): Obj {
   const sizes: readonly number[] = dense ? DENSE_SIZES : editorial ? [40, ...HEADLINE_SIZES] : HEADLINE_SIZES;
   const bold = !editorial;
-  const fits = (size: number) => measure.wrap(words, box.w, { size, face: "head", bold }).length <= 2;
+  const fits = (size: number) => {
+    const lines = measure.wrap(words, box.w, { size, face: "head", bold }).length;
+    // A compact slide's box is low: a large size stays only where all its lines fit in it.
+    return lines <= 2 && (!dense || lines * size * 1.25 + 4 <= box.h);
+  };
   const size = sizes.find(fits) ?? sizes[sizes.length - 1]!;
   const setting = { size, face: "head" as const, bold };
   const set = measure.fit(measure.balance(words, box.w, setting), box.w, setting, 2);
