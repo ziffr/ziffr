@@ -1,6 +1,7 @@
 // A Metric's figures as the summary, chart and table slides write them (spec 0069; GLOSSARY: Metric, Period, Target):
 // its latest value, the one before, the change, whether it is on target, its values over the last periods and the chart
 // of them. Visibility: it reads the data it is given, which `listedData` has cut to the slide's Metrics. Pure.
+import { difference } from "../../exact";
 import { writeNumber } from "@ziffr/figures";
 import { summary, targetFor } from "../../compare";
 import { latestOfEach, resolverFrom } from "../../display-periods";
@@ -116,6 +117,8 @@ export function historyOf(metric: Metric, data: CanvasData, count: number, end?:
 
 /** How a chart of a slide draws its Metric. */
 export type ChartOptions = {
+  /** Say the newest change over the chart: the slide's one main chart. */
+  change?: boolean;
   count: number;
   line: boolean;
   target: boolean;
@@ -133,7 +136,9 @@ export function aimsOf(metric: Metric, data: CanvasData, period: string): number
   const t = targetFor(metric, period, data.targets[metric.id]);
   const number = (v: number | string | null | undefined) => (v === null || v === undefined ? null : Number(v));
   const one = number(t.value);
-  const ends = one === null ? [number(t.min), number(t.max)].flatMap((v) => (v === null ? [] : [v])) : [one];
+  const both = [number(t.min), number(t.max)].flatMap((v) => (v === null ? [] : [v]));
+  // A range has both ends, which `value` alone does not say.
+  const ends = both.length === 2 || one === null ? both : [one];
   return [...new Set(ends)];
 }
 
@@ -159,6 +164,20 @@ export function averageSeries(metric: Metric, values: (number | null)[], write: 
   if (!(Math.abs(known.at(-1)! - known[0]!) < (Math.max(...known) - Math.min(...known)) / 2)) return [];
   const mean = known.reduce((a, b) => a + b, 0) / known.length;
   return [{ name: "Average", values: values.map(() => mean), color: "muted", as: "line", dash: true, endLabel: `Average ${write(mean)}` }];
+}
+
+/** The change of the newest period, for a bracket over a chart: on the same period a year before where the chart shows
+ * it, else on the period before. Nothing where either figure is missing. */
+export function changeBracket(metric: Metric, data: CanvasData, periods: string[], categories: string[], values: (number | null)[]): ChartSpec["bracket"] {
+  const to = values.length - 1;
+  const newest = periods[to];
+  const yearAgo = newest ? periods.indexOf(newest.replace(/^\d{4}/, (year) => String(Number(year) - 1))) : -1;
+  const from = yearAgo >= 0 ? yearAgo : to - 1;
+  const [then, now] = [values[from], values[to]];
+  if (then === null || then === undefined || now === null || now === undefined) return undefined;
+  const abs = difference(now, then);
+  const change = changeText(metric, data, abs, then > 0 ? (abs / then) * 100 : null);
+  return { from, to, words: `${change} ${yearAgo >= 0 ? "in a year" : `on ${categories[from]}`}` };
 }
 
 /** The chart of a Metric over its last periods, the newest standing out. */
@@ -189,12 +208,14 @@ export function trendOf(metric: Metric, data: CanvasData, options: ChartOptions)
   const targets = options.target ? targetSeries(metric, data, periods, options.line, write) : [];
   series.push(...targets);
   if (!targets.length && !options.line && !options.part && !options.reference) series.push(...averageSeries(metric, values, write));
+  const categories = periods.map((p) => periodLabel(p, metric.period, data.yearStart, true).replaceAll(" ", "\u00a0"));
   return {
     ...title,
     spec: {
+      bracket: options.change ? changeBracket(metric, data, periods, categories, values) : undefined,
       kind: options.line ? "line" : "columns",
       // A period stays on one line ("May 26"): a narrow chart then names every n-th period instead of wrapping each.
-      categories: periods.map((p) => periodLabel(p, metric.period, data.yearStart, true).replaceAll(" ", "\u00a0")),
+      categories,
       series,
       alt: `${name} over ${periods.length === 1 ? "one period" : `${periods.length} periods`}`,
     },

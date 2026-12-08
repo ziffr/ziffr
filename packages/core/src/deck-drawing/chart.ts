@@ -37,6 +37,8 @@ export type ChartSpec = {
   max?: number;
   /** The total of each stack as written, set above it and above a target mark there. */
   totals?: (string | null)[];
+  /** A change said over the chart: a bracket from one category to another with its words. Left out of a low chart. */
+  bracket?: { from: number; to: number; words: string };
   /** A large chart: every value larger and bold. */
   strong?: boolean;
   /** Alternative text: what the chart shows. */
@@ -140,7 +142,10 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
   const [low, high] = rangeOf(spec, columns);
   // Room above the highest value for its label, and below the lowest where one stands under a column or a point.
   const under = spec.series.some((s) => s.words && (kindOf(s) !== "columns" || s.values.some((v) => v !== null && v < 0))) ? labelHeight + 4 : 0;
-  const plot: Box = { x: box.x, y: box.y + labelHeight + 6, w: box.w - endRoom, h: Math.max(1, box.h - labelHeight - 6 - under - namesHeight) };
+  // A bracket has a band of its own above everything else, so that nothing runs into it.
+  const bracket = spec.bracket && box.h >= 220 ? spec.bracket : undefined;
+  const head = bracket ? labelHeight + 12 : 0;
+  const plot: Box = { x: box.x, y: box.y + head + labelHeight + 6, w: box.w - endRoom, h: Math.max(1, box.h - head - labelHeight - 6 - under - namesHeight) };
   const x = (i: number) => plot.x + i * band + band / 2;
   const y = (v: number) => plot.y + plot.h - ((v - low) / (high - low)) * plot.h;
   const column = band * 0.62;
@@ -304,6 +309,13 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
     const at = around(words, x(i), y(top[i]!) - labelHeight - 2, true);
     const over = Math.min(y(top[i]!), ...solids.filter((s) => s.h <= 3 && overlaps(s, { ...at, h: labelHeight + 4 })).map((s) => s.y));
     place(words, [{ ...at, y: over - labelHeight - 2 }], "ink", true);
+  }
+
+  if (bracket) {
+    const [left, right, level] = [x(bracket.from), x(bracket.to), box.y + labelHeight + 3];
+    marks.push(pen.line([left, level], [right, level], { color: "accent" }), pen.line([left, level], [left, level + 5], { color: "accent" }), pen.line([right, level], [right, level + 5], { color: "accent" }));
+    const at = around(bracket.words, (left + right) / 2, box.y, true);
+    labels.push(pen.text(at, [bracket.words], { size, line: LINE_HEIGHT, color: "ink", bold: true, align: "center", wrap: false }));
   }
 
   if (columns.length) marks.push(pen.line([plot.x, y(Math.max(low, Math.min(0, high)))], [plot.x + plot.w, y(Math.max(low, Math.min(0, high)))], { color: "muted" }));

@@ -90,7 +90,7 @@ export const chartSlide: SlideType<ChartContent> = {
     if (why) return { headline: cannotHeadline("chart", nameOf(metrics[0]!)), source, cannot: why };
     const { charted, part, reference } = rolesOf(slide, metrics);
     const headline = headlineOf(subjectOf(charted), listed.data, deck.today);
-    const options = { count: periodCount(slide), line: slide.options.form === "line", target: slide.options.target !== false, part, reference };
+    const options = { count: periodCount(slide), line: slide.options.form === "line", target: slide.options.target !== false, change: charted.length === 1, part, reference };
     const charts = charted.map((m) => trendOf(m, listed.data, options));
     if (charts.every((c) => !c.spec)) return { headline, source, cannot: charts.map((c) => c.empty).join(" ") };
     // Two charts have no one main figure.

@@ -12,7 +12,7 @@ import { drawChart, type ChartSeries } from "../chart";
 import { textBody, type Box, type Cell, type Obj, type Row } from "../objects";
 import type { Region, SlideSource } from "../slide-type";
 import type { Role } from "../theme";
-import { aimsOf, averageSeries, historyOf, periodCount, targetSeries } from "./figures";
+import { aimsOf, averageSeries, changeBracket, historyOf, periodCount, targetSeries } from "./figures";
 import { nameOf } from "./listed";
 
 /** How a number is shortened: by a million (two decimals), a thousand or not at all. */
@@ -249,6 +249,6 @@ export function boardChart(region: Region, box: Box, slide: SlideSource, data: C
   if (!targets.length && !part) series.push(...averageSeries(metric, values, aimed));
   // The totals of a stack stand above it, so the plot leaves them their line.
   const plot = { x, y: y + (part ? 56 : 40), w, h: h - (part ? 56 : 40) };
-  const drawn = drawChart(pen, measure, plot, { kind: "columns", categories, series, stacked: Boolean(part), totals: part ? values.map(written) : undefined, strong: true, alt: `${nameOf(metric)} over ${periods.length} periods` });
+  const drawn = drawChart(pen, measure, plot, { kind: "columns", categories, series, stacked: Boolean(part), totals: part ? values.map(written) : undefined, strong: true, bracket: changeBracket(metric, data, periods, categories, values), alt: `${nameOf(metric)} over ${periods.length} periods` });
   return [...top, drawn.object];
 }

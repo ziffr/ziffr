@@ -62,6 +62,36 @@ describe("a chart's axis", () => {
   });
 });
 
+describe("a chart's target, average and change", () => {
+  const spec = (m: Metric, from: CanvasData, more: Record<string, unknown> = {}) => trendOf(m, from, { count: 12, line: false, target: true, ...more }).spec!;
+  const named = (s: ReturnType<typeof spec>) => s.series.flatMap((one) => one.endLabel ?? []);
+
+  it("names the Metric's target with its figure, and both ends of a range", () => {
+    expect(named(spec(revenue, both))).toEqual(["Target 20"]);
+    const ranged = metric(1, "Revenue", { target_min: 20, target_max: 30, polarity: "range" } as Partial<Metric>);
+    expect(named(spec(ranged, data([ranged], { 1: [10, 15] })))).toEqual(["Target 20 – 30"]);
+  });
+
+  it("gives an average only without a target, for values that go up and down around a level", () => {
+    const m = metric(4, "Tickets");
+    const of = (...values: number[]) => {
+      const from = data([m]);
+      from.series[m.slug] = values.map((value, i) => ({ period: `2026-0${i + 1}-01`, value }));
+      return named(spec(m, from));
+    };
+    expect(of(10, 14, 8, 12, 9, 11)).toEqual(["Average 11"]);
+    expect(of(1, 2, 3, 4, 5, 6)).toEqual([]);
+  });
+
+  it("says the change on the period before, and in a year where the chart shows that period", () => {
+    expect(spec(revenue, both, { change: true }).bracket).toMatchObject({ words: expect.stringMatching(/^\+50\.0\s%\son Aug\s26$/) });
+    const from = data([revenue]);
+    from.series[revenue.slug] = [{ period: "2025-09-01", value: 10 }, { period: "2026-09-01", value: 12 }];
+    const year = trendOf(revenue, from, { count: 13, line: false, target: false, change: true }).spec!.bracket;
+    expect(year!.words).toMatch(/ in a year$/);
+  });
+});
+
 describe("a week inside a sentence", () => {
   it("reads \"since the week of\" and, further on in a line, \"week of\"", () => {
     const leads = metric(4, "Leads", { unit: "leads", period: "week" });
