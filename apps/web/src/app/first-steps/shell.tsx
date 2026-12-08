@@ -94,9 +94,9 @@ export function Shell({ screen, made, home = false, lines, onBack, onChange, onL
               <span className="min-w-0 break-words">{title}</span>
             </li>
           ) : (
-            <li key={title} className="flex min-h-12 items-center gap-3 rounded-[var(--radius-card)] border border-border px-4 text-sm">
+            <li key={title} className="flex min-h-12 items-center gap-3 rounded-[var(--radius-card)] border border-border px-4 py-2 text-sm">
               <Check aria-hidden className="size-5 shrink-0" />
-              <span className="min-w-0 flex-1 truncate">
+              <span className="min-w-0 flex-1 break-words">
                 <span className="sr-only">Done: </span>
                 <span className="font-medium">{title}</span>
                 <span className="text-muted-foreground">: {line}</span>
