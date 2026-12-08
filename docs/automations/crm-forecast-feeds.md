@@ -59,7 +59,7 @@ One Feed fills at most 100 Metrics with these templates: with four figures each,
 ## Set up, the part in Ziffr
 
 1. Install and set up the **Sales forecast** Pack, with a line for each salesperson, or make the Metrics yourself. They must be **weekly**, and their unit should be the currency the template adds up.
-2. **Settings → Feeds**: make a Feed, and a Feed Key with an end date within a year. Copy the key (shown once).
+2. **Connectors → Coming in → Feeds**: make a Feed, and a Feed Key with an end date within a year. Copy the key (shown once).
 3. On each Metric the template fills, add the Feed under **Who submits**. A person who stays a Submitter is still asked on Monday while the week has no value: take them off to stop that, and keep (or add) whoever should be able to correct a figure. **Fill from n8n** on a Metric makes the Feed a Submitter, does step 2 if you like, and hands you the file with your Ziffr address in it.
 4. In n8n, add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only.
 

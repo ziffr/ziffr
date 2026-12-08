@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Stripe to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and which Metric each figure is for, and the currency.\n2. Add the credentials: Stripe on the read nodes, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Settings, Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs on the 1st of every month at 9, for the month that has just ended (UTC).\n\nYour subscriptions, read only: monthly recurring revenue, customers with a subscription and customers who cancelled, for the month that has just ended.",
+        "content": "Stripe to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and which Metric each figure is for, and the currency.\n2. Add the credentials: Stripe on the read nodes, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs on the 1st of every month at 9, for the month that has just ended (UTC).\n\nYour subscriptions, read only: monthly recurring revenue, customers with a subscription and customers who cancelled, for the month that has just ended.",
         "width": 460,
         "height": 340
       },

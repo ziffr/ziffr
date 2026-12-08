@@ -472,7 +472,7 @@ Nothing to set up per Workspace. Messages go to the address you sign in with. Wh
 
 ### Send values
 
-The **Send values** tab is where everyone finds a working way to put values on their Metrics from a program or another system. Pick one of your Metrics that takes values from the API (its **Values arrive by** includes **API and Feeds**), and a kind of key: a **Feed Key** for a system (Owners and Admins; up to 500 values in one call) or an **Access Key** for you (one value at a time, as you). The page shows the call for this Ziffr's own address in curl, JavaScript, Python and n8n or Zapier, each with a **Copy** button. The key is a placeholder: the page holds no key and sends nothing (make a key under **Settings → Feeds** or **Settings → Access Keys**). Below it, **What the answers mean** says what a 400, 401, 409, 422 or 429 is and what to do, and **Other ways to connect** points to the ready-made n8n workflows (**Fill from n8n** on a Metric), the AI assistant and the keys. The full list of answers and codes is in the [Feeds guide](../guides/feeds.md). For a step-by-step with n8n, Zapier, Make, Power Automate, a scheduled script or a system that only sends webhooks, see [Connect any system to Ziffr](../guides/connect-any-system.md).
+The **Send values** tab is where everyone finds a working way to put values on their Metrics from a program or another system. Pick one of your Metrics that takes values from the API (its **Values arrive by** includes **API and Feeds**), and a kind of key: a **Feed Key** for a system (Owners and Admins; up to 500 values in one call) or an **Access Key** for you (one value at a time, as you). The page shows the call for this Ziffr's own address in curl, JavaScript, Python and n8n or Zapier, each with a **Copy** button. The key is a placeholder: the page holds no key and sends nothing (make a key under **Connectors → Coming in → Feeds** or **Settings → Access Keys**). Below it, **What the answers mean** says what a 400, 401, 409, 422 or 429 is and what to do, and **Other ways to connect** points to the ready-made n8n workflows (**Fill from n8n** on a Metric), the AI assistant and the keys. The full list of answers and codes is in the [Feeds guide](../guides/feeds.md). For a step-by-step with n8n, Zapier, Make, Power Automate, a scheduled script or a system that only sends webhooks, see [Connect any system to Ziffr](../guides/connect-any-system.md).
 
 ### Slack
 
@@ -740,7 +740,7 @@ An Owner decides with **Allow Spreadsheet Links in this Workspace** whether peop
 
 ## Feeds
 
-**Workspace → Feeds** is for Owners and Admins only. Others see a note to ask an Owner or Admin. The demo has no Feeds.
+**Connectors → Coming in → Feeds** is for Owners and Admins only. Others see a note to ask an Owner or Admin. The demo has no Feeds.
 
 A **Feed** brings in values from another system, such as a CRM or a data warehouse. It runs outside Ziffr, with a **Feed Key** that can only record values for the Metrics that take the Feed as a Submitter, never read them. It belongs to the Workspace and keeps working when the person who set it up leaves. See [Connecting Ziffr](04-connecting.md#feeds-numbers-from-other-systems) for how Feeds work, and [Connect any system to Ziffr](../guides/connect-any-system.md) for the steps with your own system.
 
@@ -770,7 +770,7 @@ To fill Metrics from a sheet or another system without writing a Feed, use **Fil
 
 ## Webhooks
 
-**Workspace → Webhooks** is for Owners and Admins only. Others see a note to ask an Owner or Admin. The demo has no Webhooks. A trial may add Webhooks within smaller limits, which are Trial Limits (by default 2 Webhooks and 200 sends a day; the Try it guide shows the number in force, and offers none where trials may have no Webhooks), and only to public addresses (the private hosts an operator allows for other Workspaces never apply to a trial). Whoever runs this Ziffr can switch Webhooks off for trials (Installation settings, Trials); then a trial cannot add one and those it has send nothing.
+**Connectors → Going out → Webhooks** is for Owners and Admins only. Others see a note to ask an Owner or Admin. The demo has no Webhooks. A trial may add Webhooks within smaller limits, which are Trial Limits (by default 2 Webhooks and 200 sends a day; the Try it guide shows the number in force, and offers none where trials may have no Webhooks), and only to public addresses (the private hosts an operator allows for other Workspaces never apply to a trial). Whoever runs this Ziffr can switch Webhooks off for trials (Installation settings, Trials); then a trial cannot add one and those it has send nothing.
 
 In the app this list is headed **Workspace Webhooks**. A **Webhook** is an address outside Ziffr that gets a signed message when something happens here, such as a task given or done. A program at that address, such as n8n, passes it on to another system. It belongs to the Workspace and keeps working when the person who set it up leaves. A Workspace can have five Webhooks and they send at most 10,000 messages a day, unless the person who runs this Ziffr has set other numbers under **Sending limits** in the [Installation settings](18-installation-settings.md); the page shows the numbers in force. Lowering them never removes a Webhook that exists.
 
@@ -808,7 +808,7 @@ Every change to a Webhook is in the [Audit log](#audit-log), and the other Owner
 
 ### Personal Webhooks
 
-Below the Workspace's own Webhooks, **Workspace → Webhooks** has a second list, **Personal Webhooks**, and the switch **People may add their own Webhooks**. A **Personal Webhook** is an address that one person adds for themselves under **You → Your Webhooks** (see [Signing in and your own settings](17-your-settings.md#your-webhooks)). It hears only what that person may see at the moment it is sent, and it acts as them.
+Below the Workspace's own Webhooks, **Connectors → Going out → Webhooks** has a second list, **Personal Webhooks**, and the switch **People may add their own Webhooks**. A **Personal Webhook** is an address that one person adds for themselves under **You → Your Webhooks** (see [Signing in and your own settings](17-your-settings.md#your-webhooks)). It hears only what that person may see at the moment it is sent, and it acts as them.
 
 The switch is **off** until an Owner or Admin switches it on, for every Workspace. Switching it off **pauses** every Personal Webhook: nothing is sent to them, what happens in the meantime is not sent later, and each person's page says why. Switching it on again resumes them. Both are in the [Audit log](#audit-log).
 

@@ -25,7 +25,7 @@ A row Ziffr would refuse (a name that is not a slug, a value that is not a numbe
 ## Set up
 
 1. In Google Cloud, make a **service account** that has the roles **BigQuery Job User** (to run queries) and **BigQuery Data Viewer** on the datasets the query reads, and no others. Make a key for it, or use n8n's Google login.
-2. In Ziffr, **Settings → Feeds**: make a Feed, and make a Feed Key for it with an end date within a year. Copy the key (shown once).
+2. In Ziffr, **Connectors → Coming in → Feeds**: make a Feed, and make a Feed Key for it with an end date within a year. Copy the key (shown once).
 3. Make the Metrics (monthly), and on each open **Who submits** and add the Feed.
 4. In n8n, import `bigquery-feed.json` (**Workflows → Import from file**), or get it from Ziffr with your address already in it (**Fill from n8n** on a Metric or after **Set up from a Pack**).
 5. Open **Settings**: your Ziffr address. Open **Your query**: choose the project and write your query.
@@ -45,5 +45,5 @@ A row Ziffr would refuse (a name that is not a slug, a value that is not a numbe
 - **Cost is yours.** The query runs as written, once a month, on your project: BigQuery bills it. Select only the columns and partitions you need. The template cannot make a query read-only: grant the service account read roles only.
 - **One query node.** For another schedule or source, import the workflow again.
 - **Ziffr allows 10,000 values a day** per Feed unless the Installation set another limit, and one batch of at most 500 at a time.
-- **The key can write values for its Feed's Metrics and nothing else.** If it leaks, revoke it in Ziffr under **Settings → Feeds** and make another.
+- **The key can write values for its Feed's Metrics and nothing else.** If it leaks, revoke it in Ziffr under **Connectors → Coming in → Feeds** and make another.
 - **n8n can change.** If the BigQuery node of a newer n8n asks for other settings, import the workflow again from this repository or fix the node.

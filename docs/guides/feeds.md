@@ -8,7 +8,7 @@ To connect a system step by step, with n8n, Zapier, Make, Power Automate, a sche
 
 ## Setting one up
 
-1. **Create the Feed.** In Settings, Feeds (Owners and Admins only), create a Feed named after the system it reads, such as "HubSpot".
+1. **Create the Feed.** In Connectors → Coming in → Feeds (Owners and Admins only), create a Feed named after the system it reads, such as "HubSpot".
 2. **Make a Feed Key.** On the same page, create a key for the Feed with an end date within a year. Copy it: it is shown once. Set it as `ZIFFR_FEED_KEY` where the Feed runs, next to `ZIFFR_URL` (where Ziffr runs).
 3. **Choose the Feed on each Metric.** On a Metric's Description tab, under "Who submits", pick the Feed in "Values from a Feed" and press Add. That turns on the Metric's API Source ("API and Feeds"). A Metric's owner and its Editors can do this.
 4. **Run it.** Pick one of the three ways below.
@@ -152,7 +152,7 @@ There are two kinds of answer, and a program should look at both.
 
 | You got | It means | What to do |
 |---|---|---|
-| **401** `unauthorized` | No `Authorization: Bearer zk_…` header, a wrong key, a key that ended or was revoked, or its Feed was deleted. A key in the address (`?key=`) is never read. | Send the key in the header. Make a new key under **Settings → Feeds**. |
+| **401** `unauthorized` | No `Authorization: Bearer zk_…` header, a wrong key, a key that ended or was revoked, or its Feed was deleted. A key in the address (`?key=`) is never read. | Send the key in the header. Make a new key under **Connectors → Coming in → Feeds**. |
 | **403** `forbidden` | A person's Access Key on `/feed`, or a Feed Key on any other endpoint. | Use a Feed Key for `/feed`. |
 | **400** `invalid_request`, "not valid JSON" or "Content-Type" | The body is not JSON, or the header is not `Content-Type: application/json`. | Send JSON with that header. |
 | **400**, `items: …` | No `items`, not a list, empty, or more than 500. | Send 1 to 500 items. |

@@ -13,7 +13,7 @@ Import one or both: each works alone, but without the first, tasks have no ref i
 
 ## Set up
 
-1. In Ziffr, **Workspace → Webhooks**: add a Webhook with the events `action.created`, `action.updated` and `action.done`. Copy its **id** and its **secret** (shown once). The address comes in step 5.
+1. In Ziffr, **Connectors → Going out → Webhooks**: add a Webhook with the events `action.created`, `action.updated` and `action.done`. Copy its **id** and its **secret** (shown once). The address comes in step 5.
 2. In n8n, import both files (**Workflows → Import from file**).
 3. In each workflow open the **Settings** node and fill in your Ziffr address, the Webhook's id and secret, and the id of the plan and of the bucket new tasks go into (Microsoft Graph: `GET /me/planner/plans`, `GET /planner/plans/{id}/buckets`).
 4. Add a credential **OAuth2 API** in n8n for Microsoft Graph (the Microsoft identity platform, scope `https://graph.microsoft.com/Tasks.ReadWrite offline_access`) and choose it in the HTTP Request nodes.

@@ -210,7 +210,7 @@ Every call that is understood answers `200` with the result, so any call may be 
 
 ## Personal Webhooks
 
-A **Personal Webhook** is a Webhook that one person adds for themselves, under **You → Your Webhooks**, once an Owner or Admin has switched on **People may add their own Webhooks** on **Settings → Webhooks** ([spec 0037](../specs/0037-personal-webhooks.md)). Everything above applies to it, the signing, the secret, the retries, the log and the status back, except what it hears and who it acts as. The person who adds it is covered in the [user guide](../user-guide/17-your-settings.md#your-webhooks); this section is for the program that receives.
+A **Personal Webhook** is a Webhook that one person adds for themselves, under **You → Your Webhooks**, once an Owner or Admin has switched on **People may add their own Webhooks** on **Connectors → Going out → Webhooks** ([spec 0037](../specs/0037-personal-webhooks.md)). Everything above applies to it, the signing, the secret, the retries, the log and the status back, except what it hears and who it acts as. The person who adds it is covered in the [user guide](../user-guide/17-your-settings.md#your-webhooks); this section is for the program that receives.
 
 **What it hears.** A Personal Webhook acts as its person. When a message is about to go out, Ziffr asks, with the same rules that decide what that person sees in the app, whether they may see it now: their role, Shares, Groups and Thread limits as they are at that moment, not as they were when the thing happened. If they may, the message is sent **in full**; if not, it is **not sent**, and nothing in the log hints at it. There is no redacted form, so `data.redacted` never appears. Which events:
 
@@ -261,4 +261,4 @@ Ready-made n8n workflows, both directions, are in [`docs/automations/`](../autom
 
 ## Trying it
 
-Add a Webhook on **Workspace → Webhooks** with your address, choose events and use **Send test event**: it sends a `ping`, signed like the rest, and the log shows the answer. To test a receiver without Ziffr, post a fixture with the headers from `signing-example.json`.
+Add a Webhook on **Connectors → Going out → Webhooks** with your address, choose events and use **Send test event**: it sends a `ping`, signed like the rest, and the log shows the answer. To test a receiver without Ziffr, post a fixture with the headers from `signing-example.json`.
