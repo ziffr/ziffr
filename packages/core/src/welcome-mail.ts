@@ -8,6 +8,7 @@
 // Workspace, which others may have typed. It goes to the address the sign-in proved.
 import { ziffrEmailHtml } from "./branded-email";
 import { db } from "./db";
+import { resolvePeopleAllowance } from "./people-allowance";
 import { isAddress, mailEnabled, sendMail, smtpTransport, type MailTransport, type OutgoingMail } from "./mail";
 import { neverRouted } from "./practice";
 import { settingsInEffectFresh } from "./settings-in-effect";
@@ -16,17 +17,35 @@ import { neverLeft } from "./tips-send";
 import { trialWelcome, type TrialWelcome } from "./trial-welcome";
 import { personBlocked } from "./user-block";
 import { welcomeMailSwitchedOn } from "./welcome-mail-switch";
+import { resolveWorkspaceAllowance } from "./workspace-allowance";
+import { defaultLimitFrom } from "./workspace-limits";
 
 const GUIDE = "https://docs.ziffr.net";
 const YOUTUBE = "https://www.youtube.com/@Ziffr-app";
 
 const counted = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
+/** What an Organisation without a paid plan holds once its trial ends and is kept; null where there is no such number. */
+export type Afterwards = { workspaces: number | null; metrics: number | null; people: number | null };
+
+/** What happens at the end of a kept trial, with the numbers that will then apply. */
+function keptWords(a: Afterwards | null): string {
+  const numbers = a ? [
+    ...(a.workspaces === null ? [] : [counted(a.workspaces, "Workspace")]),
+    ...(a.metrics === null ? [] : [counted(a.metrics, "Metric")]),
+    ...(a.people === null ? [] : [counted(a.people, "person", "people")]),
+  ] : [];
+  const stays = "When it ends, nothing is deleted: your Workspace moves to the free plan";
+  if (!numbers.length) return `${stays}. Upgrade any time for more room.`;
+  const holds = numbers.length > 1 ? `${numbers.slice(0, -1).join(", ")} and ${numbers.at(-1)}` : numbers[0]!;
+  return `${stays}, which holds ${holds}. If you have more by then, your numbers stay where they are, but you cannot add more above that. Upgrade any time for more room.`;
+}
+
 /** The trial's terms as two short paragraphs, from the settings in effect. */
-function trialTerms(t: TrialWelcome): string {
+function trialTerms(t: TrialWelcome, afterwards: Afterwards | null): string {
   const holds = `Your free trial lasts ${counted(t.days, "day")}. It has room for ${counted(t.metrics, "Metric")} and ${counted(t.people, "person", "people")}, `
     + `sends up to ${counted(t.messagesPerDay, "message")} a day, and a Release List can have ${counted(t.releaseRecipients, "Recipient")}.`;
-  if (t.keeps) return `${holds}\n\nWhen it ends, your Workspace stays and nothing is deleted. Without a paid plan, its limits may then be smaller.`;
+  if (t.keeps) return `${holds}\n\n${keptWords(afterwards)}`;
   const gone = t.graceDays > 0
     ? `When it ends, it closes. You then have ${counted(t.graceDays, "day")} to download your numbers before it is deleted with everything in it.`
     : "When it ends, it is deleted with everything in it.";
@@ -35,15 +54,15 @@ function trialTerms(t: TrialWelcome): string {
 
 /** The Welcome Email to one address. `owns`: they have a Workspace of their own, else they joined a colleague's and get
  * the shorter one. `trial`: only for an Owner of a Trial Workspace. `site` is this Ziffr's address. */
-export function welcomeMail(i: { to: string; site: string; owns: boolean; trial: TrialWelcome | null }): OutgoingMail {
+export function welcomeMail(i: { to: string; site: string; owns: boolean; trial: TrialWelcome | null; afterwards?: Afterwards | null }): OutgoingMail {
   const site = i.site.replace(/\/+$/, "");
   const action = { url: `${site}/`, label: i.owns ? "Add your first number" : "Open Ziffr" };
   const more = [
-    { url: GUIDE, label: "Read the user guide" },
-    { url: YOUTUBE, label: "Watch Ziffr on YouTube", video: true },
-    { url: `${site}/settings/deliveries`, label: "Your channels: choose how Ziffr reaches you" },
-    { url: `${site}/settings/emails`, label: "Email preferences" },
+    { url: GUIDE, label: "User guide", button: true },
+    { url: YOUTUBE, label: "Our channel", video: true },
   ];
+  const channels = `${site}/settings/deliveries`;
+  const preferences = `${site}/settings/emails`;
   const about = i.owns
     ? "Ziffr keeps the record of your numbers. It asks people for each value when it is due, or takes it as it is sent in, so you can see, share and discuss your numbers over time."
     : "You are in. Ziffr keeps the record of your team's numbers: it asks for each value when it is due, and keeps it for those who may see it.";
@@ -51,11 +70,11 @@ export function welcomeMail(i: { to: string; site: string; owns: boolean; trial:
     ? "Your next step: add the first number you care about."
     : "Your next step: open Ziffr and see whether anything is waiting for you.";
   const words = [
-    "Hi there,", about, ...(i.owns && i.trial ? [trialTerms(i.trial)] : []), next,
+    "Hi there,", about, ...(i.owns && i.trial ? [trialTerms(i.trial, i.afterwards ?? null)] : []), next,
   ].join("\n\n");
   const subject = "Welcome to Ziffr";
-  const html = ziffrEmailHtml({ heading: subject, text: words, action, more, preheader: next, sentBy: "Sent by Ziffr, once, because you joined." });
-  return { to: i.to, subject, text: `${words}\n\nStart here: ${action.url}\n\n${more.map((m) => `${m.label}:\n<${m.url}>`).join("\n")}`, html, action };
+  const html = ziffrEmailHtml({ heading: subject, text: words, action, more, moreHeading: "Need a hand?", channels, preferences, preheader: next, sentBy: "Sent by Ziffr, once, because you joined." });
+  return { to: i.to, subject, text: `${words}\n\nStart here: ${action.url}\n\nNeed a hand?\nUser guide:\n<${GUIDE}>\nOur YouTube channel:\n<${YOUTUBE}>\n\nYour channels:\n<${channels}>\nEmail preferences:\n<${preferences}>`, html, action };
 }
 
 /** How many one run sends, and how old a new sign-in may be: a scheduler that stood still sends no stale welcomes. */
@@ -63,6 +82,18 @@ const PER_RUN = 100;
 const WITHIN_MS = 7 * 86_400_000;
 
 type Due = { person_id: string; email: string; owns: boolean; trial: boolean };
+
+/** The numbers that apply to this Owner once their trial ends, as the reminders before its end reckon them. Their own
+ * Organisation only; numbers, no names. */
+async function afterwardsFor(personId: string, settings: Awaited<ReturnType<typeof settingsInEffectFresh>>): Promise<Afterwards | null> {
+  const { data, error } = await db().from("memberships").select("workspaces!inner(organisation_id, trial_ends_at)")
+    .eq("user_id", personId).eq("role", "owner").not("workspaces.trial_ends_at", "is", null).limit(1).maybeSingle();
+  if (error) throw new Error("The trial could not be read.");
+  const organisation = (data?.workspaces as unknown as { organisation_id: string } | undefined)?.organisation_id;
+  if (!organisation) return null;
+  const [workspaces, people] = await Promise.all([resolveWorkspaceAllowance(organisation), resolvePeopleAllowance(organisation)]);
+  return { workspaces, people, metrics: defaultLimitFrom(settings).metrics };
+}
 
 /** Since when the switch has been on. Off (or no mail) forgets it, so people who join meanwhile never get one. */
 async function onSince(on: boolean, now: Date): Promise<Date | null> {
@@ -94,6 +125,7 @@ export async function welcomeMailJob(opts: { now?: Date; limit?: number; transpo
       const trial = who.trial ? await trialWelcome() : null;
       // Terms that cannot be read now are not left out: the next run tries again.
       if (who.trial && !trial) continue;
+      const afterwards = trial?.keeps ? await afterwardsFor(who.person_id, settings) : null;
       const blocked = await personBlocked(who.person_id);
       // Recorded first. Someone who may not be mailed is recorded too, so they do not hold a place in every run.
       const { data: mine, error: unclaimed } = await db().from("welcome_mails")
@@ -101,7 +133,7 @@ export async function welcomeMailJob(opts: { now?: Date; limit?: number; transpo
       if (unclaimed) throw new Error("unclaimed");
       if (!mine?.length || blocked || !isAddress(who.email) || neverRouted(who.email)) continue;
       try {
-        await sendMail(welcomeMail({ to: who.email, site: String(settings.ZIFFR_SITE_URL), owns: who.owns, trial }), null, opts.transport ?? smtpTransport);
+        await sendMail(welcomeMail({ to: who.email, site: String(settings.ZIFFR_SITE_URL), owns: who.owns, trial, afterwards }), null, opts.transport ?? smtpTransport);
         result.sent++;
       } catch (e) {
         result.failed++;
