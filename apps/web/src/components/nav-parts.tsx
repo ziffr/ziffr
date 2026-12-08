@@ -68,7 +68,7 @@ export function PhoneWorkspaceSwitch({ account }: { account: Account }) {
           ))}
           {/* The demo is not one of their workspaces, but it is switched to the same way. */}
           {account.demo && <li><MenuRow render={<a href={DEMO_ENTRY.href} />} icon={<FlaskConical aria-hidden />}>{DEMO_ENTRY.label}<span className="ml-auto text-xs text-muted-foreground">{DEMO_ENTRY.hint}</span></MenuRow></li>}
-          {/* A plain link: First Steps draws its own frame, so the page is loaded anew. */}
+          {/* A plain link: one more Workspace gets a frame without this one's names (spec 0093), so the page is loaded anew. */}
           <li><MenuRow render={<a href="/first-steps?another=1" />} icon={<Plus aria-hidden />}>New workspace</MenuRow></li>
         </ul>
       )}

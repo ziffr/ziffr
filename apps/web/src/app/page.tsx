@@ -19,7 +19,7 @@ import { DemoSection, KeyNumbersBlock, NextStepSection, SectionBones, StuckBlock
 /** Home: the next step while getting started, then what waits for the person; leads to First Steps when they are waiting. */
 export default async function Home() {
   const actor = await currentActor();
-  // First Steps draws its own frame, which only a page loaded anew gets: a move inside the app waits for the next load.
+  // Only a page loaded anew leads to First Steps: someone who chose Home inside the app is not sent back.
   const loaded = (await headers()).get("sec-fetch-dest") !== "empty";
   const firstSteps = loaded ? await leadToFirstSteps(actor).catch(() => false) : false;
   const to = homeRedirect({ firstSteps });
