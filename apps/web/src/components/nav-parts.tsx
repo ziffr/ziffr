@@ -23,12 +23,11 @@ export const MAIN: NavItem[] = [
   { href: "/analyze", label: "Analyze" },
 ];
 
-/** The person's own settings. */
+/** The person's own pages that everyone has, the demo too, as the list of Your settings names them. My schedule has a row of its own. */
 export const YOU: NavItem[] = [
-  { href: "/schedule", label: "My schedule" },
-  { href: "/settings/profile", label: "Your profile" },
-  { href: "/settings/deliveries", label: "Your channels" },
-  { href: "/settings/alerts", label: "Your Alerts" },
+  { href: "/settings/profile", label: "Profile" },
+  { href: "/settings/deliveries", label: "Channels" },
+  { href: "/settings/alerts", label: "Alerts" },
   { href: "/settings/appearance", label: "Appearance" },
 ];
 

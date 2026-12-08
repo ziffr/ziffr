@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, use, useEffect, useRef, useState, useTransition } from "react";
-import { Activity, BarChart3, CreditCard, BellRing, Blocks, Bot, Mail, Palette, UserRound, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, FlaskConical, Hash, House, KeyRound, ListChecks, LayoutDashboard, LogOut, MessageSquarePlus, MoreHorizontal, Package, Plug, Plus, Presentation, Rss, ScrollText, Search, Settings2, ShieldCheck, Users, Webhook, Workflow } from "lucide-react";
+import { Activity, BarChart3, CreditCard, Blocks, UserRound, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, FlaskConical, Hash, House, KeyRound, LayoutDashboard, LogOut, MoreHorizontal, Package, Plug, Plus, Presentation, Rss, ScrollText, Search, Settings2, ShieldCheck, Users, Webhook, Workflow } from "lucide-react";
 import { INSTALLATION, MAIN, PhoneSignOut, PhoneWorkspaceSwitch, WorkspaceChoices, YOU, type Account, type NavItem } from "@/components/nav-parts";
 import { PinnedDashboards, type Pinned } from "@/components/pinned-dashboards";
 import { useShownPins } from "@/components/demo-visit-prefs";
@@ -18,7 +18,7 @@ import { SlideOverProvider, useSlideOver } from "@/components/slide-over-host";
 import { FeedbackPanel } from "@/components/feedback-panel";
 import { useOpenPanel, writePanel } from "@/lib/panel-param";
 import { HelpButton, useOpenHelp } from "@/components/help-panel";
-import { SetupOpener, SetupProvider, useOpenSetup, useSetupState, type SetupState } from "@/components/setup-panel";
+import { SetupOpener, SetupProvider, type SetupState } from "@/components/setup-panel";
 import { Wordmark } from "@/components/wordmark";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, SidebarInset, SidebarItem, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -51,28 +51,16 @@ const ICONS: Record<string, React.ReactNode> = {
   "/settings/usage": <BarChart3 aria-hidden />,
   "/settings/plan": <CreditCard aria-hidden />,
   "/audit": <ScrollText aria-hidden />,
-  "/settings/profile": <UserRound aria-hidden />,
-  "/settings/deliveries": <Mail aria-hidden />,
-  "/settings/alerts": <BellRing aria-hidden />,
-  "/settings/appearance": <Palette aria-hidden />,
-  "/settings/assistants": <Bot aria-hidden />,
-  "/settings/your-webhooks": <Webhook aria-hidden />,
   "/installation": <ShieldCheck aria-hidden />,
 };
 
-/** The user menu's pages (#529): the person's own pages without My schedule, which has a row of its own, plus Connected assistants. */
-const YOUR_PAGES: NavItem[] = [...YOU.filter((l) => l.href !== "/schedule"), { href: "/settings/assistants", label: "Connected assistants" }];
+/** The pages of Your settings: what everyone has, Connected assistants, and Webhooks (spec 0037: Owners, Admins and Members,
+ * not Guests). The demo has only the first part (#528): assistants and Webhooks connect to real Workspaces only. */
+const yourPages = (account: Account | null): NavItem[] =>
+  account ? [...YOU, { href: "/settings/assistants", label: "Connected assistants" }, ...(account.guest ? [] : [{ href: "/settings/your-webhooks", label: "Webhooks" }])] : YOU;
 
-/** Your Webhooks (spec 0037): Owners, Admins and Members have them, Guests do not. */
-const yourPages = (account: Account): NavItem[] => [
-  ...YOUR_PAGES,
-  ...(account.guest ? [] : [{ href: "/settings/your-webhooks", label: "Your Webhooks" }]),
-  // Plan and billing (GLOSSARY: Plan, Billing Owner) is the person's, not the Workspace's: for an Owner or Admin.
-  ...(account.plan ? [{ href: "/settings/plan", label: "Plan and billing" }] : []),
-];
-
-/** The same pages in the demo (#528), read-only as the demo is. Without Connected assistants: they connect to real workspaces only. */
-const DEMO_PAGES: NavItem[] = YOU.filter((l) => l.href !== "/schedule");
+/** Plan and billing (GLOSSARY: Plan, Billing Owner) is the person's, not the Workspace's: for an Owner or Admin. */
+const PLAN: NavItem = { href: "/settings/plan", label: "Plan and billing" };
 
 /** The top rows after Home, in the sidebar's order (spec 0080): Schedule sits between Metrics and Decks, without a count. */
 const TOP_ORDER = ["/dashboards", "/metrics", "/schedule", "/decks", "/analyze"];
@@ -124,6 +112,8 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
   const phone = usePhoneMenu();
   // Where visitors may change the demo, the pins are this visit's own (demo-visit-prefs.tsx); else what the server sent.
   const pinned: Pinned[] = useShownPins(pinnedByServer);
+  // The list beside the person's own pages; a phone with the block on lists only what it reaches (spec 0055).
+  const yours = phone.list(account || people ? yourPages(account) : []);
   return (
     <TooltipProvider delay={300}>
       <SetupProvider value={setup}>
@@ -171,10 +161,15 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
           </header>
           {banners}
           <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pt-4 pb-24 sm:px-6 md:pt-2 md:pb-10">
-            {/* The Settings page's own grouped list; the pages of the Workspace group carry no second list. */}
+            {/* The Settings page's own grouped list, or the list of Your settings; the pages of the Workspace group carry none. */}
             {inSettings(path, settings) ? (
               <div className="grid gap-8 md:grid-cols-[12rem_minmax(0,1fr)]">
                 <SettingsNav groups={settings} />
+                <div className="phone-fields min-w-0">{children}</div>
+              </div>
+            ) : yours.some((l) => onPage(path, l.href)) ? (
+              <div className="grid gap-8 md:grid-cols-[12rem_minmax(0,1fr)]">
+                <SettingsNav name="Your settings" groups={[{ label: "", links: yours }]} />
                 <div className="phone-fields min-w-0">{children}</div>
               </div>
             ) : path.startsWith("/settings/") ? <div className="phone-fields">{children}</div> : children}
@@ -272,14 +267,13 @@ function WorkspaceSwitcher({ account }: { account: Account | null }) {
   );
 }
 
-/** The bottom of the sidebar: the signed-in person and their menu (their pages, Installation settings, sign out). */
+/** The bottom of the sidebar: the signed-in person and their menu (Your settings, Plan and billing, Send feedback, Installation
+ * settings, sign out). The Setup Guide is in Help. */
 function UserMenu({ account }: { account: Account }) {
   const phone = usePhoneMenu();
   const { collapsed } = useSidebar();
   const [pending, start] = useTransition();
   const panel = useSlideOver();
-  const setup = useSetupState();
-  const openSetup = useOpenSetup();
   const path = usePathname();
   // The notice about an answer links to `?panel=feedback`: that opens My feedback, once, and leaves the address clean.
   const asked = useOpenPanel() === "feedback" && account.sendFeedback === true;
@@ -291,6 +285,7 @@ function UserMenu({ account }: { account: Account }) {
     panel.open({ title: "Send feedback", description: "Tell the Ziffr team what is wrong or missing", content: <FeedbackPanel route={path} /> });
     writePanel(null);
   }, [asked, panel, path]);
+  const yours = phone.list(yourPages(account))[0];
   return (
     <DropdownMenu>
       <DropdownMenuTrigger disabled={pending} title={account.name} className={cn("flex h-9 w-full items-center gap-2 rounded-md px-1.5 text-[13px] outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring", collapsed && "justify-center px-0")}>
@@ -300,17 +295,15 @@ function UserMenu({ account }: { account: Account }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side={collapsed ? "right" : "top"} className="w-56">
         <DropdownMenuGroup>
-          <DropdownMenuLabel>Your settings</DropdownMenuLabel>
-          {phone.list(yourPages(account)).map((l) => <DropdownMenuItem key={l.href} render={<Link href={l.href} />}>{l.label}</DropdownMenuItem>)}
-          {account.installationAdmin && !phone.hides(account.installationHref ?? INSTALLATION.href) && <DropdownMenuItem render={<Link href={account.installationHref ?? INSTALLATION.href} />}><ShieldCheck aria-hidden /> {INSTALLATION.label}</DropdownMenuItem>}
-          {/* Reopens the Setup Guide (and its line) for this person, where it applies to them (spec 0052). */}
-          {setup.applies && <DropdownMenuItem onClick={() => openSetup(true)}><ListChecks aria-hidden /> Setup Guide</DropdownMenuItem>}
+          {yours && <DropdownMenuItem render={<Link href={yours.href} />}>Your settings</DropdownMenuItem>}
+          {account.plan && !phone.hides(PLAN.href) && <DropdownMenuItem render={<Link href={PLAN.href} />}>{PLAN.label}</DropdownMenuItem>}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           {/* Hosted Ziffr only (spec 0049): the layout sets the flag from the server's own test, never from the browser. */}
-          {account.sendFeedback && <DropdownMenuItem onClick={() => panel.open({ title: "Send feedback", description: "Tell the Ziffr team what is wrong or missing", content: <FeedbackPanel route={path} /> })}><MessageSquarePlus aria-hidden /> Send feedback</DropdownMenuItem>}
-          <DropdownMenuItem onClick={() => start(() => signOut())}><LogOut aria-hidden /> Sign out</DropdownMenuItem>
+          {account.sendFeedback && <DropdownMenuItem onClick={() => panel.open({ title: "Send feedback", description: "Tell the Ziffr team what is wrong or missing", content: <FeedbackPanel route={path} /> })}>Send feedback</DropdownMenuItem>}
+          {account.installationAdmin && !phone.hides(account.installationHref ?? INSTALLATION.href) && <DropdownMenuItem render={<Link href={account.installationHref ?? INSTALLATION.href} />}>{INSTALLATION.label}</DropdownMenuItem>}
+          <DropdownMenuItem onClick={() => start(() => signOut())}>Sign out</DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -324,6 +317,7 @@ function DemoMenu({ people }: { people: { profiles: Profile[]; current: string }
   const { collapsed } = useSidebar();
   const [pending, start] = useTransition();
   const me = people.profiles.find((p) => p.id === people.current);
+  const yours = phone.list(yourPages(null))[0];
   return (
     <DropdownMenu>
       <DropdownMenuTrigger disabled={pending} title={`Viewing as ${me?.name ?? ""}`} className={cn("flex h-10 w-full items-center gap-2 rounded-md px-1.5 text-[13px] outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring", collapsed && "justify-center px-0")}>
@@ -343,8 +337,7 @@ function DemoMenu({ people }: { people: { profiles: Profile[]; current: string }
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuLabel>Your settings</DropdownMenuLabel>
-          {phone.list(DEMO_PAGES).map((l) => <DropdownMenuItem key={l.href} render={<Link href={l.href} />}>{l.label}</DropdownMenuItem>)}
+          {yours && <DropdownMenuItem render={<Link href={yours.href} />}>Your settings</DropdownMenuItem>}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         {/* A full page load, not a client navigation (#14): the frame is drawn again without the demo. */}
@@ -384,23 +377,24 @@ function PhoneTabs({ due, dashboardsHref, pinned, workspace, account, guide, dem
 }
 
 /** What More lists (#529): only what the tabs do not (no Home, Dashboards, Metrics or Search). Pinned dashboards (#509); "Work" (Schedule, Decks,
- * Analyze); "This Workspace" (the current Workspace, which opens switching, its settings pages with Packs among them, Setup Guide, Help); "You"
- * (your own pages, Installation settings for admins, Sign out last). Every row has an icon. */
+ * Analyze); "This Workspace" (the current Workspace, which opens switching, its settings pages with Packs among them, Help, which holds the
+ * Setup Guide); "You" (Your settings, Plan and billing, Installation settings for admins, Sign out last). Every row has an icon. */
 function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean; onHelp: () => void }) {
   const path = usePathname();
   const openHelp = useOpenHelp(guide);
-  const setup = useSetupState();
-  const openSetup = useOpenSetup();
   const [pages, setPages] = useState(false);
   // Where the block is on and this is a phone: only phone pages, phone-first ahead of phone-ok, and no group without a row (spec 0055).
   const phone = usePhoneMenu();
   const link = (l: NavItem, icon?: React.ReactNode) => (
     <li key={l.href}><MenuRow render={<Link href={l.href} />} icon={icon} active={isOn(path, l.href)}>{l.label}</MenuRow></li>
   );
-  const yours = phone.list([...(account ? yourPages(account) : YOUR_PAGES), ...(account?.installationAdmin ? [{ ...INSTALLATION, href: account.installationHref ?? INSTALLATION.href }] : [])]);
+  const own = phone.list(account || demoPages ? yourPages(account) : []);
+  const yours = own[0] && (
+    <li><MenuRow render={<Link href={own[0].href} />} icon={<UserRound aria-hidden />} active={own.some((l) => isOn(path, l.href))}>Your settings</MenuRow></li>
+  );
+  const others = phone.list([...(account?.plan ? [PLAN] : []), ...(account?.installationAdmin ? [{ ...INSTALLATION, href: account.installationHref ?? INSTALLATION.href }] : [])]);
   const shownWorkspace = phone.list(workspace);
   const shownPages = phone.list([{ href: "/schedule", label: "Schedule" }, { href: "/decks", label: "Decks" }, { href: "/analyze", label: "Analyze" }]);
-  const shownDemo = phone.list(DEMO_PAGES);
   return (
     <>
       {pinned.length > 0 && (
@@ -426,15 +420,14 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
             {pages && <ul id="more-workspace" className="ml-5 border-l border-border pl-2">{shownWorkspace.map((l) => link(l, ICONS[l.href] ?? <Blocks aria-hidden />))}</ul>}
           </li>
         )}
-        {setup.applies && <li><MenuRow icon={<ListChecks aria-hidden />} aria-haspopup="dialog" onClick={() => { onHelp(); openSetup(true); }}>Setup Guide</MenuRow></li>}
         {/* Help opens in the side panel; More closes first so the panel is the only sheet on screen. */}
         <li><MenuRow icon={<CircleHelp aria-hidden />} aria-haspopup="dialog" onClick={() => { onHelp(); openHelp("contents"); }}>Help</MenuRow></li>
       </ul>
       {demoPages && (
         <>
-          <h2 className="mt-3 px-2 pb-1 text-xs font-medium text-muted-foreground">Your settings</h2>
+          <h2 className="mt-3 px-2 pb-1 text-xs font-medium text-muted-foreground">You</h2>
           <ul>
-            {shownDemo.map((l) => link(l, ICONS[l.href]))}
+            {yours}
             {/* The guided tour is Home's card now; Leave the demo lives here so nothing floats over the page. */}
             {/* A full page load, not a client navigation (#14): the frame is drawn again without the demo. */}
             <li><MenuRow render={<a href="/demo/leave" />} icon={<LogOut aria-hidden />}>Leave the demo</MenuRow></li>
@@ -445,7 +438,8 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
         <>
           <h2 className="mt-3 px-2 pb-1 text-xs font-medium text-muted-foreground">You</h2>
           <ul>
-            {yours.map((l) => link(l, ICONS[l.href]))}
+            {yours}
+            {others.map((l) => link(l, ICONS[l.href]))}
             <PhoneSignOut />
           </ul>
         </>

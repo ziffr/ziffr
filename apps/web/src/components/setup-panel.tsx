@@ -1,7 +1,7 @@
 "use client";
 // GLOSSARY: Setup Guide, Slide-over. The Setup Guide in the side panel (spec 0052, ticket 11): the viewer's steps with their
-// ticks, the next one marked, Skip beside each, and Hide for the whole guide. It opens from the Setup line, from Help and from
-// the person's menu through the one panel host (spec 0050). The steps come from the server when the panel opens (ids and
+// ticks, the next one marked, Skip beside each, and Hide for the whole guide. It opens from the Setup line and from Help
+// through the one panel host (spec 0050). The steps come from the server when the panel opens (ids and
 // ticks only, the viewer's own), so it is never stale after a Skip and carries nothing the viewer may not see. Each step
 // opens its screen on the full page, which is the one place a step is done.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -20,7 +20,7 @@ export type SetupState = { applies: boolean; shown: boolean; /** Where "Continue
 
 const SetupContext = createContext<SetupState>({ applies: false, shown: false });
 
-/** Gives Help and the menus to know whether to offer "Setup Guide" (the layout works it out on the server). */
+/** Gives Help to know whether to offer "Setup Guide" (the layout works it out on the server). */
 export function SetupProvider({ value, children }: { value: SetupState; children: React.ReactNode }) {
   return <SetupContext.Provider value={value}>{children}</SetupContext.Provider>;
 }
@@ -84,12 +84,12 @@ function SetupContent() {
         <Link href="/setup" onClick={() => panel.close()} className="underline underline-offset-4">Open the Setup Guide</Link>
         <Button variant="ghost" size="sm" disabled={pending} onClick={hide} className="ml-auto">Hide the Setup Guide</Button>
       </div>
-      <p className="text-xs text-muted-foreground">Hiding puts the line away for you in this Workspace. Open the Setup Guide again from Help or your menu.</p>
+      <p className="text-xs text-muted-foreground">Hiding puts the line away for you in this Workspace. Open the Setup Guide again from Help.</p>
     </div>
   );
 }
 
-/** Opens the guide in the side panel; with `reopen` it first clears the person's Hide (Help and the menu), so the Setup line comes back. */
+/** Opens the guide in the side panel; with `reopen` it first clears the person's Hide (Help), so the Setup line comes back. */
 export function useOpenSetup(): (reopen?: boolean) => void {
   const panel = useSlideOver();
   const router = useRouter();
@@ -116,7 +116,7 @@ export function SetupOpener() {
   return null;
 }
 
-/** The Help contents entry and the menus' "Setup Guide": a button that reopens the guide for the person. */
+/** The Help contents entry "Setup Guide": a button that reopens the guide for the person. */
 export function SetupGuideButton({ className, children, onOpen }: { className?: string; children?: React.ReactNode; onOpen?: () => void }) {
   const open = useOpenSetup();
   const { applies } = useSetupState();

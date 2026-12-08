@@ -174,7 +174,7 @@ The Setup Guide does not open by itself. A Member who joins a Workspace, by invi
 
 While you have steps left, a thin line above every page says how far you are: "Setup: 1 of 2 done. Next: Ways in and out." **Continue** opens the steps beside the page, each with its tick (a step you skipped counts as done), the next one marked and **Skip** next to those still open; choose a step's name to do it on the full page. **Hide** puts the line away for you, in this Workspace only: nobody else's line changes, and nothing brings it back on its own. The line goes by itself once every step is done or skipped.
 
-To bring the guide back, choose **Setup Guide** in **Help** (the list of chapters) or in your own menu at the bottom of the sidebar (in **More** on a phone); it opens beside the page, and the line comes back with it.
+To bring the guide back, choose **Setup Guide** in **Help** (the list of chapters; on a phone, **Help** is in **More**); it opens beside the page, and the line comes back with it.
 
 ### Where would you like to start?
 

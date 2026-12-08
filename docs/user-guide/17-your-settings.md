@@ -3,7 +3,7 @@
 <!-- covers: packages/core/src/appearance.ts, packages/core/src/profile.ts, packages/core/src/deliveries.ts, packages/core/src/schedule.ts; terms: Delivery, Prompt -->
 # Signing in and your own settings
 
-This chapter covers what is yours rather than the team's: signing in, the demo, the sidebar, and your own pages: **My schedule**, **Your profile**, **Appearance**, **Your channels** and **Your Alerts**. Everyone has them, whatever their role. The team's pages are in [Workspace settings](16-workspace-settings.md).
+This chapter covers what is yours rather than the team's: signing in, the demo, the sidebar, and your own pages: **My schedule**, **Your profile**, **Appearance**, **Your channels** and **Your Alerts**. Everyone has them, whatever their role. All but **My schedule** are under [Your settings](#your-settings). The team's pages are in [Workspace settings](16-workspace-settings.md).
 
 ## Signing in
 
@@ -56,7 +56,7 @@ On hosted Ziffr (the Ziffr you reach at ziffr.net) four links sit at the foot of
 
 Choose **Try the demo** on the sign-in page. If you are already signed in, Ziffr first asks **Open the demo?**: nothing you do there is saved, so your own numbers belong in your own Workspace. (A signed-in person only sees this on a Ziffr that is not a demo and nothing else, where the demo is always read-only.) Choose **Open the demo**, or **Stay in my workspace**.
 
-While you are in the demo, the footer of the sidebar shows your menu with **View the demo as**, your own pages and **Leave the demo**.
+While you are in the demo, the footer of the sidebar shows your menu with **View the demo as**, **Your settings** and **Leave the demo**.
 
 | Control | What it does |
 | --- | --- |
@@ -94,11 +94,15 @@ A Guest gets a shorter tour of three steps, since they create nothing: **Look at
 
 ## The sidebar
 
-The sidebar is on every page once you are in a Workspace ([First Steps](07-getting-started.md#first-steps) already shows it before that, with its entries not yet open). At its top is the Ziffr wordmark, which leads home (only the Z mark while the sidebar is shrunk to icons), then the Workspace switcher, then a **Search** field (Ctrl+K), [**Home**](07-getting-started.md#home) with its count (the number of things in **Waiting for you**), Dashboards (it opens your main dashboard straight away when you have one, with the dashboards you pinned under it, or in the demo a few already pinned, see [Pinning a dashboard](12-dashboards.md#pinning-a-dashboard); where visitors may change the demo, your pins and main dashboard are kept in your own browser), Metrics, **Schedule** (no count of its own), Decks, Analyze and one **Workspace** row that opens **Members and Groups**, **Workflows**, **Connectors**, **Packs** (for Owners and Admins, and for Members while [My Packs](19-packs.md#my-packs) is switched on; not in the demo, where it stays under Settings) and **Settings** (closed unless you are on one of them). Guests have no **Workspace** row at all. **Help** (it opens the user guide beside the page, see [Help beside the page](#help-beside-the-page)) and your own menu (**Your profile**, **Appearance**, **Your channels**, **Your Alerts**, **Connected assistants**, **Setup Guide** while it applies to you (see [The Setup line](07-getting-started.md#the-setup-line-and-opening-by-itself)), and **Installation settings** for Installation Admins) sit at its bottom. The page is a card beside it, and in the demo, **View the demo as** sits in the footer where your own menu is (on a phone, in the bar at the top) and **Leave the demo** with it (on a phone, in **More**), with **Your profile**, **Appearance**, **Your channels** and **Your Alerts** to look at (read-only, as the demo is; there is no Connected assistants). Ctrl+B (or the button at the top of the card) shrinks the sidebar to icons; hover or focus an icon to see its name. Details open beside the page instead of replacing it: **Details** on a row of the Metrics list, and **Alert me…** on a Metric's page. On a phone, a bar at the bottom has Home (with the same count), Dashboards, Metrics, Search and More; **More** lists only what the bar does not, in three parts with an icon on every row: your pinned dashboards; **Work** (**Schedule**, Decks, Analyze); **This Workspace** (a row with the name of your current Workspace, which opens the other Workspaces, the demo where offered and **New workspace**; then **Workspace settings**, one row that opens the Workspace's pages with Packs among them; **Setup Guide** while it applies; and **Help**); and **You** (your own pages, **Installation settings** for Installation Admins, and **Sign out** last). In the demo, **More** has the same four own pages. Where this Ziffr has switched on showing a phone only the pages that work on a phone, the bar, **More**, your own menu and search list nothing that needs a larger screen (Analyze, Workflows and the Installation pages, for example), and a group with nothing left in it is not shown; on a computer nothing is left out. For how search works, see [Search](#search).
+The sidebar is on every page once you are in a Workspace ([First Steps](07-getting-started.md#first-steps) already shows it before that, with its entries not yet open). At its top is the Ziffr wordmark, which leads home (only the Z mark while the sidebar is shrunk to icons), then the Workspace switcher, then a **Search** field (Ctrl+K), [**Home**](07-getting-started.md#home) with its count (the number of things in **Waiting for you**), Dashboards (it opens your main dashboard straight away when you have one, with the dashboards you pinned under it, or in the demo a few already pinned, see [Pinning a dashboard](12-dashboards.md#pinning-a-dashboard); where visitors may change the demo, your pins and main dashboard are kept in your own browser), Metrics, **Schedule** (no count of its own), Decks, Analyze and one **Workspace** row that opens **Members and Groups**, **Workflows**, **Connectors**, **Packs** (for Owners and Admins, and for Members while [My Packs](19-packs.md#my-packs) is switched on; not in the demo, where it stays under Settings) and **Settings** (closed unless you are on one of them). Guests have no **Workspace** row at all. **Help** (it opens the user guide beside the page, see [Help beside the page](#help-beside-the-page)) and your own menu (**Your settings**, **Plan and billing** for Owners and Admins, **Send feedback** on ziffr.net, **Installation settings** for Installation Admins, and **Sign out**; see [Your settings](#your-settings)) sit at its bottom. The page is a card beside it, and in the demo, **View the demo as** sits in the footer where your own menu is (on a phone, in the bar at the top) and **Leave the demo** with it (on a phone, in **More**), with **Your settings** to look at (read-only, as the demo is; there are no Connected assistants and no Webhooks). Ctrl+B (or the button at the top of the card) shrinks the sidebar to icons; hover or focus an icon to see its name. Details open beside the page instead of replacing it: **Details** on a row of the Metrics list, and **Alert me…** on a Metric's page. On a phone, a bar at the bottom has Home (with the same count), Dashboards, Metrics, Search and More; **More** lists only what the bar does not, in three parts with an icon on every row: your pinned dashboards; **Work** (**Schedule**, Decks, Analyze); **This Workspace** (a row with the name of your current Workspace, which opens the other Workspaces, the demo where offered and **New workspace**; then **Workspace settings**, one row that opens the Workspace's pages with Packs among them; and **Help**, which holds the Setup Guide); and **You** (**Your settings**, **Plan and billing** for Owners and Admins, **Installation settings** for Installation Admins, and **Sign out** last). In the demo, **More** has **Your settings** with the same four pages. Where this Ziffr has switched on showing a phone only the pages that work on a phone, the bar, **More**, your own menu and search list nothing that needs a larger screen (Analyze, Workflows and the Installation pages, for example), and a group with nothing left in it is not shown; on a computer nothing is left out. For how search works, see [Search](#search).
 
 Ziffr works best on a phone once you install it: it then opens from the home screen like an app. See [Put Ziffr on your phone or desktop](07-getting-started.md#put-ziffr-on-your-phone-or-desktop).
 
 Owners and Admins also find **Plan and billing** in their own menu at the bottom of the sidebar. It is described in [Workspace settings](16-workspace-settings.md).
+
+## Your settings
+
+**Your settings**, in the menu under your name (on a phone, in **More** under **You**), opens your own pages with one list beside them: **Profile**, **Channels**, **Alerts**, **Appearance**, **Connected assistants** and **Webhooks**. It starts on **Profile**. On a phone the list is one **Section** menu above the page. Guests have no **Webhooks**, and the demo has only the first four.
 
 ## Help beside the page
 
@@ -187,7 +191,7 @@ Anyone who has the address sees what it shows, like a View Link. A link ends whe
 
 ## Your profile
 
-Open it from your own menu at the bottom of the sidebar. Your profile is how others see you in every Workspace you belong to: a change shows in all of them.
+Open **Your settings** and choose **Profile**. Your profile is how others see you in every Workspace you belong to: a change shows in all of them.
 
 The page has one card for each matter, each with its own **Save** where something can be saved: **Name and colour**, **Email**, **Sign out**, then [In this Workspace](#in-this-workspace) and [Your limits](#your-limits).
 
@@ -242,7 +246,7 @@ At the bottom of your profile, **Delete your account** removes your sign-in and 
 
 ## Appearance
 
-Open it from your own menu at the bottom of the sidebar. It decides how Ziffr's own screens look to you, including the sign-in page. Pick one of four in the **Look** card, each shown as a small preview; the page changes at once.
+Open **Your settings** and choose **Appearance**. It decides how Ziffr's own screens look to you, including the sign-in page. Pick one of four in the **Look** card, each shown as a small preview; the page changes at once.
 
 | Choice | What it does |
 | --- | --- |
@@ -257,7 +261,7 @@ Dashboards and Decks follow your Appearance too: when it is dark, a [Theme](14-d
 
 ## Your channels
 
-Open it from your own menu at the bottom of the sidebar. It says where Ziffr reaches you in the current Workspace, when, what else it tells you, and how you send it numbers. You can only change your own.
+Open **Your settings** and choose **Channels**. It says where Ziffr reaches you in the current Workspace, when, what else it tells you, and how you send it numbers. You can only change your own.
 
 ### Where you get what
 
@@ -353,7 +357,7 @@ Now and then, where an Installation Admin has turned it on (hosted Ziffr does), 
 
 ## Your Alerts
 
-Open it from your own menu at the bottom of the sidebar, or from **Alerts** in the settings area. An **Alert** is your own standing request to be told when a Metric you see reaches a level; you set one with **Alert me…** on the Metric's page (see [The Metrics screens](10-metrics.md#the-buttons-at-the-top)). This page lists every Alert you hold in the current Workspace on a Metric you can still see, with its condition, the way it is delivered, and where it stands: **waiting**, **fired** (quiet until the condition has been false again) and when it last fired. The page says the limits: the Alerts you may hold in a Workspace (20 unless the Workspace or Installation sets fewer), at most 5 on one Metric, and the Alert messages a day (20 unless set lower, which you can do under [Your limits](#your-limits)).
+Open **Your settings** and choose **Alerts**. An **Alert** is your own standing request to be told when a Metric you see reaches a level; you set one with **Alert me…** on the Metric's page (see [The Metrics screens](10-metrics.md#the-buttons-at-the-top)). This page lists every Alert you hold in the current Workspace on a Metric you can still see, with its condition, the way it is delivered, and where it stands: **waiting**, **fired** (quiet until the condition has been false again) and when it last fired. The page says the limits: the Alerts you may hold in a Workspace (20 unless the Workspace or Installation sets fewer), at most 5 on one Metric, and the Alert messages a day (20 unless set lower, which you can do under [Your limits](#your-limits)).
 
 If you have a **Personal Webhook** (your Workspace allows them and you added one under Your Webhooks), the Alert form has **Also send to** with your Webhooks as tick boxes, none ticked at first. You are still told the usual way; a ticked Webhook also gets an `alert.fired` message, once each time the Alert fires, with the Metric, period, value, target, the condition and a link. It is your own Webhook receiving your own Alert, so only a Metric you see is sent, checked again when the message goes out: if you lose sight of the Metric, pause the Alert, take the Webhook off it, switch the Webhook off or delete it, or the value no longer meets the condition by then, nothing is sent and nothing in the log says so. A Webhook must have ticked the event `alert.fired` to be offered (the form says so beside one that has not), and an Alert on "has no value the day after its Due Date" cannot name one, since there is no value to send. Up to 3 Webhooks per Alert. An assistant or program cannot name a Webhook on your Alert; only you can, here.
 
@@ -470,7 +474,7 @@ When you give several numbers at once ("3 coffees today, 12 signups this week, t
 
 ## Your Webhooks
 
-**You → Your Webhooks** lists the **Personal Webhooks** you added for yourself in this Workspace: an address outside Ziffr, such as your own n8n flow, that gets a signed message when something happens. Yours hears only what you may see here, checked at the moment it is sent, and acts as you: ticking a task off in your own list marks it done in Ziffr as you. Without the Workspace's switch the page says "Your Workspace does not allow personal Webhooks; ask an Owner or Admin" and shows none; an Owner or Admin switches it on under **Workspace → Webhooks** ([Workspace settings](16-workspace-settings.md#personal-webhooks)). Owners, Admins and Members have it; Guests and the demo do not.
+**Your settings → Webhooks** (the page **Your Webhooks**) lists the **Personal Webhooks** you added for yourself in this Workspace: an address outside Ziffr, such as your own n8n flow, that gets a signed message when something happens. Yours hears only what you may see here, checked at the moment it is sent, and acts as you: ticking a task off in your own list marks it done in Ziffr as you. Without the Workspace's switch the page says "Your Workspace does not allow personal Webhooks; ask an Owner or Admin" and shows none; an Owner or Admin switches it on under **Workspace → Webhooks** ([Workspace settings](16-workspace-settings.md#personal-webhooks)). Owners, Admins and Members have it; Guests and the demo do not.
 
 You can have three, up to 1,000 messages a day (a trial has fewer, and only public addresses). Type a **name** in the **Add a Webhook** card, the **address**, which must start with `https://`, and tick what it hears, none by default:
 

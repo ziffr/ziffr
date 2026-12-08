@@ -1,0 +1,68 @@
+// @vitest-environment happy-dom
+// Your settings (GLOSSARY: Workspace Role, Demo Mode): the person's own pages carry one list beside them, with the rows that
+// person may use.
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const at = vi.hoisted(() => ({ path: "/" }));
+vi.mock("@/app/setup/actions", () => ({ hideSetup: vi.fn(), reopenSetup: vi.fn(), skipStep: vi.fn(), readSetupSteps: vi.fn() }));
+vi.mock("next/navigation", () => ({ usePathname: () => at.path, useRouter: () => ({ push() {}, refresh() {} }), useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/app/pack-guide-actions", () => ({ readPackGuides: async () => [], readPackGuide: async () => null }));
+vi.mock("@/app/feedback-actions", () => ({ sendFeedback: async () => ({}), myFeedback: async () => [] }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/viewer", () => ({}));
+vi.mock("@/lib/auth", () => ({}));
+vi.mock("@/app/auth-actions", () => ({ signOut: async () => {}, switchWorkspace: async () => {} }));
+vi.mock("@/app/actions", () => ({ setViewer: async () => {} }));
+import { AppShell } from "./app-shell";
+import type { Account } from "./nav-parts";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+if (!window.matchMedia) window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })) as never;
+(globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+
+const account: Account = { name: "Ada", workspaces: [{ id: "w", name: "Acme" }], current: "w", plan: true };
+let host: HTMLElement; let root: Root;
+async function show(path: string, as: Account | null, demo = false) {
+  at.path = path;
+  host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
+  const people = demo ? { profiles: [], current: "p" } : undefined;
+  await act(async () => { root.render(<AppShell workspace={[]} settings={[]} pinned={[]} due={0} account={as} people={people} guide="/guide" collapsed={false}>page</AppShell>); });
+}
+afterEach(async () => { await act(async () => root.unmount()); host.remove(); document.body.innerHTML = ""; });
+
+const list = () => document.querySelector('nav[aria-label="Your settings"]');
+const rows = () => [...(list()?.querySelectorAll("a") ?? [])].map((a) => a.textContent);
+
+describe("Your settings", () => {
+  it("lists the person's pages beside each of them", async () => {
+    await show("/settings/profile", account);
+    expect(rows()).toEqual(["Profile", "Channels", "Alerts", "Appearance", "Connected assistants", "Webhooks"]);
+    expect(list()!.querySelector('[aria-current="page"]')!.textContent).toBe("Profile");
+  });
+
+  it("gives a Guest no Webhooks", async () => {
+    await show("/settings/alerts", { ...account, guest: true, plan: false });
+    expect(rows()).toEqual(["Profile", "Channels", "Alerts", "Appearance", "Connected assistants"]);
+  });
+
+  it("gives the demo only the four pages it has", async () => {
+    await show("/settings/appearance", null, true);
+    expect(rows()).toEqual(["Profile", "Channels", "Alerts", "Appearance"]);
+  });
+
+  it("is not beside other pages", async () => {
+    await show("/settings/plan", account);
+    expect(list()).toBeNull();
+  });
+
+  it("is one row in More, with Plan and billing and no Setup Guide", async () => {
+    await show("/", account);
+    await act(async () => [...document.querySelectorAll<HTMLElement>('nav[aria-label="Tabs"] button')].find((b) => b.textContent === "More")!.click());
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect([...dialog.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(expect.arrayContaining(["/settings/profile", "/settings/plan"]));
+    expect(dialog.querySelector('a[href="/settings/alerts"]')).toBeNull();
+    expect(dialog.textContent).not.toContain("Setup Guide");
+  });
+});

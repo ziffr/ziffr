@@ -589,7 +589,7 @@ An email that could not be sent does not count. Where this Ziffr sends no email,
 
 ### Claude and other AI assistants
 
-How to connect an AI assistant through the **MCP Server** is on **Connected assistants** in your own menu (see [Connecting an assistant](17-your-settings.md#connecting-an-assistant)), filled in with this Ziffr's address; **Channels** has one line that links there. It is not shown in the demo, which has no Access Keys. Assistants that use an **Access Key** need one made first (see [Access Keys](#access-keys)).
+How to connect an AI assistant through the **MCP Server** is on **Connected assistants** under **Your settings** (see [Connecting an assistant](17-your-settings.md#connecting-an-assistant)), filled in with this Ziffr's address; **Channels** has one line that links there. It is not shown in the demo, which has no Access Keys. Assistants that use an **Access Key** need one made first (see [Access Keys](#access-keys)).
 
 ### Who gets what, where
 
