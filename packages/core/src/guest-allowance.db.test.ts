@@ -53,7 +53,6 @@ async function push(org: string, value: number | null) {
   process.env.ZIFFR_CLOUD_KEY = KEY;
   await setCloudFeatureOrganisation({ cloud: true } as never, org, { size: null, overrides: value === null ? [] : [{ key: "guests", value, reason: "Test", endsAt: null }] });
 }
-const stored = async (org: string) => (await db().from("organisations").select("guest_allowance").eq("id", org).single()).data?.guest_allowance as number | null;
 const invite = async (workspaceId: string, role: string, createdBy: string, email: string | null = null) => {
   const token = `tok${randomUUID().replace(/-/g, "")}`;
   await db().from("invitations").insert({ workspace_id: workspaceId, token, role, email, created_by: createdBy, expires_at: new Date(Date.now() + 864e5).toISOString() }).throwOnError();
