@@ -78,7 +78,7 @@ export async function listWorkspaceViewLinks(actor: Actor): Promise<WorkspaceVie
       kind: l.object_type,
       name: object && seen.has(key) ? object.name : null,
       label: l.created_by === me || object?.owner_id === me ? l.label || null : null,
-      maker: people.get(l.created_by) ?? "",
+      maker: people.get(l.created_by) || "A former member",
       createdAt: l.created_at,
       expiresAt: l.expires_at,
       mayRevoke: holderOf(l) === me || actor.role === "owner" || !owners.has(holderOf(l)),
