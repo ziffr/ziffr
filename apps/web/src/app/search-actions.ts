@@ -56,7 +56,7 @@ export async function searchEverything(words: string) {
     const actor = await currentActor();
     // The demo has no Webhooks (the page only says so): its search does not offer the page.
     const demo = await isDemo();
-    const entries = [...matchEntries(await commandsFor(), text, 4), ...matchEntries(pageEntries(actor.role).filter((p) => !(demo && p.id === "/settings/your-webhooks")), text, 6)];
+    const entries = [...matchEntries(await commandsFor(), text, 4), ...matchEntries(pageEntries(actor.role).filter((p) => !(demo && (p.id === "/settings/your-webhooks" || p.id === "/settings/profile#spreadsheet-links"))), text, 6)];
     const found = await search(actor, text);
     return [...entries.map((e): SearchRow => ({ ...e })), ...found.map((r): SearchRow => ({ ...r, href: hrefOf(r) }))];
   });

@@ -24,6 +24,7 @@ import { noValuesWords } from "@ziffr/core/total-rules";
 import { cn } from "@/lib/utils";
 import { MetricExportBar, MetricTick, SelectAllMetrics } from "@/components/metric-export-bar";
 import { EXPORT_METRICS } from "@ziffr/core/metric-values-export";
+import { SPREADSHEET_METRICS, spreadsheetLinksOn } from "@ziffr/core/spreadsheet-links";
 import { QuickLookButton } from "@/components/metric-quick-look";
 import { TagChips } from "@/components/tag-chips";
 import { metricIdsWithTags, tagSight } from "@ziffr/core/tag-sight";
@@ -78,6 +79,8 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   // metricListMarks); only what the person may see.
   const [{ metrics: all, series, targets: aimed }, people, viewer, yearStart, numberStyle, actor, demo, today] = await Promise.all([getAllSeries({ points: 30 }), getProfileMap(), viewerId(), getYearStart(), getNumberStyle(), currentActor(), isDemo(), getToday()]);
   const teams = await teamsOffered(actor.workspaceId);
+  // Use in a spreadsheet (spec 0092): not in the demo, and not where an Owner switched Spreadsheet Links off.
+  const spreadsheet = !demo && (await spreadsheetLinksOn(actor));
   // The Due and Late chips and the open-actions counts stream in behind the list (the list paints first); one failed read leaves the rows without marks.
   const marks = metricListMarksOnce(actor).catch(() => new Map<number, MetricListMark>());
   const [sight, origins, tagged, visible] = await Promise.all([tagSight(actor), metricOrigins(actor), picked.length ? metricIdsWithTags(actor, picked).then((ids) => new Set(ids)) : null, visibleMetricIds(viewer, all)]);
@@ -262,7 +265,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
           </Table>
         </div>
         {/* The demo does not offer the download (spec 0056). */}
-        {!demo && <MetricExportBar max={EXPORT_METRICS} list={listed} canDelete={creates} />}
+        {!demo && <MetricExportBar max={EXPORT_METRICS} list={listed} canDelete={creates} spreadsheetMax={spreadsheet ? SPREADSHEET_METRICS : null} />}
         </>
       )}
     </ListPage>

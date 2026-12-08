@@ -1,12 +1,13 @@
 "use client";
 // Ticking Metrics in the Metrics list to download their values (spec 0056), to delete them (spec 0065) or to say when
-// they ask for a note (spec 0064; GLOSSARY: Metric). The checkboxes belong to the bar's form through their `form` attribute, so the page stays a server page and
+// they ask for a note (spec 0064; GLOSSARY: Metric), or to read them in a spreadsheet (spec 0092; GLOSSARY: Spreadsheet Link). The checkboxes belong to the bar's form through their `form` attribute, so the page stays a server page and
 // the download is a plain GET to /metric-values, which the core checks. Only slugs and ids are sent; the server decides
 // what is in the file and what may be deleted.
-import { Download, MessageSquarePlus, Trash2 } from "lucide-react";
+import { Download, MessageSquarePlus, Sheet, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AskNoteMetrics } from "@/components/ask-note-metrics";
 import { DeleteMetrics } from "@/components/delete-metrics";
+import { SpreadsheetLinkDialog } from "@/components/spreadsheet-link-dialog";
 import { Button } from "@/components/ui/button";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { ASK_NOTE_MANY } from "@ziffr/core/ask-note";
@@ -71,13 +72,15 @@ function words(picked: number, derived: string[], max: number) {
 
 /** The bar that appears at the foot of the screen when something is ticked: how many, "Ask for a note…" and "Delete…"
  * (for who may create, so never a Guest), "Download values" and "Clear"; `max` is the most one download or deletion
- * holds. Its form and its
+ * holds. **Use in a spreadsheet** is
+ * there when `spreadsheetMax` says a Spreadsheet Link may be made, and takes at most that many. Its form and its
  * status line are always there, only out of sight, so a screen reader hears the count when the first Metric is ticked. */
-export function MetricExportBar({ max, list, canDelete }: { max: number; list: string; canDelete: boolean }) {
+export function MetricExportBar({ max, list, canDelete, spreadsheetMax }: { max: number; list: string; canDelete: boolean; spreadsheetMax: number | null }) {
   const { picked, shown, ids, derived } = useTicks(list);
   // The Metrics the dialog is about: taken when it opens, so the list changing under it does not change them.
   const [deleting, setDeleting] = useState<number[] | null>(null);
   const [asking, setAsking] = useState<number[] | null>(null);
+  const [linking, setLinking] = useState<number[] | null>(null);
   const { count, note } = words(picked, derived, max);
   return (
     <>
@@ -85,6 +88,7 @@ export function MetricExportBar({ max, list, canDelete }: { max: number; list: s
       <span role="status" className="min-w-0 max-md:order-1">
         <span className="font-medium">{count}</span>
         {note && <span className="block text-muted-foreground">{note}</span>}
+        {spreadsheetMax !== null && picked > spreadsheetMax && <span className="block text-muted-foreground">A spreadsheet address takes at most {spreadsheetMax} Metrics.</span>}
       </span>
       {/* On a phone the bar is a card fixed above the tab bar: the count and Clear on one row, then equal 44 px actions in two
             columns (Download values on a row of its own, as the main action); the group is `contents` there, so they are the card's grid cells. */}
@@ -105,6 +109,11 @@ export function MetricExportBar({ max, list, canDelete }: { max: number; list: s
             <Trash2 aria-hidden /> Delete…
           </Button>
         )}
+        {picked > 0 && spreadsheetMax !== null && (
+          <Button type="button" variant="outline" className="min-h-11 max-md:order-6 max-md:col-span-2 sm:min-h-9" disabled={picked > spreadsheetMax} onClick={() => setLinking(ids)}>
+            <Sheet aria-hidden /> Use in a spreadsheet
+          </Button>
+        )}
         {/* Always the form's button, also while disabled: Enter on a checkbox never sends an empty or too long list. */}
         <Button type="submit" className="min-h-11 max-md:order-3 max-md:col-span-2 sm:min-h-9" disabled={picked === 0 || picked > max}>
           <Download aria-hidden /> Download values
@@ -112,8 +121,9 @@ export function MetricExportBar({ max, list, canDelete }: { max: number; list: s
       </span>
     </form>
     {/* The phone's bar is fixed over the page: room under the last card, so it does not cover it. */}
-    {picked > 0 && <div aria-hidden className="h-52 md:hidden" />}
+    {picked > 0 && <div aria-hidden className={spreadsheetMax === null ? "h-52 md:hidden" : "h-64 md:hidden"} />}
     {/* Outside the form: its fields and its Enter are not the download's. */}
+    <SpreadsheetLinkDialog ids={linking} onClose={() => setLinking(null)} />
     <AskNoteMetrics ids={asking} onClose={() => setAsking(null)} />
     <DeleteMetrics ids={deleting ?? []} open={deleting !== null} onOpenChange={(o) => { if (!o) setDeleting(null); }} onDeleted={() => tickAll(false)} />
     </>

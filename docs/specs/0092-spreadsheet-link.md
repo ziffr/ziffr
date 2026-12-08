@@ -1,6 +1,6 @@
 # 0092 Spreadsheet Link: your numbers in Google Sheets and Excel
 
-**Status:** draft. No tracking issue yet.
+**Status:** tickets 1 (the address) and 2 (the screens) built; the look at 390 and 320 wide, light and dark, and the hand test in Google Sheets and Excel are still to do. Ticket 3 (the Tip) is open.
 
 ## Problem
 

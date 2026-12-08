@@ -28,7 +28,7 @@ const PAGES: Entry[] = [
   page("/connectors/sources", "Sources", "Connectors", "intake prompts messages incoming replies"),
   page("/settings/packs", "Packs", "Ready-made sets", "templates marketplace export import setup ready-made"),
   page("/settings/library", "Library", "Workspace settings", "view designs recipes analysis playground write method custom"),
-  page("/settings/keys", "Access Keys", "Workspace settings", "api token tokens key mcp calendar link"),
+  page("/settings/keys", "Access Keys", "Workspace settings", "api token tokens key mcp calendar link spreadsheet links switch"),
   page("/settings/feeds", "Feeds", "Workspace settings", "sql import automatic programs"),
   page("/settings/webhooks", "Webhooks", "Workspace settings", "webhook callback events http notify"),
   page("/changes", "Changes", "Workspace settings", "history versions activity log recent"),
@@ -36,6 +36,7 @@ const PAGES: Entry[] = [
   page("/settings/workspace#retention", "Retention", "Workspace settings", "retention storage keep delete older values"),
   page("/settings/usage", "Usage", "Workspace settings", "usage tidy unused counts"),
   page("/audit", "Audit log", "Workspace settings", "security who did history export"),
+  page("/settings/profile#spreadsheet-links", "Your Spreadsheet Links", "Your settings", "spreadsheet link google sheets excel importdata revoke"),
   page("/settings/schedule", "My schedule", "Your settings", "schedule calendar due away week month"),
   page("/settings/profile", "Your profile", "Your settings", "settings profile name email account language"),
   page("/settings/deliveries", "Your channels", "Your settings", "your deliveries channels preferences email slack telegram teams whatsapp quiet hours away how to be asked"),
@@ -50,7 +51,7 @@ const NOT_FOR_GUESTS = new Set(["/themes", "/settings/your-webhooks"]);
 /** Pages only Owners and Admins have (a section of General, so no menu link lists it). */
 const ADMINS_ONLY = new Set(["/settings/workspace#retention"]);
 /** Pages everyone has. */
-const EVERYONE = new Set(["/schedule", "/dashboards", "/decks", "/metrics", "/analyze", "/settings/schedule", "/settings/profile", "/settings/deliveries", "/settings/alerts", "/settings/appearance", "/settings/assistants"]);
+const EVERYONE = new Set(["/settings/profile#spreadsheet-links", "/schedule", "/dashboards", "/decks", "/metrics", "/analyze", "/settings/schedule", "/settings/profile", "/settings/deliveries", "/settings/alerts", "/settings/appearance", "/settings/assistants"]);
 
 /** The pages this role may open: the ones everyone has, and those the Workspace menu draws for the role. */
 export function pageEntries(role: WorkspaceRoleName): Entry[] {

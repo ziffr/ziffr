@@ -215,6 +215,10 @@ Under your profile, **Your limits** lets you choose how much of this Workspace y
 
 Your changes show in the Workspace's Audit Log, which Owners and Admins read. The demo has no limits to set.
 
+### Your Spreadsheet Links
+
+Lists your **Spreadsheet Links** in this Workspace: the private addresses you made with [Use in a spreadsheet](10-metrics.md#use-in-a-spreadsheet). Each shows its name, the Metrics you still see, when you made it and when it was last read. **Revoke** ends it at once; the address itself is never shown again. Guests have this too. The section is missing in the demo and where an Owner switched Spreadsheet Links off.
+
 ### Download my data
 
 **Download my data** gives you one file (JSON, a text format) with what this Ziffr keeps about you in every Workspace: your profile and contact details, your roles and Groups, your settings, the values, notes, questions and replies you wrote, the messages Ziffr sent you, your Access Keys, connected assistants and Webhooks (never their secrets), and what you did.

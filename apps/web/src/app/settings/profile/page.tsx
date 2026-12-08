@@ -15,6 +15,8 @@ import { DeleteAccountForm } from "./delete-account-form";
 import { myDataSignedInRecently } from "@ziffr/core/personal-data";
 import { MyDataDownload } from "@/components/my-data-download";
 import { sessionStartedAt } from "@/lib/session-start";
+import { mySpreadsheetLinks, spreadsheetLinksOn } from "@ziffr/core/spreadsheet-links";
+import { MySpreadsheetLinks } from "./spreadsheet-links";
 
 export default async function ProfilePage() {
   const actor = await currentActor();
@@ -28,12 +30,15 @@ export default async function ProfilePage() {
   const [plan, waiting] = demo ? [null, null] : await Promise.all([planAccountDeletion(actor), myAccountDeletion(actor)]);
   // Your own data as one file: not in the demo.
   const dataReady = demo ? null : await myDataSignedInRecently(actor, { sessionStartedAt: await sessionStartedAt() });
+  // Your own Spreadsheet Links (spec 0092): none in the demo or where an Owner switched them off, which ended them all.
+  const spreadsheets = !demo && (await spreadsheetLinksOn(actor)) ? await mySpreadsheetLinks(actor) : null;
   const email = demo ? me.email : ((await signedIn())?.verifiedEmail ?? null);
   return (
     <FormPage title="Your profile" sub="How others see you in every workspace you belong to.">
       <ProfileForm name={me.name} color={me.color} colors={[...PERSON_COLORS]} email={email} demo={demo} />
       {fn !== undefined && <BusinessFunctionForm value={fn} />}
       {limits && <LimitsForm title="Your limits" intro="How much of this Workspace's messages and look-back you want. You can only go lower than what the Workspace allows. Empty follows the Workspace." limits={limits} canEdit save={setMySettableLimit} />}
+      {spreadsheets && <MySpreadsheetLinks links={spreadsheets} />}
       {dataReady !== null && <section aria-labelledby="my-data" className="space-y-2"><h2 id="my-data" className="font-medium">Your data</h2><MyDataDownload signedInRecently={dataReady} /></section>}
       {plan && <DeleteAccountForm plan={plan} waiting={waiting ? (waiting.path === "now" ? "now" : new Date(waiting.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })) : null} />}
     </FormPage>

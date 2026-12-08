@@ -17,6 +17,10 @@ describe("pageEntries", () => {
     expect(guest).not.toContain("Themes");
     expect(guest).not.toContain("Packs");
   });
+  it("offers everyone their Spreadsheet Links, a Guest too", () => {
+    expect(pageEntries("guest").map((p) => p.id)).toContain("/settings/profile#spreadsheet-links");
+  });
+
   it("offers Owners and Admins the management pages, a Member not", () => {
     expect(labels(pageEntries("admin"))).toEqual(expect.arrayContaining(["Webhooks", "Audit log", "Usage", "Themes", "Plan", "Retention"]));
     expect(labels(pageEntries("member"))).not.toContain("Webhooks");

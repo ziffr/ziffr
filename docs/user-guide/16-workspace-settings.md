@@ -731,6 +731,12 @@ The demo has no Access Keys, because a key there would act as a made-up person f
 
 Owners and Admins also see, below the keys, who has a **Calendar Link**: a secret address that shows a person's schedule in their calendar app (see [My schedule and your calendar](17-your-settings.md#the-schedule-and-your-calendar)). Each line shows the person's name, when they made it, and when a calendar last fetched it. The address itself is never shown. The bin icon revokes the link at once, and it then answers "not found". Its person can make a new one. A Calendar Link also ends when its person leaves the Workspace.
 
+### Spreadsheet Links
+
+Below that, Owners and Admins see the Workspace's **Spreadsheet Links**: private addresses that give a person's spreadsheet the values of Metrics they picked (see [Use in a spreadsheet](10-metrics.md#use-in-a-spreadsheet)). Each line shows the person's name, when they made it and when it was last read, never the address, its name or its Metrics. The bin icon revokes it at once.
+
+An Owner decides with **Allow Spreadsheet Links in this Workspace** whether people may have them. It is on at first. Switching it off ends every address for good, and the button leaves the Metrics list.
+
 ## Feeds
 
 **Workspace → Feeds** is for Owners and Admins only. Others see a note to ask an Owner or Admin. The demo has no Feeds.
