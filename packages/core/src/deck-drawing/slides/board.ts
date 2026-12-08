@@ -101,10 +101,17 @@ export function questionBox(region: Region, box: Box, heading: string, question:
   const { pen, measure } = region;
   const { x, y, w, h } = box;
   const inner = w - 40;
-  // A tall box is read from across the room: its words are set larger.
-  const [size, small] = h >= 200 ? ([22, 16] as const) : ([16, 14] as const);
-  const asked = measure.fit(question, inner, { size }, answer ? 2 : 4);
-  const high = measure.wrap(asked, inner, { size }).length * size * 1.45 + 6;
+  // A tall box is read from across the room: its words are set larger. A question is never cut short to keep that size:
+  // the box takes the largest sizes at which the question and its answer both stand whole.
+  const sizes = h >= 200 ? ([[22, 16], [19, 15], [16, 14], [14, 12]] as const) : ([[16, 14], [14, 12]] as const);
+  const most = answer ? 3 : 4;
+  const lines = (text: string, size: number) => measure.wrap(text, inner, { size }).length;
+  const [size, small] = sizes.find(([big, little]) => {
+    const asks = lines(question, big);
+    return asks <= most && (!answer || lines(answer, little) * little * 1.35 <= h - 66 - asks * big * 1.45);
+  }) ?? sizes[sizes.length - 1];
+  const asked = measure.fit(question, inner, { size }, most);
+  const high = lines(asked, size) * size * 1.45 + 6;
   const rest = h - 48 - high - 12;
   return [
     pen.rect(box, "canvas"),
