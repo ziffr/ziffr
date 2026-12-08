@@ -19,25 +19,43 @@ export type Asked = { number: number; question: string; answer: string; written:
 /** What a questions slide shows. */
 export type QuestionsContent = { asked: Asked[] };
 
-const LEFT = 48;
-const QUESTION = 18;
-const ANSWER = 14;
-const GAP = 20;
+const LEFT = 56;
+/** The sizes of a question and its answer, best first: the largest at which every question stands on one slide. */
+const SIZES = [{ question: 22, answer: 22 }, { question: 18, answer: 18 }, { question: 18, answer: 16 }, { question: 16, answer: 14 }] as const;
+type Sizes = (typeof SIZES)[number];
+const GAP = 12;
+/** The room between the question's column and the answer's. */
+const BETWEEN = 40;
 /** The most lines an answer of the format's length takes. */
 const ANSWER_LINES = 12;
+/** The most room a question gets beyond its words where the slide has it to spare. */
+const SPARE = 96;
 
 /** Whether a period newer than the one an answer was written in has begun, by any of these spans. */
 const outdated = (writtenOn: string, today: string, spans: Span[], yearStart: Parameters<typeof periodStart>[2]) =>
   spans.some((span) => periodStart(today, span, yearStart) > periodStart(writtenOn, span, yearStart));
 
+/** The two columns: the question at the left and its answer, the wider, at the right. */
+const columns = (w: number, answered: boolean) => {
+  const question = answered ? Math.round((w - LEFT) * 0.36) : w - LEFT;
+  return { question, answer: w - LEFT - question - BETWEEN };
+};
+
 /** A question's words as they stand in the room it has, and the height of the whole block. */
-function set({ w, measure }: Region, asked: Asked) {
-  const room = w - LEFT;
-  const question = measure.fit(asked.question, room, { size: QUESTION, face: "head", bold: true }, 3);
-  const answer = measure.fit(asked.answer, room, { size: ANSWER }, ANSWER_LINES);
+function set({ w, measure }: Region, asked: Asked, sizes: Sizes) {
+  const room = columns(w, !!asked.answer);
+  const question = measure.fit(asked.question, room.question, { size: sizes.question, face: "head", bold: true }, asked.answer ? 5 : 3);
+  const answer = asked.answer ? measure.fit(asked.answer, room.answer - 4, { size: sizes.answer }, ANSWER_LINES) : "";
   const tall = (words: string, size: number) => Math.ceil(words.split("\n").length * size * 1.35);
-  const heights = { question: tall(question, QUESTION), answer: asked.answer ? tall(answer, ANSWER) : 0, written: asked.written ? 20 : 0 };
-  return { question, answer, heights, height: 12 + heights.question + 6 + heights.answer + heights.written + GAP };
+  const heights = { question: tall(question, sizes.question), answer: asked.answer ? tall(answer, sizes.answer) : 0, written: asked.written ? 22 : 0 };
+  return { room, question, answer, heights, height: 20 + Math.max(heights.question, heights.answer + heights.written) + GAP };
+}
+
+/** The sizes these questions are written at, and the height they take together. */
+function fitted(region: Region, asked: Asked[]) {
+  const used = (sizes: Sizes) => asked.reduce((sum, a) => sum + set(region, a, sizes).height, 0);
+  const sizes = SIZES.find((s) => used(s) <= region.h + GAP) ?? SIZES.at(-1)!;
+  return { sizes, used: used(sizes) };
 }
 
 /** The questions slide. */
@@ -65,25 +83,33 @@ export const questions: SlideType<QuestionsContent> = {
   },
   /** As many questions to a slide as the region holds. */
   pages(content, region) {
-    return pagesOf(content.asked, (a) => set(region, a).height, () => region.h + GAP).map((asked) => ({ asked }));
+    const { sizes } = fitted(region, content.asked);
+    return pagesOf(content.asked, (a) => set(region, a, sizes).height, () => region.h + GAP).map((asked) => ({ asked }));
   },
-  /** Each question with its number, one under the other. */
+  /** Each question with its number, its answer beside it behind a mark in the accent, sharing the slide's height. */
   draw(content, region) {
-    const { x, y, w, pen, design } = region;
+    const { x, y, w, h, pen, design } = region;
+    const { sizes, used } = fitted(region, content.asked);
+    const spare = Math.max(0, Math.min(SPARE, Math.floor((h + GAP - used) / content.asked.length)));
     let top = y;
     return content.asked.flatMap((asked): Obj[] => {
-      const { question, answer, heights, height } = set(region, asked);
-      const at = { x: x + LEFT, w: w - LEFT };
-      const body = top + 12 + heights.question + 6;
+      const { room, question, answer, heights, height } = set(region, asked, sizes);
+      const body = top + 20;
+      const beside = x + LEFT + room.question + BETWEEN;
       const objects: Obj[] = [
         pen.rect({ x, y: top, w, h: 1 }, "rule"),
-        badge(pen, x + 16, top + 26, asked.number, 16, "accent", "onaccent", design.badge),
-        pen.text({ ...at, y: top + 12, h: heights.question }, [question], { size: QUESTION, face: "head", bold: true }),
+        badge(pen, x + 18, body + 14, asked.number, 18, "accent", "onaccent", design.badge),
+        pen.text({ x: x + LEFT, y: body, w: room.question, h: heights.question }, [question], { size: sizes.question, face: "head", bold: true }),
         // A question without an answer stands alone: a presented slide never says that something is missing.
-        ...(asked.answer ? [pen.text({ ...at, y: body, h: heights.answer }, [answer], { size: ANSWER })] : []),
-        ...(asked.written ? [pen.text({ ...at, y: body + heights.answer + 2, h: 18 }, [asked.written], { size: 12, color: "muted" })] : []),
+        ...(asked.answer
+          ? [
+              pen.rect({ x: beside - 20, y: body + 2, w: 3, h: heights.answer + heights.written - 4 }, "accent"),
+              pen.text({ x: beside, y: body, w: room.answer, h: heights.answer }, [answer], { size: sizes.answer }),
+            ]
+          : []),
+        ...(asked.written ? [pen.text({ x: beside, y: body + heights.answer + 4, w: room.answer, h: 18 }, [asked.written], { size: 12, color: "muted" })] : []),
       ];
-      top += height;
+      top += height + spare;
       return objects;
     });
   },

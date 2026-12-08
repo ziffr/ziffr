@@ -82,7 +82,7 @@ Each part becomes one slide, drawn as a chart or a table, with the part's title 
 
 **In the charts**, a Metric with a target shows it: a thin line across the columns where it stays the same, a short mark over each column where it changes (a dashed line beside a line chart), named at the end with the newest figure. The newest period is in the deck's colour, earlier ones grey. A slide with one chart says the newest change over it, on the same period a year before where the chart shows that period, else on the period before; a change of nothing is not noted. Without a target, a dashed average appears only where the values go up and down around a level. Bridges, driver trees and tables name the target too; a mosaic shows shares, so it has none.
 
-You cannot add or reorder slides yet. Ziffr writes each headline from the numbers and never claims a cause. A long table goes on to another slide. A slide reads only the Metrics it was made with, each time it is shown; where the numbers can no longer carry it, it says so.
+You cannot add or reorder slides yet. Ziffr writes each headline from the numbers and never claims a cause. A table shows the latest value in bold, colours a change for the better or worse, and shades a row that is off target. A long table goes on to another slide. A slide reads only the Metrics it was made with, each time it is shown; where the numbers can no longer carry it, it says so.
 
 **About these slides** says that Ziffr made them and when, that changes to a downloaded file stay in that file, and for each Metric where its numbers come from (typed in, a connected system or calculated), the latest period and a link that asks for sign-in. It names no people, Feeds or email addresses.
 

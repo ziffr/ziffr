@@ -9,16 +9,18 @@ const PADDING = 16;
 /** The height of the line under a table that goes on. */
 export const FOOT = 24;
 
-type CellLook = { header?: boolean; right?: boolean; fill?: Role; lines?: number };
+type CellLook = { header?: boolean; right?: boolean; fill?: Role; lines?: number; size?: number; bold?: boolean; color?: Role };
+
+/** How a table's headings are set: small spaced capitals, so the figures under them lead. */
+export const HEADING = { size: 11, bold: true, caps: true, track: 0.08 } as const;
 
 /** A cell of words in a column this wide: at most two lines, unless said, over a thin rule. */
-export function tableCell(measure: Measure, words: string, width: number, { header = false, right = false, fill, lines = 2 }: CellLook = {}): Cell {
-  const size = header ? 12 : 13;
+export function tableCell(measure: Measure, words: string, width: number, { header = false, right = false, fill, lines = 2, size = 13, bold = false, color = "ink" }: CellLook = {}): Cell {
+  const setting = header ? HEADING : { size, bold };
   return {
-    body: textBody([measure.fit(words, width - PADDING, { size, bold: header }, lines)], {
-      size,
-      bold: header,
-      color: header ? "muted" : "ink",
+    body: textBody([measure.fit(words, width - PADDING, setting, lines)], {
+      ...setting,
+      color: header ? "muted" : color,
       align: right ? "right" : "left",
       valign: "middle",
       inset: [8, 2, 8, 2],
@@ -29,16 +31,27 @@ export function tableCell(measure: Measure, words: string, width: number, { head
   };
 }
 
-/** The width of a column of figures: what its widest one needs, within these bounds. */
-export function figureColumn(measure: Measure, figures: string[], least: number, most: number): number {
+/** Whether words stand on one line of a column this wide: a table sets its names large only where they all do. */
+export const onOneLine = (measure: Measure, words: string, width: number, set: { size: number; bold?: boolean }) => measure.wrap(words, width - PADDING, set).length <= 1;
+
+/** The width of a column of figures: what its heading and its widest one need, within these bounds. */
+export function figureColumn(measure: Measure, figures: string[], least: number, most: number, set: { size: number; bold?: boolean } = { size: 13 }, heading?: string): number {
   const widest = measure.columnFor(
-    figures.map((words): [string, { size: number }] => [words, { size: 13 }]),
+    [...figures.map((words): [string, { size: number; bold?: boolean }] => [words, set]), ...(heading ? [[heading, HEADING] as [string, typeof HEADING]] : [])],
     PADDING + 4,
   );
   return Math.min(most, Math.max(least, widest));
 }
 
-/** Rows of these heights shared out over as many slides as they take, in order; a slide holds at least one. */
+/** The height of each of these rows in this room: they share what is free, up to `most`, so that a short table does
+ * not huddle at the top of its slide. */
+export const stretched = (room: number, count: number, least: number, most: number) => Math.max(least, Math.min(most, Math.floor(room / Math.max(1, count))));
+
+/** The fewest rows a table's last slide should hold: one row alone reads as a mistake. */
+const FEWEST = 3;
+
+/** Rows of these heights shared out over as many slides as they take, in order; a slide holds at least one, and the
+ * last takes rows from the one before rather than be left with one or two. */
 export function pagesOf<Row>(rows: Row[], height: (row: Row) => number, room: (page: number) => number): Row[][] {
   const pages: Row[][] = [];
   let used = 0;
@@ -51,6 +64,13 @@ export function pagesOf<Row>(rows: Row[], height: (row: Row) => number, room: (p
     } else {
       pages.push([row]);
       used = h;
+    }
+  }
+  const [before, last] = [pages.at(-2), pages.at(-1)];
+  if (before && last) {
+    while (last.length < FEWEST && before.length > last.length + 1 && used + height(before.at(-1)!) <= room(pages.length - 1)) {
+      used += height(before.at(-1)!);
+      last.unshift(before.pop()!);
     }
   }
   return pages;
