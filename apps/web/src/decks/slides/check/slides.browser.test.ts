@@ -2,7 +2,7 @@
 // every design, both emphases, every check Theme, every Font Set and both drawings of fonts, drawn by the screen renderer in a headless
 // Chromium and measured there (quality-check.ts). ZIFFR_SLIDE_PICTURES=<folder> also saves pictures of the slides.
 // ZIFFR_SLIDES_PART=2/3 runs one part of the designs (apps/web/src/test/slides-part.ts), as CI does to check them side by side.
-import { readdirSync, readFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, readdirSync, readFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -26,9 +26,11 @@ import { SlideView } from "../slide-view";
 import { inPart, slidesPart } from "../../../test/slides-part";
 import type { CheckPlan } from "./quality-check";
 import { CONTENT_TYPES, DECK, hardDeck, SAMPLES, slideOf, THEMES } from "./samples";
+import { HARDEST, stressSamples } from "./stress";
 
 const ROOT = fileURLToPath(new URL("../../../../../../", import.meta.url));
 const PICTURES = process.env.ZIFFR_SLIDE_PICTURES;
+const SHEET = process.env.ZIFFR_STRESS_SHEET;
 const TYPES = { ...SLIDE_TYPES, ...CONTENT_TYPES };
 const PART = slidesPart(process.env.ZIFFR_SLIDES_PART);
 /** The designs of this part; all of them when the check runs whole. */
@@ -187,6 +189,20 @@ describe("the deck slides in a browser", () => {
     expect(found.slice(0, 60)).toEqual([]);
   });
 
+  // Numbers very unlike the demo's (stress.ts), in a plain Theme and in one with wide fonts.
+  it.each(DESIGNS)("pass the check with hard numbers, %s design", async (design) => {
+    const found: string[] = [];
+    for (const theme of ["ziffr-light", "mono"]) {
+      for (const stress of stressSamples()) {
+        const input = realistic(design, theme, { slides: [slideOf(stress.slide.type, stress.slide)], data: { ...DECK.data, ...stress.data } });
+        // The headline says the figures; how its lines break is not what these try.
+        found.push(...(await deckFaults(`${design}/${theme}/${stress.name}`, input)).filter((f) => !f.includes("headline balance")));
+      }
+    }
+    if (process.env.ZIFFR_SLIDE_FAULTS) appendFileSync(process.env.ZIFFR_SLIDE_FAULTS, found.map((f) => `${f}\n`).join(""));
+    expect(found.slice(0, 60)).toEqual([]);
+  });
+
   it.runIf(FIRST)("catches planted faults", async () => {
     const input = realistic("band", "ziffr-light");
     const drawing = drawDeck(input, TYPES);
@@ -264,6 +280,29 @@ describe("the deck slides in a browser", () => {
       expect(await rows()).toEqual(wide);
     }
     await page.evaluate(() => { document.getElementById("root")!.style.width = "1280px"; });
+  });
+
+  // ZIFFR_STRESS_SHEET=<file.png> puts the hardest cases side by side, labelled, fifteen to a file.
+  it.runIf(SHEET)("makes a contact sheet of the hardest numbers", async () => {
+    const all = new Map(stressSamples().map((s) => [s.name, s]));
+    const designs = Object.keys(DECK_DESIGNS) as DeckDesignId[];
+    const shots: string[] = [];
+    await page.setViewportSize({ width: 1280, height: 720 });
+    for (const [i, name] of HARDEST.entries()) {
+      const stress = all.get(name)!;
+      const design = designs[i % designs.length]!;
+      const input = realistic(design, "ziffr-light", { slides: [slideOf(stress.slide.type, stress.slide)], data: { ...DECK.data, ...stress.data } });
+      const drawing = drawDeck(input, TYPES);
+      await show(drawing.slides[0]!, drawing);
+      const picture = (await page.locator("[data-canvas]").screenshot()).toString("base64");
+      shots.push(`<figure><figcaption>${i + 1}. ${name} (${design})</figcaption><img src="data:image/png;base64,${picture}"></figure>`);
+    }
+    const sheet = await browser.newPage({ viewport: { width: 1980, height: 600 } });
+    for (let n = 0; n * 15 < shots.length; n++) {
+      await sheet.setContent(`<style>body{margin:0;padding:10px;background:#999;display:grid;grid-template-columns:repeat(3,640px);gap:10px 10px;font:16px sans-serif}figure{margin:0}img{width:640px;display:block}</style>${shots.slice(n * 15, n * 15 + 15).join("")}`);
+      await sheet.screenshot({ path: n ? SHEET!.replace(/[.]png$/, `-${n + 1}.png`) : SHEET!, fullPage: true });
+    }
+    await sheet.close();
   });
 
   it.runIf(PICTURES)("saves pictures", async () => {

@@ -12,7 +12,7 @@ import { textBody, type Box, type Cell, type Obj, type Row } from "../objects";
 import type { Region, SlideSource } from "../slide-type";
 import type { Role } from "../theme";
 import { aimsOf, averageSeries, changeBracket, historyOf, ownSummary, periodCount, targetSeries } from "./figures";
-import { nameOf } from "./listed";
+import { nameOf, unitWords } from "./listed";
 
 /** How a number is shortened: by a million (two decimals), a thousand or not at all. */
 type Scale = { by: number; letter: "" | "k" | "M" };
@@ -81,13 +81,18 @@ export function card(region: Region, box: Box, standing: Standing | null, name: 
   // A tall card keeps its words together in its middle and sets the value larger.
   const roomy = h >= 160;
   const drop = Math.max(0, (h - (roomy ? 140 : 112)) / 2);
-  const large = ([...(roomy ? [56 as const] : []), 40, 32, 26] as const).find((size) => measure.width(value, { size, bold: true, face: "head" }) <= w - 32) ?? 22;
+  const fits = (size: 56 | 40 | 32 | 26 | 22 | 18) => measure.width(value, { size, bold: true, face: "head" }) <= (w - 32) * ROOM;
+  const found = ([...(roomy ? [56 as const] : []), 40, 32, 26, 22, 18] as const).find(fits);
+  // A value too long for one line even then (a long unit word) takes two, whole: a figure is never cut.
+  const large = found ?? 16;
   const small = ([13, 12] as const).find((size) => measure.width(line, { size, bold: true }) <= (w - 32) * ROOM) ?? 11;
+  // Where the change and its period do not fit together, the change alone is written whole.
+  const said = measure.width(line, { size: small, bold: true }) <= (w - 32) * ROOM ? line : (standing?.delta ?? "");
   return [
     pen.rect(box, dark ? "cover" : "canvas"),
-    pen.text({ x: x + 20, y: y + drop + 10, w: w - 32, h: 20 }, [measure.fit(name, w - 32, { size: 13 }, 1)], { size: 13, color: dark ? "covertext" : "muted", wrap: false }),
-    pen.text({ x: x + 20, y: y + drop + 32, w: w - 32, h: roomy ? 76 : 52 }, [value], { size: large, color: words, bold: true, face: "head", wrap: false }),
-    ...(line ? [pen.text({ x: x + 20, y: y + h - drop - 28, w: w - 32, h: 20 }, [measure.fit(line, w - 32, { size: small, bold: true }, 1)], { size: small, bold: true, color: dark ? "covertext" : standing!.tone, wrap: false })] : []),
+    pen.text({ x: x + 20, y: y + drop + 8, w: w - 32, h: 20 }, [measure.fit(name, w - 32, { size: 13 }, 1)], { size: 13, color: dark ? "covertext" : "muted", wrap: false }),
+    pen.text({ x: x + 20, y: y + drop + 28, w: w - 32, h: roomy ? 78 : 56 }, [found ? value : measure.fit(value, (w - 32) * ROOM, { size: large, bold: true, face: "head" }, 2)], { size: large, color: words, bold: true, face: "head", wrap: !found, line: 1.2 }),
+    ...(said ? [pen.text({ x: x + 20, y: y + h - drop - 26, w: w - 32, h: 20 }, [measure.fit(said, w - 32, { size: small, bold: true }, 1)], { size: small, bold: true, color: dark ? "covertext" : standing!.tone, wrap: false })] : []),
   ];
 }
 
@@ -223,13 +228,15 @@ export function boardChart(region: Region, box: Box, slide: SlideSource, data: C
   const { periods, values } = historyOf(metric, data, periodCount(slide));
   if (!periods.length) return null;
   const { by, letter } = scaleOf(Math.max(...values.map((v) => Math.abs(v ?? 0))));
-  const written = (v: number | null) => (v === null ? null : writeNumber(v / by, by === 1e6 ? 2 : by === 1e3 ? 0 : metric.decimals, data.numberStyle, {}));
+  // A value far smaller than the scale keeps two figures of its own, never a bare "0".
+  const places = (n: number) => (by > 1 && n !== 0 && Math.abs(n) < 1 ? Math.min(6, 1 - Math.floor(Math.log10(Math.abs(n)))) : by === 1e6 ? 2 : by === 1e3 ? 0 : metric.decimals);
+  const written = (v: number | null) => (v === null ? null : writeNumber(v / by, places(v / by), data.numberStyle, {}));
   const unit = isWord(metric.unit) && letter ? `${letter === "k" ? "thousand" : "million"} ${metric.unit}` : metric.unit_position === "after" ? `${letter}${metric.unit === "%" ? "%" : metric.unit}` : `${metric.unit}${letter}`;
   // A unit that is only a word the name already says ("leads") is left out of the title.
   const said = !unit || nameOf(metric).toLowerCase().includes(unit.toLowerCase());
   const categories = periods.map((p) => periodLabel(p, metric.period, data.yearStart, true).replaceAll(" ", " "));
   const title = measure.fit(said ? nameOf(metric) : `${nameOf(metric)}, ${unit}`, part ? w * 0.5 : w, { size: 16, bold: true }, 1);
-  const top: Obj[] = [pen.text({ x, y, w: part ? w * 0.5 : w, h: 24 }, [title], { size: 16, bold: true, role: "chart-title", unit, wrap: false }), pen.rect({ x, y: y + 30, w, h: 2 }, "ink")];
+  const top: Obj[] = [pen.text({ x, y, w: part ? w * 0.5 : w, h: 24 }, [title], { size: 16, bold: true, role: "chart-title", unit: unit || unitWords(metric.unit), wrap: false }), pen.rect({ x, y: y + 30, w, h: 2 }, "ink")];
   let series: ChartSeries[] = [{ name: nameOf(metric), values, color: "accent", pointColors: part ? undefined : values.map((_, i) => (i === values.length - 1 ? "accent" : "past")), words: values.map(written) }];
   if (part) {
     const known = new Map(latestOfEach(data.series[part.slug] ?? []).map((p) => [p.period, p.value]));
