@@ -59,6 +59,7 @@ const ALLOWED: Record<string, [places: number, why: string]> = {
   "packages/core/src/questions.ts": [1, "Compared with `sent_at`, an instant: whether a Prompt already went out today."],
   "packages/core/src/send-snapshot.ts": [1, "The day a sending limit counts in: the same for every Workspace, not a day of a Period."],
   "packages/core/src/tell-firing.ts": [1, "The day a sending limit counts in: the same for every Workspace, not a day of a Period."],
+  "packages/core/src/tips.ts": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/tokens.ts": [1, "Whether a Stand-in's Token has expired."],
   "packages/core/src/trial-example.ts": [1, "Which View Links still work: an expiry."],
   "packages/core/src/trial-feed-key.ts": [2, "The last day a key, link or token works: an expiry, not a day of a Period."],

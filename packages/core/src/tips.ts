@@ -12,8 +12,11 @@ import { Forbidden, type Actor, type WorkspaceRoleName } from "./actor";
 import { visibleDashboards, visibleMetricIdsStrict } from "./access";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
+import { inviteGate } from "./invite-gate";
 import { MADE_DECKS_ON } from "./made-decks-on";
+import { mayAddPack } from "./packs";
 import { pasteMetrics } from "./paste-values";
+import { assertRoomToInvite, PeopleAllowanceReached } from "./people-allowance";
 import { remoteMcpEnabled } from "./remote-mcp-on";
 import { ServerFault } from "./server-fault";
 import { settingsInEffect } from "./settings-in-effect";
@@ -124,8 +127,39 @@ async function anyPlace(places: Actor[], test: (actor: Actor) => Promise<boolean
 /** The person's own Metrics that people send values for: not archived, not derived. */
 const ownMetrics = async (c: Context) => (await read(db().from("metrics").select("id, workflow_id").in("workspace_id", c.ids).eq("owner_id", c.personId).is("archived_at", null).is("formula", null))) ?? [];
 
+/** The Workspaces where the person is an Owner or Admin: what a Tip about managing one may look at. */
+const managed = (c: Context) => c.places.filter((a) => a.role === "owner" || a.role === "admin");
+
+/** Whether the person sees at least one Metric somewhere. */
+const seesAMetric = (c: Context) => anyPlace(c.places, async ({ workspaceId: ws }) => {
+  const metrics = (await getMetrics(ws)).filter((m) => !m.archived_at);
+  return metrics.length > 0 && (await visibleMetricIdsStrict(ws, c.personId, metrics)).size > 0;
+});
+
+/** Whether an invitation could be made there now: the trial's invite gate and the People Allowance both leave room. */
+async function mayInvite(actor: Actor): Promise<boolean> {
+  if ((await inviteGate(actor)).state !== "open") return false;
+  try {
+    await assertRoomToInvite(actor.workspaceId, "member", null, actor.personId);
+    return true;
+  } catch (e) {
+    if (e instanceof PeopleAllowanceReached) return false;
+    throw e;
+  }
+}
+
 /** For each Tip, whether the person has used the thing and whether they can. */
 const RULES: Record<TipId, Rule> = {
+  pack: {
+    used: async (c) => {
+      const ids = managed(c).map((a) => a.workspaceId);
+      return ids.length > 0 && has(db().from("pack_installs").select("id").in("workspace_id", ids).limit(1));
+    },
+    can: async (c) => c.places.some(mayAddPack),
+  },
+  // Nothing tells whether a report was brought in, so it is sent once.
+  // Owners only: a report usually brings a Theme, and only an Owner may add a Pack that holds one.
+  report: { used: async () => false, can: async (c) => c.places.some((a) => a.role === "owner" && mayAddPack(a)) },
   reply: {
     used: (c) => has(db().from("observations").select("id").in("workspace_id", c.ids).eq("submitter_id", c.personId).in("source", REPLY_SOURCES).limit(1)),
     // Each Delivery keeps whether a reply to it is taken (answer_source), as decided when it was made; a Combined Prompt
@@ -146,6 +180,21 @@ const RULES: Record<TipId, Rule> = {
     },
     can: (c) => anyPlace(c.places, async ({ workspaceId: ws }) => (await slackSends(ws)) || (await teamsSends(ws)) || (await telegramSends(ws)) || (await whatsAppSends(ws))),
   },
+  "your-way": {
+    used: async (c) => (await has(db().from("delivery_preferences").select("user_id").in("workspace_id", c.ids).eq("user_id", c.personId).limit(1)))
+      || has(db().from("quiet_hours").select("person_id").in("workspace_id", c.ids).eq("person_id", c.personId).limit(1)),
+    can: async () => true,
+  },
+  colleagues: {
+    // Their own invitation, or company in a Workspace they manage, whose members they see anyway.
+    used: async (c) => {
+      const ids = managed(c).map((a) => a.workspaceId);
+      if (!ids.length) return false;
+      return (await has(db().from("invitations").select("id").in("workspace_id", ids).eq("created_by", c.personId).limit(1)))
+        || has(db().from("memberships").select("user_id").in("workspace_id", ids).neq("user_id", c.personId).limit(1));
+    },
+    can: (c) => anyPlace(managed(c), mayInvite),
+  },
   "stand-in": {
     used: async (c) => {
       const mine = (await ownMetrics(c)).map((m) => m.id as number);
@@ -159,10 +208,13 @@ const RULES: Record<TipId, Rule> = {
   },
   alert: {
     used: (c) => has(db().from("alerts").select("id").in("workspace_id", c.ids).eq("person_id", c.personId).limit(1)),
-    can: (c) => anyPlace(c.places, async ({ workspaceId: ws }) => {
-      const metrics = (await getMetrics(ws)).filter((m) => !m.archived_at);
-      return metrics.length > 0 && (await visibleMetricIdsStrict(ws, c.personId, metrics)).size > 0;
-    }),
+    can: seesAMetric,
+  },
+  history: {
+    // A Question of their own (not one a Workflow's step made, which has a purpose) or a message in any Thread.
+    used: async (c) => (await has(db().from("actions").select("id").in("workspace_id", c.ids).eq("asker_id", c.personId).eq("kind", "question").is("purpose", null).limit(1)))
+      || has(db().from("thread_messages").select("id").in("workspace_id", c.ids).eq("author_id", c.personId).limit(1)),
+    can: seesAMetric,
   },
   spreadsheet: {
     // A pasted or dropped value carries the mark "paste" in the intake; one that was refused recorded no value.
@@ -188,6 +240,17 @@ const RULES: Record<TipId, Rule> = {
     used: async (c) => (await has(db().from("assistant_connections").select("person_id").eq("person_id", c.personId).limit(1)))
       || has(db().from("access_keys").select("id").in("workspace_id", c.ids).eq("created_by", c.personId).eq("kind", "assistant").limit(1)),
     can: async (c) => remoteMcpEnabled(c.env),
+  },
+  "assistant-ideas": {
+    // Nothing tells what they asked it, so it is sent once.
+    used: async () => false,
+    // Only with an assistant connected now: neither disconnected nor run out.
+    can: async (c) => {
+      if (!remoteMcpEnabled(c.env)) return false;
+      const today = c.now.toISOString().slice(0, 10);
+      return (await has(db().from("assistant_connections").select("person_id").eq("person_id", c.personId).is("revoked_at", null).gte("expires_on", today).limit(1)))
+        || has(db().from("access_keys").select("id").in("workspace_id", c.ids).eq("created_by", c.personId).eq("kind", "assistant").is("revoked_at", null).gte("expires_on", today).limit(1));
+    },
   },
 };
 

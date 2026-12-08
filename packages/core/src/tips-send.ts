@@ -4,7 +4,8 @@
 // moment it is recorded (claim_tip). The mail goes to the very person nextTip chose it for.
 // Never twice: the Tip is recorded before it is sent, under a lock on the person's choice, so runs at once send one.
 // Nothing private: fixed words, the person's own name and links to screens that ask for sign-in. No Metric, value,
-// Workspace or other person, no open pixel and no click redirect.
+// Workspace or other person, no open pixel and no click redirect. A Tip's second link is a public page, linked and never
+// loaded.
 import { ziffrEmailHtml } from "./branded-email";
 import { db } from "./db";
 import { headerSafe, isAddress, mailEnabled, sendMail, smtpTransport, type MailTransport, type OutgoingMail } from "./mail";
@@ -22,18 +23,19 @@ export function tipMail(i: { tip: Tip; to: string; name: string | null; site: st
   // Only people with a sign-in get Tips, and their names are stored as written (only Contacts' are sealed).
   const name = i.name ? unlinked(headerSafe(i.name)) : "";
   const action = { url: `${site}${i.tip.path}`, label: i.tip.button };
+  const more = i.tip.more ?? (i.tip.film ? { url: i.tip.film, label: "Watch how it works" } : null);
   const stop = `${site}/api/unsubscribe/tips/${i.stopToken}`;
   const words = `${name ? `Hi ${name},` : "Hi,"}\n\n${i.tip.text}\n\nHave a look: ${action.url}`;
   const closing = "Stopping tips changes nothing else: you are still asked for your numbers as before.";
   const html = ziffrEmailHtml({
     heading: i.tip.heading, text: `${words}\n\n${closing}`, action, preheader: i.tip.text.slice(0, 120),
     ...(i.tip.picture ? { picture: { src: `${site}${i.tip.picture.path}`, alt: i.tip.picture.alt } } : {}),
-    ...(i.tip.film ? { more: { url: i.tip.film, label: "Watch how it works" } } : {}),
+    ...(more ? { more } : {}),
     stop: { label: "To get no more tips", link: "Stop these tips", url: stop },
     sentBy: "Sent by Ziffr, because you said yes to tips.",
   });
-  const film = i.tip.film ? `\n\nWatch how it works: ${i.tip.film}` : "";
-  return { to: i.to, subject: i.tip.heading, text: `${words}${film}\n\n${closing}\n\n--\nTo get no more tips: ${stop}`, html, action, unsubscribe: stop };
+  const link = more ? `\n\n${more.label}: ${more.url}` : "";
+  return { to: i.to, subject: i.tip.heading, text: `${words}${link}\n\n${closing}\n\n--\nTo get no more tips: ${stop}`, html, action, unsubscribe: stop };
 }
 
 /** The sender of Tips: ZIFFR_TIPS_MAIL_FROM where it is one plain address (with a name if given), else null for the

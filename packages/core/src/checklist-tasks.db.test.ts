@@ -393,6 +393,7 @@ describe("every reader of actions.metric_id", () => {
       "telegram-send.ts": "reads the purpose and status only",
       "whatsapp-reply.ts": "reads the purpose and status only",
       "threads.ts": "the Metric's owner is the asker for a Task with no Metric",
+      "tips.ts": "asks only whether the person asked a Question of their own: no Checklist Task is one",
       "undo-offer.ts": "reads the Approval and Threads of one Metric",
     "webhook-events.ts": "no Action event without a Metric",
       "webhook-inbound.ts": "no Webhook answers a Checklist Task",

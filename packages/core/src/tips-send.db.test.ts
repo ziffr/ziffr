@@ -111,6 +111,8 @@ describe("the Tips job", () => {
 
   it("carries the person's own name and links only, and can be stopped with one click", async () => {
     const p = await member("Sara Example");
+    // Quiet hours of their own, so that the next Tip is one that has its picture already.
+    await db().from("quiet_hours").insert({ workspace_id: p.w.id, person_id: p.id, from_hour: 22, to_hour: 7 }).throwOnError();
     const o = outbox();
     await tipsJob({ now: after(2), transport: o.transport, only: [p.id] });
     const mail = o.mails[0]!;
@@ -156,5 +158,14 @@ describe("the mail", () => {
     expect(mail.html).toContain("Watch how it works");
     expect(mail.text).toContain("https://films.example.test/reply");
     expect(mail.text.startsWith("Hi,")).toBe(true);
+  });
+
+  it("links the instructions for a report beside the button, and loads nothing from there", () => {
+    const mail = tipMail({ tip: TIPS.find((t) => t.id === "report")!, to: "a@example.test", name: null, site: "https://ziffr.example.test", stopToken: "t" });
+    expect(mail.html).toContain('href="https://docs.ziffr.net/packs-and-themes/powerpoint-to-pack/"');
+    expect(mail.html).toContain("Read the instructions");
+    expect(mail.text).toContain("Read the instructions: https://docs.ziffr.net/packs-and-themes/powerpoint-to-pack/");
+    expect(mail.action!.url).toBe("https://ziffr.example.test/settings/packs");
+    expect(mail.html).not.toMatch(/src="https:\/\/docs\./);
   });
 });
