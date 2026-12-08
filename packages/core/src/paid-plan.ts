@@ -24,7 +24,9 @@ export async function planManagedElsewhere(workspaceId: string): Promise<string 
   const managed = w?.organisations?.plan_managed_by ?? null;
   if (!w || !managed || managed === workspaceId) return null;
   const [there, paying] = await Promise.all([
-    db().from("workspaces").select("id").eq("id", managed).eq("organisation_id", w.organisation_id).maybeSingle(),
+    db().from("workspaces").select("id").eq("id", managed).eq("organisation_id", w.organisation_id)
+      // A Workspace nobody can enter manages nothing, or the plan could not be cancelled at all.
+      .is("closed_by_admin_at", null).is("importing_at", null).maybeSingle(),
     db().rpc("organisation_is_paying", { p_organisation: w.organisation_id }),
   ]);
   if (there.error || paying.error) throw new Error("The plan could not be read.");

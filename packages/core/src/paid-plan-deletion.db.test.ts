@@ -236,6 +236,11 @@ describe("a running plan keeps the Organisation's last Workspace", () => {
       expect(await planManagedIn(actor(second, other))).toBeNull();
       expect(await refusal(other)).not.toContain("managed in");
     }
+    // Nobody can enter a Workspace an Installation Admin closed, so it must not keep everyone else from cancelling.
+    await push(org, { managedBy: bought });
+    await db().from("workspaces").update({ closed_by_admin_at: new Date().toISOString() }).eq("id", bought).throwOnError();
+    expect(await planManagedIn(actor(second, other))).toBeNull();
+    await db().from("workspaces").update({ closed_by_admin_at: null }).eq("id", bought).throwOnError();
     // A push that leaves no plan forgets it.
     await push(org, { managedBy: bought });
     expect((await push(org, { size: null, paidPlan: false })).managedBy).toBeUndefined();
