@@ -42,6 +42,9 @@ jobs:
           build-args: |
             ZIFFR_VERSION=main-${{ github.sha }}
             ZIFFR_RELEASE_DATE=${{ steps.day.outputs.date }}
-          # A cache of its own, so it never replaces the one the release's image job builds with.
-          cache-from: type=gha,scope=next
-          cache-to: type=gha,scope=next,mode=max
+          # Layers are cached in a package of their own on ghcr.io, not in the Actions cache (10 GB for the whole repository).
+          # Anyone may read it, so nothing secret may reach a build stage. A registry has no per-branch scoping: only a run
+          # on main writes (one started by hand from another branch only reads), and the release has tags of its own,
+          # which this workflow never writes. A failed export does not fail the build.
+          cache-from: type=registry,ref=ghcr.io/ziffr/ziffr-buildcache:next-amd64
+          cache-to: ${{ github.ref == 'refs/heads/main' && 'type=registry,ref=ghcr.io/ziffr/ziffr-buildcache:next-amd64,mode=max,ignore-error=true' || '' }}
