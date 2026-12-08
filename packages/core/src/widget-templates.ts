@@ -71,12 +71,12 @@ export const METRIC_TEMPLATES = Object.values(TEMPLATES).filter((t) => t.kind ==
 export const STORY_TEMPLATES = Object.values(TEMPLATES).filter((t) => t.kind === "story");
 /** Templates one metric can be shown in: templates that need a breakdown (Stacked bars, Pareto, some Findings) only when it has one. */
 /** Templates one metric can be shown in: story templates that need a breakdown only when it has one. */
-export const templatesFor = (hasBreakdown: boolean) => [...METRIC_TEMPLATES, ...STORY_TEMPLATES, TEMPLATES.canvas].filter((t) => !t.needsBreakdown || hasBreakdown);
+export const templatesFor = (hasBreakdown: boolean) => [...METRIC_TEMPLATES, ...STORY_TEMPLATES].filter((t) => !t.needsBreakdown || hasBreakdown);
 
 /** The built-in templates offered to choose from to draw Metrics: every one but the stand-in for a Workspace's View
  * Design, which is offered by its own name (GLOSSARY: View Design), and the Note Widget, which draws none and is
  * offered by itself. */
-export const OFFERED_TEMPLATES = Object.values(TEMPLATES).filter((t) => t.id !== "design" && t.kind !== "slide" && t.kind !== "note");
+export const OFFERED_TEMPLATES = Object.values(TEMPLATES).filter((t) => t.id !== "design" && t.kind !== "slide" && t.kind !== "note" && t.kind !== "layout");
 
 /** Whether a view of this name exists. Only the list's own entries count: the name may come from a browser, and
  * "constructor" is `in` every object. */

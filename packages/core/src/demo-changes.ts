@@ -497,8 +497,6 @@ const OPEN: readonly string[] = [
   "canvas-actions:updateWidget",
   // Ticket 10: a visitor's own decks and Snapshots (the seed's refuse, in the core and in the database).
   "deck-actions:deleteDeck",
-  "deck-actions:renameDeck",
-  "deck-actions:setDeckFooter",
   "snapshot-actions:deleteSnapshot",
   "snapshot-actions:editSnapshotWords",
   "snapshot-actions:showSnapshot",
@@ -509,7 +507,6 @@ const OPEN: readonly string[] = [
   "theme-actions:setDashboardFontSet",
   "theme-actions:setDashboardTheme",
   "theme-actions:setDeckFontSet",
-  "theme-actions:setDeckTheme",
   "version-actions:nameVersion",
   // Ticket 11: Metrics (archive and restore of a visitor's own, their details and Sources), Targets and Projections removed, Tags,
   // Groups of a visitor's own, a made-up person's preferred channel, and the Threads' status and access requests decided.

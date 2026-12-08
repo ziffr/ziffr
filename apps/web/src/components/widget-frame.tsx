@@ -190,7 +190,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
           <K.SubContent className="flex items-stretch p-0" onPointerLeave={() => setLook(null)}>
             <div className="min-w-52 p-1">
               {/* Plain items: Base UI's radio group did not fire inside this nested context submenu. */}
-              {templatesFor(hasBreakdown).filter((t) => t.kind !== "layout").map((t) => (
+              {templatesFor(hasBreakdown).map((t) => (
                 <K.Item key={t.id} onClick={() => restyle(t.id)} onPointerEnter={() => setLook({ kind: "builtin", id: t.id })} onFocus={() => setLook({ kind: "builtin", id: t.id })} aria-current={widget.template === t.id ? "true" : undefined}>
                   <Check aria-hidden className={widget.template === t.id ? "" : "invisible"} /> {t.label}
                 </K.Item>

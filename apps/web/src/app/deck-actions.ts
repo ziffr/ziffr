@@ -10,22 +10,6 @@ import { attempt } from "@/lib/action-result";
 import { recordDeckExport } from "@ziffr/core/audit-log";
 import { attemptAsVisitor } from "@/lib/demo-write";
 
-/** Renames a deck. */
-export async function renameDeck(id: number, name: string) {
-  return attemptAsVisitor("deck-actions:renameDeck", async () => {
-    await decks.renameDeck(await currentActor(), Number(id), String(name ?? ""));
-    revalidatePath("/decks");
-  });
-}
-
-/** The deck's own footer; null uses the theme's. */
-export async function setDeckFooter(id: number, footer: string | null) {
-  return attemptAsVisitor("deck-actions:setDeckFooter", async () => {
-    await decks.setDeckFooter(await currentActor(), Number(id), footer);
-    revalidatePath(`/decks/${Number(id)}`);
-  });
-}
-
 /** Notes in the Audit Log that the person exported the deck; the file itself is made in the browser. */
 export async function noteDeckExport(id: number, format: "pptx" | "pdf") {
   await recordDeckExport(await currentActor(), Number(id), format === "pdf" ? "pdf" : "pptx");

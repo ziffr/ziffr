@@ -240,9 +240,7 @@ const CASES: Record<string, Case> = {
   "made-deck-actions:saveMadeSlides": { blocked: (i) => [i.deck, { slides: [] }] },
   "made-deck-actions:themeOfMadeDeck": { blocked: (i) => [i.deck, null] },
   "deck-workflow-template-actions:createWorkflowFromTemplate": { nothing: "the demo has no Workflow Templates", blocked: () => [1, "From a template", []] },
-  "deck-actions:renameDeck": { open: (i) => [i.deck, "Renamed deck"] },
   "deck-actions:deleteDeck": { open: (i) => [i.deck] },
-  "deck-actions:setDeckFooter": { open: (i) => [i.deck, "A footer"] },
   "deck-actions:noteDeckExport": { nothing: "it only records an Audit event, and the demo keeps no Audit Log", blocked: (i) => [i.deck, "pdf"] },
   "design-actions:addViewDesign": { blocked: () => [JSON.stringify(BUILT_IN_DESIGNS.number)] },
   "design-actions:removeViewDesign": { nothing: "the demo has no View Designs", blocked: () => [1] },
@@ -522,7 +520,6 @@ const CASES: Record<string, Case> = {
   "theme-actions:setDashboardFontSet": { open: (i) => [i.dashboard, "editorial"] },
   "theme-actions:setDashboardTheme": { open: (i) => [i.dashboard, i.theme] },
   "theme-actions:setDeckFontSet": { open: (i) => [i.deck, "editorial"] },
-  "theme-actions:setDeckTheme": { open: (i) => [i.deck, i.theme] },
   "setup/actions:saveAboutYou": { blocked: () => [{ profile: { industry: "retail" }, clock: { timeZone: "Europe/Berlin", runHour: 7, weekStart: 0 }, yearStart: 4 }] },
   "setup/actions:skipStep": { blocked: () => ["about"] },
   "setup/actions:hideSetup": { blocked: () => [] },
@@ -717,9 +714,6 @@ describe("with the setting in effect, a visit", () => {
     };
     await ok("convert-actions:makeDeck", ids.dashboard);
     const deck = await demoLatestId("decks", {});
-    await ok("deck-actions:renameDeck", deck, "Renamed deck");
-    await ok("deck-actions:setDeckFooter", deck, "A footer");
-    await ok("theme-actions:setDeckTheme", deck, null);
     await ok("theme-actions:setDeckFontSet", deck, "editorial");
     await ok("version-actions:saveNamedVersion", "deck", deck, "A deck version");
     await ok("version-actions:restoreVersion", await demoLatestId("versions", { object_type: "deck", object_id: deck }));
@@ -749,14 +743,12 @@ describe("with the setting in effect, a visit", () => {
     // The seed's deck and Snapshots, and a Snapshot of a showcase dashboard.
     expect(await asked("convert-actions:addToDeck", ids.widget, ids.deck)).toBe(kept);
     expect(await asked("convert-actions:addSnapshotToDeck", ids.snapshot, ids.deck)).toBe(kept);
-    expect(await asked("deck-actions:renameDeck", ids.deck, "Renamed")).toBe(kept);
     expect(await asked("deck-actions:deleteDeck", ids.deck)).toBe(kept);
     expect(await asked("snapshot-actions:deleteSnapshot", ids.snapshot, ids.snapshotDashboard)).toBe(kept);
     expect(await asked("snapshot-actions:takeSnapshot", ids.dashboard, "month", ids.lastMonth)).toBe(kept);
     // Words that fail the text rules, and what comes from outside the demo.
     await call("convert-actions:makeDeck", ids.dashboard).catch(() => undefined);
     const own = await demoLatestId("decks", {});
-    expect(await asked("deck-actions:setDeckFooter", own, "see www.example.com")).toMatch(/web address/i);
     // Kept blocked: nothing that shares, links, sends or runs on its own.
     const sentence = demoReadOnlyWords();
     for (const [key, args] of [["snapshot-actions:setAutoSnapshots", [ids.dashboard, "month", 2]], ["series-actions:handOverMetricTo", [ids.ownMetric, "t-nobody"]], ["view-link-actions:createViewLink", ["deck", own, { label: "For the board", expires: day(7), frozen: false }]]] as [string, unknown[]][]) {

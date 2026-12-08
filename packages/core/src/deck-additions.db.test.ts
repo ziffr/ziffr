@@ -85,6 +85,13 @@ describe("adding a widget to a deck Ziffr makes (spec 0069)", () => {
     expect(slides[2].id).not.toBe(slides[1].id);
   });
 
+  it("names the new deck after the Metric of a widget without a title", async () => {
+    const { w, sara, revenue } = await setUp();
+    const { data: bare } = await db().from("widgets").insert({ owner_id: sara, dashboard_id: null, saved: true, template: "line", metric_ids: [revenue.id], settings: {}, title: null, x: 0, y: 0, w: 6, h: 4, workspace_id: w.id }).select("id").single();
+    const made = await makeDeckFromWidget(w.actor(sara), bare!.id);
+    expect((await db().from("decks").select("name").eq("id", made).single()).data).toEqual({ name: "Revenue" });
+  });
+
   it("refuses a Viewer, a Guest, an unseen Metric and a widget they may not open, and changes nothing then", async () => {
     const { w, sara, ben, ann, gus, shown } = await setUp();
     const made = await makeDeckFromWidget(w.actor(sara), shown);

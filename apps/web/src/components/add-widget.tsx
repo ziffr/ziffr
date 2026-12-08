@@ -201,7 +201,7 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag }: Props
           </div>
         </Section>
       )}
-      {styles.filter((g) => g.kind !== "layout").map(styleCards)}
+      {styles.map(styleCards)}
       {metrics.length > 0 && (
         <Section title="Metrics" hint="On its own, as Number + sparkline.">
           <ul className="space-y-0.5">
@@ -258,7 +258,6 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag }: Props
           </ul>
         </Section>
       )}
-      {styles.filter((g) => g.kind === "layout").map(styleCards)}
     </div>
   );
 }

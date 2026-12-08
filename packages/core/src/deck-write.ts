@@ -196,15 +196,16 @@ export async function addWidgetToMadeDeck(actor: Actor, id: number, widgetId: nu
   await store(actor, id, description, next, "Added a slide");
 }
 
-/** Makes a new deck, owned by the actor, holding one Widget as its slide, named after the Widget. A refused Widget leaves
- * no deck behind. Answers the deck's id. */
+/** Makes a new deck, owned by the actor, holding one Widget as its slide, named after the Widget: its title, or without
+ * one the first Metric it draws (which `slideFromWidget` checked the actor sees). A refused Widget leaves no deck behind. Answers the deck's id. */
 export async function makeDeckFromWidget(actor: Actor, widgetId: number): Promise<number> {
   assertCan(actor, "create");
   if (!MADE_DECKS_ON) refuseInDemo(actor);
   if (!MADE_DECKS_ON) throw new Forbidden();
   const { title, slide } = await slideFromWidget(actor, widgetId, "sl_widget");
-  // The title was checked when it was written (or is the seed's).
-  return insertMadeDeck(actor, deckName(actor, title || "New deck", true), descriptionAround(slide));
+  const name = title || (await getMetrics(actor.workspaceId)).find((m) => m.id === slide.metrics[0])?.name;
+  // The title and a Metric's name were checked when they were written (or are the seed's).
+  return insertMadeDeck(actor, deckName(actor, name || "New deck", true), descriptionAround(slide));
 }
 
 /** Writes a new made deck, owned by the actor. One insert with its slides: a refused or failed deck leaves no empty one

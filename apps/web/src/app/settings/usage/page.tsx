@@ -1,6 +1,5 @@
 // Usage in the workspace settings (spec 0031, ticket #364; GLOSSARY: Usage, View Count): what could be tidied, for
 // Owners and Admins only. Counts and names of what they see, never who looked; nothing is archived by itself.
-import { PhoneAwareLink } from "@/components/phone-menu";
 import Link from "next/link";
 import { Forbidden } from "@ziffr/core/actor";
 import { workspaceUsage, type UsageItem } from "@ziffr/core/usage-report";
@@ -21,7 +20,7 @@ function List({ title, empty, items, href }: { title: string; empty: string; ite
         <ul className={rows}>
           {items.map((i) => (
             <li key={i.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0">
-              <PhoneAwareLink href={href(i)} instead={<span className="font-medium">{i.name}</span>} className="inline-flex min-h-11 items-center font-medium underline-offset-2 hover:underline md:min-h-0">{i.name}</PhoneAwareLink>
+              <Link href={href(i)} className="inline-flex min-h-11 items-center font-medium underline-offset-2 hover:underline md:min-h-0">{i.name}</Link>
               <span className="ml-auto text-xs text-muted-foreground">{i.why}</span>
             </li>
           ))}

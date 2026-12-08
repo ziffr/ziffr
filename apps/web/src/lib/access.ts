@@ -7,8 +7,6 @@ import * as access from "@ziffr/core/access";
 import type { Metric } from "@ziffr/core/types";
 
 export type { DashboardAccess, ObjectType } from "@ziffr/core/access";
-/** Every Metric drawn on a deck; pure, in the core. */
-export { deckMetricIds } from "@ziffr/core/visibility";
 
 // Read-only loaders a page and its parts often call more than once read once per request (React cache, which does not
 // cache outside a render, so a server action always reads afresh).
