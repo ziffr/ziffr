@@ -131,23 +131,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const atFirstSteps = asks.get("x-ziffr-first-steps");
   const starting = startsAWorkspace(user, person, atFirstSteps, workspaces.length);
   if (starting) return <StartPage person={starting}>{children}</StartPage>;
-  // "Use this pack" (spec 0068) draws its own frame, for someone who has a Workspace.
-  const usesPack = workspaces.length > 0 && asks.get("x-ziffr-use-pack") === "1";
-  if (usesPack) {
-    const lines = fromInstallation(await activeInstallationAnnouncements({ demo: false }));
-    // A Practice Workspace says so on every page (spec 0063), also in this frame.
-    const practice = (await isPracticeWorkspace(await currentWorkspaceId()).catch(() => false));
-    const startOver = practice && person && (await isInstallationAdmin({ personId: person })) ? panelHref("practice") : null;
-    return (
-      <Plain bare appearance={await appearanceForPerson(person)} actions={null}
-        lines={<>
-          {lines.length > 0 && <AnnouncementLine items={shellOrder([], lines, false)} scope={await announcementScope(false)} />}
-          {practice && <PracticeBar fullLoad startOver={startOver} />}
-        </>}>
-        {children}
-      </Plain>
-    );
-  }
   if (!demo && !workspaces.length) {
     // Signed in without a Workspace yet: the Installation's lines still show (the same read as the shell, nothing of a person).
     const lines = user ? fromInstallation(await activeInstallationAnnouncements({ demo: false })) : [];
@@ -271,7 +254,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         </PrefsScope>
         <LegalFooter className="border-t border-border" />
         {demo && offersTrials && <DemoRefusalLinks />}
-        {feedback && !atFirstSteps && <FeedbackPrompt askForStar={feedback.askForStar} />}
+        {/* Not over a flow of questions: First Steps and "Use this pack". */}
+        {feedback && !atFirstSteps && !asks.get("x-ziffr-use-pack") && <FeedbackPrompt askForStar={feedback.askForStar} />}
         <Toaster />
         <FlashMessage />
         {phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK) && <PhoneBlockGuard />}

@@ -2,7 +2,7 @@
 // GLOSSARY: Setup Guide. The Setup line (spec 0052, ticket 11): one slim line above every page for someone who has steps
 // left and has not hidden the guide: how far they are and what is next, with Continue (the guide in the side panel) and Hide.
 // The layout draws it only when the core says so (not for a Guest, never in the demo, not once finished or hidden); here it
-// is also left off the full Setup page and First Steps, where the steps are already the page. It is a labelled region, so it can be
+// is also left off the full Setup page, First Steps and "Use this pack", where the steps are already the page. It is a labelled region, so it can be
 // reached and skipped by landmark, and both buttons are ordinary buttons.
 import { useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -19,7 +19,7 @@ export function SetupLine({ done, total, next }: { done: number; total: number; 
   const router = useRouter();
   const open = useOpenSetup();
   const [pending, start] = useTransition();
-  if (path === "/setup" || path.startsWith("/setup/") || path === FIRST_STEPS_PATH) return null;
+  if (path === "/setup" || path.startsWith("/setup/") || path === FIRST_STEPS_PATH || path.startsWith("/use-pack/")) return null;
   return (
     <section aria-label="Setup Guide" className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 text-xs sm:px-6">
       <p className="text-muted-foreground">

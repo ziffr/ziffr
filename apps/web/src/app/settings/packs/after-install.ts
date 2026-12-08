@@ -22,8 +22,8 @@ function addedWords(items: readonly Pick<PackPreviewItem, "kind">[]): string {
   return `${added}Entries are in the Metric Catalog; designs and Themes are where you start from them.${widgets}`;
 }
 
-/** What to call with the new install once the Preview's button added the Pack. The guided set-up draws its own frame,
- * so it is loaded as a whole page. */
+/** What to call with the new install once the Preview's button added the Pack. The guided set-up is loaded
+ * as a whole page, with nothing of this one left open. */
 export function useAfterInstall(): (installId: number, preview: PackPreview) => void {
   const router = useRouter();
   const installedToast = useInstalledToast();

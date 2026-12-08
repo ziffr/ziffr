@@ -53,7 +53,7 @@ export function IncludedPacks({ packs, viewer, numberStyle }: { packs: IncludedP
             {p.needsOwner && <p className="text-xs text-muted-foreground">Holds a Theme: an Owner installs it.</p>}
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {!p.installed && (setsUp(p.brings.map((b) => b.kind))
-                // The guided set-up draws its own frame, so it is loaded as a whole page; its first screen is the preview.
+                // The guided set-up is loaded as a whole page; its first screen is the preview.
                 ? <a href={packSetUpPath(p.id)} className={PHONE_LINK_BUTTON}>Use this pack<span className="sr-only">: {p.name}</span></a>
                 : <Button size="sm" variant="outline" disabled={pending} focusableWhenDisabled className="data-disabled:opacity-50 max-sm:h-11" onClick={() => preview(p.id)}>Preview with Sample Data</Button>)}
               {p.installed && <span className="text-xs text-muted-foreground">Installed, version {p.installed.version}.</span>}

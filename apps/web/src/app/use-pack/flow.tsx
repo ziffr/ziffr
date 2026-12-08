@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { useConfirm } from "@/components/confirm-dialog";
-import { FRAME_TAP, GuidedFrame } from "@/components/guided-frame";
+import { FRAME_TAP } from "@/components/guided-frame";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { shown, isActionError, type ActionError } from "@/lib/action-error";
 import type { NumberStyle } from "@ziffr/core/number-style";
@@ -20,8 +20,9 @@ import type { PackAskResult } from "@ziffr/core/pack-after-ask";
 import type { SetupRun } from "@ziffr/core/pack-setup";
 import type { PackPreview } from "@ziffr/core/packs";
 import { cn } from "@/lib/utils";
-import { filledLines, personName, startAnswers, stepAnswer, stepKey, stepTitle, tickedShares, toChoices, type Answers, type LinesStep } from "./answers";
+import { filledLines, personName, startAnswers, stepKey, stepTitle, tickedShares, toChoices, type Answers, type LinesStep } from "./answers";
 import { CheckScreen } from "./check";
+import { PackColumn } from "./column";
 import { DoneScreen } from "./done";
 import type { InviteActions } from "./invite";
 import { dropDraft, keepDraft, loadDraft } from "./draft";
@@ -204,10 +205,6 @@ function Flow({ data, actions, keep, tryOut }: Props) {
 
   const asks = steps.filter((s) => s.step !== "preview");
   const current = over ? asks.length : sent ? asks.length - 1 : at - 1;
-  const rows = steps.slice(1, result ? steps.length : Math.max(1, at)).flatMap((s): [string, string][] => {
-    const words = stepAnswer(s, answers, people);
-    return words ? [[stepTitle(s), words]] : [];
-  });
   const lineSteps = steps.filter((s): s is LinesStep => s.step === "lines");
   const rowName = (repeat: string, id: number) => {
     const of = lineSteps.find((s) => s.repeat === repeat);
@@ -217,7 +214,7 @@ function Flow({ data, actions, keep, tryOut }: Props) {
   };
   const units: Record<string, Unit> = Object.fromEntries((data.drawing?.sample.metrics ?? []).map((m) => [m.key, { unit: m.unit, unit_position: m.unit_position }]));
 
-  // A plain link: the app around the Packs page is not drawn here, so it is loaded anew.
+  // A plain link: what the app shows around the page is read anew, with whatever the set-up made.
   const leave = (href: string, words: string) => <a href={href} className={cn(buttonVariants({ variant: "ghost" }), FRAME_TAP)}>{words}</a>;
   const close = tryOut && <Button type="button" variant="ghost" className={FRAME_TAP} onClick={tryOut.onClose}>Close</Button>;
   const ways = result ? !firstSteps && leave("/", "Go to Home") : sent ? close : (
@@ -261,9 +258,9 @@ function Flow({ data, actions, keep, tryOut }: Props) {
   }
 
   return (
-    <GuidedFrame steps={asks.map(stepTitle)} current={current} answers={rows} ways={ways} onBack={result || sent || at === 0 ? null : stepBack} wide={!result && !sent && at === 0} notice={tryOut?.notice}>
+    <PackColumn steps={asks.map(stepTitle)} current={current} ways={ways} onBack={result || sent || at === 0 ? null : stepBack} wide={!result && !sent && at === 0} notice={tryOut?.notice}>
       {screen()}
       {dialog}
-    </GuidedFrame>
+    </PackColumn>
   );
 }
