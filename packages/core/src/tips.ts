@@ -21,6 +21,7 @@ import { remoteMcpEnabled } from "./remote-mcp-on";
 import { ServerFault } from "./server-fault";
 import { settingsInEffect } from "./settings-in-effect";
 import { slackSends } from "./slack-send";
+import { spreadsheetLinksOn } from "./spreadsheet-links";
 import { mayTakeSnapshot } from "./snapshots";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { teamsSends } from "./teams-send";
@@ -130,11 +131,14 @@ const ownMetrics = async (c: Context) => (await read(db().from("metrics").select
 /** The Workspaces where the person is an Owner or Admin: what a Tip about managing one may look at. */
 const managed = (c: Context) => c.places.filter((a) => a.role === "owner" || a.role === "admin");
 
-/** Whether the person sees at least one Metric somewhere. */
-const seesAMetric = (c: Context) => anyPlace(c.places, async ({ workspaceId: ws }) => {
+/** Whether the person sees at least one Metric of this Workspace. */
+async function seesAMetricIn({ workspaceId: ws, personId }: Actor): Promise<boolean> {
   const metrics = (await getMetrics(ws)).filter((m) => !m.archived_at);
-  return metrics.length > 0 && (await visibleMetricIdsStrict(ws, c.personId, metrics)).size > 0;
-});
+  return metrics.length > 0 && (await visibleMetricIdsStrict(ws, personId, metrics)).size > 0;
+}
+
+/** Whether the person sees at least one Metric somewhere. */
+const seesAMetric = (c: Context) => anyPlace(c.places, seesAMetricIn);
 
 /** Whether an invitation could be made there now: the trial's invite gate and the People Allowance both leave room. */
 async function mayInvite(actor: Actor): Promise<boolean> {
@@ -251,6 +255,11 @@ const RULES: Record<TipId, Rule> = {
       return (await has(db().from("assistant_connections").select("person_id").eq("person_id", c.personId).is("revoked_at", null).gte("expires_on", today).limit(1)))
         || has(db().from("access_keys").select("id").in("workspace_id", c.ids).eq("created_by", c.personId).eq("kind", "assistant").is("revoked_at", null).gte("expires_on", today).limit(1));
     },
+  },
+  "spreadsheet-link": {
+    used: (c) => has(db().from("spreadsheet_links").select("id").in("workspace_id", c.ids).eq("person_id", c.personId).limit(1)),
+    // The Metric has to be in a Workspace whose Owner left the links on. The demo and Practice Workspaces are not in `places`.
+    can: (c) => anyPlace(c.places, async (actor) => (await spreadsheetLinksOn(actor)) && seesAMetricIn(actor)),
   },
 };
 
