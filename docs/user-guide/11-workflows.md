@@ -218,7 +218,7 @@ Only the person who holds an Approval task can decide it. The Approval can move 
 2. the Metric Owner,
 3. the Workflow's owner.
 
-The **Stand-in** is optional and only the Workflow's owner chooses it, in the Approve step or when making the Workflow from a template. Only people who see every Metric on the Workflow can be chosen, so naming a Stand-in shows nobody a number; adding a Metric to the Workflow removes every Stand-in who does not see it (so share the Metric with them first, or choose them again afterwards); a Stand-in whose access is taken away later is passed over for that Metric, and the next save of the Workflow removes them. It cannot be a Guest, a Feed or one of the step's Approvers. The API and AI assistants neither show nor set it.
+The **Stand-in** is optional and only the Workflow's owner chooses it, in the Approve step or when making the Workflow from a template. Only people who see every Metric on the Workflow can be chosen, so naming a Stand-in shows nobody a number; a Stand-in who does not see a Metric later (one added to the Workflow, or access taken away) is passed over for it, and the next save of the Workflow removes them. It cannot be a Guest, a Feed or one of the step's Approvers. The API and AI assistants neither show nor set it.
 
 Stand-ins do not chain: if an Approval was moved or handed to someone else and they are Away too, it goes to the Metric Owner or the Workflow's owner, never to a further Stand-in, else it stays.
 

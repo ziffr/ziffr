@@ -671,7 +671,6 @@ Ticketed. MCP follows where the ticket says so.
 
 Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 
-- `dropBlindStandIns` (stand-in-sight.ts): what attaching a Metric to a Workflow does, for the core after `setMetricWorkflow` and `createMetric` have checked who may
 - `installationHealth` (installation-health.ts): the Installation panel's Health tab, and the job `jobs/replies` reads the Mailbox's state on its schedule; no program calls it
 - `demoAsRecords` (workspace-export.ts): the demo read inside the core to fill a Practice Workspace; refuses every other Workspace
 - `namesOfSubmittedMetrics` (submitted-names.ts): the names of the Metrics a person submits to, for matching what they write (spec 0077, #1545), as capture and remembered choices do

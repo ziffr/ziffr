@@ -5,7 +5,6 @@ import * as analytics from "./analytics";
 import { db } from "./db";
 import { createFeed } from "./feeds";
 import { removeMember } from "./handover";
-import { createMetric } from "./metrics";
 import { periodTimeline } from "./period-timeline";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { workspace } from "./test/db-fixtures";
@@ -31,10 +30,9 @@ async function setup() {
   const workflowId = await saveWorkflow(w.actor(sara), null, "Close", config({ [ada]: noa }));
   await db().from("workflows").update({ owner_id: wim }).eq("id", workflowId);
   const m = await w.metric(sara, { name: "Revenue" });
-  await w.token(m.id, ann);
-  // Shared before it is attached: a Stand-in who does not see the Metric then is left out.
-  for (const p of [ada, noa, wim]) await w.share(m.id, p);
   await setMetricWorkflow(w.actor(sara), m.id, workflowId);
+  await w.token(m.id, ann);
+  for (const p of [ada, noa, wim]) await w.share(m.id, p);
   const away = async (...people: string[]) => { for (const p of people) expect((await db().from("away").upsert({ user_id: p, starts: today(), ends: today(), set_by: p })).error).toBeNull(); };
   const back = async (p: string) => { await db().from("away").delete().eq("user_id", p); };
   const submit = async () => { await w.value(m.id, month(), 987654, ann); return onValue(m.id, month(), ann); };
@@ -79,21 +77,6 @@ describe("an Approver's Stand-in", () => {
     expect(error).toBeNull();
     const id = await createWorkflowFromTemplate(s.w.actor(s.sara), { template: t!.id, name: "From it", approvers: [s.ada], standIns: [s.noa] });
     expect(await s.standIns(id)).toEqual({ [s.ada]: s.noa });
-  });
-
-  it("is left out when a Metric they do not see is attached to the Workflow", async () => {
-    const s = await setup();
-    const bare = await saveWorkflow(s.w.actor(s.sara), null, "No Metric yet", s.config({ [s.ada]: s.noa, [s.bo]: s.wim }));
-    expect(await s.standIns(bare)).toEqual({ [s.ada]: s.noa, [s.bo]: s.wim });
-    const costs = await s.w.metric(s.sara, { name: "Costs" });
-    await s.w.share(costs.id, s.wim);
-    await setMetricWorkflow(s.w.actor(s.sara), costs.id, bare);
-    expect(await s.standIns(bare)).toEqual({ [s.bo]: s.wim });
-    const { data } = await db().from("versions").select("message").eq("object_type", "workflow").eq("object_id", bare).order("version", { ascending: false }).limit(1).single();
-    expect(data!.message).toContain("Left out Stand-ins");
-    // A Metric created straight onto the Workflow is attached too.
-    await createMetric(s.w.actor(s.sara), { name: "Margin", workflowId: s.workflowId });
-    expect(await s.standIns()).toBeUndefined();
   });
 
   it("is offered and kept only while they see every Metric the Workflow is on", async () => {

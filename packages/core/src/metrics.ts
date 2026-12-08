@@ -18,7 +18,6 @@ import { recordVersion } from "./versions";
 import { tagMetricFromEntry } from "./pack-tags";
 import { deliverPrompt, type PromptOutcome } from "./deliveries";
 import { audit } from "./audit-log";
-import { dropBlindStandIns } from "./stand-in-sight";
 import { formulaInputs } from "./formula";
 import { widgetMetricIds } from "./widget-metrics";
 import { allDeckMetricIds } from "./visibility";
@@ -205,8 +204,6 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   const asked = outcomes.map((o) => ({ personId: o.personId, name: String(people.find((p) => p.id === o.personId)?.name ?? "Someone"), connector: o.connector, label: CONNECTORS[o.connector].label, state: o.state, stopped: o.stopped }));
   // A Metric made from a Pack's entry gets the entry's Tags; a limit leaves words out and says which (spec 0038).
   const tagsLeftOut = fromCatalog && fromCatalogId !== null ? await tagMetricFromEntry(actor, metric.id, fromCatalog.tags) : [];
-  // Last, when everything that lets someone see the new Metric is written: its Workflow keeps no Stand-in who does not.
-  if (workflowId !== null) await dropBlindStandIns(actor, metric.id, workflowId);
   track(actor, "metric_created", { how: origin.accessKeyId ? "access_key" : "app" });
   return { id: metric.id, slug: metric.slug, submitters: submitters.length, asked, tagsLeftOut };
 }
