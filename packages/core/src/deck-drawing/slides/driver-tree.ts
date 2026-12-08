@@ -80,38 +80,40 @@ function grow(root: Metric, { data }: Listed, period: string, levels: number): T
   return boxes > DRIVER_TREE.boxes ? { cannot: `Not drawn: the tree has more than the ${DRIVER_TREE.boxes} boxes that read clearly on a slide.` } : tree;
 }
 
-const GAP = 40;
+const GAP = 56;
 const leaves = (n: TreeNode): number => (n.inputs.length ? n.inputs.reduce((sum, i) => sum + leaves(i), 0) : 1);
 const depth = (n: TreeNode): number => 1 + Math.max(0, ...n.inputs.map(depth));
 
 /** The boxes from left to right, each beside its inputs and joined to them. */
 function draw({ title, root }: TreeContent, { x, y, w, h, pen, measure }: Region): Obj[] {
-  const top = y + 36;
-  const row = Math.min(84, (h - 36) / leaves(root));
+  // The tree takes the height it is given, up to boxes that still look like boxes, and stands in the middle of it.
+  const row = Math.min(168, (h - 36) / leaves(root));
+  const top = y + 36 + (h - 36 - row * leaves(root)) / 2;
   const levels = depth(root);
-  const wide = Math.min(360, (w - GAP * (levels - 1)) / levels);
+  const wide = Math.min(536, (w - GAP * (levels - 1)) / levels);
   const shapes: Obj[] = [];
   const links: Obj[] = [];
   /** Draws a node in the rows from `from`, and its inputs to its right. */
   const place = (node: TreeNode, level: number, from: number): ShapeObj => {
     const span = leaves(node);
-    const tall = Math.min(64, span * row - 6);
+    const tall = Math.min(128, row - 6);
     const box = { x: x + level * (wide + GAP), y: top + from * row + (span * row - tall) / 2, w: wide, h: tall };
-    const room = wide - 24;
+    const room = wide - 32;
+    const [strong, size, small] = tall >= 96 ? ([18, 16, 13] as const) : ([12, 12, 11] as const);
     // The target is always said: where the line would be cut, the change loses its words, not the target.
     const said = (since: string) => [node.value, node.change && `${node.change}${since}`, node.target].filter(Boolean).join(" · ");
     const long = said(" on the period before");
-    const figures = measure.width(long, { size: 12 }) <= room * ROOM ? long : said("");
+    const figures = measure.width(long, { size }) <= room * ROOM ? long : said("");
     // The calculation is shown where the box is high enough; it is always in the description of the box.
-    const formula = node.formula && tall >= 52 ? [para(measure.fit(`= ${node.formula}`, room, { size: 11 }, 1), { size: 11, color: "muted" })] : [];
+    const formula = node.formula && tall >= 52 ? [para(measure.fit(`= ${node.formula}`, room, { size: small }, 1), { size: small, color: "muted" })] : [];
     const shape = pen.shape("rect", box, {
       fill: level === 0 ? "neutral2" : node.inputs.length ? "canvas" : "surface",
       stroke: { color: "rule", width: 1 },
-      body: textBody([para(measure.fit(node.name, room, { size: 12, bold: true }, 1), { bold: true }), para(measure.fit(figures, room, { size: 12 }, 1)), ...formula], {
-        size: 12,
-        line: 1.2,
+      body: textBody([para(measure.fit(node.name, room, { size: strong, bold: true }, 1), { size: strong, bold: true }), para(measure.fit(figures, room, { size }, 1)), ...formula], {
+        size,
+        line: tall >= 96 ? 1.4 : 1.2,
         valign: "middle",
-        inset: [14, 1, 8, 1],
+        inset: [18, 1, 10, 1],
       }),
       alt: [node.name, figures, node.formula && `calculated as ${node.formula}`].filter(Boolean).join(", "),
     });

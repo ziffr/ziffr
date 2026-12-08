@@ -76,20 +76,23 @@ function draw({ title, unit, parts, columns }: MosaicContent, { x, y, w, h, pen,
     objects.push(pen.text({ x: x + i * step + 18, y: y + 33, w: step - 26, h: 18 }, [measure.fit(key.name, step - 26, { size: 12 }, 1)], { size: 12, line: 1.3, wrap: false }));
   }
   const head = y + 60;
-  const top = head + 56;
-  const tall = h - (top - y) - 40;
   const gap = 3;
   const room = w - gap * (columns.length - 1);
+  // The figures stand close under the names, one line or two as the longest name needs.
+  const nameOn = (c: (typeof columns)[number]) => measure.fit(c.name, c.share * room - 4, { size: 14, bold: true }, 2);
+  const named = Math.max(1, ...columns.filter((c) => c.share * room >= NAMED).map((c) => nameOn(c).split("\n").length)) * 19;
+  const top = head + named + 26;
+  // The names of narrow columns need a place under the chart; without any, the chart takes it.
+  const tall = h - (top - y) - (columns.some((c) => c.share * room < NAMED) ? 40 : 4);
   const marks: Obj[] = [];
   const narrow: string[] = [];
   let left = x;
   for (const column of columns) {
     const wide = column.share * room;
     if (wide >= NAMED) {
-      const name = measure.fit(column.name, wide - 4, { size: 12, bold: true }, 2);
-      const figure = measure.fit(`${column.shareText} · ${column.figure}`, wide - 4, { size: 11 }, 1);
-      objects.push(pen.text({ x: left, y: head, w: wide, h: 34 }, [name], { size: 12, bold: true, line: 1.3 }));
-      objects.push(pen.text({ x: left, y: head + 34, w: wide, h: 17 }, [figure], { size: 11, color: "muted", line: 1.3, wrap: false }));
+      const figure = measure.fit(`${column.shareText} · ${column.figure}`, wide - 4, { size: 13 }, 1);
+      objects.push(pen.text({ x: left, y: head, w: wide, h: named }, [nameOn(column)], { size: 14, bold: true, line: 1.3 }));
+      objects.push(pen.text({ x: left, y: head + named + 1, w: wide, h: 18 }, [figure], { size: 13, color: "muted", line: 1.3, wrap: false }));
     } else narrow.push(`${column.name} ${column.shareText} (${column.figure})`);
     let down = top;
     for (const piece of column.pieces) {
@@ -97,7 +100,8 @@ function draw({ title, unit, parts, columns }: MosaicContent, { x, y, w, h, pen,
       const label = piece.part === null ? NOT_SPLIT : parts[piece.part]!;
       const height = piece.share * tall;
       if (wide > 0 && height > 0) marks.push(pen.rect({ x: left, y: down, w: wide, h: height }, look.fill, { stroke: look.stroke, alt: `${column.name}, ${label}: ${piece.text}` }));
-      if (height >= 20 && wide >= 52) marks.push(pen.text({ x: left, y: down + (height - 18) / 2, w: wide, h: 18 }, [piece.text], { size: 12, color: look.ink, align: "center", line: 1.3, wrap: false }));
+      const size = height >= 26 && wide >= 80 ? 14 : 12;
+      if (height >= 20 && wide >= 52) marks.push(pen.text({ x: left, y: down + (height - 20) / 2, w: wide, h: 20 }, [piece.text], { size, color: look.ink, align: "center", line: 1.3, wrap: false }));
       down += height;
     }
     left += wide + gap;

@@ -106,7 +106,7 @@ function draw({ title, unit, columns, higher, aims = [] }: BridgeContent, { x, y
   const wide = Math.min(110, band * 0.64);
   const fill = (c: BridgeColumn): Role => {
     // The two ends are the Metric itself, so they wear the deck's colour: the period before quieter than the newest.
-    if (c.kind === "end") return c === columns.at(-1) ? "accent" : "accentmid";
+    if (c.kind === "end") return c === columns.at(-1) ? "accent" : "past";
     if (c.kind === "rest" || higher === null) return "neutral2";
     return c.to > c.from === higher ? "good" : "bad";
   };
@@ -130,19 +130,20 @@ function draw({ title, unit, columns, higher, aims = [] }: BridgeContent, { x, y
     const aim = aims.find((a) => a.column === i);
     const over = Math.min(upper, ...(aim?.values ?? []).map(at));
     if (aim) {
-      for (const v of aim.values) marks.push(pen.rect({ x: left - wide * 0.08, y: at(v) - 1.5, w: wide * 1.16, h: 3 }, "ink", { alt: aim.words }));
-      words.push(pen.text({ x: x + i * band, y: over - (under ? 19 : 36), w: band, h: 17 }, [measure.fit(aim.words, band, { size: 12 }, 1)], { size: 12, color: "muted", align: "center", line: 1.3, wrap: false }));
+      // Light where it runs inside the strong column.
+      for (const v of aim.values) marks.push(pen.rect({ x: left, y: at(v) - 0.75, w: wide, h: 1.5 }, fill(c) === "accent" && at(v) > upper + 2 ? "onaccent" : "ink", { alt: aim.words }));
+      words.push(pen.text({ x: x + i * band, y: over - (under ? 19 : 38), w: band, h: 17 }, [measure.fit(aim.words, band, { size: 12 }, 1)], { size: 12, color: "muted", align: "center", line: 1.3, wrap: false }));
     }
     words.push(
-      pen.text({ x: x + i * band, y: under ? upper + tall + 2 : over - 19, w: band, h: 17 }, [measure.fit(c.text, band, { size: 12, bold: true }, 1)], {
-        size: 12,
+      pen.text({ x: x + i * band, y: under ? upper + tall + 2 : over - 21, w: band, h: 19 }, [measure.fit(c.text, band, { size: 14, bold: true }, 1)], {
+        size: 14,
         bold: true,
         align: "center",
         line: 1.3,
         wrap: false,
       }),
     );
-    words.push(pen.text({ x: x + i * band + 2, y: y + h - 52, w: band - 4, h: 50 }, [measure.fit(c.label, band - 4, { size: 12 }, 3)], { size: 12, align: "center", line: 1.3 }));
+    words.push(pen.text({ x: x + i * band + 2, y: y + h - 52, w: band - 4, h: 50 }, [measure.fit(c.label, band - 4, { size: 13 }, 3)], { size: 13, align: "center", line: 1.3 }));
   }
   const alt = `${title}: ${columns.map((c) => `${c.label} ${c.text}`).join(", ")}`;
   return [...chartTitle(pen, measure, { x, y, w }, title, unit), pen.group("Bridge", alt, [...marks, ...words])];

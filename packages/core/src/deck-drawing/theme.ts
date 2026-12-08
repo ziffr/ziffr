@@ -17,7 +17,7 @@ export type Slots = Record<Slot, string>;
 /** Every role a drawing can name instead of a colour. The three panel roles follow the deck's emphasis. */
 export const ROLES = [
   "ink", "surface", "cover", "canvas", "accent", "coveraccent", "good", "bad", "muted", "rule",
-  "accentsoft", "accentmid", "neutral", "neutral2", "badsoft", "onaccent", "covertext", "panel", "paneltext", "panelmark",
+  "accentsoft", "accentmid", "past", "neutral", "neutral2", "badsoft", "onaccent", "covertext", "panel", "paneltext", "panelmark",
 ] as const;
 
 /** What a drawing says instead of a colour. */
@@ -33,6 +33,8 @@ export type Paint = { slot: Slot; satMod?: number; lumMod?: number; lumOff?: num
 const PALE = {
   accentsoft: ["accent1", 0.12],
   accentmid: ["accent1", 0.42],
+  // A chart's earlier periods: the Theme's quiet text colour, so the newest alone carries the accent.
+  past: ["accent5", 0.45],
   badsoft: ["accent4", 0.09],
   neutral: ["dk1", 0.22],
   neutral2: ["dk1", 0.1],

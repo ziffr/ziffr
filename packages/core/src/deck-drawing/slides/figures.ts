@@ -149,7 +149,7 @@ export function targetSeries(metric: Metric, data: CanvasData, periods: string[]
   if (!aims.some((a) => a.length)) return [];
   const newest = aims.at(-1)!;
   const label = newest.length ? `Target ${newest.map(write).join(" – ")}` : "Target";
-  const look = line ? ({ color: "muted", as: "line", dash: true } as const) : ({ color: "ink", as: "marks" } as const);
+  const look = line ? ({ color: "muted", as: "line", dash: true, quiet: true } as const) : ({ color: "ink", as: "marks", quiet: true } as const);
   const low: ChartSeries = { name: "Target", values: aims.map((a) => a[0] ?? null), ...look };
   if (!aims.some((a) => a.length > 1)) return [{ ...low, endLabel: label }];
   return [low, { name: "Target", values: aims.map((a) => a[1] ?? null), endLabel: label, ...look }];
@@ -163,7 +163,7 @@ export function averageSeries(metric: Metric, values: (number | null)[], write: 
   if (metric.unit === "%" || known.length < 6) return [];
   if (!(Math.abs(known.at(-1)! - known[0]!) < (Math.max(...known) - Math.min(...known)) / 2)) return [];
   const mean = known.reduce((a, b) => a + b, 0) / known.length;
-  return [{ name: "Average", values: values.map(() => mean), color: "muted", as: "line", dash: true, endLabel: `Average ${write(mean)}` }];
+  return [{ name: "Average", values: values.map(() => mean), color: "muted", as: "line", dash: true, quiet: true, endLabel: `Average ${write(mean)}` }];
 }
 
 /** The change of the newest period, for a bracket over a chart: on the same period a year before where the chart shows
@@ -177,6 +177,8 @@ export function changeBracket(metric: Metric, data: CanvasData, periods: string[
   if (then === null || then === undefined || now === null || now === undefined) return undefined;
   const abs = difference(now, then);
   const change = changeText(metric, data, abs, then > 0 ? (abs / then) * 100 : null);
+  // A change that is written as nothing is not worth a note.
+  if (!/[1-9]/.test(change)) return undefined;
   return { from, to, words: `${change} ${yearAgo >= 0 ? "in a year" : `on ${categories[from]}`}` };
 }
 
@@ -190,7 +192,7 @@ export function trendOf(metric: Metric, data: CanvasData, options: ChartOptions)
   const series: ChartSeries[] = [
     options.line
       ? { name, values, color: "accent", words: values.map(bare) }
-      : { name, values, color: "accentmid", pointColors: values.map((_, i) => (i === values.length - 1 ? "accent" : "accentmid")), words: values.map(bare) },
+      : { name, values, color: "past", pointColors: values.map((_, i) => (i === values.length - 1 ? "accent" : "past")), words: values.map(bare) },
   ];
   /** Another Metric over the same periods, named at its end with its newest value. */
   const other = (m: Metric, look: Omit<ChartSeries, "name" | "values" | "endLabel">): ChartSeries => {
@@ -223,10 +225,22 @@ export function trendOf(metric: Metric, data: CanvasData, options: ChartOptions)
 }
 
 /** A chart under its title in a box, or the sentence that there is nothing to chart. */
-export function drawTrend(trend: Trend, box: Box, { pen, measure }: Region): Obj[] {
+export function drawTrend(trend: Trend, box: Box, { pen, measure }: Region, match: Pick<ChartSpec, "inside" | "endRoom"> = {}): Obj[] {
   const title = chartTitle(pen, measure, box, trend.title, trend.unit);
-  const under = { x: box.x, y: box.y + 32, w: box.w, h: box.h - 32 };
-  if (trend.spec) return [...title, drawChart(pen, measure, under, trend.spec).object];
+  const under = chartUnder(box);
+  if (trend.spec) return [...title, drawChart(pen, measure, under, { ...trend.spec, ...match }).object];
   const words = measure.fit(trend.empty, under.w, { size: 16 }, 3);
   return [...title, pen.text({ ...under, h: 72 }, [words], { size: 16, color: "muted" })];
+}
+
+const chartUnder = (box: Box): Box => ({ x: box.x, y: box.y + 32, w: box.w, h: box.h - 32 });
+
+/** Charts side by side, read as one: the same room for names, so their columns are as wide, and one place for values. */
+export function drawTrends(trends: Trend[], boxes: Box[], region: Region): Obj[] {
+  const { pen, measure } = region;
+  const trial = (match: Pick<ChartSpec, "inside" | "endRoom">) => trends.flatMap((t, i) => (t.spec ? [drawChart(pen, measure, chartUnder(boxes[i]!), { ...t.spec, ...match })] : []));
+  const endRoom = Math.max(0, ...trial({}).map((d) => d.endRoom));
+  const placed = new Set(trial({ endRoom }).map((d) => d.inside));
+  const match = { endRoom, ...(placed.size > 1 ? { inside: false } : {}) };
+  return trends.flatMap((t, i) => drawTrend(t, boxes[i]!, region, match));
 }

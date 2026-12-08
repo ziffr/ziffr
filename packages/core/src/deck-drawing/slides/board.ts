@@ -83,13 +83,16 @@ export function card(region: Region, box: Box, standing: Standing | null, name: 
   const line = standing?.delta ? `${standing.delta} ${standing.since}` : "";
   // A long value or change line is set smaller before it would run out of its card or be cut off.
   const value = standing?.value ?? "–";
-  const large = ([40, 32, 26] as const).find((size) => measure.width(value, { size, bold: true, face: "head" }) <= w - 32) ?? 22;
+  // A tall card keeps its words together in its middle and sets the value larger.
+  const roomy = h >= 160;
+  const drop = Math.max(0, (h - (roomy ? 140 : 112)) / 2);
+  const large = ([...(roomy ? [56 as const] : []), 40, 32, 26] as const).find((size) => measure.width(value, { size, bold: true, face: "head" }) <= w - 32) ?? 22;
   const small = ([13, 12] as const).find((size) => measure.width(line, { size, bold: true }) <= (w - 32) * ROOM) ?? 11;
   return [
     pen.rect(box, dark ? "cover" : "canvas"),
-    pen.text({ x: x + 20, y: y + 10, w: w - 32, h: 20 }, [measure.fit(name, w - 32, { size: 13 }, 1)], { size: 13, color: dark ? "covertext" : "muted", wrap: false }),
-    pen.text({ x: x + 20, y: y + 32, w: w - 32, h: 52 }, [value], { size: large, color: words, bold: true, face: "head", wrap: false }),
-    ...(line ? [pen.text({ x: x + 20, y: y + h - 28, w: w - 32, h: 20 }, [measure.fit(line, w - 32, { size: small, bold: true }, 1)], { size: small, bold: true, color: dark ? "covertext" : standing!.tone, wrap: false })] : []),
+    pen.text({ x: x + 20, y: y + drop + 10, w: w - 32, h: 20 }, [measure.fit(name, w - 32, { size: 13 }, 1)], { size: 13, color: dark ? "covertext" : "muted", wrap: false }),
+    pen.text({ x: x + 20, y: y + drop + 32, w: w - 32, h: roomy ? 76 : 52 }, [value], { size: large, color: words, bold: true, face: "head", wrap: false }),
+    ...(line ? [pen.text({ x: x + 20, y: y + h - drop - 28, w: w - 32, h: 20 }, [measure.fit(line, w - 32, { size: small, bold: true }, 1)], { size: small, bold: true, color: dark ? "covertext" : standing!.tone, wrap: false })] : []),
   ];
 }
 
@@ -98,7 +101,8 @@ export function questionBox(region: Region, box: Box, heading: string, question:
   const { pen, measure } = region;
   const { x, y, w, h } = box;
   const inner = w - 40;
-  const size = 16;
+  // A tall box is read from across the room: its words are set larger.
+  const [size, small] = h >= 200 ? ([22, 16] as const) : ([16, 14] as const);
   const asked = measure.fit(question, inner, { size }, answer ? 2 : 4);
   const high = measure.wrap(asked, inner, { size }).length * size * 1.45 + 6;
   const rest = h - 48 - high - 12;
@@ -107,7 +111,7 @@ export function questionBox(region: Region, box: Box, heading: string, question:
     pen.rect({ x, y, w, h: 4 }, "coveraccent"),
     pen.text({ x: x + 20, y: y + 20, w: inner, h: 20 }, [measure.fit(heading, inner, { size: 12, bold: true }, 1)], { size: 12, bold: true, caps: true, track: 0.12, wrap: false }),
     pen.text({ x: x + 20, y: y + 48, w: inner, h: high }, [asked], { size, line: 1.45 }),
-    ...(answer && rest > 20 ? [pen.text({ x: x + 20, y: y + 52 + high, w: inner, h: rest }, [measure.fit(answer, inner, { size: 14 }, Math.floor(rest / 19))], { size: 14, line: 1.35 })] : []),
+    ...(answer && rest > 20 ? [pen.text({ x: x + 20, y: y + 52 + high, w: inner, h: rest }, [measure.fit(answer, inner, { size: small }, Math.floor(rest / (small * 1.4)))], { size: small, line: 1.35 })] : []),
   ];
 }
 
@@ -224,7 +228,7 @@ export function boardChart(region: Region, box: Box, slide: SlideSource, data: C
   const categories = periods.map((p) => periodLabel(p, metric.period, data.yearStart, true).replaceAll(" ", " "));
   const title = measure.fit(said ? nameOf(metric) : `${nameOf(metric)}, ${unit}`, part ? w * 0.5 : w, { size: 16, bold: true }, 1);
   const top: Obj[] = [pen.text({ x, y, w: part ? w * 0.5 : w, h: 24 }, [title], { size: 16, bold: true, role: "chart-title", unit, wrap: false }), pen.rect({ x, y: y + 30, w, h: 2 }, "ink")];
-  let series: ChartSeries[] = [{ name: nameOf(metric), values, color: "accent", pointColors: part ? undefined : values.map((_, i) => (i === values.length - 1 ? "accent" : "accentmid")), words: values.map(written) }];
+  let series: ChartSeries[] = [{ name: nameOf(metric), values, color: "accent", pointColors: part ? undefined : values.map((_, i) => (i === values.length - 1 ? "accent" : "past")), words: values.map(written) }];
   if (part) {
     const known = new Map(latestOfEach(data.series[part.slug] ?? []).map((p) => [p.period, p.value]));
     const inside = periods.map((p, i) => (values[i] === null || !known.has(p) ? null : Math.min(known.get(p)!, values[i]!)));
