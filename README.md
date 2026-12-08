@@ -6,7 +6,7 @@
 
 **Ziffr keeps the record of your numbers.** Paperless keeps your documents; Ziffr keeps your numbers. Define the numbers you care about. Ziffr asks people for them when they are due, or people and systems send them in on their own. Every value is kept with its history, where it came from and what people said about it, so a person or an AI assistant can look up any number from any month, without a data warehouse or a BI system. For one person, a team or a business.
 
-- **Ask once, keep it.** A Workflow asks the right people each period, reminds whoever forgets, has unusual values approved and locks the period. People answer where they already are: a form link, an email reply, Slack or Telegram. No account needed.
+- **Ask once, keep it.** A Workflow asks the right people each period, reminds whoever forgets, has unusual values approved and locks the period. People answer where they already are: a form link, an email reply, Slack, Telegram or Microsoft Teams. No account needed.
 - **Look it up, also for agents.** Search for "cost august" and get the value, how it came to be and the discussion about it. An AI assistant reads the same numbers through the MCP server, with the rights of its person, instead of running a live query on every question.
 - **Yours to run.** Two commands start it with Docker. Source-available, with every version turning AGPL after three years.
 
@@ -16,7 +16,7 @@ Ziffr is in its `0.x` releases: used and tested, but names and settings may stil
 
 ## What it does
 
-- **Collecting.** Define Metrics from scratch or from the Metric Catalog, with targets, Polarity and a Submission Rule. Values come in through each Submitter's personal form link, by email replies, by replying in [Telegram](docs/guides/telegram.md) or Slack, in a sentence such as "KW 46: 2" (in six languages), from a pasted or dropped spreadsheet, through the [API](docs/guides/api.md), from another system such as a CRM or a data warehouse through a [Feed](docs/guides/feeds.md), or from an AI assistant, such as Claude.ai, through the [MCP server](docs/guides/mcp.md). Contacts without an account submit too.
+- **Collecting.** Define Metrics from scratch or from the Metric Catalog, with targets, Polarity and a Submission Rule. Values come in through each Submitter's personal form link, by email replies, by replying in [Slack](docs/guides/slack.md), [Telegram](docs/guides/telegram.md) or [Microsoft Teams](docs/guides/teams.md), in a sentence such as "KW 46: 2" (in six languages), from a pasted or dropped spreadsheet, through the [API](docs/guides/api.md), from another system such as a CRM or a data warehouse through a [Feed](docs/guides/feeds.md), or from an AI assistant, such as Claude.ai, through the [MCP server](docs/guides/mcp.md). Contacts without an account submit too.
 - **Workflows.** Ask Submitters when a period closes, remind before the Due Date, ask a Stand-in or tell the owner when a value is late, have Unusual Values approved, and lock the period. They run on their own each morning in the workspace's time zone ([scheduled jobs](docs/guides/jobs.md)).
 - **The record.** Every value keeps who sent it, when, through which Source and what happened to it: replaced, Correction proposed and accepted, approved, locked. Questions and tasks on a value are answered in a Thread or by replying to the email. Search (⌘K) finds a value by words such as "churn march 2026". By default nothing is ever deleted; a Retention per Metric can condense or delete old values, only when you turn it on.
 - **Seeing the numbers.** Drag-and-drop dashboards of Widgets and Findings, read as a grid or top to bottom, Snapshots that fix a dashboard to one period, an Analysis Canvas (forecast, correlation, drivers), comparisons against earlier periods and targets, and decks exported to PowerPoint or PDF.
@@ -63,8 +63,9 @@ docker compose up -d                       # http://localhost; set ZIFFR_DOMAIN 
 
 ## Not there yet
 
-- WhatsApp and ticket systems are simulated Connectors: the Connectors and Sources pages let you play the other side. Email and Slack are real.
-- Analyses, Views and Sources are built in; the seams for plugging in others are marked in `apps/web/src/analyses`, `views` and `sources`.
+- [WhatsApp](docs/guides/whatsapp.md) is a preview that whoever runs Ziffr switches on, and it has not yet been tried with a real Meta account.
+- The ticket-system Connector is simulated: the Connectors and Sources pages let you play the other side.
+- Analyses, Views and Sources are built in; the seams for plugging in others are marked in `apps/web/src/views` and `apps/web/src/sources`.
 
 ## Working on Ziffr
 
@@ -77,4 +78,4 @@ pnpm --filter @ziffr/core test:db          # the core against the local database
 
 ## License
 
-Ziffr is **source-available** under the [Business Source License 1.1](LICENSE): use it, change it and run it yourself, also commercially inside your organisation; offering it to others as a hosted or managed service is reserved. Consultants may set it up and support it for a client, but not run it for them ([ADR 0009](docs/adr/0009-no-managed-service-by-others.md)). Each version becomes AGPL-3.0 three years after release. The SDK, the MCP server, the feed kit, the SQL, GitHub and usage Feeds, the Pack format, the extension kit, figures and the design tokens are MIT, and the connector kit will be. The MIT license does not cover the Ziffr mark, wordmark or name ([trademark note](packages/design-tokens/brand/TRADEMARK.md)). Why: [ADR 0002](docs/adr/0002-source-available-license.md).
+Ziffr is **source-available** under the [Business Source License 1.1](LICENSE): use it, change it and run it yourself, also commercially inside your organisation; offering it to others as a hosted or managed service is reserved. Consultants may set it up and support it for a client, but not run it for them ([ADR 0009](docs/adr/0009-no-managed-service-by-others.md)). Each version becomes AGPL-3.0 three years after release. The paid features in [`ee/`](ee/README.md), such as Release Lists, are under a [license of their own](ee/LICENSE). The SDK, the MCP server, the feed kit, the SQL, GitHub and usage Feeds, the Pack format, the extension kit, figures and the design tokens are MIT, and the connector kit will be. The MIT license does not cover the Ziffr mark, wordmark or name ([trademark note](packages/design-tokens/brand/TRADEMARK.md)). Why: [ADR 0002](docs/adr/0002-source-available-license.md).
