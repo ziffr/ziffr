@@ -57,6 +57,10 @@ export function EmailRow({ way, replies, optedOut, demo, installationHref }: { w
   );
 }
 
+/** Said here instead of the core's reason for WhatsApp, which sends the reader to this very page: this row shows only
+ * where the server cannot connect it, so nobody in the Workspace has anything to press yet. */
+const WHATSAPP_NOT_HERE = "This Ziffr cannot connect WhatsApp yet, so WhatsApp messages stay in the Outbox. Whoever runs this Ziffr has to switch it on; then an Owner or Admin can connect it here.";
+
 /** A chat app this page cannot connect: why not, and where to read how. */
 export function UnofferedRow({ id, label, sentence, way, demo, canTry, installationHref }: { id: ChannelId; label: string; sentence: string; way: WayState | undefined; demo: boolean; canTry: boolean; installationHref: string | null }) {
   return (
@@ -66,7 +70,7 @@ export function UnofferedRow({ id, label, sentence, way, demo, canTry, installat
       sentence={sentence}
       workspace={
         <>
-          {!demo && way && <p>{way.reason}</p>}
+          {!demo && way && <p>{id === "whatsapp" && way.state === "simulated" ? WHATSAPP_NOT_HERE : way.reason}</p>}
           <div className="flex flex-wrap gap-x-4">
             <SetupGuide id={id} label={label} />
             {installationHref && way?.state === "simulated" && <InstallationLink href={installationHref} />}

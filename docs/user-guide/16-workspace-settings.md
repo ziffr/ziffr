@@ -456,7 +456,7 @@ In the demo, adding a Contact says "The demo can't be changed."
 
 ### The Channels tab
 
-Chat apps are set up for one Workspace at a time, and the first line names it. If you are in several Workspaces, each is set up separately. There is one row each for **Email**, **Slack**, **Microsoft Teams** (where offered), **Telegram** and **WhatsApp**, all built the same way:
+Each Workspace sets up its own chat apps, and the first line names the one you are looking at. There is one row each for **Email**, **Slack**, **Microsoft Teams** (where offered), **Telegram** and **WhatsApp**, all built the same way:
 
 - the name, and **Connected** or **Not set up**;
 - one sentence on what it does;

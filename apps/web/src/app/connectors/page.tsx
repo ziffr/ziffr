@@ -74,8 +74,8 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
   return (
     <div className="max-w-5xl space-y-3">
       {!nothing && (
-        <p className="max-w-prose pb-1 text-sm">
-          {demo ? wayOf("email")?.reason : guest ? `Your chat links here count for ${workspaceName} only.` : `Chat apps are set up for ${workspaceName} only.${mine.length > 1 ? " Each of your Workspaces is set up separately." : ""}`}
+        <p className="max-w-prose pb-1 text-sm text-foreground">
+          {demo ? wayOf("email")?.reason : guest ? `Your chat links here count for ${workspaceName} only.` : `Each Workspace sets up its own chat apps. These are for ${workspaceName}.`}
           {limit ? ` ${limit}` : ""}
         </p>
       )}

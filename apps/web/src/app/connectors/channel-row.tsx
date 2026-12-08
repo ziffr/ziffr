@@ -18,8 +18,8 @@ export type ChannelHead = { connected: boolean; sentence: string };
 
 /** Tap targets of 44 px on a phone and under a finger. */
 export const TAP = "max-md:min-h-11 pointer-coarse:min-h-11";
-/** A rare or undoing action: reads as plain words, so it is never the button the eye goes to. */
-export const QUIET = `-mx-2.5 text-muted-foreground ${TAP}`;
+/** A rare or undoing action: lightly underlined words, an action but never the button the eye goes to. */
+export const QUIET = `-mx-2.5 text-muted-foreground underline decoration-muted-foreground/50 underline-offset-4 ${TAP}`;
 
 /** A part of a row under its own small heading; nothing when there is nothing to say. */
 function Part({ title, children }: { title: string; children: React.ReactNode }) {
