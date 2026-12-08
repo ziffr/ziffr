@@ -8,7 +8,7 @@ export default async function ConnectorsLayout({ children }: { children: React.R
   const guest = (await currentActor()).role === "guest";
   return (
     <>
-      <PageHeader title="Connectors" sub={guest ? "Link your own chat account and see what Ziffr sent you." : "AI assistants, other systems, chat apps and email: how numbers get into Ziffr and how it reaches people."} />
+      <PageHeader title="Connectors" sub={guest ? "Link your own chat account and see what Ziffr sent you." : "The apps Ziffr works with, how values come in and what goes out."} />
       <ConnectorsTabs guest={guest} />
       {children}
     </>

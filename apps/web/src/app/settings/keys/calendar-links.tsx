@@ -18,7 +18,7 @@ export function CalendarLinks({ links }: { links: CalendarLinkListed[] }) {
     try { unwrap(await revokeCalendarLink(l.personId)); toast.success(`${l.name}'s calendar link revoked`); } catch (err) { toast.error("Not done", { description: shown(err) }); }
   });
   return (
-    <SettingsSection title="Calendar Links" description="Who shows their schedule in a calendar app. Anyone with a link's address sees that person's schedule, so revoke one that may have reached someone else. Its person can make a new one on My schedule.">
+    <SettingsSection title="Calendar Links" description="Who shows their schedule in a calendar app. Anyone with a link's address sees that person's schedule, so revoke one that may have reached someone else.">
       {links.length === 0 ? <p className="text-sm text-muted-foreground">Nobody has one.</p> : (
         <ul className="divide-y divide-border text-sm">
           {links.map((l) => (

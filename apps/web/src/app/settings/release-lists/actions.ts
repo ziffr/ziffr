@@ -15,7 +15,7 @@ import {
   sendReleaseNotices, setReleaseReminder, startPublisherDomain, verifyPublisherDomain, withdrawRelease,
 } from "@ziffr/ee-release-lists";
 
-const PAGE = "/settings/release-lists";
+const PAGE = "/connectors/going-out/release-lists";
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const refresh = () => revalidatePath(PAGE);
 

@@ -77,8 +77,8 @@ export default async function ChannelsPage() {
   const quickAdd = !demo && quickAddOn;
   const chats = usable.filter((c) => c === "slack" || c === "telegram" || c === "teams").map((c) => CONNECTORS[c].label);
   const right = (c: Channel) => c.state === "connected" ? <Badge variant="outline">{demo ? "Example" : "Connected"}</Badge>
-    : c.state === "connect" ? <Link href={`/connectors#${c.id}-h`} className={BUTTON} aria-label={`Connect ${CONNECTORS[c.id].label}`}>Connect</Link>
-    : manages ? <Link href="/connectors" className={BUTTON} aria-label={`Set up ${CONNECTORS[c.id].label}`}>Set it up</Link>
+    : c.state === "connect" ? <Link href={`/connectors/apps/${c.id}`} className={BUTTON} aria-label={`Connect ${CONNECTORS[c.id].label}`}>Connect</Link>
+    : manages ? <Link href={`/connectors/apps/${c.id}`} className={BUTTON} aria-label={`Set up ${CONNECTORS[c.id].label}`}>Set it up</Link>
     : <span className="text-sm text-muted-foreground">Ask an Admin</span>;
   return (
     <FormPage title="Your channels" sub="Where Ziffr reaches you, and when.">

@@ -6,6 +6,7 @@ import { connectorsView } from "@ziffr/core/page-data";
 import { isDemo } from "@/lib/auth";
 import { visitorsMayChangeDemo } from "@/lib/demo-visit-action";
 import { Outbox, type DeliveryRow } from "../outbox-view";
+import { SubPage } from "../rows";
 
 export default async function OutboxPage() {
   const actor = await currentActor();
@@ -13,5 +14,9 @@ export default async function OutboxPage() {
   // A Guest's page names only themselves and the people on the Deliveries shown to them, not the whole Workspace.
   const named = new Set([actor.personId, ...view.deliveries.flatMap((d) => [d.recipient_id, d.sender_id] as (string | null)[])]);
   const shownPeople = actor.role === "guest" ? people.filter((p) => named.has(p.id)) : people;
-  return <Outbox isOwner={view.isAdmin} people={shownPeople} deliveries={view.deliveries as unknown as DeliveryRow[]} tokens={view.tokens} demo={demo} changes={changes} />;
+  return (
+    <SubPage tab="messages">
+      <Outbox isOwner={view.isAdmin} people={shownPeople} deliveries={view.deliveries as unknown as DeliveryRow[]} tokens={view.tokens} demo={demo} changes={changes} />
+    </SubPage>
+  );
 }

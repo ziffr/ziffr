@@ -27,7 +27,7 @@ export function PersonalWebhooks({ allowed, webhooks, logs }: { allowed: boolean
   return (
     <SettingsSection
       title="Personal Webhooks"
-      description="A Personal Webhook is an address that one person adds for themselves under You → Your Webhooks. It hears only what that person may see, at the moment it is sent, and acts as them. It ends when the person leaves the Workspace."
+      description="An address one person adds under Your Webhooks; it hears only what that person may see. It ends when they leave the Workspace."
     >
       <label className="flex min-h-11 items-start gap-3 text-sm">
         <Checkbox className="mt-0.5" checked={allowed} disabled={pending} onCheckedChange={(v) => toggle(v === true)} />

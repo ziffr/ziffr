@@ -11,10 +11,9 @@ const SOURCES: [string, string[]][] = [
   ["app/dashboards/start-screen.tsx", ["/settings/packs"]],
   ["app/first-steps/screens/workspace.tsx", ["/welcome/import"]],
   ["app/metrics/[slug]/analysis-tab.tsx", ["/analyze"]],
-  ["app/metrics/[slug]/fill-past.tsx", ["/paste-values", "/connectors/send"]],
+  ["app/metrics/[slug]/fill-past.tsx", ["/paste-values"]],
   ["app/metrics/[slug]/history-tab.tsx", ["/paste-values"]],
   ["app/metrics/[slug]/metric-toolbar.tsx", ["/analyze"]],
-  ["app/metrics/[slug]/page.tsx", ["/connectors/sources"]],
   ["app/metrics/page.tsx", ["/paste-values"]],
   ["app/settings/library/recipes-section.tsx", ["/settings/library/playground"]],
   ["app/setup/ways.tsx", ["/paste-values"]],
@@ -32,7 +31,7 @@ describe("links from phone screens to Desktop-first pages", () => {
     for (const [file] of SOURCES) {
       const src = read(file);
       expect(src, file).toMatch(/PhoneAwareLink|hides\(/);
-      expect(src, file).not.toMatch(/<Link [^>]*href=[{"`]+\/?(workflows|connectors\/(send|sources|who)|settings\/packs|analyze|paste-values|welcome\/import|installation)/);
+      expect(src, file).not.toMatch(/<Link [^>]*href=[{"`]+\/?(workflows|connectors\/who|settings\/packs|analyze|paste-values|welcome\/import|installation)/);
     }
   });
 

@@ -8,7 +8,7 @@ import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import * as mine from "@ziffr/core/personal-webhooks";
 
-const PAGES = ["/settings/your-webhooks", "/settings/webhooks"];
+const PAGES = ["/settings/your-webhooks", "/connectors/going-out/webhooks"];
 const refresh = () => PAGES.forEach((p) => revalidatePath(p));
 /** Whole numbers only: anything else is dropped here and the core checks the rest. */
 const ids = (v: unknown): number[] | undefined => (Array.isArray(v) ? v.map((x) => (typeof x === "number" ? x : NaN)) : undefined);

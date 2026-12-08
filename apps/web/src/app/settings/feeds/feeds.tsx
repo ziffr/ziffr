@@ -23,12 +23,13 @@ const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().
 export function Feeds({ feeds, logs }: { feeds: FeedInfo[]; logs: Record<number, AccessLogEntry[]> }) {
   const [pending, start] = useTransition();
   const [name, setName] = useState("");
+  const [adding, setAdding] = useState(false);
   const run = (f: () => Promise<unknown>, ok?: string) => start(async () => { try { unwrap(await f()); if (ok) toast.success(ok); } catch (err) { toast.error("Not done", { description: shown(err) }); } });
   return (
     <>
       <SettingsSection
         title="Feeds"
-        description="A Feed brings in values from another system, such as a CRM or a data warehouse. It runs outside Ziffr, with a Feed Key that can only record values for the Metrics that take it as a Submitter, never read them. It belongs to the workspace and keeps working when the person who set it up leaves. Choose a Feed under a Metric’s Settings."
+        description="A Feed brings in values from another system, with a Feed Key that can only record, never read. Choose a Feed under a Metric’s Settings."
       >
         {feeds.length === 0 && <p className="text-sm text-muted-foreground">No Feeds yet.</p>}
         {feeds.length > 0 && <p className="text-sm text-muted-foreground">Keep a Feed Key secret, and revoke it if in doubt.</p>}
@@ -36,7 +37,8 @@ export function Feeds({ feeds, logs }: { feeds: FeedInfo[]; logs: Record<number,
           {feeds.map((f) => <FeedRow key={f.id} feed={f} logs={logs} pending={pending} run={run} />)}
         </ul>
       </SettingsSection>
-      <form onSubmit={(e) => { e.preventDefault(); run(async () => { unwrap(await createFeed(name)); setName(""); }, "Feed created"); }}>
+      {!adding ? <Button type="button" variant="outline" className="self-start" onClick={() => setAdding(true)}>New Feed</Button> : (
+      <form onSubmit={(e) => { e.preventDefault(); run(async () => { unwrap(await createFeed(name)); setName(""); setAdding(false); }, "Feed created"); }}>
         <SettingsSection title="New Feed" footer={<Button type="submit" disabled={pending || !name.trim()}>Create Feed</Button>}>
           <Field>
             <FieldLabel htmlFor="new-feed-name">Name</FieldLabel>
@@ -44,12 +46,14 @@ export function Feeds({ feeds, logs }: { feeds: FeedInfo[]; logs: Record<number,
           </Field>
         </SettingsSection>
       </form>
+      )}
     </>
   );
 }
 
 function FeedRow({ feed: f, logs, pending, run }: { feed: FeedInfo; logs: Record<number, AccessLogEntry[]>; pending: boolean; run: (f: () => Promise<unknown>, ok?: string) => void }) {
   const [keyName, setKeyName] = useState("");
+  const [addingKey, setAddingKey] = useState(false);
   const [expires, setExpires] = useState(inDays(90));
   const [secret, setSecret] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -85,6 +89,7 @@ function FeedRow({ feed: f, logs, pending, run }: { feed: FeedInfo; logs: Record
           ))}
         </ul>
       )}
+      {!addingKey ? <Button type="button" variant="outline" size="sm" onClick={() => setAddingKey(true)}>New Feed Key</Button> : (
       <form className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end" onSubmit={(e) => { e.preventDefault(); run(async () => { setSecret(unwrap(await createFeedKey(f.id, { name: keyName, expiresOn: expires }))); setKeyName(""); }, "Key created"); }}>
         <Field>
           <FieldLabel htmlFor={`feed-key-name-${f.id}`}>Key name</FieldLabel>
@@ -96,6 +101,7 @@ function FeedRow({ feed: f, logs, pending, run }: { feed: FeedInfo; logs: Record
         </Field>
         <Button type="submit" variant="outline" disabled={pending}>Create Feed Key</Button>
       </form>
+      )}
       {secret && (
         <Field>
           <FieldLabel htmlFor={`feed-secret-${f.id}`}>Copy it now; it is not shown again. Set it as <code className="font-mono">ZIFFR_FEED_KEY</code> where the Feed runs.</FieldLabel>

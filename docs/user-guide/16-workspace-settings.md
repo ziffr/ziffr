@@ -453,13 +453,11 @@ In the demo, adding a Contact says "The demo can't be changed."
 
 ## Connectors
 
-**Workspace → Connectors** shows how Ziffr reaches people and how their answers come back. Everyone sees it. See [Connecting Ziffr](04-connecting.md) for the bigger picture. On a phone the **Sources**, **Send values** and **Who gets what** tabs say at the top that it is easier on a larger screen (see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen)). It has five tabs, each its own page: **Channels** (below, from [The Channels tab](#the-channels-tab) on), **Sources**, **Send values**, **Outbox** and **Who gets what**. The old address `/sources` leads to the **Sources** tab. Claude and other AI assistants are set up under **Connected assistants** in your own menu; **Channels** starts with a button that opens it.
+**Workspace → Connectors** shows how Ziffr reaches people and how their answers come back. Everyone sees it. See [Connecting Ziffr](04-connecting.md) for the bigger picture. On a phone the **Sources**, **Send values** and **Who gets what** tabs say at the top that it is easier on a larger screen (see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen)). It has five tabs, each its own page: **Channels** (below, from [The Channels tab](#the-channels-tab) on), **Sources**, **Send values**, **Outbox** and **Who gets what**. The old address `/sources` leads to the **Sources** tab. Claude and other AI assistants are set up under **Connected assistants** in your own menu; the **AI assistants** row on **Apps** opens it.
 
 ### The Channels tab
 
-At the top are the other tools Ziffr works with: **Connect an AI assistant**, **Get numbers in** and **Send events out**, each with a button and a **How to** link. You see only those you may use (see [Where to start in the app](04-connecting.md#where-to-start-in-the-app)).
-
-Below them, each Workspace sets up its own chat apps, and a line names the one you are looking at. There is one row each for **Email**, **Slack**, **Microsoft Teams** (where offered), **Telegram** and **WhatsApp**, all built the same way:
+Each Workspace sets up its own chat apps, and a line names the one you are looking at. There is one row each for **Email**, **Slack**, **Microsoft Teams** (where offered), **Telegram** and **WhatsApp**, all built the same way:
 
 - the name, and **Connected** or **Not set up**;
 - one sentence on what it does;
@@ -593,7 +591,7 @@ An email that could not be sent does not count. Where this Ziffr sends no email,
 
 ### Claude and other AI assistants
 
-How to connect an AI assistant through the **MCP Server** is on **Connected assistants** under **Your settings** (see [Connecting an assistant](17-your-settings.md#connecting-an-assistant)), filled in with this Ziffr's address; the first entry on **Channels** leads there. It is not shown to Guests or in the demo, which has no Access Keys. Assistants that use an **Access Key** need one made first (see [Access Keys](#access-keys)).
+How to connect an AI assistant through the **MCP Server** is on **Connected assistants** under **Your settings** (see [Connecting an assistant](17-your-settings.md#connecting-an-assistant)), filled in with this Ziffr's address; the **AI assistants** row on **Apps** leads there. It is not shown to Guests or in the demo, which has no Access Keys. Assistants that use an **Access Key** need one made first (see [Access Keys](#access-keys)).
 
 ### Who gets what, where
 

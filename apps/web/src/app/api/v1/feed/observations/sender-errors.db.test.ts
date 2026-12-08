@@ -167,6 +167,6 @@ describe("what the sender is told when ending up on the wrong side of a key", ()
     expect(res.status).toBe(403);
     const message = ((await res.json()) as { error: { message: string } }).error.message;
     expect(message).toMatch(/Feed Key/);
-    expect(message).toMatch(/Settings → Feeds/);
+    expect(message).toMatch(/Coming in → Feeds/);
   });
 });

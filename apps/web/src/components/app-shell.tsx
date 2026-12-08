@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, use, useEffect, useRef, useState, useTransition } from "react";
-import { Activity, BarChart3, CreditCard, Blocks, UserRound, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, FlaskConical, Hash, House, KeyRound, LayoutDashboard, LogOut, MoreHorizontal, Package, Plug, Plus, Presentation, Rss, ScrollText, Search, Settings2, ShieldCheck, Users, Webhook, Workflow } from "lucide-react";
+import { Activity, BarChart3, CreditCard, Blocks, UserRound, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, FlaskConical, Hash, House, LayoutDashboard, LogOut, MoreHorizontal, Package, Plug, Plus, Presentation, ScrollText, Search, Settings2, ShieldCheck, Users, Workflow } from "lucide-react";
 import { INSTALLATION, MAIN, PhoneSignOut, PhoneWorkspaceSwitch, WorkspaceChoices, YOU, type Account, type NavItem } from "@/components/nav-parts";
 import { PinnedDashboards, type Pinned } from "@/components/pinned-dashboards";
 import { useShownPins } from "@/components/demo-visit-prefs";
@@ -44,9 +44,6 @@ const ICONS: Record<string, React.ReactNode> = {
   "/connectors": <Plug aria-hidden />,
   "/workflows": <Workflow aria-hidden />,
   "/settings/packs": <Package aria-hidden />,
-  "/settings/keys": <KeyRound aria-hidden />,
-  "/settings/feeds": <Rss aria-hidden />,
-  "/settings/webhooks": <Webhook aria-hidden />,
   "/changes": <Activity aria-hidden />,
   "/settings/usage": <BarChart3 aria-hidden />,
   "/settings/plan": <CreditCard aria-hidden />,
@@ -54,10 +51,10 @@ const ICONS: Record<string, React.ReactNode> = {
   "/installation": <ShieldCheck aria-hidden />,
 };
 
-/** The pages of Your settings: what everyone has, Connected assistants, and Webhooks (spec 0037: Owners, Admins and Members,
- * not Guests). The demo has only the first part (#528): assistants and Webhooks connect to real Workspaces only. */
+/** The pages of Your settings: what everyone has, Connected assistants, and Access Keys and Webhooks (specs 0037 and 0095:
+ * Owners, Admins and Members, not Guests). The demo has only the first part (#528): the rest connects to real Workspaces only. */
 const yourPages = (account: Account | null): NavItem[] =>
-  account ? [...YOU, { href: "/settings/assistants", label: "Connected assistants" }, ...(account.guest ? [] : [{ href: "/settings/your-webhooks", label: "Webhooks" }])] : YOU;
+  account ? [...YOU, { href: "/settings/assistants", label: "Connected assistants" }, ...(account.guest ? [] : [{ href: "/settings/keys", label: "Access Keys" }, { href: "/settings/your-webhooks", label: "Webhooks" }])] : YOU;
 
 /** Plan and billing (GLOSSARY: Plan, Billing Owner) is the person's, not the Workspace's: for an Owner or Admin. */
 const PLAN: NavItem = { href: "/settings/plan", label: "Plan and billing" };

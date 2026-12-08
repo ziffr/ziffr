@@ -25,12 +25,14 @@ const PAGES: Entry[] = [
   page("/connectors/outbox", "Outbox", "Connectors", "sent deliveries messages emails"),
   page("/connectors/who-gets-what", "Who gets what", "Connectors", "delivery preferences reminders questions tasks team default"),
   page("/workflows", "Workflows", "Workspace settings", "approval approvals schedule asking reminders steps close lock process"),
-  page("/connectors/sources", "Sources", "Connectors", "intake prompts messages incoming replies"),
+  page("/connectors/coming-in", "Coming in", "Connectors", "sources intake prompts messages incoming replies form links send values program api what arrived"),
+  page("/connectors/going-out", "Going out", "Connectors", "messages outbox release lists webhooks keys links"),
   page("/settings/packs", "Packs", "Ready-made sets", "templates marketplace export import setup ready-made"),
   page("/settings/library", "Library", "Workspace settings", "view designs recipes analysis playground write method custom"),
-  page("/settings/keys", "Access Keys", "Workspace settings", "api token tokens key mcp calendar link spreadsheet links switch"),
-  page("/settings/feeds", "Feeds", "Workspace settings", "sql import automatic programs"),
-  page("/settings/webhooks", "Webhooks", "Workspace settings", "webhook callback events http notify"),
+  page("/settings/keys", "Access Keys", "Your settings", "api token tokens key mcp calendar link spreadsheet links switch"),
+  page("/connectors/coming-in/feeds", "Feeds", "Connectors", "sql import automatic programs"),
+  page("/connectors/going-out/keys", "All Access Keys", "Connectors", "api token tokens key keys of the workspace calendar spreadsheet"),
+  page("/connectors/going-out/webhooks", "Webhooks", "Connectors", "webhook callback events http notify"),
   page("/changes", "Changes", "Workspace settings", "history versions activity log recent"),
   page("/settings/plan", "Plan and billing", "Your settings", "plan size upgrade billing invoices pay trial limit limits workspace limit"),
   page("/settings/workspace#retention", "Retention", "Workspace settings", "retention storage keep delete older values"),
@@ -48,11 +50,11 @@ const PAGES: Entry[] = [
 ];
 
 /** Pages that no menu lists under the Workspace: who may open them. */
-const NOT_FOR_GUESTS = new Set(["/themes", "/settings/your-webhooks"]);
+const NOT_FOR_GUESTS = new Set(["/themes", "/settings/your-webhooks", "/connectors/coming-in"]);
 /** Pages only Owners and Admins have (a section of General, so no menu link lists it). */
 const ADMINS_ONLY = new Set(["/settings/workspace#retention"]);
 /** Pages everyone has. */
-const EVERYONE = new Set(["/settings/emails", "/settings/profile#spreadsheet-links", "/schedule", "/dashboards", "/decks", "/metrics", "/analyze", "/settings/schedule", "/settings/profile", "/settings/deliveries", "/settings/alerts", "/settings/appearance", "/settings/assistants"]);
+const EVERYONE = new Set(["/connectors/going-out", "/settings/emails", "/settings/profile#spreadsheet-links", "/schedule", "/dashboards", "/decks", "/metrics", "/analyze", "/settings/schedule", "/settings/profile", "/settings/deliveries", "/settings/alerts", "/settings/appearance", "/settings/assistants"]);
 
 /** The pages this role may open: the ones everyone has, and those the Workspace menu draws for the role. */
 export function pageEntries(role: WorkspaceRoleName): Entry[] {

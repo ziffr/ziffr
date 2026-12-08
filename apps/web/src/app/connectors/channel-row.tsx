@@ -1,4 +1,4 @@
-// One channel on Connectors → Channels (GLOSSARY: Connector): every channel is built the same way, so it is read at a
+// One app on its page under Connectors → Apps (GLOSSARY: Connector): every channel is built the same way, so it is read at a
 // glance: name, one status, one sentence, then what is set for the Workspace and what is the person's own. It only lays
 // out what it is given; who sees which part is decided by the page and the core.
 import { Mail, MessageCircle, MessageSquare, MessagesSquare, Send } from "lucide-react";
@@ -10,6 +10,9 @@ const CHANNEL = {
   telegram: { label: "Telegram", Icon: Send },
   whatsapp: { label: "WhatsApp", Icon: MessageCircle },
 };
+
+/** Each app's name. */
+export const APP_LABEL = Object.fromEntries(Object.entries(CHANNEL).map(([id, c]) => [id, c.label])) as Record<keyof typeof CHANNEL, string>;
 
 /** The channels that have a row. */
 export type ChannelId = keyof typeof CHANNEL;

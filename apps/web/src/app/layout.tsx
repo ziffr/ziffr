@@ -9,7 +9,6 @@ import { demoEnabled } from "@/lib/demo-mode";
 import { packsInSidebar, settingsGroups, workspaceTree } from "@/lib/settings-links";
 import { mayHavePackDrafts } from "@ziffr/core/pack-drafts";
 import { mayAddPack } from "@ziffr/core/packs";
-import { featureAccess } from "@ziffr/core/feature-access";
 import { PackOffers } from "@/components/from-a-pack";
 import { GuideLink } from "@/components/nav-parts";
 import { AppShell } from "@/components/app-shell";
@@ -179,7 +178,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // What the trial has used of its limits (spec 0040): Owners and Admins only, counts of this Workspace alone.
   const noSetup = { applies: false, shown: false, done: 0, total: 0, next: null };
   const demoChanges = demo && demoChangesInEffect(settings);
-  const [usageRows, setup, firstSteps, feedback, resetLine, switchable, releaseLists, deletion, workspaceGoing] = await Promise.all([
+  const [usageRows, setup, firstSteps, feedback, resetLine, switchable, deletion, workspaceGoing] = await Promise.all([
     trial && !trial.ended ? trialUsage(actor) : null,
     // The Setup Guide's line (spec 0052): only for someone it applies to (never a Guest or the demo: the core says no), and
     // only counts and a step name go to the browser. A trial that has ended shows its own screen instead.
@@ -192,8 +191,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     // Where visitors may change the demo (spec 0051), the line also says when it starts fresh; elsewhere it stays as it was.
     demoChanges ? demoLineFacts().catch(() => null) : null,
     demoChanges ? switchableDashboardsOnce(actor) : null,
-    // Release Lists (spec 0081) have a row in Settings for an Owner where Feature Access has them on; nobody else, never the demo.
-    !demo && role === "owner" ? featureAccess(actor, "release_lists").then((a) => a.value === true, () => false) : false,
     // A waiting deletion of this person's own account (spec 0071): its day and "Keep my account" on every page; never the demo.
     demo ? null : myAccountDeletion(actor).catch(() => null),
     // A waiting deletion of this Workspace (spec 0084), for Owners and Admins only: its day and Cancel on every page.
@@ -247,7 +244,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <PrefsScope visit={visitPrefs}>
         <PackOffers may={mayAddPack(actor)}>
         {/* What the menus list, not who may see what (phone-block.ts): the same reading of the request as the notice, so the first paint is right. */}
-        <AppShell phoneBlock={{ on: phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK), phone: isPhone(asks.get("sec-ch-ua-mobile"), asks.get("user-agent")) }} workspace={workspaceTree(role, packs)} settings={settingsGroups(role, packs, releaseLists)} pinned={pinned} due={due} dashboardsHref={dashboardsHref ?? undefined} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={collapsed} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>} upgrade={upgrade}>
+        <AppShell phoneBlock={{ on: phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK), phone: isPhone(asks.get("sec-ch-ua-mobile"), asks.get("user-agent")) }} workspace={workspaceTree(role, packs)} settings={settingsGroups(role, packs)} pinned={pinned} due={due} dashboardsHref={dashboardsHref ?? undefined} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={collapsed} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>} upgrade={upgrade}>
           {trial?.ended ? (role === "owner" || role === "admin" ? <TrialEnded deletedAt={trial.deletedAt} cancelled={trial.cancelled} isOwner={role === "owner"} only={workspaces.length <= 1} workspaceExport={role === "owner" ? await workspaceExportState(actor, { sessionStartedAt: await sessionStartedAt() }).catch(() => null) : null} /> : <TrialEndedForMembers owner={trial.ownerName} cancelled={trial.cancelled} />) : children}
         </AppShell>
         </PackOffers>

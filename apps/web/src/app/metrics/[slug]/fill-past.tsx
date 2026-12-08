@@ -40,7 +40,7 @@ export function FillPast({ metric, ways, from, open, onOpenChange, onAssistant }
   const [pending, start] = useTransition();
   const [downloaded, setDownloaded] = useState(false);
   const pasteHref = `/paste-values?metric=${encodeURIComponent(metric.slug)}${from ? `&from=${from}` : ""}`;
-  const offer = { ...ways, paste: ways.paste && !hides(pasteHref), system: ways.system && !hides("/connectors/send") };
+  const offer = { ...ways, paste: ways.paste && !hides(pasteHref), system: ways.system && !hides("/connectors/coming-in/send") };
   const download = () => start(async () => {
     try {
       const r = unwrap(await pasteTemplateFile({ kind: "history", metricId: metric.id })) as { fileName: string; text: string; periods: number };
@@ -83,7 +83,7 @@ export function FillPast({ metric, ways, from, open, onOpenChange, onAssistant }
             )}
             {offer.system && (
               <Way icon={<Plug className="size-5" />} title="Send from another system"
-                action={<Button size="sm" variant="outline" onClick={() => router.push("/connectors/send")}>See how</Button>}>
+                action={<Button size="sm" variant="outline" onClick={() => router.push("/connectors/coming-in/send")}>See how</Button>}>
                 Keep it filled from Google Sheets, Excel, Stripe or HubSpot, or send values from a program.
               </Way>
             )}

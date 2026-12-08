@@ -6,13 +6,13 @@ Ziffr is only as good as the numbers that reach it. This chapter shows the ways 
 
 ## Where to start in the app
 
-**Workspace → Connectors → Channels** begins with the other tools Ziffr works with, above the email and chat rows. Each has a button and a **How to** link:
+**Workspace → Connectors** has three tabs. Under the list on each is a **How to** link to the written steps:
 
-- **Connect an AI assistant** opens [Connected assistants](17-your-settings.md#connecting-an-assistant).
-- **Get numbers in** opens **Send values**, for a program, an automation or, for Owners and Admins, a [Feed](#feeds-numbers-from-other-systems).
-- **Send events out** opens [Webhooks](#how-numbers-go-out) for Owners and Admins, and **Your Webhooks** for a Member where the Workspace allows Personal Webhooks.
+- **Apps**: email, the chat apps and AI assistants.
+- **Coming in**: replies from people, form links, [Feeds](#feeds-numbers-from-other-systems) and sending from a program.
+- **Going out**: messages to people, [Webhooks](#how-numbers-go-out), Access Keys and links that show data.
 
-You see only what you may use. A Guest sees none of the three, and the demo shows only **Get numbers in**.
+You see only what you may use. A Guest has **Apps** and **Going out**, for their own chat accounts and what Ziffr sent them.
 
 ## How numbers come in
 

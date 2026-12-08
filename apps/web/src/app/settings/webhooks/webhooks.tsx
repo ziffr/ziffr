@@ -45,7 +45,7 @@ export function Webhooks({ webhooks, logs, limits }: { webhooks: WebhookInfo[]; 
     <>
       <SettingsSection
         title="Workspace Webhooks"
-        description={<>A Webhook is an address outside Ziffr that gets a signed message when something happens here, such as a task given or done. A program there, such as n8n, passes it on to another system. It belongs to the workspace and keeps working when the person who set it up leaves. A Workspace can have {limits.most} Webhooks, up to {limits.perDay.toLocaleString()} messages a day; the log below keeps {limits.days} days.{limits.trial && " In a trial the address has to be public: one inside a private network is refused."}</>}
+        description={<>An address outside Ziffr that gets a signed message when something happens here. Up to {limits.most} Webhooks and {limits.perDay.toLocaleString()} messages a day.{limits.trial && " In a trial the address has to be public."}</>}
       >
         <Alert role="note">
           <AlertDescription>Messages leave Ziffr in clear text over TLS, opened for sending: Workspace Keys seal data in the database, not on its way out, and the receiving system keeps what it gets as it sees fit. This is not end-to-end encryption. A message holds only what everyone in the Workspace may see; other things reach it with their words left out.</AlertDescription>
@@ -88,6 +88,8 @@ function AddForm({ pending, run, onSecret }: { pending: boolean; run: Run; onSec
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [events, setEvents] = useState<string[]>(["action.created", "action.done"]);
+  const [open, setOpen] = useState(false);
+  if (!open) return <Button type="button" variant="outline" className="self-start" onClick={() => setOpen(true)}>New Webhook</Button>;
   return (
     <form onSubmit={(e) => { e.preventDefault(); run(async () => { const made = unwrap(await createWebhook({ name, url, events })); onSecret({ name, value: made.secret }); setName(""); setUrl(""); }, "Webhook added"); }}>
       <SettingsSection title="New Webhook" footer={<Button type="submit" disabled={pending || !name.trim() || !url.trim()}>Add Webhook</Button>}>
