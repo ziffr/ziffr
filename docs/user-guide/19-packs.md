@@ -274,7 +274,7 @@ When an Installation Admin turned on the Marketplace connection, **Find a Pack**
 - **Good to start with**, where nothing is suggested: cards for Sales forecast, Board meeting deck and Finance, as far as the Marketplace lists them and your Workspace does not have them.
 - **More Packs** (**All Packs** where there is no card): every other Pack as one line of a list, with its name, one sentence and Business Function, newest first, with Workspace usage and Ziffr operations at the end. Where there are Packs from others, they are in two parts: **From Ziffr**, the Packs published under `ziffr/`, and **Community**, everyone else's. No Pack is listed twice.
 
-Each card ends with **Details**. A click anywhere on a card or a line opens the Pack's page. While you search or filter, the Packs are shown as lines only.
+Beside its name each card says **Details**. A click anywhere on a card or a line opens the Pack's page. While you search or filter, the Packs are shown as lines only.
 
 When the Marketplace has more Packs than these, the page says it shows the first 50.
 
@@ -289,7 +289,7 @@ If your server cannot reach the Marketplace, or the Marketplace has not admitted
 - A **tag** pressed on a Pack's page shows the Packs with that tag, one tag at a time. Press the tag again, above the Packs, to take it away.
 - **Clear** takes away the words, the filters and the tag. Filters always start empty: Ziffr never fills one in from your Workspace Profile.
 
-A card has a small tile of the Pack's dashboard, its name and one sentence. The tile is drawn with Sample Data from the Pack's own file; the name and the sentence show at once, and the picture follows. A card stays without a picture when the file cannot be fetched or fails a check, when the Pack was withdrawn, when it has nothing to draw, or when Ziffr has fetched many files in the last hour. A card or line says **Installed** when your Workspace has the Pack already, also when it came with Ziffr or from a file. A Community card or line names the author, and says **New creator** while that creator has published only recently (or a report against them was upheld).
+A card has the tile of one of the Pack's Metrics, as on a dashboard (figure, period, line chart, target and comparisons), its name and one sentence. The tile is drawn with Sample Data from the Pack's own file; the name and the sentence show at once, and the picture follows. A card stays without a picture when the file cannot be fetched or fails a check, when the Pack was withdrawn, when it has nothing to draw, or when Ziffr has fetched many files in the last hour. A card or line says **Installed** when your Workspace has the Pack already, also when it came with Ziffr or from a file. A Community card or line names the author, and says **New creator** while that creator has published only recently (or a report against them was upheld).
 
 Choose a card or a line to open the Pack's page. Ziffr first checks that the Marketplace signed exactly that file; a file that fails is not shown. From the top, the page has:
 

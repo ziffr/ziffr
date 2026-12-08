@@ -1,7 +1,7 @@
 "use client";
 // A Marketplace Pack as a card or a row (spec 0072; GLOSSARY: Marketplace, Pack, New creator, Sample Data): both give
-// the name, one sentence and whether the Workspace has it; a community Pack also names its author. A card adds a small
-// tile drawn with Sample Data, which follows when the Installation has fetched and checked the Pack's file, and a Pack
+// the name, one sentence and whether the Workspace has it; a community Pack also names its author. A card adds one
+// Metric's tile, drawn with Sample Data, which follows when the Installation has fetched and checked the Pack's file, and a Pack
 // without one has a plain card; a row adds the Business Function and draws nothing. The listing is not signed: all of
 // it is shown as text. The browser only names Packs and versions.
 import { Component, useEffect, useMemo, useRef, useState } from "react";
@@ -15,7 +15,7 @@ import { drawMarketplacePacks } from "@/app/pack-actions";
 import { DashboardTemplatePreview } from "@/components/preview";
 import { unwrap } from "@/lib/action-error";
 import { useBoxSize } from "@/views/use-box-size";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /** How many Packs one question names. Server actions run one at a time, so a press waits for at most one question. */
@@ -62,21 +62,45 @@ class PlainWhenBroken extends Component<{ children: React.ReactNode }, { broken:
   render() { return this.state.broken ? null : this.props.children; }
 }
 
-/** A compact picture's height, and the width of its one tile at that height (four columns by three rows). */
-const COMPACT_HEIGHT = 96;
-const COMPACT_WIDTH = (384 / 140) * COMPACT_HEIGHT;
+/** The views of a card's drawing that have a line chart already; the number tile is made from one of these first. */
+const LINED = ["number", "line"];
 
-function Picture({ picture, viewer, numberStyle, width, compact }: { picture: NonNullable<PackCardDrawing["picture"]>; viewer: string; numberStyle: NumberStyle; width: number; compact: boolean }) {
+/** The widget of each card's drawing that its one tile is made from, in the order of the cards: one with a line chart
+ * first, and a Metric no earlier card shows where the drawing has one. */
+export function cardTiles(drawings: (PackCardDrawing | null | undefined)[]): number[] {
+  const shown = new Set<string>();
+  return drawings.map((drawing) => {
+    const picture = drawing?.picture;
+    if (!picture) return 0;
+    const named = picture.body.widgets.map((w, i) => {
+      const slot = picture.slots[w.metricSlots[0]!];
+      return { i, lined: LINED.includes(w.view), name: picture.sample.metrics.find((m) => m.key === slot?.suggests)?.name ?? slot?.label ?? "" };
+    }).sort((a, b) => Number(b.lined) - Number(a.lined));
+    const tile = named.find((t) => !shown.has(t.name)) ?? named[0];
+    if (!tile) return 0;
+    shown.add(tile.name);
+    return tile.i;
+  });
+}
+
+function Picture({ picture, viewer, numberStyle, width, tile }: { picture: NonNullable<PackCardDrawing["picture"]>; viewer: string; numberStyle: NumberStyle; width: number; /** One Metric's whole tile, made from this widget; left out, the drawing as it is. */ tile?: number }) {
   const sample = useMemo(() => {
     const s = packSample(picture.sample.pack, picture.sample.metrics);
     return { ...s, data: { ...s.data, metrics: s.data.metrics.map((m) => (m.unit && COUNTED.test(m.unit) ? { ...m, unit: "" } : m)) } };
   }, [picture.sample]);
-  // Compact: the first widget alone, as one low and wide tile.
-  const template = useMemo(() => (compact ? { slots: picture.slots, body: { widgets: picture.body.widgets.slice(0, 1).map((w) => ({ ...w, x: 0, y: 0, w: 4, h: 3 })) } } : picture), [picture, compact]);
-  return <DashboardTemplatePreview template={template} viewer={viewer} numberStyle={numberStyle} pack={sample} width={compact ? Math.min(width, COMPACT_WIDTH) : width} columns={4} unmarked />;
+  // One tile: the widget's first Metric as the number tile a dashboard shows, with its target and both Comparisons. Laid
+  // out at the card's width with words at their usual size (`stacked`), so nothing of it is scaled away or cut off. Three
+  // and a half rows (206 px, the box below) leave the chart its room where the footer wraps to three lines.
+  const template = useMemo(() => {
+    const w = tile === undefined ? undefined : picture.body.widgets[tile];
+    if (!w) return picture;
+    const settings = { ...w.settings, compare: ["prev" as const, "yoy" as const], compareTarget: true };
+    return { slots: picture.slots, body: { widgets: [{ ...w, view: "number" as const, metricSlots: w.metricSlots.slice(0, 1), title: w.view === "number" ? w.title : null, settings, x: 0, y: 0, w: 12, h: 3.5 }] } };
+  }, [picture, tile]);
+  return <DashboardTemplatePreview template={template} viewer={viewer} numberStyle={numberStyle} pack={sample} width={width} columns={4} stacked={tile === undefined ? undefined : 1} unmarked />;
 }
 
-function CardPicture({ drawing, viewer, numberStyle, compact }: { drawing: PackCardDrawing | null | undefined; viewer: string; numberStyle: NumberStyle; compact: boolean }) {
+function CardPicture({ drawing, viewer, numberStyle, tile }: { drawing: PackCardDrawing | null | undefined; viewer: string; numberStyle: NumberStyle; tile?: number }) {
   const [box, { w }] = useBoxSize<HTMLDivElement>();
   // The room is held while the picture is on its way, so a card does not jump when it arrives.
   if (drawing !== undefined && !drawing?.picture) return null;
@@ -87,8 +111,8 @@ function CardPicture({ drawing, viewer, numberStyle, compact }: { drawing: PackC
       className="border-b border-border bg-[var(--muted)] p-2 [&_span[class*=text-3xl]]:text-[length:min(var(--text-3xl),15cqw)] [&_span[class*=text-3xl]]:whitespace-nowrap"
       data-card-picture
     >
-      <div ref={box} className={cn("mx-auto flex w-full items-center justify-center overflow-hidden", compact ? "h-24" : "aspect-[2/1] max-w-[15rem] sm:max-w-[18rem]")}>
-        {drawing?.picture && w > 0 && <Picture picture={drawing.picture} viewer={viewer} numberStyle={numberStyle} width={w} compact={compact} />}
+      <div ref={box} className={cn("mx-auto flex w-full items-center justify-center overflow-hidden", tile !== undefined ? "h-51.5" : "aspect-[2/1] max-w-[15rem] sm:max-w-[18rem]")}>
+        {drawing?.picture && w > 0 && <Picture picture={drawing.picture} viewer={viewer} numberStyle={numberStyle} width={w} tile={tile} />}
       </div>
     </div>
   );
@@ -96,8 +120,8 @@ function CardPicture({ drawing, viewer, numberStyle, compact }: { drawing: PackC
 
 /** The picture on a Pack's card, drawn with Sample Data: its room while the drawing is on its way (`undefined`),
  * nothing for a Pack without one or a drawing that cannot be drawn. */
-export function PackCardPicture({ name, drawing, viewer, numberStyle, compact = false }: { name: string; drawing: PackCardDrawing | null | undefined; viewer: string; numberStyle: NumberStyle; /** Only one low tile, for the cards of Find a Pack. */ compact?: boolean }) {
-  return <PlainWhenBroken key={name}><CardPicture drawing={drawing} viewer={viewer} numberStyle={numberStyle} compact={compact} /></PlainWhenBroken>;
+export function PackCardPicture({ name, drawing, viewer, numberStyle, tile }: { name: string; drawing: PackCardDrawing | null | undefined; viewer: string; numberStyle: NumberStyle; /** Only one Metric's tile (`cardTiles`), for the cards of Find a Pack. */ tile?: number }) {
+  return <PlainWhenBroken key={name}><CardPicture drawing={drawing} viewer={viewer} numberStyle={numberStyle} tile={tile} /></PlainWhenBroken>;
 }
 
 // How a card answers the pointer and the keyboard: an edge and a deeper shadow, nothing that moves (a card or button that
@@ -132,27 +156,31 @@ type ShownListing = {
 };
 
 /** One of the few Marketplace Packs shown as a card; the whole card opens it. */
-export function MarketplacePackCard({ listing: l, drawing, because, installed, pending, onOpen, viewer, numberStyle }: ShownListing & {
+export function MarketplacePackCard({ listing: l, drawing, because, tile = 0, installed, pending, onOpen, viewer, numberStyle }: ShownListing & {
   drawing: PackCardDrawing | null | undefined;
+  /** Which widget of the drawing the picture is made from (`cardTiles`). */
+  tile?: number;
   /** Why the Pack is suggested for this Workspace, in words. */
   because?: string;
   viewer: string; numberStyle: NumberStyle;
 }) {
   return (
     <li className={cn("stock group/card relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] text-sm", CARD_LIT)}>
-      <PackCardPicture name={drawingName(l)} drawing={drawing} viewer={viewer} numberStyle={numberStyle} compact />
+      <PackCardPicture name={drawingName(l)} drawing={drawing} viewer={viewer} numberStyle={numberStyle} tile={tile} />
       <div className="flex flex-1 flex-col gap-0.5 px-3 py-2">
-        <div className="flex flex-wrap items-start justify-between gap-x-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
           <h3 className="min-w-0 text-base leading-snug font-medium [overflow-wrap:anywhere]"><OpenButton name={l.name} pending={pending} onOpen={onOpen} /></h3>
-          {installed && <InstalledMark />}
+          <span className="ml-auto flex shrink-0 items-center gap-2 leading-snug">
+            {installed && <InstalledMark />}
+            {/* Says that there is more to see. Only a cue: the card's one button lies over it. */}
+            <span aria-hidden className="flex items-center gap-0.5 text-xs leading-5.5 text-muted-foreground group-hover/card:text-foreground group-has-focus-visible/card:text-foreground">
+              <span>Details</span> <ArrowRight className="size-3" />
+            </span>
+          </span>
         </div>
         <p className="line-clamp-3 leading-snug text-muted-foreground [overflow-wrap:anywhere]">{l.description ?? drawing?.line ?? l.summary}</p>
         {because && <p className="text-xs text-muted-foreground">Matches {because}</p>}
         <Creator listing={l} />
-        {/* Says that there is more to see. Only a picture of a button: the card's one button lies over it. */}
-        <div aria-hidden className="mt-auto pt-2">
-          <span className={cn(buttonVariants({ variant: "outline", size: "sm" }), "group-hover/card:bg-muted group-has-focus-visible/card:bg-muted")}>Details <ArrowRight /></span>
-        </div>
       </div>
     </li>
   );
