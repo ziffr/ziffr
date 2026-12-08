@@ -26,6 +26,9 @@ import { SelfCheckBar } from "@/components/self-check-bar";
 import { periodLabel } from "@ziffr/core/periods";
 import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
 import { periodValueNotes } from "@ziffr/core/value-notes";
+import { handOverOffer } from "@ziffr/core/approval-hand-over";
+import type { Actor } from "@ziffr/core/actor";
+import { HandOverApproval } from "@/components/hand-over-approval";
 import { PeriodValueNotes } from "@/components/period-value-notes";
 import { periodRecordUrl } from "@/lib/period-record-url";
 import { PhoneAwareLink } from "@/components/phone-menu";
@@ -38,6 +41,12 @@ function whatAccepting(does: { refused: string | null; change: { before: number 
   if (!c) return "Accepting keeps this value beside the others; nothing is replaced.";
   if (c.before === null) return `Nothing is recorded yet: accepting records ${fv(c.after)}.`;
   return <>Accepting adds it: <span className="fig">{fv(c.before)}</span> becomes <span className="fig font-semibold">{fv(c.after)}</span>.</>;
+}
+
+// "Hand over approval" only on the task that is waiting, and only for those who may move it (the core decides).
+async function handOverOn(actor: Actor, a: { id: number; purpose?: string | null; status: string; period_start: string }, m: { id: number } | null) {
+  if (a.purpose !== "approval" || a.status !== "open" || !m) return null;
+  return (await handOverOffer(actor, m.id, a.period_start)) === a.id ? <HandOverApproval actionId={a.id} className="mt-3" /> : null;
 }
 
 export default async function ActionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ do?: string; back?: string | string[] }> }) {
@@ -74,6 +83,7 @@ export default async function ActionPage({ params, searchParams }: { params: Pro
   // The current ones alone: this page shows no history, so none goes to the browser.
   const notes = m && aboutValue ? await periodValueNotes(actor, m.id, a.period_start, { currentOnly: true }) : null;
   const deciding = a.purpose === "approval" && m !== null && isAssignee && a.status === "open";
+  const handOver = await handOverOn(actor, a, m);
   const noteBlock = m && notes ? (
     <PeriodValueNotes metricId={m.id} period={a.period_start} notes={notes} metric={{ decimals: m.decimals, unit: m.unit, unit_position: m.unit_position }} numberStyle={numberStyle}
       task={a.purpose === "approval" ? { changeAt: `${periodRecordUrl(m.slug, a.period_start)}#notes` } : "add"} className={deciding ? undefined : "mt-4"} />
@@ -113,6 +123,7 @@ export default async function ActionPage({ params, searchParams }: { params: Pro
             {noteBlock}
           </ApprovalBar>
         )}
+        {handOver}
         {chartMetric && window.length > 1 && <ActionChart numberStyle={numberStyle} metric={chartMetric} points={window} markers={[a.period_start]} height={180} yearStart={yearStart} />}
         {externalLinks.length > 0 && (
           <p className="mt-3 text-xs text-muted-foreground">

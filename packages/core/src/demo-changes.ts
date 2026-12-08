@@ -26,6 +26,7 @@ export type DemoClass =
 
 /** Server actions that only read or preview, and change nothing, so they are never refused. */
 const READS: readonly string[] = [
+  "approval-hand-over-actions:approvalTakers",
   "settings/release-lists/actions:previewAddMetric",
   "access-actions:whoCanSee",
   "actions:simulateMessage",
@@ -471,6 +472,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "value-note-actions:deleteNoteForGood",
     "value-note-actions:removeNote",
     "value-note-actions:writeNote",
+    "approval-hand-over-actions:handOverApproval",
     "workflow-actions:deleteWorkflow",
     "workflow-actions:duplicateWorkflow",
     "workflow-actions:saveWorkflow",

@@ -649,6 +649,7 @@ To come through the API only, behind a scope of their own, never ticked by defau
 - `setAway` (workflows.ts): being away hands approvals to a Stand-in, #427
 - `handOverApproval` (approval-hand-over.ts): choosing who approves is a person's decision, never a program's (spec 0094), #2273
 - `approvalTakers` (approval-hand-over.ts): the choice list of that hand-over (spec 0094), #2273
+- `handOverOffer` (approval-hand-over.ts): whether a screen offers that hand-over (spec 0094), #2273
 
 ## planned: coming to the API
 

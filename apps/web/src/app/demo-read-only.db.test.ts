@@ -58,6 +58,8 @@ const day = (n = 0) => new Date(Date.now() + n * 86400000).toISOString().slice(0
 // later ticket of spec 0051 moves an action here and in demo-changes.ts together). The class must agree with demo-changes.ts.
 type Case = { blocked: (i: Ids) => unknown[] } | { open: (i: Ids) => unknown[]; nothing?: string } | { reads: (i: Ids) => unknown[] } | { nothing: string; blocked: (i: Ids) => unknown[] } | { outside: string };
 const CASES: Record<string, Case> = {
+  "approval-hand-over-actions:approvalTakers": { reads: (i) => [i.approval] },
+  "approval-hand-over-actions:handOverApproval": { blocked: (i) => [i.approval, "someone"] },
   "access-actions:whoCanSee": { reads: (i) => ["dashboard", i.dashboard] },
   "access-actions:requestAccess": { nothing: "Sara sees every dashboard of the demo, so there is nothing to ask for", open: (i) => ["dashboard", i.otherDashboard] },
   "access-actions:decideAccess": { nothing: "the demo holds no access request to decide", open: () => [1, true] },

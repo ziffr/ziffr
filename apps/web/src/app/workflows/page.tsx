@@ -5,6 +5,7 @@ import { workflowsView } from "@ziffr/core/page-data";
 import { workflowAskingRun, workflowSchedule } from "@ziffr/core/workflows";
 import { periodTimeline, workflowPeriods } from "@ziffr/core/period-timeline";
 import { workflowFillIns } from "@ziffr/core/fill-in-offer";
+import { handOverOffer } from "@ziffr/core/approval-hand-over";
 import { listWorkflowTemplates } from "@ziffr/core/workflow-templates";
 import { can } from "@ziffr/core/actor";
 import { tellEditorFacts } from "@ziffr/core/tell";
@@ -30,6 +31,11 @@ export default async function WorkflowsPage({ searchParams }: { searchParams: Pr
   const current = list.find((w) => w.id === Number(sp.id)) ?? list[0] ?? null;
   // The periods of the Workflow, each as this viewer may see it; the core leaves out what they may not.
   const timelines = current ? await Promise.all((await workflowPeriods(actor, current.id, 4)).map((p) => periodTimeline(actor, current.id, p))) : [];
+  // The waiting Approvals of this Workflow's Metrics that this viewer may move; only Metrics they see are asked about.
+  const onCurrent = new Set(assigned.filter((a) => a.workflow_id === current?.id).map((a) => a.id));
+  const handOvers = (await Promise.all((states as PeriodState[])
+    .filter((s) => s.state === "approval" && onCurrent.has(s.metric_id) && seen.some((m) => m.id === s.metric_id))
+    .map((s) => handOverOffer(actor, s.metric_id, s.period_start)))).filter((id): id is number => id !== null);
   const askingRun = current?.config.asking && !demo ? await workflowAskingRun(actor, current.id) : null;
   const asOf = sp.asOf && /^\d{4}-\d{2}-\d{2}$/.test(sp.asOf) ? sp.asOf : format(new Date(), "yyyy-MM-dd");
   return (
@@ -60,6 +66,7 @@ export default async function WorkflowsPage({ searchParams }: { searchParams: Pr
         checklistPaused={current ? await checklistPausedWhy(actor, current.id) : null}
         dashboards={await snapshotDashboardChoices(actor)}
         numberStyle={await getNumberStyle()}
+        handOvers={handOvers}
         fillIns={current ? await workflowFillIns(actor, current.id) : []}
       />
     </>

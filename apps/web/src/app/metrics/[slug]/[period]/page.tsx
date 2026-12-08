@@ -10,6 +10,8 @@ import { currentActor } from "@/lib/viewer";
 import { getNumberStyle, getYearStart } from "@/lib/data";
 import { periodRecord, type PeriodStep } from "@ziffr/core/period-record";
 import { periodValueNotes } from "@ziffr/core/value-notes";
+import { handOverOffer } from "@ziffr/core/approval-hand-over";
+import { HandOverApproval } from "@/components/hand-over-approval";
 import { PeriodValueNotes } from "@/components/period-value-notes";
 import { formatValue } from "@ziffr/core/format";
 import { periodLabel } from "@ziffr/core/periods";
@@ -57,6 +59,8 @@ export default async function PeriodRecordPage({ params, searchParams }: { param
   const { metric: m } = record;
   // Its Value Notes as the core gives them to this person (spec 0064): null where they are not shown the value.
   const notes = await periodValueNotes(actor, m.id, record.period);
+  // The button shows only to those who may move the waiting Approval; the core decides (approval-hand-over.ts).
+  const handOver = await handOverOffer(actor, m.id, record.period);
   const write = (v: number | null) => formatValue(m, v, numberStyle);
   return (
     <div className="mx-auto max-w-3xl">
@@ -72,6 +76,7 @@ export default async function PeriodRecordPage({ params, searchParams }: { param
           {record.originalValue !== null && <span className="ml-3 align-middle text-lg font-normal text-muted-foreground line-through">{write(record.originalValue)}</span>}
         </h1>
         {record.note && <p className="mt-2 text-xs text-muted-foreground">{record.note}</p>}
+        {handOver && <HandOverApproval key={handOver} actionId={handOver} className="mt-4" />}
         {/* Only for the Metric's owner, its Workflow's owner and a Stand-in who may fill in (the core decides, fill-in-offer.ts). */}
         {record.fillIn && (
           <div id="fill-in" className="mt-4">

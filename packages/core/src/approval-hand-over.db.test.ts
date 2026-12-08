@@ -6,7 +6,7 @@ import { actOnActionLink, makeActionLink, openActionLink } from "./action-links"
 import { Forbidden, type KeyActor } from "./actor";
 import { decideApprovalWithKey } from "./api-actions";
 import { sendApprovalDigests, takeApprovalsReply } from "./approval-digest";
-import { approvalTakers, handOverApproval } from "./approval-hand-over";
+import { approvalTakers, handOverApproval, handOverOffer } from "./approval-hand-over";
 import { db } from "./db";
 import { createFeed } from "./feeds";
 import { periodTimeline } from "./period-timeline";
@@ -130,7 +130,11 @@ describe("moving an Approval", () => {
   it("goes to nobody who may not take it", async () => {
     const s = await setup();
     const sara = s.w.actor(s.sara);
-    const refused = async (to: string, why: RegExp, by = sara) => { await expect(handOverApproval(by, s.task, to)).rejects.toThrow(why); };
+    // The rule says why; the person handing over gets the same words for every one of them.
+    const refused = async (to: string, why: RegExp, by = sara) => {
+      await expect(moveApproval(s.w.id, s.task, to, { kind: "handed_over", by: by.personId, holder: s.ada })).rejects.toThrow(why);
+      await expect(handOverApproval(by, s.task, to)).rejects.toThrow("The approval was not handed over. Reload the page and choose someone from the list.");
+    };
     await refused(s.sara, /to themselves/);
     await refused(s.adam, /to themselves/, s.w.actor(s.adam, "admin"));
     await refused(s.ada, /theirs already/);
@@ -158,6 +162,19 @@ describe("moving an Approval", () => {
     expect(await open(s.m.id)).toEqual([s.task]);
   });
 
+  it("offers a hand-over only to those who may make one", async () => {
+    const s = await setup();
+    for (const [who, role] of [[s.sara, "owner"], [s.adam, "admin"], [s.wim, "member"], [s.ada, "member"]] as const)
+      expect(await handOverOffer(s.w.actor(who, role), s.m.id, month())).toBe(s.task);
+    for (const [who, role] of [[s.mia, "member"], [s.ann, "member"], [s.bo, "member"], [s.gus, "guest"]] as const)
+      expect(await handOverOffer(s.w.actor(who, role), s.m.id, month())).toBeNull();
+    const other = await workspace(); cleanups.push(other.cleanup);
+    expect(await handOverOffer(other.actor(await other.person("owner")), s.m.id, month())).toBeNull();
+    await approve(s.w.id, s.task, s.ada);
+    await approve(s.w.id, (await waits(s.m.id)).task!, s.bo);
+    expect(await handOverOffer(s.w.actor(s.sara), s.m.id, month())).toBeNull();
+  });
+
   it("lists exactly those who may take it", async () => {
     const s = await setup();
     const ids = (await approvalTakers(s.w.actor(s.adam, "admin"), s.task)).map((p) => p.id).sort();
@@ -168,7 +185,7 @@ describe("moving an Approval", () => {
     const s = await setup();
     await approve(s.w.id, s.task, s.ada);
     const second = (await waits(s.m.id)).task!;
-    await expect(handOverApproval(s.w.actor(s.sara), second, s.ada)).rejects.toThrow(/different person/);
+    await expect(moveApproval(s.w.id, second, s.ada, { kind: "handed_over", by: s.sara, holder: s.bo })).rejects.toThrow(/different person/);
     // And not by any other way the task could reach them.
     await db().from("actions").update({ assignee_id: s.ada }).eq("id", second);
     await expect(approve(s.w.id, second, s.ada)).rejects.toThrow(/cannot be decided by you/);

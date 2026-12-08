@@ -27,6 +27,7 @@ import type { WorkflowTemplateSummary } from "@ziffr/core/workflow-templates";
 import { NewWorkflowFromTemplate, SaveWorkflowTemplate } from "./templates";
 import type { PeriodTimeline } from "@ziffr/core/period-timeline";
 import { FillIn } from "@/app/metrics/[slug]/fill-in";
+import { HandOverApproval } from "@/components/hand-over-approval";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { FillInOffer } from "@ziffr/core/fill-in-offer";
 import { PeriodTimelines } from "./period-timeline";
@@ -59,10 +60,12 @@ type Tok = { metric_id: number; submitter_id: string; stand_in_id: string | null
 /** When Workflows run in a real workspace, and its last run; null in the demo, which pretends a day instead. */
 type Schedule = { timeZone: string; runHour: number; today: string; hour: number; todayRan: boolean; lastRun: RunInfo | null; scheduled: boolean };
 
-export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows, current, states, tokens, asOf, schedule, askingRun = null, canRun, yearStart, templates = [], picked = false, canCreate = true, timelines = [], tellFacts = { groups: [], webhooks: [], steps: [] }, checklistPaused = null, dashboards = [], fillIns = [], numberStyle }: {
+export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows, current, states, tokens, asOf, schedule, askingRun = null, canRun, yearStart, templates = [], picked = false, canCreate = true, timelines = [], tellFacts = { groups: [], webhooks: [], steps: [] }, checklistPaused = null, dashboards = [], fillIns = [], handOvers = [], numberStyle }: {
   numberStyle: NumberStyle;
   /** Where the viewer may fill in for a submitter, by Metric (decided in the core, which checks again on saving). */
   fillIns?: FillInOffer[];
+  /** The waiting Approvals the viewer may hand over, by task (decided in the core, which checks again). */
+  handOvers?: number[];
   /** The dashboards this viewer may open, and whether they may pick one for a Send Snapshot step (decided in the core). */
   dashboards?: { id: number; name: string; pick: boolean }[];
   /** Why this Workflow's checklist items wait, for its owner (decided in the core). */
@@ -224,6 +227,7 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
                         <span className={cn("rounded-[var(--radius-control)] border px-1.5 py-0.5", st?.state === "locked" ? "border-[var(--foreground)]" : st?.state === "approval" ? "border-[var(--ring)] text-[var(--ring)]" : "border-border")}>{st ? (st.state === "submitted" && st.so_far ? "So far, not final yet" : STATE_LABEL[st.state]) : "Not started"}</span>
                       </div>
                       {st?.note && <p className="mt-1 text-xs text-muted-foreground">{st.note}</p>}
+                      {st?.approval_action_id && handOvers.includes(st.approval_action_id) && <HandOverApproval key={st.approval_action_id} actionId={st.approval_action_id} className="mt-2" />}
                       {(() => { const offer = fillIns.find((f) => f.metricId === m.id && f.period === period); return offer ? <div className="mt-2"><FillIn offer={offer} metricName={m.name} periodLabel={periodLabel(period, m.period, yearStart)} placeholder={m.unit || "Value"} numberStyle={numberStyle} /></div> : null; })()}
                       <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><CircleUserRound aria-hidden className="size-3.5" /> {toks.map((t) => `${submitter(t.submitter_id)}${t.stand_in_id ? `, stand-in ${first(t.stand_in_id)}` : ""}`).join("; ") || "No submitter"}</p>
                     </li>
