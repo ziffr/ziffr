@@ -13,6 +13,7 @@ vi.mock("@/app/pack-actions", () => ({ searchPacks: spies.searchPacks, readFromM
 vi.mock("./marketplace-pack", () => ({ useOpenMarketplacePack: () => spies.openPack }));
 vi.mock("./after-install", () => ({ useAfterInstall: () => vi.fn() }));
 vi.mock("./marketplace-card", () => ({
+  cardTiles: () => [],
   drawingName: (l: { id: string; version: string }) => `${l.id}@${l.version}`,
   useCardDrawings: (packs: { id: string }[]) => { spies.drawn(packs.map((p) => p.id)); return {}; },
   MarketplacePackCard: ({ listing, because, onOpen }: { listing: MarketplaceListing; because?: string; onOpen: () => void }) => <li data-card><button onClick={onOpen}>{listing.name}</button>{because && <p>Matches {because}</p>}</li>,

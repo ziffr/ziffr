@@ -26,7 +26,7 @@ import { Refused, shown, unwrap } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
 import { useAfterInstall } from "./after-install";
 import { byFit, isPlain, namedFor, NO_CHOICE, type Choice, type Filter } from "./find-filter";
-import { drawingName, MarketplacePackCard, MarketplacePackRow, useCardDrawings } from "./marketplace-card";
+import { cardTiles, drawingName, MarketplacePackCard, MarketplacePackRow, useCardDrawings } from "./marketplace-card";
 import { useOpenMarketplacePack } from "./marketplace-pack";
 
 /** The pause after the last letter typed before the Marketplace is asked. */
@@ -129,6 +129,7 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
     : [{ id: "all", title: null, packs: rest }];
   // Only the cards have a picture, so only their files are asked for.
   const drawings = useCardDrawings(filtering ? [] : cards.map((c) => c.pack));
+  const tiles = cardTiles(cards.map((c) => drawings[drawingName(c.pack)]));
 
   if (!first.reachable) return <NotReachable pending={checking} onCheck={() => startChecking(() => router.refresh())} />;
 
@@ -228,8 +229,8 @@ export function FindPacks({ first, installed, viewer, numberStyle }: { first: Fo
               </Heading>
               <div className="@container">
                 <ul aria-labelledby="first-packs" className="grid gap-4 @md:grid-cols-2 @2xl:grid-cols-3">
-                  {cards.map(({ pack: l, because }) => (
-                    <MarketplacePackCard key={l.id} listing={l} because={because} drawing={drawings[drawingName(l)]} installed={installed.includes(l.id)} pending={opening} onOpen={() => open(l)} viewer={viewer} numberStyle={numberStyle} />
+                  {cards.map(({ pack: l, because }, i) => (
+                    <MarketplacePackCard key={l.id} listing={l} because={because} drawing={drawings[drawingName(l)]} tile={tiles[i]} installed={installed.includes(l.id)} pending={opening} onOpen={() => open(l)} viewer={viewer} numberStyle={numberStyle} />
                   ))}
                 </ul>
               </div>
