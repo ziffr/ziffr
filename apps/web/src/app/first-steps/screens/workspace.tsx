@@ -68,7 +68,7 @@ export function WorkspaceScreen({ context, answers, update, leave }: ScreenProps
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-      <ScreenHeading title="Set up your Workspace">A Workspace is your own space in Ziffr for your numbers and charts. Only people you invite can see it.</ScreenHeading>
+      <ScreenHeading title="Set up your Workspace">A Workspace is the home for everything you track together: your Metrics and their values, the dashboards and widgets that show them, your decks, and the people involved. Only people you invite get in.</ScreenHeading>
       <div className="space-y-1.5">
         <label htmlFor="fs-name" className="block text-sm font-medium">Workspace name</label>
         <Input id="fs-name" name="name" value={answers.name} maxLength={FIRST_STEPS_NAME_FIELD} autoComplete="organization" className="h-11 md:h-9" placeholder={answers.who === "me" ? "For example, My numbers" : "Company or team name"} onChange={(e) => update({ name: e.target.value })} />

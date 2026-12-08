@@ -3,7 +3,7 @@
 <!-- covers: packages/core/src/workspace-*.ts, packages/core/src/tokens.ts, packages/core/src/invitations.ts, packages/core/src/feeds.ts; terms: Workspace, Access Key, Feed, Connector -->
 # Workspace settings
 
-A **Workspace** is your team's own space in Ziffr. This chapter goes through its pages one by one: how a Workspace starts, how people join it, and every page behind the **Workspace** row of the sidebar.
+A **Workspace** is the home for everything you track together: your Metrics and their values, the dashboards and widgets that show them, your decks, and the people involved. Only people you invite get in. This chapter goes through its pages one by one: how a Workspace starts, how people join it, and every page behind the **Workspace** row of the sidebar.
 
 Everyone in the Workspace opens these pages, but what each person may change depends on their **Workspace Role**:
 
