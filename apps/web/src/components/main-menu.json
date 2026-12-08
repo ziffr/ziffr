@@ -1,0 +1,9 @@
+[
+  { "label": "Home", "href": "/", "icon": "house" },
+  { "label": "Dashboards", "href": "/dashboards", "icon": "layout-dashboard" },
+  { "label": "Metrics", "href": "/metrics", "icon": "hash" },
+  { "label": "Schedule", "href": "/schedule", "icon": "calendar-clock" },
+  { "label": "Decks", "href": "/decks", "icon": "presentation" },
+  { "label": "Analyze", "href": "/analyze", "icon": "flask-conical" },
+  { "label": "Workspace", "href": "/team", "icon": "building-2" }
+]
