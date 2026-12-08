@@ -68,7 +68,7 @@ describe("a chart's target, average and change", () => {
 
   it("names the Metric's target with its figure, and both ends of a range", () => {
     expect(named(spec(revenue, both))).toEqual(["Target 20"]);
-    const ranged = metric(1, "Revenue", { target_min: 20, target_max: 30, polarity: "range" } as Partial<Metric>);
+    const ranged = metric(1, "Revenue", { target_min: 20, target_max: 30 });
     expect(named(spec(ranged, data([ranged], { 1: [10, 15] })))).toEqual(["Target 20 – 30"]);
   });
 
