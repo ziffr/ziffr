@@ -96,8 +96,10 @@ function Form({ ids, address, onMade, onDone }: { ids: number[]; address: string
 
 /** The dialog for the ticked Metrics; `ids` are those taken when it opened. */
 export function SpreadsheetLinkDialog({ ids, onClose }: { ids: number[] | null; onClose: () => void }) {
-  const [address, setAddress] = useState("");
-  const close = () => { setAddress(""); onClose(); };
+  // Kept with the pick it was made for: an answer that arrives after Cancel never shows under another pick.
+  const [made, setMade] = useState<{ ids: number[]; address: string } | null>(null);
+  const address = made && made.ids === ids ? made.address : "";
+  const close = () => { setMade(null); onClose(); };
   const count = ids?.length ?? 0;
   return (
     // Once the address is on screen a stray press outside does not take it away: it cannot be shown again.
@@ -105,7 +107,7 @@ export function SpreadsheetLinkDialog({ ids, onClose }: { ids: number[] | null; 
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogTitle>Use in a spreadsheet</DialogTitle>
         <DialogDescription>A private address that gives your spreadsheet the values of {count} {count === 1 ? "Metric" : "Metrics"}, as far as you may see them. It can only read.</DialogDescription>
-        {ids && <Form ids={ids} address={address} onMade={setAddress} onDone={close} />}
+        {ids && <Form ids={ids} address={address} onMade={(address) => setMade({ ids, address })} onDone={close} />}
       </DialogContent>
     </Dialog>
   );
