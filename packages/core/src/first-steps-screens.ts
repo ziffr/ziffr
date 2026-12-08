@@ -6,35 +6,25 @@ import type { Polarity } from "./types";
 export const FIRST_STEPS_PATH = "/first-steps";
 
 /** The screens, by the name `?step=` takes. */
-export const FIRST_STEPS_SCREENS = ["who", "workspace", "sets", "set", "first", "own", "value", "sender", "done"] as const;
+export const FIRST_STEPS_SCREENS = ["workspace", "sets", "set", "first", "own", "value", "sender", "done"] as const;
 /** One screen. */
 export type FirstStepsScreen = (typeof FIRST_STEPS_SCREENS)[number];
 
-/** The two chapters, in order. They are listed beside a screen; no "Step n of m" counts through them, because the set-up
- * after a set has a count of its own and the two must not contradict each other. */
-export const FIRST_STEPS_CHAPTERS = ["Your Workspace", "Your numbers"] as const;
+/** The four steps the page lists, in order, one of them open (spec 0093). */
+export const FIRST_STEPS_STEPS = ["Your Workspace", "Your first number", "Send its first value", "Who sends it from now on"] as const;
 
-/** Which chapter a screen belongs to (an index into the chapters). */
-export function chapterOf(screen: FirstStepsScreen): 0 | 1 {
-  return screen === "who" || screen === "workspace" ? 0 : 1;
+/** Which step a screen is shown in (an index into the steps); null for the finished state, which lists none. */
+export function stepOf(screen: FirstStepsScreen): 0 | 1 | 2 | 3 | null {
+  if (screen === "workspace") return 0;
+  if (screen === "value") return 2;
+  if (screen === "sender") return 3;
+  return screen === "done" ? null : 1;
 }
-
-/** Who will use the Workspace: a team or business, or one person alone ("Just me"). */
-export const USED_BY = ["team", "me"] as const;
-/** One of the two. */
-export type UsedBy = (typeof USED_BY)[number];
-/** The words for each. */
-export const USED_BY_LABEL: Record<UsedBy, string> = { team: "My team or business", me: "Just me" };
 
 /** What someone who uses Ziffr alone might track. No longer asked in First Steps; the Marketplace still sorts Packs by it. */
 export const TOPICS = ["health", "money", "habits", "club", "other"] as const;
 /** One topic. */
 export type Topic = (typeof TOPICS)[number];
-
-/** Whether ready-made sets are offered: to a team. Ziffr has no Pack of its own for private use yet. */
-export function offersSets(who: UsedBy | null): boolean {
-  return who !== "me";
-}
 
 /** The most characters a Workspace's name takes in the field. */
 export const FIRST_STEPS_NAME_FIELD = 60;
@@ -71,9 +61,8 @@ export const FIRST_METRIC_NAME_FIELD = 80;
 /** What adding the first Metric says: an entry of the Metric Catalog, or a Metric of one's own. */
 export type FirstMetricPick = { catalogId: number; period?: SuggestedPeriod } | { name: string; unit: OwnUnit; period: OwnPeriod; polarity: OwnPolarity };
 
-/** Everything the question and the Workspace screen ask. Null means skipped or not read. */
+/** Everything the Workspace screen asks. Null means skipped or not read. */
 export type FirstStepsAnswers = {
-  who: UsedBy | null;
   name: string;
   country: string | null;
   currency: string | null;
@@ -83,48 +72,24 @@ export type FirstStepsAnswers = {
 };
 
 /** Nothing answered yet. */
-export const NO_ANSWERS: FirstStepsAnswers = { who: null, name: "", country: null, currency: null, timeZone: null, weekStart: null };
+export const NO_ANSWERS: FirstStepsAnswers = { name: "", country: null, currency: null, timeZone: null, weekStart: null };
 
-/** The question screens and the Workspace screen for an answer to the first question, in order. */
-export function questionScreens(who: UsedBy | null): FirstStepsScreen[] {
-  return who === null ? ["who"] : ["who", "workspace"];
-}
-
-/** Where the Owner of a made Workspace resumes, worked out from what the Workspace has: "start" is the choice of a set
- * (or a first Metric where no set is offered). */
+/** Where the Owner of a made Workspace resumes, worked out from what the Workspace has: "start" is the first number. */
 export type FirstStepsResume = "start" | "value" | "sender" | "finished";
 
-// The sets: nothing of these is for someone who is offered no set.
-const SET_SCREENS: readonly FirstStepsScreen[] = ["sets", "set"];
-
-/** The screen to show for what `?step=` asks. Before the Workspace exists only the two questions open (anything else is
- * the first screen, or the Workspace screen once the first question is answered). Once it exists both open again
- * (Start over) and so does every later screen. Where no ready-made set is offered, whatever would show the sets shows the
- * first Metric instead. */
-export function screenFor(asked: string | null, who: UsedBy | null, resume: FirstStepsResume | null, sets: boolean = offersSets(who)): FirstStepsScreen {
-  const screen = screenAsked(asked, who, resume);
-  return !sets && SET_SCREENS.includes(screen) ? "first" : screen;
-}
-
-function screenAsked(asked: string | null, who: UsedBy | null, resume: FirstStepsResume | null): FirstStepsScreen {
-  const screen = (FIRST_STEPS_SCREENS as readonly string[]).includes(asked ?? "") ? (asked as FirstStepsScreen) : null;
-  const resumed: FirstStepsScreen = resume === null || resume === "finished" ? "who" : resume === "start" ? "sets" : resume;
-  if (!screen) return resumed;
-  if (questionScreens(who).includes(screen)) return screen;
-  if (resume !== null) return chapterOf(screen) === 1 ? screen : resumed;
-  return who !== null && chapterOf(screen) === 1 ? "workspace" : "who";
+/** The screen to show for what `?step=` asks. Before the Workspace exists only its own screen opens; once it exists every
+ * screen does. `?step=who`, the question First Steps no longer asks, opens the Workspace screen. */
+export function screenFor(asked: string | null, resume: FirstStepsResume | null): FirstStepsScreen {
+  if (resume === null || asked === "who") return "workspace";
+  if ((FIRST_STEPS_SCREENS as readonly string[]).includes(asked ?? "")) return asked as FirstStepsScreen;
+  return resume === "start" ? "first" : resume === "finished" ? "done" : resume;
 }
 
 /** The screen before one that was opened or reloaded directly, where the browser has no step to go back to. */
-export function screenBefore(screen: FirstStepsScreen, who: UsedBy | null, sets: boolean): FirstStepsScreen {
-  // A set's list is the screen before it.
+export function screenBefore(screen: FirstStepsScreen): FirstStepsScreen {
   if (screen === "set") return "sets";
-  const questions = questionScreens(who);
-  const at = questions.indexOf(screen);
-  if (at > 0) return questions[at - 1];
-  if (screen === "sets" || (screen === "first" && !sets)) return "workspace";
-  if (screen === "own") return "first";
+  if (screen === "sets" || screen === "own" || screen === "value") return "first";
   if (screen === "sender") return "value";
   if (screen === "done") return "sender";
-  return sets ? "sets" : "first";
+  return "workspace";
 }

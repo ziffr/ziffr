@@ -60,7 +60,7 @@ async function newcomer() {
 
 async function made(over: Record<string, unknown> = {}) {
   const personId = await newcomer();
-  const { workspaceId } = await createFirstStepsWorkspace(personId, { ...NO_ANSWERS, who: "team", name: "Nord Co", currency: "CHF", country: "CH", timeZone: "Europe/Zurich", weekStart: 1, ...over });
+  const { workspaceId } = await createFirstStepsWorkspace(personId, { ...NO_ANSWERS, name: "Nord Co", currency: "CHF", country: "CH", timeZone: "Europe/Zurich", weekStart: 1, ...over });
   return { personId, workspaceId, role: "owner" } as Actor;
 }
 
@@ -148,7 +148,7 @@ describe("a metric of one's own", () => {
 
 describe("a pick from the catalog", () => {
   it("takes the entry without its target, opens every Source and asks nobody", async () => {
-    const owner = await made({ who: "me" });
+    const owner = await made();
     const id = await shared("Body weight");
     await makeFirstMetric(owner, { catalogId: id });
     const [m] = await metrics(owner.workspaceId);
@@ -158,22 +158,22 @@ describe("a pick from the catalog", () => {
   });
 
   it("keeps which way the entry says is good", async () => {
-    const owner = await made({ who: "me" });
+    const owner = await made();
     await makeFirstMetric(owner, { catalogId: await entry(owner.workspaceId, { polarity: "lower" }) });
     expect((await metrics(owner.workspaceId))[0]).toMatchObject({ polarity: "lower" });
   });
 
   it("keeps a monthly entry as often as chosen, and any other as the catalog has it", async () => {
-    const weekly = await made({ who: "me" });
+    const weekly = await made();
     await makeFirstMetric(weekly, { catalogId: await shared("Revenue"), period: "week" });
     expect((await metrics(weekly.workspaceId))[0]).toMatchObject({ name: "Revenue", period: "week" });
-    const daily = await made({ who: "me" });
+    const daily = await made();
     await makeFirstMetric(daily, { catalogId: await shared("Body weight"), period: "week" });
     expect((await metrics(daily.workspaceId))[0]).toMatchObject({ period: "day" });
   });
 
   it("keeps money in the Workspace's currency", async () => {
-    const owner = await made({ who: "me" });
+    const owner = await made();
     await makeFirstMetric(owner, { catalogId: await shared("Money saved") });
     expect((await metrics(owner.workspaceId))[0]).toMatchObject({ format: "currency", unit: "CHF ", unit_position: "before", aggregation: "sum" });
   });

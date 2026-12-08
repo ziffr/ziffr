@@ -3,7 +3,6 @@
 // Guest, an Access Key and the demo get none, a browser can open only an offered Pack by its id, and nothing is written.
 import { afterEach, describe, expect, it } from "vitest";
 import type { Actor } from "./actor";
-import { db } from "./db";
 import { firstStepsSet, firstStepsSets } from "./first-steps-sets";
 import { listInstalledPacks } from "./packs";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -31,19 +30,10 @@ describe("firstStepsSets", () => {
     const { owner, admin } = await fresh();
     await setWorkspaceProfile(owner, { industry: "ecommerce", segment: "b2c" });
     const r = await firstStepsSets(owner);
-    expect(r.alone).toBe(false);
     expect(r.sets).toHaveLength(10);
-    expect(r.sets[0]).toMatchObject({ id: "ziffr/online-shop", match: "Matches your business and customers" });
+    expect(r.sets[0]).toMatchObject({ id: "ziffr/online-shop", match: "Matches your industry and customers" });
     expect(r.sets.map((s) => s.id)).not.toContain("ziffr/board-meeting");
     expect(await firstStepsSets(admin)).toEqual(r);
-  });
-
-  it("gives a Workspace for one person no set", async () => {
-    const { owner } = await fresh();
-    const { error } = await db().from("workspaces").update({ used_by: "me" }).eq("id", owner.workspaceId);
-    expect(error).toBeNull();
-    expect(await firstStepsSets(owner)).toEqual({ alone: true, sets: [] });
-    for (const id of ["ziffr/sales", "ziffr/sports-club"]) await expect(firstStepsSet(owner, id)).rejects.toThrow("not offered");
   });
 
   it("gives a Member, a Guest, an Access Key and the demo none", async () => {

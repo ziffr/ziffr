@@ -1,5 +1,5 @@
 // First Steps, "Who provides this number from now on?" (spec 0067; GLOSSARY: First Steps, Submitter, Contact,
-// Invitation): yourself, a colleague, or nobody for now. Nothing is asked from here. A colleague who cannot be chosen yet
+// Invitation): yourself, someone else, or nobody for now. Nothing is asked from here. A colleague who cannot be chosen yet
 // is shown locked, with the way to open it. The colleague's address is held only while the screen is open.
 import { useState } from "react";
 import { Lock } from "lucide-react";
@@ -23,7 +23,7 @@ export function SenderScreen({ context, go }: ScreenProps) {
       </>
     );
   }
-  return <Providers ws={ws} view={data} go={go} team={context.workspace?.answers.who !== "me"} />;
+  return <Providers ws={ws} view={data} go={go} />;
 }
 
 // The lead names when Ziffr first asks.
@@ -33,15 +33,15 @@ function lead({ firstAsk, mailReal }: FirstSenderView): string {
 }
 
 /** The choices as drawn from what the core handed over. */
-/** `team`: whether the Workspace is for a team; a colleague is offered only then. */
-export function Providers({ ws, view, go, team = true }: { ws: string; view: FirstSenderView; go: ScreenProps["go"]; team?: boolean }) {
+/** The choice as drawn from what the core handed over. */
+export function Providers({ ws, view, go }: { ws: string; view: FirstSenderView; go: ScreenProps["go"] }) {
   const [colleague, setColleague] = useState(false);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [done, setDone] = useState<ProvidersChosen | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
-  const other = view.alone ? "Someone else" : "A colleague";
+  const other = "Someone else";
   const title = view.several ? "Who provides these numbers from now on?" : "Who provides this number from now on?";
 
   async function choose(choice: ProviderChoice) {
@@ -82,7 +82,7 @@ export function Providers({ ws, view, go, team = true }: { ws: string; view: Fir
       <ScreenHeading title={title}>{lead(view)}</ScreenHeading>
       <Choices>
         <Choice title="I will" hint="Ziffr asks you" onPick={() => void choose("me")} />
-        {!team ? null : view.locked ? (
+        {view.locked ? (
           <Panel className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <Lock aria-hidden className="size-5 shrink-0 text-muted-foreground" />
             <div className="min-w-0 flex-1 basis-40">

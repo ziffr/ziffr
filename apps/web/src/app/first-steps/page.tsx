@@ -1,13 +1,13 @@
-// First Steps (spec 0067; GLOSSARY: First Steps): the questions that make a person's Workspace, and where its Owner comes
+// First Steps (spec 0067, 0093; GLOSSARY: First Steps): the four steps that make a person's Workspace, and where its Owner comes
 // back to. It is for someone signed in who has no Workspace or asked for another (`?another=1`), and for the Owner of
 // a Workspace it made and has not finished. Anyone else goes Home. The browser gets that person's own id, their Workspace's answers, the name of its first Metric, a few entries
-// of the Metric Catalog to suggest, what they may ask to join and whether one more Workspace may be made, nothing more.
+// of the Metric Catalog to suggest, their own Business Function, the Workspace's industry and trial limits, what they may ask to join and whether one more Workspace may be made, nothing more.
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { firstStepsState } from "@ziffr/core/first-steps";
 import { joinableWorkspaces } from "@ziffr/core/invitations";
 import { newWorkspacePlacement } from "@ziffr/core/new-workspace-placement";
-import { newWorkspaceOffer, trialEnded } from "@ziffr/core/trials";
+import { newWorkspaceOffer, trialEnded, trialEndsAt } from "@ziffr/core/trials";
 import { trialWelcome } from "@ziffr/core/trial-welcome";
 import { importOffered } from "@ziffr/core/workspace-import";
 import { demoOnly, isDemo, personFor, sessionUser, signedIn } from "@/lib/auth";
@@ -38,7 +38,7 @@ export default async function FirstStepsPage({ searchParams }: { searchParams: P
     // Finished, only the last three screens still open: the person may be reading that their number arrived, or go Back.
     if (!state || (state.resume === "finished" && !AFTER_NUMBERS.includes(query.step ?? ""))) redirect("/");
     workspace = { id: actor.workspaceId, ...state };
-    clean = await cleanSlate(actor, state.answers);
+    clean = await cleanSlate(actor);
   }
 
   // What a newcomer is offered is read only while there is no Workspace to show.
@@ -51,8 +51,8 @@ export default async function FirstStepsPage({ searchParams }: { searchParams: P
     clean,
     joinable: who ? await joinableWorkspaces(who) : [],
     offer,
-    // The welcome's trial block: the Installation's numbers, only where the new Workspace is a trial.
-    trial: offer && !offer.refused && offer.words ? await trialWelcome() : null,
+    // The trial's facts under the list: the Installation's numbers, only where this or the new Workspace is a trial.
+    trial: (workspace ? await trialEndsAt(workspace.id) : offer && !offer.refused && offer.words) ? await trialWelcome() : null,
     // Which Organisation the new Workspace joins (names and counts of the person's own Organisations only); makes no Workspace, the server checks a choice again.
     placement: workspace ? null : await newWorkspacePlacement(personId),
     hasWorkspace: workspace !== null || (await myWorkspaces(personId)).length > 0,

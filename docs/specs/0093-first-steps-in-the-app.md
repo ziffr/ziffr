@@ -24,6 +24,9 @@ The main area lists four steps, with one open:
 - `done` becomes the finished state: the list is gone and the first number shows, with the optional next steps.
 - A step skipped with **Do this later** stays open in the list.
 - **Start over** goes away. **Finish later** stays under the list.
+- After **Create Workspace** the person stays on the list: step 1 is ticked and step 2 opens with "<name> is ready. Add your first number?".
+- While there is no Metric, **Not now** stands in place of **Finish later**. It opens Metrics, whose empty state offers adding one, and notes that the person left, so Home does not lead them back.
+- Someone who has a Workspace and creates one more (**New workspace**) stays in the steps, for the new Workspace.
 
 ## No "Who will use Ziffr?"
 

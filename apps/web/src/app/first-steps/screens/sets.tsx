@@ -1,17 +1,17 @@
-// First Steps, "Choose a ready-made set" (spec 0067, 0080; GLOSSARY: First Steps, Pack): a search, the three that fit
-// best, every one on request, and the way to start empty instead. It is the one screen after the Workspace is made. It
-// draws what the core offers this person: the Packs' own words.
+// First Steps, "Choose a ready-made set" (spec 0067, 0080, 0093; GLOSSARY: First Steps, Pack): a search, the three that
+// fit best, every one on request, and the way back to the single numbers. It draws what the core offers this person: the
+// Packs' own words.
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { FirstStepsSet, FirstStepsSets } from "@ziffr/core/first-steps-sets";
 import { readSets } from "../actions";
 import { Quiet, Reading, useShown } from "../closing-parts";
 import { Input } from "@/components/ui/input";
-import { Choice, Choices, ScreenHeading, Unsaved } from "../parts";
+import { Choice, Choices, ScreenHeading } from "../parts";
 import type { ScreenProps } from "./types";
 
 /** How many sets show before "Show all". */
-const FIRST = 3;
+export const FIRST = 3;
 
 /** The sets to choose from. */
 export function SetsScreen({ context, go }: ScreenProps) {
@@ -30,20 +30,20 @@ export function SetsScreen({ context, go }: ScreenProps) {
   return (
     <>
       <ScreenHeading title="Choose a ready-made set">Each comes with metrics, a dashboard and reminders. You can change everything later.</ScreenHeading>
-      {context.unsaved && <Unsaved />}
       {data ? <SetList data={data} all={all} onShowAll={showAll} onOpen={(set) => go("set", { set })} /> : <Reading failed={failed} onRetry={() => void reload()} />}
       <div className="mt-4 text-center">
-        <Quiet onClick={() => go("first")}>Start empty instead</Quiet>
+        <Quiet onClick={() => go("first")}>Pick a single number instead</Quiet>
       </div>
     </>
   );
 }
 
-function Words({ set }: { set: FirstStepsSet }) {
+/** What a set's card says under its name. */
+export function SetWords({ set }: { set: FirstStepsSet }) {
   return (
     <>
       <span className="block">{set.summary}</span>
-      <span className="mt-1 block">{set.metrics} {set.metrics === 1 ? "metric" : "metrics"}</span>
+      <span className="mt-1 block">{set.metrics} {set.metrics === 1 ? "metric" : "metrics"}{set.dashboards > 0 && (set.dashboards === 1 ? " and a dashboard" : ` and ${set.dashboards} dashboards`)}</span>
       {set.match && <span className="mt-1 block font-medium text-foreground">{set.match}</span>}
     </>
   );
@@ -76,7 +76,7 @@ export function SetList({ data, all, onShowAll, onOpen }: ListProps) {
       {!sets.length && <p role="status" className="text-sm text-muted-foreground">No set matches “{query.trim()}”.</p>}
       <div ref={list}>
         <Choices>
-          {shown.map((s) => <Choice key={s.id} title={s.name} hint={<Words set={s} />} onPick={() => onOpen(s.id)} />)}
+          {shown.map((s) => <Choice key={s.id} title={s.name} hint={<SetWords set={s} />} onPick={() => onOpen(s.id)} />)}
         </Choices>
       </div>
       {!words && shown.length < sets.length && (

@@ -23,8 +23,8 @@ const clean = (h: string) => h.replaceAll("&#x27;", "'").replaceAll("&quot;", '"
 const framed = (node: React.ReactNode) => clean(renderToStaticMarkup(<SlideOverProvider>{node}</SlideOverProvider>));
 const buttons = (h: string) => [...h.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => m[1].replace(/<[^>]+>/g, ""));
 
-const sets = ["Online shop", "Sales", "Finance", "People"].map((name, i) => ({ id: `ziffr/set-${i}`, name, summary: `About ${name}.`, metrics: i + 1, match: i === 0 ? "Matches your business and role" : null }));
-const list = (all: boolean, of = sets) => clean(renderToStaticMarkup(<SetList data={{ alone: false, sets: of }} all={all} onShowAll={none} onOpen={none} />));
+const sets = ["Online shop", "Sales", "Finance", "People"].map((name, i) => ({ id: `ziffr/set-${i}`, name, summary: `About ${name}.`, metrics: i + 1, dashboards: i === 2 ? 1 : 0, match: i === 0 ? "Matches your industry and area" : null }));
+const list = (all: boolean, of = sets) => clean(renderToStaticMarkup(<SetList data={{ sets: of }} all={all} onShowAll={none} onOpen={none} />));
 
 describe("Choose a ready-made set", () => {
   it("shows the three best, why one fits, and offers the rest", () => {
@@ -32,8 +32,8 @@ describe("Choose a ready-made set", () => {
     expect(h).toContain("Online shop");
     expect(h).toContain("About Online shop.");
     expect(h).toContain("1 metric<");
-    expect(h).toContain("3 metrics");
-    expect(h).toContain("Matches your business and role");
+    expect(h).toContain("3 metrics and a dashboard");
+    expect(h).toContain("Matches your industry and area");
     expect(h).not.toContain("About People.");
     expect(buttons(h).at(-1)).toBe("Show all 4 sets");
   });
@@ -42,7 +42,7 @@ describe("Choose a ready-made set", () => {
     expect(list(true)).not.toContain("Show all");
     expect(list(false, sets.slice(0, 1))).not.toContain("Show all");
   });
-  it("offers a search, and the way to start empty is on the screen around it", () => {
+  it("offers a search, and the way back to single numbers is on the screen around it", () => {
     expect(list(false)).toContain("Search sets");
   });
   it("says so when there is nothing to choose", () => {

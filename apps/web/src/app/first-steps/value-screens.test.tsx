@@ -76,42 +76,37 @@ describe("Now send your first value", () => {
   });
 });
 
-const sender = (over: Partial<FirstSenderView> = {}) => clean(renderToStaticMarkup(<Providers ws="w" view={{ several: false, alone: false, locked: false, trial: false, mailReal: true, firstAsk: "Tuesday 1 December at 09:00", ...over }} go={none} />));
+const sender = (over: Partial<FirstSenderView> = {}) => clean(renderToStaticMarkup(<Providers ws="w" view={{ several: false, locked: false, trial: false, mailReal: true, firstAsk: "Tuesday 1 December at 09:00", ...over }} go={none} />));
 
 describe("Who provides this number from now on?", () => {
   it("names when Ziffr first asks, and offers the three choices", () => {
     const h = sender();
     expect(h).toContain("Who provides this number from now on?");
     expect(h).toContain("Nothing is sent now. Ziffr first asks on Tuesday 1 December at 09:00.");
-    expect(buttons(h).join("|")).toMatch(/I will.*\|A colleague.*\|Nobody for now/);
+    expect(buttons(h).join("|")).toMatch(/I will.*\|Someone else.*\|Nobody for now/);
   });
   it("locks the colleague with the reason and the way to open it", () => {
     const h = sender({ locked: true, trial: true, several: true });
     expect(h).toContain("these numbers");
-    expect(h).toContain("A colleague (locked)");
+    expect(h).toContain("Someone else (locked)");
     expect(h).toContain("Opens once your own first value is in.");
     expect(buttons(h)).toContain("Send it now");
     expect(h).not.toContain("Ziffr asks them");
-  });
-  it("says Someone else for one person alone", () => {
-    expect(sender({ alone: true })).toContain("Someone else");
   });
 });
 
 const done = (over: Partial<FirstStepsDone> = {}) => clean(renderToStaticMarkup(<Closing data={{ workspace: "Nord Co", set: null, metrics: ["Signups"], value: { metric: "Signups", value: "42", period: "November 2026" }, open: false, asked: "You", invitesLocked: false, dashboard: 7, ...over }} leave={none} />));
 
-describe("the closing screen", () => {
-  it("is ready: the summary, the dashboard and the optional steps", () => {
+describe("the finished state", () => {
+  it("shows the first number, who is asked, the dashboard and the optional steps", () => {
     const h = done();
-    expect(h).toContain("Your Workspace is ready");
-    for (const words of ["Nord Co", "First metric", "42 for November 2026", "Asked for values", "You"]) expect(h).toContain(words);
+    expect(h).toContain("Your first number is in");
+    for (const words of ["Signups", "42", "for November 2026", "Asked for values: You"]) expect(h).toContain(words);
     expect(buttons(h).join("|")).toMatch(/Open dashboard\|Invite your team.*\|Connect Slack or Telegram/);
   });
-  it("names the set and shows invitations locked, with the reason", () => {
-    const h = done({ invitesLocked: true, set: "Online shop", metrics: ["Orders", "Revenue"] });
-    expect(h).toContain("Online shop, 2 metrics");
+  it("shows invitations locked, with the reason", () => {
+    const h = done({ invitesLocked: true });
     expect(h).toContain("Invite your team (locked)");
     expect(h).toContain("Send your first value to open invitations.");
-    expect(h).not.toContain("One thing is still open");
   });
 });

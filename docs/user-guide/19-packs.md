@@ -35,7 +35,7 @@ Each Pack shows "by" its author, with its logo when it has one, in a bordered bo
 
 ## Use this pack
 
-**Use this pack** sets a Pack up one question at a time. It is on Ziffr's own Packs, on Packs [from the Marketplace](#from-the-marketplace), on the preview of a Pack from a file, and in [First Steps](07-getting-started.md#a-ready-made-set-or-an-empty-start). It is for Owners and Admins. A Pack with nothing to set up (no Dashboard, Deck or Workflow Template) has **Add to my Workspace** instead: it adds the Pack and says what was added and where it is.
+**Use this pack** sets a Pack up one question at a time. It is on Ziffr's own Packs, on Packs [from the Marketplace](#from-the-marketplace), on the preview of a Pack from a file, and in [First Steps](07-getting-started.md#a-ready-made-set-or-a-single-number). It is for Owners and Admins. A Pack with nothing to set up (no Dashboard, Deck or Workflow Template) has **Add to my Workspace** instead: it adds the Pack and says what was added and where it is.
 
 The set-up runs inside the app: the sidebar (on a phone, the bar at the bottom) stays, and Home is marked when you came from First Steps. Above each question are **Back** and how far you are, such as "Step 2 of 4"; under it are **Start over** and **Finish later**. Your answers stay in this browser tab if you open another page in between.
 
@@ -125,7 +125,7 @@ Ziffr makes thirteen starting Packs: SaaS metrics, Online shop, Agency or freela
 
 Installing by itself makes no Metric, Workflow, dashboard or deck, sends nothing and changes nothing already in the Workspace. Its Metric Catalog entries appear under **New metric** (a Derived Metric's entry only through setting the Pack up), its templates where you start a dashboard, deck or Workflow, its View Designs under **Workspace → Library** (an Analysis Recipe as a View Design that draws it), and its Themes on the Themes page. Two Packs may describe the same Metric, such as Revenue: the Metric Catalog then lists both, each under its Pack. A Pack that is installed already is not installed again: update it instead.
 
-[First Steps](07-getting-started.md#a-ready-made-set-or-an-empty-start) offers Ziffr's own Packs to someone who makes a Workspace, ranked by what the Workspace says about its business.
+[First Steps](07-getting-started.md#a-ready-made-set-or-a-single-number) offers Ziffr's own Packs to someone who makes a Workspace, ranked by what the Workspace says about its business.
 
 ## The Sales forecast Pack
 

@@ -1,5 +1,6 @@
 // First Steps, "Set up your Workspace" (spec 0067; GLOSSARY: First Steps, Workspace, Trial Workspace, Workspace Export):
 // the name, and what the browser says about the day and the money, changeable before anything is made.
+import { AskToJoin } from "@/app/welcome/ask";
 import { PhoneAwareLink } from "@/components/phone-menu";
 import { useState } from "react";
 import { unstable_rethrow } from "next/navigation";
@@ -14,7 +15,6 @@ import { countryName, currencyName, timeZones } from "../browser";
 import { ScreenHeading } from "../parts";
 import type { ScreenProps } from "./types";
 
-
 function Select({ id, label, value, options, onChange }: { id: string; label: string; value: string; options: [string, string][]; onChange: (v: string) => void }) {
   return (
     <div className="min-w-0 space-y-1.5">
@@ -26,7 +26,7 @@ function Select({ id, label, value, options, onChange }: { id: string; label: st
   );
 }
 
-/** The Workspace's name, and the button that makes the Workspace or, after Start over, saves the answers. */
+/** The Workspace's name, and the button that makes the Workspace or, after Change, saves the answers. */
 export function WorkspaceScreen({ context, answers, update, leave }: ScreenProps) {
   const made = context.workspace;
   const [change, setChange] = useState(false);
@@ -58,7 +58,8 @@ export function WorkspaceScreen({ context, answers, update, leave }: ScreenProps
         saved = r.saved;
       }
       // A full load: the server now has the answers, and the app around this page belongs to the new Workspace.
-      leave(`${FIRST_STEPS_PATH}?step=${made && made.resume !== "finished" ? made.resume : "sets"}${saved ? "" : "&unsaved=1"}`);
+      const then = !made || made.resume === "start" ? "first" : made.resume === "finished" ? "done" : made.resume;
+      leave(`${FIRST_STEPS_PATH}?step=${then}${saved ? "" : "&unsaved=1"}`);
     } catch (e) {
       unstable_rethrow(e);
       setError(UNEXPECTED);
@@ -67,11 +68,14 @@ export function WorkspaceScreen({ context, answers, update, leave }: ScreenProps
   }
 
   return (
+    <>
+    {/* Outside the form: its buttons must not create a Workspace. */}
+    {!made && context.joinable.length > 0 && <AskToJoin workspaces={context.joinable} />}
     <form onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <ScreenHeading title="Set up your Workspace">A Workspace is the home for everything you track together: your Metrics and their values, the dashboards and widgets that show them, your decks, and the people involved. Only people you invite get in.</ScreenHeading>
       <div className="space-y-1.5">
         <label htmlFor="fs-name" className="block text-sm font-medium">Workspace name</label>
-        <Input id="fs-name" name="name" value={answers.name} maxLength={FIRST_STEPS_NAME_FIELD} autoComplete="organization" className="h-11 md:h-9" placeholder={answers.who === "me" ? "For example, My numbers" : "Company or team name"} onChange={(e) => update({ name: e.target.value })} />
+        <Input id="fs-name" name="name" value={answers.name} maxLength={FIRST_STEPS_NAME_FIELD} autoComplete="organization" className="h-11 md:h-9" placeholder="Company or team name" onChange={(e) => update({ name: e.target.value })} />
       </div>
       <div className="mt-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <ul className="min-w-0 flex-1 basis-48 text-sm text-muted-foreground">
@@ -117,5 +121,6 @@ export function WorkspaceScreen({ context, answers, update, leave }: ScreenProps
         </p>
       )}
     </form>
+    </>
   );
 }

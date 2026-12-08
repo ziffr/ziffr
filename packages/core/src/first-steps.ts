@@ -1,12 +1,13 @@
-// First Steps through the core (spec 0067; GLOSSARY: First Steps, Workspace, Workspace Profile, Business Function): making
-// a Workspace from the two questions and the day and money defaults, saving them again after Start over, and where its
-// Owner resumes. First Steps belongs to the Owner: Admins, Members, Guests, Access Keys and the demo are refused. Answers
+// First Steps through the core (specs 0067 and 0093; GLOSSARY: First Steps, Workspace, Workspace Profile, Business
+// Function): making a Workspace from its name and the day and money defaults, saving them again after Change, the two
+// picks that order the suggestions, and where its Owner resumes. First Steps belongs to the Owner: Admins, Members, Guests, Access Keys and the demo are refused. Answers
 // come from a browser and are untrusted: every one is checked against its fixed list or size before anything is written.
-// What is read back is the Workspace's own answers, nothing of another person. It no longer asks for a role, an industry
-// or customers (spec 0080): what an earlier run saved stays in the Workspace Profile and still orders the suggestions.
+// What is read back is the Workspace's own answers and the actor's own Business Function, nothing of another person. It no
+// longer asks who will use Ziffr (spec 0093): `workspaces.used_by` is neither written nor read here.
 import { Forbidden, type Actor, Refused } from "./actor";
+import { isBusinessFunction, myBusinessFunction, setMyBusinessFunction } from "./business-function";
 import { db } from "./db";
-import { NO_ANSWERS, USED_BY, type FirstStepsAnswers, type FirstStepsResume } from "./first-steps-screens";
+import { NO_ANSWERS, type FirstStepsAnswers, type FirstStepsResume } from "./first-steps-screens";
 import { ownerOrAdminHasOwnValue } from "./invite-gate";
 import { createWorkspace } from "./page-data";
 import { HIDDEN_CHARACTERS } from "./profile";
@@ -14,7 +15,7 @@ import { guidePerson, setGuidePerson } from "./setup-guide";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { trialEndsAt } from "./trials";
 import { knownTimeZone, setWorkspaceClock, workspaceClock } from "./workspace-clock";
-import { COUNTRIES, CURRENCIES } from "./workspace-profile";
+import { COUNTRIES, CURRENCIES, INDUSTRIES, type WorkspaceProfile } from "./workspace-profile";
 import { MAX_WORKSPACE_NAME, renameWorkspace, setWorkspaceProfile, workspaceName, workspaceProfile } from "./workspace-settings";
 
 /** An answer refused, in words for the person. */
@@ -24,13 +25,11 @@ const LISTS = { country: COUNTRIES, currency: CURRENCIES } as const;
 
 /** The answers from untrusted input, all of them checked; throws AnswerRefused at the first that is not on its list or
  * too long, and for any field this does not know. The name comes back with its spaces collapsed. */
-export function checkFirstStepsAnswers(input: unknown): FirstStepsAnswers & { who: "team" | "me" } {
+export function checkFirstStepsAnswers(input: unknown): FirstStepsAnswers {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new AnswerRefused("Answer the questions again.");
   const raw = input as Record<string, unknown>;
   if (Object.keys(raw).some((k) => !Object.hasOwn(NO_ANSWERS, k))) throw new AnswerRefused("Answer the questions again.");
-  const who = USED_BY.find((u) => u === raw.who);
-  if (!who) throw new AnswerRefused("Say who will use Ziffr.");
-  const out: Record<string, unknown> = { who };
+  const out: Record<string, unknown> = {};
   for (const [field, list] of Object.entries(LISTS) as [keyof typeof LISTS, readonly string[]][]) {
     const v = raw[field] ?? null;
     if (!(v === null || (typeof v === "string" && list.includes(v)))) throw new AnswerRefused("Pick one of the choices.");
@@ -46,14 +45,12 @@ export function checkFirstStepsAnswers(input: unknown): FirstStepsAnswers & { wh
   if (timeZone !== null && !(typeof timeZone === "string" && timeZone.length <= 64 && knownTimeZone(timeZone))) throw new AnswerRefused("Pick a time zone from the list.");
   const weekStart = raw.weekStart ?? null;
   if (weekStart !== null && weekStart !== 0 && weekStart !== 1) throw new AnswerRefused("Pick Monday or Sunday as the first day of the week.");
-  return { ...(out as Pick<FirstStepsAnswers, "country" | "currency">), who, name, timeZone, weekStart };
+  return { ...(out as Pick<FirstStepsAnswers, "country" | "currency">), name, timeZone, weekStart };
 }
 
 // Writes what the answers say about a Workspace that exists, through the same operations the settings pages use, so
 // their checks and Audit Log lines apply.
-async function save(actor: Actor, a: FirstStepsAnswers & { who: "team" | "me" }): Promise<void> {
-  const { error } = await db().from("workspaces").update({ used_by: a.who }).eq("id", actor.workspaceId);
-  if (error) throw new Error("Your answers could not be saved.");
+async function save(actor: Actor, a: FirstStepsAnswers): Promise<void> {
   if ((await workspaceName(actor)) !== a.name) await renameWorkspace(actor, a.name);
   // The profile is saved whole: industry, customers, company size and revenue are not asked here and stay as they are.
   const profile = await workspaceProfile(actor);
@@ -102,7 +99,7 @@ async function leftUnmarked(personId: string, name: string, organisationId?: str
  * so a refused one makes nothing; the rules for trials and for how many Workspaces a person may own are those of
  * `createWorkspace`. Where an earlier attempt made the Workspace and could not start First Steps for it, pressing again
  * takes that one up. `saved` is false when the Workspace was made but an answer could not be written: it is not made
- * again, and Start over saves the answers. `organisationId` is the Organisation chosen where the person administers several;
+ * again, and Change saves the answers. `organisationId` is the Organisation chosen where the person administers several;
  * the server checks it is one they administer (#2105). */
 export async function createFirstStepsWorkspace(personId: string, input: unknown, organisationId?: string): Promise<{ workspaceId: string; saved: boolean }> {
   const answers = checkFirstStepsAnswers(input);
@@ -137,11 +134,30 @@ export async function ownersFirstSteps(actor: Actor): Promise<boolean> {
   return Boolean(guide?.first_steps_at);
 }
 
-/** Saves the answers again after Start over, for the Owner of a Workspace First Steps made. It changes that Workspace
+/** Saves the answers again after Change, for the Owner of a Workspace First Steps made. It changes that Workspace
  * only: it never makes a second one and deletes no object. */
 export async function saveFirstStepsAnswers(actor: Actor, input: unknown): Promise<void> {
   if (!(await ownersFirstSteps(actor))) throw new Forbidden("First Steps did not make this Workspace: change it in its settings.");
   await save(actor, checkFirstStepsAnswers(input));
+}
+
+/** The two optional picks at the top of the second step: the actor's own Business Function ("Your area") and the
+ * Workspace Profile's industry. */
+export type FirstStepsPicks = { area: Awaited<ReturnType<typeof myBusinessFunction>>; industry: WorkspaceProfile["industry"] };
+
+/** Saves one pick or both, for the Owner of a Workspace First Steps made; null clears one. The input is untrusted: only
+ * these two fields, each a key of its fixed list, and a refused one writes nothing. */
+export async function saveFirstStepsPicks(actor: Actor, input: unknown): Promise<void> {
+  if (!(await ownersFirstSteps(actor))) throw new Forbidden("First Steps did not make this Workspace: change it in its settings.");
+  const raw = (input && typeof input === "object" && !Array.isArray(input) ? input : {}) as Record<string, unknown>;
+  const keys = Object.keys(raw);
+  if (!keys.length || keys.some((k) => k !== "area" && k !== "industry")) throw new AnswerRefused("Pick one of the choices.");
+  const area = raw.area === null ? null : isBusinessFunction(raw.area) ? raw.area : undefined;
+  const industry = raw.industry === null ? null : INDUSTRIES.find((i) => i === raw.industry);
+  if (("area" in raw && area === undefined) || ("industry" in raw && industry === undefined)) throw new AnswerRefused("Pick one of the choices.");
+  if ("area" in raw) await setMyBusinessFunction(actor, area ?? null);
+  // The profile is saved whole, so the other answers are read and written back.
+  if ("industry" in raw) await setWorkspaceProfile(actor, { ...(await workspaceProfile(actor)), industry: industry ?? null });
 }
 
 // Worked out from facts, never from a stored screen: a Metric, an Owner's or Admin's own value (the rule that opens a
@@ -165,14 +181,13 @@ async function resumeAt(workspaceId: string): Promise<FirstStepsResume> {
 export async function firstStepsState(actor: Actor): Promise<{ resume: FirstStepsResume; answers: FirstStepsAnswers } | null> {
   if (!(await ownersFirstSteps(actor))) return null;
   const [{ data: w, error }, profile, clock, resume] = await Promise.all([
-    db().from("workspaces").select("name, used_by").eq("id", actor.workspaceId).single(),
+    db().from("workspaces").select("name").eq("id", actor.workspaceId).single(),
     workspaceProfile(actor),
     workspaceClock(actor),
     resumeAt(actor.workspaceId),
   ]);
   if (error) throw new Error("First Steps could not be read.");
-  const who = USED_BY.find((u) => u === w.used_by) ?? "team";
-  return { resume, answers: { ...NO_ANSWERS, who, name: String(w.name), country: profile.country, currency: profile.currency, timeZone: clock.timeZone, weekStart: clock.weekStart } };
+  return { resume, answers: { ...NO_ANSWERS, name: String(w.name), country: profile.country, currency: profile.currency, timeZone: clock.timeZone, weekStart: clock.weekStart } };
 }
 
 /** What the app offers an Owner whose First Steps are unfinished: the next open step, whether they hid the line at the
