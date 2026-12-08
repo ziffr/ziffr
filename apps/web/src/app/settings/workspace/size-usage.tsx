@@ -3,11 +3,12 @@
 // Workspaces the person pays for, who pays, and the downloads. Owners and Admins get the plan and usage; the trial's own
 // links are the Owner's (`owner`), `cloud` and `offer` the Billing Owner's. No price and no renewal date: Ziffr holds none.
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { PaidWorkspace } from "@ziffr/core/billing-owner";
 import type { UpgradeOffer } from "@ziffr/core/upgrade-offer";
 import { dayWords, type Usage } from "@ziffr/core/workspace-usage";
+import { cn } from "@/lib/utils";
 
 const n = (x: number) => x.toLocaleString("en-US");
 const daysLeftWords = (days: number) => (days === 0 ? "Ended" : `${days} ${days === 1 ? "day" : "days"} left`);
@@ -29,7 +30,7 @@ function Handover({ to, children, primary = false }: { to: "size" | "billing"; c
   );
 }
 
-/** The card of the Plan and billing page, which the banner and the emails link to. `framed`: the plans are on the page too. `children` is the line on who pays. */
+/** The card of the Plan and billing page, which the banner and the emails link to. `framed`: the page can show the plans itself. `children` is the line on who pays. */
 export function PlanCard({ usage: u, trial: running, owner = false, offer, cloud = false, framed = false, paid = [], children }: { usage: Usage | null; trial: RunningTrial | null; owner?: boolean; offer: UpgradeOffer | null; cloud?: boolean; framed?: boolean; paid?: PaidWorkspace[]; children?: React.ReactNode }) {
   // A bought plan has a name of its own, even while a trial's date is still there.
   const trial = u?.label ? null : running;
@@ -46,10 +47,12 @@ export function PlanCard({ usage: u, trial: running, owner = false, offer, cloud
             {trial && <p className={`mt-1 ${LABEL}`}>Ends on {dayWords(trial.endsAt)}. {trial.keeps ? "Your Workspace stays after the trial." : "Upgrade to keep your Workspace, or take your numbers with you."}</p>}
             {u?.next && <p className={`mt-1 ${LABEL}`}>Changes to {u.next.label} on {dayWords(u.next.on)}.</p>}
           </div>
-          {/* With the plans framed on the page, they are the way to buy or change: only the billing button stays. */}
-          {cloud && !(framed && offer?.kind === "trial") && (
+          {cloud && (
             <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
-              {!framed && <Handover to="size" primary={!!offer}>{offer ? "Upgrade" : "Change plan"}</Handover>}
+              {/* Framed, the plans open on this page; else the handover leaves for them. */}
+              {framed
+                ? <Link href="/settings/plan?view=plans" className={cn(buttonVariants({ variant: offer ? "default" : "outline", size: "lg" }), "min-h-11")}>{offer ? "Upgrade" : "Change plan"}</Link>
+                : <Handover to="size" primary={!!offer}>{offer ? "Upgrade" : "Change plan"}</Handover>}
               {offer?.kind !== "trial" && <Handover to="billing">Billing and invoices</Handover>}
             </div>
           )}
