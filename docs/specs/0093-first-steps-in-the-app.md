@@ -30,9 +30,17 @@ The main area lists four steps, with one open:
 The question changed little: which suggestions and sets showed, an example name and one label. It is no longer asked.
 
 - Step 1 is the Workspace name. `?step=who` opens `workspace`.
-- Step 2 starts at `first` for everyone: a few suggested numbers, mostly business ones and a couple of personal ones, "Define your own", and a link to the ready-made sets. `sets` is no longer the screen after **Create Workspace**.
+- Step 2 starts at `first` for everyone: the picks below, suggested numbers and ready-made sets, and "Define your own". `sets` is no longer the screen after **Create Workspace**.
 - The second choice on `sender` reads "Someone else" for everyone.
 - `workspaces.used_by` stays (no migration). Nothing new is written to it, and First Steps no longer reads it.
+
+## Suggestions that fit
+
+At the top of step 2 stand two optional picks: **Your area** (Business Function) and **Your industry** (Workspace Profile). They are no step of their own and nothing waits for them.
+
+- Picking one saves it and reorders what step 2 shows: the suggested numbers, and up to three ready-made sets with their dashboards, each saying what matched. "Show all sets" stays.
+- With neither picked, step 2 shows the general suggestions.
+- The matching is what Ziffr already has (`recommendedPacks`, the Metric Catalog's suggestions). No new data, no model, no migration. Size and revenue are not asked.
 
 ## Before a Workspace exists
 
