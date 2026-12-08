@@ -9,7 +9,7 @@ import { createDashboard } from "./dashboards";
 import { db } from "./db";
 import {
   AnswerRefused, createFirstStepsWorkspace, firstStepsState, hideFirstStepsLine, leadToFirstSteps, noteFirstStepsLeft,
-  openFirstSteps, saveFirstStepsAnswers,
+  openFirstSteps, saveFirstStepsAnswers, saveFirstStepsPicks,
 } from "./first-steps";
 import { NO_ANSWERS } from "./first-steps-screens";
 import { createWorkspace } from "./page-data";
@@ -47,8 +47,8 @@ async function newcomer() {
   return id;
 }
 
-const TEAM = { ...NO_ANSWERS, who: "team", name: "  Nord   Co ", country: "DE", currency: "EUR", timeZone: "Europe/Berlin", weekStart: 1 };
-const ME = { ...NO_ANSWERS, who: "me", name: "My numbers", timeZone: "America/New_York", weekStart: 0 };
+const TEAM = { ...NO_ANSWERS, name: "  Nord   Co ", country: "DE", currency: "EUR", timeZone: "Europe/Berlin", weekStart: 1 };
+const ME = { ...NO_ANSWERS, name: "My numbers", timeZone: "America/New_York", weekStart: 0 };
 
 async function made(input: unknown = TEAM) {
   const person = await newcomer();
@@ -77,27 +77,26 @@ describe("creating from the answers", () => {
     expect(await workspaceName(owner)).toBe("Nord Co");
     expect(await workspaceProfile(owner)).toMatchObject({ country: "DE", currency: "EUR" });
     expect(await workspaceClock(owner)).toMatchObject({ timeZone: "Europe/Berlin", weekStart: 1 });
-    expect((await db().from("workspaces").select("used_by").eq("id", workspaceId).single()).data).toEqual({ used_by: "team" });
     expect((await db().from("setup_guides").select("first_steps_at").eq("workspace_id", workspaceId).single()).data!.first_steps_at).toBeTruthy();
     expect(await setupGuidePending(owner)).toBe(false);
     expect(await firstStepsState(owner)).toEqual({ resume: "start", answers: { ...TEAM, name: "Nord Co" } });
   });
 
-  it("saves Just me, and asks no role, industry or customers of anyone", async () => {
+  it("writes no used_by, role, industry or customers", async () => {
     const { workspaceId, owner } = await made(ME);
-    expect((await db().from("workspaces").select("used_by, industry, segment").eq("id", workspaceId).single()).data).toEqual({ used_by: "me", industry: null, segment: null });
+    expect((await db().from("workspaces").select("used_by, industry, segment").eq("id", workspaceId).single()).data).toEqual({ used_by: null, industry: null, segment: null });
     expect(await myBusinessFunction(owner)).toBeNull();
-    expect((await firstStepsState(owner))!.answers).toMatchObject({ who: "me", timeZone: "America/New_York", weekStart: 0 });
+    expect((await firstStepsState(owner))!.answers).toMatchObject({ timeZone: "America/New_York", weekStart: 0 });
   });
 
   it("creates nothing for answers that are not on the lists, too long, or not answers at all", async () => {
     const person = await newcomer();
     const bad: unknown[] = [
-      null, "team", [], {}, { ...TEAM, who: "everyone" }, { ...TEAM, who: null }, { ...TEAM, role: "sales" }, { ...TEAM, industry: "saas" },
+      null, "team", [], {}, { ...TEAM, who: "team" }, { ...TEAM, role: "sales" }, { ...TEAM, industry: "saas" },
       { ...TEAM, segment: 3 }, { ...TEAM, country: "XX" }, { ...TEAM, currency: "ZZZ" }, { ...TEAM, timeZone: "Mars/Olympus" }, { ...TEAM, timeZone: "A".repeat(10_000) },
       { ...TEAM, weekStart: 2 }, { ...TEAM, weekStart: "1" }, { ...TEAM, name: "" }, { ...TEAM, name: "   " }, { ...TEAM, name: "x".repeat(81) },
       { ...TEAM, name: "x".repeat(1_000_000) }, { ...TEAM, name: "Nord\u202eCo" }, { ...TEAM, name: 7 }, { ...TEAM, ownerId: "someone" },
-      { ...TEAM, topic: "money" }, { ...ME, industry: "saas" }, { ...ME, topic: "crypto" }, JSON.parse('{"who":"team","name":"x","__proto__":{"a":1}}'),
+      { ...TEAM, topic: "money" }, { ...ME, industry: "saas" }, { ...ME, topic: "crypto" }, JSON.parse('{"name":"x","__proto__":{"a":1}}'),
     ];
     for (const input of bad) await expect(createFirstStepsWorkspace(person, input), JSON.stringify(input)?.slice(0, 80)).rejects.toBeInstanceOf(AnswerRefused);
     expect(await owned(person)).toEqual([]);
@@ -278,7 +277,7 @@ describe("the way back to unfinished First Steps", () => {
   });
 });
 
-describe("Start over", () => {
+describe("changing the answers", () => {
   it("changes the Workspace's answers, makes no second Workspace and deletes nothing", async () => {
     const { person, workspaceId, owner } = await made();
     const m = await metric(workspaceId, owner.personId);
@@ -288,12 +287,44 @@ describe("Start over", () => {
     expect(await owned(person)).toEqual([workspaceId]);
     expect(await workspaceName(owner)).toBe("Only mine");
     expect(await workspaceProfile(owner)).toMatchObject({ country: null, currency: null });
-    expect((await firstStepsState(owner))!).toMatchObject({ resume: "sender", answers: { who: "me" } });
+    expect((await firstStepsState(owner))!).toMatchObject({ resume: "sender" });
     expect((await db().from("metrics").select("id").eq("workspace_id", workspaceId)).data).toEqual([{ id: m }]);
     expect((await db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId)).count).toBe(1);
     // A refused answer changes nothing.
     await expect(saveFirstStepsAnswers(owner, { ...TEAM, name: "New", country: "nope" })).rejects.toBeInstanceOf(AnswerRefused);
     expect(await workspaceName(owner)).toBe("Only mine");
+  });
+});
+
+describe("the picks of the second step", () => {
+  it("saves the Owner's area and the industry, keeping the rest of the profile, and null clears one", async () => {
+    const { owner } = await made();
+    await saveFirstStepsPicks(owner, { area: "sales" });
+    await saveFirstStepsPicks(owner, { industry: "ecommerce" });
+    expect(await myBusinessFunction(owner)).toBe("sales");
+    expect(await workspaceProfile(owner)).toMatchObject({ industry: "ecommerce", country: "DE", currency: "EUR" });
+    await saveFirstStepsPicks(owner, { area: null });
+    expect(await myBusinessFunction(owner)).toBeNull();
+    expect((await workspaceProfile(owner)).industry).toBe("ecommerce");
+  });
+
+  it("writes nothing for what is not one of the choices", async () => {
+    const { owner } = await made();
+    for (const input of [null, [], {}, "sales", { area: "everything" }, { industry: 3 }, { area: "sales", industry: "x" }, { area: "sales", country: "US" }]) {
+      await expect(saveFirstStepsPicks(owner, input), JSON.stringify(input)).rejects.toBeInstanceOf(AnswerRefused);
+    }
+    expect(await myBusinessFunction(owner)).toBeNull();
+    expect(await workspaceProfile(owner)).toMatchObject({ industry: null, country: "DE" });
+  });
+
+  it("is refused to anyone but the Owner of a Workspace First Steps made", async () => {
+    const { owner } = await made();
+    const person = await newcomer();
+    const elsewhere: Actor = { personId: person, workspaceId: await createWorkspace(person, "Made elsewhere"), role: "owner" };
+    for (const actor of [{ ...owner, role: "admin" }, { ...owner, role: "member" }, { ...owner, key: { id: 1, scopes: ["metrics:read"] } }, elsewhere] as unknown as Actor[]) {
+      await expect(saveFirstStepsPicks(actor, { industry: "ecommerce" })).rejects.toBeInstanceOf(Forbidden);
+    }
+    expect((await workspaceProfile(owner)).industry).toBeNull();
   });
 });
 

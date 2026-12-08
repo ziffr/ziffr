@@ -4,8 +4,6 @@
 // by its Pack id alone, which is looked up among those offered and never used as a path or a query. What goes back is
 // what Ziffr's own Pack files say and why each fits, in words: nothing of a person.
 import { Forbidden, type Actor } from "./actor";
-import { db } from "./db";
-import { USED_BY, type UsedBy } from "./first-steps-screens";
 import { bundledPacks, readIncludedPack, recommendedPacks, type RecommendedPack } from "./included-packs";
 import type { Reason } from "./pack-ranking";
 import type { PackPreview } from "./packs";
@@ -13,10 +11,10 @@ import type { PackPreview } from "./packs";
 // Not a start for a new Workspace: a deck for a board, the numbers about this Workspace, and the operator's.
 const NOT_OFFERED: readonly string[] = ["ziffr/board-meeting", "ziffr/workspace-usage", "ziffr/ziffr-operations"];
 
-// Each reason in the words of the question First Steps asked.
-const ANSWER_WORDS: Record<Reason, string> = { industry: "business", function: "role", segment: "customers", employeeBand: "size", revenueBand: "revenue", country: "country" };
+// Each reason in the words of the pick or Profile answer it comes from.
+const ANSWER_WORDS: Record<Reason, string> = { industry: "industry", function: "area", segment: "customers", employeeBand: "size", revenueBand: "revenue", country: "country" };
 
-/** Why a set fits, such as "Matches your business and role" (the two that count most), or null when nothing matches. */
+/** Why a set fits, such as "Matches your industry and area" (the two that count most), or null when nothing matches. */
 function matchWords(because: readonly Reason[]): string | null {
   const words = because.slice(0, 2).map((r) => ANSWER_WORDS[r]);
   return words.length ? `Matches your ${words.join(" and ")}` : null;
@@ -31,32 +29,29 @@ export type FirstStepsSet = {
   summary: string;
   /** How many Metric Catalog entries it brings. */
   metrics: number;
-  /** Why it fits the answers, or null. */
+  /** How many Dashboards it brings. */
+  dashboards: number;
+  /** Why it fits the picks and the Profile, or null. */
   match: string | null;
 };
 
-/** The sets offered, best fit first, and whether the Workspace is for one person alone. */
-export type FirstStepsSets = { alone: boolean; sets: FirstStepsSet[] };
+/** The sets offered, best fit first. */
+export type FirstStepsSets = { sets: FirstStepsSet[] };
 
-/** Of Ziffr's own Packs, in the order given, those First Steps offers: a team gets all but the three that are no start, a
- * person alone none while Ziffr has no Pack of its own for private use (spec 0067, decision 6). */
-export function offeredSets(recommended: readonly RecommendedPack[], usedBy: UsedBy): FirstStepsSet[] {
-  if (usedBy === "me") return [];
+/** Of Ziffr's own Packs, in the order given, those First Steps offers: all but the three that are no start. */
+export function offeredSets(recommended: readonly RecommendedPack[]): FirstStepsSet[] {
   return recommended.filter((p) => !NOT_OFFERED.includes(p.id)).map((p) => ({
     id: p.id, name: p.name, summary: bundledPacks().get(p.id)?.pack.setUp?.line || p.summary,
     metrics: p.brings.find((b) => b.kind === "metric")?.count ?? 0,
+    dashboards: p.brings.find((b) => b.kind === "dashboard")?.count ?? 0,
     match: matchWords(p.because),
   }));
 }
 
-/** The ready-made sets for this Workspace, ordered by what its Profile says; none for anyone who may not install a Pack. */
+/** The ready-made sets for this Workspace, ordered by the actor's area and what its Profile says; none for anyone who may
+ * not install a Pack. */
 export async function firstStepsSets(actor: Actor): Promise<FirstStepsSets> {
-  const recommended = await recommendedPacks(actor);
-  if (!recommended.length) return { alone: false, sets: [] };
-  const { data, error } = await db().from("workspaces").select("used_by").eq("id", actor.workspaceId).single();
-  if (error) throw new Error("The sets could not be read.");
-  const usedBy = USED_BY.find((u) => u === data.used_by) ?? "team";
-  return { alone: usedBy === "me", sets: offeredSets(recommended, usedBy) };
+  return { sets: offeredSets(await recommendedPacks(actor)) };
 }
 
 /** The Pack Preview of one offered set, to draw before anything is installed; any other id is refused. */

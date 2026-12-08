@@ -1,7 +1,7 @@
 // First Steps' answers before the server has them (spec 0067; GLOSSARY: First Steps): kept in this browser only, per
 // person (and per Workspace once one exists), and cleared on creation, saving, Start over and sign-out. What is read back
 // is whatever the browser holds, so it is checked field by field; the server checks everything again.
-import { FIRST_STEPS_NAME_FIELD, NO_ANSWERS, USED_BY, type FirstStepsAnswers } from "@ziffr/core/first-steps-screens";
+import { FIRST_STEPS_NAME_FIELD, NO_ANSWERS, type FirstStepsAnswers } from "@ziffr/core/first-steps-screens";
 import { COUNTRIES, CURRENCIES } from "@ziffr/core/workspace-profile";
 
 /** Where a person's draft is kept. */
@@ -23,7 +23,6 @@ export function readDraft(text: string | null): FirstStepsAnswers | null {
   const one = <T extends string>(list: readonly T[], v: unknown): T | null => list.find((x) => x === v) ?? null;
   return {
     ...NO_ANSWERS,
-    who: one(USED_BY, raw.who),
     name: typeof raw.name === "string" ? raw.name.slice(0, FIRST_STEPS_NAME_FIELD * 2) : "",
     country: one(COUNTRIES, raw.country), currency: one(CURRENCIES, raw.currency),
     timeZone: typeof raw.timeZone === "string" && raw.timeZone.length <= 64 ? raw.timeZone : null,

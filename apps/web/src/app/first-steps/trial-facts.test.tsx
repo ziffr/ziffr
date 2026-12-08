@@ -1,18 +1,12 @@
-// The welcome of First Steps (GLOSSARY: First Steps, Trial Workspace): the trial block only with a trial, with its numbers.
+// The trial's facts of First Steps (GLOSSARY: First Steps, Trial Workspace): the trial's numbers and what follows it.
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Welcome } from "./welcome";
+import { TrialFacts } from "./trial-facts";
 
 const trial = { days: 21, metrics: 12, people: 4, messagesPerDay: 60, releaseRecipients: 3, graceDays: 5, keeps: false };
-const html = (t: typeof trial | null) => renderToStaticMarkup(<Welcome trial={t} onStart={() => {}} />);
+const html = (t: typeof trial) => renderToStaticMarkup(<TrialFacts trial={t} />);
 
-describe("Welcome", () => {
-  it("welcomes without a trial block where there is no trial", () => {
-    expect(html(null)).toContain("Set up my Ziffr");
-    expect(html(null)).not.toContain("trial:");
-    expect(html(null)).not.toContain("trying");
-  });
-
+describe("TrialFacts", () => {
   it("says the trial's numbers and that it is deleted after the grace days", () => {
     const page = html(trial);
     expect(page).toContain("Your free trial: 21 days");

@@ -67,8 +67,6 @@ async function firstAsk(actor: Actor, metrics: MadeMetric[], now = new Date()): 
 export type FirstSenderView = {
   /** More than one Metric: "these numbers". */
   several: boolean;
-  /** "Just me" answered the first question: the colleague is "Someone else". */
-  alone: boolean;
   /** A trial where invitations wait for the Owner's first value, so a colleague cannot be chosen yet. */
   locked: boolean;
   trial: boolean;
@@ -83,13 +81,12 @@ export async function firstStepsSender(actor: Actor): Promise<FirstSenderView> {
   await assertFirstSteps(actor);
   const guide = await firstStepsGuide(actor);
   const metrics = (await madeMetrics(actor, guide.chosenAt)).filter(sentByPeople);
-  const [gate, ends, here, space, when] = await Promise.all([
+  const [gate, ends, here, when] = await Promise.all([
     inviteGate(actor), trialEndsAt(actor.workspaceId), whatWorksHere(actor),
-    db().from("workspaces").select("used_by").eq("id", actor.workspaceId).single(),
     firstAsk(actor, metrics),
   ]);
   return {
-    several: metrics.length > 1, alone: space.data?.used_by === "me", locked: gate.state === "waiting", trial: Boolean(ends),
+    several: metrics.length > 1, locked: gate.state === "waiting", trial: Boolean(ends),
     mailReal: here.find((w) => w.way === "email")?.state === "real", firstAsk: when,
   };
 }

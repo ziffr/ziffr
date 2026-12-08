@@ -37,22 +37,20 @@ export function ValueScreen({ context, go, leave }: ScreenProps) {
     return (
       <>
         <ScreenHeading title={TITLE}>There is no metric to send a value for yet.</ScreenHeading>
-        <Button type="button" className={MAIN_BUTTON} onClick={() => go("sets")}>Add a metric</Button>
+        <Button type="button" className={MAIN_BUTTON} onClick={() => go("first")}>Add a metric</Button>
       </>
     );
   }
   // A new Metric starts the screen afresh.
-  return <SendFirst key={data.view.metric.id} ws={ws} view={data.view} reload={reload} go={go} leave={leave} team={context.workspace?.answers.who !== "me"} />;
+  return <SendFirst key={data.view.metric.id} ws={ws} view={data.view} reload={reload} go={go} leave={leave} />;
 }
 
 type SendProps = {
   ws: string; view: FirstValueView; reload: () => Promise<void>; go: ScreenProps["go"]; leave: ScreenProps["leave"];
-  /** Whether the Workspace is for a team: colleagues are mentioned only then. */
-  team?: boolean;
 };
 
 /** The screen as drawn from what the core handed over, and what happens on it. */
-export function SendFirst({ ws, view, reload, go, leave, team = true }: SendProps) {
+export function SendFirst({ ws, view, reload, go, leave }: SendProps) {
   const [seen, setSeen] = useState<FirstValueProgress | null>(null);
   const [picked, setPicked] = useState<"mail" | "type" | null>(null);
   const [typed, setTyped] = useState("");
@@ -129,7 +127,7 @@ export function SendFirst({ ws, view, reload, go, leave, team = true }: SendProp
           <h2 id="fs-open" className="mb-2 text-sm font-medium">Now open to you</h2>
           <ul className="list-disc space-y-1 pl-5 text-sm">
             <li>{value.waitsApproval ? "Your dashboard shows this number once it is approved" : "Your dashboard shows its first number"}</li>
-            {team && progress.canInvite && <li>You can invite colleagues</li>}
+            {progress.canInvite && <li>You can invite colleagues</li>}
           </ul>
         </section>
         <Button type="button" className={MAIN_BUTTON} onClick={() => go(view.chosen ? "done" : "sender")}>Go on</Button>
@@ -141,7 +139,7 @@ export function SendFirst({ ws, view, reload, go, leave, team = true }: SendProp
   return (
     <div className="space-y-4">
       <ScreenHeading title={TITLE}>
-        Until it is in, your dashboard stays empty{team && view.invitesWait ? " and you cannot invite colleagues" : ""}.{view.others.length > 0 ? " One value of the set is enough." : ""}
+        Until it is in, your dashboard stays empty{view.invitesWait ? " and you cannot invite colleagues" : ""}.{view.others.length > 0 ? " One value of the set is enough." : ""}
       </ScreenHeading>
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

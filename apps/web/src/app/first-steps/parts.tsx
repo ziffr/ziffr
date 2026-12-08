@@ -61,5 +61,5 @@ export function Options<T extends string>({ legend, options, labels, value, onPi
 
 /** Said on the first screen after the Workspace is made, when not every answer was kept. */
 export function Unsaved() {
-  return <p role="status" className="mb-4 rounded-[var(--radius-control)] border border-border bg-muted p-3 text-sm">Your Workspace is made, but not every answer was saved. Use Start over to save them again.</p>;
+  return <p role="status" className="mb-4 rounded-[var(--radius-control)] border border-border bg-muted p-3 text-sm">Your Workspace is made, but not every answer was saved. Use Change on Your Workspace to save them again.</p>;
 }

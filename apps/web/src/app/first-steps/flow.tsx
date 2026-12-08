@@ -1,19 +1,21 @@
 "use client";
-// First Steps as the browser runs it (spec 0067; GLOSSARY: First Steps): which screen shows, the answers kept so far,
+// First Steps as the browser runs it (spec 0067, 0093; GLOSSARY: First Steps): which screen shows, the answers kept so far,
 // and each step as an entry in the browser's history, so that a reload and the browser's Back both work.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
-import { FIRST_STEPS_PATH, NO_ANSWERS, offersSets, questionScreens, screenBefore, screenFor, type FirstStepsAnswers, type FirstStepsScreen } from "@ziffr/core/first-steps-screens";
-import { useConfirm } from "@/components/confirm-dialog";
+import { FIRST_STEPS_PATH, NO_ANSWERS, screenBefore, screenFor, type FirstStepsAnswers, type FirstStepsScreen } from "@ziffr/core/first-steps-screens";
+import type { FirstStepsDone } from "@ziffr/core/first-steps-providers";
+import { isActionError } from "@/lib/action-error";
 import { setNewWorkspaceName } from "@/lib/new-workspace-name";
 import { browserDefaults } from "./browser";
 import { leaveFirstSteps } from "./actions";
+import { readDone } from "./value-actions";
 import { draftKey, dropDraft, keepDraft, loadDraft } from "./draft";
 import { Refusal } from "./refusal";
 import { SCREENS } from "./screens/registry";
 import type { FirstStepsContext } from "./screens/types";
-import { Shell } from "./shell";
-import { Welcome } from "./welcome";
+import { Shell, stepLines } from "./shell";
+import { TrialFacts } from "./trial-facts";
 
 const never = () => () => {};
 
@@ -52,14 +54,8 @@ function Flow({ context }: { context: FirstStepsContext }) {
     ? made.answers
     : { ...NO_ANSWERS, ...browserDefaults(navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone) };
   const [answers, setAnswers] = useState(() => loadDraft(key) ?? fresh());
-  // Once the Workspace exists, the sets follow whom it says it is for, not a changed answer that is not saved yet.
-  const sets = offersSets(made ? made.answers.who : answers.who);
   const step = useSearchParams().get("step");
-  const screen = screenFor(step, answers.who, made?.resume ?? null, sets);
-  // A newcomer is welcomed before the first question; not who has a Workspace already, nor who has answered before.
-  const newcomer = made === null && !context.hasWorkspace;
-  const welcome = newcomer && step === null && !answers.who;
-  const { confirm, dialog } = useConfirm();
+  const screen = screenFor(step, made?.resume ?? null);
 
   // A page the browser brings back from its memory may show the Workspace as not made yet: load it anew.
   useEffect(() => {
@@ -75,7 +71,7 @@ function Flow({ context }: { context: FirstStepsContext }) {
     return () => setNewWorkspaceName("");
   }, [made, answers.name]);
 
-  // Leaving by the app frame (sidebar, tabs, search) is leaving on purpose too, so it is noted like Finish later. A
+  // Leaving by the app frame (sidebar, tabs, search) is leaving on purpose too, so it is noted like Not now and Finish later. A
   // closed tab or a page loaded anew is not: Home then leads the Owner back once. The wait lets the address change
   // first, and tells a real leave from React drawing this again in place.
   const madeId = made?.id ?? null;
@@ -88,27 +84,27 @@ function Flow({ context }: { context: FirstStepsContext }) {
     };
   }, [madeId]);
 
-  function update(patch: Partial<FirstStepsAnswers>): FirstStepsAnswers {
+  // What the Workspace holds, for the finished steps' lines: read again on each screen, as each may have added to it.
+  const [held, setHeld] = useState<FirstStepsDone | null>(null);
+  useEffect(() => {
+    if (!madeId) return;
+    let live = true;
+    readDone(madeId).then((r) => { if (live && !isActionError(r)) setHeld(r); }).catch(() => {});
+    return () => { live = false; };
+  }, [madeId, screen]);
+
+  function update(patch: Partial<FirstStepsAnswers>) {
     const kept = { ...answers, ...patch };
     setAnswers(kept);
     keepDraft(key, kept);
-    return kept;
   }
   function go(to: FirstStepsScreen, query?: Record<string, string>) {
     window.history.pushState({ firstSteps: depth() + 1 }, "", urlOf(to, query));
   }
-  function next(patch: Partial<FirstStepsAnswers>) {
-    const questions = questionScreens(update(patch).who);
-    go(questions[questions.indexOf(screen) + 1] ?? "workspace");
-  }
   function back() {
     if (depth() > 0) return window.history.back();
     // Opened or reloaded here: step to the screen before this one.
-    window.history.replaceState({ firstSteps: 0 }, "", urlOf(screenBefore(screen, answers.who, sets)));
-  }
-  // Start over forgets everything this browser kept.
-  function forget() {
-    dropDraft(key);
+    window.history.replaceState({ firstSteps: 0 }, "", urlOf(screenBefore(screen)));
   }
   // Leaving on purpose is noted first, so that Home does not lead the Owner back; the way out never waits on its success.
   function away(url: string) {
@@ -119,20 +115,16 @@ function Flow({ context }: { context: FirstStepsContext }) {
     dropDraft(key);
     away(url);
   }
-  async function startOver() {
-    if (made && !(await confirm({ title: "Start the questions again?", description: "Nothing you made is deleted.", confirmLabel: "Start over", destructive: false }))) return;
-    forget();
-    setAnswers(fresh());
-    go("who");
-  }
-
+  // The screens a step opens with have no Back of their own unless the person stepped to them.
+  const inner = screen === "sets" || screen === "set" || screen === "own" || depth() > 0;
   const Screen = SCREENS[screen];
   return (
-    <Shell screen={welcome ? "welcome" : screen} made={made !== null} home={context.hasWorkspace} onBack={welcome || (screen === "who" && !(newcomer && depth() === 1)) ? null : back} onStartOver={() => void startOver()} onLater={() => away("/")}>
-      {welcome
-        ? <Welcome trial={context.trial ?? null} onStart={() => go("who")} />
-        : <Screen key={screen} context={context} answers={answers} update={update} go={go} next={next} leave={leave} />}
-      {dialog}
+    <Shell
+      screen={screen} made={made !== null} home={context.hasWorkspace} lines={stepLines(made, held)}
+      onBack={inner ? back : null} onChange={(to) => go(to)} onLeave={away}
+      facts={context.trial ? <TrialFacts trial={context.trial} /> : null}
+    >
+      <Screen key={screen} context={context} answers={answers} update={update} go={go} leave={leave} />
     </Shell>
   );
 }

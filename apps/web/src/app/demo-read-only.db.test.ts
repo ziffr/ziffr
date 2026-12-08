@@ -90,6 +90,7 @@ const CASES: Record<string, Case> = {
   "auth-actions:signOut": { outside: "signing out, not the demo Workspace" },
   "workspace-import-actions:openImported": { outside: "opens a Workspace of one's own that an import made, never the demo" },
   "first-steps/actions:makeWorkspace": { outside: "First Steps makes a Workspace of one's own, never the demo" },
+  "first-steps/actions:savePicks": { outside: "First Steps sends the demo away; the core refuses it (saveFirstStepsPicks)" },
   "first-steps/actions:saveAnswers": { outside: "the Owner answers First Steps again; the core refuses a demo actor" },
   "first-steps/actions:hideNextStepLine": { outside: "the Owner hides the line about the next open step; the core refuses a demo actor" },
   "first-steps/actions:leaveFirstSteps": { outside: "the Owner leaves First Steps for later; the core refuses a demo actor" },

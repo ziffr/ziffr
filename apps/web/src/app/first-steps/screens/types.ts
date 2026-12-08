@@ -1,14 +1,15 @@
 // What every screen of First Steps gets (spec 0067; GLOSSARY: First Steps).
 import type { TrialWelcome } from "@ziffr/core/trial-welcome";
 import type { FirstStepsAnswers, FirstStepsResume, FirstStepsScreen } from "@ziffr/core/first-steps-screens";
+import type { FirstStepsPicks } from "@ziffr/core/first-steps";
 import type { NewWorkspacePlacement } from "@ziffr/core/new-workspace-placement";
 import type { NewWorkspaceOffer } from "@ziffr/core/trials";
 
 /** One suggested first Metric: its catalog id, name, plain sentence and how often it is due. */
 export type FirstStepsOffer = { id: number; name: string; line: string; often: string; monthly: boolean };
 
-/** What the clean slate's screens show: the name of the first Metric once there is one, and the suggestions. */
-export type FirstStepsClean = { metricName: string | null; offers: FirstStepsOffer[] };
+/** What the clean slate's screens show: the name of the first Metric once there is one, the suggestions and the picks. */
+export type FirstStepsClean = { metricName: string | null; offers: FirstStepsOffer[] } & FirstStepsPicks;
 
 /** What the server tells the browser, and nothing more: the asker's own id (to key their draft), the Workspace they made
  * here with its answers, the Workspaces they may ask to join, and what this Ziffr offers a newcomer. */
@@ -21,7 +22,7 @@ export type FirstStepsContext = {
   joinable: { id: string; name: string; asked: boolean }[];
   /** Whether one more Workspace may be made, and what to say about it; null once the Workspace exists. */
   offer: NewWorkspaceOffer | null;
-  /** The numbers of the trial the new Workspace will be, for the welcome; null where it is none. */
+  /** The numbers of the trial this Workspace is or the new one will be; null where it is none. */
   trial?: TrialWelcome | null;
   /** Which Organisation the new Workspace joins, hosted only; null once the Workspace exists. */
   placement: NewWorkspacePlacement | null;
@@ -40,8 +41,6 @@ export type ScreenProps = {
   update: (patch: Partial<FirstStepsAnswers>) => void;
   /** Opens a screen; `query` adds to its address what the screen shows, such as which set. */
   go: (screen: FirstStepsScreen, query?: Record<string, string>) => void;
-  /** Keeps an answer and opens the next question. */
-  next: (patch: Partial<FirstStepsAnswers>) => void;
   /** Drops the draft and loads a page anew, for when the server has the answers. */
   leave: (url: string) => void;
 };

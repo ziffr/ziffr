@@ -9,10 +9,9 @@ import { SetScreen } from "./set";
 import { SetsScreen } from "./sets";
 import type { ScreenProps } from "./types";
 import { ValueScreen } from "./value";
-import { WhoScreen } from "./who";
 import { WorkspaceScreen } from "./workspace";
 
 /** Every screen, by the name `?step=` takes. */
 export const SCREENS: Record<FirstStepsScreen, ComponentType<ScreenProps>> = {
-  who: WhoScreen, workspace: WorkspaceScreen, sets: SetsScreen, set: SetScreen, first: FirstScreen, own: OwnScreen, value: ValueScreen, sender: SenderScreen, done: DoneScreen,
+  workspace: WorkspaceScreen, sets: SetsScreen, set: SetScreen, first: FirstScreen, own: OwnScreen, value: ValueScreen, sender: SenderScreen, done: DoneScreen,
 };

@@ -551,7 +551,7 @@ The ZIP file of everything Ziffr keeps about some Metrics, which their Metric Ow
 _Avoid_: Backup, dump, archive, full export
 
 **First Steps**:
-The guided start of a new Workspace (spec 0067): two questions (who will use it, the Workspace name), then a ready-made set or an empty start and a first value (spec 0080), ending with a first value the Owner sends in. It belongs to the Owners of the Workspace it made, at first the one who answered it: Admins, Members and Guests are never led to it. Not the section "First steps" of a Pack Guide.
+The guided start of a new Workspace (spec 0067, 0093): four steps on one screen (your Workspace, your first number, which is a Metric or a ready-made set, sending its first value, who sends it from now on), ending with a first value the Owner sends in. It belongs to the Owners of the Workspace it made, at first the one who answered it: Admins, Members and Guests are never led to it. Not the section "First steps" of a Pack Guide.
 _Avoid_: Wizard, onboarding, tour
 
 **Setup Guide**:

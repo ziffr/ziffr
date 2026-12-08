@@ -4,7 +4,7 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createFirstStepsWorkspace, hideFirstStepsLine, noteFirstStepsLeft, saveFirstStepsAnswers } from "@ziffr/core/first-steps";
+import { createFirstStepsWorkspace, hideFirstStepsLine, noteFirstStepsLeft, saveFirstStepsAnswers, saveFirstStepsPicks } from "@ziffr/core/first-steps";
 import { makeFirstMetric } from "@ziffr/core/first-steps-metric";
 import { firstStepsSet, firstStepsSets } from "@ziffr/core/first-steps-sets";
 import { numberStyleOf } from "@ziffr/core/workspace-settings";
@@ -35,10 +35,18 @@ async function drawnFor(workspaceId: string) {
   return actor;
 }
 
-/** Saves the answers again, after Start over, in the Workspace the screen was drawn for. */
+/** Saves the answers again, after Change, in the Workspace the screen was drawn for. */
 export async function saveAnswers(workspaceId: string, input: unknown): Promise<{ saved: true } | ActionError> {
   return attempt(async () => {
     await saveFirstStepsAnswers(await drawnFor(workspaceId), input);
+    return { saved: true as const };
+  });
+}
+
+/** Saves "Your area" or "Your industry" at the top of the second step; the core checks the pick and who makes it. */
+export async function savePicks(workspaceId: string, input: unknown): Promise<{ saved: true } | ActionError> {
+  return attempt(async () => {
+    await saveFirstStepsPicks(await drawnFor(workspaceId), input);
     return { saved: true as const };
   });
 }

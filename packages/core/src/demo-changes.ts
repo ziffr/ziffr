@@ -100,6 +100,7 @@ const OUTSIDE: readonly string[] = [
   "auth-actions:switchWorkspace",
   "first-steps/actions:makeWorkspace",
   "first-steps/actions:saveAnswers",
+  "first-steps/actions:savePicks",
   "first-steps/actions:addFirstMetric",
   "first-steps/actions:hideNextStepLine",
   "first-steps/actions:leaveFirstSteps",

@@ -1,7 +1,7 @@
 // First Steps' answers in the browser (spec 0067; GLOSSARY: First Steps): what is read back from the browser's storage,
 // what the browser's settings propose, and which screen `?step=` opens.
 import { describe, expect, it } from "vitest";
-import { NO_ANSWERS, questionScreens, screenBefore, screenFor } from "@ziffr/core/first-steps-screens";
+import { NO_ANSWERS, screenBefore, screenFor } from "@ziffr/core/first-steps-screens";
 import { browserDefaults } from "./browser";
 import { draftKey, readDraft } from "./draft";
 
@@ -12,7 +12,7 @@ describe("the kept draft", () => {
   });
 
   it("reads back what was answered", () => {
-    const answers = { ...NO_ANSWERS, who: "team", name: "Corner Shop", country: "DE", currency: "EUR", timeZone: "Europe/Berlin", weekStart: 1 };
+    const answers = { ...NO_ANSWERS, name: "Corner Shop", country: "DE", currency: "EUR", timeZone: "Europe/Berlin", weekStart: 1 };
     expect(readDraft(JSON.stringify(answers))).toEqual(answers);
   });
 
@@ -38,47 +38,24 @@ describe("the browser's own settings", () => {
 });
 
 describe("the screen a step opens", () => {
-  it("starts at the first question and shows the Workspace screen only once it is answered", () => {
-    expect(screenFor(null, null, null)).toBe("who");
-    expect(screenFor("workspace", null, null)).toBe("who");
-    expect(screenFor("role", "me", null)).toBe("who");
-    expect(screenFor("sets", "team", null)).toBe("workspace");
-    expect(screenFor("nonsense", "team", null)).toBe("who");
+  it("is the Workspace screen while there is none, also for an old address", () => {
+    for (const asked of [null, "who", "sets", "first", "nonsense"]) expect(screenFor(asked, null), String(asked)).toBe("workspace");
+    expect(screenFor("who", "value")).toBe("workspace");
   });
 
-  it("resumes where the Workspace is, and opens its questions again", () => {
-    expect(screenFor(null, "team", "start")).toBe("sets");
-    expect(screenFor("start", "team", "start")).toBe("sets");
-    expect(screenFor(null, "team", "sender")).toBe("sender");
-    expect(screenFor("who", "team", "value")).toBe("who");
-    expect(screenFor("workspace", "team", "value")).toBe("workspace");
-    expect(screenFor("first", "me", "start")).toBe("first");
+  it("resumes where the Workspace is, starting at the suggestions", () => {
+    expect(screenFor(null, "start")).toBe("first");
+    expect(screenFor("start", "start")).toBe("first");
+    expect(screenFor(null, "sender")).toBe("sender");
+    expect(screenFor(null, "finished")).toBe("done");
+    expect(screenFor("workspace", "value")).toBe("workspace");
+    expect(screenFor("sets", "start")).toBe("sets");
   });
 
-  it("never shows a person alone the sets while there is none for them", () => {
-    for (const asked of [null, "sets", "set", "nonsense"]) expect(screenFor(asked, "me", "start"), String(asked)).toBe("first");
-    for (const asked of ["sets", "set"]) {
-      expect(screenFor(asked, "me", "value"), asked).toBe("first");
-      expect(screenFor(asked, "me", null), asked).toBe("workspace");
-      expect(screenFor(asked, "team", "start"), asked).toBe(asked);
-    }
-    // Where there is a set for them, the choice is back.
-    expect(screenFor(null, "me", "start", true)).toBe("sets");
-  });
-
-  it("steps back past the sets only where there are some", () => {
-    expect(screenBefore("first", "me", false)).toBe("workspace");
-    expect(screenBefore("value", "me", false)).toBe("first");
-    expect(screenBefore("own", "me", false)).toBe("first");
-    expect(screenBefore("workspace", "me", false)).toBe("who");
-    expect(screenBefore("first", "team", true)).toBe("sets");
-    expect(screenBefore("set", "team", true)).toBe("sets");
-    expect(screenBefore("sets", "team", true)).toBe("workspace");
-  });
-
-  it("asks two questions at most", () => {
-    expect(questionScreens(null)).toEqual(["who"]);
-    expect(questionScreens("me")).toEqual(["who", "workspace"]);
-    expect(questionScreens("team")).toEqual(["who", "workspace"]);
+  it("steps back the way it came", () => {
+    expect(screenBefore("set")).toBe("sets");
+    for (const screen of ["sets", "own", "value"] as const) expect(screenBefore(screen), screen).toBe("first");
+    expect(screenBefore("sender")).toBe("value");
+    expect(screenBefore("first")).toBe("workspace");
   });
 });
