@@ -174,6 +174,7 @@ describe("an Approval's message", () => {
     const unseen = await asApprover(s.cleo);
     expect(unseen).not.toContain("Period before");
     expect(unseen).not.toContain("Target");
-    expect(unseen).not.toContain("40");
+    // Without the addresses, whose task numbers can hold "40" by chance.
+    expect(unseen.replace(/https:\S+/g, "")).not.toContain("40");
   });
 });

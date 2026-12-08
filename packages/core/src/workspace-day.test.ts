@@ -63,6 +63,7 @@ const ALLOWED: Record<string, [places: number, why: string]> = {
   "packages/core/src/tips.ts": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/tokens.ts": [1, "Whether a Stand-in's Token has expired."],
   "packages/core/src/trial-example.ts": [1, "Which View Links still work: an expiry."],
+  "packages/core/src/trial-summary.ts": [1, "The day of the last summary, in UTC across Workspaces; not a day of a Period."],
   "packages/core/src/trial-feed-key.ts": [2, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/usage-calls.ts": [1, "Usage is counted in UTC days."],
   "packages/core/src/view-links.ts": [5, "The last day a key, link or token works: an expiry, not a day of a Period."],
