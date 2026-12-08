@@ -103,6 +103,7 @@ Set these where the app runs. `.env.example` has them all with a comment each.
 | `ZIFFR_FEEDBACK_PROMPT` | `true` to ask signed-in people now and then whether they like Ziffr (with a link to the repository on GitHub), `false` never; off unless set, on for hosted Ziffr; or choose on the Installation settings page |
 | `ZIFFR_TIPS` | `true` to offer Tips by email to people who say yes; off unless set; or choose on the Installation settings page |
 | `ZIFFR_WELCOME_MAIL` | `true` to send one welcome email to each new person; off unless set; meant for hosted Ziffr (it links Ziffr's own guide and YouTube channel); or choose on the Installation settings page |
+| `ZIFFR_TRIAL_SUMMARY` | hosted Ziffr only: `true` to email the Installation Admins a daily summary of new trials; off unless set; or choose on the Installation settings page |
 | `ZIFFR_FEEDBACK_PER_DAY` | The most feedback the whole Installation takes in 24 hours, central version (ziffr.net) only; 20 to 100,000, `200` unless set; or choose on the Installation settings page |
 | `ZIFFR_USER_GUIDE_URL` | Where the app's "User guide" link leads, if your team keeps its guide elsewhere; without it, Ziffr's own guide at `/guide` ([user guide](../user-guide/README.md)) |
 | `ZIFFR_USER_GUIDE_DIR` | A folder of guide chapters other than `docs/user-guide`, such as a translated copy, optional |

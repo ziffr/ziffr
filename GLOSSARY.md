@@ -880,6 +880,10 @@ _Avoid_: Notification settings, subscription centre
 One short mail to a person who has just joined, sent once, where the Installation has it switched on (meant for hosted Ziffr): what Ziffr is, the one next step, the user guide, the YouTube channel, Your channels and the Emails page. The Owner of a Trial Workspace also reads the trial's terms; a colleague who joined gets a shorter one. Only for a person who made their sign-in after it was switched on and is an Owner, Admin or Member: never the demo, a Guest, a Contact or a Release List Recipient. Its words are fixed and name no person or Workspace. Not a Tip (which needs the person's yes) and not an Invitation.
 _Avoid_: Onboarding mail, welcome message
 
+**Trial Summary**:
+One email a day to the Installation Admins about the trials that started since the last one, where the Installation has it switched on (off unless chosen): each new Trial Workspace's name, its Owners' names, when it started and ends, newest first and at most 20, and how many trials are running and how many customers (Organisations with a paid plan) there are. Sent only when a trial started; never the demo or a Practice Workspace.
+_Avoid_: Trial digest, admin report
+
 **Share**:
 Giving another user or a Group access to a metric or a dashboard. Sharing a dashboard also gives view access to every metric on it.
 _Avoid_: Invite, publish
