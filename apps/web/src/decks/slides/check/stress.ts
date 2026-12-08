@@ -18,7 +18,7 @@ const wave = (from: number, by: number, count = 12) => run(count, (i) => from + 
 const flat = (v: number) => () => v;
 
 /** The shapes of numbers a slide must stand. */
-export const SHAPES: Record<string, Shape> = {
+const SHAPES: Record<string, Shape> = {
   "target far above": { values: wave(110, 15), aim: flat(1000) },
   "target far below": { values: wave(1100, 90), aim: flat(12) },
   "target jumps": { values: wave(300, 40), aim: (i) => (i % 3 ? 320 : 900) },
