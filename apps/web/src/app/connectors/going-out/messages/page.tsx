@@ -11,7 +11,6 @@ export default async function MessagesPage() {
         {actor.role !== "guest" && <Row href="/connectors/who-gets-what" title="Who gets what" status="How each person is asked and told" />}
         <Row href="/connectors/outbox" title="Outbox" status="What Ziffr sent, as it looks on the other side" />
       </Rows>
-      <p className="text-sm text-muted-foreground">Ticket systems are not available yet: tickets stay in the Outbox.</p>
     </SubPage>
   );
 }

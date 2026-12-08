@@ -8,7 +8,7 @@ import { appsView } from "./apps-data";
 import { APP_LABEL, type ChannelId } from "./channel-row";
 import { OptedOutNote } from "./opted-out";
 import { PracticePanel } from "./practice-panel";
-import { Row, Rows } from "./rows";
+import { HowTo, Row, Rows } from "./rows";
 
 export default async function ConnectorsPage({ searchParams }: { searchParams: Promise<{ account?: string }> }) {
   const [{ actor, guest, apps, connected }, demo, { account }] = await Promise.all([appsView(), isDemo(), searchParams]);
@@ -29,6 +29,7 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
           {!demo && !guest && <Row href="/settings/assistants" title="AI assistants" status="Claude and others" />}
         </Rows>
       )}
+      {!demo && !guest && <HowTo path="user-guide/your-settings/#connecting-an-assistant">How to connect an AI assistant</HowTo>}
     </div>
   );
 }

@@ -1,6 +1,6 @@
-// Access Keys in the workspace settings (spec 0006, ticket #96; GLOSSARY: Access Key, Access Log), moved from the
-// Team page: a person's own keys, and for Owners and Admins every key of the workspace who has a Calendar Link, and the Workspace's Spreadsheet
-// Links with the Owner's switch (spec 0092).
+// Your Access Keys (specs 0006, 0095; GLOSSARY: Access Key, Access Log). Security: only the person's own keys and their
+// log are handed to the browser, whatever the role. Every key of the Workspace, for Owners and Admins, is on
+// Connectors → Going out; Calendar Links and Spreadsheet Links are under "Links that show data" there.
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentActor } from "@/lib/viewer";

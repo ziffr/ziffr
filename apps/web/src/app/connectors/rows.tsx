@@ -44,5 +44,10 @@ export function SubPage({ tab, also, children }: { tab: keyof typeof BACK; also?
   );
 }
 
+/** A quiet link under a tab's card to the written steps (#2290), on the docs site. */
+export function HowTo({ path, children }: { path: string; children: React.ReactNode }) {
+  return <p><a href={`https://docs.ziffr.net/${path}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">{children}</a></p>;
+}
+
 /** "1 Feed", "3 Feeds". */
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
