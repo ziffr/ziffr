@@ -29,11 +29,13 @@ export const TIPS: readonly Tip[] = [
   {
     id: "pack", heading: "Start with a Pack", button: "Find a Pack", path: "/settings/packs",
     text: "A Pack brings ready-made Metrics and dashboards for a job like yours. Add one, keep what fits and drop the rest.",
+    picture: picture("pack", "Use this pack is pressed on the Sales Pack. Ziffr then says Sales is set up, with a dashboard and slides to open."),
   },
   {
     id: "report", heading: "Bring your report with you", button: "Add a Pack from a file", path: "/settings/packs",
     text: "Have a monthly report in PowerPoint or PDF? Give it to your AI assistant with our instructions, and it writes a Pack with your Metrics, a dashboard and slides. Check the result before you rely on it.",
     more: { url: "https://docs.ziffr.net/packs-and-themes/powerpoint-to-pack/", label: "Read the instructions" },
+    picture: picture("report", "Under Add a Pack from a file, a file is chosen. Ziffr lists everything the Pack brings before anything is added."),
   },
   {
     id: "reply", heading: "Just reply with the number", button: "See how you are asked", path: "/settings/deliveries",
@@ -48,6 +50,7 @@ export const TIPS: readonly Tip[] = [
   {
     id: "your-way", heading: "Be asked your way", button: "Choose how you are asked", path: "/settings/deliveries",
     text: "Choose where Ziffr reaches you, and set quiet hours so nothing arrives at night.",
+    picture: picture("your-way", "On Your channels, Email is chosen for everything, and quiet hours are set from 18:00 to 08:00."),
   },
   {
     id: "spreadsheet", heading: "Drop a spreadsheet in", button: "Add your values", path: "/paste-values",
@@ -57,6 +60,7 @@ export const TIPS: readonly Tip[] = [
   {
     id: "colleagues", heading: "Bring your colleagues in", button: "Invite your colleagues", path: "/team",
     text: "Invite the people who know the numbers. Each sees only what their role and your sharing allow.",
+    picture: picture("colleagues", "In Members and Groups, Invite is pressed. The invited colleague then shows in the list, with the invitation emailed."),
   },
   {
     id: "stand-in", heading: "Going on holiday? Name a Stand-in", button: "Open your Metrics", path: "/metrics",
@@ -71,6 +75,7 @@ export const TIPS: readonly Tip[] = [
   {
     id: "history", heading: "Ask about a number, right where it is", button: "Pick a Metric", path: "/metrics",
     text: "Every value sent in keeps its history: who sent it and what changed. Ask a question on it, and the answer stays with the number.",
+    picture: picture("history", "A Metric's history lists each value with who sent it. A question to a colleague then shows beside the number."),
   },
   {
     id: "snapshot", heading: "Keep a dashboard as it looked", button: "Open your dashboards", path: "/dashboards",

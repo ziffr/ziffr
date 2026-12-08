@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 import { TIPS } from "@ziffr/core/tips-list";
 import { config } from "./middleware";
 
-/** Tips whose moving picture is not recorded yet; take one out when its file comes. */
-const NO_PICTURE_YET = ["pack", "report", "your-way", "colleagues", "history", "assistant-ideas"];
+/** Tips whose moving picture has nothing real to show yet; take one out when its file comes. */
+const NO_PICTURE_YET = ["assistant-ideas"];
 
 const asksSignIn = (url: string) => unstable_doesMiddlewareMatch({ config, url });
 
