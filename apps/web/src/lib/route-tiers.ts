@@ -57,6 +57,7 @@ export const ROUTE_TIERS = {
   "/settings/appearance": "phone-ok",
   "/settings/assistants": "phone-ok",
   "/settings/deliveries": "phone-ok",
+  "/settings/emails": "phone-ok",
   "/settings/export": "phone-ok",
   "/settings/feeds": "phone-ok",
   "/settings/keys": "phone-ok",

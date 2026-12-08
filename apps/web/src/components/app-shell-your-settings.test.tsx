@@ -38,18 +38,18 @@ const rows = () => [...(list()?.querySelectorAll("a") ?? [])].map((a) => a.textC
 describe("Your settings", () => {
   it("lists the person's pages beside each of them", async () => {
     await show("/settings/profile", account);
-    expect(rows()).toEqual(["Profile", "Channels", "Alerts", "Appearance", "Connected assistants", "Webhooks"]);
+    expect(rows()).toEqual(["Profile", "Channels", "Emails", "Alerts", "Appearance", "Connected assistants", "Webhooks"]);
     expect(list()!.querySelector('[aria-current="page"]')!.textContent).toBe("Profile");
   });
 
   it("gives a Guest no Webhooks", async () => {
     await show("/settings/alerts", { ...account, guest: true, plan: false });
-    expect(rows()).toEqual(["Profile", "Channels", "Alerts", "Appearance", "Connected assistants"]);
+    expect(rows()).toEqual(["Profile", "Channels", "Emails", "Alerts", "Appearance", "Connected assistants"]);
   });
 
-  it("gives the demo only the four pages it has", async () => {
+  it("gives the demo only the five pages it has", async () => {
     await show("/settings/appearance", null, true);
-    expect(rows()).toEqual(["Profile", "Channels", "Alerts", "Appearance"]);
+    expect(rows()).toEqual(["Profile", "Channels", "Emails", "Alerts", "Appearance"]);
   });
 
   it("is not beside other pages", async () => {

@@ -19,7 +19,7 @@ export async function muteHeadsUpMetric(metricId: number) {
   return attempt(async () => {
     await headsUps.muteMetric(await currentActor(), metricId);
     revalidatePath("/analyze");
-    revalidatePath("/settings/deliveries");
+    revalidatePath("/settings/emails");
   });
 }
 
@@ -28,7 +28,7 @@ export async function unmuteHeadsUpMetric(metricId: number) {
   return attempt(async () => {
     await headsUps.unmuteMetric(await currentActor(), metricId);
     revalidatePath("/analyze");
-    revalidatePath("/settings/deliveries");
+    revalidatePath("/settings/emails");
   });
 }
 
@@ -37,6 +37,6 @@ export async function setHeadsUpChoices(input: { show?: boolean; byMessage?: boo
   return attempt(async () => {
     await headsUps.setHeadsUpSettings(await currentActor(), { show: input?.show, byMessage: input?.byMessage });
     revalidatePath("/analyze");
-    revalidatePath("/settings/deliveries");
+    revalidatePath("/settings/emails");
   });
 }

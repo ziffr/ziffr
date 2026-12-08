@@ -1,18 +1,14 @@
 "use client";
 // How Ziffr reaches you (spec 0006, ticket #95; GLOSSARY: Delivery Preference, Channel): one channel for everything or
-// one for each kind, the notice for someone who stopped requests by email, and the monthly unused email. The core lets a
-// person set only their own.
+// one for each kind. The core lets a person set only their own.
 import { shown, unwrap } from "@/lib/action-error";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { NativeSelect } from "@/components/ui/native-select";
 import { setPreference } from "@/app/connector-actions";
-import { setEmailReminders, setUsageDigestOn } from "@/app/settings-actions";
 import { PromptWays } from "@/app/connectors/prompt-ways";
 import { CONNECTORS, type ConnectorId, type PreferenceKind } from "@ziffr/core/connectors/index";
 import { WHATSAPP_COST_NOTICE } from "@ziffr/core/whatsapp-cost-notice";
@@ -73,35 +69,5 @@ export function SendChoices({ viewer, mine, team, usable }: { viewer: string; mi
         </div>
       </details>
     </div>
-  );
-}
-
-/** Shown only to someone who stopped requests for numbers by email, with the way back. `email` says whether Ziffr sends email. */
-export function EmailStopped({ email }: { email: boolean }) {
-  const [pending, start] = useTransition();
-  const [back, setBack] = useState(false);
-  if (back) return null;
-  return (
-    <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-border bg-muted p-3 text-sm">
-      <p className="min-w-0">You stopped requests for numbers by email.{email ? "" : " This Ziffr sends no email."}</p>
-      <Button type="button" variant="outline" className="max-md:min-h-11" disabled={pending}
-        onClick={() => start(async () => { try { unwrap(await setEmailReminders(true)); setBack(true); toast.success("You get them by email again"); } catch (err) { failed(err); } })}>Get them again</Button>
-    </div>
-  );
-}
-
-/** The monthly email to Owners about unused Metrics, dashboards and decks. */
-export function UsageDigest({ on, email }: { on: boolean; email: boolean }) {
-  const [pending, start] = useTransition();
-  const [checked, setChecked] = useState(on);
-  return (
-    <label className="flex min-h-11 items-start gap-3 text-sm">
-      <Checkbox className="mt-0.5" checked={checked} disabled={pending}
-        onCheckedChange={(next) => start(async () => { try { unwrap(await setUsageDigestOn(next)); setChecked(next); toast.success(next ? "You get the monthly email again" : "Stopped"); } catch (err) { failed(err); } })} />
-      <span>
-        Unused items, once a month by email
-        <span className="block text-muted-foreground">Names metrics, dashboards and decks nobody opens. Owners only. It applies to every workspace of yours.{email ? "" : " This Ziffr sends no email."}</span>
-      </span>
-    </label>
   );
 }

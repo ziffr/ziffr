@@ -7,7 +7,7 @@ import { unsubscribePage as page } from "@/lib/unsubscribe-page";
 
 type Ctx = { params: Promise<{ token: string }> };
 
-const gone = () => page("Link does not work", "<p>This link was used already, is too old, or is not known. Nothing changed.</p><p>If you sign in to Ziffr, you can switch the emails on under Your channels.</p>", 404);
+const gone = () => page("Link does not work", "<p>This link was used already, is too old, or is not known. Nothing changed.</p><p>If you sign in to Ziffr, you can switch the emails on under Emails in your settings.</p>", 404);
 
 /** The page that asks before switching them on. */
 export async function GET(_req: Request, ctx: Ctx) {

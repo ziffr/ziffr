@@ -102,6 +102,7 @@ Set these where the app runs. `.env.example` has them all with a comment each.
 | `ZIFFR_DEMO_ADDRESS_KEY` | Only where visitors may change the demo (`ZIFFR_DEMO_CHANGES`, in effect only with `ZIFFR_DEMO_ONLY=1`): a secret of at least 32 characters (`openssl rand -hex 32`) under which changes are counted per network address. See [Running a public demo that visitors may change](#running-a-public-demo-that-visitors-may-change) |
 | `ZIFFR_FEEDBACK_PROMPT` | `true` to ask signed-in people now and then whether they like Ziffr (with a link to the repository on GitHub), `false` never; off unless set, on for hosted Ziffr; or choose on the Installation settings page |
 | `ZIFFR_TIPS` | `true` to offer Tips by email to people who say yes; off unless set; or choose on the Installation settings page |
+| `ZIFFR_WELCOME_MAIL` | `true` to send one welcome email to each new person; off unless set; meant for hosted Ziffr (it links Ziffr's own guide and YouTube channel); or choose on the Installation settings page |
 | `ZIFFR_FEEDBACK_PER_DAY` | The most feedback the whole Installation takes in 24 hours, central version (ziffr.net) only; 20 to 100,000, `200` unless set; or choose on the Installation settings page |
 | `ZIFFR_USER_GUIDE_URL` | Where the app's "User guide" link leads, if your team keeps its guide elsewhere; without it, Ziffr's own guide at `/guide` ([user guide](../user-guide/README.md)) |
 | `ZIFFR_USER_GUIDE_DIR` | A folder of guide chapters other than `docs/user-guide`, such as a translated copy, optional |
@@ -382,8 +383,9 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 
 | Setting | On the page | Example or choices | What it does |
 | --- | --- | --- | --- |
-| `ZIFFR_TIPS` | Tips by email | `true`, `false` | Offered: Home asks each Owner, Admin and Member once, after their first value, and Your channels has the switch. Only a person's own yes counts; never the demo, Guests or Contacts. Empty: off. |
+| `ZIFFR_TIPS` | Tips by email | `true`, `false` | Offered: Home asks each Owner, Admin and Member once, after their first value, and the Emails page has the switch. Only a person's own yes counts; never the demo, Guests or Contacts. Empty: off. |
 | `ZIFFR_TIPS_MAIL_FROM` | Sender of Tips | `Ziffr Tips <tips@example.com>` | An address only for Tips, so that a complaint about one does not hurt the emails that ask for numbers. Your mail server must be allowed to send as it. Empty: the usual sender. |
+| `ZIFFR_WELCOME_MAIL` | Welcome email | `true`, `false` | Meant for hosted Ziffr: it links Ziffr's own user guide and YouTube channel. Sent: one email to each new Owner, Admin and Member who signs up from now on, never to people who are already here, the demo or Guests. Empty: off. |
 
 **Demo**
 

@@ -14,7 +14,7 @@ describe("headsUpMessage", () => {
       "A and B have started moving together.",
       "Changes over 18 months.",
       "This shows what has gone together, not what caused what.",
-      `At most ${WEEKLY_CAP} Heads-ups a week reach you by message; the rest wait under Analyze. You can turn these messages off under Your channels.`,
+      `At most ${WEEKLY_CAP} Heads-ups a week reach you by message; the rest wait under Analyze. You can turn these messages off under Emails in your settings.`,
     ]);
     expect(WEEKLY_CAP).toBe(3);
   });

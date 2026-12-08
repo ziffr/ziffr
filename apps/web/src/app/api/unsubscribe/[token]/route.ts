@@ -13,7 +13,7 @@ type Ctx = { params: Promise<{ token: string }> };
 const unknown = () => page("Link not known", "<p>This link does not work. It may have been sent by an older version of Ziffr.</p>", 404);
 
 /** How someone gets the requests again once the Undo is over. */
-const BACK_LATER = "To get these emails again, sign in to Ziffr, open Your channels and choose Get them again. If you do not sign in to Ziffr, ask the person who asks you for the numbers to have Ziffr send you an email with which you can switch them on.";
+const BACK_LATER = "To get these emails again, sign in to Ziffr, open Emails in your settings and switch them on. If you do not sign in to Ziffr, ask the person who asks you for the numbers to have Ziffr send you an email with which you can switch them on.";
 const KEEPS_COMING = "Questions and tasks for you, and replies in your threads, keep coming.";
 
 /** The longest body read: the Undo's secret or a mail client's one line. */
@@ -36,7 +36,7 @@ export async function GET(_req: Request, ctx: Ctx) {
   const { token } = await ctx.params;
   if (!(await unsubscribeTokenValid(token))) return unknown();
   if (await unsubscribeIsTell(token)) return page("Stop being told by this Workflow?", `<p>You will get no more messages from this Workflow. You can switch them on again in Your settings in Ziffr.</p><form method="post"><button type="submit">Stop them</button></form>`);
-  if (await unsubscribeIsHeadsUp(token)) return page("Stop Heads-ups by message?", `<p>You will get no more Heads-ups by message. They stay in the list under Analyze, and you can switch the messages on again under Your channels in Ziffr.</p><form method="post"><button type="submit">Stop them</button></form>`);
+  if (await unsubscribeIsHeadsUp(token)) return page("Stop Heads-ups by message?", `<p>You will get no more Heads-ups by message. They stay in the list under Analyze, and you can switch the messages on again under Emails in your Ziffr settings.</p><form method="post"><button type="submit">Stop them</button></form>`);
   if (await unsubscribeIsAlert(token)) return page("Pause this Alert?", `<p>You will get no more messages from this Alert. You can switch it on again in Ziffr.</p><form method="post"><button type="submit">Pause it</button></form>`);
   return page("Stop being asked for numbers by email?", `<p>You will get no more requests for numbers or reminders by email from this workspace, and the people whose numbers you send are told. ${KEEPS_COMING}</p><form method="post"><button type="submit">Stop asking me by email</button></form>`);
 }
@@ -52,7 +52,7 @@ export async function POST(req: Request, ctx: Ctx) {
   const stopped = await optOutByToken(token);
   if (!stopped) return unknown();
   if (tell) return page("Stopped", "<p>This Workflow will tell you no more. You can switch it on again in Your settings in Ziffr.</p>");
-  if (heads) return page("Stopped", "<p>You will get no more Heads-ups by message. You can switch them on again under Your channels in Ziffr.</p>");
+  if (heads) return page("Stopped", "<p>You will get no more Heads-ups by message. You can switch them on again under Emails in your settings in Ziffr.</p>");
   if (alert) return page("Paused", "<p>This Alert will send you no more messages. You can switch it on again in Ziffr.</p>");
   // Stopped before: no Undo, which would let whoever holds an old email switch them on.
   if (!stopped.undo) return page("You are not asked by email", `<p>These emails were stopped before, so nothing changed now.</p><p>${BACK_LATER}</p>`);

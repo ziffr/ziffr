@@ -23,6 +23,7 @@ export const HELP_ROUTES: readonly (readonly [string, string])[] = [
   ["/settings/profile", "your-settings"],
   ["/settings/appearance", "your-settings"],
   ["/settings/deliveries", "your-settings"],
+  ["/settings/emails", "your-settings"],
   ["/settings/alerts", "your-settings"],
   ["/settings/assistants", "your-settings"],
   ["/settings/your-webhooks", "your-settings"],
