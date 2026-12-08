@@ -6,7 +6,7 @@
 
 **Ziffr keeps the record of your numbers.** Paperless keeps your documents; Ziffr keeps your numbers. Define the numbers you care about. Ziffr asks people for them when they are due, or people and systems send them in on their own. Every value is kept with its history, where it came from and what people said about it, so a person or an AI assistant can look up any number from any month, without a data warehouse or a BI system. For one person, a team or a business.
 
-- **Ask once, keep it.** A Workflow asks the right people each period, reminds whoever forgets, has unusual values approved and locks the period. People answer where they already are: a form link, an email reply, Slack, Telegram or Microsoft Teams. No account needed.
+- **Ask once, keep it.** A Workflow asks the right people each period, reminds whoever forgets, has unusual values approved and can lock the period. People answer where they already are: a form link, an email reply, Slack, Telegram or Microsoft Teams. No account needed.
 - **Look it up, also for agents.** Search for "cost august" and get the value, how it came to be and the discussion about it. An AI assistant reads the same numbers through the MCP server, with the rights of its person, instead of running a live query on every question.
 - **Yours to run.** Two commands start it with Docker. Source-available, with every version turning AGPL after three years.
 
@@ -17,8 +17,8 @@ Ziffr is in its `0.x` releases: used and tested, but names and settings may stil
 ## What it does
 
 - **Collecting.** Define Metrics from scratch or from the Metric Catalog, with targets, Polarity and a Submission Rule. Values come in through each Submitter's personal form link, by email replies, by replying in [Slack](docs/guides/slack.md), [Telegram](docs/guides/telegram.md) or [Microsoft Teams](docs/guides/teams.md), in a sentence such as "KW 46: 2" (in six languages), from a pasted or dropped spreadsheet, through the [API](docs/guides/api.md), from another system such as a CRM or a data warehouse through a [Feed](docs/guides/feeds.md), or from an AI assistant, such as Claude.ai, through the [MCP server](docs/guides/mcp.md). Contacts without an account submit too.
-- **Workflows.** Ask Submitters when a period closes, remind before the Due Date, ask a Stand-in or tell the owner when a value is late, have Unusual Values approved, and lock the period. They run on their own each morning in the workspace's time zone ([scheduled jobs](docs/guides/jobs.md)).
-- **The record.** Every value keeps who sent it, when, through which Source and what happened to it: replaced, Correction proposed and accepted, approved, locked. Questions and tasks on a value are answered in a Thread or by replying to the email. Search (⌘K) finds a value by words such as "churn march 2026". By default nothing is ever deleted; a Retention per Metric can condense or delete old values, only when you turn it on.
+- **Workflows.** Ask Submitters when a period closes, remind before the Due Date, ask a Stand-in or tell the owner when a value is late, have Unusual Values approved, and lock the period if you want that. They run on their own once a day, at 08:00 in the workspace's time zone unless you choose another hour ([scheduled jobs](docs/guides/jobs.md)).
+- **The record.** Every value keeps who sent it, when, through which Source and what happened to it: replaced, Correction proposed and accepted, approved, locked. Questions and tasks on a value are answered in a Thread or by replying to the email. Search (⌘K) finds a value by words such as "churn march 2026". In a Workspace you keep, Ziffr deletes no value on its own; a Retention per Metric can condense or delete old values, only when you turn it on.
 - **Seeing the numbers.** Drag-and-drop dashboards of Widgets and Findings, read as a grid or top to bottom, Snapshots that fix a dashboard to one period, an Analysis Canvas (forecast, correlation, drivers), comparisons against earlier periods and targets, and decks exported to PowerPoint or PDF.
 - **Telling you.** Alerts tell a person when a value reaches a share of its target, crosses a number, changes more than expected or is not in on time. Signed Webhooks and ready-made n8n templates carry questions and tasks to other tools.
 - **Your own Views and Analyses, without code.** [View Designs](docs/guides/view-designs.md) and [Analysis Recipes](docs/guides/analysis-recipes.md) are plain files Ziffr checks and draws with its own renderer and verified functions. [Packs](docs/guides/packs.md) bundle Metrics, dashboards, Workflows and more for others to install.
@@ -36,7 +36,7 @@ The screenshots show the demo's made-up online shop.
 
 ## Try it
 
-**The demo.** Try it at **[demo.ziffr.net](https://demo.ziffr.net)**, nothing to install. "Try the demo" opens a made-up 15-person online shop, without an account; everyone shares it, and it starts fresh every 15 minutes. For a Workspace of your own, [hosted Ziffr](https://app.ziffr.net) has a 14-day trial. Its data is generated relative to today, so last month's cost spike stays last month. Switch between its people with "View as" and reset it with ↺ in the header. The guided tour (bottom right) walks through defining a Metric, capturing a value, building a dashboard, asking a question, analysing, and making a deck.
+**The demo.** Try it at **[demo.ziffr.net](https://demo.ziffr.net)**, nothing to install. "Try the demo" opens a made-up 15-person online shop, without an account; everyone shares it, and what visitors change is gone within 15 minutes. Its data is generated relative to today, so last month's cost spike stays last month. Switch between its people with "Viewing as". The guided tour on Home walks through looking at a dashboard, seeing what others see, analysing, opening a deck, capturing a value and defining a Metric. For a Workspace of your own, [hosted Ziffr](https://app.ziffr.net) has a 14-day trial.
 
 **Locally.** Needs Node 22, pnpm 10 (`corepack enable` sets up the version this repository names), Docker, and the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) (`brew install supabase/tap/supabase` on macOS; CI uses 2.116).
 
@@ -48,9 +48,9 @@ pnpm prototype:reset         # wipe the local database and re-seed the demo
 pnpm prototype:stop          # stop local Supabase
 ```
 
-Local Supabase also runs Mailpit at http://127.0.0.1:55424, where every email Ziffr sends lands when `ZIFFR_SMTP_URL=smtp://127.0.0.1:55425`.
+Local Supabase also runs Mailpit at http://127.0.0.1:55424, where every email Ziffr sends lands when `ZIFFR_SMTP_URL=smtp://127.0.0.1:55425` and `ZIFFR_MAIL_FROM` are set.
 
-**The user guide.** [docs/user-guide](docs/user-guide/01-what-ziffr-is.md) explains Ziffr without technical words: what it is, its ideas, how it is built and connected, templates, getting started, and a glossary taken from GLOSSARY.md. The app shows it at `/guide`.
+**The user guide.** [docs/user-guide](docs/user-guide/01-what-ziffr-is.md) explains Ziffr without technical words: what it is, its ideas, how it is built and connected, templates, getting started, how numbers are kept, the screens one by one, and a glossary taken from GLOSSARY.md. The app shows it at `/guide`.
 
 **On your own servers.** Ziffr is source-available, and you can run it yourself with Docker:
 
@@ -64,18 +64,16 @@ docker compose up -d                       # http://localhost; set ZIFFR_DOMAIN 
 ## Not there yet
 
 - [WhatsApp](docs/guides/whatsapp.md) is a preview that whoever runs Ziffr switches on, and it has not yet been tried with a real Meta account.
-- The ticket-system Connector is simulated: the Connectors and Sources pages let you play the other side.
-- Analyses, Views and Sources are built in; the seams for plugging in others are marked in `apps/web/src/views` and `apps/web/src/sources`.
 
 ## Working on Ziffr
 
 [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) are the standards; [GLOSSARY.md](GLOSSARY.md) is the vocabulary. Bigger changes start as a spec in [docs/specs](docs/specs/README.md); hard-to-reverse decisions are in [docs/adr](docs/adr). How Ziffr is secured: [docs/security/threat-model.md](docs/security/threat-model.md).
 
 ```sh skip="runs CI's checks"
-pnpm typecheck && pnpm lint && pnpm test   # what CI runs on every pull request
+pnpm typecheck && pnpm lint && pnpm test   # the main checks; CI runs more
 pnpm --filter @ziffr/core test:db          # the core against the local database
 ```
 
 ## License
 
-Ziffr is **source-available** under the [Business Source License 1.1](LICENSE): use it, change it and run it yourself, also commercially inside your organisation; offering it to others as a hosted or managed service is reserved. Consultants may set it up and support it for a client, but not run it for them ([ADR 0009](docs/adr/0009-no-managed-service-by-others.md)). Each version becomes AGPL-3.0 three years after release. The paid features in [`ee/`](ee/README.md), such as Release Lists, are under a [license of their own](ee/LICENSE). The SDK, the MCP server, the feed kit, the SQL, GitHub and usage Feeds, the Pack format, the extension kit, figures and the design tokens are MIT, and the connector kit will be. The MIT license does not cover the Ziffr mark, wordmark or name ([trademark note](packages/design-tokens/brand/TRADEMARK.md)). Why: [ADR 0002](docs/adr/0002-source-available-license.md).
+Ziffr is **source-available** under the [Business Source License 1.1](LICENSE): use it, change it and run it yourself, also commercially inside your organisation; offering it to others as a hosted or managed service is reserved. Consultants may set it up and support it for a client, but not run it for them ([ADR 0009](docs/adr/0009-no-managed-service-by-others.md)). Each version becomes AGPL-3.0 three years after release. The paid features in [`ee/`](ee/README.md), such as Release Lists, are not under the BSL but under a [license of their own](ee/LICENSE), whose text is still to be written: until then it grants no right beyond reading that code. The SDK, the MCP server, the feed kit, the SQL, GitHub and usage Feeds, the Pack format, the extension kit, figures and the design tokens are MIT, and the connector kit will be. The MIT license does not cover the Ziffr mark, wordmark or name ([trademark note](packages/design-tokens/brand/TRADEMARK.md)). Why: [ADR 0002](docs/adr/0002-source-available-license.md).
