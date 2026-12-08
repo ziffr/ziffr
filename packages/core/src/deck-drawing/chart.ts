@@ -170,6 +170,28 @@ export function chartTitle(pen: Pen, measure: Measure, at: { x: number; y: numbe
   ];
 }
 
+/** Where a change's words stand over its two categories, and the bracket's lines: none where a leg would be long, since
+ * legs down much of the chart say less than the words alone. */
+function bracketAt(pen: Pen, [left, right]: [number, number], wide: Box, { box, plot }: { box: Box; plot: Box }, drawn: { solids: Box[]; segments: [Point, Point][] }): { words: Box; legs: Obj[] } {
+  const head = box.y + wide.h + 8;
+  /** Where the leader to a category ends: clear above whatever stands there. */
+  const foreOf = (centre: number) => Math.min(plot.y + plot.h, ...drawn.solids.filter((s) => s.x <= centre && centre <= s.x + s.w).map((s) => s.y)) - 6;
+  const fores = [foreOf(left), foreOf(right)] as const;
+  const wordsAt = (across: number): Box => ({ ...wide, x: Math.max(box.x, Math.min(wide.x, plot.x + plot.w - wide.w)), y: across - wide.h - 8 });
+  /** Whether the words and the line across have nothing in their way at this height. */
+  const clear = (across: number) =>
+    [wordsAt(across), { x: left, y: across - 2, w: right - left, h: 4 }].every(
+      (b) => !drawn.solids.some((s) => overlaps(s, b)) && !drawn.segments.some(([p, q]) => crosses(p, q, b)),
+    );
+  // Down to just over the two categories where there is room, else in the band at the top.
+  const low = Math.max(head, Math.min(...fores) - 14);
+  const across = clear(low) ? low : head;
+  if (Math.max(...fores) - across > LEG) return { words: wordsAt(across), legs: [] };
+  const thin = { color: "muted" as const, width: 1 };
+  const [a, b] = [Math.max(across + 8, fores[0]), Math.max(across + 8, fores[1])];
+  return { words: wordsAt(across), legs: [pen.line([left, across], [right, across], thin), pen.line([left, across], [left, a], thin), pen.line([right, across], [right, b], { ...thin, arrow: true })] };
+}
+
 /** Draws a chart into a box. */
 export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec): { object: GroupObj; scale: ChartScale; endRoom: number } {
   const kindOf = (s: ChartSeries) => s.as ?? spec.kind;
@@ -421,27 +443,10 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
   }
 
   if (bracket) {
-    const [left, right, head] = [x(bracket.from), x(bracket.to), box.y + labelHeight + 8];
-    /** Where the leader to a category ends: clear above whatever stands there. */
-    const foreOf = (centre: number) => Math.min(plot.y + plot.h, ...[...solids, ...taken].filter((s) => s.x <= centre && centre <= s.x + s.w).map((s) => s.y)) - 6;
-    const fores = [foreOf(left), foreOf(right)] as const;
-    const wide = around(bracket.words, (left + right) / 2, box.y, true);
-    const wordsAt = (across: number): Box => ({ ...wide, x: Math.max(box.x, Math.min(wide.x, plot.x + plot.w - wide.w)), y: across - labelHeight - 8 });
-    /** Whether the words and the line across have nothing in their way at this height. */
-    const clear = (across: number) =>
-      [wordsAt(across), { x: left, y: across - 2, w: right - left, h: 4 }].every(
-        (b) => ![...solids, ...taken].some((s) => overlaps(s, b)) && !segments.some(([p, q]) => crosses(p, q, b)),
-      );
-    // Down to just over the two categories where there is room, else in the band at the top.
-    const low = Math.max(head, Math.min(...fores) - 14);
-    const across = clear(low) ? low : head;
-    // Legs down much of the chart say less than the words alone.
-    if (Math.max(...fores) - across <= LEG) {
-      const thin = { color: "muted" as const, width: 1 };
-      const [a, b] = [Math.max(across + 8, fores[0]), Math.max(across + 8, fores[1])];
-      marks.push(pen.line([left, across], [right, across], thin), pen.line([left, across], [left, a], thin), pen.line([right, across], [right, b], { ...thin, arrow: true }));
-    }
-    labels.push(pen.text(wordsAt(across), [bracket.words], { size, line: LINE_HEIGHT, color: "ink", bold: true, align: "center", wrap: false }));
+    const wide = around(bracket.words, (x(bracket.from) + x(bracket.to)) / 2, box.y, true);
+    const drawn = bracketAt(pen, [x(bracket.from), x(bracket.to)], wide, { box, plot }, { solids: [...solids, ...taken], segments });
+    marks.push(...drawn.legs);
+    labels.push(pen.text(drawn.words, [bracket.words], { size, line: LINE_HEIGHT, color: "ink", bold: true, align: "center", wrap: false }));
   }
 
   if (columns.length) marks.push(pen.line([plot.x, y(Math.max(low, Math.min(0, high)))], [plot.x + plot.w, y(Math.max(low, Math.min(0, high)))], { color: "muted" }));
