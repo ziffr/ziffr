@@ -1,7 +1,7 @@
 // The one card of the Plan and billing page (spec 0029, ticket #266; GLOSSARY: Plan, Trial Workspace, Workspace Limit,
 // Workspace Export, Billing Owner): what the Workspace is on, how many Metrics it holds of how many, the way to buy, the
 // Workspaces the person pays for, who pays, and the downloads. Owners and Admins get the plan and usage; the trial's own
-// links are the Owner's (`owner`), `cloud` and `offer` the Billing Owner's. No price and no renewal date: Ziffr holds none.
+// links are the Owner's (`owner`), `cloud` and `offer` the Billing Owner's; `managedIn` names where a plan bought elsewhere is managed. No price and no renewal date: Ziffr holds none.
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -22,11 +22,11 @@ const LABEL = "text-sm text-muted-foreground";
 export type RunningTrial = { endsAt: string; daysLeft: number; keeps: boolean; metrics: number; afterwards: number | null };
 
 /** A button that hands the Billing Owner over to Ziffr Cloud: a form post with a token (spec 0029). */
-function Handover({ to, children, primary = false }: { to: "size" | "billing"; children: React.ReactNode; primary?: boolean }) {
+function Handover({ to, children, primary = false, quiet = false }: { to: "size" | "billing" | "cancel"; children: React.ReactNode; primary?: boolean; quiet?: boolean }) {
   return (
     <form method="post" action="/settings/size/handover">
       <input type="hidden" name="to" value={to} />
-      <Button type="submit" variant={primary ? "default" : "outline"} size="lg" className="min-h-11 w-full">{children}</Button>
+      <Button type="submit" variant={primary ? "default" : quiet ? "ghost" : "outline"} size="lg" className="min-h-11 w-full">{children}</Button>
     </form>
   );
 }
@@ -41,7 +41,7 @@ function holdsWords(p: BoughtPlan): string | null {
 }
 
 /** The card of the Plan and billing page, which the banner and the emails link to. `framed`: the page can show the plans itself. `children` is the line on who pays. */
-export function PlanCard({ usage: u, plan = null, trial: running, owner = false, offer, cloud = false, framed = false, paid = [], children }: { usage: Usage | null; plan?: BoughtPlan | null; trial: RunningTrial | null; owner?: boolean; offer: UpgradeOffer | null; cloud?: boolean; framed?: boolean; paid?: PaidWorkspace[]; children?: React.ReactNode }) {
+export function PlanCard({ usage: u, plan = null, trial: running, owner = false, offer, cloud = false, managedIn = null, framed = false, paid = [], children }: { usage: Usage | null; plan?: BoughtPlan | null; trial: RunningTrial | null; owner?: boolean; offer: UpgradeOffer | null; cloud?: boolean; managedIn?: string | null; framed?: boolean; paid?: PaidWorkspace[]; children?: React.ReactNode }) {
   // A bought plan has a name of its own, even while a trial's date is still there.
   const trial = u?.label || plan ? null : running;
   const coming = plan?.scheduled;
@@ -56,7 +56,7 @@ export function PlanCard({ usage: u, plan = null, trial: running, owner = false,
         {unpaid && (
           <div className={`${PART} flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}>
             <p className="min-w-0 text-sm font-medium text-destructive">
-              {`The last payment did not go through. ${cloud ? "Update your card" : "Ask the Billing Owner to update the card"} before ${dayWords(unpaid.endsOn)} to keep your plan.`}
+              {`The last payment did not go through. ${cloud ? "Update your card" : managedIn ? `Ask the Billing Owner of ${managedIn} to update the card` : "Ask the Billing Owner to update the card"} before ${dayWords(unpaid.endsOn)} to keep your plan.`}
             </p>
             {cloud && <div className="shrink-0"><Handover to="billing" primary>Billing and invoices</Handover></div>}
           </div>
@@ -70,6 +70,7 @@ export function PlanCard({ usage: u, plan = null, trial: running, owner = false,
               ? <p className={`mt-1 ${LABEL}`}>{coming.size ? `Changes to ${coming.size}` : "Ends"} on {dayWords(coming.on)}.</p>
               : u?.next && <p className={`mt-1 ${LABEL}`}>Changes to {u.next.label} on {dayWords(u.next.on)}.</p>}
             {holds && <p className={`mt-1 ${LABEL}`}>{holds}</p>}
+            {managedIn && <p className={`mt-1 break-words ${LABEL}`}>This plan is managed in {managedIn}.</p>}
           </div>
           {cloud && (
             <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
@@ -78,6 +79,10 @@ export function PlanCard({ usage: u, plan = null, trial: running, owner = false,
                 ? <Link href="/settings/plan?view=plans" className={cn(buttonVariants({ variant: offer ? "default" : "outline", size: "lg" }), "min-h-11")}>{offer ? "Upgrade" : "Change plan"}</Link>
                 : <Handover to="size" primary={!!offer}>{offer ? "Upgrade" : "Change plan"}</Handover>}
               {offer?.kind !== "trial" && !unpaid && <Handover to="billing">Billing and invoices</Handover>}
+              {/* Only with a bought plan. Once its end is booked, the way back is billing, where it is taken up again. */}
+              {plan && !offer && (coming && !coming.size
+                ? <Handover to="billing" quiet>Keep my plan</Handover>
+                : <Handover to="cancel" quiet>Cancel plan</Handover>)}
             </div>
           )}
         </div>

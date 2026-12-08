@@ -14,7 +14,7 @@ import { billingOwnerName, billingScreen, workspacesPaidBy } from "@ziffr/core/b
 import { trialStatus } from "@ziffr/core/trial-end";
 import { cloudUrl, handoverOffered } from "@ziffr/core/cloud-api";
 import { upgradeOffer } from "@ziffr/core/upgrade-offer";
-import { organisationBoughtPlan } from "@ziffr/core/plan-status";
+import { organisationBoughtPlan, planManagedIn } from "@ziffr/core/plan-status";
 import { PlanCard } from "../workspace/size-usage";
 import { BillingSection } from "../workspace/billing";
 import { PlanEmbed } from "./plan-embed";
@@ -33,7 +33,9 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const offer = await upgradeOffer(actor).catch(() => null);
   const hosted = handoverOffered(actor);
   // Who may use the handover: the Billing Owner, where there is a Ziffr Cloud. The card's buttons and the framed plans alike.
-  const cloud = hosted && billing?.billingOwner?.id === actor.personId;
+  // A plan bought in another Workspace is managed there: no buttons and no plans here. The core refuses the handover too.
+  const managedIn = await planManagedIn(actor).catch(() => null);
+  const cloud = hosted && !managedIn && billing?.billingOwner?.id === actor.personId;
   const service = cloud ? cloudUrl() : null;
   const plans = !!service && (await searchParams).view === "plans";
   const sub = (paid: number) => (paid ? "Your plan, and the Workspaces you pay for." : "What this Workspace is on, how much of it is used, and who pays.");
@@ -56,7 +58,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const trial = status && numbers ? { endsAt: status.endsAt, daysLeft: status.daysLeft, keeps: status.keeps, metrics: numbers.inTrial, afterwards: hosted && status.keeps ? numbers.afterwards : null } : null;
   return (
     <FormPage title="Plan and billing" sub={sub(paid.length)}>
-      <PlanCard usage={usage} plan={plan} trial={trial} owner={actor.role === "owner"} offer={offer} cloud={cloud} framed={!!service} paid={paid}>
+      <PlanCard usage={usage} plan={plan} trial={trial} owner={actor.role === "owner"} offer={offer} cloud={cloud} managedIn={managedIn} framed={!!service} paid={paid}>
         {billing
           ? <BillingSection me={actor.personId} billingOwner={billing.billingOwner} pending={billing.pending} owners={billing.owners} />
           : <p className="text-sm">{payer ? <>Billing Owner: <span className="font-medium">{payer}</span>.</> : "This Workspace has no Billing Owner."}</p>}

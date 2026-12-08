@@ -35,5 +35,5 @@ const Scheduled = z.object({ size: plain(60).nullable(), on: z.union([z.iso.date
 const PaymentProblem = z.object({ endsOn: z.iso.date() }).strict();
 
 /** PUT body for one Organisation (Cloud API v2, spec 0086 step 2): its plan and overrides, the shapes of an account's push.
- * `scheduled` and `paymentProblem` left out keep what is stored; null says there is none. */
-export const OrganisationAccess = Account.omit({ account: true }).extend({ paidPlan: z.boolean().optional(), scheduled: Scheduled.nullable().optional(), paymentProblem: PaymentProblem.nullable().optional() });
+ * `scheduled`, `paymentProblem` and `managedBy` (the Workspace that bought the plan) left out keep what is stored; null says there is none. */
+export const OrganisationAccess = Account.omit({ account: true }).extend({ paidPlan: z.boolean().optional(), scheduled: Scheduled.nullable().optional(), paymentProblem: PaymentProblem.nullable().optional(), managedBy: z.uuid().nullable().optional() });

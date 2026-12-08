@@ -33,4 +33,25 @@ describe("PlanCard", () => {
     expect(html(false)).toContain("Ask the Billing Owner to update the card before 2027-01-31");
     expect(html(false)).not.toContain("Billing and invoices");
   });
+
+  it("lets the Billing Owner cancel a bought plan, or keep one whose end is booked", () => {
+    const plan: BoughtPlan = { name: "Team", scheduled: null, paymentProblem: null, pool: null, workspaces: null, people: null, guests: null };
+    const html = (p: BoughtPlan | null, cloud = true) => renderToStaticMarkup(<PlanCard usage={null} plan={p} trial={null} offer={null} cloud={cloud} framed />);
+    expect(html(plan)).toContain('value="cancel"');
+    expect(html(plan)).toContain("Cancel plan");
+    expect(html({ ...plan, scheduled: { size: "Founder", on: "2027-01-31" } })).toContain("Cancel plan");
+    const ending = html({ ...plan, scheduled: { size: null, on: "2027-01-31" } });
+    expect(ending).toContain("Keep my plan");
+    expect(ending).not.toContain('value="cancel"');
+    expect(html(null)).not.toContain("Cancel plan");
+    expect(html(plan, false)).not.toContain("Cancel plan");
+  });
+
+  it("says where a plan bought in another Workspace is managed", () => {
+    const plan: BoughtPlan = { name: "Team", scheduled: null, paymentProblem: { endsOn: "2027-01-31" }, pool: null, workspaces: null, people: null, guests: null };
+    const html = renderToStaticMarkup(<PlanCard usage={null} plan={plan} trial={null} offer={null} managedIn="Acme" />);
+    expect(html).toContain("This plan is managed in Acme.");
+    expect(html).toContain("Ask the Billing Owner of Acme to update the card");
+    expect(html).not.toContain("<form");
+  });
 });

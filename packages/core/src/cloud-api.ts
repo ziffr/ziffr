@@ -9,6 +9,7 @@ import { createHash, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "
 import { Forbidden, type Actor } from "./actor";
 import { recordAudit } from "./audit-log";
 import { billingOwnerOf } from "./billing-owner";
+import { managingWorkspaceName, planManagedElsewhere } from "./paid-plan";
 import { db } from "./db";
 import { recordServiceEvent } from "./installation-admins";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -220,8 +221,8 @@ export async function reopenCloudWorkspace(caller: CloudCaller, workspaceId: str
   return cloudWorkspace(caller, before.id);
 }
 
-/** Where an Owner is handed over to: changing the plan, or billing and invoices. */
-export type HandoverPurpose = "size" | "billing";
+/** Where an Owner is handed over to: changing the plan, billing and invoices, or the step that cancels the plan. */
+export type HandoverPurpose = "size" | "billing" | "cancel";
 
 /** A handover for an Owner: the Ziffr Cloud page to open and the signed token. The token goes in that address's FRAGMENT
  * (`<url>#handover=<token>`, see `handoverAddress`), never in a query string or a body, so no server or log ever sees it. Only the Billing Owner of the Workspace, signed in as
@@ -233,7 +234,7 @@ export async function handover(actor: Actor, purpose: HandoverPurpose, env: Env 
   const key = derived(env, "ziffr/cloud-handover/v1");
   if (!url || !key) throw new Forbidden();
   if (actor.key || actor.workspaceId === DEMO_WORKSPACE_ID || actor.role !== "owner") throw new Forbidden("Only Owners change the plan.");
-  if (purpose !== "size" && purpose !== "billing") throw new Forbidden();
+  if (purpose !== "size" && purpose !== "billing" && purpose !== "cancel") throw new Forbidden();
   await assertMayLeave(actor.workspaceId, "billing");
   const [{ data: m }, { data: w }, { data: p }] = await Promise.all([
     db().from("memberships").select("role").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).maybeSingle(),
@@ -242,6 +243,10 @@ export async function handover(actor: Actor, purpose: HandoverPurpose, env: Env 
   ]);
   // Checked against the database too: the role an Actor carries is the one the session found a moment ago.
   if (m?.role !== "owner" || !w) throw new Forbidden("Only Owners change the plan.");
+  // A bought plan is managed in the Workspace that bought it (owner decision 2026-12-08), whatever the purpose. Asked
+  // before the Billing Owner here, so nobody is told to take billing over where that would not help.
+  const elsewhere = await planManagedElsewhere(actor.workspaceId);
+  if (elsewhere) throw new Forbidden(`This plan is managed in ${await managingWorkspaceName(elsewhere, actor.personId)}. Its Billing Owner changes or cancels it there.`);
   // Only the Billing Owner's account pays, so only they change the plan or open billing (owner decision 2026-12-03). With
   // none (never recorded, or they stopped being an Owner) nobody may, until an Owner takes billing over by consent.
   const payer = await billingOwnerOf(actor.workspaceId);
@@ -278,7 +283,7 @@ function siteOrigin(env: Env): string | null {
 /** A day written YYYY-MM-DD that is a real day of a year from 2000 to 2999. */
 const isDay = (s: string) => /^[2]\d{3}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 
-/** Whether an Owner sees Change plan and Billing and invoices: only where Ziffr Cloud is set up. */
+/** Whether an Owner sees Change plan, Billing and invoices and Cancel plan: only where Ziffr Cloud is set up. */
 export function handoverOffered(actor: Pick<Actor, "role" | "workspaceId">, env: Env = process.env): boolean {
   return cloudUrl(env) !== null && actor.role === "owner" && actor.workspaceId !== DEMO_WORKSPACE_ID;
 }
