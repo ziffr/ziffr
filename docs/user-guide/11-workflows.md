@@ -218,18 +218,20 @@ Only the person who holds an Approval task can decide it. The Approval can move 
 2. the Metric Owner,
 3. the Workflow's owner.
 
-The **Stand-in** is optional and only the Workflow's owner chooses it, in the Approve step or when making the Workflow from a template. A Stand-in is shown the value waiting for them, even if they do not see the Metric otherwise. It cannot be a Guest, a Feed or one of the step's Approvers. The API and AI assistants neither show nor set it.
+The **Stand-in** is optional and only the Workflow's owner chooses it, in the Approve step or when making the Workflow from a template. Only people who see every Metric on the Workflow can be chosen, so naming a Stand-in shows nobody a number; a Stand-in who does not see a Metric later (one added to the Workflow, or access taken away) is passed over for it, and the next save of the Workflow removes them. It cannot be a Guest, a Feed or one of the step's Approvers. The API and AI assistants neither show nor set it.
+
+Stand-ins do not chain: if an Approval was moved or handed to someone else and they are Away too, it goes to the Metric Owner or the Workflow's owner, never to a further Stand-in, else it stays.
 
 If none of the three may take it, it stays with the Approver, and the timeline under **What happened, period by period** says why. Being Away never turns an Approval into a Self-check, and never makes a value count without approval. When the Approver comes back, a moved Approval stays where it is.
 
-**Someone hands it over.** The Approver, the Workflow's owner, and Owners and Admins have **Hand over approval** on the Approval task, on the [value's page](10-metrics.md#a-periods-page) and under **Metrics on it** (there for the period the Workflow is working on). Choose a person under **Who approves instead?** and press **Hand over**. Nobody hands an Approval to themselves. Apart from the Approver, you need to see the Metric to find the button. The list does not look at who is Away: an Approval handed to someone who is Away moves on at the next run.
+**Someone hands it over.** The step's own Approver, the Workflow's owner, and Owners and Admins have **Hand over approval** on the Approval task, on the [value's page](10-metrics.md#a-periods-page) and under **Metrics on it** (there for the period the Workflow is working on). Choose a person under **Who approves instead?** and press **Hand over**. Someone an Approval was moved to, such as a Stand-in, cannot hand it on, unless they own the Workflow or are an Owner or Admin. Nobody hands an Approval to themselves. Apart from the Approver, you need to see the Metric to find the button. The list does not look at who is Away: an Approval handed to someone who is Away moves on at the next run.
 
 **Who may take it**, however it moves:
 
 - never the person the value is from, nor who entered it,
 - never someone who has another step of this value's Approval,
 - never a Guest, a Feed, a blocked person or someone who has left,
-- only someone who already sees the Metric, except the Approver of that step and their Stand-in.
+- only someone who already sees the Metric, except the Approver of that step.
 
 The new Approver gets an ordinary Approval task. The old task is closed: its buttons, replies and links decide nothing any more. The previous Approver is told who has it now and who moved it. The timeline and the **Audit Log** keep from whom, to whom and why, never the value.
 

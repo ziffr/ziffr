@@ -1,7 +1,8 @@
 // Hand over approval (spec 0094; GLOSSARY: Approval): a person moves a waiting Approval to someone else. The Workflow's
-// owner, the Workspace's Owners and Admins and the Approver themselves may, never to themselves: an Admin who could
-// would be able to approve anything. The move itself, its rules, record and notice are the engine's (moveApproval),
-// shared with the move for an Approver who is Away.
+// owner, the Workspace's Owners and Admins and the step's own Approver may, never to themselves: an Admin who could
+// would be able to approve anything. Someone it was moved to cannot hand it on, unless their role lets them anyway.
+// The move itself, its rules, record and notice are the engine's (moveApproval), shared with the move for an Approver
+// who is Away.
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { Forbidden, Refused, type Actor } from "./actor";
@@ -13,7 +14,7 @@ async function holderFor(actor: Actor, actionId: number): Promise<string> {
   // A Guest sees nobody else of the Workspace (GLOSSARY: Guest), so cannot choose among them.
   if (actor.role === "guest") throw new Forbidden();
   const held = await approvalHolder(actor.workspaceId, actionId);
-  const may = held && (held.approverId === actor.personId || held.workflowOwnerId === actor.personId || actor.role === "owner" || actor.role === "admin");
+  const may = held && ((held.approverId === actor.personId && held.holdersOwn) || held.workflowOwnerId === actor.personId || actor.role === "owner" || actor.role === "admin");
   if (!may) throw new Forbidden();
   return held.approverId;
 }

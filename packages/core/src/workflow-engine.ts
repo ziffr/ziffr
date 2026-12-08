@@ -847,10 +847,19 @@ async function waitingApproval(ws: string, actionId: number) {
   return { a, state, ctx };
 }
 
-/** Who a waiting Approval is with and who owns its Workflow, or null. For callers that then check the acting person. */
-export async function approvalHolder(ws: string, actionId: number): Promise<{ approverId: string; workflowOwnerId: string } | null> {
+/** Who a waiting Approval is with and who owns its Workflow, or null. For callers that then check the acting person.
+ * `holdersOwn` is false for someone it was moved to who is not the step's own Approver: they decide it, and cannot hand
+ * it on (spec 0094). */
+export async function approvalHolder(ws: string, actionId: number): Promise<{ approverId: string; workflowOwnerId: string; holdersOwn: boolean } | null> {
   const w = await waitingApproval(ws, actionId);
-  return w ? { approverId: w.a.assignee_id as string, workflowOwnerId: w.ctx.wf.owner_id } : null;
+  if (!w) return null;
+  const approverId = w.a.assignee_id as string;
+  let holdersOwn = !w.a.moved_from;
+  if (!holdersOwn) {
+    const { round } = await roundOf(w.ctx, w.state, w.a);
+    holdersOwn = round.named[round.index] === approverId;
+  }
+  return { approverId, workflowOwnerId: w.ctx.wf.owner_id, holdersOwn };
 }
 
 /** Which of these people may take a waiting Approval (spec 0094), in the order given. */
@@ -865,14 +874,15 @@ export async function approvalTakersAmong(ws: string, actionId: number, personId
 
 /** For a waiting Approval whose Approver is Away on `day` (spec 0094): who takes it, the first of their Stand-in, the
  * Metric's owner and the Workflow's owner who may and is not Away, or nobody. Null when no Approval waits there or its
- * Approver is not Away. */
+ * Approver is not Away. Stand-ins never chain: only a task that is the holder's own has one, never a task Ziffr moved. */
 export async function awayApproval(ws: string, actionId: number, day: string): Promise<{ approverId: string; to: string | null } | null> {
   const w = await waitingApproval(ws, actionId);
   if (!w) return null;
   const approverId = w.a.assignee_id as string;
   if (!(await awayAmong(ws, [approverId], day)).size) return null;
   const { round } = await roundOf(w.ctx, w.state, w.a);
-  const order = [round.step?.standIns?.[round.named[round.index]], w.ctx.m.owner_id, w.ctx.wf.owner_id].filter((p): p is string => Boolean(p));
+  const own = !w.a.moved_from || (Boolean(w.a.moved_by) && round.named[round.index] === approverId);
+  const order = [own ? round.step?.standIns?.[approverId] : undefined, w.ctx.m.owner_id, w.ctx.wf.owner_id].filter((p): p is string => Boolean(p));
   const may = await approvalTakersAmong(ws, actionId, [...new Set(order)]);
   const away = may.length ? await awayAmong(ws, may, day) : new Map<string, string>();
   return { approverId, to: may.find((p) => !away.has(p)) ?? null };

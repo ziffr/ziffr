@@ -2,7 +2,7 @@ import { format } from "date-fns";
 import { currentActor } from "@/lib/viewer";
 import { getNumberStyle, getProfiles, getYearStart } from "@/lib/data";
 import { workflowsView } from "@ziffr/core/page-data";
-import { workflowAskingRun, workflowSchedule } from "@ziffr/core/workflows";
+import { standInChoices, workflowAskingRun, workflowSchedule } from "@ziffr/core/workflows";
 import { periodTimeline, workflowPeriods } from "@ziffr/core/period-timeline";
 import { workflowFillIns } from "@ziffr/core/fill-in-offer";
 import { handOverOffer } from "@ziffr/core/approval-hand-over";
@@ -67,6 +67,8 @@ export default async function WorkflowsPage({ searchParams }: { searchParams: Pr
         dashboards={await snapshotDashboardChoices(actor)}
         numberStyle={await getNumberStyle()}
         handOvers={handOvers}
+        // Ids only, and only for the Workflow's owner: who sees every Metric on it, decided in the core.
+        standInIds={current && current.owner_id === viewer ? await standInChoices(actor, current.id) : null}
         fillIns={current ? await workflowFillIns(actor, current.id) : []}
       />
     </>

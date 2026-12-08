@@ -43,9 +43,8 @@ export async function takerRefusal(round: ApprovalRound, personId: string): Prom
   if (unread) throw new Error("Ziffr could not check this person. Try again in a moment.");
   if (feed?.length) return "A Feed cannot take an Approval.";
   if (await personBlocked(personId)) return "A blocked person cannot take an Approval.";
-  // The step's own Approver, and the Stand-in the Approve step names for them, were chosen for this purpose. Everyone
-  // else must see the Metric already: moving an Approval never shows a number to someone new.
-  const own = round.named[round.index];
-  if (own !== undefined && (own === personId || round.step?.standIns?.[own] === personId)) return null;
+  // The step's own Approver was chosen to approve. Everyone else, a named Stand-in too, must see the Metric already:
+  // neither moving an Approval nor naming a Stand-in ever shows a number to someone new.
+  if (round.named[round.index] === personId) return null;
   return (await visibleMetricIds(round.ws, personId, round.metrics)).has(round.metricId) ? null : "Only someone who sees the Metric can take this Approval.";
 }

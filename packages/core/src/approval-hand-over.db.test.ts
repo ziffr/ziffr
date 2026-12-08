@@ -191,12 +191,44 @@ describe("moving an Approval", () => {
     await expect(approve(s.w.id, second, s.ada)).rejects.toThrow(/cannot be decided by you/);
   });
 
-  it("lets the Stand-in named in the Approve step take it without seeing the Metric", async () => {
+  it("gives the Stand-in named in the Approve step no more sight of the Metric than anyone else", async () => {
     const s = await setup();
     await db().from("workflows").update({ config: { dueWorkingDays: 2, steps: [{ type: "approve", approvers: [s.ada, s.bo], values: "every", standIns: { [s.ada]: s.noa } }, { type: "publish", lock: false }] } }).eq("id", s.workflowId);
+    await expect(moveApproval(s.w.id, s.task, s.noa, { kind: "away" }, { type: "workflow" })).rejects.toThrow(/sees the Metric/);
+    expect((await approvalTakers(s.w.actor(s.sara), s.task)).map((p) => p.id)).not.toContain(s.noa);
+    await s.w.share(s.m.id, s.noa);
     const next = await moveApproval(s.w.id, s.task, s.noa, { kind: "away" }, { type: "workflow" });
+    // Asked again when it is decided.
+    await s.w.unshare(s.m.id, s.noa);
+    await expect(approve(s.w.id, next, s.noa)).rejects.toThrow(/sees the Metric/);
+    await expect(sendBack(s.w.id, next, s.noa, "Check it")).rejects.toThrow(/sees the Metric/);
+    await s.w.share(s.m.id, s.noa);
     await approve(s.w.id, next, s.noa);
     expect((await waits(s.m.id)).task).not.toBe(next);
+  });
+
+  it("is not handed on by someone it was moved to, unless their role lets them", async () => {
+    const s = await setup();
+    const withMia = await handOverApproval(s.w.actor(s.ada, "member"), s.task, s.mia);
+    const mia = s.w.actor(s.mia, "member");
+    expect(await handOverOffer(mia, s.m.id, month())).toBeNull();
+    await expect(approvalTakers(mia, withMia)).rejects.toThrow(Forbidden);
+    await expect(handOverApproval(mia, withMia, s.sara)).rejects.toThrow(Forbidden);
+    expect(await waits(s.m.id)).toEqual({ state: "approval", task: withMia });
+
+    // The Workflow's owner and an Admin keep the right while they hold it.
+    const withWim = await handOverApproval(s.w.actor(s.sara), withMia, s.wim);
+    const wim = s.w.actor(s.wim, "member");
+    expect(await handOverOffer(wim, s.m.id, month())).toBe(withWim);
+    const withAdam = await handOverApproval(wim, withWim, s.adam);
+    const adam = s.w.actor(s.adam, "admin");
+    expect((await approvalTakers(adam, withAdam)).map((p) => p.id)).toContain(s.mia);
+
+    // Back with the step's own Approver, it is theirs to hand over again.
+    const withAda = await handOverApproval(adam, withAdam, s.ada);
+    const ada = s.w.actor(s.ada, "member");
+    expect(await handOverOffer(ada, s.m.id, month())).toBe(withAda);
+    await handOverApproval(ada, withAda, s.mia);
   });
 
   it("asks the same rules again when a moved task is decided", async () => {

@@ -11,7 +11,7 @@ import { workspace } from "./test/db-fixtures";
 import type { WorkflowStep } from "./types";
 import { approve, getState, onValue, runWorkflows } from "./workflow-engine";
 import { createWorkflowFromTemplate } from "./workflow-templates";
-import { saveWorkflow, setMetricWorkflow } from "./workflows";
+import { saveWorkflow, setMetricWorkflow, standInChoices } from "./workflows";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); vi.restoreAllMocks(); });
@@ -20,7 +20,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 type Approve = Extract<WorkflowStep, { type: "approve" }>;
 
 /** Sara owns the Workspace and the Metric, Wim the Workflow, whose Approvers are Ada then Bo. Noa is Ada's Stand-in and
- * does not see the Metric. Ann submits. */
+ * sees the Metric. Ann submits. */
 async function setup() {
   const w = await workspace();
   cleanups.push(w.cleanup);
@@ -32,7 +32,7 @@ async function setup() {
   const m = await w.metric(sara, { name: "Revenue" });
   await setMetricWorkflow(w.actor(sara), m.id, workflowId);
   await w.token(m.id, ann);
-  for (const p of [ada, wim]) await w.share(m.id, p);
+  for (const p of [ada, noa, wim]) await w.share(m.id, p);
   const away = async (...people: string[]) => { for (const p of people) expect((await db().from("away").upsert({ user_id: p, starts: today(), ends: today(), set_by: p })).error).toBeNull(); };
   const back = async (p: string) => { await db().from("away").delete().eq("user_id", p); };
   const submit = async () => { await w.value(m.id, month(), 987654, ann); return onValue(m.id, month(), ann); };
@@ -79,6 +79,26 @@ describe("an Approver's Stand-in", () => {
     expect(await s.standIns(id)).toEqual({ [s.ada]: s.noa });
   });
 
+  it("is offered and kept only while they see every Metric the Workflow is on", async () => {
+    const s = await setup();
+    const owner = s.w.actor(s.wim, "member");
+    const offered = await standInChoices(owner, s.workflowId);
+    expect(offered).toContain(s.noa);
+    expect(offered).not.toContain(s.gus);
+    // Only the Workflow's owner is told who that is.
+    expect(await standInChoices(s.w.actor(s.sara), s.workflowId)).toEqual([]);
+    // A second Metric on the Workflow that Noa does not see: neither offered nor kept.
+    const other = await s.w.metric(s.sara, { name: "Margin" });
+    await setMetricWorkflow(s.w.actor(s.sara), other.id, s.workflowId);
+    expect(await standInChoices(owner, s.workflowId)).not.toContain(s.noa);
+    await saveWorkflow(owner, s.workflowId, "Close", s.config({ [s.ada]: s.noa }));
+    expect(await s.standIns()).toBeUndefined();
+    // With no Metric yet, anyone who may be one is.
+    const empty = await saveWorkflow(owner, null, "Empty", s.config({ [s.ada]: s.noa }));
+    expect(await standInChoices(owner, empty)).toBeNull();
+    expect(await s.standIns(empty)).toEqual({ [s.ada]: s.noa });
+  });
+
   it("goes when either person leaves", async () => {
     const s = await setup();
     await removeMember(s.w.actor(s.sara), s.noa, s.sara);
@@ -93,8 +113,9 @@ describe("an Away Approver", () => {
     await s.submit();
     const now = await s.task();
     expect(now).toMatchObject({ assignee_id: s.noa, moved_from: s.ada, moved_by: null, purpose: "approval", status: "open" });
-    const told = [await s.toldTo(s.noa), await s.toldTo(s.ada)];
+    // The first run sends the day's list of waiting Approvals; after it nothing more.
     await s.run();
+    const told = [await s.toldTo(s.noa), await s.toldTo(s.ada)];
     await s.run();
     await s.back(s.ada);
     await s.run();
@@ -102,6 +123,16 @@ describe("an Away Approver", () => {
     expect([await s.toldTo(s.noa), await s.toldTo(s.ada)]).toEqual(told);
     await approve(s.w.id, now.id, s.noa);
     expect((await s.task()).assignee_id).toBe(s.bo);
+  });
+
+  it("has a Stand-in who does not see the Metric passed over, and shown nothing", async () => {
+    const s = await setup();
+    await s.w.unshare(s.m.id, s.noa);
+    await s.away(s.ada);
+    await s.submit();
+    expect((await s.task()).assignee_id).toBe(s.sara);
+    expect(await s.toldTo(s.noa)).toBe(0);
+    expect((await db().from("actions").select("id").eq("workspace_id", s.w.id).eq("assignee_id", s.noa)).data).toEqual([]);
   });
 
   it("loses an open one on the next run, closed by the Workflow and not by a person", async () => {
@@ -123,6 +154,25 @@ describe("an Away Approver", () => {
     await s.submit();
     expect((await s.task()).assignee_id).toBe(s.sara);
     await s.away(s.sara);
+    await s.run();
+    expect((await s.task()).assignee_id).toBe(s.wim);
+  });
+
+  it("never has Stand-ins chain: one who is Away passes it to the owners only", async () => {
+    const s = await setup();
+    const mia = await s.w.person("member");
+    await s.w.share(s.m.id, mia);
+    // Everything that could name a Stand-in of Noa's: the step itself, and the one for filling in (spec 0046).
+    await s.w.token(s.m.id, s.noa);
+    await db().from("tokens").update({ stand_in_id: mia }).eq("metric_id", s.m.id).eq("submitter_id", s.noa);
+    await s.away(s.ada);
+    await s.submit();
+    expect((await s.task()).assignee_id).toBe(s.noa);
+    await db().from("workflows").update({ config: s.config({ [s.ada]: mia, [s.noa]: mia }) }).eq("id", s.workflowId);
+    await s.away(s.noa, s.sara, s.wim);
+    await s.run();
+    expect((await s.task()).assignee_id).toBe(s.noa);
+    await s.back(s.wim);
     await s.run();
     expect((await s.task()).assignee_id).toBe(s.wim);
   });
