@@ -1,7 +1,7 @@
 // Sending Tips (GLOSSARY: Tip; spec 0091): the mail and the scheduled job. A Tip belongs to no Workspace, so it is not a
 // Delivery and waits in no queue: the job chooses, records and hands it to the mail server in one go.
 // Consent: nothing unless the Installation Admin's switch is on, and only to a person whose Tips are still on at the
-// moment it is recorded (claim_tip): their own yes, or the default for people who try Ziffr (start_default_tips). The mail goes to the very person nextTip chose it for.
+// moment it is recorded (claim_tip): their own yes, or the default for people who try Ziffr, checked again at each send (nextTip). The mail goes to the very person nextTip chose it for.
 // Never twice: the Tip is recorded before it is sent, under a lock on the person's choice, so runs at once send one.
 // Nothing private: fixed words, the person's own name and links to screens that ask for sign-in. No Metric, value,
 // Workspace or other person, no open pixel and no click redirect. A Tip's second link is a public page, linked and never
@@ -12,8 +12,7 @@ import { headerSafe, isAddress, mailEnabled, sendMail, smtpTransport, type MailT
 import { unlinked } from "./mail-links";
 import { neverRouted } from "./practice";
 import { settingsInEffectFresh, type Settings } from "./settings-in-effect";
-import { DEMO_WORKSPACE_ID } from "./team";
-import { nextTip, tipsOn } from "./tips";
+import { nextTip, startDefaultTips, tipsOn } from "./tips";
 import { tipsByDefaultForTrials, tipsSwitchedOn, type Tip } from "./tips-list";
 import { signTipsStopToken, tipsStopAvailable } from "./tips-stop";
 
@@ -69,8 +68,7 @@ export async function tipsJob(opts: { now?: Date; limit?: number; transport?: Ma
   // Without working mail or a key for the stop link nothing is chosen, so no Tip is used up unsent.
   if (!tipsSwitchedOn(settings) || !mailEnabled(settings) || !tipsStopAvailable()) return result;
   if (tipsByDefaultForTrials(settings)) {
-    const { error: unstarted } = await db().rpc("start_default_tips", { p_demo: DEMO_WORKSPACE_ID, p_now: now.toISOString(), p_only: opts.only ?? null });
-    if (unstarted) console.error("Tips: the default for trials could not be recorded.");
+    await startDefaultTips(now, opts.only ?? null).catch(() => console.error("Tips: the default for trials could not be recorded."));
   }
   let query = db().from("tip_choices").select("person_id").eq("wants", true)
     .lte("chosen_at", new Date(now.getTime() - DAY_MS).toISOString()).lte("looked_at", new Date(now.getTime() - LOOK_AGAIN_MS).toISOString());

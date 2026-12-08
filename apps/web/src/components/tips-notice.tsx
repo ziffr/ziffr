@@ -7,7 +7,7 @@ export function TipsNotice({ className = "" }: { className?: string }) {
   const links = legalLinks();
   return (
     <p className={`text-sm text-muted-foreground ${className}`}>
-      When you try Ziffr, we send you short tips by email about what it can do. You can stop them at any time.
+      While you try Ziffr, and on a paid plan afterwards, we send you short tips by email about what it can do. You can stop them at any time.
       {links && <> <a href={links.privacy} target="_blank" rel="noopener" className="underline underline-offset-4 hover:text-foreground max-md:inline-flex max-md:min-h-11 max-md:items-center">Privacy notice</a></>}
     </p>
   );

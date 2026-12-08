@@ -12,7 +12,7 @@ import { makeSpreadsheetLink, setSpreadsheetLinks } from "./spreadsheet-links";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { mailboxKey } from "./mail";
 import { workspace } from "./test/db-fixtures";
-import { nextTip, setTipChoice, tipChoice, tipsOn, tipsQuestionDue, trialTipsNotice } from "./tips";
+import { nextTip, setTipChoice, startDefaultTips, tipChoice, tipsOn, tipsQuestionDue, trialTipsNotice } from "./tips";
 import { FIRST_ROUND, tipDueAt, TIPS } from "./tips-list";
 
 const made: (() => Promise<unknown>)[] = [];
@@ -447,10 +447,84 @@ describe("on by default in trials", () => {
     await db().from("invitation_stops").insert({ address_key }).throwOnError();
     made.push(async () => { await db().from("invitation_stops").delete().eq("address_key", address_key); });
 
-    await db().rpc("start_default_tips", { p_demo: DEMO_WORKSPACE_ID, p_now: T0.toISOString(), p_only: [no, requests, digest, invitations] }).throwOnError();
+    await startDefaultTips(T0, [no, requests, digest, invitations]);
     const rows = (await db().from("tip_choices").select("person_id, wants").in("person_id", [no, requests, digest, invitations]).throwOnError()).data;
     expect(rows).toEqual([{ person_id: no, wants: false }]);
     for (const id of [requests, digest, invitations]) expect((await tipChoice(w.actor(id))).wants).toBeNull();
+  });
+
+  const defaulted = async () => {
+    process.env[NAME] = "true";
+    const w = await trial();
+    const me = await person(w);
+    await startDefaultTips(T0, [me]);
+    expect(await nextTip(me, { now: after(2) })).toBeTruthy();
+    return { w, me };
+  };
+  const stoppedNow = async (w: Awaited<ReturnType<typeof space>>, me: string) => {
+    expect(await nextTip(me, { now: after(2) })).toBeNull();
+    expect((await tipChoice(w.actor(me))).wants).not.toBe(true);
+  };
+
+  it("stops a recorded default once the setting is off", async () => {
+    const { w, me } = await defaulted();
+    delete process.env[NAME];
+    await stoppedNow(w, me);
+  });
+
+  it("stops a recorded default for a later stop of requests or the Usage Digest", async () => {
+    const a = await defaulted();
+    await db().from("email_opt_outs").insert({ workspace_id: a.w.id, person_id: a.me }).throwOnError();
+    await stoppedNow(a.w, a.me);
+    const b = await defaulted();
+    await db().from("usage_digest_opt_outs").insert({ person_id: b.me }).throwOnError();
+    await stoppedNow(b.w, b.me);
+  });
+
+  it("stops a recorded default for a later stop of invitations, also at an international domain", async () => {
+    const { w, me } = await defaulted();
+    const email = `stop.${randomUUID().slice(0, 8)}+tag@b\u00fccher.example`;
+    await db().from("profiles").update({ email }).eq("id", me).throwOnError();
+    const address_key = mailboxKey(email);
+    expect(address_key).toContain("@xn--");
+    await db().from("invitation_stops").insert({ address_key }).throwOnError();
+    made.push(async () => { await db().from("invitation_stops").delete().eq("address_key", address_key); });
+    await stoppedNow(w, me);
+  });
+
+  it("stops when the trial ended without a plan or the person is only a Guest, and goes on with a paid plan", async () => {
+    const { w, me } = await defaulted();
+    await db().from("memberships").update({ role: "guest" }).eq("workspace_id", w.id).eq("user_id", me).throwOnError();
+    await stoppedNow(w, me);
+    await db().from("memberships").update({ role: "member" }).eq("workspace_id", w.id).eq("user_id", me).throwOnError();
+
+    // Kept as an ordinary Workspace without a purchase.
+    await db().from("workspaces").update({ trial_ends_at: null }).eq("id", w.id).throwOnError();
+    await stoppedNow(w, me);
+
+    // Bought: a Workspace of a paying Organisation.
+    const org = (await db().from("organisations").insert({ name: "Paying", paid_plan: true }).select("id").single().throwOnError()).data!.id as string;
+    const bought = (await db().from("workspaces").insert({ name: "Bought", organisation_id: org }).select("id").single().throwOnError()).data!.id as string;
+    made.push(async () => {
+      await db().from("workspaces").delete().eq("id", bought).throwOnError();
+      await db().from("organisations").delete().eq("id", org).throwOnError();
+    });
+    await db().from("memberships").insert({ workspace_id: bought, user_id: me, role: "member" }).throwOnError();
+    expect(await nextTip(me, { now: after(2) })).toBeTruthy();
+    expect((await tipChoice(w.actor(me))).wants).toBe(true);
+  });
+
+  it("is replaced by the person's own yes, which no later stop of other emails undoes; a no stays", async () => {
+    const { w, me } = await defaulted();
+    await setTipChoice(w.actor(me), true, "settings", T0);
+    const where = async () => (await db().from("tip_choices").select("chosen_where").eq("person_id", me).single().throwOnError()).data!.chosen_where;
+    expect(await where()).toBe("settings");
+    delete process.env[NAME];
+    await db().from("usage_digest_opt_outs").insert({ person_id: me }).throwOnError();
+    expect(await nextTip(me, { now: after(2) })).toBeTruthy();
+    expect((await tipChoice(w.actor(me))).wants).toBe(true);
+    await setTipChoice(w.actor(me), false, "settings", T0);
+    expect(await nextTip(me, { now: after(2) })).toBeNull();
   });
 });
 

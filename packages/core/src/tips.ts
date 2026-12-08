@@ -2,7 +2,8 @@
 //
 // Consent: the person switches Tips on (setTipChoice, their own Actor, never a key or the demo). The one exception: where
 // ZIFFR_TIPS_DEFAULT_FOR_TRIALS is set, they are on for the people of a running Trial Workspace who never chose and
-// stopped nothing (tip_default_due); they are told where they sign up or join. Nothing here sends: tips-send.ts does.
+// stopped nothing; they are told where they sign up or join. That default is not a yes: whether it still holds
+// (defaultHolds) is asked again at every send and wherever it is shown. Nothing here sends: tips-send.ts does.
 // Who gets one: a person with a sign-in whose Tips are on and is an Owner, Admin or Member of a real Workspace (not the demo,
 // not a Practice Workspace, not one that is closed, being imported or a trial that ended); never a Contact, a Guest, a
 // blocked person or one whose account waits to be deleted.
@@ -16,6 +17,7 @@ import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { inviteGate } from "./invite-gate";
 import { MADE_DECKS_ON } from "./made-decks-on";
+import { mailboxKey } from "./mail";
 import { mayAddPack } from "./packs";
 import { pasteMetrics } from "./paste-values";
 import { assertRoomToInvite, PeopleAllowanceReached } from "./people-allowance";
@@ -72,11 +74,35 @@ export async function tipsOn(env: Record<string, string | undefined> = process.e
   return tipsSwitchedOn(await settingsInEffect(env));
 }
 
-/** Whether Tips are on for this person without their having chosen: the default for people who try Ziffr applies. */
-async function onByDefault(personId: string): Promise<boolean> {
-  if (!tipsByDefaultForTrials(await settingsInEffect())) return false;
-  const due = (await read(db().rpc("tip_default_due", { p_demo: DEMO_WORKSPACE_ID, p_only: [personId] }))) as unknown[] | null;
-  return (due ?? []).length > 0;
+/** How many people one read of the default asks for; at most what the database answers at once. */
+const PAGE = 500;
+
+/** Of these people (null: everyone), those the default for people who try Ziffr holds for now: the setting is on, they are
+ * an Owner, Admin or Member of a running trial or of a paying Organisation's Workspace, and stopped none of Ziffr's emails
+ * for requests, the Usage Digest or invitations. `unchosen`: only those with no choice recorded. */
+async function defaultHolds(only: string[] | null, unchosen = false): Promise<string[]> {
+  if (!tipsByDefaultForTrials(await settingsInEffect())) return [];
+  const held: string[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const rows = ((await read(db().rpc("tip_default_due", { p_demo: DEMO_WORKSPACE_ID, p_only: only, p_unchosen: unchosen }).range(from, from + PAGE - 1))) ?? []) as { person_id: string; email: string }[];
+    // The stop of invitations is kept by mailbox, so it is compared as mailboxKey spells one; few at a time, for the URL.
+    for (let i = 0; i < rows.length; i += 50) {
+      const some = rows.slice(i, i + 50).map((r) => ({ id: r.person_id, key: mailboxKey(r.email) }));
+      const stops = (await read(db().from("invitation_stops").select("address_key").in("address_key", some.map((p) => p.key)))) ?? [];
+      const stopped = new Set(stops.map((s) => s.address_key as string));
+      held.push(...some.filter((p) => !stopped.has(p.key)).map((p) => p.id));
+    }
+    if (rows.length < PAGE) return held;
+  }
+}
+
+/** Records the default for those it holds for and who have no choice, so that the rhythm starts. For the scheduled job:
+ * it acts for no person. A choice that is there, also one made at the same moment, is never touched. */
+export async function startDefaultTips(now: Date, only: string[] | null = null): Promise<void> {
+  const rows = (await defaultHolds(only, true)).map((id) => ({ person_id: id, wants: true, chosen_at: now.toISOString(), chosen_where: "trial_default" }));
+  if (!rows.length) return;
+  const { error } = await db().from("tip_choices").upsert(rows, { onConflict: "person_id", ignoreDuplicates: true });
+  if (error) throw new ServerFault(FAILED);
 }
 
 /** Whether to tell this person, who is about to join a trial, that Tips will come by email: the default applies on this
@@ -95,24 +121,25 @@ function ownSwitch(actor: Actor): string {
 }
 
 /** The acting person's own choice. One for each person, whichever Workspace they ask from; never offered in the demo or
- * while Tips are off here. */
+ * while Tips are off here. `wants` is true only while Tips would really come: their own yes, or a default that holds. */
 export async function tipChoice(actor: Actor): Promise<TipChoice> {
   if (!actor?.personId || actor.key || actor.workspaceId === DEMO_WORKSPACE_ID) return { offered: false, wants: null };
-  const row = await read(db().from("tip_choices").select("wants").eq("person_id", actor.personId).maybeSingle());
+  const row = await read(db().from("tip_choices").select("wants, chosen_where").eq("person_id", actor.personId).maybeSingle());
   const offered = (await tipsOn()) && (await tipWorkspaces(actor.personId)).length > 0;
-  // On by default shows as on before the job has recorded it; switching off records their no.
-  return { offered, wants: row ? (row.wants as boolean) : offered && (await onByDefault(actor.personId)) ? true : null };
+  if (row && row.chosen_where !== "trial_default") return { offered, wants: row.wants as boolean };
+  // On by default shows as on, also before the job has recorded it, only while it holds; switching off records their no.
+  return { offered, wants: offered && (await defaultHolds([actor.personId])).length ? true : null };
 }
 
 /** Records the acting person's yes or no, with when and where. Giving the same answer again keeps the first record, so
- * the rhythm does not start over. A yes only while Tips are on here and from someone they are for; a no always. */
+ * the rhythm does not start over; their own answer replaces a default. A yes only while Tips are on here and from someone they are for; a no always. */
 export async function setTipChoice(actor: Actor, wants: boolean, from: TipChoiceFrom, now = new Date()): Promise<void> {
   const personId = ownSwitch(actor);
   if (typeof wants !== "boolean" || (from !== "home" && from !== "settings")) throw new Forbidden("That is not a choice about tips.");
   if (wants && !(await tipsOn())) throw new Forbidden("Tips are not switched on here.");
   if (wants && !(await tipWorkspaces(personId)).length) throw new Forbidden("Tips are for the Owners, Admins and Members of a Workspace.");
-  const before = await read(db().from("tip_choices").select("wants").eq("person_id", personId).maybeSingle());
-  if (before?.wants === wants) return;
+  const before = await read(db().from("tip_choices").select("wants, chosen_where").eq("person_id", personId).maybeSingle());
+  if (before?.wants === wants && before.chosen_where !== "trial_default") return;
   const { error } = await db().from("tip_choices").upsert({ person_id: personId, wants, chosen_at: now.toISOString(), chosen_where: from });
   if (error) throw new ServerFault("Ziffr could not save your choice. Try again.");
 }
@@ -129,7 +156,7 @@ export async function tipsQuestionDue(actor: Actor): Promise<boolean> {
   const ids = (await tipWorkspaces(personId)).map((a) => a.workspaceId);
   if (!ids.includes(actor.workspaceId)) return false;
   // Nobody is asked for what is already on.
-  if (await onByDefault(personId)) return false;
+  if ((await defaultHolds([personId])).length) return false;
   return has(db().from("observations").select("id").in("workspace_id", ids).eq("submitter_id", personId).eq("imported", false).limit(1));
 }
 
@@ -289,11 +316,13 @@ const RULES: Record<TipId, Rule> = {
  * request, and the answer is only ever for that person. Records nothing: the sender records what it sends. */
 export async function nextTip(personId: string, opts: { now?: Date; env?: Record<string, string | undefined> } = {}): Promise<Tip | null> {
   const now = opts.now ?? new Date();
-  const choice = await read(db().from("tip_choices").select("wants, chosen_at").eq("person_id", personId).maybeSingle());
+  const choice = await read(db().from("tip_choices").select("wants, chosen_at, chosen_where").eq("person_id", personId).maybeSingle());
   if (!choice?.wants) return null;
   const sent = (await read(db().from("tips_sent").select("tip, sent_at").eq("person_id", personId).order("sent_at", { ascending: false }))) ?? [];
   const rhythm = { yesAt: new Date(choice.chosen_at as string), lastSentAt: sent.length ? new Date(sent[0].sent_at as string) : null, sent: sent.length };
   if (now < tipDueAt(rhythm)) return null;
+  // A default is no yes: it is checked again each time. One that no longer holds is skipped, not deleted.
+  if (choice.chosen_where === "trial_default" && !(await defaultHolds([personId])).length) return null;
 
   // A sign-in of their own: not a Contact, a Deleted person or a made-up one.
   const who = await read(db().from("profiles").select("id").eq("id", personId).not("auth_user_id", "is", null).is("erased_at", null).is("made_up_in", null).maybeSingle());
