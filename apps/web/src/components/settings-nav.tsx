@@ -1,17 +1,18 @@
 "use client";
-// The settings area's side nav (spec 0006; GLOSSARY: Workspace, Workspace Role): your own settings, then the
-// workspace's. On a phone it becomes one "Section" menu that always shows where you are, instead of a row
+// The side nav of a settings area (spec 0006; GLOSSARY: Workspace, Workspace Role): the Workspace's Settings, or Your
+// settings, the person's own pages. On a phone it becomes one "Section" menu that always shows where you are, instead of a row
 // that scrolls sideways and hides the current page.
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { Fragment } from "react";
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 
 /** One link of the settings nav. */
 export type SettingsLink = { href: string; label: string };
 
-/** The settings nav, in groups such as "You" and "Workspace"; the current page is marked. */
-export function SettingsNav({ groups }: { groups: { label: string; links: SettingsLink[] }[] }) {
+/** The settings nav, in groups such as "Programs" (a group with no label has no heading); the current page is marked. */
+export function SettingsNav({ groups, name = "Settings" }: { groups: { label: string; links: SettingsLink[] }[]; name?: string }) {
   const path = usePathname();
   const router = useRouter();
   const isActive = (href: string) => path === href || path.startsWith(href + "/");
@@ -24,18 +25,17 @@ export function SettingsNav({ groups }: { groups: { label: string; links: Settin
         {/* Uncontrolled, so the choice shows at once while the page loads; a new page makes a new menu. */}
         <NativeSelect key={path} defaultValue={current?.href ?? ""} onChange={(e) => router.push(e.target.value)} className="w-full [&_select]:h-11 [&_select]:text-base">
           {!current && <NativeSelectOption value="" disabled>Choose a section</NativeSelectOption>}
-          {groups.map((g) => (
-            <NativeSelectOptGroup key={g.label} label={g.label}>
-              {g.links.map((l) => <NativeSelectOption key={l.href} value={l.href}>{l.label}</NativeSelectOption>)}
-            </NativeSelectOptGroup>
-          ))}
+          {groups.map((g) => {
+            const options = g.links.map((l) => <NativeSelectOption key={l.href} value={l.href}>{l.label}</NativeSelectOption>);
+            return g.label ? <NativeSelectOptGroup key={g.label} label={g.label}>{options}</NativeSelectOptGroup> : <Fragment key="">{options}</Fragment>;
+          })}
         </NativeSelect>
       </label>
-      <nav aria-label="Settings" className="hidden md:block">
+      <nav aria-label={name} className="hidden md:block">
         <div className="flex gap-6 md:flex-col">
           {groups.map((g) => (
             <div key={g.label} className="shrink-0">
-              <h2 className="mb-1 text-xs font-medium text-muted-foreground">{g.label}</h2>
+              {g.label && <h2 className="mb-1 text-xs font-medium text-muted-foreground">{g.label}</h2>}
               <ul className="flex gap-1 md:flex-col">
                 {g.links.map((l) => {
                   const active = isActive(l.href);
