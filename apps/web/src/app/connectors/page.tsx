@@ -1,6 +1,5 @@
 // Connectors → Channels (spec 0021; GLOSSARY: Connector): one row per channel, each with the Workspace's setup and the person's own link.
-// AI assistants have their own place, Connected assistants, with a line pointing there (#532).
-import Link from "next/link";
+// Above the rows, the other tools Ziffr works with (#2290): AI assistants, values coming in and Webhooks.
 import { signedInActor } from "@/lib/installation";
 import { isInstallationAdmin } from "@ziffr/core/installation-admins";
 import { installationHref } from "@ziffr/core/admin-address";
@@ -13,7 +12,10 @@ import { myTelegramLink, telegramOptedOut } from "@ziffr/core/telegram-people";
 import { isDemo } from "@/lib/auth";
 import { CONNECTORS } from "@ziffr/core/connectors/index";
 import { currentActor, myWorkspaces, viewerId } from "@/lib/viewer";
-import { EmailRow, TryLink, UnofferedRow } from "./channels";
+import { EmailRow, UnofferedRow } from "./channels";
+import { OtherTools } from "./other-tools";
+import { webhookRules } from "@ziffr/core/webhook-trial";
+import { personalWebhooksAllowed } from "@ziffr/core/personal-webhook-state";
 import type { ChannelId } from "./channel-row";
 import { OptedOutNote } from "./opted-out";
 import { SlackPanel } from "./slack-panel";
@@ -54,6 +56,10 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
   const toYourself = demo ? null : await practiceWays(actor);
   // A Guest sees only their own linking panels: the Connector cards describe how the Workspace is set up (Owners' and Admins' business).
   const guest = actor.role === "guest";
+  // Webhooks are offered as their own pages decide (specs 0034, 0037): never in the demo or to a Guest, nowhere the
+  // core refuses them; an Owner or Admin gets the Workspace's, a Member their own where the Workspace allows it.
+  const admin = actor.role === "owner" || actor.role === "admin";
+  const webhooks = demo || guest || !(await webhookRules(actor.workspaceId)).allowed ? null : admin ? "workspace" : (await personalWebhooksAllowed(actor.workspaceId)) ? "personal" : null;
   // The real WhatsApp connection (spec 0075): its panel shows only where it can be connected here or already is; the simulated one stays in the Outbox.
   // Meta tells the templates' state when asked (no webhook): once a minute at most, and a failure leaves the old state.
   if (!guest) await refreshWhatsAppTemplatesForPage(actor).catch(() => undefined);
@@ -73,6 +79,8 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
   const limit = guest ? null : wayOf("email")?.limit;
   return (
     <div className="max-w-5xl space-y-3">
+      {/* The demo has no Access Keys or Feeds, so it offers no assistant and speaks of no Feed. */}
+      {!guest && <OtherTools assistant={!demo} feeds={!demo && admin} webhooks={webhooks} />}
       {!nothing && (
         <p className="max-w-prose pb-1 text-sm text-foreground">
           {demo ? wayOf("email")?.reason : guest ? `Your chat links here count for ${workspaceName} only.` : `Each Workspace sets up its own chat apps. These are for ${workspaceName}.`}
@@ -88,9 +96,6 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
       {telegram.configured ? <TelegramPanel connection={telegram} linked={Boolean(telegramLink)} stopped={telegramStopped} workspaceName={workspaceName} head={head("telegram")} /> : unoffered("telegram", "Telegram")}
       {whatsapp && (whatsapp.available || whatsapp.connected) ? <WhatsAppPanel status={whatsapp} linked={Boolean(await myWhatsAppLink(actor))} workspaceName={workspaceName} head={head("whatsapp")} /> : unoffered("whatsapp", "WhatsApp")}
       {nothing && <p className="text-sm text-muted-foreground">No chat app is set up for you here. Messages that Ziffr sends you appear in the Outbox.</p>}
-      {!guest && <p className="max-w-prose pt-3 text-sm text-muted-foreground">Ticket systems are not available yet: tickets stay in the Outbox. {demo && <TryLink label="Ticket system" />}</p>}
-      {/* The demo has no Access Keys, so it offers no assistant. */}
-      {!demo && !guest && <p className="text-sm text-muted-foreground">To connect Claude or another AI assistant, open <Link href="/settings/assistants" className="underline">Connected assistants</Link>.</p>}
     </div>
   );
 }
