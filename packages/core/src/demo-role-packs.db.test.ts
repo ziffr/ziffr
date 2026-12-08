@@ -5,6 +5,7 @@ import { resetDemoWorkspace } from "./demo-reset";
 import { DEMO_ROLES, seedDemoRolePacks } from "./demo-role-packs";
 import { getMetrics } from "./workspace-data";
 import { visibleMetricIds } from "./access";
+import { targetFor } from "./compare";
 import { JANUARY } from "./periods";
 import { completePeriods } from "./snapshot-periods";
 import { workspaceToday } from "./workspace-clock";
@@ -97,6 +98,27 @@ describe("the demo's roles", () => {
     for (const m of weekly) {
       const { data } = await db().from("observations").select("period_start").eq("workspace_id", demo).eq("metric_id", Number(m.id)).order("period_start", { ascending: false }).limit(1).throwOnError();
       expect(data?.[0]?.period_start, String(m.slug)).toBe(last);
+    }
+  });
+
+  it("writes an answer under every question of every role's Deck", async () => {
+    const decks = await rows("decks", "name, document");
+    for (const deck of decks) {
+      const answers = (deck.document as { slides: { answers: { question: string; text: string }[] }[] }).slides.flatMap((s) => s.answers);
+      expect(answers.length, String(deck.name)).toBeGreaterThan(0);
+      expect(answers.filter((a) => !a.text).map((a) => a.question), String(deck.name)).toEqual([]);
+    }
+  });
+
+  // A chart draws a target line only for the periods that have a target: the Board meeting's three, and the others planned.
+  it("has a target for every period the charts show", async () => {
+    const metrics = await getMetrics(demo);
+    for (const slug of ["revenue", "cash", "runway", "won-value", "open-tickets", "first-response", "time-to-hire", "commit-north"]) {
+      const m = metrics.find((x) => x.slug === slug)!;
+      const shown = completePeriods(m.period as "week" | "month", await workspaceToday(demo), 13, JANUARY).map((p) => p.start);
+      const { data } = await db().from("series_values").select("period_start, value").eq("workspace_id", demo).eq("metric_id", m.id).eq("kind", "target").throwOnError();
+      const targets = (data ?? []).map((t) => ({ period: String(t.period_start), value: Number(t.value) }));
+      expect(shown.filter((p) => targetFor(m, p, targets).value == null), slug).toEqual([]);
     }
   });
 

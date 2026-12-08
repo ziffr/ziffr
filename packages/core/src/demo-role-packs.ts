@@ -5,11 +5,15 @@
 // refusal in the demo are untouched, and the seed calls the database's install step itself.
 // Visibility: every Share is written here by name. The Guest is named nowhere, so she sees what she saw before.
 import type { Actor } from "./actor";
+import { targetFor } from "./compare";
 import { createDashboardFromTemplate } from "./dashboard-templates";
 import { db, seedingDemo } from "./db";
-import { makeDeckFromTemplate } from "./deck-write";
+import { readDeck } from "./deck-read";
+import { makeDeckFromTemplate, saveMadeDeck } from "./deck-write";
+import { DEMO_DECK_ANSWERS, type Standing } from "./demo-deck-answers";
 import { bundledPacks, INCLUDED } from "./included-packs";
 import { JANUARY } from "./periods";
+import { latestOfEach } from "./display-periods";
 import { itemKeys, keptManifest, storedItems } from "./packs";
 import { withSlugs } from "./pack-setup-build";
 import { completePeriods } from "./snapshot-periods";
@@ -56,6 +60,19 @@ const VALUES: Record<string, [now: number, trend: number, wobble: number]> = {
   "tickets-closed": [210, 0, 0], "open-tickets": [92, -0.2, 0.08], "old-tickets": [8, -0.3, 0.3], "first-response": [3.2, -0.3, 0.14],
   "resolution-time": [19, -0.2, 0.12], csat: [89, 0.05, 0.025], "reopen-rate": [4.1, -0.2, 0.18],
 };
+
+/** Numbers the demo keeps a plan for: each past period's Target is where the trend of the made-up history stood. */
+const PLANNED = new Set(["cash", "won-value"]);
+
+/** Targets the demo adds where the Pack names none, the same for every period. */
+const LIMITS: Partial<Record<string, { target_max: number }>> = { "open-tickets": { target_max: 110 }, "first-response": { target_max: 4 }, "time-to-hire": { target_max: 40 } };
+
+/** The plan of a planned number, one Target for each period its history has. */
+function plan(key: string, period: Rhythm, today: string) {
+  const [now, trend] = VALUES[key];
+  const periods = completePeriods(period, today, HISTORY[period], JANUARY).reverse();
+  return periods.map((p, i) => ({ start: p.start, value: Math.round((now * (1 - trend * (1 - i / Math.max(1, periods.length - 1)))) / 1000) * 1000 }));
+}
 
 /** The regions the forecast Pack's per-salesperson numbers are kept for, with each one's quota of the quarter and its
  * share of the team's commit. Together about three months of the Sales Pack's closed-won value. */
@@ -210,7 +227,7 @@ async function seed(today: string): Promise<void> {
         // Every demo Metric says what it is and where it belongs.
         description: `${entry.description} Northwind Goods keeps this every ${period} as part of the ${pack.name} Pack. The figures in this demo are made up.`, unit: entry.unit, unit_position: entry.unit_position,
         format: entry.format, decimals: entry.decimals, period, submission_rule: formula ? "reject" : entry.submission_rule, polarity: entry.polarity,
-        target_min: entry.target_min, target_max: entry.target_max, sources: formula ? [] : ["web_form"], aggregation: entry.aggregation,
+        target_min: entry.target_min, target_max: entry.target_max, ...LIMITS[entry.key], sources: formula ? [] : ["web_form"], aggregation: entry.aggregation,
         ...(total ? { formula, total_targets: total.targets, inputs_checked: true } : {}),
         calculation_note: "calculation_note" in entry ? entry.calculation_note : null,
       }).select("id").single().throwOnError();
@@ -228,6 +245,9 @@ async function seed(today: string): Promise<void> {
           return { workspace_id: demo, metric_id: id, period_start: v.start, value: v.value, submitter_id: role.lead, source: "web_form", created_at: new Date(Math.min(sent.getTime(), Date.now())).toISOString() };
         });
         await db().from("observations").insert(rows).throwOnError();
+        if (PLANNED.has(entry.key)) {
+          await db().from("series_values").insert(plan(entry.key, period, today).map((v) => ({ workspace_id: demo, metric_id: id, kind: "target", period_start: v.start, value: v.value }))).throwOnError();
+        }
       }
       return id;
     };
@@ -298,6 +318,7 @@ async function seed(today: string): Promise<void> {
     const input = { template: Number(t.id), name: "", fills: fills("deck", role.deck) };
     const deck = (await makeDeckFromTemplate(lead, input)).id;
     madeDecks.push(deck);
+    await answer(lead, deck, role.deck);
     await writeShares(readers.map((user_id) => ({ object_type: "deck" as const, object_id: deck, user_id })));
   }
 
@@ -315,6 +336,38 @@ async function seed(today: string): Promise<void> {
   }
   // The Board meeting deck takes the place of the plain deck the SQL seed makes (which stays where only SQL seeds).
   await db().from("decks").delete().eq("workspace_id", demo).like("name", "Board update, %").throwOnError();
+}
+
+/** Writes the made-up answers under every question of a role's Deck, as its owner would (#2253). */
+async function answer(lead: Actor, deck: number, key: string): Promise<void> {
+  const read = await readDeck(lead, deck);
+  const metrics = new Map(read.data.metrics.map((m) => [m.slug, m]));
+  const newest = (slug: string) => {
+    const metric = metrics.get(slug);
+    if (!metric) throw new Error(`The Deck ${key} does not show ${slug}`);
+    return { metric, points: latestOfEach(read.data.series[slug] ?? []).slice(-2) };
+  };
+  const standing: Standing = {
+    rose: (slug) => {
+      const [before, last] = newest(slug).points;
+      return !!last && last.value >= before.value;
+    },
+    under: (slug) => {
+      const { metric, points } = newest(slug);
+      const last = points.at(-1);
+      const target = last && targetFor(metric, last.period, read.data.targets[metric.id]).min;
+      return !!last && target != null && last.value < Number(target);
+    },
+  };
+  const slides = read.deck.description.slides.filter((s) => s.answers.length).map((s) => ({
+    id: s.id,
+    answers: s.answers.map(({ question }) => {
+      const say = DEMO_DECK_ANSWERS[key]?.[question];
+      // A Pack that asks something new keeps its empty box; the test of this seed names it.
+      return { question, text: typeof say === "function" ? say(standing) : (say ?? "") };
+    }),
+  }));
+  await saveMadeDeck(lead, deck, { slides });
 }
 
 /** Writes viewer Shares in the demo; one already there (also with a higher role) stays as it is. */
