@@ -79,23 +79,35 @@ describe("an Approver's Stand-in", () => {
     expect(await s.standIns(id)).toEqual({ [s.ada]: s.noa });
   });
 
-  it("is offered and kept only while they see every Metric the Workflow is on", async () => {
+  it("is offered and newly saved only if they see every Metric on the Workflow, and stays once saved", async () => {
     const s = await setup();
     const owner = s.w.actor(s.wim, "member");
-    const offered = await standInChoices(owner, s.workflowId);
+    const { ids: offered, unseen } = await standInChoices(owner, s.workflowId);
+    expect(unseen).toEqual({});
     expect(offered).toContain(s.noa);
     expect(offered).not.toContain(s.gus);
     // Only the Workflow's owner is told who that is.
-    expect(await standInChoices(s.w.actor(s.sara), s.workflowId)).toEqual([]);
-    // A second Metric on the Workflow that Noa does not see: neither offered nor kept.
+    expect(await standInChoices(s.w.actor(s.sara), s.workflowId)).toEqual({ ids: [], unseen: {} });
+    // A second Metric on the Workflow that Noa does not see: she stays saved, through a save too.
     const other = await s.w.metric(s.sara, { name: "Margin" });
     await setMetricWorkflow(s.w.actor(s.sara), other.id, s.workflowId);
-    expect(await standInChoices(owner, s.workflowId)).not.toContain(s.noa);
+    expect(await s.standIns()).toEqual({ [s.ada]: s.noa });
+    await saveWorkflow(owner, s.workflowId, "Close", s.config({ [s.ada]: s.noa }));
+    expect(await s.standIns()).toEqual({ [s.ada]: s.noa });
+    // The owner does not see Margin, so it is not named, until they do.
+    const hidden = await standInChoices(owner, s.workflowId);
+    expect(hidden.ids).not.toContain(s.noa);
+    expect(hidden.unseen).toEqual({ [s.ada]: { id: s.noa, misses: "one of its Metrics" } });
+    await s.w.share(other.id, s.wim);
+    expect((await standInChoices(owner, s.workflowId)).unseen[s.ada]).toEqual({ id: s.noa, misses: "Margin" });
+    // Newly chosen, for the other Approver or again after being removed, she is left out.
+    await saveWorkflow(owner, s.workflowId, "Close", s.config({ [s.bo]: s.noa }));
+    expect(await s.standIns()).toBeUndefined();
     await saveWorkflow(owner, s.workflowId, "Close", s.config({ [s.ada]: s.noa }));
     expect(await s.standIns()).toBeUndefined();
     // With no Metric yet, anyone who may be one is.
     const empty = await saveWorkflow(owner, null, "Empty", s.config({ [s.ada]: s.noa }));
-    expect(await standInChoices(owner, empty)).toBeNull();
+    expect(await standInChoices(owner, empty)).toEqual({ ids: null, unseen: {} });
     expect(await s.standIns(empty)).toEqual({ [s.ada]: s.noa });
   });
 

@@ -74,7 +74,7 @@ async function cleanConfig(actor: Actor, c: WorkflowConfig, stored: WorkflowConf
     else if (s.type === "check" && !steps.some((x) => x.type === "check")) steps.push({ type: "check", changePct: int(s.changePct, 1, 1000), outsideTarget: Boolean(s.outsideTarget) });
     else if (s.type === "approve" && !steps.some((x) => x.type === "approve")) {
       const approvers = [...new Set((Array.isArray(s.approvers) ? s.approvers : []).map(String).filter((a) => ids.has(a)))].slice(0, 3);
-      const standIns = await cleanStandIns(approvers, keepWebhooks ? stored?.steps.find((x) => x.type === "approve")?.standIns : s.standIns, roles, { ws: actor.workspaceId, workflowId });
+      const standIns = await cleanStandIns(approvers, keepWebhooks ? stored?.steps.find((x) => x.type === "approve")?.standIns : s.standIns, roles, { ws: actor.workspaceId, workflowId, saved: savedStandIns(stored) });
       steps.push({ type: "approve", approvers, values: s.values === "every" ? "every" : "unusual", nobodyElse: s.nobodyElse === "count" ? "count" : "self-check", ...(standIns ? { standIns } : {}) });
     }
     else if (s.type === "tell" && steps.filter((x) => x.type === "tell").length < TELL_STEPS_PER_WORKFLOW) {
@@ -97,9 +97,11 @@ async function cleanConfig(actor: Actor, c: WorkflowConfig, stored: WorkflowConf
 }
 
 /** The Approvers' Stand-ins as they may be stored (spec 0094): at most one for each Approver, a member of this Workspace
- * who is no Guest, Feed or blocked person and no Approver of the step, and who sees every Metric the Workflow is on.
- * Naming one shows nobody a number; who may take an Approval is checked again when it moves. */
-async function cleanStandIns(approvers: string[], sent: unknown, roles: Map<string, string>, on: { ws: string; workflowId: number | null }): Promise<Record<string, string> | null> {
+ * who is no Guest, Feed or blocked person and no Approver of the step. A newly named one must see every Metric the
+ * Workflow is on; one already saved for that Approver stays when they no longer do (a Metric attached since, access
+ * taken away), and is passed over for that Metric only. Naming one shows nobody a number: who may take an Approval is
+ * checked again when it moves. */
+async function cleanStandIns(approvers: string[], sent: unknown, roles: Map<string, string>, on: { ws: string; workflowId: number | null; saved?: Record<string, string> }): Promise<Record<string, string> | null> {
   if (!sent || typeof sent !== "object") return null;
   const out: [string, string][] = [];
   const asked = on.workflowId ? await metricIdsOn(on.ws, on.workflowId) : [];
@@ -114,7 +116,7 @@ async function cleanStandIns(approvers: string[], sent: unknown, roles: Map<stri
     if (typeof who !== "string" || approvers.includes(who) || !roles.has(who) || roles.get(who) === "guest") continue;
     const { data: feed, error } = await db().from("feeds").select("person_id").eq("person_id", who).limit(1);
     if (error) throw new Error("Ziffr could not check this person. Try again in a moment.");
-    if (!feed?.length && !(await personBlocked(who)) && (await seesAll(who))) out.push([a, who]);
+    if (!feed?.length && !(await personBlocked(who)) && (on.saved?.[a] === who || (await seesAll(who)))) out.push([a, who]);
   }
   return out.length ? Object.fromEntries(out) : null;
 }
@@ -126,19 +128,36 @@ async function metricIdsOn(ws: string, workflowId: number): Promise<number[]> {
   return (data ?? []).map((m) => Number(m.id));
 }
 
-/** Who the Workflow's editor may offer as a Stand-in (spec 0094): the ids of members, no Guests, who see every Metric
- * the Workflow is on; null while it is on none, when anyone may be. Only for the Workflow's owner, who alone names
- * Stand-ins; it carries no Metric and nothing about anyone left out. */
-export async function standInChoices(actor: Actor, workflowId: number): Promise<string[] | null> {
-  const { data: own } = await db().from("workflows").select("id").eq("id", Number(workflowId)).eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).maybeSingle();
-  if (!own) return [];
+const savedStandIns = (config: WorkflowConfig | null | undefined) => config?.steps?.find((x) => x.type === "approve")?.standIns;
+
+/** What the Workflow's editor needs to name Stand-ins (spec 0094). `ids`: members, no Guests, who see every Metric the
+ * Workflow is on; null while it is on none, when anyone may be. `unseen`, by Approver: a saved Stand-in who no longer
+ * sees them all, with the words for what they miss. */
+export type StandInChoices = { ids: string[] | null; unseen: Record<string, { id: string; misses: string }> };
+
+/** The editor's Stand-in choices. Only for the Workflow's owner, who alone names Stand-ins; it names no Metric the owner
+ * does not see, and says nothing about anyone left out who is not saved already. */
+export async function standInChoices(actor: Actor, workflowId: number): Promise<StandInChoices> {
+  const { data: own } = await db().from("workflows").select("config").eq("id", Number(workflowId)).eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).maybeSingle();
+  if (!own) return { ids: [], unseen: {} };
   const asked = await metricIdsOn(actor.workspaceId, Number(workflowId));
-  if (!asked.length) return null;
-  const [sight, { data: members }] = await Promise.all([
-    getMetrics(actor.workspaceId).then((all) => visibilityOfMany(actor.workspaceId, all)),
+  if (!asked.length) return { ids: null, unseen: {} };
+  const [all, { data: members }] = await Promise.all([
+    getMetrics(actor.workspaceId),
     db().from("memberships").select("user_id").eq("workspace_id", actor.workspaceId).neq("role", "guest"),
   ]);
-  return (members ?? []).map((m) => String(m.user_id)).filter((p) => { const seen = sight(p).metrics; return asked.every((m) => seen.has(m)); });
+  const sight = await visibilityOfMany(actor.workspaceId, all);
+  const people = (members ?? []).map((m) => String(m.user_id));
+  const missed = (p: string) => { const seen = sight(p).metrics; return asked.filter((m) => !seen.has(m)); };
+  const mine = sight(actor.personId).metrics;
+  const unseen: StandInChoices["unseen"] = {};
+  for (const [approver, id] of Object.entries(savedStandIns(own.config as WorkflowConfig) ?? {})) {
+    const misses = people.includes(id) ? missed(id) : [];
+    if (!misses.length) continue;
+    const names = all.filter((m) => misses.includes(m.id) && mine.has(m.id)).map((m) => m.name);
+    unseen[approver] = { id, misses: names.join(", ") || "one of its Metrics" };
+  }
+  return { ids: people.filter((p) => !missed(p).length), unseen };
 }
 
 /** One Checklist Item as it may be stored (spec 0045): words of 1 to 500 characters, plain; days in range; people, Groups

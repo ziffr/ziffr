@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { closeWorkflowPeriod, deleteWorkflow, duplicateWorkflow, runTodayNow, runWorkflowsNow, saveWorkflow, setMetricWorkflow } from "@/app/workflow-actions";
-import type { RunInfo } from "@ziffr/core/workflows";
+import type { RunInfo, StandInChoices } from "@ziffr/core/workflows";
 import { dueDate, stepLabel, STEP_TITLE, workingPeriod } from "@ziffr/core/workflow-rules";
 import { CHECKLIST_DAYS_MAX, TELL_GROUPS_PER_STEP, CHECKLIST_ITEMS_PER_WORKFLOW, TELL_PEOPLE_PER_STEP, CHECKLIST_TEXT_MAX, TELL_STEPS_PER_WORKFLOW, TELL_WEBHOOKS_PER_STEP } from "@ziffr/core/alert-limits";
 import type { TellEditorFacts } from "@ziffr/core/tell";
@@ -60,7 +60,7 @@ type Tok = { metric_id: number; submitter_id: string; stand_in_id: string | null
 /** When Workflows run in a real workspace, and its last run; null in the demo, which pretends a day instead. */
 type Schedule = { timeZone: string; runHour: number; today: string; hour: number; todayRan: boolean; lastRun: RunInfo | null; scheduled: boolean };
 
-export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows, current, states, tokens, asOf, schedule, askingRun = null, canRun, yearStart, templates = [], picked = false, canCreate = true, timelines = [], tellFacts = { groups: [], webhooks: [], steps: [] }, checklistPaused = null, dashboards = [], fillIns = [], handOvers = [], standInIds = null, numberStyle }: {
+export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows, current, states, tokens, asOf, schedule, askingRun = null, canRun, yearStart, templates = [], picked = false, canCreate = true, timelines = [], tellFacts = { groups: [], webhooks: [], steps: [] }, checklistPaused = null, dashboards = [], fillIns = [], handOvers = [], standInChoices = null, numberStyle }: {
   numberStyle: NumberStyle;
   /** Where the viewer may fill in for a submitter, by Metric (decided in the core, which checks again on saving). */
   fillIns?: FillInOffer[];
@@ -82,7 +82,7 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
   picked?: boolean;
   /** May make Workflows and templates: not a Guest. */
   canCreate?: boolean;
-  standInIds?: string[] | null; yearStart: YearStart; schedule: Schedule | null; canRun: boolean; viewer: string; people: Profile[]; feeds?: { id: string; name: string }[]; metrics: (Pick<Metric, "id" | "name" | "slug" | "period" | "unit"> & { workflow_id: number | null; mine: boolean })[]; workflows: Workflow[]; current: Workflow | null; states: PeriodState[]; tokens: Tok[]; asOf: string }) {
+  standInChoices?: StandInChoices | null; yearStart: YearStart; schedule: Schedule | null; canRun: boolean; viewer: string; people: Profile[]; feeds?: { id: string; name: string }[]; metrics: (Pick<Metric, "id" | "name" | "slug" | "period" | "unit"> & { workflow_id: number | null; mine: boolean })[]; workflows: Workflow[]; current: Workflow | null; states: PeriodState[]; tokens: Tok[]; asOf: string }) {
   const router = useRouter();
   const isNew = !current;
   const [name, setName] = useState(current?.name ?? "New workflow");
@@ -172,7 +172,7 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
                     </span>
                   )}
                 >
-                  {canEdit && <StepFields s={s} standInIds={standInIds} people={people} submitters={submitters} tellFacts={tellFacts} dashboards={dashboards} lockHeld={steps.some((x) => x.type === "send_snapshot")} onChange={(x) => setStep(i, x)} />}
+                  {canEdit && <StepFields s={s} standIns={standInChoices} people={people} submitters={submitters} tellFacts={tellFacts} dashboards={dashboards} lockHeld={steps.some((x) => x.type === "send_snapshot")} onChange={(x) => setStep(i, x)} />}
                   {s.type === "approve" && <ApproveNotes step={s} check={steps.find((x): x is Extract<WorkflowStep, { type: "check" }> => x.type === "check")} canEdit={canEdit}
                     onAddCheck={canEdit && steps.length - countOf("checklist") < OTHER_STEPS_PER_WORKFLOW ? () => setCfg({ ...cfg, steps: [...steps.slice(0, i), NEW_STEP.check, ...steps.slice(i)] }) : undefined} />}
                 </Node>
@@ -286,8 +286,10 @@ function IconBtn({ label, onClick, disabled, children }: { label: string; onClic
   return <Button type="button" variant="ghost" size="icon-sm" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="text-muted-foreground">{children}</Button>;
 }
 
-function StepFields({ s, standInIds, people, submitters, tellFacts, dashboards, lockHeld, onChange }: { s: WorkflowStep; standInIds: string[] | null; people: Profile[]; submitters: Set<string>; tellFacts: TellEditorFacts; dashboards: { id: number; name: string; pick: boolean }[]; lockHeld: boolean; onChange: (s: WorkflowStep) => void }) {
+function StepFields({ s, standIns, people, submitters, tellFacts, dashboards, lockHeld, onChange }: { s: WorkflowStep; standIns: StandInChoices | null; people: Profile[]; submitters: Set<string>; tellFacts: TellEditorFacts; dashboards: { id: number; name: string; pick: boolean }[]; lockHeld: boolean; onChange: (s: WorkflowStep) => void }) {
   const num = (v: number, set: (n: number) => void, max = 30) => <Input type="number" min={0} max={max} value={v} onChange={(e) => set(Number(e.target.value))} className="w-16" />;
+  // A saved Stand-in who no longer sees every Metric stays selectable for their own Approver.
+  const offered = (approver: string, id: string) => !standIns?.ids || standIns.ids.includes(id) || standIns.unseen[approver]?.id === id;
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
       {s.type === "remind" && <label className="flex items-center gap-1.5">{num(s.daysBefore, (n) => onChange({ ...s, daysBefore: n }))} days before the due date</label>}
@@ -322,11 +324,14 @@ function StepFields({ s, standInIds, people, submitters, tellFacts, dashboards, 
               </span>
               <span className="flex max-w-full flex-wrap items-center gap-1">
                 <span>Stand-in</span>
-                <NativeSelect size="sm" aria-label={`Stand-in for approver ${i + 1}`} value={standInIds && !standInIds.includes(s.standIns?.[a] ?? "") ? "" : s.standIns?.[a] ?? ""} onChange={(e) => onChange({ ...s, standIns: { ...s.standIns, [a]: e.target.value } })}>
+                <NativeSelect size="sm" aria-label={`Stand-in for approver ${i + 1}`} value={offered(a, s.standIns?.[a] ?? "") ? s.standIns?.[a] ?? "" : ""} onChange={(e) => onChange({ ...s, standIns: { ...s.standIns, [a]: e.target.value } })}>
                   <option value="">None</option>
-                  {people.filter((p) => !p.contact && p.role !== "guest" && !s.approvers.includes(p.id) && (!standInIds || standInIds.includes(p.id))).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  {people.filter((p) => !p.contact && p.role !== "guest" && !s.approvers.includes(p.id) && offered(a, p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </NativeSelect>
               </span>
+              {standIns?.unseen[a] && standIns.unseen[a].id === s.standIns?.[a] && (
+                <span className="basis-full">{people.find((p) => p.id === standIns.unseen[a].id)?.name} does not see {standIns.unseen[a].misses}</span>
+              )}
             </span>
           ))}
           {s.approvers.length < 3 && <Button type="button" variant="link" size="text" onClick={() => onChange({ ...s, approvers: [...s.approvers, people[0]?.id ?? ""] })} className="text-foreground">Add approver</Button>}

@@ -881,6 +881,8 @@ export async function awayApproval(ws: string, actionId: number, day: string): P
   const approverId = w.a.assignee_id as string;
   if (!(await awayAmong(ws, [approverId], day)).size) return null;
   const { round } = await roundOf(w.ctx, w.state, w.a);
+  // Stricter than `approvalHolder`, which asks only whether the holder may hand it on: here a task Ziffr moved (no
+  // `moved_by`) gets no Stand-in even when it reached the step's own Approver, or one move would lead to the next.
   const own = !w.a.moved_from || (Boolean(w.a.moved_by) && round.named[round.index] === approverId);
   const order = [own ? round.step?.standIns?.[approverId] : undefined, w.ctx.m.owner_id, w.ctx.wf.owner_id].filter((p): p is string => Boolean(p));
   const may = await approvalTakersAmong(ws, actionId, [...new Set(order)]);

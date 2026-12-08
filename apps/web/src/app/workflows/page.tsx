@@ -67,8 +67,8 @@ export default async function WorkflowsPage({ searchParams }: { searchParams: Pr
         dashboards={await snapshotDashboardChoices(actor)}
         numberStyle={await getNumberStyle()}
         handOvers={handOvers}
-        // Ids only, and only for the Workflow's owner: who sees every Metric on it, decided in the core.
-        standInIds={current && current.owner_id === viewer ? await standInChoices(actor, current.id) : null}
+        // Only for the Workflow's owner: who sees every Metric on it and which saved Stand-in does not, decided in the core.
+        standInChoices={current && current.owner_id === viewer ? await standInChoices(actor, current.id) : null}
         fillIns={current ? await workflowFillIns(actor, current.id) : []}
       />
     </>
