@@ -37,6 +37,8 @@ Each Pack shows "by" its author, with its logo when it has one, in a bordered bo
 
 **Use this pack** sets a Pack up one question at a time. It is on Ziffr's own Packs, on Packs [from the Marketplace](#from-the-marketplace), on the preview of a Pack from a file, and in [First Steps](07-getting-started.md#a-ready-made-set-or-an-empty-start). It is for Owners and Admins. A Pack with nothing to set up (no Dashboard, Deck or Workflow Template) has **Add to my Workspace** instead: it adds the Pack and says what was added and where it is.
 
+The set-up runs inside the app: the sidebar (on a phone, the bar at the bottom) stays, and Home is marked when you came from First Steps. Above each question are **Back** and how far you are, such as "Step 2 of 4"; under it are **Start over** and **Finish later**. Your answers stay in this browser tab if you open another page in between.
+
 | Screen | When you see it | What it asks |
 | --- | --- | --- |
 | **Preview** | First, for one of Ziffr's own Packs or a Pack from the Marketplace that is not installed yet | The Pack's name and one sentence, its first dashboard (or first slides) drawn with Sample Data, what happens once it is set up and what to have ready. For a file, its [Preview](#installing-from-a-file) comes first, and the questions follow |

@@ -143,7 +143,7 @@ async function handle(req: NextRequest) {
   if (path === "/first-steps") headers.set("x-ziffr-first-steps", req.nextUrl.searchParams.get("another") === "1" ? "another" : "1");
   // And Download my data, which also opens without a Workspace and after an ended trial.
   if (path === "/my-data") headers.set("x-ziffr-my-data", "1");
-  // So has "Use this pack" (spec 0068).
+  // And "Use this pack" (spec 0068), over which the Feedback Prompt is not shown.
   if (path.startsWith("/use-pack/")) headers.set("x-ziffr-use-pack", "1");
   // /v/ (a View Link) and /r (a Recipient's page, spec 0081) get the page and nothing of the app around it: the Recipient is no
   // member, the page draws its own <main>, and a signed-in Owner must not see their navigation on it.

@@ -3,7 +3,7 @@
 // sidebar that collapses to icons, the page as a raised card, ⌘K search in the sidebar, and a tab bar on phones.
 // It is the only layout of the app.
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, use, useEffect, useRef, useState, useTransition } from "react";
 import { Activity, BarChart3, CreditCard, BellRing, Blocks, Bot, Mail, Palette, UserRound, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, FlaskConical, Hash, House, KeyRound, ListChecks, LayoutDashboard, LogOut, MessageSquarePlus, MoreHorizontal, Package, Plug, Plus, Presentation, Rss, ScrollText, Search, Settings2, ShieldCheck, Users, Webhook, Workflow } from "lucide-react";
 import { INSTALLATION, MAIN, PhoneSignOut, PhoneWorkspaceSwitch, WorkspaceChoices, YOU, type Account, type NavItem } from "@/components/nav-parts";
@@ -77,8 +77,13 @@ function isOn(path: string, href: string) {
   return path === href || path.startsWith(href + "/");
 }
 
-/** Whether Home is the marked place: on Home, and on First Steps, which is where an unfinished start leads (spec 0093). */
-const isHome = (path: string) => path === "/" || path === FIRST_STEPS_PATH;
+/** Whether Home is the marked place: on Home, on First Steps, which is where an unfinished start leads, and on a Pack's
+ * set-up begun there (spec 0093). */
+function useIsHome() {
+  const path = usePathname();
+  const fromFirstSteps = useSearchParams()?.get("from") === "first-steps";
+  return path === "/" || path === FIRST_STEPS_PATH || (fromFirstSteps && path.startsWith("/use-pack/"));
+}
 
 /** The count's words for a row or tab: Home's number counts only what is waiting for the person. */
 const waitingWords = (n: number) => (n > 0 ? `Home, ${n} waiting for you` : "Home");
@@ -109,6 +114,7 @@ export function AppShell(props: React.ComponentProps<typeof Shell> & { phoneBloc
 
 function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHref = "/dashboards", account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, upgrade, children }: { workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; pinned: Pinned[]; due: number | Promise<number>; dashboardsHref?: string; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; upgrade?: UpgradeOffer | null; children: React.ReactNode }) {
   const path = usePathname();
+  const home = useIsHome();
   const { on, go } = usePressed(path);
   const phone = usePhoneMenu();
   // Where visitors may change the demo, the pins are this visit's own (demo-visit-prefs.tsx); else what the server sent.
@@ -130,7 +136,7 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
           <SidebarContent>
             <nav aria-label="Main" className="flex flex-col gap-3">
               <SidebarGroup>
-                <WaitingCount due={due}>{(n) => <SidebarItem render={<Link href="/" onClick={() => go("/")} />} icon={<House aria-hidden />} label="Home" active={on("/", isHome(path))} badge={n > 0 ? n : undefined} tooltip={waitingWords(n)} aria-label={waitingWords(n)} />}</WaitingCount>
+                <WaitingCount due={due}>{(n) => <SidebarItem render={<Link href="/" onClick={() => go("/")} />} icon={<House aria-hidden />} label="Home" active={on("/", home)} badge={n > 0 ? n : undefined} tooltip={waitingWords(n)} aria-label={waitingWords(n)} />}</WaitingCount>
                 {phone.list(TOP_ORDER.map((href) => MAIN.find((l) => l.href === href)!)).map((l) => (
                   <Fragment key={l.href}>
                     {/* On a pinned dashboard the pin is marked, not Dashboards as well. */}
@@ -346,6 +352,7 @@ function DemoMenu({ people }: { people: { profiles: Profile[]; current: string }
 /** The phone's way around: four places and More, which opens everything else from the bottom. */
 function PhoneTabs({ due, dashboardsHref, pinned, workspace, account, guide, demoPages, upgrade }: { upgrade?: UpgradeOffer | null; due: number | Promise<number>; dashboardsHref: string; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean }) {
   const path = usePathname();
+  const home = useIsHome();
   const { on, go } = usePressed(path);
   const [more, setMore] = useState(false);
   // The bar lists only pages a phone reaches (spec 0055): each tab below is phone-first, and one that were not would be left out.
@@ -355,7 +362,7 @@ function PhoneTabs({ due, dashboardsHref, pinned, workspace, account, guide, dem
   return (
     <>
       <TabBar aria-label="Tabs">
-        <WaitingCount due={due}>{(n) => <TabBarItem render={<Link href="/" onClick={() => go("/")} />} icon={<House aria-hidden />} label="Home" active={on("/", isHome(path))} badge={n > 0 ? n : undefined} aria-label={n ? waitingWords(n) : undefined} />}</WaitingCount>
+        <WaitingCount due={due}>{(n) => <TabBarItem render={<Link href="/" onClick={() => go("/")} />} icon={<House aria-hidden />} label="Home" active={on("/", home)} badge={n > 0 ? n : undefined} aria-label={n ? waitingWords(n) : undefined} />}</WaitingCount>
         {!phone.hides(dashboardsHref) && <TabBarItem render={<Link href={dashboardsHref} onClick={() => go(dashboardsHref)} />} icon={<LayoutDashboard aria-hidden />} label="Dashboards" active={on(dashboardsHref, isOn(path, "/dashboards"))} />}
         {!phone.hides("/metrics") && <TabBarItem render={<Link href="/metrics" onClick={() => go("/metrics")} />} icon={<Hash aria-hidden />} label="Metrics" active={on("/metrics", isOn(path, "/metrics"))} />}
         <TabBarItem icon={<Search aria-hidden />} label="Search" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))} />

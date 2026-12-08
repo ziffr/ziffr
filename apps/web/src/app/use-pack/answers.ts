@@ -283,26 +283,5 @@ export function personName(p: PersonDraft, people: StartPickable[]): string {
   return p.name.trim() || p.email.trim();
 }
 
-/** What was answered on a step, in a few words, or null when nothing was. */
-export function stepAnswer(s: StartStep, answers: Answers, people: StartPickable[]): string | null {
-  if (s.step === "lines") {
-    const names = filledLines(s, answers).map((l) => (s.asksName ? l.name.trim() : personName(l.person, people))).filter(Boolean);
-    return names.length ? names.join(", ") : null;
-  }
-  if (s.step === "who") return personName(answers.who[s.position] ?? meDraft(), people) || null;
-  if (s.step === "providers") {
-    const { providers } = answers;
-    if (providers.nobody) return "Nobody for now";
-    const names = [...(providers.me ? ["You"] : []), ...(providers.others ? providers.people.map((p) => personName(p, people)) : [])].filter(Boolean);
-    return names.length ? names.join(", ") : null;
-  }
-  if (s.step === "numbers") {
-    const entered = answers.later ? 0 : s.asks.reduce((n, a) => n + Object.entries(answers.numbers).filter(([k, v]) => k.startsWith(`${a.metric}|`) && v.trim()).length, 0);
-    return entered ? `${entered} entered` : "Add later";
-  }
-  if (s.step === "source") return answers.source === "system" ? "A system or a spreadsheet" : "People type them";
-  return null;
-}
-
 /** Whether the Position of an asked step is taken by the person setting up until someone new has joined. */
 export const heldWords = (asked: StartAsked) => (asked.places.includes("approve") ? "You approve until they have joined." : `You are ${asked.name} until they have joined.`);

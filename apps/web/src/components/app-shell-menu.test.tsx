@@ -5,9 +5,9 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const at = vi.hoisted(() => ({ path: "/" }));
+const at = vi.hoisted(() => ({ path: "/", search: "" }));
 vi.mock("@/app/setup/actions", () => ({ hideSetup: vi.fn(), reopenSetup: vi.fn(), skipStep: vi.fn(), readSetupSteps: vi.fn() }));
-vi.mock("next/navigation", () => ({ usePathname: () => at.path, useRouter: () => ({ push() {}, refresh() {} }), useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ usePathname: () => at.path, useRouter: () => ({ push() {}, refresh() {} }), useSearchParams: () => new URLSearchParams(at.search) }));
 vi.mock("@/app/pack-guide-actions", () => ({ readPackGuides: async () => [], readPackGuide: async () => null }));
 vi.mock("@/app/feedback-actions", () => ({ sendFeedback: async () => ({}), myFeedback: async () => [] }));
 vi.mock("server-only", () => ({}));
@@ -71,5 +71,17 @@ describe("the phone tab bar", () => {
     const dialog = document.querySelector('[role="dialog"]')!;
     expect(labels(dialog).slice(0, 3)).toEqual(["Schedule", "Decks", "Analyze"]);
     expect(dialog.textContent).not.toContain("Guided tour");
+  });
+});
+
+describe("a Pack's set-up", () => {
+  it("marks Home when it began in First Steps (spec 0093), else not", async () => {
+    at.search = "from=first-steps";
+    await show(0, "/use-pack/ziffr--sales");
+    expect([...sidebar().querySelectorAll('[aria-current="page"]')].map((e) => e.textContent)).toEqual(["Home"]);
+    await act(async () => root.unmount()); host.remove();
+    at.search = "";
+    await show(0, "/use-pack/ziffr--sales");
+    expect(sidebar().querySelector('a[href="/"]')!.getAttribute("aria-current")).toBeNull();
   });
 });
