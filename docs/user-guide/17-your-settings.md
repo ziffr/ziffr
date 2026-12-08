@@ -1,13 +1,15 @@
 <!-- part: Screen by screen -->
-<!-- screens: apps/web/src/app/settings/appearance/**, apps/web/src/app/login/**, apps/web/src/app/demo/**, apps/web/src/app/settings/schedule/**, apps/web/src/app/schedule/**, apps/web/src/app/settings/profile/**, apps/web/src/app/settings/deliveries/**, apps/web/src/app/settings/alerts/**, apps/web/src/components/alerts.tsx, apps/web/src/app/settings/assistants/**, apps/web/src/app/settings/your-webhooks/**, apps/web/src/app/oauth/authorize/**, apps/web/src/components/app-shell.tsx, apps/web/src/components/nav-parts.tsx, apps/web/src/components/view-as.tsx, apps/web/src/components/demo-controls.tsx, apps/web/src/app/home-parts/demo-tour-card.tsx, apps/web/src/lib/demo-tour-steps.ts, apps/web/src/components/legal-footer.tsx -->
+<!-- screens: apps/web/src/app/settings/appearance/**, apps/web/src/app/login/**, apps/web/src/app/demo/**, apps/web/src/app/settings/schedule/**, apps/web/src/app/schedule/**, apps/web/src/app/settings/profile/**, apps/web/src/app/my-data/**, apps/web/src/components/my-data-download.tsx, apps/web/src/app/settings/deliveries/**, apps/web/src/app/settings/alerts/**, apps/web/src/components/alerts.tsx, apps/web/src/app/settings/assistants/**, apps/web/src/app/settings/your-webhooks/**, apps/web/src/app/oauth/authorize/**, apps/web/src/components/app-shell.tsx, apps/web/src/components/nav-parts.tsx, apps/web/src/components/view-as.tsx, apps/web/src/components/demo-controls.tsx, apps/web/src/app/home-parts/demo-tour-card.tsx, apps/web/src/lib/demo-tour-steps.ts, apps/web/src/components/legal-footer.tsx -->
 <!-- covers: packages/core/src/appearance.ts, packages/core/src/profile.ts, packages/core/src/deliveries.ts, packages/core/src/schedule.ts; terms: Delivery, Prompt -->
 # Signing in and your own settings
 
-This chapter covers what is yours rather than the team's: signing in, the demo, the sidebar, and your own pages: **My schedule**, **Your profile**, **Appearance**, **Your Deliveries** and **Your Alerts**. Everyone has them, whatever their role. The team's pages are in [Workspace settings](16-workspace-settings.md).
+This chapter covers what is yours rather than the team's: signing in, the demo, the sidebar, and your own pages: **My schedule**, **Your profile**, **Appearance**, **Your channels** and **Your Alerts**. Everyone has them, whatever their role. The team's pages are in [Workspace settings](16-workspace-settings.md).
 
 ## Signing in
 
 The page **Sign in to Ziffr** opens whenever you are not signed in, with **Try the demo** below the form where your Ziffr offers it. It follows your Appearance.
+
+On hosted Ziffr, **Try the demo** is a button under the form, and **User guide** and the legal links are at the foot of the form. On a wide screen a dark panel beside the form shows what Ziffr does, with a dashboard, a slide and a question with its reply, all with made-up figures; on a phone the form comes first and the panel follows below. A Ziffr that someone runs themselves, and the demo, show no panel.
 
 Where the Ziffr has set it up, a short check against bots by Cloudflare sits above the button; the email link and any other way to sign in work once it has passed. If the check fails or Cloudflare cannot be reached, no link is sent, and a new check appears for the next try.
 
@@ -92,7 +94,7 @@ A Guest gets a shorter tour of three steps, since they create nothing: **Look at
 
 ## The sidebar
 
-The sidebar is on every page once you are in a Workspace. At its top is the Ziffr wordmark, which leads home (only the Z mark while the sidebar is shrunk to icons), then the Workspace switcher, then a **Search** field (Ctrl+K), [**Home**](07-getting-started.md#home) with its count (the number of things in **Waiting for you**), Dashboards (it opens your main dashboard straight away when you have one, with the dashboards you pinned under it, or in the demo a few already pinned, see [Pinning a dashboard](12-dashboards.md#pinning-a-dashboard); where visitors may change the demo, your pins and main dashboard are kept in your own browser), Metrics, **Schedule** (no count of its own), Decks, Analyze and one **Workspace** row that opens **Members and Groups**, **Workflows**, **Connectors**, **Packs** (for Owners and Admins, and for Members while [My Packs](19-packs.md#my-packs) is switched on; not in the demo, where it stays under Settings) and **Settings** (closed unless you are on one of them). Guests have no **Workspace** row at all. **Help** (it opens the user guide beside the page, see [Help beside the page](#help-beside-the-page)) and your own menu (**Your profile**, **Appearance**, **Your Deliveries**, **Your Alerts**, **Connected assistants**, **Setup Guide** while it applies to you (see [The Setup line](07-getting-started.md#the-setup-line-and-opening-by-itself)), and **Installation settings** for Installation Admins) sit at its bottom. The page is a card beside it, and in the demo, **View the demo as** sits in the footer where your own menu is (on a phone, in the bar at the top) and **Leave the demo** with it (on a phone, in **More**), with **Your profile**, **Appearance**, **Your Deliveries** and **Your Alerts** to look at (read-only, as the demo is; there is no Connected assistants). Ctrl+B (or the button at the top of the card) shrinks the sidebar to icons; hover or focus an icon to see its name. Details open beside the page instead of replacing it: **Details** on a row of the Metrics list, and **Alert me…** on a Metric's page. On a phone, a bar at the bottom has Home (with the same count), Dashboards, Metrics, Search and More; **More** lists only what the bar does not, in three parts with an icon on every row: your pinned dashboards; **Work** (**Schedule**, Decks, Analyze); **This Workspace** (a row with the name of your current Workspace, which opens the other Workspaces, the demo where offered and **New workspace**; then **Workspace settings**, one row that opens the Workspace's pages with Packs among them; **Setup Guide** while it applies; and **Help**); and **You** (your own pages, **Installation settings** for Installation Admins, and **Sign out** last). In the demo, **More** has the same four own pages. Where this Ziffr has switched on showing a phone only the pages that work on a phone, the bar, **More**, your own menu and search list nothing that needs a larger screen (Analyze, Workflows and the Installation pages, for example), and a group with nothing left in it is not shown; on a computer nothing is left out. For how search works, see [Search](#search).
+The sidebar is on every page once you are in a Workspace. At its top is the Ziffr wordmark, which leads home (only the Z mark while the sidebar is shrunk to icons), then the Workspace switcher, then a **Search** field (Ctrl+K), [**Home**](07-getting-started.md#home) with its count (the number of things in **Waiting for you**), Dashboards (it opens your main dashboard straight away when you have one, with the dashboards you pinned under it, or in the demo a few already pinned, see [Pinning a dashboard](12-dashboards.md#pinning-a-dashboard); where visitors may change the demo, your pins and main dashboard are kept in your own browser), Metrics, **Schedule** (no count of its own), Decks, Analyze and one **Workspace** row that opens **Members and Groups**, **Workflows**, **Connectors**, **Packs** (for Owners and Admins, and for Members while [My Packs](19-packs.md#my-packs) is switched on; not in the demo, where it stays under Settings) and **Settings** (closed unless you are on one of them). Guests have no **Workspace** row at all. **Help** (it opens the user guide beside the page, see [Help beside the page](#help-beside-the-page)) and your own menu (**Your profile**, **Appearance**, **Your channels**, **Your Alerts**, **Connected assistants**, **Setup Guide** while it applies to you (see [The Setup line](07-getting-started.md#the-setup-line-and-opening-by-itself)), and **Installation settings** for Installation Admins) sit at its bottom. The page is a card beside it, and in the demo, **View the demo as** sits in the footer where your own menu is (on a phone, in the bar at the top) and **Leave the demo** with it (on a phone, in **More**), with **Your profile**, **Appearance**, **Your channels** and **Your Alerts** to look at (read-only, as the demo is; there is no Connected assistants). Ctrl+B (or the button at the top of the card) shrinks the sidebar to icons; hover or focus an icon to see its name. Details open beside the page instead of replacing it: **Details** on a row of the Metrics list, and **Alert me…** on a Metric's page. On a phone, a bar at the bottom has Home (with the same count), Dashboards, Metrics, Search and More; **More** lists only what the bar does not, in three parts with an icon on every row: your pinned dashboards; **Work** (**Schedule**, Decks, Analyze); **This Workspace** (a row with the name of your current Workspace, which opens the other Workspaces, the demo where offered and **New workspace**; then **Workspace settings**, one row that opens the Workspace's pages with Packs among them; **Setup Guide** while it applies; and **Help**); and **You** (your own pages, **Installation settings** for Installation Admins, and **Sign out** last). In the demo, **More** has the same four own pages. Where this Ziffr has switched on showing a phone only the pages that work on a phone, the bar, **More**, your own menu and search list nothing that needs a larger screen (Analyze, Workflows and the Installation pages, for example), and a group with nothing left in it is not shown; on a computer nothing is left out. For how search works, see [Search](#search).
 
 Ziffr works best on a phone once you install it: it then opens from the home screen like an app. See [Put Ziffr on your phone or desktop](07-getting-started.md#put-ziffr-on-your-phone-or-desktop).
 
@@ -112,7 +114,7 @@ Two Metrics you can see may have the same name. Their results then say whose eac
 
 Add a period and Ziffr finds that Metric's value for it: "churn march 2026", "revenue Q3", "visits last week" or, in German, "Besuche KW 46". Ziffr reads the period the way it reads replies, in the Workspace's Answer Languages and with its Fiscal Year (see [Workspace settings](16-workspace-settings.md)). The result, marked **Value**, opens the Period Record: that value, how it came to be, and the Threads about it. A period is only found when it is one of the Metric's own periods ("March 2026" for a monthly Metric, not "2026"), and has begun.
 
-**Pages.** Every page you can open is found by its name and by plain words: "invite" finds Members and Groups, "webhook" finds Webhooks, "approval" finds Actions and Workflows, "retention" and "limit" find Size and Retention. You are only offered pages your role can open; a Guest, for example, is not offered Webhooks or the Audit log.
+**Pages.** Every page you can open is found by its name and by plain words: "invite" finds Members and Groups, "webhook" finds Webhooks, "approval" finds Actions and Workflows, "retention" and "limit" find Plan. You are only offered pages your role can open; a Guest, for example, is not offered Webhooks or the Audit log.
 
 **People and Groups.** Members and Contacts are found by name and lead to Members and Groups. A Guest finds only themselves and the Groups they are in, never other members.
 
@@ -213,6 +215,14 @@ Under your profile, **Your limits** lets you choose how much of this Workspace y
 
 Your changes show in the Workspace's Audit Log, which Owners and Admins read. The demo has no limits to set.
 
+### Download my data
+
+**Download my data** gives you one file (JSON, a text format) with what this Ziffr keeps about you in every Workspace: your profile and contact details, your roles and Groups, your settings, the values, notes, questions and replies you wrote, the messages Ziffr sent you, your Access Keys, connected assistants and Webhooks (never their secrets), and what you did.
+
+It holds nothing about other people. What you cannot see today, such as a Metric no longer shared with you or a Workspace you left, appears only as a date and what you did. The file itself lists what it leaves out and why.
+
+It asks for a sign-in from the last 10 minutes and can be made three times an hour. Nobody else can get it for you, and no key or assistant can. Without a Workspace, or after a trial has ended, use the **Download my data** link on the screen you see. Keep the file private.
+
 ### Delete your account
 
 At the bottom of your profile, **Delete your account** removes your sign-in and your details. "Account" here is you, never a Workspace. The card first lists each Workspace you are in and what happens: you leave it, and one where nobody else is an Owner, Admin or Member goes with you (a Workspace you are only a Guest in is never deleted; you just leave it). Once the deletion has started running, **Keep my account** no longer works and says so.
@@ -239,62 +249,76 @@ The choice is saved to you, so every device and every Workspace you use looks th
 
 Dashboards and Decks follow your Appearance too: when it is dark, a [Theme](14-decks-and-themes.md) shows its dark variant, unless the Theme is set to **Always as designed**. Snapshots, View Links and exported files keep the look they were made or shared with, so they can show a light page inside a dark screen.
 
-## Your Deliveries
+## Your channels
 
-Open it from your own menu at the bottom of the sidebar, or from **Deliveries** in the settings area. A **Delivery** is one message Ziffr sends you through a Connector. This page sets where those messages go in the current Workspace, and who is asked while you are away. You can only change your own.
+Open it from your own menu at the bottom of the sidebar. It says where Ziffr reaches you in the current Workspace, when, what else it tells you, and how you send it numbers. You can only change your own.
 
 ### Where you get what
 
-Your **Delivery Preference** for each kind of message:
+A **Delivery** is one message Ziffr sends you through a Connector. Under **How Ziffr reaches you**, **Send everything to** picks one **Channel** for every kind of message, or leaves it to the team (**Team default**). **Choose by type instead** sets your **Delivery Preference** for each kind; it is open already when your choices differ by kind. A change is saved at once.
 
 | Kind | What it covers |
 | --- | --- |
+| **Requests for numbers** | Prompts asking you for a value (only by ways the Metric accepts values by, otherwise the first of Slack, Teams, Telegram and email that reaches you), and reminders of tasks that are due. This is the one kind you can give up to three ways, see below |
 | **Questions** | Questions someone assigns to you |
 | **Tasks** | Tasks someone assigns to you |
-| **Prompts and reminders** | Prompts asking you for a value (only by ways the Metric accepts values by, otherwise the first of Slack, Teams, Telegram and email that reaches you), and reminders of tasks that are due. This is the one kind you can give up to three ways, see below |
 | **Replies and updates** | Replies in a Thread, proposed Corrections, decisions and tasks that were closed |
 
-For each, pick **Email**, **Slack**, **Teams** (a [preview](16-workspace-settings.md#microsoft-teams), offered only where whoever runs this Ziffr switched the preview on), **Telegram**, **WhatsApp** or **Ticket system**, or leave it at **Team default** (which shows what the team default is). Owners and Admins set the team default on the Connectors page. A change is saved at once.
+Under **Your channels** you see **Email**, **Slack**, **Telegram**, **Teams** (shown only where whoever runs this Ziffr [set up a Teams bot](16-workspace-settings.md#microsoft-teams)) and **WhatsApp**. Each is **Connected**, has **Connect** (it takes you to **Connectors**, where you link your own account), or is **Not set up in this workspace**. Only connected ones can be chosen; a choice you made earlier stays visible, marked **(not connected)**. In the demo every channel is shown as an example.
 
-**Prompts and reminders** can go by up to three ways at once, for example Slack, Telegram and email. Pick the first way, then **Also by** a second and a third. The order matters: a Prompt goes by every way in your list at the same time, and the first answer on any of them counts. The other messages are updated where the app allows it ("Answered on Telegram: 3" on Slack and Telegram; an email's form link says **Already answered**), and an answer that comes later on another way follows the Metric's Submission Rule and is never dropped without a word. Reminders of a missing value go by your first way only, so you are not pinged three times. A way the Metric does not accept answers by, or that cannot reach you, is left out of that Prompt, and the rest still go. Quiet Hours hold every way: a message that waits is not sent afterwards if you answered meanwhile.
+**Other systems** lists your **Personal Webhooks**, with **Manage**, and offers **Set up a webhook** where the Workspace allows them. A Webhook is not one of the choices above. The ticket system is no longer a choice, because it never sent anything: if you had picked it, the team default applies now.
+
+**Requests for numbers** can go by up to three ways at once, for example Slack, Telegram and email. Under **Choose by type instead**, pick the first way, then **Also by** a second and a third. The order matters: a Prompt goes by every way in your list at the same time, and the first answer on any of them counts. The other messages are updated where the app allows it ("Answered on Telegram: 3" on Slack and Telegram; an email's form link says **Already answered**), and an answer that comes later on another way follows the Metric's Submission Rule and is never dropped without a word. Reminders of a missing value go by your first way only, so you are not pinged three times. A way the Metric does not accept answers by, or that cannot reach you, is left out of that Prompt, and the rest still go. Quiet Hours hold every way: a message that waits is not sent afterwards if you answered meanwhile.
 
 If you pick nothing and the team has no default for Prompts, the default is **every way you have connected**: Slack, Teams, Telegram and email, in that order, each only where the Metric takes values by it. Connecting Slack or Telegram adds it by itself; once you pick a list of your own, only that list counts.
 
-Whoever asks you a question can still pick another way for that one message. Ticket systems are not live yet: Ziffr only records what it would send there, in the Outbox. See [Connecting Ziffr](04-connecting.md) for what each Connector does.
+Whoever asks you a question can still pick another way for that one message. Owners and Admins set the team default on the Connectors page. See [Connecting Ziffr](04-connecting.md) for what each Connector does.
 
 ### WhatsApp
 
 WhatsApp is a [preview](16-workspace-settings.md#whatsapp), offered once an Owner or Admin connected the Workspace's own Meta account. Choose **Connect WhatsApp** on **Connectors**, then **Open WhatsApp** and send the message as it is within ten minutes. Only you can connect your own number. **Disconnect**, or `STOP ALL` in the chat, ends it.
 
-Picking **WhatsApp** under **Where you get what** is your choice alone: Ziffr never turns to it when another way fails, because **Meta charges the Workspace's WhatsApp Business account** (Ziffr adds nothing). Answer by replying, or with a number alone when one request waits. **Stop these** stops requests and reminders there only. Approvals are decided in Ziffr, never on WhatsApp.
+Picking **WhatsApp** here is your choice alone: Ziffr never turns to it when another way fails, because **Meta charges the Workspace's WhatsApp Business account** (Ziffr adds nothing). Answer by replying, or with a number alone when one request waits. **Stop these** stops requests and reminders there only. Approvals are decided in Ziffr, never on WhatsApp.
 
 ### Requests for numbers by email
 
-The box **Send me Prompts and reminders by email in this workspace** is ticked while you get them. Untick it to stop them. Questions, tasks and replies keep coming. Tick it again to get them back. While it is unticked the page says that you are not asked for numbers by email, and every Metric you send values for says so too, with **Get them by email again**.
-
-The same happens when you use **Unsubscribe from these emails** at the foot of one of these emails, or your mail app's own unsubscribe button. The link opens a page that asks **Stop being asked for numbers by email?**; nothing stops until you press **Stop asking me by email**. The page that follows offers **Undo** for 30 minutes, which needs no sign-in. Using the old email again later never switches anything back on.
+You stop them with **Unsubscribe from these emails** at the foot of one of these emails, or your mail app's own unsubscribe button. Questions, tasks and replies keep coming. The link opens a page that asks **Stop being asked for numbers by email?**; nothing stops until you press **Stop asking me by email**. The page that follows offers **Undo** for 30 minutes, which needs no sign-in. Using the old email again later never switches anything back on.
 
 The owners of the Metrics you are asked for are told once (see [Metrics](10-metrics.md#when-someone-unsubscribes)). Nobody can switch your emails back on for you. The owner of such a Metric can have Ziffr send you one email that asks whether you want them again, at most once in 30 days: nothing changes unless you open its link and confirm. The link works once, for seven days, and only goes to the address you unsubscribed from.
 
-If your Ziffr sends no email, the box cannot be ticked and the page says so.
+While they are stopped, this page says **You stopped requests for numbers by email**, with **Get them again**. Every Metric you send values for says so too, with **Get them by email again**.
 
-### Unused Metrics by email
+### Quiet hours
 
-Owners also see **Email me when Metrics, dashboards or decks go unused**. It is ticked at first. It is the monthly usage email described under Usage in [Workspace settings](16-workspace-settings.md), and it is one setting for all the workspaces you own, not one per workspace. Untick it to stop the email, tick it again to get it back. **Unsubscribe from this digest** at the foot of every such email does the same with no sign-in. Admins, Members and Guests never get the email and do not see the box.
+Under **When**, **Quiet hours**, you choose the hours of the night and the whole days (the weekend, say) when Ziffr should leave you alone: from 19:00 until 07:00, and all day Saturday and Sunday. Requests for numbers, reminders, Alerts, Heads-ups and checklist items by message that would arrive then wait, and are sent when your quiet hours end; none is dropped. The times are in the time zone you pick there, or in the Workspace's. A Due Date does not move: only the message waits, so something due on Monday morning may be asked for first thing, when your quiet hours end.
+
+If you set nothing, you follow the Workspace's default, if its Owners or Admins set one (the page says so). **Use the Workspace's default** removes your own. To have none even though the Workspace has a default, set the same hour for **From** and **Until** and no days. You cannot choose all seven days. A message already waiting keeps its time if you change your quiet hours afterwards.
 
 ### Away
 
-Pick the first and the last day you are **Away**. While you are away, Prompts meant for you go to your **Stand-in**, and the Metric Owner and the Workflow's owner may enter a value for you (marked as entered by them; you are told through your Delivery Preference, and Quiet Hours hold the message). You can replace it with your own until the period is locked. The dates are saved as soon as both are set; **Clear** removes them. Owners and Admins can also set your Away dates on **Members and Groups**.
+Under **Away**, pick the first and the last day you are **Away**. The page names your **Stand-ins** and the Metrics each one covers (only Metrics you can see; a Guest is told no names). While you are away, Prompts meant for you go to your **Stand-in**, and the Metric Owner and the Workflow's owner may enter a value for you (marked as entered by them; you are told through your Delivery Preference, and Quiet Hours hold the message). You can replace it with your own until the period is locked. The dates are saved as soon as both are set; **Clear** removes them. Owners and Admins can also set your Away dates on **Members and Groups**.
+
+### Heads-ups
+
+Under **What else Ziffr tells you** you choose whether Ziffr shows you the [Heads-ups](13-analyze.md#heads-ups) it notices and whether it also tells you by message. **Heads-ups** (shown under Analyze) is on unless you turn it off; turning it off also stops the messages. **Also send me the strongest ones** is off until you turn it on. Then the strongest Heads-ups you were not told yet reach you by your Delivery Preference for replies and updates, at most 3 in any 7 days, each once (one that ended and came back can be sent again). Quiet hours hold them like an Alert, and one is not sent after you lose sight of either of its Metrics. A message cannot be answered; open Ziffr. An email has a link to stop Heads-ups by message. Leaving a Workspace removes these choices. **Metrics you muted** lists the Metrics you muted from a Heads-up, with **Hear about it again**; only Metrics you can still see are listed. Heads-up choices are yours alone and can't be changed in the demo.
+
+Owners also find **Unused items, once a month by email** here. It is ticked at first. It is the monthly usage email described under Usage in [Workspace settings](16-workspace-settings.md), and it is one setting for all the workspaces you own, not one per workspace. **Unsubscribe from this digest** at the foot of every such email does the same with no sign-in. Admins, Members and Guests never get the email and do not see the box.
+
+### Tips by email
+
+Under **What else Ziffr tells you**, **Tips by email** says whether you want Tips: now and then, one short mail about something Ziffr can do that you have not used, more at first and fewer later. It is off until you say yes, here or on the card Home shows once, and only you can switch it on. It is one choice for you, in all your Workspaces, and does not change how you are asked for numbers. You see it only where whoever runs this Ziffr has switched [Tips](18-installation-settings.md#tips) on, if you are an Owner, Admin or Member of a Workspace; never in the demo.
+
+A Tip is an email, whichever way you are asked for numbers. The first comes the day after your yes, the next ones a few days apart and then at most every second week. It holds your name, a few words, a short moving picture made with made-up data, one button that opens the screen it is about, and nothing about your numbers or other people. Your Ziffr serves the picture itself, and the words are complete without it. **Stop these tips** at its foot (or your mail program's own unsubscribe button) switches Tips off without signing in: the link asks first, then stops Tips and nothing else. You can switch them on again here.
 
 ### Send a value
 
-Where the Workspace has **Quick add** on, the Schedule also has a **Send a value** button, which opens the page for sending a value without being asked (see [Sending a value unasked](10-metrics.md#sending-a-value-unasked)). You can also send a value unasked in your private chat with the Ziffr app in Slack, Telegram or Teams (see [Quick add](16-workspace-settings.md#quick-add)); the rest of this section is about email.
+Under **Send numbers to Ziffr**, **Send a value** opens the page for sending a value without being asked (see [Sending a value unasked](10-metrics.md#sending-a-value-unasked)). The Schedule has the same button. It appears where the Workspace has **Quick add** on. You can also send a value unasked in your private chat with the Ziffr app in Slack, Telegram or Teams (see [Quick add](16-workspace-settings.md#quick-add)).
 
-#### Send a value by email
+### Send a value by email
 
 Members can get an address of their own for sending a value without being asked. You see this where the Workspace sends and receives email and **Quick add** is on.
 
-1. Under **Send a value by email** choose **Make my address**.
+1. Beside **By email** choose **Make my address**.
 2. Save the address in your contacts. Ziffr shows it only once.
 3. Write a new email to it, from the address Ziffr has for you, with a Metric's name or Other Name and the value, such as "Calories 900". One value per line works too.
 
@@ -304,16 +328,6 @@ Ziffr answers at the address it has for you: what it recorded, or what it needs 
 - Write to the address alone, with nobody else in To or Cc. A message from another address, an automatic reply or a message more than 24 hours old is ignored without an answer.
 - It takes up to 10 messages a minute and 200 a day.
 - Anyone you give the address to can only send to it; it records nothing for them. If it gets out, choose **Replace address**: the old one stops working at once. **Remove address** ends it.
-
-### Heads-ups
-
-Under **Heads-ups** you choose whether Ziffr shows you the [Heads-ups](13-analyze.md#heads-ups) it notices and whether it also tells you by message. **Show me Heads-ups under Analyze** is on unless you turn it off; turning it off also stops the messages. **Also tell me by message** is off until you turn it on. Then the strongest Heads-ups you were not told yet reach you by your Delivery Preference for replies and updates, at most 3 in any 7 days, each once (one that ended and came back can be sent again). Quiet hours hold them like an Alert, and one is not sent after you lose sight of either of its Metrics. A message cannot be answered; open Ziffr. An email has a link to stop Heads-ups by message. Leaving a Workspace removes these choices. **Metrics you muted** lists the Metrics you muted from a Heads-up, with **Hear about it again**; only Metrics you can still see are listed. Heads-up choices are yours alone and can't be changed in the demo.
-
-### Quiet hours
-
-Under **Quiet hours** you choose the hours of the night and the whole days (the weekend, say) when Ziffr should leave you alone: from 19:00 until 07:00, and all day Saturday and Sunday. Requests for numbers, reminders, Alerts, Heads-ups and checklist items by message that would arrive then wait, and are sent when your quiet hours end; none is dropped. The times are in the time zone you pick there, or in the Workspace's. A Due Date does not move: only the message waits, so something due on Monday morning may be asked for first thing, when your quiet hours end.
-
-If you set nothing, you follow the Workspace's default, if its Owners or Admins set one (the page says so). **Use the Workspace's default** removes your own. To have none even though the Workspace has a default, set the same hour for **From** and **Until** and no days. You cannot choose all seven days. A message already waiting keeps its time if you change your quiet hours afterwards.
 
 ## Send feedback
 
@@ -441,7 +455,7 @@ When you give several numbers at once ("3 coffees today, 12 signups this week, t
 
 - It cannot approve a value or send it back, and the connection screen does not offer it: Approval is a person's check. Only a program's Access Key can be given that ("Approve values"). The same goes for creating, renaming and deleting Feeds ("Create, rename and delete Feeds"), which are ways in for values, and for running a Workflow now ("Run Workflows now"), which sends messages to people. The same goes for choosing who approves or who a Tell step tells in a Workflow ("Name who approves and who is told"): an assistant with "Build workflows" can make and change your own Workflows, but leaves their Approvers as they are. Renaming and merging Tags ("Rename and merge Tags") is the same: a merge changes what several people see, so only a program's Access Key can be given it, and the connection screen does not offer it.
 - It cannot share anything, manage Groups, or invite, remove or change people, and the connection screen does not offer it: these change who sees what, so a message in a Thread must never be able to talk an assistant into them. Only a program's own Access Key can be given them ("Share and answer access requests", "Manage groups", "Invite and remove people"), and only as far as your role allows.
-- It sees no more than you do, and only what you let it when you connected it: if you ticked only reading, it cannot record, change or build anything, whatever it tries. As a Guest, you cannot let it create or change anything.
+- It sees no more than you do, and only what you let it when you connected it: if you ticked only reading, it cannot record, change or build anything, whatever it tries. A Guest connects no assistant; becoming a Guest disconnects the ones you had in that Workspace.
 - It cannot make, list or revoke a View Link, and the connection screen does not offer it ("Manage View Links"): a View Link publishes data outside the Workspace. Only a program's Access Key can be given that.
 - It cannot read the Workspace's usage figures ("Read usage figures"); that, too, is only for a program's Access Key made by an Owner or Admin.
 - It never shares anything, deletes a dashboard, makes a View Link, changes who may see what, changes a Metric's name, description, period or Workflow, adds or removes a Workflow's steps, or changes settings.

@@ -1,7 +1,6 @@
-// The demo's deck is one Ziffr makes (spec 0069; GLOSSARY: Deck, Deck Description, Demo Mode, Demo Reset): after a Demo
-// Reset, "Board update" is a `ziffr.deck/1` description, not a document of the old slide editor, which an Installation
-// without that editor's licence key cannot show. Its owner reads and draws it through the same core functions the deck
-// page, the presentation and the PowerPoint download use.
+// The demo's deck is one Ziffr makes (spec 0069; GLOSSARY: Deck, Deck Description, Demo Mode, Demo Reset): after the
+// SQL seed of a Demo Reset, "Board update" is a `ziffr.deck/1` description. Its owner reads and draws it through the
+// same core functions the deck page, the presentation and the PowerPoint download use.
 import { checkDeckDescription } from "@ziffr/pack/deck-description";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Actor } from "./actor";

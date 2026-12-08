@@ -41,7 +41,7 @@ Six changes, each small, none changing what people see in normal use:
 ## Testing Decisions
 
 - Database tests: the sign-in claim (limits per address and per network address, hashes only, old rows removed, two claims at once counted once each); `saveDeck` refusing outside content and accepting uploaded images; presenting and View Links leaving it out; the Audit Log's eleventh export refused; a token sealed under the previous key opened and sealed again.
-- Unit tests: `deckOutsideContent` and `stripOutsideContent` on tldraw documents; `openSecret` with current and previous keys.
+- Unit tests: `deckOutsideContent` and `stripOutsideContent` on deck documents; `openSecret` with current and previous keys.
 - The web: `/demo` signed in leads to the confirm page; a POST from another origin is refused; tried in the browser.
 
 ## Out of Scope

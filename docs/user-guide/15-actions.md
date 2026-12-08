@@ -145,7 +145,7 @@ Whoever proposed the Correction hears what the owner decided. Each decision is n
 
 ## Answering by email or Slack
 
-Each new Action, reply, proposed Correction and closed Task reaches the person as a **Delivery**: by email, on Slack, by Telegram or through another Connector, as they chose under **Your Deliveries** (see [Your settings](17-your-settings.md)).
+Each new Action, reply, proposed Correction and closed Task reaches the person as a **Delivery**: by email, on Slack, by Telegram or through another Connector, as they chose under **Your channels** (see [Your settings](17-your-settings.md)).
 
 People answer by replying to that email, Slack or Telegram message. In Telegram, they reply to the message itself (swipe it to the left, or press and hold it and choose Reply); a message that replies to nothing answers no question; it is read as a [value sent unasked](10-metrics.md#sending-a-value-unasked) or gets a hint. On Slack, they reply in the message's thread; a direct message outside a thread is read the same way. Their answer goes into the Thread, as if they had written it in Ziffr. A line starting with "Correction:" and a number proposes a Correction. The number stands after the colon or alone on the line under it; without a number the words are an ordinary reply and no value changes. On a Task that asks for Approval, the Approver can reply "approve", or "send back:" followed by what to check. On a Task that asks you to check your own value, reply "confirm", or "Correction:" and the right number. On Slack and Telegram, the message also has an **Approve** button, which only the Approver it went to can use.
 

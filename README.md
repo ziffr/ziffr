@@ -12,7 +12,7 @@
 
 Ziffr is in its `0.x` releases: used and tested, but names and settings may still change between versions. See the [releases](https://github.com/ziffr/ziffr/releases) for what each version brought, and the [Preview](https://github.com/ziffr/ziffr/releases/tag/preview) for what is coming in the next one.
 
-![A dashboard in Ziffr: revenue, margin, cost and support tickets for October, each against its target, with a cost trend and forecast](docs/images/dashboard.webp)
+![A dashboard in Ziffr: revenue, margin, cost and support tickets for November, marked on target, too low or too high, with a cost trend and forecast and a table of revenue by month](docs/images/dashboard.webp)
 
 ## What it does
 
@@ -27,10 +27,10 @@ Ziffr is in its `0.x` releases: used and tested, but names and settings may stil
 
 | | |
 | --- | --- |
-| ![A Period Record: Cost for August 2026, submitted by email, corrected after a question and locked, with the Thread about it](docs/images/record.webp) | ![A Workflow: ask, remind, escalate, check unusual values, approve, and close the period](docs/images/workflow.webp) |
+| ![A Period Record: Cost for September 2026, submitted by email, corrected after a question and locked, with the Thread about it](docs/images/record.webp) | ![A Workflow: its due date and the steps ask, remind, escalate and check, beside the Metrics on it and where each stands](docs/images/workflow.webp) |
 | **The record of one value**: who sent it, the Correction, the lock and the Thread | **A Workflow** that asks for each value, reminds, checks and has it approved |
-| ![Search finds the value of a Metric for a period by words](docs/images/search.webp) | ![The Analysis Canvas: the drivers of cost ranked by correlation, with a scatter plot](docs/images/analyze.webp) |
-| **Search** finds a value by words, such as "cost august" | **The Analysis Canvas**: forecast, correlation and drivers |
+| ![Search for "cost september" finds the values of Cost and Cost per order for September 2026, and both Metrics](docs/images/search.webp) | ![The Analysis Canvas answering "What moves Cost?": the change in cost against what the fit expects, the share of Revenue and Support tickets, and the finding in plain words](docs/images/analyze.webp) |
+| **Search** finds a value by words, such as "cost september" | **The Analysis Canvas**: forecast, correlation and drivers |
 
 The screenshots show the demo's made-up online shop.
 
@@ -65,7 +65,6 @@ docker compose up -d                       # http://localhost; set ZIFFR_DOMAIN 
 
 - WhatsApp and ticket systems are simulated Connectors: the Connectors and Sources pages let you play the other side. Email and Slack are real.
 - Analyses, Views and Sources are built in; the seams for plugging in others are marked in `apps/web/src/analyses`, `views` and `sources`.
-- The slide editor uses tldraw, which has a license of its own: on an `https://` address decks show only with a [license key from tldraw](https://tldraw.dev/pricing), and free layouts on dashboards are offered only with a key, entered on the Installation settings page ([how](docs/guides/self-hosting.md#the-slide-editors-license)).
 
 ## Working on Ziffr
 

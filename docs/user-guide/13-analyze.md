@@ -117,10 +117,11 @@ Ziffr looks again every few hours and says nothing when nothing stands out: then
 
 Under each Heads-up in the panel:
 
+- **Look** puts its Metrics first on the canvas (what was there stays), chooses the question that fits and shows the answer under the canvas, with the Heads-up's own sentence above it. The question looks at all the values you have, so its answer can read differently from what was new. **Look** on [Home](07-getting-started.md#home) does the same. On a phone, **Look** on a Heads-up about one Metric opens that Metric's page instead. In the demo nothing is saved.
 - **Not useful** hides that Heads-up for you, for good. Nobody else's list changes.
-- **Mute** and the name of a Metric hide every Heads-up about that Metric, in the list and by message. You can undo it under **Your Deliveries**, where the muted Metrics are listed.
+- **Mute** and the name of a Metric hide every Heads-up about that Metric, in the list and by message. You can undo it under **Your channels**, where the muted Metrics are listed.
 
-You can turn Heads-ups off for yourself, or have the strongest ones sent to you by message, under **Heads-ups** on [Your Deliveries](17-your-settings.md#heads-ups). By message you get at most 3 a week, each one once, by your Delivery Preference for replies and updates, and not during your Quiet hours. The rest wait here. In the demo the list is read-only.
+You can turn Heads-ups off for yourself, or have the strongest ones sent to you by message, under **Heads-ups** on [Your channels](17-your-settings.md#heads-ups). By message you get at most 3 a week, each one once, by your Delivery Preference for replies and updates, and not during your Quiet hours. The rest wait here. In the demo the list is read-only.
 
 ## Reading the results
 

@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { createDashboard, placeWidget } from "./dashboards";
 import { db } from "./db";
-import { deckShareGaps, newDeckFromSnapshot, readKeptNumbers } from "./deck-snapshots";
+import { deckShareGaps, readKeptNumbers } from "./deck-snapshots";
 import { createDeck, saveDeck } from "./decks";
 import { archiveChosenMetrics, deleteChosenMetrics, planMetricDelete, type DeleteChoices } from "./metric-delete";
 import { exportMetricRecord } from "./metric-record";
@@ -191,7 +191,7 @@ describe("a past Snapshot of a deleted Metric", () => {
     const shown = await takeSnapshot(owner, dash, october);
     await showSnapshot(owner, shown);
     const draft = await takeSnapshot(owner, dash, { kind: "month", start: "2026-09-01" });
-    const deck = await newDeckFromSnapshot(owner, shown);
+    const deck = await createDeck(owner, "Kept", { derived: true });
     const ids = [rev.id, cost.id, margin.id];
     await exportMetricRecord(owner, ids);
     expect((await remove(owner, ids, all, "delete 3 Metrics")).stopped).toBeNull();

@@ -51,17 +51,3 @@ export function useFullscreen() {
   const supported = typeof document !== "undefined" && Boolean(document.fullscreenEnabled);
   return { on, toggle, supported };
 }
-
-/** Whether the person has pinched into the page, so a finger should move around it rather than step on. */
-export function usePinchZoomed() {
-  const [zoomed, setZoomed] = useState(false);
-  useEffect(() => {
-    const view = window.visualViewport;
-    if (!view) return;
-    const read = () => setZoomed(view.scale > 1.05);
-    read();
-    view.addEventListener("resize", read);
-    return () => view.removeEventListener("resize", read);
-  }, []);
-  return zoomed;
-}

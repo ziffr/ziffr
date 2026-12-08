@@ -4,6 +4,7 @@
 // the checks in trials.ts); a week later it is deleted with everything in it, and its Owner too when it was their only
 // workspace, so the Installation keeps no address of someone who is gone. The Owner may end it at once. A scheduler
 // calls trialCleanup (POST /api/jobs/trial-cleanup); each step claims its rows first, so two runs never do one twice.
+// Where trials are kept nothing is deleted and the reminders are others (trial-kept-reminders.ts).
 import { closeForSystem } from "./system-closes";
 import { sendWebhooksNow } from "./webhook-send";
 import { db } from "./db";
@@ -22,6 +23,7 @@ import { allRows, mustRead } from "./workspace-data";
 import type { Aggregation } from "./types";
 import { numberStyleOf } from "./workspace-settings";
 import { daysSetting, hostedByCloud } from "./installation-days";
+import { remindKeptTrials } from "./trial-kept-reminders";
 import { destroyWorkspaceKeys } from "./workspace-keys";
 import { endTeamsConnection } from "./teams-connection";
 import { endWhatsAppConnection } from "./whatsapp-connection";
@@ -32,7 +34,7 @@ import { membersGoingWords, trialEndsWords, workspaceClosedWords, workspaceReope
 export const TRIAL_GRACE_DAYS = 7;
 const DAY = 86_400_000;
 
-/** Where a trial stands, for the bar on every page: null outside a trial. `cancelled` is a Workspace whose Size was
+/** Where a trial stands, for the bar on every page: null outside a trial. `cancelled` is a Workspace whose plan was
  * cancelled: it closes as an ended trial does, and its screens do not say "trial". `held` is an ended trial that is kept
  * but has no room yet: it is never deleted, so `deletedAt` is null. */
 export async function trialStatus(workspaceId: string, role?: WorkspaceRoleName): Promise<{ endsAt: string; daysLeft: number; ended: boolean; held: boolean; deletedAt: string | null; cancelled: boolean; keeps: boolean; ownerName: string | null } | null> {
@@ -62,7 +64,7 @@ async function ownerName(workspaceId: string): Promise<string | null> {
   return data ? ((await openNames(workspaceId, [data]))[0]?.name || null) : null;
 }
 
-/** How the Workspace stands: closed because its Size was cancelled, closed for its deletion, or held. */
+/** How the Workspace stands: closed because its plan was cancelled, closed for its deletion, or held. */
 async function closingOf(workspaceId: string): Promise<{ cancelled: boolean; closed: boolean; held: boolean }> {
   const { data } = await db().from("workspaces").select("closed_because, trial_closed_at, trial_held_at").eq("id", workspaceId).maybeSingle();
   return { cancelled: data?.closed_because === "cancelled", closed: !!data?.trial_closed_at, held: !!data?.trial_held_at };
@@ -89,8 +91,8 @@ const REMINDERS = [
 export async function remindEndingTrials(now = new Date()): Promise<number> {
   // Read strictly before anything is claimed: a reminder with the wrong words is never sent again.
   const settings = await settingsInEffectStrict();
-  // A trial that an Installation keeps is not deleted, so none of these words would be true.
-  if (trialThen(settings) === "keep") return 0;
+  // A trial that an Installation keeps is not deleted, so none of these words would be true: it has two of its own.
+  if (trialThen(settings) === "keep") return remindKeptTrials(settings, now);
   const grace = daysSetting("ZIFFR_TRIAL_GRACE_DAYS", settings);
   let n = 0;
   // Nearest first: a trial that is claimed by one is never claimed by a farther one in the same run.
@@ -279,7 +281,7 @@ async function tellMembersWhoWouldGo(workspaceId: string, deletedAt: string): Pr
   }
 }
 
-/** Closes a Workspace whose Size was cancelled, or whose payment failed for good, as an ended trial is closed (spec 0040:
+/** Closes a Workspace whose plan was cancelled, or whose payment failed for good, as an ended trial is closed (spec 0040:
  * read-only for the grace days with the Workspace Export offered, then deleted). Called by Ziffr Cloud only, and only for
  * a Workspace whose limit Ziffr Cloud set. Its Owner is told first, while a message still leaves it, with the day it is
  * deleted, and so are the people who would lose their account with it. "closed" for the call that closed it, "already"
@@ -296,7 +298,7 @@ export async function closeCancelledWorkspace(workspaceId: string): Promise<"clo
     const deletedOn = new Date(Date.now() + grace * DAY).toISOString();
     const owner = await ownerOf(workspaceId);
     try {
-      if (owner) await deliverNotice(workspaceId, { recipientId: owner, senderId: null, subject: "Your Ziffr Size was cancelled", text: workspaceClosedWords(deletedOn), link: "/settings/export" });
+      if (owner) await deliverNotice(workspaceId, { recipientId: owner, senderId: null, subject: "Your Ziffr plan was cancelled", text: workspaceClosedWords(deletedOn), link: "/settings/export" });
       await tellMembersWhoWouldGo(workspaceId, deletedOn);
     } catch (e) {
       // The closing is decided; a notice that could not be made never keeps it open.
@@ -315,7 +317,7 @@ export async function closeCancelledWorkspace(workspaceId: string): Promise<"clo
   return w?.closed_because === "cancelled" ? "already" : "refused";
 }
 
-/** Undoes a cancellation during the grace days (Ziffr Cloud: the Size was booked again): the Workspace is ordinary
+/** Undoes a cancellation during the grace days (Ziffr Cloud: the plan was booked again): the Workspace is ordinary
  * again. What closing revoked (keys, Slack, Telegram, Teams, Calendar Links) stays revoked, and closed Actions stay closed;
  * its Owner is told so. False when it was not closed by a cancellation or is deleted already. */
 export async function reopenCancelledWorkspace(workspaceId: string): Promise<boolean> {

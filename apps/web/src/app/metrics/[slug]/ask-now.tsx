@@ -12,7 +12,7 @@ export async function askNow(metricId: number): Promise<void> {
     if (isActionError(r)) { toast.error(r.error); return; }
     // Nothing leaves by a way they stopped: say so, with the way to switch it on.
     if (r.stopped) {
-      const [place, href] = r.connector === "email" ? ["Your Deliveries", "/settings/deliveries"] : ["Connectors", "/connectors"];
+      const [place, href] = r.connector === "email" ? ["Your channels", "/settings/deliveries"] : ["Connectors", "/connectors"];
       toast.error(`Not sent. ${r.note}`, { description: `Switch them on under ${place}, then ask again.`, action: { label: place, onClick: () => window.location.assign(href) } });
       return;
     }

@@ -66,7 +66,7 @@ const placeholderPlace = (xml: string, type: string) => {
 };
 
 describe("a deck's file against its screen", () => {
-  const cases = (["powerpoint", "google"] as DeckFileKind[]).flatMap((kind) => (["band", "column", "column-right", "takeaway-bar", "editorial", "open", "big-number", "compact"] as DeckDesignId[]).map((design) => ({ kind, design })));
+  const cases = (["powerpoint", "google"] as DeckFileKind[]).flatMap((kind) => (["band", "column", "column-right", "takeaway-bar", "editorial", "open", "big-number", "compact", "kicker"] as DeckDesignId[]).map((design) => ({ kind, design })));
 
   it.each(cases)("stands within 2 px, $kind file, $design design", async ({ kind, design }) => {
     const drawing = sampleDrawing(design, kind);

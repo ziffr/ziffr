@@ -168,7 +168,7 @@ describe("limits, trials and the demo", () => {
   it("allows Webhooks on a Workspace with a limit of its own (a trial's own rules are in webhook-trial.db.test.ts)", async () => {
     const w = await ws(); const a = w.actor(await w.person("owner"));
     await w.limit(10);
-    await createWebhook(a, { name: "On a Size", url: URL1 });
+    await createWebhook(a, { name: "On a plan", url: URL1 });
     expect(await listWebhooks(a)).toHaveLength(1);
   });
 

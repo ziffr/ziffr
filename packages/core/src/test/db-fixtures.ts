@@ -7,6 +7,7 @@ import { getMetrics } from "../workspace-data";
 import { openRows, type OpenedTable } from "../sealed-columns";
 import type { Actor } from "../actor";
 import { openVersionSnapshot, type VersionType } from "../versions";
+import { TRIAL_LIMIT_NAMES } from "../trial-limits";
 
 /** A workspace with an owner, made for one test; `cleanup` deletes everything in it and its people. */
 export async function workspace(name = "Test", options: { practice?: boolean } = {}) {
@@ -220,7 +221,8 @@ export async function storeCondensed(workspace: { workspaceId: string }, input: 
 /** Removes every Trial Limit setting (those Ziffr Cloud set too, which only its function may remove) and rewrites the row
  * the triggers read from the defaults, so a test starts and ends with none. */
 export async function resetTrialLimits() {
-  const names = ["DAYS", "GRACE_DAYS", "MAX", ...["PEOPLE", "INVITATIONS_PER_DAY", "INVITATIONS_ALL_PER_DAY", "METRICS", "MESSAGES_PER_DAY", "KEYS", "FEEDS", "ASSISTANTS", "WEBHOOKS", "WEBHOOK_SENDS_PER_DAY", "VIEW_LINKS"].map((n) => `LIMIT_${n}`)].map((n) => `ZIFFR_TRIAL_${n}`);
+  // Every limit there is: a row left as set by Ziffr Cloud refuses any later delete of the settings table.
+  const names = [...new Set(["ZIFFR_TRIAL_DAYS", "ZIFFR_TRIAL_GRACE_DAYS", "ZIFFR_TRIAL_MAX", ...TRIAL_LIMIT_NAMES])];
   await must(db().rpc("set_cloud_trial_limits", { p_values: Object.fromEntries(names.map((n) => [n, null])), p_env: {} }));
 }
 

@@ -98,7 +98,7 @@ export async function sendTestEmail(): Promise<Result> {
 export async function receiveTestEmail(): Promise<Result> {
   return run(async (a) => {
     const r = await mailboxTest.receiveTestEmail(a);
-    return `The test email arrived and was deleted. ${r.serverName ? `The mail server calls itself ${r.serverName}. Under Mailbox for replies, choose Confirm this name if that is the server of your mailbox: it then vouches for senders.` : "The message carried no mail server name, so a reply by mailbox waits until its sender confirms it by email."}`;
+    return `The test email arrived and was deleted. ${r.serverName ? `The mail server calls itself ${r.serverName}. Under A mailbox in Replies by email, choose Confirm this name if that is the server of your mailbox: it then vouches for senders.` : "The message carried no mail server name, so a reply by mailbox waits until its sender confirms it by email."}`;
   });
 }
 

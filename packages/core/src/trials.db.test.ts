@@ -245,7 +245,7 @@ describe("three Workspaces in a trial (spec 0072)", () => {
     await db().from("workspaces").update({ trial_ends_at: null }).eq("id", ids[0]).throwOnError();
     expect(await endOf(await trial(person))).toBe(end);
     await expect(trial(person)).rejects.toMatchObject({ reason: "three" });
-    // What closing a cancelled Size leaves behind (close_cancelled_workspace).
+    // What closing a cancelled plan leaves behind (close_cancelled_workspace).
     await db().from("workspaces").update({ closed_because: "cancelled", trial_ends_at: new Date(Date.now() - 1000).toISOString() }).eq("id", ids[1]).throwOnError();
     expect(await endOf(await trial(person))).toBe(end);
   });

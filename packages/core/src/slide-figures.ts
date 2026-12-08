@@ -67,12 +67,26 @@ export function writeSlideValue(m: Metric, v: number | null | undefined, scale: 
   // A multiple, whether its Metric counts "times" or "×", is written as people write one on a slide: "2.3×".
   if (unit === "×" || unit === "times") return `${writeNumber(n, decimals, data.numberStyle, { suffix: s.suffix, ...(opts.change ? { change: true } : {}) })}×`;
   if (!s.suffix && !opts.change) return formatValue(m, v, data.numberStyle);
+  // A change of one drops a word unit ("+1", never "+1 members"): the value beside it says what is counted.
+  if (opts.change && !s.suffix && isWord(unit) && Math.abs(Number(n.toFixed(decimals))) === 1) return writeNumber(n, decimals, data.numberStyle, { change: true });
+  // A letter of scale belongs to the number before a word: "28k sessions", never "28 ksessions".
+  if (s.suffix && isWord(unit)) return writeNumber(n, decimals, data.numberStyle, { suffix: s.suffix, unit, side: "after", ...(opts.change ? { change: true } : {}) });
   const before = m.unit_position === "before";
   return writeNumber(n, decimals, data.numberStyle, { ...(before ? { unit, side: "before", suffix: s.suffix } : { unit: `${s.suffix}${unit}`, side: "after" }), ...(opts.change ? { change: true } : {}) });
 }
 
-/** The unit a scale writes in, for a title: "M€", "k$", "€". */
-export const scaleUnit = (m: Metric, scale: SlideScale) => `${scale.suffix}${m.unit ?? ""}`;
+/** A unit that is a word ("sessions", "members"), not a sign or a currency code. */
+const isWord = (unit: string) => /^\p{Ll}{3,}/u.test(unit);
+
+/** The unit a scale writes in, for a title: "M€", "k$", "€", "k sessions". */
+export const scaleUnit = (m: Metric, scale: SlideScale) => `${scale.suffix}${scale.suffix && isWord(m.unit ?? "") ? " " : ""}${m.unit ?? ""}`;
+
+/** A chart's own title: the Metric and its unit, without saying a word twice ("Members", not "Members, members"). */
+function chartTitle(m: Metric, scale: SlideScale): string {
+  const unit = m.unit ?? "";
+  if (isWord(unit) && m.name.toLowerCase().endsWith(unit.toLowerCase())) return scale.suffix ? `{metric}, ${scale.suffix === "M" ? "millions" : "thousands"}` : "{metric}";
+  return scaleUnit(m, scale) ? "{metric}, {scale}" : "{metric}";
+}
 
 /** Where a week stands in its quarter: the quarter's name, the week's number and how many weeks begin in the quarter.
  * A week belongs to the quarter its Monday is in. Null for anything but a weekly period. */
@@ -221,7 +235,7 @@ export function columnsModel(e: ColumnsElement, ctx: SlideContext): ColumnsModel
   const last = latest(total, data);
   const ref = refOf && last ? upTo(refOf, data, last.period) : undefined;
   const say = (t: string) => fillSlideWords(t, ctx).text;
-  const title = say(e.title ?? (scaleUnit(total, scale) ? "{metric}, {scale}" : "{metric}"));
+  const title = say(e.title ?? chartTitle(total, scale));
   const legend: { label: string; tone: SlideTone }[] = partOf ? [{ label: say(e.partLabel ?? partOf.name), tone: "accent" }, { label: say(e.restLabel ?? total.name), tone: "soft" }] : [];
   const reference = refOf && ref ? { value: ref.value, label: say(e.referenceLabel ?? refOf.name) } : null;
   const description = [

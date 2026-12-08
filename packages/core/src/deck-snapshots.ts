@@ -1,17 +1,15 @@
 // A deck's kept numbers (spec 0061; GLOSSARY: Snapshot Part, Snapshot, Deck, Share): what whoever looks at a deck is
-// given of the Snapshots it draws, putting a Snapshot on a deck, and telling a deck's owner who will not see what.
+// given of the Snapshots it draws, what a Snapshot puts on a deck, and telling a deck's owner who will not see what.
 // Every function takes the Actor first.
 // Security: a deck's Share opens nothing here (the owner's decision, 2026-11-26). Each read asks again, per viewer,
 // exactly what opening the Snapshot asks: may open the dashboard, the Snapshot is shown, and of it the Metrics they
 // may see now. Ids come from a deck's document or a browser and are untrusted; one that is not shared, one of
 // another Workspace and one nobody has answer alike.
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
-import { getGroups, visibilityOfMany, visibleDecks } from "./access";
-import { createDeck, NOT_FOR_THE_EDITOR } from "./decks";
-import { isDescribed } from "./deck-form";
+import { getGroups, visibilityOfMany } from "./access";
+import { describedDeck } from "./deck-form";
 import { deletedKept } from "./deleted-metrics";
 import { db } from "./db";
-import { refuseSeeded } from "./demo-seeded-rows";
 import { correctedSince, recordedNow, shownForReader, snapshotAccess, type ShownSnapshot } from "./snapshots";
 import { keptShapes, OPENING_PART, SNAPSHOT_PART_LIMITS, type KeptRequest, type KeptShape } from "./snapshot-parts";
 import { deckMetricIds } from "./visibility";
@@ -120,40 +118,6 @@ export async function snapshotSlides(actor: Actor, snapshotId: number): Promise<
 
 const deckNameOf = (s: ShownSnapshot) => `${s.name}, ${s.label}`.slice(0, 120);
 
-/** What adding a Snapshot to a deck that exists places: the deck's owner and its Editors, never a Guest, within the
- * deck's limits. The editor adds the slides at the end and saves; nothing already on the deck changes. */
-export async function snapshotAddition(actor: Actor, deckId: number, snapshotId: number): Promise<SnapshotSlides> {
-  assertCan(actor, "create");
-  if (!Number.isSafeInteger(deckId)) throw new Forbidden();
-  const role = (await visibleDecks(actor.workspaceId, actor.personId)).find((d) => d.id === deckId)?.role;
-  if (role !== "owner" && role !== "editor") throw new Forbidden("Only the deck's owner and its Editors add to it.");
-  // In the demo a deck the seed made is kept as it is: said now, not when the editor's save is refused.
-  await refuseSeeded(actor, "decks", deckId);
-  const slides = await snapshotSlides(actor, snapshotId);
-  const document = await storedDocument(actor, deckId);
-  // A deck Ziffr makes takes no Snapshot Part (spec 0069).
-  if (isDescribed(document)) throw new Refused(NOT_FOR_THE_EDITOR);
-  const shapes = keptShapes(document);
-  const { parts, snapshots } = SNAPSHOT_PART_LIMITS;
-  if (shapes.filter((x) => x.part !== null).length + slides.parts.length > parts) throw new Refused(`A deck holds ${parts} Snapshot Parts at most, and this one has no room for these. Remove some, or make a new deck.`);
-  if (new Set([...shapes.map((x) => x.snapshotId).filter((id) => id !== null), snapshotId]).size > snapshots) throw new Refused(`A deck draws ${snapshots} Snapshots at most. Remove the slides of one, or make a new deck.`);
-  return slides;
-}
-
-/** A new deck for a Snapshot's numbers, named after its dashboard and period: the Snapshot is checked first, so a
- * refused one leaves no empty deck behind. Answers the deck's id; its slides are placed as by `snapshotAddition`. */
-export async function newDeckFromSnapshot(actor: Actor, snapshotId: number): Promise<number> {
-  const slides = await snapshotSlides(actor, snapshotId);
-  // Named after the Snapshot's dashboard, whose name was checked when it was written (or is the seed's).
-  return createDeck(actor, slides.name, { derived: true });
-}
-
-/** A deck's slides as stored, of the actor's Workspace. */
-async function storedDocument(actor: Actor, deckId: number): Promise<unknown> {
-  const { data } = await db().from("decks").select("document").eq("id", deckId).eq("workspace_id", actor.workspaceId).maybeSingle();
-  return data?.document;
-}
-
 /** What one person or Group will not see of a deck's kept numbers, from one Snapshot ("Sales, Q3 2026"). */
 export type ShareGap = { from: string; count: number };
 /** Per person id, or "g" and a Group's id: what they will not see; and how many parts the owner may not see
@@ -179,7 +143,11 @@ export async function deckShareGaps(actor: Actor, deckId: number): Promise<DeckS
   if (!Number.isSafeInteger(deckId)) throw new Forbidden();
   const { data: deck } = await db().from("decks").select("owner_id, document, made").eq("id", deckId).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!deck || deck.owner_id !== actor.personId) throw new Forbidden();
-  const shapes = keptShapes(deck.document);
+  // A deck Ziffr makes names its Snapshot Parts in its description.
+  const described = describedDeck(deck.document, deck.made);
+  const shapes: KeptShape[] = described === undefined
+    ? keptShapes(deck.document)
+    : (described?.slides ?? []).flatMap((s) => (s.type === "snapshot" ? [{ id: s.id, slideId: s.id, snapshotId: s.snapshot.id, part: s.snapshot.part, metricIds: [] }] : []));
   const none: DeckShareGaps = { who: {}, unnamed: 0 };
   if (!shapes.length) return none;
   const ids = [...new Set(shapes.flatMap((s) => (s.snapshotId === null ? [] : [s.snapshotId])))].slice(0, SNAPSHOT_PART_LIMITS.snapshots);

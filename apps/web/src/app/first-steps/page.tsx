@@ -8,6 +8,7 @@ import { firstStepsState } from "@ziffr/core/first-steps";
 import { joinableWorkspaces } from "@ziffr/core/invitations";
 import { newWorkspacePlacement } from "@ziffr/core/new-workspace-placement";
 import { newWorkspaceOffer, trialEnded } from "@ziffr/core/trials";
+import { trialWelcome } from "@ziffr/core/trial-welcome";
 import { importOffered } from "@ziffr/core/workspace-import";
 import { demoOnly, isDemo, personFor, sessionUser, signedIn } from "@/lib/auth";
 import { currentActor, myWorkspaces } from "@/lib/viewer";
@@ -42,13 +43,16 @@ export default async function FirstStepsPage({ searchParams }: { searchParams: P
 
   // What a newcomer is offered is read only while there is no Workspace to show.
   const who = workspace ? null : await signedIn();
+  // Words only, about this person's own place (spec 0072); making the Workspace checks the rule again.
+  const offer = workspace ? null : await newWorkspaceOffer(personId);
   const context: FirstStepsContext = {
     personId,
     workspace,
     clean,
     joinable: who ? await joinableWorkspaces(who) : [],
-    // Words only, about this person's own place (spec 0072); making the Workspace checks the rule again.
-    offer: workspace ? null : await newWorkspaceOffer(personId),
+    offer,
+    // The welcome's trial block: the Installation's numbers, only where the new Workspace is a trial.
+    trial: offer && !offer.refused && offer.words ? await trialWelcome() : null,
     // Which Organisation the new Workspace joins (names and counts of the person's own Organisations only); makes no Workspace, the server checks a choice again.
     placement: workspace ? null : await newWorkspacePlacement(personId),
     hasWorkspace: workspace !== null || (await myWorkspaces(personId)).length > 0,

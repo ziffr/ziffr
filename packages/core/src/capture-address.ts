@@ -8,7 +8,7 @@ import { Forbidden, Refused, type Actor } from "./actor";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
-import { addressIn, inboundOn, mailOn } from "./mail";
+import { addressIn, forwardOn, mailOn } from "./mail";
 import { captureEmailAddress, captureSecretHash } from "./mail-capture-read";
 import { isPracticeWorkspace } from "./practice";
 import { settingsInEffect } from "./settings-in-effect";
@@ -46,7 +46,8 @@ const NOT_HERE = "Sending a value by email is not available in this workspace.";
 async function whyNot(actor: Actor): Promise<string> {
   if (await trialEnded(actor.workspaceId)) return "The trial of this workspace has ended.";
   if (!(await quickAddOf(actor.workspaceId))) return "Sending a value without being asked is switched off in this workspace.";
-  if (!(await inboundOn()) || !(await mailOn())) return "Ziffr is not set up to take email here.";
+  // The signed forward only: the address is at its domain, and the Mailbox is not read for it.
+  if (!(await forwardOn()) || !(await mailOn())) return "Ziffr is not set up to take email here.";
   if (!(await addressIn(actor.workspaceId, actor.personId))) return "There is no email address on file for you.";
   return "";
 }

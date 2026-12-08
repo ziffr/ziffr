@@ -44,7 +44,8 @@ import { formulaChoices } from "@ziffr/core/derived-metrics";
 import { workspaceProfile } from "@ziffr/core/workspace-settings";
 import { INDUSTRY_LABEL } from "@ziffr/core/workspace-profile";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
-import { teamsPreview } from "@ziffr/core/teams-api";
+import { teamsOffered } from "@ziffr/core/teams-api";
+import { whatsAppPreviewOn } from "@ziffr/core/whatsapp-connection";
 
 const RULE_HINT: Record<SubmissionRule, string> = {
   reject: "The first value for a period is final.",
@@ -66,10 +67,13 @@ const BLANK: MetricDescription = {
   polarity: "higher",
   target_min: null,
   target_max: null,
-  sources: ["web_form", "mail", "slack", "teams", "telegram", "api"],
+  sources: ["web_form", "mail", "slack", "teams", "telegram", "whatsapp", "api"],
   attainment_method: null,
 };
 
+
+/** Whether a Source has a box here: Teams only where offered (spec 0076), WhatsApp while a preview (spec 0075). */
+const offeredWith = (teams: boolean) => (id: SourceId) => (id !== "teams" || teams) && (id !== "whatsapp" || whatsAppPreviewOn());
 
 export default async function NewMetricPage({ searchParams }: { searchParams: Promise<{ catalog?: string; scratch?: string; copy?: string; derived?: string; add?: string }> }) {
   const sp = await searchParams;
@@ -81,6 +85,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
   const copy = sp.copy ? await draftOrNull(Number(sp.copy)) : null;
   if (sp.copy && !copy) notFound();
 
+  const offered = offeredWith(await teamsOffered((await currentActor()).workspaceId));
   // Near the Workspace Limit, everyone sees how many it holds of how many (spec 0029), on the Catalog and the form.
   const note = nearLimitNote(await metricsOfLimit(await currentActor()));
   // "Add up Metrics", within "Calculated from other Metrics": a Total, which keeps a list instead of a formula.
@@ -196,7 +201,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
 
           <MoreOptions
             initial={{ unit: d.unit, unit_position: d.unit_position, decimals: d.decimals, submission_rule: d.submission_rule, aggregation: d.aggregation, sources: d.sources as string[], attainment_method: d.attainment_method ?? "", ask_note: d.ask_note ?? ASK_NOTE_DEFAULT }}
-            sourceLabels={Object.fromEntries(SOURCES.filter((s) => s.id !== "teams" || teamsPreview()).map((s) => [s.id, s.label]))}
+            sourceLabels={Object.fromEntries(SOURCES.filter((s) => offered(s.id)).map((s) => [s.id, s.label]))}
             attainmentLabels={ATTAINMENT_METHOD_LABEL}
           >
             <div className="grid gap-4 sm:grid-cols-2">
@@ -217,14 +222,14 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
               </F>
               <F label="Sources" className="sm:col-span-2">
                 <div className="flex flex-wrap gap-4">
-                  {SOURCES.filter((s) => s.id !== "teams" || teamsPreview()).map((s) => (
+                  {SOURCES.filter((s) => offered(s.id)).map((s) => (
                     <label key={s.id} className="flex items-center gap-2 text-sm max-sm:min-h-11">
                       <Checkbox name="sources" value={s.id} defaultChecked={(d.sources as SourceId[]).includes(s.id)} />
                       {s.label} {s.simulated && demo && <span className="text-xs text-muted-foreground">(played in the demo)</span>}
                     </label>
                   ))}
-                  {/* While Teams is a preview (spec 0076) it has no box, and a new Metric still takes it. */}
-                  {!teamsPreview() && (d.sources as SourceId[]).includes("teams") && <input type="hidden" name="sources" value="teams" />}
+                  {/* A way without a box is a preview; a new Metric still takes it. */}
+                  {(d.sources as SourceId[]).filter((s) => !offered(s)).map((s) => <input key={s} type="hidden" name="sources" value={s} />)}
                 </div>
               </F>
               <AttainmentMethodField id="new-attainment" value={d.attainment_method} workspaceMethod={attainmentMethod} className="sm:col-span-2" />

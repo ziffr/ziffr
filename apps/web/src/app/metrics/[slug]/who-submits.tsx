@@ -16,7 +16,7 @@ import type { StoppedSubmitter } from "@ziffr/core/prompt-preview";
 import { StoppedActions } from "./stopped-actions";
 import { AddSubmitter, RemoveSubmitter } from "./submitter-controls";
 import { removingWords } from "./submitter-words";
-import { offeredWays } from "@ziffr/core/teams-api";
+import { offeredWays, teamsOffered } from "@ziffr/core/teams-api";
 
 /** A Token as the Metric's page may show it. */
 type Row = { id: number; code: string | null; submitter_id: string; stand_in_id?: string | null; stands_in_for?: string | null; feed: boolean };
@@ -82,7 +82,7 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
         ))}
         {!tokens.length && <li className="text-muted-foreground">Nobody yet.</li>}
       </ul>
-      {changes && <AddSubmitter metric={{ id: metric.id, webForm, ways: offeredWays(metric.sources).map((s) => SOURCE_LABEL[s]), workflow, archived: Boolean(metric.archived_at) }} choices={choices} />}
+      {changes && <AddSubmitter metric={{ id: metric.id, webForm, ways: offeredWays(metric.sources, await teamsOffered(actor.workspaceId)).map((s) => SOURCE_LABEL[s]), workflow, archived: Boolean(metric.archived_at) }} choices={choices} />}
       {changes && editor && <p className="mt-2 text-xs text-muted-foreground">You can add people who see this Metric already. Its owner can add anyone.</p>}
       {canEdit && <FeedControls metric={{ id: metric.id, name: metric.name }} choices={feeds} taken={tokens.map((t) => t.submitter_id)} role={actor.role} demo={demo} templates={feedTemplates()} />}
     </section>

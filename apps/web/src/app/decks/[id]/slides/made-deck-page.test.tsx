@@ -16,6 +16,8 @@ vi.mock("@/components/theme-picker", () => ({ ThemePicker: () => null }));
 // The Fonts field has tests of its own (components); its action runs on the server.
 vi.mock("@/components/fonts-picker", () => ({ FontsPicker: () => null }));
 vi.mock("@/app/theme-actions", () => ({ setDeckFontSet: vi.fn() }));
+vi.mock("@/app/template-actions", () => ({ saveSlideLayout: vi.fn(), saveTemplate: vi.fn() }));
+vi.mock("@/app/deck-workflow-template-actions", () => ({ saveAsDeckTemplate: vi.fn() }));
 // Sharing, View Links and deleting have tests of their own: here only who gets the way to them.
 vi.mock("@/components/share-sheet", () => ({ ShareSheet: () => <button type="button">Share</button> }));
 vi.mock("@/components/view-links", () => ({ useShowViewLinks: () => calls.links }));

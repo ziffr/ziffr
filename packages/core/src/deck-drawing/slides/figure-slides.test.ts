@@ -195,7 +195,8 @@ describe("the questions slide", () => {
       both,
     );
     expect(out.content.asked.map((a) => a.written !== null)).toEqual([true, false, false]);
-    expect(out.content.asked[2]!.answer).toBe("No answer is written yet.");
+    expect(out.content.asked[2]!.answer).toBe("");
+    expect(filled(questions, asked([{ question: "Why?", text: " ", writtenOn: null }]), both).headline).toBe("One question");
   });
   it("needs no Metric, and says that no question is typed", () => {
     expect(filled(questions, asked([{ question: "Why?", text: "So.", writtenOn: null }], []), both).source).toBe("Ziffr");
@@ -254,5 +255,16 @@ describe("about these slides", () => {
     expect(links(deckOf(slides, from))).toEqual([]);
     expect(links(deckOf(slides, from, { address: "javascript:alert(1)" }))).toEqual([]);
     expect(links(deckOf(slides, from, { address: "https://who:secret@ziffr.example.com" }))).toEqual([]);
+  });
+});
+
+describe("a kicker design's worded headline", () => {
+  const made = (listed: number[]) => words(deckOf([{ ...slide("table", listed), options: { cards: 1 }, says: "Sales of {value:0}" }], both, { design: "kicker" }))[0]!;
+
+  it("writes the figure of a listed Metric", () => expect(made([1, 2])).toContain("Sales of 15"));
+
+  it("says nothing of any Metric where one the slide lists is not there", () => {
+    expect(made([1, 9])).toContain("This slide cannot be shown");
+    expect(made([1, 9])).not.toMatch(/Sales of|15|Revenue/);
   });
 });

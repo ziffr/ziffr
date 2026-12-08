@@ -1,6 +1,6 @@
-// Feature access (spec 0081; GLOSSARY: Feature Access, Size, Installation Admin): which features that are not in every Size
+// Feature access (spec 0081; GLOSSARY: Feature Access, plan, Installation Admin): which features that are not in every plan
 // this Installation has, and where each key's value comes from: every feature on (no Ziffr Cloud), or what Ziffr Cloud
-// pushed for each Size and for single accounts. Installation Admins only; names of accounts are the ones the Users page shows.
+// pushed for each plan and for single accounts. Installation Admins only; names of accounts are the ones the Users page shows.
 import { featureAccessOverview, featureAccessStatus } from "@ziffr/core/feature-access";
 import { panelPageActor } from "@/lib/installation";
 import { PanelShell } from "../panel-nav";
@@ -12,7 +12,7 @@ export default async function FeatureAccessPage() {
   const actor = await panelPageActor("/installation/feature-access");
   const [rows, status] = await Promise.all([featureAccessOverview(actor), featureAccessStatus(actor)]);
   return (
-    <PanelShell current="feature-access" title="Feature access" sub="Which features that are not in every Size this Ziffr offers, and where each one's value comes from. Only Installation Admins see this page.">
+    <PanelShell current="feature-access" title="Feature access" sub="Which features that are not in every plan this Ziffr offers, and where each one's value comes from. Only Installation Admins see this page.">
       <p className="mb-4 max-w-2xl text-sm">
         {status.appliedCatalogueVersion === null
           ? `No Catalogue version has been applied here. The free defaults are version ${status.freeCatalogueVersion}.`
@@ -31,7 +31,7 @@ export default async function FeatureAccessPage() {
             )}
             {r.source === "cloud" && (
               <>
-                <p>{r.sizes.length ? <>By Size: {r.sizes.map((s) => `${s.size} ${show(s.value)}`).join(", ")}.</> : "No Size has it: it is off unless an account has an override."}</p>
+                <p>{r.sizes.length ? <>By plan: {r.sizes.map((s) => `${s.size} ${show(s.value)}`).join(", ")}.</> : "No plan has it: it is off unless an account has an override."}</p>
                 {r.overrides.length > 0 && (
                   <ul className="space-y-1">
                     {r.overrides.map((o, i) => (
@@ -45,7 +45,7 @@ export default async function FeatureAccessPage() {
         ))}
       </ul>
       <div className="mt-12">
-        <SettingsBody actor={actor} ids={["slides", "marketplace", "bots", "demo", "feedback"]} />
+        <SettingsBody actor={actor} ids={["slides", "marketplace", "bots", "demo", "tips", "feedback"]} />
       </div>
     </PanelShell>
   );

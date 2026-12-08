@@ -4,10 +4,9 @@
 import { FEEDBACK_INSTALLATION_CAP, FEEDBACK_INSTALLATION_CAP_HELP } from "./feedback-rules";
 import { SENDING_LIMITS } from "./sending-limits";
 import { TRIAL_LIMITS } from "./trial-limits";
-import { SLIDE_EDITOR_KEY_MAX } from "./slide-editor-license";
 
 /** A section of the Installation Settings page. */
-export type SettingsSectionId = "mail" | "replies" | "mailbox" | "telegram" | "slack" | "teams" | "slides" | "limits" | "sending" | "keep" | "marketplace" | "bots" | "trial_limits" | "trials" | "demo" | "usage" | "feedback";
+export type SettingsSectionId = "mail" | "replies" | "mailbox" | "telegram" | "slack" | "teams" | "limits" | "sending" | "keep" | "marketplace" | "bots" | "trial_limits" | "trials" | "demo" | "usage" | "feedback" | "tips";
 
 /** One setting: its environment variable, its words on the page, and whether its value is a secret. */
 export type SettingDefinition = { name: string; section: SettingsSectionId; label: string; help: string; secret: boolean; placeholder?: string; choices?: { value: string; label: string }[]; /** The longest value taken, where the usual 1000 characters are too few. */ maxLength?: number; /** Set only by a button of its own, never typed: the page shows no field for it and a save refuses it. */ confirmedOnly?: boolean };
@@ -18,13 +17,11 @@ export type SettingsSection = { id: SettingsSectionId; title: string; purpose: s
 /** The sections, in the order the page shows them. */
 export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "mail", title: "Mail", purpose: "Every email Ziffr sends: sign-in links, requests for values, reminders, replies and invitations. Sign-in links go through it where Supabase Auth hands them to Ziffr, as Docker sets up.", ready: true },
-  { id: "replies", title: "Replies by email", purpose: "People answer a request for a value, a question or a task by replying to its email. Your inbound mail provider takes the replies and forwards each one to Ziffr, signed.", ready: true },
-  { id: "mailbox", title: "Mailbox for replies", purpose: "One ordinary mailbox only for Ziffr, such as ziffr@company.com, that replies can come back to instead of through a provider that forwards them. Ziffr will read it over IMAP with TLS; the password is sealed and never shown again. Replies go to the mailbox's address with a plus and a code before the @.", ready: true },
+  { id: "replies", title: "Replies by email", purpose: "People answer a Prompt, a question or a task by replying to its email. The replies come back in one of two ways.", ready: true },
+  { id: "mailbox", title: "Mailbox for replies", purpose: "One ordinary mailbox only for Ziffr, such as ziffr@company.com, that replies come back to. Ziffr reads it over IMAP with TLS; the password is sealed and never shown again. Replies go to the mailbox's address with a plus and a code before the @.", ready: true },
   { id: "telegram", title: "Telegram", purpose: "A bot that asks for values and takes the answers in Telegram. Each Workspace turns it on for itself.", ready: true },
   { id: "slack", title: "Slack", purpose: "Ziffr's Slack app, which Workspaces connect to their Slack with one click.", ready: true },
-  // Offered only with ZIFFR_TEAMS_PREVIEW=1 while it is being built (spec 0076).
-  { id: "teams", title: "Microsoft Teams", purpose: "A bot of your own in Microsoft Teams. A preview that is still being built: Ziffr connects organisations and sends its messages there; answers on a card are not taken yet.", ready: true },
-  { id: "slides", title: "Slide editor", purpose: "Decks and free layouts are drawn with tldraw. Free layouts are offered only with a license key. On an https address tldraw shows both only with a key from tldraw (https://tldraw.dev/pricing: a 100-day free trial, commercial and hobby licenses); without one a notice stands in their place. The license must list the domain people reach Ziffr at. The key goes to the browser of whoever sees a deck or a free layout, View Links included.", ready: true },
+  { id: "teams", title: "Microsoft Teams", purpose: "A bot of your own in Microsoft Teams that asks for values and takes the answers there. Each Workspace connects its own Teams organisation.", ready: true },
   { id: "limits", title: "Workspace Limits", purpose: "The most Metrics a Workspace may hold, Archived Metrics not counted. Without a default or a limit of its own, a Workspace has no limit.", ready: true },
   { id: "sending", title: "Sending limits", purpose: "How much one Workspace, person or key may send and store in a day: emails, chat messages, Alerts, values, calls, Webhooks, sign-in links. They keep one Workspace or one program from using up the mail provider, the chat apps or the server. Each has a range, and none can be switched off. Lowering one never deletes or stops what exists: only what is new waits. The same for every Workspace, whatever its Metrics limit.", ready: true },
   { id: "keep", title: "How long logs are kept", purpose: "How long the Audit Log, the log of calls by key, the log of Webhook sends and the View Counts are kept, and how many old values one night of Retention takes. What is older than this goes by itself; what is younger is never removed.", ready: true },
@@ -34,6 +31,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "trials", title: "Trials", purpose: "What happens when a trial ends, and whether trials may have Webhooks. Whether trials are offered at all, for how long and how many at once is set under Trial Limits: with a number of days there, every Workspace made here is a trial.", ready: true },
   { id: "usage", title: "Usage", purpose: "What this Installation is used for, as daily counts: Workspaces, people, Metrics, values by Source, calls and what was opened. Never a Workspace's or a Metric's name, a person or a value. A Usage Key lets a program read the counts and nothing else. Nothing leaves this Installation, except product analytics where its operator has set them up (see below).", ready: true },
   { id: "feedback", title: "Feedback", purpose: "Whether Ziffr now and then asks signed-in people if they like it, and points those who do to the repository on GitHub, where they can star it themselves. Nothing is sent to GitHub. What people say is missing is kept without their name and shown below to Installation Admins only.", ready: true },
+  { id: "tips", title: "Tips", purpose: "Tips are short emails, to people who said yes, about one thing Ziffr can do that they have not used. Off until you switch them on: while off, nobody is asked, nobody sees the switch and no Tip is sent.", ready: true },
   { id: "demo", title: "Demo", purpose: "Whether the login page offers the demo: a made-up company anyone can look around without an account, where nothing is saved unless a demo-only Ziffr lets visitors try the everyday work.", ready: true },
 ];
 
@@ -107,12 +105,14 @@ export const INSTALLATION_SETTINGS: SettingDefinition[] = [
   { name: "ZIFFR_FEEDBACK_MODE", section: "feedback", label: "Feedback from people", secret: false, choices: [{ value: "direct", label: "Post directly" }, { value: "review", label: "Review first" }],
     help: "The central version (ziffr.net) only. Post directly (the default): each feedback is filed on GitHub as it arrives. Review first: each waits in the review queue until a maintainer approves it, edits it or rejects it with a reason. A change applies to new feedback; what already waits stays waiting." },
   { name: FEEDBACK_INSTALLATION_CAP.name, section: "feedback", label: FEEDBACK_INSTALLATION_CAP.label, secret: false, placeholder: String(FEEDBACK_INSTALLATION_CAP.default), help: FEEDBACK_INSTALLATION_CAP_HELP },
+  { name: "ZIFFR_TIPS", section: "tips", label: "Tips by email", secret: false, choices: [{ value: "true", label: "Offered" }, { value: "false", label: "Off" }],
+    help: "Offered: Home asks each Owner, Admin and Member once, after their first value, and Your channels has the switch. Only a person's own yes counts; never the demo, Guests or Contacts. Empty: off." },
+  { name: "ZIFFR_TIPS_MAIL_FROM", section: "tips", label: "Sender of Tips", secret: false, placeholder: "Ziffr Tips <tips@example.com>",
+    help: "An address only for Tips, so that a complaint about one does not hurt the emails that ask for numbers. Your mail server must be allowed to send as it. Empty: the usual sender." },
   { name: "ZIFFR_DEMO", section: "demo", label: "Offer the demo", secret: false, choices: [{ value: "1", label: "Offered on the login page" }, { value: "0", label: "Not offered" }],
     help: "Whether the login page has Try the demo." },
   { name: "ZIFFR_DEMO_CHANGES", section: "demo", label: "Visitors may change the demo", secret: false, choices: [{ value: "1", label: "Visitors may change the demo" }, { value: "0", label: "The demo is read-only" }],
     help: "Only in a demo-only Ziffr (ZIFFR_DEMO_ONLY on the server). What visitors change is seen by every visitor and gone when the demo starts fresh, every 15 minutes. Off, or in any other Ziffr, the demo is read-only." },
-  { name: "ZIFFR_TLDRAW_LICENSE_KEY", section: "slides", label: "tldraw license key", secret: false, placeholder: "tldraw-…", maxLength: SLIDE_EDITOR_KEY_MAX,
-    help: "The key tldraw gave you, copied whole, in one line. Ziffr cannot check it: after saving, open a deck on this address and look for more than five seconds." },
   { name: "ZIFFR_DEFAULT_METRICS_LIMIT", section: "limits", label: "Default limit", secret: false, placeholder: "No limit",
     help: "The most Metrics a Workspace may hold unless it has a limit of its own. Empty: no limit. Over it, a Workspace keeps everything and keeps collecting values; only new Metrics wait, after 14 days with room for 10 % more." },
   { name: "ZIFFR_DEFAULT_LIMIT_LABEL", section: "limits", label: "Name of the default", secret: false, placeholder: "Standard",

@@ -105,9 +105,9 @@ describe("POST /api/teams/messages", () => {
     expect(await isClaimed(big)).toBe(false);
   });
 
-  it("offers nothing without the preview switch, every setting and a public https address", async () => {
+  it("offers nothing without every setting and a public https address", async () => {
     const authorization = teams.authorization();
-    for (const [name, value] of [["ZIFFR_TEAMS_PREVIEW", undefined], ["ZIFFR_TEAMS_PREVIEW", "true"], ["ZIFFR_TEAMS_APP_ID", undefined], ["ZIFFR_TEAMS_APP_SECRET", undefined], ["ZIFFR_TEAMS_TENANT_ID", undefined], ["ZIFFR_TEAMS_TENANT_ID", "common"], ["ZIFFR_SITE_URL", undefined], ["ZIFFR_SITE_URL", "http://ziffr.example.test"], ["ZIFFR_SITE_URL", "https://localhost:3000"]] as const) {
+    for (const [name, value] of [["ZIFFR_TEAMS_APP_ID", undefined], ["ZIFFR_TEAMS_APP_SECRET", undefined], ["ZIFFR_TEAMS_TENANT_ID", undefined], ["ZIFFR_TEAMS_TENANT_ID", "common"], ["ZIFFR_SITE_URL", undefined], ["ZIFFR_SITE_URL", "http://ziffr.example.test"], ["ZIFFR_SITE_URL", "https://localhost:3000"]] as const) {
       const saved = process.env[name];
       if (value === undefined) delete process.env[name]; else process.env[name] = value;
       const a = teams.activity();

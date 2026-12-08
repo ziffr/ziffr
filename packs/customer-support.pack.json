@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/customer-support",
   "name": "Customer support",
-  "version": "1.5.0",
-  "summary": "Tickets opened, closed and open, the old ones, first response and resolution times, satisfaction and reopens, with a weekly dashboard and a Workflow that asks for last week's figures on Monday.",
+  "version": "1.7.0",
+  "summary": "Tickets opened, closed and open, the old ones, first response and resolution times, satisfaction and reopens, with a weekly dashboard, a weekly service review deck and a Workflow that asks for last week's figures on Monday.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.21",
+  "ziffr": ">=0.23",
   "audience": {
     "functions": [
       "customer_support"
@@ -21,7 +21,7 @@
     "line": "See every week how your customer support is doing.",
     "happens": [
       "Last week's support figures are asked for",
-      "The dashboard shows what came in, what waits and how fast you answer"
+      "The dashboard and review slides show what came in, what waits and how fast you answer"
     ],
     "needs": [
       "Ticket counts and answer times from your help desk",
@@ -32,7 +32,7 @@
     "whatItsFor": [
       {
         "type": "text",
-        "text": "For a support team. Every Monday last week's figures are asked for, and a dashboard shows what comes in and goes out, what is waiting, how fast it is answered and how customers rate it."
+        "text": "For a support team. Every Monday last week's figures are asked for, and a dashboard shows what comes in and goes out, what is waiting, how fast it is answered and how customers rate it. Slides for the weekly service review fill in from the same figures."
       }
     ],
     "beforeYouStart": [
@@ -59,7 +59,9 @@
     "metrics": [
       {
         "key": "tickets-opened",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Tickets opened",
@@ -87,7 +89,9 @@
       },
       {
         "key": "tickets-closed",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Tickets closed",
@@ -115,7 +119,9 @@
       },
       {
         "key": "open-tickets",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Open tickets",
@@ -143,7 +149,9 @@
       },
       {
         "key": "old-tickets",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Tickets open over 7 days",
@@ -171,7 +179,9 @@
       },
       {
         "key": "first-response",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "First response time",
@@ -201,7 +211,9 @@
       },
       {
         "key": "resolution-time",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Resolution time",
@@ -230,7 +242,9 @@
       },
       {
         "key": "csat",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Customer satisfaction",
@@ -261,7 +275,9 @@
       },
       {
         "key": "reopen-rate",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Reopen rate",
@@ -417,6 +433,157 @@
               }
             }
           ]
+        }
+      }
+    ],
+    "decks": [
+      {
+        "key": "weekly-service-review",
+        "template": {
+          "format": "ziffr.deck-template/4",
+          "name": "Weekly service review",
+          "description": "A cover and five slides for the week: headline figures, ticket volume, speed, quality, what to do next.",
+          "slots": [
+            {
+              "label": "Open tickets",
+              "suggests": "open-tickets"
+            },
+            {
+              "label": "First response time",
+              "suggests": "first-response"
+            },
+            {
+              "label": "Customer satisfaction",
+              "suggests": "csat"
+            },
+            {
+              "label": "Tickets closed",
+              "suggests": "tickets-closed"
+            },
+            {
+              "label": "Tickets opened",
+              "suggests": "tickets-opened"
+            },
+            {
+              "label": "Tickets open over 7 days",
+              "suggests": "old-tickets"
+            },
+            {
+              "label": "Resolution time",
+              "suggests": "resolution-time"
+            },
+            {
+              "label": "Reopen rate",
+              "suggests": "reopen-rate"
+            }
+          ],
+          "slides": [
+            {
+              "type": "cover"
+            },
+            {
+              "type": "table",
+              "slots": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              "options": {
+                "cards": 4,
+                "periods": 12
+              },
+              "kicker": "Headline figures",
+              "says": "{value:0} tickets open, {change:0}"
+            },
+            {
+              "type": "chart",
+              "slots": [
+                0,
+                4,
+                3
+              ],
+              "options": {
+                "periods": 12,
+                "side": 2,
+                "ask": "Why"
+              },
+              "kicker": "Ticket volume",
+              "says": "{value:1} tickets opened and {value:2} closed",
+              "questions": [
+                "What did customers write about most?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                1,
+                6,
+                5
+              ],
+              "options": {
+                "periods": 12,
+                "side": 2,
+                "ask": "What to watch"
+              },
+              "kicker": "Speed",
+              "says": "First response after {value:0}, resolution after {value:1}",
+              "questions": [
+                "Which tickets have waited longest, and what blocks them?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                2,
+                7
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "ask": "Why"
+              },
+              "kicker": "Quality",
+              "says": "Satisfaction at {value:0}, reopen rate at {value:1}",
+              "questions": [
+                "What did customers praise, and what did they complain about?"
+              ]
+            },
+            {
+              "type": "review",
+              "slots": [
+                0,
+                1
+              ],
+              "options": {
+                "left": "Worked",
+                "right": "Did not work",
+                "next": "Next week"
+              },
+              "kicker": "Next week",
+              "says": "What worked, what did not, and what we do next week",
+              "questions": [
+                "What did customers thank us for?",
+                "Which fix saved time?",
+                "What should we repeat?",
+                "What keeps coming back?",
+                "Where did we answer late?",
+                "What do we need from other teams?",
+                "What do we change next week, and who does it?"
+              ]
+            }
+          ],
+          "design": "kicker",
+          "accent": "sky",
+          "art": "wave",
+          "topic": "Customer support",
+          "subtitle": "For the support team",
+          "about": false
         }
       }
     ],

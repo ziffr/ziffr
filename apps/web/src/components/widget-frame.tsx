@@ -4,8 +4,6 @@ import { RelativeTime } from "@/components/relative-time";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
-import dynamic from "next/dynamic";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
 import { told } from "@/lib/action-toast";
@@ -43,13 +41,12 @@ import { StatusDot } from "@/components/status";
 import { SaveTemplateDialog } from "@/components/save-template-dialog";
 import { WidgetKeepMenu, type KeepMenuKit } from "@/components/widget-keep-menu";
 import { AddToDeckDialog } from "@/components/add-to-deck-dialog";
-import { CONNECTORS, CONNECTOR_IDS, type ConnectorId } from "@ziffr/core/connectors/index";
+import { CHOOSABLE_CONNECTOR_IDS, CONNECTORS, CONNECTOR_IDS, type ConnectorId } from "@ziffr/core/connectors/index";
 import { useSlotFill } from "@/components/slot-dialog";
 import { WidgetTitleEditor } from "./widget-title-editor";
 import { ReadOnlyFrame, frameTitle, NOTE_HEADING, type FrameWidget } from "./read-only-frame";
 import { NoteEditButton, NoteEditor, NoteStart } from "./note-editor";
 import { noteCardClass, noteTextOf } from "@/views/note-view";
-import { useFreeLayouts } from "@/decks/slide-license";
 import { WidgetScaleProvider, widgetScaleStyle, useMeasuredWidgetScale } from "@/views/widget-scale";
 import { HEADER_FITS, HeaderStatusProvider, type HeaderStatus } from "@/views/header-status";
 import { TargetChip } from "@/components/target-chip";
@@ -77,8 +74,6 @@ type Props = {
   /** Analysis results: restyling isn't offered. */
   className?: string;
   dragHandle?: boolean;
-  /** Saved widgets, for the Pool inside the layout editor. */
-  saved?: Widget[];
   /** The viewer may change this dashboard but is not editing it: an empty Note Widget still offers to be written. */
   mayWrite?: boolean;
   /** Draw the chart only when the widget is near the screen (a dashboard): its frame and a same-sized skeleton show at once. */
@@ -91,10 +86,8 @@ type Props = {
 
 type Panel = "history" | "ask" | "story" | "title" | "versions" | null;
 
-// The layout editor pulls in tldraw, so it loads only when opened.
 /** What a slope chart can compare, as the Compare menu words it. */
 const SLOPE_WAYS: [SlopeChoice, string][] = [["auto", "What I placed"], ["previous", "Rows against the period before"], ["year", "Rows against a year earlier"], ["metrics", "Several Metrics"]];
-const LayoutEditor = dynamic(() => import("@/canvas/layout-editor"), { ssr: false });
 
 export function WidgetFrame(props: Props) {
   if (props.readOnly) return <ReadOnlyFrame widget={props.widget} data={props.data} className={props.className} />;
@@ -102,8 +95,7 @@ export function WidgetFrame(props: Props) {
 }
 
 /** A widget seen through a View Link (GLOSSARY: View Link): what it shows, nothing it can do. */
-function InteractiveFrame({ widget, data, targets, editable = false, className, dragHandle, saved = [], mayWrite = false, mayCompare = false, lazy }: Props) {
-  const [layoutOpen, setLayoutOpen] = useState(false);
+function InteractiveFrame({ widget, data, targets, editable = false, className, dragHandle, mayWrite = false, mayCompare = false, lazy }: Props) {
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
   const [deckOpen, setDeckOpen] = useState(false);
   const slotFill = useSlotFill(data);
@@ -139,11 +131,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
   const [row, setRow] = useState<string | null>(null);
   // A story carries its own headline, so its frame header stays quiet.
   const isLayout = templateOf(widget).kind === "layout";
-  // Whether Free Layouts are offered here, asked for a Free Layout and once a menu is opened. Where they are not, one is
-  // only kept: nothing in its menu changes it or makes another.
-  const [menuOpened, setMenuOpened] = useState(false);
-  const freeLayouts = useFreeLayouts(menuOpened || isLayout);
-  const keptOnly = isLayout && !freeLayouts;
+  // A Free Layout is only kept: nothing in its menu changes it or makes another.
   // The View Design the widget is drawn with, to take away as a file: none for a Finding or a Free layout.
   const ownDesign = designOf(widget);
   const title = frameTitle(widget, ms, data);
@@ -196,13 +184,13 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
       {m && <K.Item onClick={() => openPanel("ask", "question")}><MessageCircleQuestion /> Ask a question…</K.Item>}
       {m && <K.Item onClick={() => openPanel("ask", "task")}><ListTodo /> Assign a task…</K.Item>}
       <K.Separator />
-      {isMetricWidget && !keptOnly && editable && (
+      {isMetricWidget && !isLayout && editable && (
         <K.Sub>
           <K.SubTrigger><Palette /> Change view</K.SubTrigger>
           <K.SubContent className="flex items-stretch p-0" onPointerLeave={() => setLook(null)}>
             <div className="min-w-52 p-1">
               {/* Plain items: Base UI's radio group did not fire inside this nested context submenu. */}
-              {templatesFor(hasBreakdown).filter((t) => freeLayouts || t.kind !== "layout").map((t) => (
+              {templatesFor(hasBreakdown).map((t) => (
                 <K.Item key={t.id} onClick={() => restyle(t.id)} onPointerEnter={() => setLook({ kind: "builtin", id: t.id })} onFocus={() => setLook({ kind: "builtin", id: t.id })} aria-current={widget.template === t.id ? "true" : undefined}>
                   <Check aria-hidden className={widget.template === t.id ? "" : "invisible"} /> {t.label}
                 </K.Item>
@@ -296,10 +284,9 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
       {/* Once the menu has closed, so the focus lands in the form. */}
       {editable && mayWriteNote && <K.Item onClick={() => setTimeout(() => setWriting(true), 0)}><PencilLine /> Edit words…</K.Item>}
       {isStory && editable && widget.id && <K.Item onClick={() => openPanel("story")}><PencilLine /> Edit Finding…</K.Item>}
-      {isLayout && freeLayouts && editable && widget.id && <K.Item onClick={() => setTimeout(() => setLayoutOpen(true), 0)}><PencilLine /> Edit layout…</K.Item>}
       {widget.id && <K.Item onClick={() => openPanel("versions")}><GitBranch /> Versions…</K.Item>}
       {hasTakeaway && <K.Item onClick={() => setTimeout(() => setTakeawayOpen(true), 0)}><Lightbulb /> Takeaway…</K.Item>}
-      {!keptOnly && <WidgetKeepMenu
+      {!isLayout && <WidgetKeepMenu
         K={K as unknown as KeepMenuKit}
         targets={targets}
         saved={!!widget.id}
@@ -328,7 +315,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
 
   return (
     <>
-      <ContextMenu onOpenChange={(o) => { if (o) { setMenuOpened(true); } }}>
+      <ContextMenu>
         <ContextMenuTrigger
           ref={frame}
           style={widgetScaleStyle(scale)}
@@ -353,7 +340,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
             {ms.some(isArchived) && <span title={ms.length > 1 ? "Some of its Metrics are archived: they take no new values." : "Its Metric is archived: it takes no new values."} className="widget-text-xs flex shrink-0 items-center gap-1 text-muted-foreground"><Archive aria-hidden className="size-[1.15em]" /> Archived</span>}
             {open > 0 && <OpenActionsButton slugs={ms.map((x) => x.slug)} count={open} label={openText} />}
             {editable && mayWriteNote && <NoteEditButton called={called} onClick={() => setWriting(true)} />}
-            <DropdownMenu onOpenChange={(o) => { if (o) { setMenuOpened(true); } }}>
+            <DropdownMenu>
               <DropdownMenuTrigger aria-label={`Options for ${called}`} className={cn("-mr-1.5 flex size-8 max-md:size-11 max-md:-my-1.5 max-[420px]:order-2 items-center justify-center rounded-[var(--radius-control)] text-muted-foreground opacity-60 group-hover/widget:opacity-100 hover:bg-muted focus-visible:opacity-100 data-popup-open:opacity-100", !(editable && mayWriteNote) && "ml-auto")} onMouseDown={(e) => e.stopPropagation()}>
                 <MoreHorizontal className="size-4" />
               </DropdownMenuTrigger>
@@ -387,34 +374,6 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
       {confirmDialog}
       {deckOpen && widget.id && <AddToDeckDialog widgetId={widget.id} open={deckOpen} onOpenChange={setDeckOpen} />}
       {saveTemplateOpen && widget.id && <SaveTemplateDialog widget={widget as Widget} data={data} onClose={() => setSaveTemplateOpen(false)} />}
-      {layoutOpen && widget.id && (
-        <Dialog
-          open
-          onOpenChange={(o, details) => {
-            // tldraw uses Escape and outside clicks itself: only Cancel, Save or the close button end editing.
-            const reason = (details as { reason?: string } | undefined)?.reason;
-            if (!o && reason !== "escape-key" && reason !== "outside-press") setLayoutOpen(false);
-          }}
-        >
-          <DialogContent className="h-[90vh] w-[94vw] max-w-none sm:max-w-none">
-            <DialogTitle className="sr-only">Edit layout</DialogTitle>
-            <LayoutEditor
-              widget={{ w: widget.w ?? 8, h: widget.h ?? 10, settings: widget.settings }}
-              data={data}
-              saved={saved}
-              onCancel={() => setLayoutOpen(false)}
-              onSave={(settings, metricIds) => start(async () => {
-                try {
-                  unwrap(await updateWidget(widget.id!, { settings, metricIds }));
-                  setLayoutOpen(false);
-                } catch (err) {
-                  toast.error("Layout not saved", { description: shown(err) });
-                }
-              })}
-            />
-          </DialogContent>
-        </Dialog>
-      )}
       <Popover open={panel !== null} onOpenChange={(o) => { if (!o) { setPanel(null); setPeriod(null); setRow(null); } }}>
         <PopoverContent anchor={frame} side="right" align="start" sideOffset={8} className={cn("p-0", panel === "history" || panel === "story" || panel === "versions" ? "w-[26rem]" : "w-80")}>
           {panel === "history" && m && <HistoryPanel metricId={m.id} data={data} />}
@@ -593,8 +552,8 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
           <FieldLabel htmlFor={`${fieldId}-via`}>Send via</FieldLabel>
           <NativeSelect id={`${fieldId}-via`} value={via} onChange={(e) => setVia(e.target.value as ConnectorId | "")} className="w-full">
             <NativeSelectOption value="">{others.find((p) => p.id === assignee)?.name.split(" ")[0] ?? "Their"}&rsquo;s choice</NativeSelectOption>
-            {/* Teams is still a preview (spec 0076), so it is not picked for one message here yet. */}
-            {CONNECTOR_IDS.filter((c) => c !== "teams").map((c) => <NativeSelectOption key={c} value={c}>{CONNECTORS[c].label}</NativeSelectOption>)}
+            {/* Teams is not among the ways picked for one message here (spec 0076). */}
+            {(data.ticketsOffered ? CONNECTOR_IDS : CHOOSABLE_CONNECTOR_IDS).filter((c) => c !== "teams").map((c) => <NativeSelectOption key={c} value={c}>{CONNECTORS[c].label}</NativeSelectOption>)}
           </NativeSelect>
         </Field>
       </div>

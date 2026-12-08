@@ -60,11 +60,24 @@ describe("how a slide writes numbers", () => {
     expect(writeSlideValue(share, 4, scaleOf(94), data, { change: true })).toBe("+4 pts");
     expect(writeSlideValue(share, 1, scaleOf(94), data, { between: true })).toBe("1 pt");
     expect(writeSlideValue(share, 94, scaleOf(94), data)).toBe("94 %");
+    const members = { ...share, unit: "members", decimals: 0 };
+    expect(writeSlideValue(members, 1, scaleOf(412), data, { change: true })).toBe("+1");
+    expect(writeSlideValue(members, 2, scaleOf(412), data, { change: true })).toBe("+2 members");
+    expect(writeSlideValue(members, 1, scaleOf(1), data)).toBe("1 members");
   });
 
   it("writes a multiple together with its ×, whether it counts × or times", () => {
     expect(writeSlideValue(coverage, 2.3, scaleOf(2.3), data)).toBe("2.3×");
     expect(writeSlideValue({ ...coverage, unit: "times" }, 2.3, scaleOf(2.3), data)).toBe("2.3×");
+  });
+});
+
+describe("a unit that is a word", () => {
+  const sessions = metric(7, "Sessions", { unit: "sessions", format: "number" });
+  it("keeps the letter of scale with the number", () => {
+    expect(writeSlideValue(sessions, 27_900, scaleOf(27_900), data)).toBe("28k sessions");
+    expect(writeSlideValue(sessions, -2_000, scaleOf(27_900), data, { change: true })).toBe("−2k sessions");
+    expect(writeSlideValue(sessions, 815, scaleOf(815), data)).toBe("815 sessions");
   });
 });
 

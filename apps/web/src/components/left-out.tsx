@@ -4,7 +4,6 @@
 import { useEffect, useState } from "react";
 import { deckShareLeftOut } from "@/app/deck-actions";
 import { isActionError } from "@/lib/action-error";
-import { leftOutWords } from "@/decks/kept/kept-drawing";
 import type { DeckShareGaps, ShareGap } from "@ziffr/core/deck-snapshots";
 
 /** The gaps of a deck, asked when its share panel opens; null for anything else, and until they arrive. */
@@ -15,6 +14,15 @@ export function useDeckGaps(deckId: number | null): DeckShareGaps | null {
     deckShareLeftOut(deckId).then((r) => { if (!isActionError(r)) setGaps(r); }).catch(() => {});
   }, [deckId]);
   return gaps;
+}
+
+const partCount = (n: number) => (n === 1 ? "1 Snapshot Part" : `${n} Snapshot Parts`);
+
+/** What one person or Group will not see of a deck's Snapshots, as its owner reads it before sharing. */
+export function leftOutWords(gaps: readonly ShareGap[]): string {
+  const each = gaps.map((g, i) => `${i === 0 ? partCount(g.count) : g.count} (${g.from})`);
+  const list = each.length > 1 ? `${each.slice(0, -1).join(", ")} and ${each.at(-1)}` : each[0];
+  return `Cannot see ${list}. Ask ${gaps.length === 1 ? "the dashboard's owner" : "each dashboard's owner"} to share it.`;
 }
 
 /** The line under a person or Group in the share panel. */

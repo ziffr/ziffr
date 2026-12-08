@@ -1,4 +1,3 @@
-import { PhoneAwareLink } from "@/components/phone-menu";
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import { currentActor } from "@/lib/viewer";
@@ -62,7 +61,7 @@ export default async function ChangesPage({ searchParams }: { searchParams: Prom
           {items.map((i, n) => (
             <li key={n} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5 text-sm">
               <span className="font-medium">{i.kind === "value" ? "A value" : name(i.who)}</span>
-              {i.href ? <PhoneAwareLink href={i.href} instead={<span className="min-w-0 flex-1">{i.text}</span>} className="inline-flex min-h-11 min-w-0 flex-1 items-center sm:min-h-0">{i.text}</PhoneAwareLink> : <span className="min-w-0 flex-1">{i.text}</span>}
+              {i.href ? <Link href={i.href} className="inline-flex min-h-11 min-w-0 flex-1 items-center sm:min-h-0">{i.text}</Link> : <span className="min-w-0 flex-1">{i.text}</span>}
               {i.version && <span className="fig text-xs text-muted-foreground">v{i.version}</span>}
               <span className="text-xs text-muted-foreground">{formatDistanceToNow(new Date(i.at), { addSuffix: true })}</span>
             </li>

@@ -295,7 +295,7 @@ export type WidgetSettings = {
   note?: string;
   /** Whether a Note Widget is drawn highlighted, as a callout. */
   noteHighlight?: boolean;
-  /** Free layout: a tldraw document with its artboard, and the latest period per metric when it was drawn. */
+  /** Free layout: an old-editor document with its artboard, and the latest period per metric when it was drawn. */
   canvas?: { document: unknown; stamp: Record<string, string> } | null;
   /** Draws only the Metric periods complete by this day (yyyy-mm-dd): a deck made from a Snapshot (spec 0013). */
   asOf?: string | null;
@@ -345,6 +345,8 @@ export type CanvasData = {
   openActions: Record<number, number>;
   /** Set where this server offers Teams (spec 0076): only then does a view name it among a Metric's Sources. */
   teamsOffered?: boolean;
+  /** Set only in the demo: its one-off messages may still go to the made-up ticket system. */
+  ticketsOffered?: boolean;
   /** Submitters per metric id (from Tokens). */
   submitters: Record<number, string[]>;
   /** Target Series and Projections per metric id (GLOSSARY). */

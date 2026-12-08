@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, Suspense, use, useEffect, useRef, useState, useTransition } from "react";
-import { Activity, BarChart3, BellRing, Blocks, Bot, Mail, Palette, UserRound, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, FlaskConical, Hash, House, KeyRound, ListChecks, LayoutDashboard, LogOut, MessageSquarePlus, MoreHorizontal, Package, Plug, Plus, Presentation, Rss, ScrollText, Search, Settings2, ShieldCheck, Users, Webhook, Workflow } from "lucide-react";
+import { Activity, BarChart3, CreditCard, BellRing, Blocks, Bot, Mail, Palette, UserRound, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, FlaskConical, Hash, House, KeyRound, ListChecks, LayoutDashboard, LogOut, MessageSquarePlus, MoreHorizontal, Package, Plug, Plus, Presentation, Rss, ScrollText, Search, Settings2, ShieldCheck, Users, Webhook, Workflow } from "lucide-react";
 import { INSTALLATION, MAIN, PhoneSignOut, PhoneWorkspaceSwitch, WorkspaceChoices, YOU, type Account, type NavItem } from "@/components/nav-parts";
 import { PinnedDashboards, type Pinned } from "@/components/pinned-dashboards";
 import { useShownPins } from "@/components/demo-visit-prefs";
@@ -28,6 +28,8 @@ import type { Profile } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
 import { MenuRow, TabBar, TabBarItem } from "@/components/ui/tab-bar";
 import { PhoneMenuProvider, usePhoneMenu } from "@/components/phone-menu";
+import { PhoneUpgrade, SidebarUpgrade } from "@/components/upgrade-box";
+import type { UpgradeOffer } from "@ziffr/core/upgrade-offer";
 
 /** An icon for each page; anything not listed gets the settings icon. */
 const ICONS: Record<string, React.ReactNode> = {
@@ -46,6 +48,7 @@ const ICONS: Record<string, React.ReactNode> = {
   "/settings/webhooks": <Webhook aria-hidden />,
   "/changes": <Activity aria-hidden />,
   "/settings/usage": <BarChart3 aria-hidden />,
+  "/settings/plan": <CreditCard aria-hidden />,
   "/audit": <ScrollText aria-hidden />,
   "/settings/profile": <UserRound aria-hidden />,
   "/settings/deliveries": <Mail aria-hidden />,
@@ -100,7 +103,7 @@ export function AppShell(props: React.ComponentProps<typeof Shell> & { phoneBloc
   return <PhoneMenuProvider on={phoneBlock.on} serverPhone={phoneBlock.phone}><Shell {...rest} /></PhoneMenuProvider>;
 }
 
-function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHref = "/dashboards", account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, children }: { workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; pinned: Pinned[]; due: number | Promise<number>; dashboardsHref?: string; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; children: React.ReactNode }) {
+function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHref = "/dashboards", account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, upgrade, children }: { workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; pinned: Pinned[]; due: number | Promise<number>; dashboardsHref?: string; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; upgrade?: UpgradeOffer | null; children: React.ReactNode }) {
   const path = usePathname();
   const { on, go } = usePressed(path);
   const phone = usePhoneMenu();
@@ -136,6 +139,7 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
             </nav>
           </SidebarContent>
           <SidebarFooter>
+            {upgrade && <SidebarUpgradeBox offer={upgrade} />}
             <HelpSidebarItem guide={guide} />
             {account && <UserMenu account={account} />}
             {people && <DemoMenu people={people} />}
@@ -161,12 +165,18 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
             ) : path.startsWith("/settings/") ? <div className="phone-fields">{children}</div> : children}
           </main>
         </SidebarInset>
-        <PhoneTabs due={due} dashboardsHref={dashboardsHref} pinned={pinned} workspace={phone.list(workspace)} account={account} guide={guide} demoPages={Boolean(people)} />
+        <PhoneTabs due={due} dashboardsHref={dashboardsHref} pinned={pinned} workspace={phone.list(workspace)} account={account} guide={guide} demoPages={Boolean(people)} upgrade={upgrade} />
       </SidebarProvider>
       </SlideOverProvider>
       </SetupProvider>
     </TooltipProvider>
   );
+}
+
+/** The upgrade box, which needs to know whether the sidebar is shrunk to icons. */
+function SidebarUpgradeBox({ offer }: { offer: UpgradeOffer }) {
+  const { collapsed } = useSidebar();
+  return <SidebarUpgrade offer={offer} collapsed={collapsed} />;
 }
 
 /** The sidebar's Help entry: opens the side panel at the list of chapters (the one for this screen on top), instead of leaving for the guide. */
@@ -186,7 +196,7 @@ function ShellSearch({ account }: { account: Account | null }) {
 function WorkspaceGroup({ workspace, settings, path }: { workspace: TreeLink[]; settings: { links: TreeLink[] }[]; path: string }) {
   const { collapsed } = useSidebar();
   const inSettingsPage = inSettings(path, settings);
-  const rowOn = (l: TreeLink) => (l.label === "Settings" ? inSettingsPage : onPage(path, l.href));
+  const rowOn = (l: TreeLink) => (l.label === "Settings" ? inSettingsPage && !workspace.some((o) => o.href !== l.href && onPage(path, o.href)) : onPage(path, l.href));
   const inside = workspace.some(rowOn);
   const [chosen, setChosen] = useState<boolean | null>(null);
   const open = chosen ?? inside;
@@ -221,12 +231,12 @@ function WorkspaceSwitcher({ account }: { account: Account | null }) {
   const { collapsed } = useSidebar();
   const [pending, start] = useTransition();
   const current = account?.workspaces.find((w) => w.id === account.current);
-  const name = account ? (current?.name ?? "Workspace") : "The demo";
+  const name = account ? (current?.name ?? "Workspace") : "Northwind Goods";
   const tile = <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">{account ? name[0]?.toUpperCase() : <FlaskConical className="size-3.5" />}</span>;
   const label = (
     <span className={cn("min-w-0 flex-1 text-left leading-tight", collapsed && "sr-only")}>
       <span className="block truncate text-[13px] font-medium">{name}</span>
-      <span className="block truncate text-xs text-muted-foreground">{account ? "Ziffr" : "Read-only, shared"}</span>
+      <span className="block truncate text-xs text-muted-foreground">{account ? "Ziffr" : "Shared demo"}</span>
     </span>
   );
   const frame = "flex h-10 w-full items-center gap-2 rounded-md px-1.5 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring";
@@ -330,7 +340,7 @@ function DemoMenu({ people }: { people: { profiles: Profile[]; current: string }
 }
 
 /** The phone's way around: four places and More, which opens everything else from the bottom. */
-function PhoneTabs({ due, dashboardsHref, pinned, workspace, account, guide, demoPages }: { due: number | Promise<number>; dashboardsHref: string; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean }) {
+function PhoneTabs({ due, dashboardsHref, pinned, workspace, account, guide, demoPages, upgrade }: { upgrade?: UpgradeOffer | null; due: number | Promise<number>; dashboardsHref: string; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean }) {
   const path = usePathname();
   const { on, go } = usePressed(path);
   const [more, setMore] = useState(false);
@@ -350,7 +360,7 @@ function PhoneTabs({ due, dashboardsHref, pinned, workspace, account, guide, dem
       <Sheet open={more} onOpenChange={setMore}>
         <SheetContent side="bottom" className="overflow-y-auto pb-[env(safe-area-inset-bottom)] md:hidden">
           <SheetHeader><SheetTitle>More</SheetTitle></SheetHeader>
-          <div className="px-2 pb-3"><MoreRows pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={demoPages} onHelp={() => setMore(false)} /></div>
+          <div className="px-2 pb-3">{upgrade && <PhoneUpgrade offer={upgrade} className="mb-3" />}<MoreRows pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={demoPages} onHelp={() => setMore(false)} /></div>
         </SheetContent>
       </Sheet>
     </>

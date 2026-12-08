@@ -7,6 +7,7 @@ import { listMetrics } from "./api";
 import { actorForKey, createAccessKey, listAccessKeys, revokeAccessKey } from "./access-keys";
 import { createMetric } from "./metrics";
 import { share } from "./sharing";
+import { setRole } from "./invitations";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -74,5 +75,21 @@ describe("Access Keys", () => {
     const key = (await actorForKey(secret)) as KeyActor;
     // @ts-expect-error A key is not a person's Actor: core functions refuse it at compile time...
     await expect(createMetric(key, { name: "From a key" })).rejects.toEqual(forbidden); // ...and at run time.
+  });
+  it("are none of a Guest's: not made, not working, and revoked when the person becomes or stops being a Guest", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const gus = await w.person("guest");
+    const request = { name: "K", scopes: ["metrics:read" as const], expiresOn: inDays(10) };
+    await expect(createAccessKey(w.actor(gus, "guest"), request)).rejects.toEqual(forbidden);
+    const made = await createAccessKey(w.actor(ben, "member"), request);
+    await setRole(w.actor(sara), ben, "guest");
+    expect(await actorForKey(made.secret)).toBeNull();
+    const revoked = async (id: number) => (await db().from("access_keys").select("revoked_at").eq("id", id).single()).data!.revoked_at;
+    expect(await revoked(made.id)).not.toBeNull();
+    // A key that is still unrevoked on a Guest does nothing, and does not return with the role.
+    await db().from("access_keys").update({ revoked_at: null }).eq("id", made.id);
+    expect(await actorForKey(made.secret)).toBeNull();
+    await setRole(w.actor(sara), ben, "member");
+    expect(await actorForKey(made.secret)).toBeNull();
+    expect(await revoked(made.id)).not.toBeNull();
   });
 });

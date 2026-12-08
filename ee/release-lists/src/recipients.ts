@@ -11,6 +11,7 @@ import { db } from "@ziffr/core/db";
 import { assertFeature } from "@ziffr/core/feature-access";
 import { signInvitationStopToken } from "@ziffr/core/invitation-stop";
 import { isAddress, mailboxKey, sendMail, type MailTransport } from "@ziffr/core/mail";
+import { claimTrialReleaseMail } from "@ziffr/core/trial-release-lists";
 import { neverRouted } from "@ziffr/core/practice";
 import { openRows, sealRow } from "@ziffr/core/sealed-columns";
 import { sendingLimit } from "@ziffr/core/sending-limit";
@@ -66,9 +67,9 @@ export async function inviteRecipient(actor: Actor, listId: string, address: str
   if (error?.code === UNIQUE_VIOLATION) throw new Refused("This address is already on the list.");
   if (error) throw new Error("The Recipient could not be invited.");
   if (claim === "duplicate") throw new Refused("This address is already on the list.");
-  if (claim === "cap") throw new Refused(`Your plan allows ${room.value} Recipients. Revoke one, or ask for more.`);
+  if (claim === "cap") throw new Refused(room.source === "trial" ? `A trial can tell ${room.value} Recipients. Revoke one, or upgrade.` : `Your plan allows ${room.value} Recipients. Revoke one, or ask for more.`);
   if (claim === "hourly") throw new Refused("Too many invitations for now. Wait a while, then invite again.");
-  if (claim !== "ok" || !stopToken) return { id, sent: false };
+  if (claim !== "ok" || !stopToken || !(await claimTrialReleaseMail(actor.workspaceId, true))) return { id, sent: false };
   const stopUrl = `${deps.base}/api/unsubscribe/invitations/${stopToken}`;
   try {
     await sendMail({

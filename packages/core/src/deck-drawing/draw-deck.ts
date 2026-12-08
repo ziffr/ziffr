@@ -2,6 +2,10 @@
 // list of objects of every slide, which the screen and a file both read. Visibility: it draws what it is given and reads
 // nothing else. The core's readDeck hands it only the slides and data a person may see, so hidden slides, the agenda and
 // page numbers are counted from that. Words are data here: nothing in them is markup. Pure.
+import { readableOn } from "../theme-look";
+import { worded } from "./slides/board";
+import { listedData } from "./slides/listed";
+import { ACCENTS, type CoverArt, type DeckAccent } from "./slides/art";
 import { cleanLogo } from "../theme-look";
 import type { CanvasData, ThemeSlides, ThemeTokens } from "../types";
 import { DECK_DESIGNS, type DeckDesignId } from "./designs";
@@ -21,6 +25,8 @@ export type DeckDrawingInput = {
   slides: SlideSource[];
   /** Only what the viewer may see. */
   data: CanvasData;
+  /** By slide id, what a `snapshot` slide is drawn from instead of `data`: the numbers its Snapshot kept (spec 0061). */
+  kept?: Record<string, KeptNumbers>;
   theme: { tokens: ThemeTokens; slides: ThemeSlides };
   /** The deck's own footer words; absent or null: the Theme's. */
   footer?: string | null;
@@ -34,7 +40,16 @@ export type DeckDrawingInput = {
   address?: string;
   /** The deck is shown through a View Link: the about slide says nothing of downloaded files, which a link never gives. */
   viewLink?: boolean;
+  /** The deck's own accent, cover art, topic and cover line, as its description names them. */
+  accent?: DeckAccent;
+  art?: CoverArt;
+  topic?: string;
+  subtitle?: string;
 };
+
+/** A Snapshot Part as it is drawn: the slide type and Metrics it takes, its numbers, and `line`, which says what they
+ * are as of. */
+export type KeptNumbers = Pick<SlideSource, "type" | "metrics" | "options"> & { data: CanvasData; title: string | null; line: string; period: string };
 
 /** How a drawn deck looks: its design, emphasis, fonts and colours. */
 export type DeckLook = { design: DeckDesignId; emphasis: Emphasis; fonts: DeckFonts; slots: Slots; colours: Record<Role, string> };
@@ -100,12 +115,18 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
   const { tokens, slides: theme } = input.theme;
   const fonts = deckFonts(tokens, input.fonts);
   const slots = deckSlots(tokens);
+  // A deck's own accent is one of a closed list, and takes the cover accent's place, made readable on the cover.
+  if (input.accent) slots.accent2 = readableOn(ACCENTS[input.accent], slots.dk2);
   const look: DeckLook = { design: design.id, emphasis: input.emphasis, fonts, slots, colours: roleColours(slots, input.emphasis) };
   const measure = createMeasure(fonts);
   // Only a checked picture carried as data is drawn: never an address that would be fetched.
   const src = cleanLogo(theme.logo);
   const logo: Logo = src ? { src, ratio: theme.logo_ratio } : null;
-  const shown = input.slides.filter((s) => !s.hidden).map((source) => ({ source, type: Object.hasOwn(types, source.type) ? types[source.type]! : unknown(source.type) }));
+  const shown = input.slides.filter((s) => !s.hidden).map((stored) => {
+    const kept = stored.type === "snapshot" ? input.kept?.[stored.id] : undefined;
+    const source: SlideSource = kept ? { ...stored, type: kept.type, metrics: kept.metrics, options: kept.options } : stored;
+    return { source, kept, type: Object.hasOwn(types, source.type) ? types[source.type]! : unknown(source.type) };
+  });
   const held = new Set(input.data.metrics.map((m) => m.id));
   const facts: DeckFacts = {
     name: input.name,
@@ -114,28 +135,39 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
     today: input.today,
     footer: input.footer ?? theme.footer,
     agenda: [],
-    listed: [...new Set(shown.flatMap(({ source }) => source.metrics.filter((id) => held.has(id))))],
+    // Kept numbers are not what "About these slides" is about: each of those slides says what it is as of.
+    listed: [...new Set(shown.flatMap(({ source, kept }) => (kept ? [] : source.metrics.filter((id) => held.has(id)))))],
     address: input.viewLink ? null : ownAddress(input.address),
     viewLink: input.viewLink === true,
     dense: design.dense === true && input.viewLink !== true,
+    art: input.art,
+    subtitle: input.subtitle,
   };
   // The content slides say what they say first: the cover's agenda is made from their headlines.
   const filling = shown.filter((s) => !s.type.cover).map((s) => {
-    const filled = s.type.fill(s.source, input.data, facts);
-    return { ...s, filled, headline: s.source.headline || filled.headline };
+    const { kept } = s;
+    const asked = kept ? s.type.fill(s.source, kept.data, { ...facts, period: kept.period, today: kept.data.today ?? facts.today }) : s.type.fill(s.source, input.data, facts);
+    // Under a Snapshot Part stands what its numbers are as of, in place of the live source line.
+    const filled = kept ? { ...asked, source: kept.line } : asked;
+    // A template's worded headline reads only the slide's own listed Metrics, and none where one of them is not there.
+    const listed = s.source.says && !("cannot" in filled) ? listedData(s.source, input.data) : null;
+    const said = listed ? worded(s.source.says!, listed.metrics, listed.data) : null;
+    return { ...s, filled, headline: s.source.headline || kept?.title || said || filled.headline };
   });
   // A slide that has other headlines does not repeat a summary's, wherever the two stand. A person's own stays.
   const summed = new Set(filling.filter((s) => s.type.id === "summary").map((s) => s.headline));
   const content = filling.map((s) => {
-    const other = !s.source.headline && summed.has(s.headline) ? s.filled.others?.find((words) => !summed.has(words)) : undefined;
+    const other = !s.kept && !s.source.headline && !s.source.says && summed.has(s.headline) ? s.filled.others?.find((words) => !summed.has(words)) : undefined;
     return other ? { ...s, headline: other } : s;
   });
   const sections = [...new Set(content.map((s) => s.type.section))];
-  const agenda = agendaOf(content);
+  // A kicker design's agenda names each slide's own words, as many as the cover holds.
+  const kickers = [...new Set(content.filter((s) => s.type.agenda !== false).map((s) => s.source.kicker ?? s.type.section))];
+  const agenda = design.id === "kicker" ? kickers.slice(0, 7).map((section) => ({ section, headline: "" })) : agendaOf(content);
 
   // Content slides are numbered as they are drawn: one that goes on to a second slide takes two numbers.
   let number = 0;
-  const slides = shown.flatMap(({ source, type }): SlideDrawing[] => {
+  const slides = shown.flatMap(({ source, type, kept }): SlideDrawing[] => {
     const pen = createPen();
     const base = { id: source.id, type: source.type };
     if (type.cover) {
@@ -148,9 +180,13 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
       const figure = design.full.aside === "figure";
       const foot = design.full.aside === "foot";
       const { panel } = design.cover;
+      const kicker = design.id === "kicker";
       const mark = logoObjects(logo, { ...design.cover.logo, onPanel: !editorial && !open && !figure && !foot && design.full.aside !== "bar" }, editorial || foot ? "right" : "left", input.emphasis);
       const under = editorial ? editorialCoverRules(panel) : open || foot ? [footerRule(panel.x, panel.w)] : [];
-      const layout = { name: `${design.id}, cover`, objects: [panelObject(design.cover.panel), ...under, ...mark] };
+      const ground: Obj[] = kicker
+        ? [{ type: "shape", shape: "rect", id: "Cover ground", role: "bleed", x: 0, y: 0, w: design.cover.panel.x, h: SLIDE.h, fill: "cover" }, { type: "shape", shape: "rect", id: "Design panel", role: "panel", ...design.cover.panel, fill: "canvas" }]
+        : [panelObject(design.cover.panel)];
+      const layout = { name: `${design.id}, cover`, objects: [...ground, ...under, ...mark] };
       return [{ ...base, form: "cover", layout, objects, regions: [whole], headline: filled.headline }];
     }
     const { filled, headline } = content.find((s) => s.source === source)!;
@@ -169,7 +205,9 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
         headline,
         sections,
         section: type.section,
-        source: filled.source,
+        source: design.id === "kicker" && filled.source && !kept ? `Ziffr · ${facts.period}` : filled.source,
+        topic: input.topic,
+        kicker: `${source.kicker ?? type.section} · ${kept?.period ?? facts.period}`,
         note: "cannot" in filled ? undefined : filled.note,
         footer: facts.footer,
         page: theme.show_slide_number ? page : null,

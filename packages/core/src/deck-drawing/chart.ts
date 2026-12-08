@@ -35,6 +35,8 @@ export type ChartSpec = {
   /** The value range; absent: from the values, with zero for columns. */
   min?: number;
   max?: number;
+  /** A large chart: every value larger and bold. */
+  strong?: boolean;
   /** Alternative text: what the chart shows. */
   alt: string;
 };
@@ -43,6 +45,8 @@ export type ChartSpec = {
 export type ChartScale = { plot: Box; band: number; column: number; x: (category: number) => number; y: (value: number) => number };
 
 const VALUE = 12;
+/** The size of a large chart's values, all of them bold. */
+const STRONG = 14;
 const NAME = 11;
 const LINE_HEIGHT = 1.35;
 const MARK = 8;
@@ -124,7 +128,8 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
   const kindOf = (s: ChartSeries) => s.as ?? spec.kind;
   const columns = spec.series.filter((s) => kindOf(s) === "columns");
   const count = Math.max(1, spec.categories.length);
-  const labelHeight = Math.ceil(VALUE * LINE_HEIGHT);
+  const size = spec.strong ? STRONG : VALUE;
+  const labelHeight = Math.ceil(size * LINE_HEIGHT);
   const ends = spec.series.filter((s) => s.endLabel);
   const endRoom = ends.length ? Math.min(box.w * 0.28, Math.max(...ends.map((s) => measure.columnFor([[s.endLabel!, { size: VALUE, bold: true }]], 10)))) : 0;
   const band = (box.w - endRoom) / count;
@@ -157,11 +162,11 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
     );
     if (!free) return;
     taken.push(free);
-    labels.push(pen.text(free, [words], { size: VALUE, line: LINE_HEIGHT, color, bold, align: "center", wrap: false }));
+    labels.push(pen.text(free, [words], { size, line: LINE_HEIGHT, color, bold: bold || spec.strong === true, align: "center", wrap: false }));
   };
   /** The box of a value label centred on a point, kept inside the chart. */
   const around = (words: string, centre: number, top: number, bold: boolean): Box => {
-    const w = measure.columnFor([[words, { size: VALUE, bold }]], 2);
+    const w = measure.columnFor([[words, { size, bold: bold || spec.strong === true }]], 2);
     return { x: Math.max(box.x, Math.min(centre - w / 2, box.x + box.w - w)), y: top, w, h: labelHeight };
   };
   /**
@@ -175,7 +180,7 @@ export function drawChart(pen: Pen, measure: Measure, box: Box, spec: ChartSpec)
     const keys = new Set([known[known.length - 1], known[0], byValue[byValue.length - 1], byValue[0]].flatMap((k) => (k ? [k.i] : [])));
     const order = [...new Set([...keys, ...known.map((k) => k.i).reverse()])];
     const words = series.words ?? [];
-    const crowded = words.some((w) => w && measure.width(w, { size: VALUE }) > band + 4);
+    const crowded = words.some((w) => w && measure.width(w, { size }) > band + 4);
     return { order, wordsAt: (i) => (crowded && !keys.has(i) ? null : (words[i] ?? null)) };
   };
 

@@ -27,7 +27,7 @@ export const MAIN: NavItem[] = [
 export const YOU: NavItem[] = [
   { href: "/schedule", label: "My schedule" },
   { href: "/settings/profile", label: "Your profile" },
-  { href: "/settings/deliveries", label: "Your Deliveries" },
+  { href: "/settings/deliveries", label: "Your channels" },
   { href: "/settings/alerts", label: "Your Alerts" },
   { href: "/settings/appearance", label: "Appearance" },
 ];

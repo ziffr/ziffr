@@ -1,5 +1,5 @@
 "use client";
-// Saving as a team template (GLOSSARY: Widget Template, Deck Template): a widget, a whole slide as a layout, or a deck. Its metrics
+// Saving as a team template (GLOSSARY: Widget Template, Deck Template): a widget, or a deck Ziffr makes. Its metrics
 // become slots; notes tied to one period or row can follow a rule instead, or are left out. Drawn in the side panel (spec 0050).
 import { useId, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -10,11 +10,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { saveSlideLayout, saveTemplate } from "@/app/template-actions";
+import { saveTemplate } from "@/app/template-actions";
 import { saveAsDeckTemplate } from "@/app/deck-workflow-template-actions";
-import { deckSpecifics, RULES_FOR, slideRowNames, slideSpecifics, specifics, toDeckTemplate, toSlideLayout, toTemplate, type Choices, type Specific } from "@ziffr/core/team-templates";
-import type { CanvasData, Period, Slot, SlideShape, Widget } from "@ziffr/core/types";
+import { RULES_FOR, specifics, toTemplate, type Choices, type Specific } from "@ziffr/core/team-templates";
+import type { CanvasData, Period, Slot, Widget } from "@ziffr/core/types";
 import { periodLabel } from "@ziffr/core/periods";
+import { toDescribedTemplate } from "@ziffr/core/deck-template-from-deck";
+import type { DeckDescription } from "@ziffr/pack/deck-description";
 import { SlideOverWindow } from "./slide-over-window";
 
 type Submit = { name: string; description: string; labels: string[]; choices: Choices; replaceId: number | null; keepTyped?: boolean };
@@ -36,42 +38,22 @@ export function SaveTemplateDialog({ widget, data, onClose }: { widget: Widget; 
   );
 }
 
-/** "Save slide as layout…": every widget, text box and arrow on the slide. */
-export function SaveSlideDialog({ deckId, shapes, data, note, onClose }: { deckId: number; shapes: SlideShape[]; data: CanvasData; /** What of the slide stays behind. */ note?: string; onClose: () => void }) {
-  const items = useMemo(() => slideSpecifics(shapes), [shapes]);
-  const rows = useMemo(() => slideRowNames(shapes, data), [shapes, data]);
-  return (
-    <TemplateSaveDialog
-      kind="slide"
-      title="Save slide as layout"
-      note={note}
-      data={data}
-      items={items}
-      grain="month"
-      defaultName=""
-      preview={(choices, keep) => toSlideLayout(shapes, data.metrics, choices, [], { rows, keep })}
-      submit={(x) => saveSlideLayout({ deckId, shapes, ...x })}
-      onClose={onClose}
-    />
-  );
-}
-
-/** "Save as Deck Template…": every slide of the deck, sharing one set of Slots (spec 0030). The Preview reads the
- * slides in the editor; the core saves the deck as stored. */
-export function SaveDeckDialog({ deckId, slides, data, existing, note, onClose }: { deckId: number; slides: SlideShape[][]; data: CanvasData; existing: Mine[]; /** What of the deck stays behind. */ note?: string; onClose: () => void }) {
-  const items = useMemo(() => deckSpecifics(slides), [slides]);
-  const rows = useMemo(() => slideRowNames(slides.flat(), data), [slides, data]);
+/** "Save as Deck Template…" on a deck Ziffr makes: its Slide Types, with the Metrics left open as Slots (spec 0069).
+ * The Preview reads the slides as the page got them; the core saves the deck as stored. `metrics` are the deck's. */
+export function SaveMadeDeckDialog({ deckId, description, metrics, existing, onClose }: { deckId: number; description: DeckDescription; metrics: CanvasData["metrics"]; existing: Mine[]; onClose: () => void }) {
   return (
     <TemplateSaveDialog
       kind="deck"
       title="Save as Deck Template"
-      note={note}
-      data={data}
-      items={items}
+      note="Answers are never kept."
+      slotsHint="Each Metric becomes a Slot that is filled in when the Deck Template is used. The whole team reads the Slot names."
+      keepLabel="Keep my headlines, and the numbers and names typed into the words"
+      data={{ metrics }}
+      items={[]}
       grain="month"
       defaultName=""
       existing={existing}
-      preview={(choices, keep) => toDeckTemplate(slides, data.metrics, choices, [], [], { rows, keep })}
+      preview={(_, keep) => toDescribedTemplate(description, { names: metrics.map((m) => m.name), keep })}
       submit={(x) => saveAsDeckTemplate({ deckId, ...x })}
       onClose={onClose}
     />
@@ -80,17 +62,20 @@ export function SaveDeckDialog({ deckId, slides, data, existing, note, onClose }
 
 /** A template of the viewer's own that saving may replace. */
 type Mine = { id: number; name: string; description: string; slots: Slot[] };
-const NOUN = { widget: "template", slide: "layout", deck: "Deck Template" } as const;
-const WHERE = { widget: "Find it under Templates in the Pool, or in Change view.", slide: "Find it under + Slide in any deck.", deck: "Find it under From a Deck Template on the Decks page." } as const;
+const NOUN = { widget: "template", deck: "Deck Template" } as const;
+const WHERE = { widget: "Find it under Templates in the Pool, or in Change view.", deck: "Find it under From a Deck Template on the Decks page." } as const;
 
 type SaveProps = {
-  kind: "widget" | "slide" | "deck";
+  kind: "widget" | "deck";
   /** A sentence about what the template leaves out. */
   note?: string;
-  /** The viewer's own templates of this kind; left out, the widget templates and layouts the canvas has. */
+  /** The viewer's own templates of this kind; left out, the widget templates the canvas has. */
   existing?: Mine[];
   title: string;
-  data: CanvasData;
+  data: Pick<CanvasData, "metrics"> & Partial<Pick<CanvasData, "templates" | "viewer" | "yearStart">>;
+  /** What the Slots are, and what ticking to keep typed words keeps; left out, as for widgets. */
+  slotsHint?: string;
+  keepLabel?: string;
   items: Specific[];
   grain: Period;
   defaultName: string;
@@ -109,8 +94,8 @@ function TemplateSaveDialog(props: SaveProps) {
   );
 }
 
-function TemplateSaveForm({ kind, data, items, grain, defaultName, existing, note, preview: make, submit, onClose }: SaveProps) {
-  const mine: Mine[] = existing ?? data.templates.filter((t) => t.owner_id === data.viewer && t.kind === kind);
+function TemplateSaveForm({ kind, data, items, grain, defaultName, existing, note, slotsHint, keepLabel, preview: make, submit, onClose }: SaveProps) {
+  const mine: Mine[] = existing ?? (data.templates ?? []).filter((t) => t.owner_id === data.viewer && t.kind === kind);
   const [choices, setChoices] = useState<Choices>(() => Object.fromEntries(items.map((x) => [x.key, RULES_FOR[x.kind][0].rule])));
   const [name, setName] = useState(defaultName);
   const [description, setDescription] = useState("");
@@ -152,7 +137,7 @@ function TemplateSaveForm({ kind, data, items, grain, defaultName, existing, not
           )}
           <Field>
             <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
-            <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} required placeholder={kind === "slide" ? "e.g. Monthly KPI slide" : kind === "deck" ? "e.g. Quarterly board meeting" : "e.g. Year-on-year Finding"} />
+            <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} required placeholder={kind === "deck" ? "e.g. Quarterly board meeting" : "e.g. Year-on-year Finding"} />
           </Field>
           <Field>
             <FieldLabel htmlFor={`${id}-for`}>What it is for</FieldLabel>
@@ -161,7 +146,7 @@ function TemplateSaveForm({ kind, data, items, grain, defaultName, existing, not
 
           <FieldSet className="min-w-0 gap-2">
             <FieldLegend variant="label" className="mb-1">Slots</FieldLegend>
-            <FieldDescription className="text-xs nth-last-2:mt-0">Each metric becomes a slot that is filled in when the {noun} is used. Its name in the text becomes {"{metric}"}.</FieldDescription>
+            <FieldDescription className="text-xs nth-last-2:mt-0">{slotsHint ?? `Each metric becomes a slot that is filled in when the ${noun} is used. Its name in the text becomes {metric}.`}</FieldDescription>
             {preview.slots.length === 0 && <p className="text-xs text-muted-foreground">No metrics on it: it is used as it is.</p>}
             <ul className="space-y-1.5">
               {preview.slots.map((s, i) => (
@@ -180,7 +165,7 @@ function TemplateSaveForm({ kind, data, items, grain, defaultName, existing, not
               <ul className="space-y-1.5">
                 {items.map((x) => (
                   <li key={x.key} className="grid gap-1">
-                    <span className="truncate" title={x.text}>“{x.text}” <span className="text-xs text-muted-foreground">at {x.kind === "period" ? periodLabel(x.at, grain, data.yearStart, true) : x.at}</span></span>
+                    <span className="truncate" title={x.text}>“{x.text}” <span className="text-xs text-muted-foreground">at {x.kind === "period" ? periodLabel(x.at, grain, data.yearStart!, true) : x.at}</span></span>
                     <NativeSelect className="w-full" aria-label={`Rule for ${x.text}`} value={choices[x.key]} onChange={(e) => setChoices({ ...choices, [x.key]: e.target.value as Choices[string] })}>
                       {RULES_FOR[x.kind].map((r) => <option key={r.rule} value={r.rule}>{r.label}</option>)}
                       <option value="drop">Leave out</option>
@@ -199,7 +184,7 @@ function TemplateSaveForm({ kind, data, items, grain, defaultName, existing, not
           {Boolean(preview.typed?.length) && (
             <label className="flex items-start gap-2 text-sm max-md:min-h-11">
               <Checkbox checked={keepTyped} onCheckedChange={(on) => setKeepTyped(on === true)} className="mt-0.5" />
-              Keep the numbers and row names typed into text boxes
+              {keepLabel ?? "Keep the numbers and row names typed into text boxes"}
             </label>
           )}
           <div className="flex justify-end gap-2">

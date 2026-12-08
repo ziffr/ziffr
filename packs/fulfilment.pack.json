@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/fulfilment",
   "name": "Operations and fulfilment",
-  "version": "1.5.0",
-  "summary": "Orders shipped, on-time delivery, backlog, stock, stock-outs, output, defects and downtime, with a weekly dashboard and a Workflow that asks for last week's figures on Monday.",
+  "version": "1.7.0",
+  "summary": "Orders shipped, on-time delivery, backlog, stock, stock-outs, output, defects and downtime, with a weekly dashboard, a weekly operations review deck and a Workflow that asks for last week's figures on Monday.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.21",
+  "ziffr": ">=0.23",
   "audience": {
     "industries": [
       "ecommerce",
@@ -28,7 +28,7 @@
     "line": "See every week what went out and what is still waiting.",
     "happens": [
       "Last week's figures are asked for on Monday",
-      "The dashboard shows deliveries, backlog, stock and output"
+      "The dashboard and review slides show deliveries, backlog, stock and output"
     ],
     "needs": [
       "Orders shipped, on-time delivery, backlog and stock",
@@ -39,7 +39,7 @@
     "whatItsFor": [
       {
         "type": "text",
-        "text": "For a team that ships or makes things. Every Monday last week's figures are asked for, and a dashboard shows deliveries, backlog, stock and output."
+        "text": "For a team that ships or makes things. Every Monday last week's figures are asked for, and a dashboard shows deliveries, backlog, stock and output. Slides for the weekly operations review fill in from the same figures."
       }
     ],
     "beforeYouStart": [
@@ -67,7 +67,9 @@
     "metrics": [
       {
         "key": "orders-shipped",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Orders shipped",
@@ -95,7 +97,9 @@
       },
       {
         "key": "on-time",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "On-time delivery",
@@ -126,7 +130,9 @@
       },
       {
         "key": "backlog",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Order backlog",
@@ -153,7 +159,9 @@
       },
       {
         "key": "stock-value",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Stock value",
@@ -182,7 +190,9 @@
       },
       {
         "key": "stock-outs",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Stock-outs",
@@ -209,7 +219,9 @@
       },
       {
         "key": "output",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Units produced",
@@ -236,7 +248,9 @@
       },
       {
         "key": "defect-rate",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Defect rate",
@@ -267,7 +281,9 @@
       },
       {
         "key": "downtime",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Downtime",
@@ -406,6 +422,157 @@
               }
             }
           ]
+        }
+      }
+    ],
+    "decks": [
+      {
+        "key": "weekly-operations-review",
+        "template": {
+          "format": "ziffr.deck-template/4",
+          "name": "Weekly operations review",
+          "description": "A cover and five slides for the week: headline figures, delivery, stock, production, what to do next.",
+          "slots": [
+            {
+              "label": "Orders shipped",
+              "suggests": "orders-shipped"
+            },
+            {
+              "label": "On-time delivery",
+              "suggests": "on-time"
+            },
+            {
+              "label": "Order backlog",
+              "suggests": "backlog"
+            },
+            {
+              "label": "Defect rate",
+              "suggests": "defect-rate"
+            },
+            {
+              "label": "Stock value",
+              "suggests": "stock-value"
+            },
+            {
+              "label": "Stock-outs",
+              "suggests": "stock-outs"
+            },
+            {
+              "label": "Units produced",
+              "suggests": "output"
+            },
+            {
+              "label": "Downtime",
+              "suggests": "downtime"
+            }
+          ],
+          "slides": [
+            {
+              "type": "cover"
+            },
+            {
+              "type": "table",
+              "slots": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              "options": {
+                "cards": 4,
+                "periods": 12
+              },
+              "kicker": "Headline figures",
+              "says": "{value:0} orders shipped, {change:0}"
+            },
+            {
+              "type": "chart",
+              "slots": [
+                0,
+                1,
+                2
+              ],
+              "options": {
+                "periods": 12,
+                "side": 2,
+                "ask": "Why"
+              },
+              "kicker": "Delivery",
+              "says": "{value:0} orders shipped, {value:1} delivered on time",
+              "questions": [
+                "What delayed orders this week?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                4,
+                5
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "ask": "What to watch"
+              },
+              "kicker": "Stock",
+              "says": "Stock worth {value:0}, stock-outs: {value:1}",
+              "questions": [
+                "Which items ran out or are running low?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                6,
+                3,
+                7
+              ],
+              "options": {
+                "periods": 12,
+                "side": 2,
+                "ask": "Why"
+              },
+              "kicker": "Production",
+              "says": "{value:0} units produced, defect rate of {value:1}",
+              "questions": [
+                "What stopped the line, and what caused the defects?"
+              ]
+            },
+            {
+              "type": "review",
+              "slots": [
+                0,
+                1
+              ],
+              "options": {
+                "left": "Worked",
+                "right": "Risks",
+                "next": "Next week"
+              },
+              "kicker": "Next week",
+              "says": "What worked, what did not, and what we do next week",
+              "questions": [
+                "What ran well?",
+                "Which problem did we solve?",
+                "What should we repeat?",
+                "What may delay orders?",
+                "Which supplier or machine is a worry?",
+                "What would reduce the risk?",
+                "What do we change next week, and who does it?"
+              ]
+            }
+          ],
+          "design": "kicker",
+          "accent": "amber",
+          "art": "lanes",
+          "topic": "Operations",
+          "subtitle": "For the operations team",
+          "about": false
         }
       }
     ],

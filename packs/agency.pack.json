@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/agency",
   "name": "Agency or freelancer",
-  "version": "1.5.0",
-  "summary": "Billable hours, utilisation, revenue, the effective hourly rate, open invoices and pipeline, with a monthly dashboard and a Workflow that asks for hours on Fridays.",
+  "version": "1.7.0",
+  "summary": "Billable hours, utilisation, revenue, the effective hourly rate, open invoices and pipeline, with a monthly dashboard, a monthly business review deck and a Workflow that asks for hours on Fridays.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.21",
+  "ziffr": ">=0.23",
   "audience": {
     "industries": [
       "agency",
@@ -27,7 +27,7 @@
     "happens": [
       "The week's billable hours are asked for",
       "Each month the money and project figures are asked for",
-      "The dashboard fills in as the numbers arrive"
+      "The dashboard and review slides fill in as the numbers arrive"
     ],
     "needs": [
       "The week's billable hours",
@@ -38,7 +38,7 @@
     "whatItsFor": [
       {
         "type": "text",
-        "text": "For an agency or a freelancer: billable hours, revenue and open money on one dashboard. Every Friday the week's hours are asked for. Money and project figures come in monthly."
+        "text": "For an agency or a freelancer: billable hours, revenue and open money on one dashboard. Every Friday the week's hours are asked for. Money and project figures come in monthly. Slides for the monthly business review fill in from the same figures."
       }
     ],
     "beforeYouStart": [
@@ -66,7 +66,9 @@
     "metrics": [
       {
         "key": "billable-hours",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Billable hours",
@@ -95,7 +97,9 @@
       },
       {
         "key": "utilisation",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Billable utilisation",
@@ -126,7 +130,9 @@
       },
       {
         "key": "revenue",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Revenue",
@@ -152,7 +158,9 @@
       },
       {
         "key": "hourly-rate",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Effective hourly rate",
@@ -181,7 +189,9 @@
       },
       {
         "key": "open-invoices",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Open invoices",
@@ -207,7 +217,9 @@
       },
       {
         "key": "pipeline",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Pipeline value",
@@ -344,6 +356,149 @@
               }
             }
           ]
+        }
+      }
+    ],
+    "decks": [
+      {
+        "key": "monthly-business-review",
+        "template": {
+          "format": "ziffr.deck-template/4",
+          "name": "Monthly business review",
+          "description": "A cover and five slides for the month: headline figures, revenue and rate, utilisation, money still to come, highlights and risks.",
+          "slots": [
+            {
+              "label": "Revenue",
+              "suggests": "revenue"
+            },
+            {
+              "label": "Billable utilisation",
+              "suggests": "utilisation"
+            },
+            {
+              "label": "Effective hourly rate",
+              "suggests": "hourly-rate"
+            },
+            {
+              "label": "Pipeline value",
+              "suggests": "pipeline"
+            },
+            {
+              "label": "Billable hours",
+              "suggests": "billable-hours"
+            },
+            {
+              "label": "Open invoices",
+              "suggests": "open-invoices"
+            }
+          ],
+          "slides": [
+            {
+              "type": "cover"
+            },
+            {
+              "type": "table",
+              "slots": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "options": {
+                "cards": 4,
+                "periods": 12,
+                "repeat": "first"
+              },
+              "kicker": "Headline figures",
+              "says": "Revenue of {value:0}, {change:0}"
+            },
+            {
+              "type": "chart",
+              "slots": [
+                0,
+                2
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "ask": "Why"
+              },
+              "kicker": "Revenue and rate",
+              "says": "Revenue of {value:0} at {value:1} an hour",
+              "questions": [
+                "Which projects earned above or below the rate?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                4,
+                1
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "leadLast": true,
+                "ask": "What to watch"
+              },
+              "kicker": "Utilisation",
+              "says": "Billable utilisation of {value:1}, {change:1}",
+              "questions": [
+                "Who is overbooked, and who has room?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                3,
+                5
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "ask": "What to watch"
+              },
+              "kicker": "Money to come",
+              "says": "Pipeline of {value:0}, open invoices of {value:1}",
+              "questions": [
+                "Which offers and invoices do we follow up?"
+              ]
+            },
+            {
+              "type": "review",
+              "slots": [
+                0,
+                1
+              ],
+              "options": {
+                "left": "Highlights",
+                "right": "Risks",
+                "next": "Next steps"
+              },
+              "kicker": "Highlights and risks",
+              "says": "Highlights, risks, and what we do next",
+              "questions": [
+                "Which work are we proud of?",
+                "Which client grew or joined?",
+                "What should we do more of?",
+                "Which projects may overrun?",
+                "Which clients are at risk?",
+                "What would reduce the risk?",
+                "What do we do, who does it, and by when?"
+              ]
+            }
+          ],
+          "design": "kicker",
+          "accent": "slate",
+          "art": "frames",
+          "topic": "Agency",
+          "subtitle": "For the partners and the team",
+          "about": false
         }
       }
     ],

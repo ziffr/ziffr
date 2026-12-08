@@ -24,6 +24,7 @@ import { settingsInEffect } from "@ziffr/core/settings-in-effect";
 import { whatThisZiffrOffers } from "@ziffr/core/what-works-here";
 import { isInstallationAdmin } from "@ziffr/core/installation-admins";
 import { trialStatus } from "@ziffr/core/trial-end";
+import { upgradeOffer } from "@ziffr/core/upgrade-offer";
 import { workspaceExportState } from "@ziffr/core/workspace-export";
 import { sessionStartedAt } from "@/lib/session-start";
 import { TrialBar, TrialBarForMembers, TrialEnded, TrialEndedForMembers } from "@/components/trial-bar";
@@ -115,6 +116,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       }>{children}</Plain>
     );
   }
+  // Download my data stands alone: it must open without a Workspace and after an ended trial, and reads none.
+  if ((await headers()).get("x-ziffr-my-data")) {
+    return <Plain bare appearance={await appearanceForPerson(null)} actions={null}>{children}</Plain>;
+  }
   // Signed out, or signed in without a workspace yet: the page (login, welcome, a form link) and only the name.
   const demo = await isDemo();
   const user = demo ? null : await sessionUser();
@@ -157,15 +162,17 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // The count is the number of things Home lists (no page fails over a badge: 0 where it cannot be read). Not awaited: the
   // shell and the page paint first and the badge fills in when the read finishes (the read is shared with Home's own).
   const due = waitingForYouOnce(actor).then((w) => w.count, () => 0);
-  const [profiles, practice, trial, overLimit, installationAdmin, pinned, dashboardsHref, offersTrials, installationLines, workspaceLines, appearance, collapsed, demoOn, settings, roles] = await Promise.all([
+  const [profiles, practice, trial, overLimit, upgrade, installationAdmin, pinned, dashboardsHref, offersTrials, installationLines, workspaceLines, appearance, collapsed, demoOn, settings, roles] = await Promise.all([
     // The demo's Viewing as picker offers all its made-up people, also while viewing as its Guest.
     demo ? getPeopleIn(workspaceId) : shown,
     // A Practice Workspace (spec 0063) says so on every page; nothing of the Setup Guide or feedback is offered there.
     demo ? false : isPracticeWorkspace(workspaceId).catch(() => false),
     // A Trial Workspace (spec 0021): its days left on every page, and once it has ended, only the screen that says so.
     demo ? null : trialStatus(workspaceId, actor.role),
-    // Over the Workspace Limit (spec 0029): Owners and Admins see it on every page, with a way to Size and usage.
+    // Over the Workspace Limit (spec 0029): Owners and Admins see it on every page, with a way to the Plan page.
     !demo && (role === "owner" || role === "admin") ? sizeAndUsage(actor).then(overLimitBanner) : null,
+    // The upgrade box: only the person who may buy is given anything (the core checks); a failed read shows no box.
+    demo ? null : upgradeOffer(actor).catch(() => null),
     // Only the real person behind the session, never a demo visitor.
     person ? isInstallationAdmin({ personId: person }) : false,
     // Pinned dashboards (#509): only those this person may open now, with nothing but id and name.
@@ -231,7 +238,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       {practice && <PracticeBar startOver={installationAdmin ? panelHref("practice") : null} />}
       {/* Owners and Admins get the bar with counts and links; everyone else the plain words (spec 0040). */}
       {trial && !trial.ended && (role === "owner" || role === "admin"
-        ? <TrialBar daysLeft={trial.daysLeft} endsAt={trial.endsAt} isOwner={role === "owner"} keeps={trial.keeps} usage={usage} />
+        ? <TrialBar daysLeft={trial.daysLeft} endsAt={trial.endsAt} isOwner={role === "owner"} keeps={trial.keeps} usage={usage} boxed={upgrade?.kind === "trial"} />
         : <TrialBarForMembers owner={trial.ownerName} endsAt={trial.endsAt} />)}
       {/* Under the trial bar (spec 0052). */}
       {setup.shown && <SetupLine done={setup.done} total={setup.total} next={setup.next} />}
@@ -253,7 +260,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <PrefsScope visit={visitPrefs}>
         <PackOffers may={mayAddPack(actor)}>
         {/* What the menus list, not who may see what (phone-block.ts): the same reading of the request as the notice, so the first paint is right. */}
-        <AppShell phoneBlock={{ on: phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK), phone: isPhone(asks.get("sec-ch-ua-mobile"), asks.get("user-agent")) }} workspace={workspaceTree(role, packs)} settings={settingsGroups(role, packs, releaseLists)} pinned={pinned} due={due} dashboardsHref={dashboardsHref ?? undefined} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={collapsed} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>}>
+        <AppShell phoneBlock={{ on: phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK), phone: isPhone(asks.get("sec-ch-ua-mobile"), asks.get("user-agent")) }} workspace={workspaceTree(role, packs, demo)} settings={settingsGroups(role, packs, releaseLists, demo)} pinned={pinned} due={due} dashboardsHref={dashboardsHref ?? undefined} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={collapsed} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>} upgrade={upgrade}>
           {trial?.ended ? (role === "owner" || role === "admin" ? <TrialEnded deletedAt={trial.deletedAt} cancelled={trial.cancelled} isOwner={role === "owner"} only={workspaces.length <= 1} workspaceExport={role === "owner" ? await workspaceExportState(actor, { sessionStartedAt: await sessionStartedAt() }).catch(() => null) : null} /> : <TrialEndedForMembers owner={trial.ownerName} cancelled={trial.cancelled} />) : children}
         </AppShell>
         </PackOffers>
@@ -298,7 +305,7 @@ function Plain({ appearance, actions, lines, children, bare }: { appearance: App
       </head>
       <body className="min-h-screen bg-background font-sans antialiased">
         {!bare && (
-          <header className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-6">
+          <header className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-6 [body:has([data-auth-split])_&]:hidden">
             {/* A page in the signed-out frame (AuthShell) shows the wordmark itself, above its card. */}
             <span className="flex [body:has([data-auth-shell])_&]:hidden"><Wordmark className="h-7" /></span>
             <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-3">{actions}</div>
@@ -307,9 +314,9 @@ function Plain({ appearance, actions, lines, children, bare }: { appearance: App
         {lines}
         {/* Pages that open a panel at the side, such as the Installation's Announcements, need its provider here too. */}
         <SlideOverProvider>
-          {bare ? children : <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">{children}</main>}
+          {bare ? children : <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 [body:has([data-auth-split])_&]:max-w-none [body:has([data-auth-split])_&]:p-0">{children}</main>}
         </SlideOverProvider>
-        <LegalFooter />
+        <LegalFooter className="[body:has([data-auth-split])_&]:hidden" />
         <Toaster />
         <ServiceWorker />
       </body>

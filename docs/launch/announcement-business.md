@@ -65,6 +65,6 @@ Start from the Metric Catalog and the ready-made dashboards, or pick a Pack. A *
 
 ## Where Ziffr stands today
 
-Ziffr is in its 0.x releases. It is used and tested, but names and settings may still change between versions. Not there yet: WhatsApp and ticket systems are simulated Connectors, and the slide editor needs a license key from tldraw to show decks on an `https://` address.
+Ziffr is in its 0.x releases. It is used and tested, but names and settings may still change between versions. Not there yet: WhatsApp and ticket systems are simulated Connectors.
 
 **[Try the demo](https://demo.ziffr.net)** · **[Read the user guide](https://github.com/ziffr/ziffr/blob/main/docs/user-guide/01-what-ziffr-is.md)** · **[Star Ziffr on GitHub](https://github.com/ziffr/ziffr)**

@@ -13,7 +13,7 @@ import { mailOn } from "./mail";
 import { RESUME_AGAIN_DAYS } from "./email-resume";
 import { DEMO_WORKSPACE_ID } from "./team";
 import type { SourceId } from "./types";
-import { offeredWays } from "./teams-api";
+import { offeredWays, teamsOffered } from "./teams-api";
 
 /** Per submitter (a person's id): where their next Prompt for the Metric goes. A Feed is never asked, so has none. */
 export async function nextPromptWays(actor: Actor, metricId: number): Promise<Record<string, RouteView>> {
@@ -26,10 +26,11 @@ export async function nextPromptWays(actor: Actor, metricId: number): Promise<Re
   const ids = [...new Set((tokens ?? []).map((t) => t.submitter_id as string))].filter((id) => everyone || id === actor.personId);
   const feeds = await feedIdsAmong(ids);
   const [mailReplies, stops] = await Promise.all([mailRepliesReturn(actor.workspaceId), stoppedWays(actor.workspaceId, ids)]);
+  const teams = await teamsOffered(actor.workspaceId);
   const out: Record<string, RouteView> = {};
   for (const id of ids.filter((i) => !feeds.has(i))) {
     const [chosen, reach] = await Promise.all([waysFor(actor.workspaceId, id, "prompt"), reachOf(actor.workspaceId, id)]);
-    const input = { chosen, accepts: offeredWays(m.sources as SourceId[]), mailReplies, reach };
+    const input = { chosen, accepts: offeredWays(m.sources as SourceId[], teams), mailReplies, reach };
     const view = describeWithStops(input, routePrompts(input), stops.get(id) ?? new Set());
     // The way to fix it is the person's own to take: for anyone else the line only says what is wrong.
     out[id] = id === actor.personId ? view : { ...view, fix: null };

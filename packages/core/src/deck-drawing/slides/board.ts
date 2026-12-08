@@ -1,0 +1,245 @@
+// The parts a board-style slide is made of (spec 0069; GLOSSARY: Slide Type, Metric, Target, Period): figure cards, the
+// table under them, the chart beside a column of cards and a question, the stacked chart, and the headline a Deck
+// Template words around a Metric's figures. Visibility: every function reads only the data it is given, which
+// `listedData` has cut to the slide's Metrics, so no word or figure comes from another. Pure.
+import { ROOM } from "../measure";
+import { writeNumber } from "@ziffr/figures";
+import { summary } from "../../compare";
+import { latestOfEach, resolverFrom } from "../../display-periods";
+import { periodLabel } from "../../periods";
+import type { CanvasData, Metric } from "../../types";
+import { drawChart, type ChartSeries } from "../chart";
+import { textBody, type Box, type Cell, type Obj, type Row } from "../objects";
+import type { Region, SlideSource } from "../slide-type";
+import type { Role } from "../theme";
+import { historyOf, periodCount } from "./figures";
+import { nameOf } from "./listed";
+
+/** How a number is shortened: by a million (two decimals), a thousand or not at all. */
+type Scale = { by: number; letter: "" | "k" | "M" };
+
+const scaleOf = (largest: number): Scale => (largest >= 1e6 ? { by: 1e6, letter: "M" } : largest >= 1e4 ? { by: 1e3, letter: "k" } : { by: 1, letter: "" });
+
+const percent = (text: string) => text.replace(/(\d)%$/, "$1 %");
+
+/** A unit that is a word, such as "sessions": the thousand or million mark stays with the number, not with the word. */
+const isWord = (unit: string) => /^[a-z]{3,}/.test(unit);
+
+/** A number in this scale with its unit, as "342 k€" or "1.29 M€". */
+function scaled(metric: Metric, data: CanvasData, value: number, { by, letter }: Scale, change = false): string {
+  if (!letter) return percent(writeNumber(value, metric.decimals, data.numberStyle, { unit: metric.unit, side: metric.unit_position, change }));
+  const number = writeNumber(value / by, by === 1e6 ? 2 : 0, data.numberStyle, { change });
+  return metric.unit_position === "before" && metric.unit ? `${metric.unit}${number} ${letter}` : isWord(metric.unit) ? `${number}${letter} ${metric.unit}` : `${number} ${letter}${metric.unit}`;
+}
+
+/** A Metric's newest value and its change, as a card and a worded headline write them. */
+export type Standing = { name: string; value: string; delta: string; moved: string; since: string; tone: Role };
+
+/** The newest figures of a Metric; null without a value. */
+export function standingOf(metric: Metric, data: CanvasData): Standing | null {
+  const found = summary(metric, resolverFrom(data.metrics, data.series, data), data.targets[metric.id], {
+    keys: ["prev"],
+    yearStart: data.yearStart,
+    attainmentMethod: data.attainmentMethod,
+  });
+  if (found.value === undefined) return null;
+  const prev = found.comparisons.find((c) => c.key === "prev" && c.available);
+  const since = `on the ${metric.period} before`;
+  const name = nameOf(metric);
+  const whole = scaleOf(Math.abs(found.value));
+  const value = scaled(metric, data, found.value, whole);
+  const abs = prev?.abs;
+  if (abs === undefined) return { name, value, delta: "", moved: "with nothing to compare with yet", since, tone: "muted" };
+  // A change is written in the value's own millions; a small change of a value in thousands is written in full.
+  const own = whole.by === 1e6 || Math.abs(abs) >= 1000 ? whole : scaleOf(0);
+  const delta = metric.unit === "%" ? writeNumber(abs, metric.decimals, data.numberStyle, { unit: "pts", side: "after", change: true }) : scaled(metric, data, abs, own, true);
+  const size =
+    metric.unit !== "%" && typeof prev?.pct === "number"
+      ? percent(writeNumber(Math.abs(prev.pct), 1, data.numberStyle, { unit: "%", side: "after" }))
+      : delta.replace(/^[+−-]/, "");
+  const moved = abs === 0 ? `level ${since.replace("on", "with")}` : `${abs > 0 ? "up" : "down"} ${size} ${since}`;
+  const better = metric.polarity === "higher" ? abs > 0 : metric.polarity === "lower" ? abs < 0 : null;
+  return { name, value, delta, moved, since, tone: abs === 0 || better === null ? "muted" : better ? "good" : "bad" };
+}
+
+/** A headline a Deck Template worded: `{value:0}` and `{change:0}` stand for the first listed Metric's newest value and
+ * its change. Null where a Metric it names has no value, so the slide keeps the headline Ziffr would write. */
+export function worded(words: string, metrics: Metric[], data: CanvasData): string | null {
+  let whole = true;
+  const said = words.replace(/\{(value|change):(\d{1,2})\}/g, (_, what: string, at: string) => {
+    const metric = metrics[Number(at)];
+    const standing = metric ? standingOf(metric, data) : null;
+    if (!standing) whole = false;
+    return standing ? (what === "value" ? standing.value : standing.moved) : "";
+  });
+  return whole ? said : null;
+}
+
+/** One figure card: the name, the value large and its change. The first of a row may be dark. */
+export function card(region: Region, box: Box, standing: Standing | null, name: string, dark = false): Obj[] {
+  const { pen, measure } = region;
+  const { x, y, w, h } = box;
+  const words: Role = dark ? "covertext" : "ink";
+  const line = standing?.delta ? `${standing.delta} ${standing.since}` : "";
+  // A long value or change line is set smaller before it would run out of its card or be cut off.
+  const value = standing?.value ?? "–";
+  const large = ([40, 32, 26] as const).find((size) => measure.width(value, { size, bold: true, face: "head" }) <= w - 32) ?? 22;
+  const small = ([13, 12] as const).find((size) => measure.width(line, { size, bold: true }) <= (w - 32) * ROOM) ?? 11;
+  return [
+    pen.rect(box, dark ? "cover" : "canvas"),
+    pen.text({ x: x + 20, y: y + 10, w: w - 32, h: 20 }, [measure.fit(name, w - 32, { size: 13 }, 1)], { size: 13, color: dark ? "covertext" : "muted", wrap: false }),
+    pen.text({ x: x + 20, y: y + 32, w: w - 32, h: 52 }, [value], { size: large, color: words, bold: true, face: "head", wrap: false }),
+    ...(line ? [pen.text({ x: x + 20, y: y + h - 28, w: w - 32, h: 20 }, [measure.fit(line, w - 32, { size: small, bold: true }, 1)], { size: small, bold: true, color: dark ? "covertext" : standing!.tone, wrap: false })] : []),
+  ];
+}
+
+/** The box with a slide's question, and the answer once it is typed. */
+export function questionBox(region: Region, box: Box, heading: string, question: string, answer: string): Obj[] {
+  const { pen, measure } = region;
+  const { x, y, w, h } = box;
+  const inner = w - 40;
+  const size = 16;
+  const asked = measure.fit(question, inner, { size }, answer ? 2 : 4);
+  const high = measure.wrap(asked, inner, { size }).length * size * 1.45 + 6;
+  const rest = h - 48 - high - 12;
+  return [
+    pen.rect(box, "canvas"),
+    pen.rect({ x, y, w, h: 4 }, "coveraccent"),
+    pen.text({ x: x + 20, y: y + 20, w: inner, h: 20 }, [measure.fit(heading, inner, { size: 12, bold: true }, 1)], { size: 12, bold: true, caps: true, track: 0.12, wrap: false }),
+    pen.text({ x: x + 20, y: y + 48, w: inner, h: high }, [asked], { size, line: 1.45 }),
+    ...(answer && rest > 20 ? [pen.text({ x: x + 20, y: y + 52 + high, w: inner, h: rest }, [measure.fit(answer, inner, { size: 14 }, Math.floor(rest / 19))], { size: 14, line: 1.35 })] : []),
+  ];
+}
+
+/** A row of the table under the cards. */
+export type BoardRow = { name: string; latest: string; before: string; change: string; tone: Role; trend: (number | null)[]; onTarget: boolean | null };
+
+/** One Metric's row of that table. */
+export function boardRow(metric: Metric, data: CanvasData, periods: number): BoardRow {
+  const standing = standingOf(metric, data);
+  const found = summary(metric, resolverFrom(data.metrics, data.series, data), data.targets[metric.id], { keys: ["prev"], yearStart: data.yearStart, attainmentMethod: data.attainmentMethod });
+  const before = found.comparisons.find((c) => c.key === "prev" && c.available)?.previous;
+  return {
+    name: nameOf(metric),
+    latest: standing?.value ?? "–",
+    before: before === undefined ? "–" : scaled(metric, data, before, scaleOf(Math.abs(before))),
+    change: standing?.delta || "–",
+    tone: standing?.tone ?? "muted",
+    trend: historyOf(metric, data, periods).values,
+    onTarget: standing ? found.onTarget : null,
+  };
+}
+
+/** A line of the last periods with its newest value marked; a period without a value leaves a gap. */
+function spark({ pen }: Region, values: (number | null)[], box: Box): Obj[] {
+  const known = values.filter((v): v is number => v !== null);
+  if (known.length < 2) return [];
+  const [low, high] = [Math.min(...known), Math.max(...known)];
+  const at = (v: number, i: number): [number, number] => [box.x + (box.w * i) / (values.length - 1), high > low ? box.y + box.h - ((v - low) / (high - low)) * box.h : box.y + box.h / 2];
+  const lines = values.slice(1).flatMap((v, i) => {
+    const from = values[i];
+    return v === null || from === null || from === undefined ? [] : [pen.line(at(from, i), at(v, i + 1), { color: "accent", width: 2 })];
+  });
+  const last = values.at(-1);
+  if (last === null || last === undefined) return lines;
+  const [x, y] = at(last, values.length - 1);
+  return [...lines, pen.shape("ellipse", { x: x - 4, y: y - 4, w: 8, h: 8 }, { fill: "accent" })];
+}
+
+const HEAD = 32;
+
+/** The table: this period, the last one, the change, the trend and the target; a row off target is tinted. */
+export function boardTable(region: Region, box: Box, rows: BoardRow[], period: string, periods: number): Obj[] {
+  const { pen, measure } = region;
+  const { x, y, w } = box;
+  const shares = [310, 150, 150, 157, 205, 180];
+  const cols = shares.map((s) => (s * w) / 1152);
+  const high = Math.min(60, Math.floor((box.h - HEAD) / Math.max(1, rows.length)));
+  const cell = (words: string, i: number, look: { header?: boolean; bold?: boolean; color?: Role; fill?: Role; inset?: number; size?: 13 | 18 } = {}): Cell => {
+    const size = look.header ? 12 : (look.size ?? 14);
+    const right = i > 0 && i < 4;
+    return {
+      body: textBody([measure.fit(words, cols[i]! - 16 - (look.inset ?? 0), { size, bold: look.bold }, 1)], {
+        size,
+        bold: look.bold === true,
+        color: look.color ?? (look.header ? "muted" : "ink"),
+        align: right ? "right" : "left",
+        valign: "middle",
+        caps: look.header,
+        inset: [8 + (look.inset ?? 0), 2, 8, 2],
+        line: 1.2,
+      }),
+      borderBottom: { color: look.header ? "ink" : "rule", width: look.header ? 2 : 1 },
+      ...(look.fill ? { fill: look.fill } : {}),
+    };
+  };
+  const headings = ["Metric", `This ${period}`, `Last ${period}`, "Change", `${periods} ${period}s`, "Target"];
+  const table: Row[] = [
+    { h: HEAD, header: true, cells: headings.map((words, i) => cell(words, i, { header: true })) },
+    ...rows.map((r) => {
+      const fill: Role | undefined = r.onTarget === false ? "badsoft" : undefined;
+      const state = r.onTarget === null ? "No target" : r.onTarget ? "On target" : "Off target";
+      return {
+        h: high,
+        cells: [
+          cell(r.name, 0, { bold: true, fill }),
+          cell(r.latest, 1, { bold: true, size: 18, fill }),
+          cell(r.before, 2, { color: "muted", fill }),
+          cell(r.change, 3, { bold: true, color: r.tone, fill }),
+          cell("", 4, { fill }),
+          cell(state, 5, { fill, inset: 16, size: 13, bold: true, color: r.onTarget === null ? "muted" : r.onTarget ? "good" : "bad" }),
+        ],
+      };
+    }),
+  ];
+  const left = (i: number) => x + cols.slice(0, i).reduce((a, b) => a + b, 0);
+  const marks = rows.flatMap((r, n) => {
+    const top = y + HEAD + n * high;
+    const dot = r.onTarget === null ? [] : [pen.shape(r.onTarget ? "ellipse" : "rect", { x: left(5) + 8, y: top + high / 2 - 5, w: 10, h: 10 }, { fill: r.onTarget ? "good" : "bad" })];
+    return [...spark(region, r.trend, { x: left(4) + 24, y: top + high * 0.28, w: cols[4]! - 48, h: high * 0.44 }), ...dot];
+  });
+  return [pen.table(x, y, cols, table, "The figures of each Metric"), ...(marks.length ? [pen.group("Trends", "The trend of each Metric, and whether it is on target", marks)] : [])];
+}
+
+/** A large chart under its title: every column in the accent with its value, or, with a part, stacked with the totals
+ * above and a legend. Null where there is no value to draw. */
+export function boardChart(region: Region, box: Box, slide: SlideSource, data: CanvasData, metric: Metric, part: Metric | undefined): Obj[] | null {
+  const { pen, measure } = region;
+  const { x, y, w, h } = box;
+  const { periods, values } = historyOf(metric, data, periodCount(slide));
+  if (!periods.length) return null;
+  const { by, letter } = scaleOf(Math.max(...values.map((v) => Math.abs(v ?? 0))));
+  const written = (v: number | null) => (v === null ? null : writeNumber(v / by, by === 1e6 ? 2 : by === 1e3 ? 0 : metric.decimals, data.numberStyle, {}));
+  const unit = isWord(metric.unit) && letter ? `${letter === "k" ? "thousand" : "million"} ${metric.unit}` : metric.unit_position === "after" ? `${letter}${metric.unit === "%" ? "%" : metric.unit}` : `${metric.unit}${letter}`;
+  // A unit that is only a word the name already says ("leads") is left out of the title.
+  const said = !unit || nameOf(metric).toLowerCase().includes(unit.toLowerCase());
+  const categories = periods.map((p) => periodLabel(p, metric.period, data.yearStart, true).replaceAll(" ", " "));
+  const title = measure.fit(said ? nameOf(metric) : `${nameOf(metric)}, ${unit}`, part ? w * 0.5 : w, { size: 16, bold: true }, 1);
+  const top: Obj[] = [pen.text({ x, y, w: part ? w * 0.5 : w, h: 24 }, [title], { size: 16, bold: true, role: "chart-title", unit, wrap: false }), pen.rect({ x, y: y + 30, w, h: 2 }, "ink")];
+  let series: ChartSeries[] = [{ name: nameOf(metric), values, color: "accent", words: values.map(written) }];
+  if (part) {
+    const known = new Map(latestOfEach(data.series[part.slug] ?? []).map((p) => [p.period, p.value]));
+    const inside = periods.map((p, i) => (values[i] === null || !known.has(p) ? null : Math.min(known.get(p)!, values[i]!)));
+    const rest = values.map((v, i) => (v === null ? null : v - (inside[i] ?? 0)));
+    const other = typeof slide.options.rest === "string" ? slide.options.rest : "The rest";
+    series = [
+      { name: nameOf(part), values: inside, color: "accent" },
+      { name: other, values: rest, color: "accentsoft" },
+    ];
+    let right = x + w;
+    for (const entry of [...series].reverse()) {
+      const wide = measure.columnFor([[entry.name, { size: 12 }]], 4);
+      right -= wide;
+      top.push(pen.text({ x: right, y: y + 4, w: wide, h: 18 }, [entry.name], { size: 12, color: "muted", wrap: false }));
+      top.push(pen.rect({ x: right - 18, y: y + 7, w: 12, h: 12 }, entry.color));
+      right -= 36;
+    }
+  }
+  // The totals of a stack stand above it, so the plot leaves them their line.
+  const plot = { x, y: y + (part ? 56 : 40), w, h: h - (part ? 56 : 40) };
+  const drawn = drawChart(pen, measure, plot, { kind: "columns", categories, series, stacked: Boolean(part), strong: true, alt: `${nameOf(metric)} over ${periods.length} periods` });
+  const totals = part
+    ? values.flatMap((v, i) => (v === null ? [] : [pen.text({ x: drawn.scale.x(i) - drawn.scale.band / 2, y: drawn.scale.y(v) - 22, w: drawn.scale.band, h: 20 }, [written(v)!], { size: 14, bold: true, align: "center", wrap: false })]))
+    : [];
+  return [...top, drawn.object, ...(totals.length ? [pen.group("Totals", `The total of each ${metric.period}`, totals)] : [])];
+}

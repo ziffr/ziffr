@@ -8,12 +8,13 @@ import { revalidatePath } from "next/cache";
 import { attempt } from "@/lib/action-result";
 import { authClient } from "@/lib/auth";
 import { installationActor } from "@/lib/installation";
-import { beginSecondFactorAttempt, recordSecondFactorVerified, secondFactorStatus } from "@ziffr/core/admin-second-factor";
+import { allowSecondFactorSetup, beginSecondFactorAttempt, recordSecondFactorVerified, secondFactorStatus } from "@ziffr/core/admin-second-factor";
 import { codeShape } from "@ziffr/core/admin-second-factor-rules";
 import { connectingAddress } from "@ziffr/core/installation-address";
 
 const SLOW = "Too many wrong codes. Try again in 15 minutes.";
 const BUSY = "Too many tries from this network. Try again in an hour.";
+const AGAIN = "Setting up needs a sign-in from the last 15 minutes. Sign in again, then set it up.";
 const WRONG = "That code did not work. Check the clock on your phone and try again.";
 
 /** What the enrolment shows: the code to scan (an image the service made), the same as text, and the factor's id. */
@@ -27,11 +28,14 @@ export async function startSecondFactor(): Promise<Enrolment | { error: string }
     const status = await secondFactorStatus(actor);
     if (status.lockedUntil) return { error: SLOW };
     if (actor.assurance?.hasFactor) return { error: "A second factor is set up already." };
+    if (status.needsSignIn) return { error: AGAIN };
     const auth = (await authClient()).auth;
     const { data: list } = await auth.mfa.listFactors();
     for (const f of list?.all ?? []) if (f.status === "unverified") await auth.mfa.unenroll({ factorId: f.id });
     const { data, error } = await auth.mfa.enroll({ factorType: "totp", friendlyName: "Authenticator app" });
     if (error || !data) return { error: "Setting up did not work. Try again." };
+    // Noted for the service's hook, which verifies a new factor only for a set-up allowed here.
+    if (!(await allowSecondFactorSetup(actor, data.id))) return { error: "Setting up did not work. Try again." };
     return { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
   });
 }
@@ -46,6 +50,7 @@ export async function giveSecondFactorCode(factorId: string, code: string, enrol
     const address = connectingAddress(await headers());
     // Written before the code is checked, so parallel guesses each count.
     const may = await beginSecondFactorAttempt(actor, address);
+    if (may === "sign-in") return { error: AGAIN };
     if (may === "locked") return { error: SLOW };
     if (may === "address") return { error: BUSY };
     const auth = (await authClient()).auth;

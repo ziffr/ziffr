@@ -24,7 +24,7 @@ When a longer period is shown, the **Aggregation** decides how values combine: r
 
 The people who send in values are **Submitters**. A Submitter can be a Member of the team, a Guest, a **Contact** who never logs in (a bookkeeper or a shop manager), or a **Feed**, a program that reads another system.
 
-Values arrive through a **Source**: the personal form link, email, Slack, Telegram, Microsoft Teams (a preview), or the API. Ziffr knows who may send which number. Behind every value stands a **Token**, the standing permission that links one Submitter to one Metric. People never see tokens; they simply answer the message they got.
+Values arrive through a **Source**: the personal form link, email, Slack, Telegram, Microsoft Teams, or the API. Ziffr knows who may send which number. Behind every value stands a **Token**, the standing permission that links one Submitter to one Metric. People never see tokens; they simply answer the message they got.
 
 ## Ziffr asks, reminds and checks
 

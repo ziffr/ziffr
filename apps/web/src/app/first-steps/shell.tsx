@@ -16,7 +16,10 @@ function answered(a: FirstStepsAnswers): [string, string][] {
 }
 
 type ShellProps = {
-  screen: FirstStepsScreen;
+  /** The question on screen, or the welcome before the first. */
+  screen: FirstStepsScreen | "welcome";
+  /** Whether this person was welcomed first: the list beside the screen then starts with Welcome. */
+  welcomed?: boolean;
   answers: FirstStepsAnswers;
   /** Whether the Workspace exists: then there is somewhere to go instead of signing out. */
   made: boolean;
@@ -32,10 +35,10 @@ type ShellProps = {
 };
 
 /** The chapters and answers beside a screen, and Back, Start over, and Finish later, Back to Home or Sign out. */
-export function Shell({ screen, answers, made, home = false, onBack, onStartOver, onSignOut, onLater, children }: ShellProps) {
+export function Shell({ screen, welcomed = false, answers, made, home = false, onBack, onStartOver, onSignOut, onLater, children }: ShellProps) {
   const ways = (
     <>
-      {screen !== "who" && <Button type="button" variant="ghost" className={TAP} onClick={onStartOver}>Start over</Button>}
+      {screen !== "who" && screen !== "welcome" && <Button type="button" variant="ghost" className={TAP} onClick={onStartOver}>Start over</Button>}
       {made ? (
         // A plain link: the app around Home is not drawn here, so it is loaded anew.
         // eslint-disable-next-line @next/next/no-html-link-for-pages
@@ -43,12 +46,16 @@ export function Shell({ screen, answers, made, home = false, onBack, onStartOver
       ) : home ? (
         <FullLoadLink href="/" className={cn(buttonVariants({ variant: "ghost" }), TAP)}>Back to Home</FullLoadLink>
       ) : (
-        <form action={signOut} onSubmit={onSignOut}><Button type="submit" variant="ghost" className={TAP}>Sign out</Button></form>
+        <>
+          {/* Someone without a Workspace has no profile page to download their data from. */}
+          <FullLoadLink href="/my-data" className={cn(buttonVariants({ variant: "ghost" }), TAP)}>Download my data</FullLoadLink>
+          <form action={signOut} onSubmit={onSignOut}><Button type="submit" variant="ghost" className={TAP}>Sign out</Button></form>
+        </>
       )}
     </>
   );
   return (
-    <GuidedFrame steps={[...FIRST_STEPS_CHAPTERS]} current={chapterOf(screen)} answers={answered(answers)} ways={ways} onBack={onBack} wide={screen === "set"} counter={false}>
+    <GuidedFrame steps={[...FIRST_STEPS_CHAPTERS]} lead={welcomed ? "Welcome" : undefined} current={screen === "welcome" ? -1 : chapterOf(screen)} answers={answered(answers)} ways={ways} onBack={onBack} wide={screen === "set" || screen === "welcome"} counter={false}>
       {children}
     </GuidedFrame>
   );

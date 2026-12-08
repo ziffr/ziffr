@@ -36,7 +36,7 @@ function set({ w, measure }: Region, asked: Asked) {
   const question = measure.fit(asked.question, room, { size: QUESTION, face: "head", bold: true }, 3);
   const answer = measure.fit(asked.answer, room, { size: ANSWER }, ANSWER_LINES);
   const tall = (words: string, size: number) => Math.ceil(words.split("\n").length * size * 1.35);
-  const heights = { question: tall(question, QUESTION), answer: tall(answer, ANSWER), written: asked.written ? 20 : 0 };
+  const heights = { question: tall(question, QUESTION), answer: asked.answer ? tall(answer, ANSWER) : 0, written: asked.written ? 20 : 0 };
   return { question, answer, heights, height: 12 + heights.question + 6 + heights.answer + heights.written + GAP };
 }
 
@@ -57,9 +57,10 @@ export const questions: SlideType<QuestionsContent> = {
     const asked = typed.map((a, i): Asked => {
       const answer = a.text.trim();
       const dated = answer && a.writtenOn && outdated(a.writtenOn, deck.today, spans, data.yearStart);
-      return { number: i + 1, question: a.question.trim(), answer: answer || "No answer is written yet.", written: dated ? `Written ${formatDate(a.writtenOn!)}` : null };
+      return { number: i + 1, question: a.question.trim(), answer, written: dated ? `Written ${formatDate(a.writtenOn!)}` : null };
     });
-    const headline = asked.length === 1 ? "One question and its answer" : `${asked.length === 2 ? "Two" : "Three"} questions and their answers`;
+    const count = asked.length === 1 ? "One question" : `${asked.length === 2 ? "Two" : "Three"} questions`;
+    const headline = asked.every((a) => !a.answer) ? count : `${count} and ${asked.length === 1 ? "its answer" : "their answers"}`;
     return { headline, source, content: { asked } };
   },
   /** As many questions to a slide as the region holds. */
@@ -78,7 +79,8 @@ export const questions: SlideType<QuestionsContent> = {
         pen.rect({ x, y: top, w, h: 1 }, "rule"),
         badge(pen, x + 16, top + 26, asked.number, 16, "accent", "onaccent", design.badge),
         pen.text({ ...at, y: top + 12, h: heights.question }, [question], { size: QUESTION, face: "head", bold: true }),
-        pen.text({ ...at, y: body, h: heights.answer }, [answer], { size: ANSWER }),
+        // A question without an answer stands alone: a presented slide never says that something is missing.
+        ...(asked.answer ? [pen.text({ ...at, y: body, h: heights.answer }, [answer], { size: ANSWER })] : []),
         ...(asked.written ? [pen.text({ ...at, y: body + heights.answer + 2, h: 18 }, [asked.written], { size: 12, color: "muted" })] : []),
       ];
       top += height;

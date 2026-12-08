@@ -73,7 +73,7 @@ curl -X POST https://your-ziffr.example/api/v1/metrics \
 
 - The answer (201) is the new Metric as `GET /api/v1/metrics/{slug}` shows it; use its `slug` from then on. A name that is taken gets a slug with a suffix.
 - `submit: true` makes the key's creator its Submitter, so a key that may also submit values can send the first one at once.
-- The key's creator must be allowed to create Metrics: a Guest's key is refused (403), also when the person became a Guest after making the key.
+- The key's creator must be allowed to create Metrics: a Guest has no keys, so a key stops working (401) when its creator becomes a Guest.
 - Each key may create **50 Metrics in any 24 hours**, also when it calls in parallel; over that, 429 with `Retry-After`. An Idempotency-Key works as for values, and a replayed answer does not count.
 - A program cannot rename, describe or share a Metric or name other Submitters: that stays in the app. A program's key can delete a Metric its creator owns (`DELETE /api/v1/metrics/{slug}?confirm=<name>`); an assistant's sign-in cannot (403), and its person deletes in Ziffr. `GET /api/v1/metrics/{slug}/deletion` (`metrics:write`) deletes nothing and says what deleting would do, what stands in the way and the Metric's page. A program can change targets too, below.
 
@@ -107,7 +107,7 @@ curl -X POST https://your-ziffr.example/api/v1/metrics/revenue/target-series \
 - `POST /api/v1/metrics/{slug}/target-series` and `/projections` take 1 to 500 items: a period's first day and a value, or null to remove that period. All or nothing: one refused item (not a period's first day, or a Projection for a period that is over) answers 422 and writes nothing, and setting and removing happen in one database step. Repeating a call is safe.
 - `GET` on the same two addresses lists them with `metrics:read`, for any Metric the key's creator sees.
 - `GET /api/v1/metrics/{slug}/unusual-value-check` says what makes a value an **Unusual Value** in the Metric's Workflow (`change_pct`, `outside_target`), with the Workflow's name, whether the key's creator owns it and how many Metrics they see share it. `PATCH` on it changes that check: it changes the Workflow, so every Metric that shares it, and only the Workflow's owner may. A Metric without a Workflow, or a Workflow without a check step, answers 422; steps are added only in Ziffr.
-- Seen but not theirs to change answers 403 with the reason; a Guest's key is refused (403), also when the person became a Guest after making the key.
+- Seen but not theirs to change answers 403 with the reason; a Guest has no keys, so a key stops working (401) when its creator becomes a Guest.
 
 ## Sources and Submitters
 

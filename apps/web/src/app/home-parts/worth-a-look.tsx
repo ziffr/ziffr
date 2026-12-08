@@ -3,7 +3,6 @@
 // useful" for a Heads-up). It is not counted. It draws only what the core's `worthALook` returned; Dismiss and Not useful
 // call the core through server actions that check everything again, and are left out for a visitor of the read-only demo.
 import { useState, useTransition } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell, Lightbulb, Target } from "lucide-react";
 import { toast } from "sonner";
@@ -13,6 +12,7 @@ import { dismissWorthALook } from "@/app/worth-a-look-actions";
 import { markHeadsUpNotUseful } from "@/app/heads-up-actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { HeadsUpLook } from "@/components/heads-up-look";
 import { cn } from "@/lib/utils";
 
 const ICON = { target: Target, alert: Bell, "heads-up": Lightbulb } as const;
@@ -42,9 +42,9 @@ function Row({ item, readOnly, hide }: { item: WorthItem; readOnly: boolean; hid
         </div>
       </div>
       <div className="flex gap-2 max-sm:[&>*]:flex-1">
-        <Link href={item.look} className={cn(buttonVariants({ variant: "outline" }), "max-sm:h-11")}>
+        <HeadsUpLook href={item.look} phoneHref={item.phoneLook} className={cn(buttonVariants({ variant: "outline" }), "max-sm:h-11")}>
           Look<span className="sr-only">: {item.title || "this Heads-up"}</span>
-        </Link>
+        </HeadsUpLook>
         {!readOnly && (
           <Button type="button" variant="ghost" className="max-sm:h-11" disabled={pending} onClick={dismiss}>
             {headsUp ? "Not useful" : "Dismiss"}<span className="sr-only">: {item.title || "this Heads-up"}</span>

@@ -34,14 +34,14 @@ export function CanvasChips({ ms, explainedId, onExplain, onRemove, disabled }: 
       {ms.map((m) => {
         const explained = m.id === explainedId;
         return (
-          <span key={m.id} data-explained={explained} className={cn("stock flex flex-col gap-1 rounded-[var(--radius-card)] py-1.5 pr-1.5 pl-2.5 text-sm", explained && ms.length > 1 && "outline-2 -outline-offset-2 outline-[var(--foreground)]")}>
+          <span key={m.id} data-explained={explained} className={cn("stock flex min-w-0 max-w-full flex-col [overflow-wrap:anywhere] gap-1 rounded-[var(--radius-card)] py-1.5 pr-1.5 pl-2.5 text-sm", explained && ms.length > 1 && "outline-2 -outline-offset-2 outline-[var(--foreground)]")}>
             <span className="flex items-center gap-1.5">
               {m.name}
               <span className="text-xs text-muted-foreground">{PERIOD_LABEL[m.period].toLowerCase()}</span>
               <Button type="button" variant="ghost" size="icon-xs" onClick={() => onRemove(m.id)} aria-label={`Take ${m.name} off the canvas`} className="text-muted-foreground"><X aria-hidden /></Button>
             </span>
             {ms.length > 1
-              ? <span className="flex items-center gap-1.5 text-xs text-muted-foreground">{!explained && "Compared with"}<RoleButton m={m} explained={explained} onExplain={() => onExplain(m.id)} disabled={disabled} /></span>
+              ? <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">{!explained && "Compared with"}<RoleButton m={m} explained={explained} onExplain={() => onExplain(m.id)} disabled={disabled} /></span>
               : <span className="text-xs font-medium">The one to explain</span>}
           </span>
         );

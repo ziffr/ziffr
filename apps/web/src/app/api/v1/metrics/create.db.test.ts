@@ -2,6 +2,7 @@
 // Idempotency-Key. Who may create what is proven in the core's api-metrics.db.test.ts.
 import { afterEach, describe, expect, it } from "vitest";
 import { createAccessKey } from "@ziffr/core/access-keys";
+import { getMetrics } from "@ziffr/core/workspace-data";
 import { accessLogOf, workspace } from "@ziffr/core/test/db-fixtures";
 import { POST } from "./route";
 
@@ -18,7 +19,7 @@ async function setup(scopes: ("metrics:read" | "values:submit" | "metrics:write"
   }), undefined);
   // Metrics the key made earlier today, for the daily limit.
   const fill = async (n: number) => { for (let i = 0; i < n; i++) await w.metric(ben, { name: `Earlier ${i}`, access_key_id: id }); };
-  return { id, post, fill, becomeGuest: () => w.setRole(ben, "guest") };
+  return { w, id, post, fill, becomeGuest: () => w.setRole(ben, "guest") };
 }
 
 describe("POST /api/v1/metrics", () => {
@@ -65,11 +66,10 @@ describe("POST /api/v1/metrics", () => {
     const reader = await setup(["metrics:read"]);
     expect((await reader.post({ name: "X" })).status).toBe(403);
   });
-  it("answers 403, not 404, when the creator's role may no longer create", async () => {
-    const { post, becomeGuest } = await setup();
+  it("answers 401 and creates nothing when the creator is now a Guest", async () => {
+    const { w, post, becomeGuest } = await setup();
     await becomeGuest();
-    const res = await post({ name: "X" });
-    expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: { code: "forbidden", message: expect.stringMatching(/role cannot create/i) } });
+    expect((await post({ name: "X" })).status).toBe(401);
+    expect(await getMetrics(w.id)).toEqual([]);
   });
 });

@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/sports-club",
   "name": "Sports club",
-  "version": "1.5.0",
-  "summary": "Members, joiners and leavers, attendance per training, fees received and volunteer hours, with a season dashboard and a Workflow that asks each coach for attendance after training.",
+  "version": "1.7.0",
+  "summary": "Members, joiners and leavers, attendance per training, fees received and volunteer hours, with a season dashboard, a season report deck for the members and a Workflow that asks each coach for attendance after training.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.21",
+  "ziffr": ">=0.23",
   "audience": {
     "segments": [
       "non_profit"
@@ -22,7 +22,7 @@
     "happens": [
       "Attendance is asked for after each week of training",
       "Each month members, fees and volunteer hours are asked for",
-      "The season dashboard fills in"
+      "The season dashboard and report slides fill in"
     ],
     "needs": [
       "Attendance at training",
@@ -33,7 +33,7 @@
     "whatItsFor": [
       {
         "type": "text",
-        "text": "For a sports club. After each week of training the coaches are asked for attendance. Members, fees and volunteer hours come in monthly. A season dashboard shows them together."
+        "text": "For a sports club. After each week of training the coaches are asked for attendance. Members, fees and volunteer hours come in monthly. A season dashboard shows them together, and slides for a season report to your members fill in too."
       }
     ],
     "beforeYouStart": [
@@ -61,7 +61,9 @@
     "metrics": [
       {
         "key": "members",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Members",
@@ -87,7 +89,9 @@
       },
       {
         "key": "joiners",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Joiners",
@@ -113,7 +117,9 @@
       },
       {
         "key": "leavers",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Leavers",
@@ -139,7 +145,9 @@
       },
       {
         "key": "attendance",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Attendance per training",
@@ -165,7 +173,9 @@
       },
       {
         "key": "fees",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Fees received",
@@ -191,7 +201,9 @@
       },
       {
         "key": "volunteer-hours",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Volunteer hours",
@@ -333,6 +345,152 @@
               }
             }
           ]
+        }
+      }
+    ],
+    "decks": [
+      {
+        "key": "season-report",
+        "template": {
+          "format": "ziffr.deck-template/4",
+          "name": "Season report",
+          "description": "A cover and five slides for the club's members: headline figures, membership, training, fees and volunteers, what comes next.",
+          "slots": [
+            {
+              "label": "Members",
+              "suggests": "members"
+            },
+            {
+              "label": "Fees received",
+              "suggests": "fees"
+            },
+            {
+              "label": "Volunteer hours",
+              "suggests": "volunteer-hours"
+            },
+            {
+              "label": "Joiners",
+              "suggests": "joiners"
+            },
+            {
+              "label": "Leavers",
+              "suggests": "leavers"
+            },
+            {
+              "label": "Attendance per training",
+              "suggests": "attendance"
+            }
+          ],
+          "slides": [
+            {
+              "type": "cover"
+            },
+            {
+              "type": "table",
+              "slots": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "options": {
+                "cards": 3,
+                "periods": 12,
+                "ask": "What stands out"
+              },
+              "kicker": "Headline figures",
+              "says": "The club has {value:0}, {change:0}",
+              "questions": [
+                "What was the moment of the season so far?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                0,
+                3,
+                4
+              ],
+              "options": {
+                "periods": 12,
+                "side": 2,
+                "ask": "Why"
+              },
+              "kicker": "Membership",
+              "says": "Joiners: {value:1}, leavers: {value:2}",
+              "questions": [
+                "What brings people to the club, and why do some leave?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                5,
+                0
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "ask": "What to watch"
+              },
+              "kicker": "Training",
+              "says": "{value:0} at training, {change:0}",
+              "questions": [
+                "Which teams are growing, and which need players?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                2,
+                1
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "leadLast": true,
+                "ask": "Thank you"
+              },
+              "kicker": "Fees and volunteers",
+              "says": "{value:1} in fees, {value:0} given by volunteers",
+              "questions": [
+                "Who gave their time, and what did it make possible?"
+              ]
+            },
+            {
+              "type": "review",
+              "slots": [
+                0,
+                1
+              ],
+              "options": {
+                "left": "Highlights",
+                "right": "Plans",
+                "next": "How you can help"
+              },
+              "kicker": "What comes next",
+              "says": "What went well, what comes next, and how you can help",
+              "questions": [
+                "Which results are we proud of?",
+                "Which events brought us together?",
+                "Who deserves a special thank you?",
+                "What do we want to improve?",
+                "Which dates should members note?",
+                "What are we saving for?",
+                "Where do we need members, parents and friends of the club?"
+              ]
+            }
+          ],
+          "design": "kicker",
+          "accent": "amber",
+          "art": "tracks",
+          "topic": "Sports club",
+          "subtitle": "For the members of the club",
+          "about": false
         }
       }
     ],

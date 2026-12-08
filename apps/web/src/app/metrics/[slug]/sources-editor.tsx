@@ -11,14 +11,14 @@ import { Button } from "@/components/ui/button";
 import { SOURCE_LABEL } from "@ziffr/core/format";
 import type { SourceId } from "@ziffr/core/types";
 
-const CHOICES: SourceId[] = ["web_form", "mail", "slack", "teams", "telegram", "api"];
+const CHOICES: SourceId[] = ["web_form", "mail", "slack", "teams", "telegram", "whatsapp", "api"];
 // The API takes values from programs with an Access Key and from Feeds (GLOSSARY: Source, Feed).
 const LABEL: Partial<Record<SourceId, string>> = { api: "API and Feeds", telegram: "Telegram" };
 
 /** Checkboxes for the Metric's Sources with a Save button, for its owner. */
-export function SourcesEditor({ metricId, sources, offerTeams }: { metricId: number; sources: SourceId[]; offerTeams: boolean }) {
-  const choices = CHOICES.filter((s) => s !== "teams" || offerTeams);
-  // A way not offered here, such as Teams while it is a preview (spec 0076), is saved as it was.
+export function SourcesEditor({ metricId, sources, offerTeams, offerWhatsApp }: { metricId: number; sources: SourceId[]; offerTeams: boolean; offerWhatsApp: boolean }) {
+  const choices = CHOICES.filter((s) => (s !== "teams" || offerTeams) && (s !== "whatsapp" || offerWhatsApp));
+  // A way not offered here, such as Teams without a bot or WhatsApp while a preview (specs 0076, 0075), is saved as it was.
   const kept = sources.filter((s) => !choices.includes(s));
   const [chosen, setChosen] = useState<SourceId[]>(sources.filter((s) => choices.includes(s)));
   const [pending, start] = useTransition();

@@ -19,10 +19,7 @@ const SOURCES: [string, string[]][] = [
   ["app/settings/library/recipes-section.tsx", ["/settings/library/playground"]],
   ["app/setup/ways.tsx", ["/paste-values"]],
   ["components/metric-workflow.tsx", ["/workflows"]],
-  ["app/changes/page.tsx", ["/decks/1"]],
-  ["app/settings/usage/page.tsx", ["/decks/1"]],
   ["app/settings/library/page.tsx", ["/settings/packs"]],
-  ["decks/slide-notice.tsx", ["/installation/feature-access"]],
 ];
 const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
@@ -35,7 +32,7 @@ describe("links from phone screens to Desktop-first pages", () => {
     for (const [file] of SOURCES) {
       const src = read(file);
       expect(src, file).toMatch(/PhoneAwareLink|hides\(/);
-      expect(src, file).not.toMatch(/<Link [^>]*href=[{"`]+\/?(decks|workflows|connectors\/(send|sources|who)|settings\/packs|analyze|paste-values|welcome\/import|installation)/);
+      expect(src, file).not.toMatch(/<Link [^>]*href=[{"`]+\/?(workflows|connectors\/(send|sources|who)|settings\/packs|analyze|paste-values|welcome\/import|installation)/);
     }
   });
 

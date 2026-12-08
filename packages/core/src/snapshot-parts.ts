@@ -8,7 +8,7 @@ import { widgetMetricIds } from "./widget-metrics";
 import { textMetricIds } from "./slide-text";
 import type { WidgetSettings } from "./types";
 
-/** The tldraw shape type of a Snapshot Part. */
+/** The old-editor shape type of a Snapshot Part. */
 export const SNAPSHOT_PART_SHAPE = "ziffr-snapshot-part";
 
 /** The part number of the opening part (the dashboard's name, the period and the introduction); every other number is
@@ -34,7 +34,7 @@ const isId = (v: unknown): v is number => Number.isSafeInteger(v) && (v as numbe
 const isPartNumber = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** The records of a tldraw document by their store key, or none. */
+/** The records of a old-editor document by their store key, or none. */
 function records(document: unknown): [string, Rec][] {
   const store = (document as { store?: unknown } | null)?.store;
   return isObject(store) ? (Object.entries(store).filter(([, r]) => isObject(r)) as [string, Rec][]) : [];

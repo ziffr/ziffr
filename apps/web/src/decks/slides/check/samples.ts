@@ -163,6 +163,8 @@ const questionSample = (answers: SlideSource["answers"]): Sample => {
 };
 const questionSamples: Sample[] = [questionSample(asked(3, answer)), questionSample([...asked(1, "Pricing changed in July."), { question: "What next?", text: "", writtenOn: null }]), questionSample([])];
 
+const reviewSamples: Sample[] = [questionSample(asked(7, answer)), questionSample(asked(7, "")), questionSample(asked(2, "Pricing changed in July.")), questionSample([])];
+
 const note = "Counts every signed order of the month, net of cancellations received before the books close, in euros at the rate of the day it was signed. ";
 const definitionSamples: Sample[] = [
   listing(
@@ -190,7 +192,9 @@ export const SAMPLES: Record<string, Sample[]> = {
   mosaic: mosaics,
   "driver-tree": trees,
   questions: questionSamples,
+  review: reviewSamples,
   definitions: definitionSamples,
+  snapshot: [{}],
   about: [aboutSample(14), aboutSample(0)],
 };
 

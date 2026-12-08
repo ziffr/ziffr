@@ -5,7 +5,7 @@
 
 This chapter is for the people who run a Ziffr for others: a team, a club or a company. If someone else runs your Ziffr, you never see this page, and you can skip it.
 
-An **Installation** is one running Ziffr, with all its Workspaces. Its **Installation Settings** say what it talks to: the mail server, Telegram, Slack (and Teams, where its preview is on), and the check against bots. The people who may change them are its **Installation Admins**. Being an Owner of a Workspace does not make you one, and being one shows you nothing a Workspace holds.
+An **Installation** is one running Ziffr, with all its Workspaces. Its **Installation Settings** say what it talks to: the mail server, Telegram, Slack, Microsoft Teams, and the check against bots. The people who may change them are its **Installation Admins**. Being an Owner of a Workspace does not make you one, and being one shows you nothing a Workspace holds.
 
 ## The pages
 
@@ -14,7 +14,7 @@ A list on the left of every page, in groups, leads to the others. On a phone it 
 - **Overview** (`/installation`): **Needs you**, a list of what wants attention (mail not working, messages late or failed, background jobs that failed, trials ending within 7 days, people who signed up over a day ago and never signed in, and account deletions waiting or failed, which open the matching filter of Workspaces or Users), each item opening the exact field or page, then headline numbers (Users, Workspaces, active Workspaces, trials running, values of the day) with a small trend each, from the [Usage](#usage) totals and a line on [Health](#health).
 - People: [**Users**](#users), everyone who signed up, [**Workspaces**](#workspaces), with giving a trial more days, and [**Deletions**](#deletions).
 - Money: **Trials and limits** (Trial Limits, [Trials](#trials) and [Workspace Limits](#workspace-limits)) and [**Usage**](#usage).
-- Configure: **Connections** ([Mail](#mail), [Replies by email](#replies-by-email), the [Mailbox](#mailbox-for-replies), [Telegram](#telegram), [Slack](#slack), [Teams](#microsoft-teams)), **Messaging limits** ([Sending limits](#sending-limits) and [how long logs are kept](#how-long-logs-are-kept)), [**Announcements**](#announcements) and [**Feature access**](#feature-access), which also holds the small switches: the [Slide editor](#slide-editor), the [Marketplace](#marketplace), [Check against bots](#check-against-bots), the [Demo](#demo) and the Feedback prompt.
+- Configure: **Connections** ([Mail](#mail), [Replies by email](#replies-by-email), [Telegram](#telegram), [Slack](#slack), [Teams](#microsoft-teams)), **Messaging limits** ([Sending limits](#sending-limits) and [how long logs are kept](#how-long-logs-are-kept)), [**Announcements**](#announcements) and [**Feature access**](#feature-access), which also holds the small switches: the [Marketplace](#marketplace), [Check against bots](#check-against-bots), the [Demo](#demo), [Tips](#tips) and the Feedback prompt.
 - Security: **Administrators** ([Other Installation Admins](#other-installation-admins)), **Second factor** ([Second factor](#second-factor)), **Encryption and keys** ([Encryption](#encryption)) and the [**Practice Workspace**](#practice-workspace).
 - [**Audit**](#changes) (the Changes list), [**Health**](#health) and, only in the central version (ziffr.net), [**Feedback**](#feedback), the review queue.
 
@@ -72,7 +72,7 @@ What belongs to a Workspace carries on while someone is blocked: their Workspace
 
 ## Workspaces
 
-**Workspaces** is a table of every Workspace by name, 50 a page, except the demo and Practice Workspaces: its Owners, its kind (**Workspace**, a **Size**, **Trial**, **Trial ended** or **Closed**), the trial's days left and last day, its people counted by Role, its [Workspace Limit](#workspace-limits), and when it was made and last used. Search by its name, or an Owner's name or email address, and narrow it with the chips **Trial** and **Trial ending** (a running trial that ends within 7 days). Open a Workspace to see its facts, the actions below and the audit lines about it; its **Danger zone** shows **Request deletion** and **Erase now** off, they come in a later release.
+**Workspaces** is a table of every Workspace by name, 50 a page, except the demo and Practice Workspaces: its Owners, its kind (**Workspace**, a **Plan**, **Trial**, **Trial ended** or **Closed**), the trial's days left and last day, its people counted by Role, its [Workspace Limit](#workspace-limits), and when it was made and last used. Search by its name, or an Owner's name or email address, and narrow it with the chips **Trial** and **Trial ending** (a running trial that ends within 7 days). Open a Workspace to see its facts, the actions below and the audit lines about it; its **Danger zone** shows **Request deletion** and **Erase now** off, they come in a later release.
 
 - **Change limit** gives the Workspace a limit of its own, as under [Workspace Limits](#workspace-limits). On hosted Ziffr, where Ziffr Cloud sets the limits, there is no such button.
 - **Give more days** adds days to a running trial. A trial can end at most 30 days from today. Its reminders are sent again before the new end, and the Access Keys and View Links the trial had shortened get their own end date back, as far as the new end allows. Invitations that are still open keep their own last day. A trial that has ended cannot be given days: closing it already revoked its keys and connections. The Workspace's **Audit Log** records the extension.
@@ -83,32 +83,12 @@ What belongs to a Workspace carries on while someone is blocked: their Workspace
 
 **Deletions** (`/installation/deletions`) lists what waits to be deleted, soonest first. Every request waits seven days. **Cancel** stops one, and Ziffr emails the person (for an account) or the Owners of the Workspace (for a Workspace) that nothing was deleted; if that email cannot go, the request is still cancelled and the page says so.
 
-## Mailbox for replies
-
-Instead of a provider that forwards each reply, you can make one ordinary mailbox only for Ziffr, such as `ziffr@company.com`. Ziffr reads the mailbox every minute, hands each reply to the same step as a forwarded one, and deletes the message from the mailbox once the reply is saved. Use a mailbox only for Ziffr: a message that is not a reply to a Prompt (no code after the plus) is left alone, but everything Ziffr takes is deleted.
-
-- **Mailbox address**: the address of the mailbox. It must accept addresses with a plus, such as `ziffr+anything@company.com`. The address itself has no plus sign before the `@`: Ziffr adds its own.
-- **IMAP host**: the name of the IMAP server, such as `imap.company.com`, and nothing else: no port, user or `?options`.
-- **IMAP port**: empty means 993. Ziffr always uses TLS; there is no plain-text choice.
-- **User**: what the mailbox's server asks you to sign in with, often the address.
-- **Password**: an app password where your provider requires one.
-
-Once all of address, host, user and password are saved, the section says "Working". Replies are then sent to its address with a plus and a code before the `@`, for example `ziffr+k3x9@company.com`; without a mailbox, replies go to the domain for replies as before. A reply Ziffr holds for the person to confirm stays in the mailbox, flagged, until they confirm or 14 days pass; then it is deleted and they are told. If the mailbox cannot be read, nothing is deleted. **Receive a test email** (in the Mail section, next to **Send a test email**) checks the whole way: Ziffr sends a message to the mailbox with a plus address of its own through the mail server, reads it from the mailbox, deletes it, and says "The test email arrived". It also shows the name the mail server wrote in the message ("The mail server calls itself mx.example.com"): if that is your provider, confirm it as described below to let it vouch for senders. When it fails the page says what: the mailbox host was not found, the port is closed, the mailbox did not accept the user or password, its certificate could not be trusted, the mail server or mailbox refused an address with a plus, or the message did not arrive within a minute (the mailbox may refuse or reroute plus addresses). It waits up to a minute, so give it time. It uses no Workspace and no reply code, so nobody is sent anything. The **Health** section shows the last success and the last failure of both tests and the last successful check of the mailbox and, if it fails, why; after three failed minutes in a row the Installation Admins get one email, and one more when it works again.
-
-**What Ziffr does to the mailbox.** Every minute it reads at most 50 new messages, and only those whose address holds a valid reply code (the text after the last plus, with the mailbox's own name and domain around it). Anything else is not read and not touched. It deletes a reply once it was recorded, posted, proposed or answered with a refusal, and a second copy of a reply it already took. A reply held for the person to confirm waits, flagged, up to 14 days. A reply over the hourly limit for its sender waits up to 24 hours, tried again each minute, and is then deleted without an answer. A message with no valid code is never touched. If the mailbox cannot be reached, nothing is deleted. Providers such as Gmail keep deleted mail in Trash for their own period.
-
-**Confirming the mail server's name.** After **Receive a test email** shows the name, choose **Confirm this name** under the Mailbox section if that is the server of your mailbox. Replies by mailbox are then taken at once when that server vouches for the sender; the section says so. Only the name the last successful test found can be confirmed, and only for the mailbox it was found on: changing the mailbox host or address clears it. The name only counts if the mailbox's server writes its own `Authentication-Results` at the top of each message and removes any written by others; a name equal to the server that sends Ziffr's mail is never offered. Without a confirmed name, replies by mailbox are always held: **Provider that vouches for senders** is for forwarded replies only and never counts for the mailbox.
-
-**App passwords.** Gmail and Microsoft 365 ask for an app password instead of the account's password when you sign in over IMAP: make one for Ziffr in the account's security settings and enter it as the password. Signing in with Google or Microsoft is not built.
-
-The password is a secret. Once saved, the page never shows it again, not even its last characters. To change it, type a new one; to keep it, leave the field empty. A host inside the server's own network, such as `localhost` or `10.0.0.5`, is refused unless whoever runs the server allows it, as for the mail server. A value set on the server wins and cannot be changed here.
-
 ## Feature access
 
-**Feature access** lists the features that are not part of every Size, such as Release Lists, and where each one's value comes from.
+**Feature access** lists the features that are not part of every Plan, such as Release Lists, and where each one's value comes from.
 
 - Without Ziffr Cloud, every feature is on for every account, and the page says so.
-- With Ziffr Cloud, the page shows what each Size gives and the overrides of single accounts, each with its reason and end date. An override replaces the Size's value. Ziffr Cloud sets all of it; nothing can be changed on this page.
+- With Ziffr Cloud, the page shows what each Plan gives and the overrides of single accounts, each with its reason and end date. An override replaces the Plan's value. Ziffr Cloud sets all of it; nothing can be changed on this page.
 - The gate checks the account that owns a Workspace, so all of its Workspaces share one answer. When access ends, what exists keeps working; only what adds reach, such as inviting a new Recipient or publishing a Release, waits.
 
 ## Health
@@ -116,14 +96,16 @@ The password is a secret. Once saved, the page never shows it again, not even it
 **Health** shows whether this Ziffr does its own work, from what it records anyway.
 
 - **Release**: which release this server runs. Ziffr does not look for newer releases, so the page links to the list on GitHub.
-- **Messages**: whether mail, Telegram and Slack work, and whether a mailbox for replies is set up (Teams messages are counted too), how many messages wait to be sent and since when, and how many failed for good in the last 24 hours and 7 days, by channel. A warning appears when a message has been due for more than 30 minutes: check that the clock runs and that the connection works.
+- **Messages**: whether mail, Telegram and Slack work, and how replies by email stand: off, not working, working by mailbox or working by forwarding (Teams messages are counted too), how many messages wait to be sent and since when, and how many failed for good in the last 24 hours and 7 days, by channel. A warning appears when a message has been due for more than 30 minutes: check that the clock runs and that the connection works.
 - **Background jobs**: when each last recorded a run, how often it is called, and failed runs of Workflows and Retention in the last 7 days. A job with nothing to do records nothing, so an old time is not a fault by itself. Trial clean-up, unused Workspaces and the monthly usage email record no run.
 
 ## Second factor
 
-Where the server sets `ZIFFR_ADMIN_MFA=required` (always on Ziffr's own hosted service), every Installation Admin needs a code from an authenticator app as well as signing in. An admin who has none set up is sent to **Second factor** from every page and sees nothing else until they scan the code with an app and confirm one code. An admin who has one is asked for the code once per sign-in, and is never offered a sign-in link as a way round. Where it is not required (the default for a server you run yourself) the page lets you set one up anyway.
+Where the server sets `ZIFFR_ADMIN_MFA=required` (always on Ziffr's own hosted service), every Installation Admin needs a code from an authenticator app as well as signing in. An admin who has none set up is sent to **Second factor** from every page and sees nothing else until they scan the code with an app and confirm one code. An admin who has one is asked for the code once per sign-in, and is never offered a sign-in link as a way round. Where it is not required (the default for a server you run yourself) the page lets you set one up anyway. Setting one up needs a sign-in from the last 15 minutes: after longer than that, the page says so and offers **Sign in again**, which brings you back to it.
 
 Five wrong codes within ten minutes lock that admin's pages for fifteen minutes, and one network address may try 20 codes an hour. Every code tried, every lock and every code that worked is a line in the Audit, with the person and the connecting address only; addresses are cleared from lines older than 90 days. There are no recovery codes yet: someone who loses their app asks the person who runs the server.
+
+The Audit also records that a person [downloaded their own data](17-your-settings.md#download-my-data), never what was in the file.
 
 ## Sessions at the Admin Address
 
@@ -167,7 +149,7 @@ Ziffr sends requests for values, reminders, replies and invitations by email onc
 - **Mail server**: the address of your SMTP server with its user and password, such as `smtps://user:password@smtp.example.com:465`.
 - **Sender**: the address emails come from, with a name if you like, such as `Ziffr <ziffr@example.com>`. Your mail server must be allowed to send as it.
 
-Choose **Save**: it works at once, without restarting Ziffr. Then choose **Send a test email**. It goes to the address you signed in with. If it fails, the page says one of: the host name was not found, nothing answered at that host and port, the server needs a different kind of connection (TLS), it refused the login, it refused the sender address, it refused the address it was to send to, it did not accept the message, or it did not work. Next to it is **Receive a test email**, for the mailbox for replies (see Mailbox for replies below). Neither records or posts anything in a Workspace, and each allows three a minute (**Send a test email** also ten an hour). "Working" next to the section's title means Ziffr has what it needs to send.
+Choose **Save**: it works at once, without restarting Ziffr. Then choose **Send a test email**. It goes to the address you signed in with. If it fails, the page says one of: the host name was not found, nothing answered at that host and port, the server needs a different kind of connection (TLS), it refused the login, it refused the sender address, it refused the address it was to send to, it did not accept the message, or it did not work. **Receive a test email**, for a mailbox, is under [Replies by email](#replies-by-email). Neither records or posts anything in a Workspace, and each allows three a minute (**Send a test email** also ten an hour). "Working" next to the section's title means Ziffr has what it needs to send.
 
 A mail server inside the server's own network, such as `localhost` or `10.0.0.5`, is refused unless whoever runs the server allows it. Options after a `?` are refused too.
 
@@ -177,7 +159,33 @@ Sign-in links go out through this mail server too, where the sign-in service han
 
 ## Replies by email
 
-People can answer a request for a value, a question or a task by replying to its email, once mail works and replies are set up. Replies go to a domain of their own, such as `in.ziffr.example.com`; your inbound mail provider takes them and forwards each one to Ziffr, signed.
+People can answer a Prompt, a question or a task by replying to its email, once mail works and replies are set up. There are two ways to get the replies back: **A mailbox** (simple, recommended if you host Ziffr yourself) and **Forwarding by a mail provider** (advanced). Choose one to see its fields and its test; choosing saves and removes nothing.
+
+The section has one status: **Off**, **Not working** (something is saved but emails get no reply address yet), **Working by mailbox** or **Working by forwarding**. When both are set up the mailbox wins: emails sent from then on are answered to the mailbox. Replies forwarded to the domain are still taken, so replies to earlier emails arrive. To change back to forwarding, remove the mailbox's values; replies to emails already sent to the mailbox are then no longer read. The page says this before you save.
+
+### A mailbox
+
+Instead of a provider that forwards each reply, you can make one ordinary mailbox only for Ziffr, such as `ziffr@company.com`. Ziffr reads the mailbox every minute, hands each reply to the same step as a forwarded one, and deletes the message from the mailbox once the reply is saved. Use a mailbox only for Ziffr: a message that is not a reply to a Prompt (no code after the plus) is left alone, but everything Ziffr takes is deleted.
+
+- **Mailbox address**: the address of the mailbox. It must accept addresses with a plus, such as `ziffr+anything@company.com`. The address itself has no plus sign before the `@`: Ziffr adds its own.
+- **IMAP host**: the name of the IMAP server, such as `imap.company.com`, and nothing else: no port, user or `?options`.
+- **IMAP port**: empty means 993. Ziffr always uses TLS; there is no plain-text choice.
+- **User**: what the mailbox's server asks you to sign in with, often the address.
+- **Password**: an app password where your provider requires one.
+
+Nothing else is needed beside mail: once address, host, user and password are saved, the section says "Working by mailbox". Replies are then sent to its address with a plus and a code before the `@`, for example `ziffr+k3x9@company.com`; without a mailbox, replies go to the domain for replies. A reply Ziffr holds for the person to confirm stays in the mailbox, flagged, until they confirm or 14 days pass; then it is deleted and they are told. If the mailbox cannot be read, nothing is deleted. **Receive a test email**, below the mailbox's fields, checks the whole way: Ziffr sends a message to the mailbox with a plus address of its own through the mail server, reads it from the mailbox, deletes it, and says "The test email arrived". It also shows the name the mail server wrote in the message ("The mail server calls itself mx.example.com"): if that is your provider, confirm it as described below to let it vouch for senders. When it fails the page says what: the mailbox host was not found, the port is closed, the mailbox did not accept the user or password, its certificate could not be trusted, the mail server or mailbox refused an address with a plus, or the message did not arrive within a minute (the mailbox may refuse or reroute plus addresses). It waits up to a minute, so give it time. It uses no Workspace and no reply code, so nobody is sent anything. The **Health** section shows the last success and the last failure of both tests and the last successful check of the mailbox and, if it fails, why; after three failed minutes in a row the Installation Admins get one email, and one more when it works again.
+
+**What Ziffr does to the mailbox.** Every minute it reads at most 50 new messages, and only those whose address holds a valid reply code (the text after the last plus, with the mailbox's own name and domain around it). Anything else is not read and not touched. It deletes a reply once it was recorded, posted, proposed or answered with a refusal, and a second copy of a reply it already took. A reply held for the person to confirm waits, flagged, up to 14 days. A reply over the hourly limit for its sender waits up to 24 hours, tried again each minute, and is then deleted without an answer. A message with no valid code is never touched. If the mailbox cannot be reached, nothing is deleted. Providers such as Gmail keep deleted mail in Trash for their own period.
+
+**Confirming the mail server's name.** After **Receive a test email** shows the name, choose **Confirm this name** under **A mailbox** if that is the server of your mailbox. Replies by mailbox are then taken at once when that server vouches for the sender; the section says so. Only the name the last successful test found can be confirmed, and only for the mailbox it was found on: changing the mailbox host or address clears it. The name only counts if the mailbox's server writes its own `Authentication-Results` at the top of each message and removes any written by others; a name equal to the server that sends Ziffr's mail is never offered. Without a confirmed name, replies by mailbox are always held: **Provider that vouches for senders** is for forwarded replies only and never counts for the mailbox.
+
+**App passwords.** Gmail and Microsoft 365 ask for an app password instead of the account's password when you sign in over IMAP: make one for Ziffr in the account's security settings and enter it as the password. Signing in with Google or Microsoft is not built.
+
+The password is a secret. Once saved, the page never shows it again, not even its last characters. To change it, type a new one; to keep it, leave the field empty. A host inside the server's own network, such as `localhost` or `10.0.0.5`, is refused unless whoever runs the server allows it, as for the mail server. A value set on the server wins and cannot be changed here.
+
+### Forwarding by a mail provider
+
+Replies go to a domain of their own, such as `in.ziffr.example.com`; your inbound mail provider takes them and forwards each one to Ziffr, signed.
 
 - **Domain for replies**: the domain replies go to.
 - **Signing secret**: signs what the provider forwards. Choose **Make a signing secret**: the page shows a new one once, with **Copy**, for your provider's forwarder. It never shows it again; **Make a new signing secret** replaces it, and the old one stops working at once.
@@ -185,7 +193,7 @@ People can answer a request for a value, a question or a task by replying to its
 
 Under **Setting it up**, the page names the MX record the domain needs, and the MX records it has now, or that it has none yet. It also names the address the provider forwards to, which ends in `/api/inbound/email`. The [email guide](../guides/email.md#taking-replies) has a forwarder for Cloudflare.
 
-While a mailbox is set up, the page does not offer this test; **Receive a test email** under Mail is the test. Without a mailbox, **Test replies by email** sends you an email whose reply address is the test's own. Reply to it with anything. While the page waits it says "Sent. Reply to the test email"; when your reply arrives through the provider it says, for example, "Tested just now: Your reply arrived, signed, from your address. Your provider vouched for the sender." It also says when a reply came from another address, or when the provider did not vouch for it, since a real reply from another address would be refused, and one the provider did not vouch for would wait for the person to confirm it. The reply address works once, for thirty minutes, and reaches no Workspace. You can run the test five times an hour.
+While a mailbox is set up, the page does not offer this test; **Receive a test email** under **A mailbox** is the test. Without a mailbox, **Test replies by email** sends you an email whose reply address is the test's own. Reply to it with anything. While the page waits it says "Sent. Reply to the test email"; when your reply arrives through the provider it says, for example, "Tested just now: Your reply arrived, signed, from your address. Your provider vouched for the sender." It also says when a reply came from another address, or when the provider did not vouch for it, since a real reply from another address would be refused, and one the provider did not vouch for would wait for the person to confirm it. The reply address works once, for thirty minutes, and reaches no Workspace. You can run the test five times an hour.
 
 ## Telegram
 
@@ -220,25 +228,15 @@ To connect Slack workspaces other than the one that owns the app, turn on **Mana
 
 ## Microsoft Teams
 
-Microsoft Teams is a preview that is still being built. Its section appears on this page only where the server has `ZIFFR_TEAMS_PREVIEW=1` set. Ziffr then connects organisations and sends its messages there; answers on a card are not taken yet. One bot serves the whole Installation; each Workspace then connects its own Teams organisation on its Connectors page (see [Microsoft Teams](16-workspace-settings.md#microsoft-teams)).
+With a bot set up here and a public `https` address, Ziffr connects organisations, sends its messages there and takes the answers. One bot serves the whole Installation; each Workspace then connects its own Teams organisation on its Connectors page (see [Microsoft Teams](16-workspace-settings.md#microsoft-teams)).
 
-Make an Azure Bot with an app registration, then copy three things into the fields and choose **Save**:
+Make an Azure Bot with an app registration (steps and costs: the [Microsoft Teams guide](../guides/teams.md)), then copy three things into the fields and choose **Save**:
 
 - **App ID**: the Application (client) ID of the app registration behind your Azure Bot.
 - **Client secret**: a client secret of that app registration, its value, not its Secret ID. It expires on the date you chose for it, and Teams stops working then until you save a new one.
 - `Tenant ID`: the Directory ID (Azure calls it the `tenant` ID) of the organisation the app registration belongs to.
 
 The client secret is a secret: once saved, the page shows only that it is saved and its last four characters.
-
-## Slide editor
-
-Decks drawn in the slide editor, and free layouts, use a program called **tldraw**, which has a license of its own. Without a license key, Ziffr offers no free layout: those already made are kept and cannot be shown, added or changed. Drawn decks need the key on an `https://` address. Without one, a notice stands where the slide or free layout would be, with **Add the license key** for Installation Admins. The [decks that Ziffr makes](14-decks-and-themes.md#making-a-deck) need no key: they are shown, presented, printed and downloaded without it.
-
-1. Get a key at <https://tldraw.dev/pricing> (a free trial of 100 days, commercial licenses, a hobby license for non-commercial use). Name the domain people reach this Ziffr at.
-2. Paste the whole key into **tldraw license key** and choose **Save**.
-3. Open a drawn deck or a free layout and look for more than five seconds. Ziffr checks only the shape of the key; "Working" next to the title means a key is set. If tldraw does not accept it, the notice says so and offers **Check the license key**.
-
-Everyone who sees a deck or a free layout gets the key in their browser, people with a View Link included.
 
 ## Workspace Limits
 
@@ -255,7 +253,7 @@ Over its limit a Workspace keeps everything working: its Metrics, values, Prompt
 
 **Days from warning to deletion** (7 to 90, default 14) is the wait between the warning an unused Workspace gets and its deletion. A warning keeps the days it promised: lowering the setting never deletes a Workspace sooner than its warning said.
 
-**Delete unused Workspaces after** (empty: never) deletes Workspaces nobody uses, only those on the default limit and never one of a paying Organisation, only while a default limit is set and only where this Ziffr sends email, by which the warning must reach the Owners. A Workspace counts as used when anyone of it signs in or opens a page while signed in, or a value arrives for one of its Metrics by any Source. After the days you set (30 to 3650; hosted Ziffr uses 90) without use, every Owner gets one email (always by email, whatever Connector they prefer): what will be deleted and on which day, 14 days later, that one sign-in or one value keeps it, and a link to download its values. Still unused on that day, the Workspace is deleted: its key is destroyed first, so nothing of it can be read again, and a person whose only Workspace it was goes with their sign-in, unless they are an Installation Admin. A warning older than three weeks no longer counts, and one whose email was not sent never deletes: the Workspace is warned again first. Reading a Workspace only through View Links, the API or an assistant does not count as use. **Changes** keeps one line by the Workspace's id that it was deleted as unused. Trials, the demo and Workspaces with a limit of their own (such as a paid Size) are never deleted this way.
+**Delete unused Workspaces after** (empty: never) deletes Workspaces nobody uses, only those on the default limit and never one of a paying Organisation, only while a default limit is set and only where this Ziffr sends email, by which the warning must reach the Owners. A Workspace counts as used when anyone of it signs in or opens a page while signed in, or a value arrives for one of its Metrics by any Source. After the days you set (30 to 3650; hosted Ziffr uses 90) without use, every Owner gets one email (always by email, whatever Connector they prefer): what will be deleted and on which day, 14 days later, that one sign-in or one value keeps it, and a link to download its values. Still unused on that day, the Workspace is deleted: its key is destroyed first, so nothing of it can be read again, and a person whose only Workspace it was goes with their sign-in, unless they are an Installation Admin. A warning older than three weeks no longer counts, and one whose email was not sent never deletes: the Workspace is warned again first. Reading a Workspace only through View Links, the API or an assistant does not count as use. **Changes** keeps one line by the Workspace's id that it was deleted as unused. Trials, the demo and Workspaces with a limit of their own (such as a paid Plan) are never deleted this way.
 
 ## Sending limits
 
@@ -351,6 +349,7 @@ Like Trials, this section exists only on hosted Ziffr. It lists the Trial Limits
 - **Webhooks** (0 to 10; empty: 2). Workspace and personal together; 0 switches them off for trials.
 - **Webhook sends a trial makes a day** (10 to 1,000; empty: 200).
 - **View Links that work** (0 to 20; empty: 5). 0 means trials cannot make any.
+- **Recipients of Release Lists** (0 to 25; empty: 5), counted over all Release Lists of one trial. 0 means trials have no Release Lists.
 
 Ziffr Cloud may set them too. The days a trial lasts and the days its data stays are Ziffr Cloud's alone. A limit it set shows as **Set by Ziffr Cloud** and cannot be changed here; one the server's settings file sets shows as **Set on the server**. A change applies to running trials at once, except the days, which apply to trials made afterwards. Lowering a limit never deletes or stops what a trial has: a trial over the new number keeps what it has and cannot add more.
 
@@ -358,7 +357,7 @@ Ziffr Cloud may set them too. The days a trial lasts and the days its data stays
 
 The **Usage** section shows what this Installation is used for, as daily counts: how many Workspaces and people there are, how many Metrics, dashboards and decks, how many values arrived by each Source, how many calls programs made and how often dashboards, decks and Metrics were opened. It never shows a Workspace's or a Metric's name, a person or a value, and nothing is sent anywhere. Ziffr counts each day at 04:40 UTC, for the day before, so a new Installation shows figures from its second day.
 
-**How each figure is counted.** Calls (`api_calls`, `feed_calls`, `mcp_calls`) are counted in memory by each server and written once a minute, so a crash loses at most a minute; Like values by Source, `feed_calls` and `mcp_calls` are left out of a day when fewer than 3 Workspaces made such calls. `mcp_calls` are the calls the remote MCP Server makes for a connected assistant, while a local MCP Server uses an ordinary Access Key and counts as `api_calls`. Values arrive by Source: `values_feed` are those a Feed sent, `values_mcp` those of a connected assistant, `values_api` those of a person's Access Key; a Derived Metric is computed when it is opened and never recorded, so it has no figure. `signups` are accounts made that day by people who belong to a Workspace in the figures. `people_active_7d` counts people whose account signed in within 7 days, so someone whose session stays open for weeks is not counted; `workspaces_active_7d` counts Workspaces used within 7 days, where a value from any Source is use too. `trials_started`, `sizes_booked` (a Size booked by Ziffr Cloud) and `workspaces_deleted` are counts of events, nothing about which Workspace. If a day's count was missed, the next run rebuilds its events from the records and the states that a creation date can show (Workspaces, people, Metrics, dashboards, decks, Feeds, Packs installed); anything deleted since is not counted, so such a day can be a little low, and the kinds of Workspace, Workflows and the 7-day figures are left out for it. Calls and openings of a missed day are lost.
+**How each figure is counted.** Calls (`api_calls`, `feed_calls`, `mcp_calls`) are counted in memory by each server and written once a minute, so a crash loses at most a minute; Like values by Source, `feed_calls` and `mcp_calls` are left out of a day when fewer than 3 Workspaces made such calls. `mcp_calls` are the calls the remote MCP Server makes for a connected assistant, while a local MCP Server uses an ordinary Access Key and counts as `api_calls`. Values arrive by Source: `values_feed` are those a Feed sent, `values_mcp` those of a connected assistant, `values_api` those of a person's Access Key; a Derived Metric is computed when it is opened and never recorded, so it has no figure. `signups` are accounts made that day by people who belong to a Workspace in the figures. `people_active_7d` counts people whose account signed in within 7 days, so someone whose session stays open for weeks is not counted; `workspaces_active_7d` counts Workspaces used within 7 days, where a value from any Source is use too. `trials_started`, `sizes_booked` (a Plan booked by Ziffr Cloud) and `workspaces_deleted` are counts of events, nothing about which Workspace. If a day's count was missed, the next run rebuilds its events from the records and the states that a creation date can show (Workspaces, people, Metrics, dashboards, decks, Feeds, Packs installed); anything deleted since is not counted, so such a day can be a little low, and the kinds of Workspace, Workflows and the 7-day figures are left out for it. Calls and openings of a missed day are lost.
 
 Under **The last 30 days**, the page lists the days newest first. With fewer than 3 Workspaces, only totals are shown, nothing split by kind, Source or Pack; and in a larger Installation a figure for one kind of Workspace or one Source is left out of a day when fewer than 3 Workspaces are behind it, so that these figures give nobody a view of what one small Workspace does. (The [Workspaces](#workspaces) page does show each Workspace's counts of people, Metrics and dashboards.) Per-Pack figures appear only for Packs from the Marketplace that at least 3 Workspaces hold.
 
@@ -397,6 +396,10 @@ Every Workspace has a **Workspace Key** of its own, kept only wrapped under this
 - **Change key**, on each Workspace in the list, makes a new key version current for that Workspace: after an incident, or when its Owner asks, never on a schedule. A second click confirms. The new version takes over after about ten minutes, so that every running server has it first; then new values are sealed with it and the job seals what was written before again under it, a little at a time. The old version shows as retired until the job has moved everything and a quarter of an hour has passed, then it is destroyed. The change is recorded under Changes by the Workspace's id, and in the Workspace's own Audit Log.
 
 The page shows counts and version numbers only, never a key, not even in wrapped form. Back up `ZIFFR_SECRETS_KEY` apart from the database: without it, the database holds nothing readable of any Workspace.
+
+## Tips
+
+Tips are short emails about one thing Ziffr can do that a person has not used yet. They are off on every Ziffr until you choose **Offered** for **Tips by email** (or set `ZIFFR_TIPS=true` on the server). While off, nobody is asked, nobody sees the switch, no new yes is taken and no Tip is sent. While offered, each Owner, Admin and Member is asked once on Home after their first value, and only their own yes counts; they find the switch under [Your channels](17-your-settings.md#tips-by-email). Tips need [Mail](#mail), and the server's [scheduled jobs](../guides/jobs.md) send them: Docker Compose calls them in the daytime; elsewhere add `POST /api/jobs/tips` to your scheduler. **Sender of Tips** (`ZIFFR_TIPS_MAIL_FROM`) is optional: an address only for Tips, so that complaints about them do not hurt the delivery of the emails that ask for numbers. Your mail server must be allowed to send as it; empty means the usual sender. Ziffr keeps no list of addresses that bounced, so watch your mail provider for that. Check what your law asks before you switch Tips on.
 
 ## Demo
 

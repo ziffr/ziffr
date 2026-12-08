@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/online-shop",
   "name": "Online shop",
-  "version": "1.5.0",
-  "summary": "Orders, revenue by channel, average order value, conversion, returns and sessions, with a weekly dashboard and a Workflow that asks for the week's numbers on Monday.",
+  "version": "1.7.0",
+  "summary": "Orders, revenue by channel, average order value, conversion, returns and sessions, with a weekly dashboard, a weekly trading review deck and a Workflow that asks for the week's numbers on Monday.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.21",
+  "ziffr": ">=0.23",
   "audience": {
     "industries": [
       "ecommerce",
@@ -25,7 +25,7 @@
     "line": "Your online shop's week on one page.",
     "happens": [
       "The week's shop figures are due on Monday",
-      "The dashboard fills in and works out the average order value"
+      "The dashboard and review slides fill in, with the average order value"
     ],
     "needs": [
       "Orders and revenue from your shop",
@@ -36,7 +36,7 @@
     "whatItsFor": [
       {
         "type": "text",
-        "text": "For an online shop that looks at its week. The figures are due every Monday, and a dashboard shows orders, revenue, the average order, how many visitors buy and how much comes back."
+        "text": "For an online shop that looks at its week. The figures are due every Monday, and a dashboard shows orders, revenue, the average order, how many visitors buy and how much comes back. Slides for the weekly trading review fill in from the same figures."
       }
     ],
     "beforeYouStart": [
@@ -63,7 +63,9 @@
     "metrics": [
       {
         "key": "orders",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Orders",
@@ -93,7 +95,9 @@
       },
       {
         "key": "revenue",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Online revenue",
@@ -142,7 +146,9 @@
       },
       {
         "key": "conversion",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Conversion rate",
@@ -172,7 +178,9 @@
       },
       {
         "key": "return-rate",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Return rate",
@@ -202,7 +210,9 @@
       },
       {
         "key": "sessions",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Sessions",
@@ -356,6 +366,148 @@
               }
             }
           ]
+        }
+      }
+    ],
+    "decks": [
+      {
+        "key": "weekly-trading-review",
+        "template": {
+          "format": "ziffr.deck-template/4",
+          "name": "Weekly trading review",
+          "description": "A cover and five slides for the week: headline figures, revenue and orders, traffic and conversion, returns, what to do next.",
+          "slots": [
+            {
+              "label": "Online revenue",
+              "suggests": "revenue"
+            },
+            {
+              "label": "Average order value",
+              "suggests": "aov"
+            },
+            {
+              "label": "Conversion rate",
+              "suggests": "conversion"
+            },
+            {
+              "label": "Return rate",
+              "suggests": "return-rate"
+            },
+            {
+              "label": "Orders",
+              "suggests": "orders"
+            },
+            {
+              "label": "Sessions",
+              "suggests": "sessions"
+            }
+          ],
+          "slides": [
+            {
+              "type": "cover"
+            },
+            {
+              "type": "table",
+              "slots": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "options": {
+                "cards": 4,
+                "periods": 12,
+                "repeat": "last"
+              },
+              "kicker": "Headline figures",
+              "says": "Online revenue of {value:0}, {change:0}"
+            },
+            {
+              "type": "chart",
+              "slots": [
+                0,
+                4,
+                1
+              ],
+              "options": {
+                "periods": 12,
+                "side": 2,
+                "ask": "Why"
+              },
+              "kicker": "Revenue and orders",
+              "says": "Online revenue of {value:0} from {value:1}",
+              "questions": [
+                "Which products and channels moved the week?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                5,
+                2
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "ask": "Why"
+              },
+              "kicker": "Traffic and conversion",
+              "says": "{value:0}, with a conversion rate of {value:1}",
+              "questions": [
+                "Where did visitors come from, and where did they leave?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                3,
+                4
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "ask": "What to watch"
+              },
+              "kicker": "Returns",
+              "says": "Return rate of {value:0}, {change:0}",
+              "questions": [
+                "Which products come back most, and why?"
+              ]
+            },
+            {
+              "type": "review",
+              "slots": [
+                0,
+                1
+              ],
+              "options": {
+                "left": "Worked",
+                "right": "Did not work",
+                "next": "Next week"
+              },
+              "kicker": "Next week",
+              "says": "What worked, what did not, and what we do next week",
+              "questions": [
+                "Which products sold well?",
+                "Which campaign paid off?",
+                "What should we repeat?",
+                "What sold badly, and why?",
+                "Which stock is running low?",
+                "What do customers complain about?",
+                "What do we change next week, and who does it?"
+              ]
+            }
+          ],
+          "design": "kicker",
+          "accent": "rose",
+          "art": "area",
+          "topic": "Online shop",
+          "subtitle": "For the shop team",
+          "about": false
         }
       }
     ],

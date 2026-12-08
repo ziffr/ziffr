@@ -51,8 +51,6 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `canvasRemove` (dashboards.ts): the dashboard canvas
 - `canvasSet` (dashboards.ts): the dashboard canvas
 - `canvasExplain` (dashboards.ts): the dashboard canvas
-- `newDeckFor` (deck-additions.ts): Deck building
-- `newDeckFromSnapshot` (deck-snapshots.ts): Deck building
 - `createDeckFromTemplate` (deck-templates.ts): Deck Templates
 - `createFilledDeck` (deck-templates.ts): Deck Templates
 - `createDeck` (decks.ts): Deck building
@@ -64,9 +62,16 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `setDeckTheme` (decks.ts): Deck building
 - `readDeck` (deck-read.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `deckMetricsToShare` (deck-read.ts): a read for the Share panel of a deck Ziffr made; decks are shared in the app
+- `readOldDeck` (deck-read.ts): the typed words of a deck made with the old editor, read in the app
 - `saveMadeDeck` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `clearDeckAnswers` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `makeDeckFromDashboard` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `makeDeckAgain` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `readKeptSlides` (deck-kept-slides.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `addSnapshotToMadeDeck` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `addWidgetToMadeDeck` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `makeDeckFromWidget` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
+- `makeMadeDeckFromSnapshot` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `makeDeckFromTemplate` (deck-write.ts): part of setting up a Pack, which calls it (spec 0069)
 - `dropSlidesOfMetrics` (deck-write.ts): part of deleting Metrics, which calls it
 - `copyMadeDeck` (deck-write.ts): part of filling a Practice Workspace, which calls it
@@ -355,6 +360,10 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `unlinkTelegram` (telegram-people.ts): linking oneself to Telegram
 - `requestAccess` (sharing.ts): asking an owner for access is a person's own request; through a key it would show which things exist
 - `setUsageDigest` (usage-digest.ts): one's own usage digest
+- `tipChoice` (tips.ts): a person's own yes or no to Tips, for the app's card and message settings (spec 0091)
+- `setTipChoice` (tips.ts): consent to be sent Tips is given by the person on a screen, never by a program
+- `tipsQuestionDue` (tips.ts): whether Home shows the person its one question about Tips; only that screen asks
+
 - `erasePerson` (erase-person.ts): deleting your own account and details: only ever the person's own, signed-in choice; a key never does it
 - `requestAccountDeletion` (account-deletion.ts): emails the person a code to confirm deleting their own account; never a key (spec 0071)
 - `confirmAccountDeletion` (account-deletion.ts): confirms with the emailed code; the person's own choice, never a key (spec 0071)
@@ -367,6 +376,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `handOverMetric` (metric-owner.ts): handing a Metric to another Member: a person's call at the Metric's page, so a key must not change who owns a Metric
 - `createAccessKey` (access-keys.ts): Access Keys: a key must not make or end keys
 - `revokeAccessKey` (access-keys.ts): Access Keys: a key must not make or end keys
+- `revokeKeysForGuestChange` (access-keys.ts): Access Keys: part of changing a Workspace Role from or to Guest
 - `setJoinDomain` (invitations.ts): domain joining rests on the Owner's own verified address, which only a sign-in proves
 - `transferOwnership` (invitations.ts): Transfer ownership is the Owner's own act at the screen; a key must not change who runs the Workspace (spec 0071)
 - `requestWorkspaceDeletion` (workspace-deletion-request.ts): deleting the Workspace is the Owner's own act at the screen, with the name typed; a key must not delete a Workspace (spec 0084)
@@ -464,6 +474,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `setPersonalWebhooksAllowed` (personal-webhooks.ts): Personal Webhooks pages (spec 0037, ticket 5); never the API or MCP on purpose, since changing where data leaves is what a prompt-injected assistant would be asked to do
 - `createPersonalWebhook` (personal-webhooks.ts): Personal Webhooks pages (spec 0037, ticket 5); never the API or MCP on purpose, since changing where data leaves is what a prompt-injected assistant would be asked to do
 - `listOwnPersonalWebhooks` (personal-webhooks.ts): Personal Webhooks pages (spec 0037, ticket 5); never the API or MCP on purpose, since changing where data leaves is what a prompt-injected assistant would be asked to do
+- `myStandIns` (my-stand-ins.ts): the Away section on Your channels; a person's own page, read in a browser only
 - `updatePersonalWebhook` (personal-webhooks.ts): Personal Webhooks pages (spec 0037, ticket 5); never the API or MCP on purpose, since changing where data leaves is what a prompt-injected assistant would be asked to do
 - `replacePersonalWebhookSecret` (personal-webhooks.ts): Personal Webhooks pages (spec 0037, ticket 5); never the API or MCP on purpose, since changing where data leaves is what a prompt-injected assistant would be asked to do
 - `setPersonalWebhookEnabled` (personal-webhooks.ts): Personal Webhooks pages (spec 0037, ticket 5); never the API or MCP on purpose, since changing where data leaves is what a prompt-injected assistant would be asked to do
@@ -507,6 +518,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `setWorkspaceSettableLimit` (limits.ts): Workspace settings, Limits (#518)
 - `workspaceSettableLimits` (limits.ts): Workspace settings, Limits (#518)
 - `sizeAndUsage` (workspace-usage.ts): the Usage page
+- `upgradeOffer` (upgrade-offer.ts): the upgrade box in the app's menu, for the Billing Owner signed in as themselves; a key never may
 - `metricsOfLimit` (workspace-usage.ts): the Usage page
 - `tagImpact` (tags.ts): Owners and Admins on the page only, spec 0038
 - `deleteTag` (tags.ts): Owners and Admins on the Tags page only, spec 0038; a program renames and merges Tags with `renameTagWithKey` and `mergeTagsWithKey` (spec 0082, #1734) but never deletes one
@@ -519,6 +531,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `metricSeriesFor` (access.ts): a Metric's page reads the series of the Metric and its inputs as the person sees them, by the rule of `allSeriesFor`; a program reads one Metric's values through the API
 - `listHeadsUpsWith` (heads-ups.ts): the same list with the Metrics' names, which `myHeadsUps` reads for the API's Heads-ups list and the page; the plain `listHeadsUps` carries the same rules
 - `offeredNow` (heads-up-offered.ts): the Offered Metrics a Heads-up list or scan may name now, read through `readOfferedMetrics`; reached through `myHeadsUps` with an audience (the page: members; the API list: beyond), never by itself
+- `headsUpOnCanvas` (heads-up-canvas.ts): what the Analyze page shows for Look on a Heads-up, found among the person's `myHeadsUps` only; a program has the Heads-ups list and runs the question itself
 - `otherNamesOfMetrics` (submitted-names.ts): the Metric page reads the Other Names for its form; a program reads them on the Metric (`other_names`)
 - `auditLog` (audit-log.ts): the Audit Log page and its export
 - `exportAuditLog` (audit-log.ts): the Audit Log page and its export
@@ -567,15 +580,12 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `createOfferedAlert` (alerts.ts): a member of the target Workspace only, never a key; Offered Metrics have no API or MCP until the switch is on (spec 0088 ticket 8)
 - `alertChoices` (alerts.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `archivableMetric` (archived-metrics.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
-- `deckSeed` (conversions.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `dashboardTemplateChoices` (dashboard-templates.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `dashboardRole` (dashboards.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `editableWidget` (dashboards.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `specFrom` (dashboards.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
-- `deckAddition` (deck-additions.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `readKeptNumbers` (deck-snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `snapshotSlides` (deck-snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
-- `snapshotAddition` (deck-snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `deckShareGaps` (deck-snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `shownForReader` (snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `recordedNow` (snapshots.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
@@ -652,7 +662,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `installationHealth` (installation-health.ts): the Installation panel's Health tab, and the job `jobs/replies` reads the Mailbox's state on its schedule; no program calls it
 - `demoAsRecords` (workspace-export.ts): the demo read inside the core to fill a Practice Workspace; refuses every other Workspace
 - `namesOfSubmittedMetrics` (submitted-names.ts): the names of the Metrics a person submits to, for matching what they write (spec 0077, #1545), as capture and remembered choices do
-- `captureAddressState` (capture-address.ts): whether the signed-in person has a Quick add address, for Your Deliveries
+- `captureAddressState` (capture-address.ts): whether the signed-in person has a Quick add address, for Your channels
 - `listRememberedChoices` (remembered-choices.ts): a person's own remembered choices (spec 0077), for the Send a value page; a program has none, and an Access Key is refused
 - `rememberedMetric` (remembered-choices.ts): the capture operation looks up the Metric a person chose before for their words; nothing a program asks for
 - `recentQuickMetrics` (quick-add-home.ts): the names of the Metrics a person can send a value for on the Send a value page (spec 0077, #1555); a program lists its Metrics with its own scopes, and an Access Key is refused
@@ -672,7 +682,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `applyWebhookAction` (webhook-inbound.ts): a Webhook's own signed route, `POST /api/webhooks/{id}/in`, not an Access Key's
 - `askMeNowBy` (ask-now.ts): used by the Connectors' reply handling
 - `handover` (cloud-api.ts): hands a Workspace over, for Ziffr Cloud
-- `organisationPlanStatus` (plan-status.ts): the Activating your Size page's read of the Size Ziffr Cloud pushed; a signed-in person's page, so a key never reads it
+- `organisationPlanStatus` (plan-status.ts): the Activating your plan page's read of the Plan Ziffr Cloud pushed; a signed-in person's page, so a key never reads it
 - `retentionPreview` (retention-setting.ts): the Metric page's preview; setting a Retention needs the page, the counts and a confirmation, so a program only reads it (spec 0033)
 - `retentionPreviewAll` (retention-setting.ts): the Workspace settings' preview of Apply to existing Metrics (spec 0033)
 - `setRetention` (retention-setting.ts): a Metric's Retention is set on its page, never by a program (spec 0033)

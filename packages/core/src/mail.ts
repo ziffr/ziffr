@@ -13,7 +13,7 @@ import { withActionLink } from "./internal/action-link-mail";
 import { withApprovalNote } from "./internal/approval-note";
 import { STOPPED_REASON } from "./prompt-route";
 import { checkedMailHost } from "./mail-hosts";
-import { MAILBOX_IS_READ, mailboxReplyAddressIf } from "./mailbox";
+import { MAILBOX_IS_READ, mailboxConfigured, mailboxReplyAddressIf } from "./mailbox";
 import { effectiveLimit } from "./limits";
 import { assertMayLeave, heldBack, isPracticeWorkspace, neverRouted, PRACTICE_HELD } from "./practice";
 import { sendingLimit } from "./sending-limit";
@@ -50,7 +50,9 @@ export const OPT_OUT_KINDS = ["prompt", "reminder"];
 /** An email ready to go out: always the plain text, and with the Workspace's Theme also the same words as HTML (branded-email.ts)
  * and its logo as a picture to attach (shown as cid:ziffr-logo). `replyTo` is the Delivery's own reply address, when replies come back.
  * `action` is the address Ziffr itself added to the words: the HTML's button, never taken from the words (mail-links.ts). */
-export type OutgoingMail = { to: string; subject: string; text: string; html?: string; logo?: { content: Buffer; contentType: string }; fromName?: string; replyTo?: string; unsubscribe?: string; action?: MailAction };
+export type OutgoingMail = { to: string; subject: string; text: string; html?: string; logo?: { content: Buffer; contentType: string }; fromName?: string; replyTo?: string; unsubscribe?: string; action?: MailAction;
+  /** A sender of its own instead of ZIFFR_MAIL_FROM, from the Installation's settings only (Tips, spec 0091). */
+  from?: string };
 
 /** Who really stands behind a message that goes to someone outside the Workspace, for its footer: the person, how to
  * reach them, and what they did ("invited you to", "shared a dashboard with you from"). */
@@ -115,8 +117,7 @@ export function mailEnabled(env: Settings): boolean {
 }
 
 // ZIFFR_MAIL_FROM may be "Ziffr <ziffr@example.com>" or just the address.
-function fromAddress(env: Record<string, string | undefined>): string {
-  const raw = env.ZIFFR_MAIL_FROM ?? "";
+function fromAddress(env: Record<string, string | undefined>, raw = env.ZIFFR_MAIL_FROM ?? ""): string {
   return raw.match(/<([^>]+)>\s*$/)?.[1] ?? raw.trim();
 }
 
@@ -173,11 +174,13 @@ export function smtpTransportWith(settings: Settings): MailTransport {
 
 /** The message handed to the SMTP library: sender, parts and headers. */
 export function smtpMessage(mail: OutgoingMail, settings: Settings): SendMailOptions {
-  const name = String(settings.ZIFFR_MAIL_FROM).match(/^\s*([^<]+?)\s*</)?.[1];
+  const sender = mail.from ?? String(settings.ZIFFR_MAIL_FROM);
+  const name = sender.match(/^\s*([^<]+?)\s*</)?.[1];
+  const address = fromAddress(settings, sender);
   const attachments = pictures(mail);
   return {
     // "<Workspace> via Ziffr": the Workspace's name is a label, Ziffr's own sender name stays in it.
-    from: mail.fromName ? { name: headerSafe(`${mail.fromName.replace(/["<>@]/g, "")} via ${name ?? "Ziffr"}`), address: fromAddress(settings) } : name ? { name: headerSafe(name), address: fromAddress(settings) } : fromAddress(settings),
+    from: mail.fromName ? { name: headerSafe(`${mail.fromName.replace(/["<>@]/g, "")} via ${name ?? "Ziffr"}`), address } : name ? { name: headerSafe(name), address } : address,
     to: mail.to, subject: mail.subject, text: mail.text, ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),
     ...(mail.html ? { html: mail.html } : {}),
     ...(attachments.length ? { attachments } : {}),
@@ -215,22 +218,36 @@ export async function sendMail(mail: OutgoingMail, workspaceId: string | null, t
   const settings = await settingsInEffectFresh();
   if (!mailEnabled(settings)) throw new Error("Email is not set up.");
   if (!isAddress(mail.to)) throw new Error("Not one plain email address.");
-  return (await transport(composed({ to: mail.to, subject: headerSafe(mail.subject), text: String(mail.text), ...(mail.html ? { html: mail.html } : {}), ...(mail.logo ? { logo: mail.logo } : {}), ...(mail.fromName ? { fromName: mail.fromName } : {}), ...(mail.replyTo ? { replyTo: mail.replyTo } : {}), ...(mail.unsubscribe ? { unsubscribe: mail.unsubscribe } : {}), ...(mail.action ? { action: mail.action } : {}) }))).messageId;
+  return (await transport(composed({ to: mail.to, subject: headerSafe(mail.subject), text: String(mail.text), ...(mail.html ? { html: mail.html } : {}), ...(mail.logo ? { logo: mail.logo } : {}), ...(mail.fromName ? { fromName: mail.fromName } : {}), ...(mail.from ? { from: mail.from } : {}), ...(mail.replyTo ? { replyTo: mail.replyTo } : {}), ...(mail.unsubscribe ? { unsubscribe: mail.unsubscribe } : {}), ...(mail.action ? { action: mail.action } : {}) }))).messageId;
 }
 
-/** Whether replies by email come back into Ziffr with these settings (spec 0004, ticket #73): sending works,
+/** Whether the signed forward is set up with these settings (spec 0004, ticket #73): sending works,
  * ZIFFR_INBOUND_DOMAIN names the domain replies go to, and ZIFFR_INBOUND_SECRET (32 characters or more) signs what
- * the provider forwards. Pass the settings in effect (or use inboundOn). */
-export function inboundEnabled(env: Settings): boolean {
+ * the provider forwards. What only the forward can do asks this: its endpoint, its test and Quick add addresses. */
+export function forwardEnabled(env: Settings): boolean {
   return mailEnabled(env) && /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(env.ZIFFR_INBOUND_DOMAIN ?? "") && (env.ZIFFR_INBOUND_SECRET ?? "").length >= 32;
+}
+
+/** Whether replies by email come back into Ziffr with these settings, by either way: sending works, and a Mailbox is
+ * set up and read (spec 0083) or the signed forward is. Pass the settings in effect (or use inboundOn). */
+export function inboundEnabled(env: Settings): boolean {
+  return mailEnabled(env) && ((MAILBOX_IS_READ && mailboxConfigured(env)) || forwardEnabled(env));
 }
 
 /** Whether replies by email come back now, by the settings in effect. */
 export const inboundOn = async (): Promise<boolean> => inboundEnabled(await settingsInEffect());
 
+/** Whether the signed forward is set up now, by the settings in effect. */
+export const forwardOn = async (): Promise<boolean> => forwardEnabled(await settingsInEffect());
+
 /** The reply address of a Delivery's token: at the Mailbox where one is set and read (spec 0083), else at the replies domain of
- * these settings. */
-export const replyAddress = (token: string, settings: Settings) => mailboxReplyAddressIf(MAILBOX_IS_READ, token, settings) ?? `reply+${token}@${String(settings.ZIFFR_INBOUND_DOMAIN).toLowerCase()}`;
+ * these settings. Throws where there is neither, so no address is ever made at an empty domain. */
+export function replyAddress(token: string, settings: Settings): string {
+  const atMailbox = mailboxReplyAddressIf(MAILBOX_IS_READ, token, settings);
+  if (atMailbox) return atMailbox;
+  if (!settings.ZIFFR_INBOUND_DOMAIN) throw new Error("No address for replies is set up.");
+  return `reply+${token}@${settings.ZIFFR_INBOUND_DOMAIN.toLowerCase()}`;
+}
 
 /** The state a new Delivery starts in with these settings: queued when it will really be emailed, else it stays in
  * the Outbox. */

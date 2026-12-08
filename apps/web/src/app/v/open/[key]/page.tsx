@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { openViewLink } from "@/lib/view-links";
 import { isNotAnOpen } from "@/lib/count-view";
 import { PresentDashboard } from "@/components/present-dashboard";
-import { PublicSlideshow } from "./slideshow";
+import { oldDeckWords, oldSlidesFor } from "@ziffr/core/old-deck";
+import { OldDeckWords } from "@/decks/old-deck-words";
 import { DashboardReader } from "@/components/dashboard-reader";
 import { formatDate } from "@ziffr/core/format";
 import { themeLook } from "@ziffr/core/theme-look";
@@ -58,7 +59,13 @@ export default async function ViewLinkPage({ params }: { params: Promise<{ key: 
     const drawing = drawLinkDeck(view, await workspaceToday(view.workspaceId ?? "", new Date(view.asOf)));
     return drawing ? <Presenter name={view.name} drawing={drawing} start={0} note={note} /> : gone;
   }
-  if (view.type === "deck") return <PublicSlideshow deck={{ id: view.id, name: view.name, document: view.document, theme_id: view.themeId, footer: view.footer ?? null }} data={view.data} note={note} />;
+  // A deck made with the old editor: the link lists its typed words. The core cut the document to what the link shows;
+  // a frozen copy is cut again by the Metrics it carries. Only the words go to the browser.
+  if (view.type === "deck") {
+    const shows = new Set(view.data.metrics.map((m) => m.id));
+    const slides = oldDeckWords(oldSlidesFor(view.document, (m) => shows.has(m), false).document);
+    return <div className="mx-auto max-w-2xl px-4 py-10"><BrandBar look={look} footer className="mb-8" /><OldDeckWords name={view.name} slides={slides} />{note && <p className="mt-10 text-xs text-muted-foreground">{note}</p>}</div>;
+  }
   return (
     <PresentDashboard
       dashboard={{ id: view.id, name: view.name, owner_id: "", theme_id: view.themeId, role: "viewer", intro: "" }}

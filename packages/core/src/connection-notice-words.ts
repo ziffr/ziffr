@@ -7,7 +7,7 @@ export type ChatService = "telegram" | "slack" | "teams" | "whatsapp";
 
 const SERVICE: Record<ChatService, string> = { telegram: "Telegram", slack: "Slack", teams: "Teams", whatsapp: "WhatsApp" };
 /** What the button that disconnects one's own account is called on the Connectors page. */
-const OWN_DISCONNECT: Record<ChatService, string> = { telegram: "Disconnect", slack: "Forget me on Slack", teams: "Forget me on Teams", whatsapp: "Disconnect WhatsApp" };
+const OWN_DISCONNECT: Record<ChatService, string> = { telegram: "Disconnect", slack: "Forget me on Slack", teams: "Not me", whatsapp: "Disconnect WhatsApp" };
 
 /** Where the page that disconnects an account from an email's link lives, before the link's token. */
 export const DISCONNECT_PATH = "/api/disconnect-chat/";

@@ -49,19 +49,19 @@ describe("a Screen Link", () => {
   it("emails the link to the person who asked, to nobody else, with fixed words, also in their Quiet Hours", async () => {
     const { w, ann, mail, boMail } = await setup();
     await setMyQuietHours(w.actor(ann), { fromHour: 0, toHour: 23, days: [0, 1, 2, 3, 4, 5], timeZone: "UTC" });
-    // A deck that does not exist, or that they may not open: the words name none, and the screen checks on opening.
-    expect(await sendScreenLink(w.actor(ann), "/decks/999999")).toEqual({ state: "sent", words: "Sent. Look in your email." });
+    // A Workflow that does not exist, or that they may not open: the words name none, and the screen checks on opening.
+    expect(await sendScreenLink(w.actor(ann), "/workflows?id=999999")).toEqual({ state: "sent", words: "Sent. Look in your email." });
     const [m, ...rest] = await inbox(mail);
     expect(rest).toHaveLength(0);
     expect(m.Subject).toBe(SCREEN_LINK_SUBJECT);
-    expect(m.Text).toContain("You asked for this link, to open a deck in Acme Trading on a larger screen.");
-    expect(m.Text).toContain("/decks/999999");
+    expect(m.Text).toContain("You asked for this link, to open Workflows in Acme Trading on a larger screen.");
+    expect(m.Text).toContain("/workflows?id=999999");
     expect(m.To.map((t) => t.Address)).toEqual([mail]);
     expect(m.Cc).toHaveLength(0); expect(m.Bcc).toHaveLength(0);
     expect(await inbox(boMail)).toHaveLength(0);
     expect(await deliveriesOf(w.id)).toMatchObject([{ kind: "notice", connector: "email", recipient_id: ann, sender_id: null, mail_state: "sent", not_before: null }]);
     const rows = await auditRowsOf(w.id, "connector.screen_link_sent");
-    expect(rows).toMatchObject([{ details: { screen: "a deck", outcome: "sent" } }]);
+    expect(rows).toMatchObject([{ details: { screen: "Workflows", outcome: "sent" } }]);
     expect(JSON.stringify(rows)).not.toContain(mail);
     expect(JSON.stringify(rows)).not.toContain("999999");
   });
@@ -69,7 +69,7 @@ describe("a Screen Link", () => {
   it("sends nothing for any other address, a program, a Guest, someone outside the Workspace or the demo", async () => {
     const { w, ann } = await setup();
     const guest = await w.person("guest", { email: address("gil") });
-    for (const path of ["https://evil.example/decks/1", "//evil.example", "/decks/1?next=//evil.example", "/metrics", 7, undefined]) {
+    for (const path of ["https://evil.example/analyze", "//evil.example", "/workflows?id=1&next=//evil.example", "/metrics", 7, undefined]) {
       await expect(sendScreenLink(w.actor(ann), path)).rejects.toThrow(Forbidden);
     }
     await expect(sendScreenLink({ ...w.actor(ann), key: { id: "k", scopes: ["values:submit"] } } as unknown as Actor, "/analyze")).rejects.toThrow(Forbidden);

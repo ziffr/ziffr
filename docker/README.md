@@ -67,7 +67,6 @@ All go in `.env` next to `compose.yml`, and all are optional. After changing one
 | `ZIFFR_CLOUD_KEY`, `ZIFFR_CLOUD_URL` | Hosted Ziffr only: the secret that signs Ziffr Cloud's API calls and the Owners' handover (at least 32 characters, environment only), and where Owners are handed over to. Self-hosters leave them unset: trials exist only where the key is set |
 | `ZIFFR_LIMIT_*` (15 variables, listed in `.env.example`) | Sending limits (ticket #516): emails, chat messages, Alerts, values, calls, Webhooks, sign-in links, Contacts and Snapshots per day, hour or minute, each moved within a range and never switched off. Also on the Installation Settings page |
 | `ZIFFR_DELETE_UNUSED_AFTER_DAYS` | With a default limit: days without a sign-in or a value after which a Workspace on it is warned, and deleted 14 days later (30 to 3650; unset: never). Also on the Installation Settings page |
-| `ZIFFR_TLDRAW_LICENSE_KEY` | The license key for tldraw, which draws decks and free layouts: needed to show decks on an `https://` address, and for free layouts to be offered at all (https://tldraw.dev/pricing). It must list your domain. Also on the Installation Settings page |
 | `ZIFFR_TURNSTILE_SITE_KEY`, `ZIFFR_TURNSTILE_SECRET` | Cloudflare Turnstile on the sign-in form: no link is sent before the server has checked the answer with Cloudflare. For any public Ziffr |
 | `ZIFFR_ADMIN_MFA` | `required` makes every Installation Admin enrol an authenticator app and give a code before any page of the panel opens; `off` (the default) does not. Authenticator apps can be set up either way. On Ziffr's own hosted service it is always required |
 | `ZIFFR_SITE_URL`, `ZIFFR_PROXY_HOPS` | Only behind a reverse proxy of your own (see below): the address people reach, such as `https://ziffr.example.com`, and how many proxies add to `X-Forwarded-For` (yours and Caddy: `2`) |
@@ -76,7 +75,7 @@ All go in `.env` next to `compose.yml`, and all are optional. After changing one
 | `ZIFFR_HTTP_PORT`, `ZIFFR_HTTPS_PORT`, `ZIFFR_MAIL_PORT` | Other ports on this machine, when 80, 443 or 8025 are taken |
 | `ZIFFR_IMAGE` | Another image than the version `compose.yml` names, such as `ghcr.io/ziffr/ziffr:X.Y.Z` or one you built |
 | `ZIFFR_TELEGRAM_BOT_TOKEN` | Messages and answers by Telegram, from a bot you made with @BotFather ([Telegram](../docs/guides/telegram.md)). Needs a domain, as Telegram sends answers over https |
-| `ZIFFR_TEAMS_PREVIEW`, `ZIFFR_TEAMS_APP_ID`, `ZIFFR_TEAMS_APP_SECRET`, `ZIFFR_TEAMS_TENANT_ID` | A preview of a Microsoft Teams bot of your own that is still being built; leave them unset. Needs all four and a domain |
+| `ZIFFR_TEAMS_APP_ID`, `ZIFFR_TEAMS_APP_SECRET`, `ZIFFR_TEAMS_TENANT_ID` | Microsoft Teams with a bot of your own ([Microsoft Teams](../docs/guides/teams.md)). Needs all three and a domain |
 | Slack, replies by email, `ZIFFR_USER_GUIDE_URL` | As in [`.env.example`](../.env.example) and their guides |
 | `ZIFFR_JWT_SECRET`, `ZIFFR_DB_PASSWORD`, `ZIFFR_JOB_SECRET`, `ZIFFR_SECRETS_KEY`, `ZIFFR_AUTH_HOOK_SECRET` (signs Auth's Send Email Hook, through which Ziffr sends sign-in links with the mail server in effect; inside the stack the app answers to `host.docker.internal` for it, so that name does not reach this machine from the app) | Only if you keep keys in a secret store instead: a value set here wins over the one made on the first start. Set them before the first start; the database password cannot change afterwards this way |
 
@@ -163,7 +162,6 @@ Try a restore once, on a spare machine or folder, before you rely on the backup:
 - [ ] Backups of `ziffr_db` and `ziffr_keys`, and one restore tried
 - [ ] The demo off (the default on a domain), unless you set `ZIFFR_DEMO=1` to offer it; a demo that visitors may change only as a demo-only Ziffr, with the [checklist](../docs/guides/self-hosting.md#before-you-open-it-a-checklist) done
 - [ ] The workspace's time zone and run hour set on the Team page; after the run hour, the Workflows page shows a run "by the clock"
-- [ ] Decks (with `https://`) and free layouts (everywhere): they need a tldraw license key for your domain (https://tldraw.dev/pricing: a free 100-day trial, commercial and hobby licenses). Enter it on the Installation settings page under **Slide editor**, or as `ZIFFR_TLDRAW_LICENSE_KEY` in `.env`
 
 ## Building the image yourself
 

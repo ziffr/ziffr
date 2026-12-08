@@ -1,4 +1,4 @@
-// Size and usage (spec 0029, ticket #266; GLOSSARY: Workspace Limit, Size): what a Workspace's Owners and Admins see
+// Plan and usage (spec 0029, ticket #266; GLOSSARY: Workspace Limit, plan): what a Workspace's Owners and Admins see
 // of its limit, the note people see on the New Metric form near the limit, the banner while it is over, and the two
 // emails to Owners when the 14 days over the limit start and end. Only numbers of the actor's own Workspace: never
 // another Workspace's, never a price or a payment detail, which Ziffr does not hold (ADR 0013).
@@ -7,7 +7,7 @@ import { db } from "./db";
 import { deliverNotice } from "./deliveries";
 import { graceNow, limitOf, limitRule, metricCount, nextGraceOn, roomOf } from "./workspace-limits";
 
-/** A Workspace's Size and usage: how many Metrics it holds, its limit and the name to show, its room over the limit,
+/** A Workspace's Plan and usage: how many Metrics it holds, its limit and the name to show, its room over the limit,
  * when it went over and when new Metrics start to wait, whether they wait now, and a coming change if one is set. */
 export type Usage = {
   metrics: number;
@@ -46,9 +46,9 @@ async function usageOf(ws: string): Promise<Usage> {
   };
 }
 
-/** Size and usage for Workspace settings and the banner: Owners and Admins only. */
+/** Plan and usage for the Plan page and the banner: Owners and Admins only. */
 export async function sizeAndUsage(actor: Actor): Promise<Usage> {
-  if (actor.key || (actor.role !== "owner" && actor.role !== "admin")) throw new Forbidden("Only Owners and Admins see the Size and usage.");
+  if (actor.key || (actor.role !== "owner" && actor.role !== "admin")) throw new Forbidden("Only Owners and Admins see the plan and usage.");
   return usageOf(actor.workspaceId);
 }
 
@@ -72,7 +72,7 @@ export const dayWords = (iso: string): string => new Date(iso).toLocaleDateStrin
 /** The banner's words for Owners and Admins while the Workspace is over its limit, else null. Pure. */
 export function overLimitBanner(u: Usage): string | null {
   if (u.limit === null || !u.overSince || u.metrics <= u.limit) return null;
-  const size = u.label ? `its Size ${u.label}` : "its limit";
+  const size = u.label ? `its ${u.label} plan` : "its limit";
   const holds = `This Workspace holds ${u.metrics.toLocaleString("en-US")} Metrics, more than the ${u.limit.toLocaleString("en-US")} ${size} allows.`;
   return u.waiting
     ? `${holds} New Metrics wait now${u.nextGraceOn ? `; the next ${u.graceDays} days over the limit are possible from ${dayWords(u.nextGraceOn)}` : ""}. Everything else keeps working.`
@@ -97,7 +97,7 @@ export async function sendLimitNotices(now: Date = new Date()): Promise<number> 
     const { data: owners } = await db().from("memberships").select("user_id").eq("workspace_id", due.workspace_id).eq("role", "owner");
     const { subject, text } = noticeWords(due.kind, u);
     for (const o of owners ?? []) {
-      await deliverNotice(due.workspace_id, { recipientId: o.user_id as string, senderId: null, subject, text, link: "/settings/workspace#size" });
+      await deliverNotice(due.workspace_id, { recipientId: o.user_id as string, senderId: null, subject, text, link: "/settings/plan" });
       sent++;
     }
   }
@@ -106,8 +106,8 @@ export async function sendLimitNotices(now: Date = new Date()): Promise<number> 
 
 /** The words of the two emails. */
 function noticeWords(kind: "started" | "ended", u: Usage): { subject: string; text: string } {
-  const size = u.label ? `its Size ${u.label}` : "its limit";
+  const size = u.label ? `its ${u.label} plan` : "its limit";
   return kind === "started"
-    ? { subject: "Your Workspace is over its limit", text: `Your Workspace holds ${u.metrics} Metrics, more than the ${u.limit} ${size} allows. Until ${dayWords(u.graceEnds!)} new Metrics can still be made, up to ${u.room}. After that they wait until it holds fewer than ${u.limit}. Everything else keeps working, and values keep arriving. Archive Metrics you no longer track, or change the Size.` }
-    : { subject: "New Metrics now wait in your Workspace", text: `The ${u.graceDays} days over the limit have ended. Your Workspace holds ${u.metrics} Metrics and ${size} allows ${u.limit}, so new Metrics wait until it holds fewer. Everything else keeps working, and values keep arriving. Archive Metrics you no longer track, or change the Size.` };
+    ? { subject: "Your Workspace is over its limit", text: `Your Workspace holds ${u.metrics} Metrics, more than the ${u.limit} ${size} allows. Until ${dayWords(u.graceEnds!)} new Metrics can still be made, up to ${u.room}. After that they wait until it holds fewer than ${u.limit}. Everything else keeps working, and values keep arriving. Archive Metrics you no longer track, or change the plan.` }
+    : { subject: "New Metrics now wait in your Workspace", text: `The ${u.graceDays} days over the limit have ended. Your Workspace holds ${u.metrics} Metrics and ${size} allows ${u.limit}, so new Metrics wait until it holds fewer. Everything else keeps working, and values keep arriving. Archive Metrics you no longer track, or change the plan.` };
 }

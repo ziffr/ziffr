@@ -35,6 +35,7 @@ import { firstAsksFor } from "@ziffr/core/first-asks";
 import { WhoSubmits } from "./who-submits";
 import { StopNotes } from "./stop-notes";
 import { SourcesEditor } from "./sources-editor";
+import { whatsAppPreviewOn } from "@ziffr/core/whatsapp-connection";
 import { EditDetails } from "./edit-details";
 import { MetricTagChips, MetricTagsRow } from "./metric-tags";
 import { currentActor, viewerId } from "@/lib/viewer";
@@ -80,7 +81,7 @@ import { moneyUnit } from "@ziffr/core/units";
 import { workspaceProfile } from "@ziffr/core/workspace-settings";
 import { NotApprovedMark, SoFarMark } from "@/views/approval-mark";
 import { countView } from "@/lib/count-view";
-import { teamsPreview } from "@ziffr/core/teams-api";
+import { teamsOffered } from "@ziffr/core/teams-api";
 import { PhoneAwareLink } from "@/components/phone-menu";
 
 // What the forecast and the analyses of a daily Metric work from.
@@ -165,6 +166,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
   if (!visible.has(metric.id)) return <NotShared metric={{ id: metric.id, name: metric.name }} owner={peopleById[metric.owner_id]} />;
   // These reads do not depend on each other: they start together, and are awaited where the page needs them.
+  const teams = await teamsOffered(actor.workspaceId);
   const readyP = tab === "analysis" ? readyFor(actor, metric.id) : Promise.resolve([] as Awaited<ReturnType<typeof readyFor>>);
   const seriesValuesP = getSeriesValues([metric.id]);
   const canEditP = metric.owner_id === viewer ? Promise.resolve(true) : canEditMetric(actor, metric.id);
@@ -297,7 +299,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           <LatestFigures metric={metric} shown={shown} values={all} kind={kind} resolve={resolve} mark={mark} yearStart={yearStart} numberStyle={numberStyle} attainmentMethod={attainmentMethod} />
           {notes && <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />}
           {derivedProblem || points.length === 0 ? (
-            <NoValues metric={metric} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={record} />
+            <NoValues metric={metric} teams={teams} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={record} />
           ) : (
             <MetricWorkspace numberStyle={numberStyle} metric={shown} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} people={people} viewer={viewer} yearStart={yearStart} />
           )}
@@ -349,7 +351,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
               <NumbersGroup metric={{ period: metric.period, format: metric.format, unit: metric.unit, decimals: metric.decimals, polarity: metric.polarity, attainment_method: metric.attainment_method }} now={now} yearStart={yearStart} attainmentMethod={attainmentMethod} />
               {!metric.formula && (
                 <SettingsGroup title="Where values come from">
-                  <Row k="Values arrive by" help={<>The ways an answer is accepted. A request for a value goes only by a way ticked here. Each person chooses which of these they use in their own settings. <PhoneAwareLink plain href="/connectors/who-gets-what" className="underline">Who gets what, where</PhoneAwareLink></>}>{canEdit ? <SourcesEditor metricId={metric.id} sources={metric.sources} offerTeams={teamsPreview()} /> : metric.sources.filter((s) => s !== "teams" || teamsPreview()).map((s) => SOURCE_LABEL[s]).join(", ") || "None"}</Row>
+                  <Row k="Values arrive by" help={<>The ways an answer is accepted. A request for a value goes only by a way ticked here. Each person chooses which of these they use in their own settings. <PhoneAwareLink plain href="/connectors/who-gets-what" className="underline">Who gets what, where</PhoneAwareLink></>}>{canEdit ? <SourcesEditor metricId={metric.id} sources={metric.sources} offerTeams={teams} offerWhatsApp={whatsAppPreviewOn()} /> : metric.sources.filter((s) => (s !== "teams" || teams) && (s !== "whatsapp" || whatsAppPreviewOn())).map((s) => SOURCE_LABEL[s]).join(", ") || "None"}</Row>
                   <Row k="A second value">{RULE_LABEL[metric.submission_rule]}</Row>
                   <Row k={ASK_NOTE_SETTING}>{ASK_NOTE_LABEL[metric.ask_note ?? ASK_NOTE_DEFAULT]}</Row>
                 </SettingsGroup>

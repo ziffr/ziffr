@@ -21,13 +21,13 @@ const press = async (text: string) => { await act(async () => { byText(text)!.cl
 
 describe("LargerScreenNote", () => {
   it("says it is easier on a larger screen, why, and offers both ways on, on a phone only", async () => {
-    await show("/decks/3", true, { href: "/decks/3/present" });
+    await show("/dashboards/3", true, { href: "/dashboards/3/present" });
     const note = host.querySelector('[role="note"]')!;
     expect(note.className).toContain("sm:hidden");
     expect(note.textContent).toContain("This is easier on a larger screen.");
-    expect(note.textContent).toContain("On a phone you can read and present this deck.");
+    expect(note.textContent).toContain("Dashboards are laid out with a mouse or a trackpad.");
     expect(byText("Send me the link")).toBeTruthy();
-    expect(byText("Look at it")!.getAttribute("href")).toBe("/decks/3/present");
+    expect(byText("Look at it")!.getAttribute("href")).toBe("/dashboards/3/present");
   });
 
   it("sends the path and nothing else, says what became of it and does not send twice", async () => {

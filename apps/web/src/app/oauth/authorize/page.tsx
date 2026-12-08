@@ -55,6 +55,9 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
       </Message>
     );
   }
+  // A Guest connects no assistant (a Guest creates nothing): only the workspaces they are more than a Guest in are offered.
+  const open = workspaces.filter((w) => w.role !== "guest");
+  if (!open.length) return <Message title="Guests cannot connect assistants">You are a Guest in your workspaces. Ask an Owner or Admin to make you a Member, then press Connect in your assistant again.</Message>;
   const current = await currentWorkspaceId();
   const target = new URL(request.redirectUri);
   return (
@@ -63,8 +66,8 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
       clientName={request.client.name}
       returnHost={target.host}
       onThisComputer={target.protocol === "http:"}
-      workspaces={workspaces.map((w) => ({ id: w.id, name: w.name, canCreate: w.role !== "guest" }))}
-      currentWorkspace={current}
+      workspaces={open.map((w) => ({ id: w.id, name: w.name, canCreate: true }))}
+      currentWorkspace={open.some((w) => w.id === current) ? current : open[0].id}
       requested={request.scopes}
       endsOn={inDays(DEFAULT_CONNECTION_DAYS)}
       latest={inDays(365)}

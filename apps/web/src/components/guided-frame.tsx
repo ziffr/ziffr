@@ -16,6 +16,8 @@ export function FullLoadLink({ children, ...props }: React.ComponentProps<"a">) 
 export const FRAME_TAP = "h-11 md:h-9";
 
 type FrameProps = {
+  /** A row without a number above the steps, such as "Welcome": current before the first step, then done. */
+  lead?: string;
   /** The names of the steps, in order. */
   steps: string[];
   /** The step on screen, from 0; -1 before the first, the number of steps after the last. */
@@ -37,7 +39,7 @@ type FrameProps = {
 };
 
 /** The steps and answers beside a screen, and Back and the ways out. */
-export function GuidedFrame({ steps, current, answers, ways, onBack, wide, counter = true, notice, children }: FrameProps) {
+export function GuidedFrame({ lead, steps, current, answers, ways, onBack, wide, counter = true, notice, children }: FrameProps) {
   const within = current >= 0 && current < steps.length;
   const Body = notice ? "div" : "main";
   return (
@@ -46,8 +48,14 @@ export function GuidedFrame({ steps, current, answers, ways, onBack, wide, count
       <aside className="sticky top-0 hidden h-svh w-64 shrink-0 flex-col gap-6 overflow-y-auto border-r border-sidebar-border bg-sidebar p-4 text-sidebar-foreground md:flex">
         <Wordmark ground="sidebar" className="h-7" />
         <ol className="space-y-1 text-sm">
+          {lead && (
+            <li aria-current={current < 0 ? "step" : undefined} className={cn("flex items-center gap-2 rounded-[var(--radius-control)] px-2 py-1.5", current < 0 ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : "text-sidebar-foreground/70")}>
+              <span aria-hidden className="flex size-4 shrink-0 items-center justify-center">{current >= 0 && <Check className="size-4" />}</span>
+              <span className="min-w-0 break-words">{lead}{current >= 0 && <span className="sr-only">, done</span>}</span>
+            </li>
+          )}
           {steps.map((name, i) => (
-            <li key={i} aria-current={i === current ? "step" : undefined} className={cn("flex items-center gap-2 rounded-[var(--radius-control)] px-2 py-1.5", i === current ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : "text-muted-foreground")}>
+            <li key={i} aria-current={i === current ? "step" : undefined} className={cn("flex items-center gap-2 rounded-[var(--radius-control)] px-2 py-1.5", i === current ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : "text-sidebar-foreground/70")}>
               <span aria-hidden className="flex size-4 shrink-0 items-center justify-center tabular-nums">{i < current ? <Check className="size-4" /> : i + 1}</span>
               <span className="min-w-0 break-words">{name}{i < current && <span className="sr-only">, done</span>}</span>
             </li>

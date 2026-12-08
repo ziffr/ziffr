@@ -7,7 +7,7 @@
 // Security: only Owners and Admins, never through a key, never in the demo, only in their Workspace. A browser names
 // ids, versions, keys, typed names, addresses and numbers: their shape and size are checked here, an address is looked up among
 // the people of this Workspace only, and pack-start-plan.ts and the Set up check every id again. Everything is made
-// through the operation a person uses by hand (addContact, setUpStep, saveSeriesRows, createFilledDeck,
+// through the operation a person uses by hand (addContact, setUpStep, saveSeriesRows, makeDeckFromTemplate,
 // joinPeriodWorkflows), so rights, limits and the Audit Log apply. No invitation is made, no first request is sent
 // (askNow is never set) and nothing is shared unless ticked: whoever was named is asked by their Workflow's next run.
 // What comes back names only what this Owner or Admin may see: the Pack's words, the people of the Workspace by name,
@@ -19,7 +19,6 @@ import { db } from "./db";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { visibleMetricIds } from "./access";
 import { nextAskingRun } from "./asking-schedule";
-import { createFilledDeck } from "./deck-templates";
 import { templateSlots } from "./dashboard-template-file";
 import { fillsComplete } from "./team-templates";
 import { feedTemplates, type FeedTemplateInfo } from "./feed-template-download";
@@ -447,19 +446,12 @@ async function writeTargets(actor: Actor, d: StartDeclarations, targets: StartPl
 /** A Pack's Deck Template's Slots filled with the Metrics made from the entries they suggest. */
 const deckFills = (t: StartDeck, madeFor: (key: string | null | undefined) => number[]) => t.slots.map((s) => madeFor(s.suggests).slice(0, s.multiple ? 50 : 1));
 
-/** How the person taking a set-up step may be served: `slideEditor` false says that a Deck drawn in the slide editor
- * would not show to them (no license key where one is needed), so none is made. */
-export type PackStartView = { slideEditor?: boolean };
-
-/** Why a drawn deck is left out where the slide editor shows nothing. */
-const NO_SLIDE_EDITOR = "Its slides are drawn in the slide editor, and this Ziffr has no license key for it.";
-
-/** The decks Ziffr was to make of which these Metrics carry not one slide, and the drawn ones passed over where the
- * slide editor shows nothing, as left out of the set-up. Worked out from what is there, so every press says the same.
+/** The decks Ziffr was to make of which these Metrics carry not one slide, a template drawn in the old editor that
+ * names no Metric among them, as left out of the set-up. Worked out from what is there, so every press says the same.
  * Visibility: names the Pack's own deck, never a Metric. */
-async function decksWithoutSlides(actor: Actor, installId: number, d: StartDeclarations, made: MadeThing[], metrics: { id: number; key: string }[], all: Metric[], seen: Set<number>, view: PackStartView): Promise<{ name: string; why: string }[]> {
+async function decksWithoutSlides(actor: Actor, installId: number, d: StartDeclarations, made: MadeThing[], metrics: { id: number; key: string }[], all: Metric[], seen: Set<number>): Promise<{ name: string; why: string }[]> {
   const missing = startSelection(d).decks.filter((t) => !made.some((x) => x.kind === "deck" && x.key === t.key));
-  const drawn = view.slideEditor === false ? missing.filter((t) => !t.made).map((t) => ({ name: t.name, why: NO_SLIDE_EDITOR })) : [];
+  const drawn = missing.filter((t) => !t.made && !t.slots.length).map((t) => ({ name: t.name, why: "It names no number, so there are no slides to make from it." }));
   const wanted = missing.filter((t) => t.made);
   if (!wanted.length) return drawn;
   const { data, error } = await db().from("team_templates").select("pack_key, body").eq("workspace_id", actor.workspaceId).eq("pack_install_id", installId).eq("kind", "deck");
@@ -480,11 +472,10 @@ async function decksWithoutSlides(actor: Actor, installId: number, d: StartDecla
   }));
 }
 
-/** Makes each Deck whose Slots the Pack's entries fill, once, owned by the person setting up. A made deck without a
- * single slide to make, and a drawn one where the slide editor shows nothing, is passed over, and the result says so
- * (decksWithoutSlides). */
-async function makeDecks(actor: Actor, installId: number, d: StartDeclarations, b: Blueprint, made: Made, kept: GuidedRecord, view: PackStartView) {
-  const wanted = startSelection(d).decks.filter((t) => (t.made || view.slideEditor !== false) && !kept.madeBefore.some((x) => x.kind === "deck" && x.key === t.key));
+/** Makes each Deck whose Slots the Pack's entries fill, once, owned by the person setting up. A deck without a single
+ * slide to make is passed over, and the result says so (decksWithoutSlides). */
+async function makeDecks(actor: Actor, installId: number, d: StartDeclarations, b: Blueprint, made: Made, kept: GuidedRecord) {
+  const wanted = startSelection(d).decks.filter((t) => !kept.madeBefore.some((x) => x.kind === "deck" && x.key === t.key));
   if (!wanted.length) return;
   const { data, error } = await db().from("team_templates").select("id, pack_key, name").eq("workspace_id", actor.workspaceId).eq("pack_install_id", installId).eq("kind", "deck");
   if (error) throw new Error("The Pack's Deck Templates could not be read.");
@@ -496,7 +487,7 @@ async function makeDecks(actor: Actor, installId: number, d: StartDeclarations, 
     const input = { template: Number(template.id), name: String(template.name), fills };
     let id: number;
     try {
-      id = t.made ? (await makeDeckFromTemplate(actor, input)).id : await createFilledDeck(actor, input);
+      id = (await makeDeckFromTemplate(actor, input)).id;
     } catch (e) {
       if (e instanceof NoSlide) continue;
       throw e;
@@ -522,7 +513,7 @@ async function named(actor: Actor, table: "dashboards" | "decks" | "workflows", 
 }
 
 /** What a finished set-up made, read from what is there now, so that a second press answers the same. */
-async function resultOf(actor: Actor, source: Source, installId: number, setupId: number, choices: StartChoices, view: PackStartView): Promise<PackStartResult> {
+async function resultOf(actor: Actor, source: Source, installId: number, setupId: number, choices: StartChoices): Promise<PackStartResult> {
   const ws = actor.workspaceId;
   const d = source.declarations;
   const [made, all, people, clock, context, room, trial, mail] = await Promise.all([
@@ -575,7 +566,7 @@ async function resultOf(actor: Actor, source: Source, installId: number, setupId
       return who ? [{ position: h.position, name: h.name, line: h.line, for: { id: who.id, name: who.name }, approves: h.places.includes("approve") }] : [];
     }),
     invite: plan.invite.flatMap((i) => { const who = known(i.person); return who?.kind === "contact" ? [{ id: who.id, name: who.name, role: i.role }] : []; }),
-    leftOut: [...plan.leftOut, ...(await decksWithoutSlides(actor, installId, d, made, metrics, all, seen, view))],
+    leftOut: [...plan.leftOut, ...(await decksWithoutSlides(actor, installId, d, made, metrics, all, seen))],
     notes: [...plan.notes, ...(stoppedNote ? [stoppedNote] : [])],
     targets: metrics.filter((m) => targeted.has(`${m.key} ${m.line ?? ""}`) && series.some((s) => Number(s.metric_id) === m.id)).length,
     source: system ? choices.source ?? null : null,
@@ -619,8 +610,8 @@ async function checkedPlan(actor: Actor, source: Source, answers: StartChoices, 
 
 /** What the check screen shows for these answers (Owners and Admins): the plan as `startPackStep` would make it, with
  * typed addresses found among the people here (one's own is “I do”) and the Workspace's real room. `problems` says why
- * it cannot be set up. A drawn deck that `view` says would not be made is not listed. Writes nothing. */
-export async function checkStart(actor: Actor, ref: PackStartRef, choices: StartChoices, view: PackStartView = {}): Promise<StartPlan> {
+ * it cannot be set up. Writes nothing. */
+export async function checkStart(actor: Actor, ref: PackStartRef, choices: StartChoices): Promise<StartPlan> {
   assertSetsUp(actor);
   const answers = cleanChoices(choices);
   const source = await sourceOf(actor, ref);
@@ -629,10 +620,7 @@ export async function checkStart(actor: Actor, ref: PackStartRef, choices: Start
   const plan = await checkedPlan(actor, source, answers, open);
   const taken = states.some((s) => s !== open && (s.finished || s.made > 0)) ? SET_UP : null;
   const why = source.blocked ?? taken ?? (await ended(actor));
-  // As makeDecks passes them over.
-  const skipped = new Set(view.slideEditor === false ? startSelection(source.declarations).decks.filter((t) => !t.made).map((t) => t.key) : []);
-  const shown = { ...plan, decks: plan.decks.filter((d) => !skipped.has(d.key)) };
-  return why ? { ...shown, problems: [why, ...plan.problems] } : shown;
+  return why ? { ...plan, problems: [why, ...plan.problems] } : plan;
 }
 
 /** What the preview of a Pack draws: its entries for Sample Data, and its first dashboard, or, for a Pack without one,
@@ -718,7 +706,7 @@ async function noteProvidersAsked(actor: Actor): Promise<void> {
 /** Takes one step of the guided set-up of a Pack (Owners and Admins). Everything is checked before anything is written.
  * While it answers `done: false`, send the same choices with its `run`. A step that stops leaves what was made, and
  * the same call without `run` (Try again) makes only what is missing; so does a second press. Sends nothing. */
-export async function startPackStep(actor: Actor, ref: PackStartRef, choices: StartChoices, run: SetupRun | null = null, view: PackStartView = {}): Promise<PackStartStep> {
+export async function startPackStep(actor: Actor, ref: PackStartRef, choices: StartChoices, run: SetupRun | null = null): Promise<PackStartStep> {
   assertSetsUp(actor);
   const answers = cleanChoices(choices);
   let source = await sourceOf(actor, ref);
@@ -726,7 +714,7 @@ export async function startPackStep(actor: Actor, ref: PackStartRef, choices: St
   const people = peopleMark(source.pack.id, answers);
   const stands = await standing(actor, source.installId);
   const { done } = stands;
-  if (done && done.by === actor.personId && done.mark === mark) return { done: true, result: await resultOf(actor, source, source.installId!, done.id, answers, view) };
+  if (done && done.by === actor.personId && done.mark === mark) return { done: true, result: await resultOf(actor, source, source.installId!, done.id, answers) };
   const refused = source.blocked ?? stands.blocked ?? (await ended(actor));
   if (refused) throw new Refused(refused);
   // What is about to be installed is the file the person looked at and confirmed, or nothing is.
@@ -761,7 +749,7 @@ export async function startPackStep(actor: Actor, ref: PackStartRef, choices: St
         await kept.beat();
         await joinPeriodWorkflows(actor, b.metrics.filter((m) => !isComputed(m.entry) && !m.workflow && m.submitters.length > 0).map((m) => madeId(metrics, m)));
         await writeTargets(actor, source.declarations, plan.targets, b, metrics, kept.beat);
-        await makeDecks(actor, installId, source.declarations, b, metrics, kept, view);
+        await makeDecks(actor, installId, source.declarations, b, metrics, kept);
       },
     });
     if (!step.done) {
@@ -769,7 +757,7 @@ export async function startPackStep(actor: Actor, ref: PackStartRef, choices: St
       return { done: false, run: { id: kept.id, step: kept.step }, made: step.made, of: step.of };
     }
     await noteProvidersAsked(actor);
-    return { done: true, result: await resultOf(actor, source, installId, kept.id, answers, view) };
+    return { done: true, result: await resultOf(actor, source, installId, kept.id, answers) };
   } catch (e) {
     await kept.stop().catch((again: unknown) => console.error("A guided set-up's record could not be let go:", again));
     throw stopped(e, added, installedNow);

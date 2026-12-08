@@ -1,0 +1,309 @@
+// Tips against the database (GLOSSARY: Tip; spec 0091): the right next Tip for each kind of person, none for those who
+// get none, the person's own switch, the Installation Admin's switch, when Home asks, the rhythm, and that erasing a person
+// removes what was kept.
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Forbidden } from "./actor";
+import { createDashboard } from "./dashboards";
+import { db } from "./db";
+import { erasePerson } from "./erase-person";
+import { MADE_DECKS_ON } from "./made-decks-on";
+import { DEMO_WORKSPACE_ID } from "./team";
+import { workspace } from "./test/db-fixtures";
+import { nextTip, setTipChoice, tipChoice, tipsOn, tipsQuestionDue } from "./tips";
+import { tipDueAt, TIPS } from "./tips-list";
+
+const made: (() => Promise<unknown>)[] = [];
+const savedSwitch = process.env.ZIFFR_TIPS;
+beforeAll(() => { process.env.ZIFFR_SECRETS_KEY ??= Buffer.alloc(32, 61).toString("base64"); process.env.ZIFFR_TIPS = "true"; });
+afterAll(async () => {
+  if (savedSwitch === undefined) delete process.env.ZIFFR_TIPS; else process.env.ZIFFR_TIPS = savedSwitch;
+  for (const undo of made.reverse()) await undo();
+});
+
+const DAY = 86_400_000;
+const T0 = new Date();
+/** `days` after the yes every test gives at T0. */
+const after = (days: number) => new Date(T0.getTime() + days * DAY);
+const HOSTED = { ZIFFR_SITE_URL: "https://ziffr.example.test" };
+
+/** Gives a person a sign-in of their own and returns its id. */
+async function account(personId: string): Promise<string> {
+  const email = `tip-${randomUUID().slice(0, 8)}@example.test`;
+  const { data, error } = await db().auth.admin.createUser({ email, password: randomUUID(), email_confirm: true });
+  if (error) throw error;
+  made.push(() => db().auth.admin.deleteUser(data.user!.id));
+  await db().from("profiles").update({ auth_user_id: data.user!.id, email }).eq("id", personId).throwOnError();
+  return data.user!.id;
+}
+
+async function space(options: { practice?: boolean } = {}) {
+  const w = await workspace("Tips", options);
+  made.push(w.cleanup);
+  return w;
+}
+
+/** A yes given at T0, as stored. */
+const yes = (personId: string) => db().from("tip_choices").upsert({ person_id: personId, wants: true, chosen_at: T0.toISOString(), chosen_where: "home" }).throwOnError();
+const next = async (personId: string, days = 30, env: Record<string, string> = HOSTED) => (await nextTip(personId, { now: after(days), env }))?.id ?? null;
+const sent = (personId: string, tip: string, days: number) => db().from("tips_sent").insert({ person_id: personId, tip, sent_at: after(days).toISOString() }).throwOnError();
+const FIRST_FOR_ANYONE = MADE_DECKS_ON ? "deck" : "assistant";
+
+describe("the next Tip", () => {
+  it("walks through what a Metric Owner can use and has not used yet", async () => {
+    const w = await space();
+    const me = await w.person("owner");
+    const ben = await w.person("member");
+    await account(me);
+    await yes(me);
+    expect(await next(me)).toBe(FIRST_FOR_ANYONE);
+
+    const { data: flow } = await db().from("workflows").insert({ owner_id: me, name: "Monthly", config: { dueWorkingDays: 0, steps: [] }, workspace_id: w.id }).select("id").single().throwOnError();
+    const m = await w.metric(me, { workflow_id: flow!.id });
+    await w.token(m.id, ben);
+    await w.token(m.id, me);
+
+    // Asked by a way that takes replies, then answered that way.
+    await db().from("deliveries").insert({ workspace_id: w.id, connector: "email", recipient_id: me, kind: "prompt", subject: "s", body: "b", mail_state: "outbox", answer_source: "mail" }).throwOnError();
+    expect(await next(me, 30)).toBe("reply");
+    await db().from("observations").insert({ workspace_id: w.id, metric_id: m.id, period_start: "2026-01-01", value: 1, submitter_id: me, source: "mail" }).throwOnError();
+    expect(await next(me)).toBe("stand-in");
+
+    await db().from("tokens").update({ stand_in_id: me }).eq("metric_id", m.id).eq("submitter_id", ben).throwOnError();
+    expect(await next(me)).toBe("alert");
+
+    await db().from("alerts").insert({ workspace_id: w.id, person_id: me, metric_id: m.id, kind: "missing_after_due" }).throwOnError();
+    expect(await next(me)).toBe("spreadsheet");
+
+    await db().from("intake_log").insert({ workspace_id: w.id, metric_id: m.id, sender_id: me, sender: "Me", source: "web_form", raw: "1", marks: ["paste"], outcome: "recorded", detail: "", observation_id: await w.value(m.id, "2026-02-01", 2, me) }).throwOnError();
+    expect(await next(me)).toBe(FIRST_FOR_ANYONE);
+
+    const dashboard = await createDashboard(w.actor(me), "Overview");
+    expect(await next(me)).toBe("snapshot");
+    await db().from("dashboard_snapshots").insert({ workspace_id: w.id, dashboard_id: dashboard, taken_by: me, automatic: false, period_kind: "month", period_start: "2026-01-01", period_end: "2026-01-31", label: "January 2026", frozen: {} }).throwOnError();
+    expect(await next(me)).toBe(FIRST_FOR_ANYONE);
+
+    await db().from("decks").insert({ workspace_id: w.id, owner_id: me, name: "Board" }).throwOnError();
+    expect(await next(me)).toBe("assistant");
+    // An Installation that serves no assistants never names them.
+    expect(await next(me, 30, {})).toBeNull();
+  });
+
+  it("names a Metric's things only to who can see it, and a Snapshot only to who can keep one", async () => {
+    const w = await space();
+    const boss = await w.person("owner");
+    const me = await w.person("member");
+    await account(me);
+    await yes(me);
+    const hidden = await w.metric(boss);
+    await createDashboard(w.actor(boss), "Theirs");
+    expect(await next(me)).toBe(FIRST_FOR_ANYONE);
+    await w.share(hidden.id, me);
+    expect(await next(me)).toBe("alert");
+  });
+
+  it("is never one the person already had, and waits for its day", async () => {
+    const w = await space();
+    const me = await w.person("admin");
+    await account(me);
+    await yes(me);
+    expect(await next(me, 0.5)).toBeNull();
+    expect(await next(me, 1)).toBe(FIRST_FOR_ANYONE);
+    await sent(me, FIRST_FOR_ANYONE, 1);
+    expect(await next(me, 3)).toBeNull();
+    expect(await next(me, 4)).toBe(MADE_DECKS_ON ? "assistant" : null);
+  });
+});
+
+describe("who gets none", () => {
+  /** A person who would get a Tip, each case then taking one thing away. */
+  async function ready() {
+    const w = await space();
+    const me = await w.person("member");
+    const authId = await account(me);
+    await yes(me);
+    expect(await next(me)).toBe(FIRST_FOR_ANYONE);
+    return { w, me, authId };
+  }
+
+  it("without a yes, or after a no", async () => {
+    const { w, me } = await ready();
+    await setTipChoice(w.actor(me, "member"), false, "settings");
+    expect(await next(me)).toBeNull();
+    await db().from("tip_choices").delete().eq("person_id", me).throwOnError();
+    expect(await next(me)).toBeNull();
+  });
+
+  it("a Guest, a Contact, or someone without a sign-in", async () => {
+    const { w, me } = await ready();
+    await w.setRole(me, "guest");
+    expect(await next(me)).toBeNull();
+
+    const contact = await w.contact({ email: "c@example.test" });
+    await yes(contact);
+    expect(await next(contact)).toBeNull();
+
+    const unsigned = await w.person("member");
+    await yes(unsigned);
+    expect(await next(unsigned)).toBeNull();
+  });
+
+  it("a blocked person", async () => {
+    const { me, authId } = await ready();
+    await db().auth.admin.updateUserById(authId, { ban_duration: "1h" });
+    expect(await next(me)).toBeNull();
+  });
+
+  it("an account waiting to be deleted", async () => {
+    const { me } = await ready();
+    const at = new Date().toISOString();
+    await db().from("account_deletions").insert({ person_id: me, code_hash: "1".repeat(64), code_expires_at: at, confirmed_at: at, path: "later", run_at: after(14).toISOString() }).throwOnError();
+    expect(await next(me)).toBeNull();
+  });
+
+  it("someone whose only Workspace is closed, an ended trial or a Practice Workspace", async () => {
+    const { w, me } = await ready();
+    await w.trial("2026-01-01");
+    expect(await next(me)).toBeNull();
+
+    const practice = await space({ practice: true });
+    const learner = await practice.person("owner", { id: practice.practiceFor! });
+    await account(learner);
+    await yes(learner);
+    expect(await next(learner)).toBeNull();
+  });
+
+  it("anyone in the demo", async () => {
+    const demo = { personId: "sara", workspaceId: DEMO_WORKSPACE_ID, role: "owner" as const };
+    expect(await tipChoice(demo)).toEqual({ offered: false, wants: null });
+    await expect(setTipChoice(demo, true, "home")).rejects.toThrow(Forbidden);
+
+    const { data } = await db().from("memberships").select("user_id").eq("workspace_id", DEMO_WORKSPACE_ID).eq("role", "owner").limit(1).throwOnError();
+    const person = data?.[0]?.user_id as string | undefined;
+    if (!person) return;
+    await yes(person);
+    made.push(async () => db().from("tip_choices").delete().eq("person_id", person));
+    expect(await next(person)).toBeNull();
+  });
+});
+
+describe("a person's switch", () => {
+  it("is their own, keeps the first date of the same answer, and a yes is only for those Tips are for", async () => {
+    const w = await space();
+    const me = await w.person("member");
+    const guest = await w.person("guest");
+    const actor = w.actor(me, "member");
+    expect(await tipChoice(actor)).toEqual({ offered: true, wants: null });
+    await setTipChoice(actor, true, "home", T0);
+    await setTipChoice(actor, true, "settings", after(5));
+    const { data } = await db().from("tip_choices").select("wants, chosen_where, chosen_at").eq("person_id", me).single().throwOnError();
+    expect([data!.wants, data!.chosen_where, new Date(data!.chosen_at as string).getTime()]).toEqual([true, "home", T0.getTime()]);
+    expect(await tipChoice(actor)).toEqual({ offered: true, wants: true });
+
+    await expect(setTipChoice(w.actor(guest, "guest"), true, "home")).rejects.toThrow(Forbidden);
+    await setTipChoice(w.actor(guest, "guest"), false, "settings");
+    await expect(setTipChoice(actor, "yes" as unknown as boolean, "home")).rejects.toThrow(Forbidden);
+    await expect(setTipChoice(actor, true, "stop_link" as unknown as "home")).rejects.toThrow(Forbidden);
+    await expect(setTipChoice({ ...actor, key: { id: 1 } } as never, false, "settings")).rejects.toThrow(Forbidden);
+  });
+
+  it("goes with the person, and no Tip is recorded twice", async () => {
+    const w = await space();
+    await w.person("owner");
+    const me = await w.person("member");
+    await yes(me);
+    await sent(me, "deck", 1);
+    const again = await db().from("tips_sent").insert({ person_id: me, tip: "deck" });
+    expect(again.error?.code).toBe("23505");
+
+    await w.dropMember(me);
+    await erasePerson({ personId: me });
+    for (const table of ["tip_choices", "tips_sent"]) {
+      const { data } = await db().from(table).select("person_id").eq("person_id", me).throwOnError();
+      expect(data).toEqual([]);
+    }
+  });
+});
+
+describe("the Installation Admin's switch", () => {
+  it("is off unless it says true", async () => {
+    expect(await tipsOn({})).toBe(false);
+    expect(await tipsOn({ ZIFFR_TIPS: "1" })).toBe(false);
+    expect(await tipsOn({ ZIFFR_TIPS: "false" })).toBe(false);
+    expect(await tipsOn({ ZIFFR_TIPS: "true" })).toBe(true);
+  });
+
+  it("off: nothing is asked or offered and no new yes is taken, but a no is", async () => {
+    const w = await space();
+    const me = await w.person("member");
+    const actor = w.actor(me, "member");
+    const m = await w.metric(me);
+    await w.value(m.id, "2026-02-01", 2, me);
+    process.env.ZIFFR_TIPS = "false";
+    try {
+      expect(await tipsQuestionDue(actor)).toBe(false);
+      expect(await tipChoice(actor)).toEqual({ offered: false, wants: null });
+      await expect(setTipChoice(actor, true, "home")).rejects.toThrow(Forbidden);
+      await setTipChoice(actor, false, "settings");
+      expect((await tipChoice(actor)).wants).toBe(false);
+      await expect(setTipChoice(actor, true, "settings")).rejects.toThrow(Forbidden);
+    } finally { process.env.ZIFFR_TIPS = "true"; }
+  });
+});
+
+describe("the question on Home", () => {
+  it("comes after the person's own first value, and either answer puts it away", async () => {
+    const w = await space();
+    const owner = await w.person("owner");
+    const me = await w.person("member");
+    const actor = w.actor(me, "member");
+    const m = await w.metric(owner);
+    await w.value(m.id, "2026-01-01", 1, owner);
+    expect(await tipsQuestionDue(actor)).toBe(false);
+    await w.value(m.id, "2026-02-01", 2, me);
+    expect(await tipsQuestionDue(actor)).toBe(true);
+    expect(await tipsQuestionDue({ ...actor, key: { id: 1 } } as never)).toBe(false);
+    await setTipChoice(actor, false, "home");
+    expect(await tipsQuestionDue(actor)).toBe(false);
+
+    expect(await tipsQuestionDue(w.actor(owner))).toBe(true);
+    await setTipChoice(w.actor(owner), true, "home");
+    expect(await tipsQuestionDue(w.actor(owner))).toBe(false);
+  });
+
+  it("is never for a Guest, in a Practice Workspace or in the demo", async () => {
+    const w = await space();
+    const owner = await w.person("owner");
+    const guest = await w.person("guest");
+    const m = await w.metric(owner);
+    await w.value(m.id, "2026-01-01", 1, guest);
+    expect(await tipsQuestionDue(w.actor(guest, "guest"))).toBe(false);
+
+    const practice = await space({ practice: true });
+    const alone = await practice.person("owner", { id: practice.practiceFor! });
+    const own = await practice.metric(alone);
+    await practice.value(own.id, "2026-01-01", 1, alone);
+    expect(await tipsQuestionDue(practice.actor(alone))).toBe(false);
+
+    await w.value(m.id, "2026-02-01", 2, owner);
+    expect(await tipsQuestionDue({ personId: owner, workspaceId: DEMO_WORKSPACE_ID, role: "owner" })).toBe(false);
+  });
+});
+
+describe("the rhythm", () => {
+  it("is the day after the yes, then 3 days, then 7, then 14", () => {
+    const due = (n: number, later = false) => (tipDueAt({ yesAt: T0, lastSentAt: n ? after(100) : null, sent: n, later }).getTime() - (n ? after(100) : T0).getTime()) / DAY;
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => due(n))).toEqual([1, 3, 3, 3, 3, 7, 7, 7, 14, 14]);
+    expect(due(2, true)).toBe(14);
+    // A new yes after a long no waits a day again.
+    expect(tipDueAt({ yesAt: after(50), lastSentAt: after(1), sent: 1 })).toEqual(after(51));
+  });
+
+  it("has eight Tips, each short and opening a screen", () => {
+    expect(new Set(TIPS.map((t) => t.id)).size).toBe(8);
+    for (const t of TIPS) {
+      expect(t.path.startsWith("/")).toBe(true);
+      expect(t.text.split(/[.!?](?:\s|$)/).filter(Boolean).length).toBeLessThanOrEqual(3);
+    }
+  });
+});

@@ -1,12 +1,11 @@
 // Made decks in the demo, against the database (GLOSSARY: Demo Mode, Deck, Deck Description; spec 0069): a visit makes
 // one from a dashboard and writes on it, its words pass the demo's text rules, and a deck the seed made is kept as it is.
-import { assertDemoIsOnlyWorkspace, demoBackToSeed } from "./test/demo-walk";
+import { assertDemoIsOnlyWorkspace, demoBackToSeed, demoOpenForVisitors } from "./test/demo-walk";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Actor } from "./actor";
 import { db } from "./db";
 import { readDeck } from "./deck-read";
 import { clearDeckAnswers, makeDeckFromDashboard, saveMadeDeck } from "./deck-write";
-import { resetDemoWorkspace } from "./demo-reset";
 import { DemoShowcase } from "./demo";
 import { DemoTextRefused } from "./demo-visitor-words";
 import { visitingDemo } from "./demo-visiting";
@@ -21,7 +20,8 @@ const saved = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]
 
 beforeAll(async () => {
   await assertDemoIsOnlyWorkspace();
-  await resetDemoWorkspace({ openToVisitors: true });
+  // Not resetDemoWorkspace: it does nothing within a minute of another file's reset, and the demo would stay closed.
+  await demoOpenForVisitors();
   Object.assign(process.env, env);
   forgetStoredSettings();
 }, 180_000);
@@ -52,7 +52,7 @@ describe("a made deck in the demo", () => {
   });
 
   it("leaves a deck the seed made as it is", async () => {
-    const seeded = Number((await db().from("decks").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).order("id").limit(1).single()).data?.id);
+    const seeded = Number((await db().from("decks").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).eq("owner_id", "sara").order("id").limit(1).single()).data?.id);
     await asVisit(async () => {
       await expect(saveMadeDeck(sara, seeded, {})).rejects.toThrow(DemoShowcase);
       await expect(clearDeckAnswers(sara, seeded)).rejects.toThrow(DemoShowcase);

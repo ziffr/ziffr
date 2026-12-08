@@ -28,7 +28,9 @@ async function setup() {
   const id = await w.value(m.id, PERIOD, 42, ben);
   await db().from("observations").update({ entered_by: mia }).eq("id", id);
   const name = async (p: string) => String((await db().from("profiles").select("name").eq("id", p).single()).data?.name);
-  const keyFor = async (person: string, role: "member" | "guest") => {
+  // A Guest has no Access Key, so a Guest's reading is asked for directly.
+  const keyFor = async (person: string, role: "member" | "guest"): Promise<KeyActor> => {
+    if (role === "guest") return { personId: person, workspaceId: w.id, role, key: { id: "0", scopes: ["metrics:read"] } };
     const { secret } = await createAccessKey(w.actor(person, role), { name: "Reader", scopes: ["metrics:read"], expiresOn: inDays(30) });
     return (await actorForKey(secret)) as KeyActor;
   };

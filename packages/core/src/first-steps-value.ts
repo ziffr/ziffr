@@ -21,7 +21,7 @@ import { setSetupFirstMetric } from "./setup-guide";
 import { trialEnded, trialEndsAt } from "./trials";
 import type { Period, SourceId } from "./types";
 import { whatWorksHere } from "./what-works-here";
-import { offeredWays } from "./teams-api";
+import { offeredWays, teamsOffered } from "./teams-api";
 
 /** Adds Submitters without asking anybody: nothing First Steps does by itself sends a request for a value. */
 export const ASK_NOBODY: MetricEffects = { ...metricEffects, /**
@@ -40,7 +40,7 @@ export async function assertFirstSteps(actor: Actor): Promise<void> {
 export type MadeMetric = { id: number; name: string; unit: string; period: Period; sources: SourceId[]; workflowId: number | null };
 
 /** Whether people send a Metric's values (not programs alone). */
-export const sentByPeople = (m: MadeMetric): boolean => offeredWays(m.sources).some((s) => PEOPLE_SOURCES.includes(s));
+export const sentByPeople = (m: MadeMetric): boolean => m.sources.some((s) => PEOPLE_SOURCES.includes(s));
 
 /** The made Metrics, oldest first: what the person owns that takes values. This is all the sets and the clean slate hand
  * over to the screens after them. `until` leaves out those made later. The caller has checked who asks. */
@@ -49,7 +49,8 @@ export async function madeMetrics(actor: Actor, until: string | null = null): Pr
   if (until) read = read.lte("created_at", until);
   const { data, error } = await read.order("id");
   if (error) throw new Error("Your metrics could not be read.");
-  return (await openRows("metrics", actor.workspaceId, data)).map((m) => ({ id: Number(m.id), name: String(m.name), unit: String(m.unit ?? ""), period: m.period as Period, sources: (m.sources ?? []) as SourceId[], workflowId: (m.workflow_id as number | null) ?? null }));
+  const teams = await teamsOffered(actor.workspaceId);
+  return (await openRows("metrics", actor.workspaceId, data)).map((m) => ({ id: Number(m.id), name: String(m.name), unit: String(m.unit ?? ""), period: m.period as Period, sources: offeredWays((m.sources ?? []) as SourceId[], teams), workflowId: (m.workflow_id as number | null) ?? null }));
 }
 
 /** The person's guide row: when it began, the Metric being tried and whether it was chosen who sends the values. */

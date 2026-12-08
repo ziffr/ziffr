@@ -1,4 +1,4 @@
-// Make room against the real database (spec 0029, ticket #270): the Metrics to archive for a smaller Size, oldest
+// Make room against the real database (spec 0029, ticket #270): the Metrics to archive for a smaller plan, oldest
 // latest value first and ticked until enough are, only for Owners and Admins and only Metrics they see.
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";

@@ -4,11 +4,11 @@
 // compared with the sign-in name Teams gives for the people who have the app, and the email address on that name's
 // domain (teamsAddresses).
 // Nobody maps another person: every function a page calls links the actor, or the Contact whose own form it is, and an
-// account is linked only from a message it sent.
+// account is linked only from a message it sent, or by the person's own address.
 // Security: the Bot Connector token does not sign a request's body, so neither an activity's ids nor a kept install is
 // proof of who a person is. Microsoft is asked about every account before anything is made of it, only at the fixed
 // Bot Connector host, and its answer must name the same account and the connected organisation. No page is told an
-// organisation's id, a Teams id, a name or an address of Teams.
+// organisation's id or a Teams id; only the Connectors page names a Teams account, and only the viewer's own.
 import { createHash, randomBytes } from "node:crypto";
 import { Forbidden, type Actor } from "./actor";
 import { teamsAccountName } from "./connection-notice-words";
@@ -20,10 +20,11 @@ import { assertMayLeave, heldBack, PRACTICE_HELD, verifiedSignInAddress } from "
 import { openNames } from "./sealed-columns";
 import { submissionForm } from "./page-data";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { teamsAppNow, teamsId, teamsMember, type TeamsApp, type TeamsMember } from "./teams-api";
+import { teamsAppNow, teamsChatLink, teamsId, teamsMember, type TeamsApp, type TeamsMember } from "./teams-api";
 import { askTeamsContactToConfirm, TEAMS_CONFIRM_MINUTES, teamsAddressMarks, teamsConfirmationAddress, teamsTenantOf, type TeamsAccount, type TeamsConfirmRequest } from "./teams-confirm";
 import { trialEnded } from "./trials";
 import { personBlocked } from "./user-block";
+import { quickAddOf } from "./workspace-settings";
 
 /** How long a code to link an account works. */
 export const TEAMS_LINK_MINUTES = 10;
@@ -205,21 +206,38 @@ async function codeFor(workspaceId: string, personId: string, kind: "member" | "
 
 /** A one-time code the actor sends the bot as `link <code>` to link their own Teams account, valid ten minutes.
  * Members only, and only for themselves. */
-export async function startTeamsLink(actor: Actor): Promise<{ code: string; minutes: number }> {
+export async function startTeamsLink(actor: Actor): Promise<{ code: string; minutes: number; open: string }> {
   refuseInDemo(actor);
   await assertMayLeave(actor.workspaceId, "teams");
   if (!(await isMember(actor.workspaceId, actor.personId))) throw new Forbidden("Only members can link their account here.");
   if (!(await teamsTenantOf(actor.workspaceId))) throw new Error("Teams is not connected here.");
-  return codeFor(actor.workspaceId, actor.personId, "member");
+  const app = await teamsAppNow();
+  if (!app) throw new Error("Teams is not connected here.");
+  const made = await codeFor(actor.workspaceId, actor.personId, "member");
+  return { ...made, open: teamsChatLink(app, `link ${made.code}`) };
 }
 
+/** The viewer's own Teams link: how and when it was made, and the account Microsoft names for it. */
+export type MyTeamsLink = { linked: "email" | "code" | null; linkedAt: string | null; account: { name: string; address: string | null } | null };
+
 /** The actor's own Teams link, as the Connectors page may show it; null where there is nothing to link (Teams off or
- * not connected, the demo, a Practice Workspace). */
-export async function myTeamsLink(actor: Actor): Promise<{ linked: "email" | "code" | null } | null> {
-  if (actor.workspaceId === DEMO_WORKSPACE_ID || !(await teamsTenantOf(actor.workspaceId)) || (await heldBack(actor.workspaceId, "teams"))) return null;
-  const { data, error } = await db().from("teams_links").select("matched_by").eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).maybeSingle();
+ * not connected, the demo, a Practice Workspace). The account's name and sign-in name are asked of Microsoft, not
+ * kept, so that the person can see which account is theirs here. Nobody else's is ever returned. */
+export async function myTeamsLink(actor: Actor): Promise<MyTeamsLink | null> {
+  const tenantId = actor.workspaceId === DEMO_WORKSPACE_ID ? null : await teamsTenantOf(actor.workspaceId);
+  if (!tenantId || (await heldBack(actor.workspaceId, "teams"))) return null;
+  const { data, error } = await db().from("teams_links").select("tenant_id, teams_user_id, conversation_id, service_url, matched_by, linked_at")
+    .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).maybeSingle();
   if (error) throw new Error("The Teams link could not be read.");
-  return { linked: (data?.matched_by as "email" | "code" | undefined) ?? null };
+  if (!data) return { linked: null, linkedAt: null, account: null };
+  let account: MyTeamsLink["account"] = null;
+  const app = await teamsAppNow();
+  if (app && !actor.key && data.tenant_id === tenantId) {
+    // The page stands without a name where Microsoft cannot be asked.
+    const member = await askedAbout(app, { tenantId, userId: data.teams_user_id as string, conversationId: data.conversation_id as string, serviceUrl: data.service_url as string }).catch(() => null);
+    if (member) account = { name: member.name, address: member.addresses.at(-1) ?? null };
+  }
+  return { linked: data.matched_by as "email" | "code", linkedAt: data.linked_at as string, account };
 }
 
 /** The actor forgets their own Teams link and any code waiting for them in this Workspace. */
@@ -270,7 +288,7 @@ export async function formTeamsLink(formCode: string): Promise<{ linked: boolean
 /** What became of `link <code>`. A refusal names the Workspace and person only so that the caller can ask whether it
  * may be answered; nothing of them goes to Teams. */
 export type TeamsLinked =
-  | { outcome: "linked"; workspaceId: string; personId: string; workspaceName: string; personName: string }
+  | ({ outcome: "linked"; workspaceId: string; personId: string } & TeamsSet)
   | ({ outcome: "contact"; workspaceId: string; personId: string } & TeamsConfirmRequest)
   | { outcome: "refused"; workspaceId: string | null; personId: string | null };
 
@@ -302,6 +320,17 @@ export async function linkTeamsByCode(from: TeamsAccount, sent: string): Promise
     return { outcome: "contact", workspaceId, personId, ...(await askTeamsContactToConfirm(workspaceId, personId, { ...account, name: confirmed.name })) };
   }
   if (!(await isMember(workspaceId, personId)) || (await personBlocked(personId))) return no();
+  const linked = await linkMember(workspaceId, personId, account, confirmed.name);
+  return linked ? { outcome: "linked", workspaceId, personId, ...linked } : no();
+}
+
+/** Who was linked, for the words back to the account. */
+export type TeamsSet = { workspaceName: string; personName: string; takes: boolean };
+
+/** Makes a member's link to an account Microsoft confirmed, from a code that was theirs; null where someone else holds
+ * the account by a code. The person is told by email, with the link that disconnects it. */
+async function linkMember(workspaceId: string, personId: string, account: TeamsAccount, accountName: string): Promise<TeamsSet | null> {
+  const { tenantId } = account;
   const { data: before } = await db().from("teams_links").select("teams_user_id").eq("workspace_id", workspaceId).eq("person_id", personId).maybeSingle();
   // A code outweighs a match by address, never a link someone else made with a code: which account sent it is said by
   // an unsigned body, so a second code must not move an account from its holder.
@@ -318,22 +347,66 @@ export async function linkTeamsByCode(from: TeamsAccount, sent: string): Promise
   // Whoever lost a match by address is told, also where another code took the account at the same moment.
   for (const o of others.data) await tellDisconnected({ workspaceId, personId: o.person_id as string, service: "teams", accountId, queue: true });
   // Answered like any code that links nothing, so nothing says who holds the account. The code is used up.
-  if (error) return no();
-  if (before?.teams_user_id !== account.userId) await tellConnected({ workspaceId, personId, service: "teams", accountId, account: teamsAccountName(confirmed.name), by: "code", linkedAt, queue: true });
-  const [{ data: workspace }, { data: profile }] = await Promise.all([
+  if (error) return null;
+  if (before?.teams_user_id !== account.userId) await tellConnected({ workspaceId, personId, service: "teams", accountId, account: teamsAccountName(accountName), by: "code", linkedAt, queue: true });
+  return teamsSet(workspaceId, personId);
+}
+
+async function teamsSet(workspaceId: string, personId: string): Promise<TeamsSet> {
+  const [{ data: workspace }, { data: profile }, takes] = await Promise.all([
     db().from("workspaces").select("name").eq("id", workspaceId).maybeSingle(),
     db().from("profiles").select("id, name").eq("id", personId).maybeSingle(),
+    quickAddOf(workspaceId),
   ]);
   const person = profile ? (await openNames(workspaceId, [profile]))[0]?.name : null;
-  return { outcome: "linked", workspaceId, personId, workspaceName: String(workspace?.name ?? "Ziffr"), personName: String(person ?? "you") };
+  return { workspaceName: String(workspace?.name ?? "Ziffr"), personName: String(person ?? "you"), takes };
+}
+
+/** Links whoever made a `connect` code to the account that sent it, only when that account carries the address they
+ * proved by signing in (ticket #2170). For the core's receiving only, after the code was taken and the organisation
+ * connected. Security: the code may have been sent by anyone who was shown it, so sending it proves nothing about being
+ * its maker. Microsoft is asked about the account at the token's address, it must be of that organisation and carry the
+ * maker's address, and the link is kept as a match by address, which ends when the address changes. It touches only the
+ * maker's own row: nobody else's link is removed, and a link the maker made by a code is never moved. Null when nothing
+ * links the maker to this account. */
+export async function linkTeamsConnector(workspaceId: string, personId: string, from: TeamsAccount): Promise<TeamsSet | null> {
+  const tenantId = from.tenantId.toLowerCase();
+  const app = await teamsAppNow();
+  if (!app || (await teamsTenantOf(workspaceId)) !== tenantId) return null;
+  if ((await heldBack(workspaceId, "teams", { recipientId: personId })) || !(await isMember(workspaceId, personId)) || (await personBlocked(personId))) return null;
+  const address = (await verifiedSignInAddress(personId))?.trim().toLowerCase();
+  if (!address) return null;
+  const confirmed = await teamsMember(app, from);
+  if (!confirmed || confirmed.userId !== from.userId || confirmed.tenantId !== tenantId || !confirmed.addresses.includes(address)) return null;
+  const { data: own, error: unread } = await db().from("teams_links").select("teams_user_id, matched_by").eq("workspace_id", workspaceId).eq("person_id", personId).maybeSingle();
+  if (unread) throw new Error("The Teams link could not be read.");
+  if (own?.matched_by === "code") return own.teams_user_id === from.userId ? teamsSet(workspaceId, personId) : null;
+  const linkedAt = new Date();
+  const { error, changed } = await keepMatch({
+    workspace_id: workspaceId, person_id: personId, tenant_id: tenantId, teams_user_id: from.userId, conversation_id: from.conversationId,
+    service_url: from.serviceUrl, matched_by: "email", address_mark: (await teamsAddressMarks(workspaceId, address))[0], linked_at: linkedAt.toISOString(),
+  });
+  // 23505: one account is one person here, and someone else holds this one.
+  if (error?.code === "23505") return null;
+  if (error) throw new Error("The Teams link could not be made.");
+  if (changed) await tellConnected({ workspaceId, personId, service: "teams", accountId: `${tenantId}:${from.userId}`, account: teamsAccountName(confirmed.name), by: "email", linkedAt, queue: true });
+  return teamsSet(workspaceId, personId);
 }
 
 /** What the bot answers to a code that links nothing: the same whatever the reason. */
 export const TEAMS_LINK_REFUSED = "That code did not work. A code works once, for ten minutes. Make a new one in Ziffr, under Connectors or on your personal form.";
 
+/** What the bot answers once an account is linked. The second line names the Workspace and person, so that whoever sent
+ * someone else's code sees it. Plain text. */
+export function teamsSetWords({ personName, workspaceName, takes }: TeamsSet): string {
+  const clean = (v: string) => v.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 120);
+  const next = takes ? "Try sending a number, like Orders 128." : "I’ll ask you here when a number is due.";
+  return `You’re set, ${clean(personName).split(" ")[0]}. ${next}\nWorkspace “${clean(workspaceName)}”. If you are not ${clean(personName)}, tell an Owner or Admin there.`;
+}
+
 /** What the bot answers to a code that worked. */
 export function teamsLinkWords(result: Exclude<TeamsLinked, { outcome: "refused" }>): string {
-  if (result.outcome === "linked") return `Linked: you are ${result.personName} in the Ziffr workspace ${result.workspaceName}. If that is not you, tell an Owner or Admin of the workspace.`;
+  if (result.outcome === "linked") return teamsSetWords(result);
   if (result.why === "confirm") {
     const email = result.sent ? "Ziffr sent a confirmation link" : "Ziffr is sending a confirmation link";
     return `Nothing is connected yet. ${email} for the workspace ${result.workspace} to the email address it has for you. Open it and type ${result.check} there within ${result.minutes} minutes. Never give this number to anyone else.`;

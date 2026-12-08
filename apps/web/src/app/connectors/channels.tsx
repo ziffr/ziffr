@@ -8,6 +8,14 @@ import type { WayState } from "@ziffr/core/what-works-here";
 
 export const ICON: Record<ConnectorId, typeof Mail> = { slack: MessageSquare, email: Mail, teams: MessagesSquare, telegram: Send, whatsapp: MessageCircle, tickets: Ticket };
 
+/** The setup page of each chat app on the docs site: fixed public addresses, the same for everyone who sees the card. */
+const SETUP_GUIDE: Partial<Record<ConnectorId, string>> = {
+  slack: "https://docs.ziffr.net/connect/slack/",
+  teams: "https://docs.ziffr.net/connect/teams/",
+  telegram: "https://docs.ziffr.net/connect/telegram/",
+  whatsapp: "https://docs.ziffr.net/connect/whatsapp/",
+};
+
 /** One card per Connector. `email`, `slack` and `telegram` say whether it really sends (spec 0004, 0007);
  * `installationHref`, for Installation Admins only, adds the link to Installation settings on a card whose way is not real. */
 export function ChannelCards({ demo, email, slack, telegram, ways, installationHref }: { demo: boolean; email: "off" | "send" | "both"; slack: "off" | "connected"; telegram: "off" | "on"; ways: WayState[]; installationHref: string | null }) {
@@ -31,6 +39,7 @@ export function ChannelCards({ demo, email, slack, telegram, ways, installationH
             {ways.find((w) => w.way === id) ? <WayLine way={ways.find((w) => w.way === id)!} className="mt-3" /> : (
               <p className="mt-3 text-xs text-muted-foreground">{id === "email" && email !== "off" ? (email === "both" ? "Sends real email; replies come back." : "Sends real email; answers are given in Ziffr.") : id === "slack" && slack === "connected" ? "Sends real direct messages; answers in the thread come back." : id === "telegram" && telegram === "on" ? "Sends real messages to everyone who connected their Telegram; replies come back." : demo ? "Played in the demo: answer in the Outbox as the recipient." : "Not connected yet. Ziffr keeps what it would send in the Outbox."}</p>
             )}
+            {SETUP_GUIDE[id] && <a href={SETUP_GUIDE[id]} target="_blank" rel="noreferrer" aria-label={`How to set up ${c.label}`} className="mt-2 flex min-h-8 w-fit items-center text-xs underline max-sm:min-h-11">How to set up</a>}
             {installationHref && (id === "email" || id === "slack" || id === "telegram") && ways.find((w) => w.way === id)?.state === "simulated" && <Link href={installationHref} className="mt-2 inline-flex min-h-8 items-center text-xs underline">Set it up on Installation settings</Link>}
           </li>
         );

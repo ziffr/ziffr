@@ -15,6 +15,7 @@ import { sendingLimitDefault } from "./sending-limits";
 import { unlinked } from "./mail-links";
 import { openNames } from "./sealed-columns";
 import { assertCan, Forbidden, type Actor, type WorkspaceRoleName } from "./actor";
+import { revokeKeysForGuestChange } from "./access-keys";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { linkTo } from "./deliveries";
 import { addressIn, brandedParts, headerSafe, sentByLine, isAddress, mailboxKey, mailOn, sendMail, type MailTransport } from "./mail";
@@ -365,6 +366,8 @@ export async function setRole(actor: Actor, personId: string, role: WorkspaceRol
   const involvesGuest = current.role !== role && (current.role === "guest" || role === "guest");
   // The database refuses to leave a workspace without an Owner, also when two changes race.
   const refused = (message: string) => new Error(/at least one Owner/.test(message) ? "A workspace keeps at least one Owner. Make someone else Owner first." : /cannot own a Metric/.test(message) ? "They own Metrics. Hand them over first, or remove them and pick who takes over." : "The role could not be changed.");
+  // Leaving Guest: no key from before comes back to life. Ended before the change, so none works in between.
+  if (promoted) await revokeKeysForGuestChange(actor, personId);
   if (involvesGuest) {
     let row: Record<string, unknown>;
     try {
@@ -382,6 +385,8 @@ export async function setRole(actor: Actor, personId: string, role: WorkspaceRol
     if (error) throw refused(error.message);
     if (!changed?.length) throw new Error("The role changed meanwhile; try again.");
   }
+  // A Guest has no Access Keys either: theirs are revoked, the same way as by hand.
+  if (role === "guest") await revokeKeysForGuestChange(actor, personId);
   // A Guest has no Personal Webhooks: they ended with the change (the database removed them); the Audit Log says so.
   if (role === "guest" && current.role !== "guest") await recordPersonalWebhookEnds({ workspaceId: actor.workspaceId, personId, by: actor.personId });
   if (current.role !== role && !involvesGuest) await audit(actor, roleEvent);

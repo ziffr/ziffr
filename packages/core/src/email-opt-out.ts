@@ -70,7 +70,7 @@ export async function optOutByToken(token: string): Promise<false | Unsubscribed
     return { undo: null };
   }
   if (d.kind === "heads_up") {
-    // The person's own switch, as under Your Deliveries: no more Heads-ups by message (they stay in the list); open ones end.
+    // The person's own switch, as under Your channels: no more Heads-ups by message (they stay in the list); open ones end.
     await db().from("heads_up_settings").upsert({ workspace_id: d.workspace_id, person_id: d.recipient_id, by_message: false, updated_at: new Date().toISOString() }, { onConflict: "workspace_id,person_id" });
     await db().rpc("end_heads_up_told", { p_ws: d.workspace_id, p_person: d.recipient_id, p_standing: [], p_now: new Date().toISOString() });
     return { undo: null };

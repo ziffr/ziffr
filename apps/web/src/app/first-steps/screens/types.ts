@@ -1,4 +1,5 @@
 // What every screen of First Steps gets (spec 0067; GLOSSARY: First Steps).
+import type { TrialWelcome } from "@ziffr/core/trial-welcome";
 import type { FirstStepsAnswers, FirstStepsResume, FirstStepsScreen } from "@ziffr/core/first-steps-screens";
 import type { NewWorkspacePlacement } from "@ziffr/core/new-workspace-placement";
 import type { NewWorkspaceOffer } from "@ziffr/core/trials";
@@ -20,6 +21,8 @@ export type FirstStepsContext = {
   joinable: { id: string; name: string; asked: boolean }[];
   /** Whether one more Workspace may be made, and what to say about it; null once the Workspace exists. */
   offer: NewWorkspaceOffer | null;
+  /** The numbers of the trial the new Workspace will be, for the welcome; null where it is none. */
+  trial?: TrialWelcome | null;
   /** Which Organisation the new Workspace joins, hosted only; null once the Workspace exists. */
   placement: NewWorkspacePlacement | null;
   /** Whether the person belongs to a Workspace, so there is a Home to go back to. */

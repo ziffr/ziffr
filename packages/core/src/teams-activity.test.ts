@@ -13,9 +13,9 @@ const ids = { tenantId: TENANT, conversationId: "a:1" };
 
 describe("what a Teams activity means", () => {
   it("reads connect and its code, in any case and with space around it", () => {
-    expect(teamsEventOf(personal())).toEqual({ kind: "connect", ...ids, code: "abcdefgh234567ab" });
-    expect(teamsEventOf(personal({ text: "  Connect   ABC \n" }))).toEqual({ kind: "connect", ...ids, code: "ABC" });
-    expect(teamsEventOf(personal({ text: "connect" }))).toEqual({ kind: "connect", ...ids, code: "" });
+    expect(teamsEventOf(personal())).toEqual({ kind: "connect", ...ids, userId: "29:someone", code: "abcdefgh234567ab" });
+    expect(teamsEventOf(personal({ text: "  Connect   ABC \n" }))).toEqual({ kind: "connect", ...ids, userId: "29:someone", code: "ABC" });
+    expect(teamsEventOf(personal({ text: "connect" }))).toEqual({ kind: "connect", ...ids, userId: "29:someone", code: "" });
   });
 
   it("reads link and its code, with the person's Teams id", () => {

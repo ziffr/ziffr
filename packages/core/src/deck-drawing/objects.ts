@@ -8,7 +8,7 @@ import type { Role } from "./theme";
 export const SLIDE = { w: 1280, h: 720 } as const;
 
 /** The only sizes words come in. */
-export const TYPE_SCALE = [11, 12, 13, 14, 16, 18, 22, 26, 40, 56, 96, 144] as const;
+export const TYPE_SCALE = [11, 12, 13, 14, 16, 18, 22, 26, 32, 40, 56, 96, 144] as const;
 
 /** A rectangle on the slide: left, top, width and height. */
 export type Box = { x: number; y: number; w: number; h: number };

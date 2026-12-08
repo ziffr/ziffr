@@ -5,20 +5,20 @@
 // Installation's audit by the setting's name, never its value.
 import { assertFreshInstallationAdmin, assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { INSTALLATION_SETTINGS, MAILBOX_AUTHSERV_FOR_SETTING, MAILBOX_AUTHSERV_SETTING, SETTINGS_SECTIONS, settingNamed, type SettingDefinition, type SettingsSectionId } from "./installation-catalogue";
-import { slideEditorLicenseKey } from "./slide-editor-license";
 import { db } from "./db";
 import { demoChangesInEffect } from "./demo-reset-decision";
 import { trialSettings } from "./trials";
+import { tipsSwitchedOn } from "./tips-list";
 import { TRIAL_LIMITS, trialLimitProblem } from "./trial-limits";
 import { trialLimitEnvironment } from "./trial-limits-in-effect";
-import { composed, headerSafe, inboundEnabled, isAddress, mailEnabled, smtpOptions, smtpTransportWith, type MailTransport } from "./mail";
+import { composed, forwardEnabled, headerSafe, isAddress, mailEnabled, smtpOptions, smtpTransportWith, type MailTransport } from "./mail";
 import { confirmedMailServerName, mailboxAddressProblem, mailboxConfigured, mailboxFrom, mailboxKey, mailboxHostProblem, mailboxLoginProblem, mailboxPortProblem, MAILBOX_PRIVATE_HOST } from "./mailbox";
 import { checkedMailHost, MailHostError, privateMailHost, privateMailHostsAllowed } from "./mail-hosts";
 import { secretsKey, sealSecret } from "./secrets";
 import { botUsername, forgetTelegramBot, registerTelegramWebhook, TELEGRAM_NEEDS_HTTPS, telegramBot, telegramWebhookUrl } from "./telegram-connection";
 import { callTelegram, TELEGRAM_TOKEN, TelegramError, telegramEnabled, telegramPolling, telegramToken } from "./telegram-api";
 import { slackEnabled } from "./slack-api";
-import { teamsApp, teamsId, teamsPreview } from "./teams-api";
+import { teamsApp, teamsId } from "./teams-api";
 import { slackCreateAppLink, slackEventsCheckedAt } from "./slack-setup";
 import { freeAllowanceProblem } from "./free-allowances";
 import { defaultLimitFrom, limitLabel, limitNumber, syncDefaultLimit } from "./workspace-limits";
@@ -94,6 +94,13 @@ export function testEmailError(e: unknown): string {
 }
 
 // The check each setting's value must pass before it is stored; a message for the page when it does not.
+/** What is wrong with a sender's address, or null. */
+function senderProblem(v: string): string | null {
+  const address = v.match(/<([^>]+)>\s*$/)?.[1] ?? v.trim();
+  if (!isAddress(address)) return "The sender is one email address, with a name if you like: Ziffr <ziffr@example.com>.";
+  return headerSafe(v) !== v.trim() ? "The sender fits on one line." : null;
+}
+
 const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_SMTP_URL: (v) => {
     let url: URL;
@@ -116,13 +123,8 @@ const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_MAILBOX_PORT: mailboxPortProblem,
   ZIFFR_MAILBOX_USER: (v) => mailboxLoginProblem(v, "user"),
   ZIFFR_MAILBOX_PASSWORD: (v) => mailboxLoginProblem(v, "password"),
-  ZIFFR_TLDRAW_LICENSE_KEY: (v) => (slideEditorLicenseKey(v) ? null : "That is not a tldraw license key: it is one line that starts with tldraw- and has one dot. Copy it whole."),
-  ZIFFR_MAIL_FROM: (v) => {
-    const address = v.match(/<([^>]+)>\s*$/)?.[1] ?? v.trim();
-    if (!isAddress(address)) return "The sender is one email address, with a name if you like: Ziffr <ziffr@example.com>.";
-    if (headerSafe(v) !== v.trim()) return "The sender fits on one line.";
-    return null;
-  },
+  ZIFFR_MAIL_FROM: (v) => senderProblem(v),
+  ZIFFR_TIPS_MAIL_FROM: (v) => senderProblem(v),
   ZIFFR_INBOUND_DOMAIN: (v) => (/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(v) ? null : "The domain for replies looks like in.ziffr.example.com."),
   ZIFFR_INBOUND_SECRET: (v) => (/^\S{32,200}$/.test(v) ? null : "The signing secret has 32 to 200 characters, without spaces."),
   ZIFFR_TELEGRAM_BOT_TOKEN: (v) => (TELEGRAM_TOKEN.test(v) ? null : "A bot token looks like 1234567890:AA… : the numbers, a colon, and the rest, as @BotFather wrote it."),
@@ -140,6 +142,7 @@ const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_TURNSTILE_SECRET: (v) => (/^[A-Za-z0-9_-]{10,200}$/.test(v) ? null : "The secret key is letters, digits, - and _, as Cloudflare shows it."),
   ZIFFR_TRIAL_THEN: (v) => (v === "delete" || v === "keep" ? null : "Pick what happens when a trial ends."),
   ZIFFR_TRIAL_WEBHOOKS: (v) => (v === "true" || v === "false" ? null : "Pick whether trials may have Webhooks."),
+  ZIFFR_TIPS: (v) => (v === "true" || v === "false" ? null : "Pick whether Tips are offered."),
   ZIFFR_FEEDBACK_PROMPT: (v) => (v === "true" || v === "false" ? null : "Pick whether people are asked."),
   ZIFFR_FEEDBACK_MODE: (v) => (v === "direct" || v === "review" ? null : "Pick whether feedback is posted directly or reviewed first."),
   ZIFFR_FEEDBACK_PER_DAY: (v) => feedbackInstallationCapProblem(v),
@@ -196,13 +199,14 @@ function problemOf(check: () => unknown): string | null {
 export const AUTHSERV_WARNING = "Replies by email need confirmation until a provider vouches for senders: Ziffr holds each reply and emails the person a one-time link to confirm it, so a forged sender changes nothing. Set the provider that vouches for senders to take vouched-for replies at once. Approvals are never taken by email without it.";
 
 /** The same warning where replies come from a mailbox: the name that counts is the one confirmed for the mailbox (#1830). */
-export const MAILBOX_AUTHSERV_WARNING = "Replies by email need confirmation until the mailbox's mail server is named: Ziffr holds each reply and emails the person a one-time link to confirm it, so a forged sender changes nothing. Send the test message and press Confirm this name under Mailbox for replies (or set ZIFFR_MAILBOX_AUTHSERV_ID on the server) to take vouched-for replies at once. Approvals are never taken by email without it.";
+export const MAILBOX_AUTHSERV_WARNING = "Replies by email need confirmation until the mailbox's mail server is named: Ziffr holds each reply and emails the person a one-time link to confirm it, so a forged sender changes nothing. Send the test message and press Confirm this name under A mailbox (or set ZIFFR_MAILBOX_AUTHSERV_ID on the server) to take vouched-for replies at once. Approvals are never taken by email without it.";
 
 /** Whether a section works with these settings, for the dot next to its title. */
 async function sectionWorks(id: SettingsSectionId, settings: Record<string, string | undefined>): Promise<{ working: boolean; detail: string | null }> {
   if (id === "mail") return { working: mailEnabled(settings), detail: null };
   if (id === "replies") {
-    if (inboundEnabled(settings)) {
+    // This section holds the forwarding settings; the Mailbox has its own below.
+    if (forwardEnabled(settings)) {
       return { working: true, detail: mailboxConfigured(settings) ? (confirmedMailServerName(settings, MAILBOX_AUTHSERV_SETTING, MAILBOX_AUTHSERV_FOR_SETTING) ? null : MAILBOX_AUTHSERV_WARNING) : settings.ZIFFR_INBOUND_AUTHSERV_ID ? null : AUTHSERV_WARNING };
     }
     const some = ["ZIFFR_INBOUND_DOMAIN", "ZIFFR_INBOUND_SECRET"].some((n) => settings[n]);
@@ -210,7 +214,7 @@ async function sectionWorks(id: SettingsSectionId, settings: Record<string, stri
     return { working: false, detail: mailEnabled(settings) ? "Needs both the domain for replies and the signing secret." : "Needs Mail first: replies answer emails Ziffr sent." };
   }
   if (id === "mailbox") {
-    if (mailboxConfigured(settings)) return { working: true, detail: "Saved. Ziffr does not read the mailbox yet." };
+    if (mailboxConfigured(settings)) return { working: true, detail: mailEnabled(settings) && !confirmedMailServerName(settings, MAILBOX_AUTHSERV_SETTING, MAILBOX_AUTHSERV_FOR_SETTING) ? MAILBOX_AUTHSERV_WARNING : null };
     if (!["ZIFFR_MAILBOX_ADDRESS", "ZIFFR_MAILBOX_HOST", "ZIFFR_MAILBOX_USER", "ZIFFR_MAILBOX_PASSWORD"].some((n) => settings[n])) return { working: false, detail: null };
     return { working: false, detail: secretsKey(settings) ? "Needs the address, host, user and password." : "Needs the address, host, user and password, and ZIFFR_SECRETS_KEY on the server to seal the password." };
   }
@@ -234,12 +238,6 @@ async function sectionWorks(id: SettingsSectionId, settings: Record<string, stri
     if (!["ZIFFR_TEAMS_APP_ID", "ZIFFR_TEAMS_APP_SECRET", "ZIFFR_TEAMS_TENANT_ID"].some((n) => settings[n])) return { working: false, detail: null };
     return { working: false, detail: "Needs all three values from Microsoft, and ZIFFR_SITE_URL on the server as a public https address." };
   }
-  if (id === "slides") {
-    const set = settings.ZIFFR_TLDRAW_LICENSE_KEY?.trim();
-    if (!set) return { working: false, detail: null };
-    if (!slideEditorLicenseKey(set)) return { working: false, detail: "The value set is not a tldraw license key, so it is not used." };
-    return { working: true, detail: "A key is set. Only tldraw, in the browser, says whether it is good for this address." };
-  }
   if (id === "bots") {
     const site = settings.ZIFFR_TURNSTILE_SITE_KEY;
     const secret = settings.ZIFFR_TURNSTILE_SECRET;
@@ -258,6 +256,9 @@ async function sectionWorks(id: SettingsSectionId, settings: Record<string, stri
     if (settings.ZIFFR_DEMO_ONLY === "1") return { working: true, detail: `This Ziffr is a public demo and nothing else (ZIFFR_DEMO_ONLY on the server): nobody signs in here.${demoChangesInEffect(settings) ? " Visitors may change the demo; it starts fresh every 15 minutes." : ""}` };
     if (settings.ZIFFR_DEMO_CHANGES === "1") return { working: false, detail: "Only a Ziffr that is a demo and nothing else lets visitors change the demo." };
     return settings.ZIFFR_DEMO !== "0" ? { working: true, detail: "The login page offers Try the demo." } : { working: false, detail: "The login page does not offer the demo." };
+  }
+  if (id === "tips") {
+    return tipsSwitchedOn(settings) ? { working: true, detail: mailEnabled(settings) ? "People are asked whether they want Tips." : "People are asked whether they want Tips. Needs Mail to send any." } : { working: false, detail: "Nobody is asked." };
   }
   if (id === "feedback") {
     const on = feedbackPromptOn(settings, hostedByCloud(settings));
@@ -311,7 +312,7 @@ export async function installationSettingsView(actor: InstallationActor): Promis
     mailServerName: { found: foundHere ?? null, confirmed: confirmedMailServerName(settings, MAILBOX_AUTHSERV_SETTING, MAILBOX_AUTHSERV_FOR_SETTING) ?? null, source: confirmedSource === "server" ? "server" : confirmedSource === "page" ? "page" : "none" },
     // No Trials section without a Ziffr Cloud key: trials are hosted Ziffr's (spec 0040). No Teams section without
     // its preview switch (spec 0076).
-    sections: await Promise.all(SETTINGS_SECTIONS.filter((sec) => (sec.id !== "trials" && sec.id !== "trial_limits" || hostedByCloud(process.env)) && (sec.id !== "teams" || teamsPreview())).map(async (sec) => ({ ...sec, ...(await sectionWorks(sec.id, settings)), settings: INSTALLATION_SETTINGS.filter((s) => s.section === sec.id && !s.confirmedOnly && (s.name !== FEEDBACK_MODE_SETTING || hostedByCloud(process.env))).map(view) }))),
+    sections: await Promise.all(SETTINGS_SECTIONS.filter((sec) => (sec.id !== "trials" && sec.id !== "trial_limits" || hostedByCloud(process.env))).map(async (sec) => ({ ...sec, ...(await sectionWorks(sec.id, settings)), settings: INSTALLATION_SETTINGS.filter((s) => s.section === sec.id && !s.confirmedOnly && (s.name !== FEEDBACK_MODE_SETTING || hostedByCloud(process.env))).map(view) }))),
     canSeal: secretsKey() !== null,
     siteUrl: process.env.ZIFFR_SITE_URL ?? null,
     slack: { createAppLink: slackCreateAppLink(process.env.ZIFFR_SITE_URL), eventsCheckedAt: await slackEventsCheckedAt(settings) },
@@ -325,7 +326,7 @@ export async function saveInstallationSettings(actor: InstallationActor, section
   await assertFreshInstallationAdmin(actor);
   const sec = SETTINGS_SECTIONS.find((s) => s.id === section);
   if ((sec?.id === "trials" || sec?.id === "trial_limits") && !hostedByCloud(process.env)) throw new Error("Trials exist only on hosted Ziffr.");
-  if (!sec?.ready || (sec.id === "teams" && !teamsPreview())) throw new Error("This section cannot be set up here yet.");
+  if (!sec?.ready) throw new Error("This section cannot be set up here yet.");
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Nothing to save.");
   // Read fresh: what Ziffr Cloud set a moment ago must not look like the page's (the database refuses it anyway).
   if (sec.id === "trial_limits") forgetStoredSettings();

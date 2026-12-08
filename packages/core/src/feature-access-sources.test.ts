@@ -62,7 +62,7 @@ describe("the order of sources", () => {
     expect(resolveFeature("release_lists", { size: null, override: null, license: { value: true, endsAt: null } }, now)).toMatchObject({ value: true, source: "license" });
     expect(resolveFeature("release_lists", { size: null, override: null }, new Date("2099-01-01T00:00:00Z"))).toMatchObject({ source: "default" });
   });
-  it("lets a hosted Size lower a number below the free default on purpose", () => {
+  it("lets a hosted plan lower a number below the free default on purpose", () => {
     expect(resolveFeature("workspaces", { size: 1, override: null }, now)).toMatchObject({ value: 1, source: "size" });
   });
 });

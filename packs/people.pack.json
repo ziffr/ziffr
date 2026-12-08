@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/people",
   "name": "People and HR",
-  "version": "1.5.0",
-  "summary": "Headcount, hires, leavers, open roles, time to hire, absence and engagement, with attrition worked out, a monthly dashboard and a Workflow that asks HR for the month's figures.",
+  "version": "1.7.0",
+  "summary": "Headcount, hires, leavers, open roles, time to hire, absence and engagement, with attrition worked out, a monthly dashboard, a monthly people report deck and a Workflow that asks HR for the month's figures.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.21",
+  "ziffr": ">=0.23",
   "audience": {
     "functions": [
       "people"
@@ -22,7 +22,7 @@
     "happens": [
       "The month's people figures are asked for",
       "Engagement is asked for once a quarter",
-      "The dashboard fills in and works out attrition"
+      "The dashboard and report slides fill in, with attrition"
     ],
     "needs": [
       "Headcount, hires, leavers and open roles",
@@ -33,7 +33,7 @@
     "whatItsFor": [
       {
         "type": "text",
-        "text": "For whoever looks after people and HR. The team's figures come in monthly, engagement once a quarter. A dashboard shows who joined and left, attrition, open roles, time to hire, absence and engagement."
+        "text": "For whoever looks after people and HR. The team's figures come in monthly, engagement once a quarter. A dashboard shows who joined and left, attrition, open roles, time to hire, absence and engagement. Slides for the monthly people report fill in from the same figures."
       }
     ],
     "beforeYouStart": [
@@ -61,7 +61,9 @@
     "metrics": [
       {
         "key": "headcount",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Headcount",
@@ -90,7 +92,9 @@
       },
       {
         "key": "hires",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Hires",
@@ -117,7 +121,9 @@
       },
       {
         "key": "leavers",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Leavers",
@@ -145,7 +151,9 @@
       },
       {
         "key": "open-roles",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Open roles",
@@ -172,7 +180,9 @@
       },
       {
         "key": "time-to-hire",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Time to hire",
@@ -201,7 +211,9 @@
       },
       {
         "key": "absence-rate",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Absence rate",
@@ -232,7 +244,9 @@
       },
       {
         "key": "engagement",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Engagement score",
@@ -403,6 +417,158 @@
               }
             }
           ]
+        }
+      }
+    ],
+    "decks": [
+      {
+        "key": "monthly-people-report",
+        "template": {
+          "format": "ziffr.deck-template/4",
+          "name": "Monthly people report",
+          "description": "A cover and five slides for the month: headline figures, the team, hiring, absence and engagement, highlights and risks.",
+          "slots": [
+            {
+              "label": "Headcount",
+              "suggests": "headcount"
+            },
+            {
+              "label": "Attrition rate",
+              "suggests": "attrition-rate"
+            },
+            {
+              "label": "Absence rate",
+              "suggests": "absence-rate"
+            },
+            {
+              "label": "Open roles",
+              "suggests": "open-roles"
+            },
+            {
+              "label": "Hires",
+              "suggests": "hires"
+            },
+            {
+              "label": "Leavers",
+              "suggests": "leavers"
+            },
+            {
+              "label": "Time to hire",
+              "suggests": "time-to-hire"
+            },
+            {
+              "label": "Engagement score",
+              "suggests": "engagement"
+            }
+          ],
+          "slides": [
+            {
+              "type": "cover"
+            },
+            {
+              "type": "table",
+              "slots": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              "options": {
+                "cards": 4,
+                "periods": 12
+              },
+              "kicker": "Headline figures",
+              "says": "Headcount of {value:0}, {change:0}"
+            },
+            {
+              "type": "chart",
+              "slots": [
+                0,
+                4,
+                5
+              ],
+              "options": {
+                "periods": 12,
+                "side": 2,
+                "ask": "Why"
+              },
+              "kicker": "The team",
+              "says": "Headcount of {value:0}, hires: {value:1}, leavers: {value:2}",
+              "questions": [
+                "Why did people leave, and what did new people join for?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                6,
+                3
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "leadLast": true,
+                "ask": "What to watch"
+              },
+              "kicker": "Hiring",
+              "says": "Open roles: {value:1}, time to hire: {value:0}",
+              "questions": [
+                "Which roles are hard to fill, and what would help?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                2,
+                7
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "ask": "Why"
+              },
+              "kicker": "Absence and engagement",
+              "says": "Absence at {value:0}, engagement at {value:1}",
+              "questions": [
+                "What do people tell us, and what do we change?"
+              ]
+            },
+            {
+              "type": "review",
+              "slots": [
+                0,
+                1
+              ],
+              "options": {
+                "left": "Highlights",
+                "right": "Risks",
+                "next": "Decisions needed"
+              },
+              "kicker": "Highlights and risks",
+              "says": "Highlights, risks, and what we do next",
+              "questions": [
+                "What are we proud of?",
+                "Who joined or grew into a new role?",
+                "What should we keep doing?",
+                "Where is the team stretched?",
+                "Which roles are a risk if empty?",
+                "What would reduce the risk?",
+                "What needs a decision, from whom, and by when?"
+              ]
+            }
+          ],
+          "design": "kicker",
+          "accent": "violet",
+          "art": "rings",
+          "topic": "People",
+          "subtitle": "For the management team",
+          "about": false
         }
       }
     ],

@@ -3,7 +3,8 @@
 // sends, through the same queue and checks (in a trial, to its Owner only), so it shows how asking works for real.
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
-import { CONNECTOR_IDS, CONNECTORS, type ConnectorId } from "./connectors/index";
+import { CHOOSABLE_CONNECTOR_IDS, CONNECTOR_IDS, CONNECTORS, type ConnectorId } from "./connectors/index";
+import { DEMO_WORKSPACE_ID } from "./team";
 import { deliverPrompt } from "./deliveries";
 import { TEAMS_NOT_FOUND } from "./teams-people";
 import { TEAMS_NOT_CONNECTED } from "./teams-words";
@@ -64,7 +65,9 @@ export async function askMeNow(actor: Actor, metricId: number): Promise<AskNowRe
  * that fails says so with a short reason and does not stop the others. */
 export async function askMeNowBy(actor: Actor, metricId: number, via: ConnectorId[]): Promise<AskNowResult[]> {
   const ways = [...new Set(via)];
-  if (ways.some((c) => !CONNECTOR_IDS.includes(c)) || ways.length > CONNECTOR_IDS.length) throw new Forbidden();
+  // The ticket system sends nothing, so it is no way to ask by; the demo keeps it for its Outbox examples.
+  const allowed: readonly ConnectorId[] = actor.workspaceId === DEMO_WORKSPACE_ID ? CONNECTOR_IDS : CHOOSABLE_CONNECTOR_IDS;
+  if (ways.some((c) => !allowed.includes(c)) || ways.length > allowed.length) throw new Forbidden();
   if (!Number.isInteger(metricId) || !(await canAskNow(actor, metricId))) throw new Forbidden("Only a Metric's owner who also submits it can ask for it now.");
   const { data: claimed, error } = await db().rpc("claim_ask_now", { p_metric: metricId });
   if (error) throw new Error("Asking did not work. Try again.");

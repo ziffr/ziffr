@@ -5,7 +5,9 @@ import { getCanvasData, visibleDecks, visibleMetricIds, type DeckAccess } from "
 import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { describedDeck, describedMetricIds } from "./deck-form";
+import { readKeptSlides, type KeptDrawn } from "./deck-kept-slides";
 import { inFontSet } from "./font-sets";
+import { oldDeckWords, oldSlidesFor, type OldDeckSlide } from "./old-deck";
 import { withoutUnseenInputs } from "./formula";
 import { seenList } from "./total-lists";
 import type { CanvasData } from "./types";
@@ -25,6 +27,9 @@ export type ReadDeck = {
   leftOut: number;
   /** How many of the left-out slides list an Offered Metric that is no longer available to this person: they read "No longer available" (spec 0088 D5). */
   offeredGone: number;
+  /** By slide id, what each `snapshot` slide sent is drawn from: the kept numbers of its Metrics only. A `snapshot` slide
+   * without an entry here is of a deleted Snapshot. The description itself never names a Metric of a Snapshot. */
+  kept?: Record<string, KeptDrawn>;
 };
 
 /** The entries of a by-Metric record that belong to these Metrics. */
@@ -51,6 +56,8 @@ function cutTo(full: CanvasData, ids: ReadonlySet<number>, themeId: number | nul
     breakdowns: pick(full.breakdowns, ids),
     pending: pick(full.pending, ids),
     ...(full.soFar ? { soFar: pick(full.soFar, ids) } : {}),
+    // A Snapshot's data is dated the day after its period ended.
+    ...(full.today ? { today: full.today } : {}),
     locked: pick(full.locked, ids),
     ...(lists.length ? { totalLists: Object.fromEntries(lists) } : {}),
     themes: full.themes.filter((t) => t.id === themeId || t.is_default).map((t) => ({ ...t, owner_id: "" })),
@@ -99,11 +106,17 @@ export async function readDeck(actor: Actor, id: number): Promise<ReadDeck> {
   // A Guest of the target is beyond members (D1): they read it only while the Offer's beyond-members switch is on.
   const off = await offeredForDeck(actor, listed, actor.role === "guest" ? "beyond" : "member");
   const offeredNow = new Set((off?.metrics ?? []).map((m) => m.id));
-  const slides = sent.filter((s) => s.metrics.every((m) => seen.has(m) || offeredNow.has(m)));
+  // A Snapshot Part is asked for by the rules of opening its Snapshot: the deck's role opens nothing of it (spec 0061).
+  const parts = await readKeptSlides(actor, sent);
+  const slides = sent.filter((s) => (s.type === "snapshot" ? parts.has(s.id) : s.metrics.every((m) => seen.has(m) || offeredNow.has(m))));
   const kept = { ...description, slides };
   const themeId = (row.theme_id as number | null) ?? null;
   const fontPick = (row.font_set as string | null) ?? null;
+  const drawn = Object.fromEntries([...parts].flatMap(([slideId, p]) => (p.deleted || !slides.some((s) => s.id === slideId) ? [] : [[slideId, {
+    ...p.form, data: cutTo(p.snapshot.data, new Set(p.form.metrics), themeId), name: p.snapshot.name, label: p.snapshot.label, takenAt: p.snapshot.takenAt,
+  }]])));
   return {
+    ...(Object.keys(drawn).length ? { kept: drawn } : {}),
     deck: { id, name: String(row.name), role, themeId, ...(role === "viewer" ? {} : { fontSet: fontPick }), footer: (row.footer as string | null) ?? null, description: kept },
     // Drawn in the Font Set picked now: the Themes sent carry its fonts, so screen, print and downloads follow them.
     data: inFontSet(withOffered(cutTo(full, new Set(describedMetricIds(kept)), themeId), off, new Set(describedMetricIds(kept))), fontPick, full.teamFontSet),
@@ -121,4 +134,21 @@ export async function deckMetricsToShare(actor: Actor, id: number): Promise<numb
   if (!row || row.owner_id !== actor.personId) throw new Forbidden();
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId));
   return deckMetricIds(row.document, row.made).filter((m) => seen.has(m));
+}
+
+/** A deck made with the old editor as one person reads it: its name and the typed words of the slides they may have. */
+export type OldDeck = { name: string; role: DeckAccess["role"]; slides: OldDeckSlide[]; left: number };
+
+/** An older deck for someone who opens it. Only the words leave: never the stored document, and no Metric id. A slide
+ * naming a Metric this person does not see is left out whole, and one that keeps a Snapshot's numbers goes only to the
+ * owner and Editors, who could write on it. A made deck, or no role on it, is refused. */
+export async function readOldDeck(actor: Actor, id: number): Promise<OldDeck> {
+  if (!Number.isSafeInteger(id)) throw new Forbidden();
+  const role = (await visibleDecks(actor.workspaceId, actor.personId)).find((d) => d.id === id)?.role;
+  if (!role) throw new Forbidden();
+  const { data: row } = await db().from("decks").select("name, document, made").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (!row || describedDeck(row.document, row.made) !== undefined) throw new Forbidden();
+  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId));
+  const { document, left } = oldSlidesFor(row.document as unknown, (m) => seen.has(m), role !== "viewer");
+  return { name: String(row.name), role, slides: oldDeckWords(document), left };
 }

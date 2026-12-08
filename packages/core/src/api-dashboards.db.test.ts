@@ -111,7 +111,8 @@ describe("building a dashboard", () => {
     const m = await a.metric(ann);
     const mine = await createDashboardWithKey(key, { name: "Mine" });
     await expect(addWidgetWithKey(key, mine.id, { view: "canvas" as never, metrics: [m.slug] })).rejects.toEqual(unusable);
-    await placeWidget(a.actor(ann), mine.id, { type: "spec", template: "canvas", metricIds: [] });
+    // One made with the old editor, as it is stored: nothing adds one any more.
+    await db().from("widgets").insert({ owner_id: ann, dashboard_id: mine.id, template: "canvas", metric_ids: [], settings: {}, workspace_id: a.id });
     const layout = (await getDashboardWithKey(key, mine.id)).widgets.find((x) => x.view === "canvas")!;
     await expect(updateWidgetWithKey(key, mine.id, layout.id, { title: "x" })).rejects.toEqual(unusable);
     await expect(removeWidgetWithKey(key, mine.id, layout.id)).rejects.toEqual(unusable);

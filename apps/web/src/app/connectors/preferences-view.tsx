@@ -5,7 +5,7 @@ import { isActionError } from "@/lib/action-error";
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { setPreference } from "@/app/connector-actions";
-import { CONNECTORS, CONNECTOR_IDS, type ConnectorId, type PreferenceKind } from "@ziffr/core/connectors/index";
+import { CONNECTORS, CHOOSABLE_CONNECTOR_IDS, type ConnectorId, type PreferenceKind } from "@ziffr/core/connectors/index";
 import type { Profile } from "@ziffr/core/types";
 import { PromptWays } from "./prompt-ways";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -58,7 +58,7 @@ export function Preferences({ viewer, isOwner, people, prefs, offerTeams, whatsA
                     onChange={(e) => save(row.id, k.id, (e.target.value || null) as ConnectorId | null)}
                   >
                     {row.id !== null && <option value="">Team default ({CONNECTORS[pref(null, k.id) ?? "email"].label})</option>}
-                    {CONNECTOR_IDS.filter((c) => c !== "teams" || offerTeams || pref(row.id, k.id) === c).map((c) => <option key={c} value={c}>{CONNECTORS[c].label}</option>)}
+                    {CHOOSABLE_CONNECTOR_IDS.filter((c) => c !== "teams" || offerTeams || pref(row.id, k.id) === c).map((c) => <option key={c} value={c}>{CONNECTORS[c].label}</option>)}
                   </NativeSelect>
                   )}
                 </TableCell>

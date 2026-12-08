@@ -25,7 +25,8 @@ const ROLE_SCOPE: Partial<Record<Scope, "share" | "manage-groups" | "manage-memb
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 
 
-/** The keys the viewer may see with their recent calls (the Access Log), a form to make one, and the new secret once.
+/** The keys the viewer may see with their recent calls (the Access Log), a form to make one (not for a Guest, who creates nothing), and
+ * the new secret once.
  * Admins see every key but may revoke only their own; Owners may revoke any (the core checks this again). */
 export function AccessKeys({ keys, logs, people, viewer, isOwner, canCreate, canReadUsage, role }: { keys: AccessKeyInfo[]; logs: Record<number, AccessLogEntry[]>; people: Record<string, string>; viewer: string; isOwner: boolean; canCreate: boolean; canReadUsage: boolean; role: WorkspaceRoleName }) {
   const [pending, start] = useTransition();
@@ -38,8 +39,8 @@ export function AccessKeys({ keys, logs, people, viewer, isOwner, canCreate, can
     <form onSubmit={(e) => { e.preventDefault(); run(async () => { setSecret(unwrap(await createKey({ name, scopes, expiresOn: expires }))); setName(""); }, "Key created"); }}>
       <SettingsSection
         title="Access Keys"
-        description="For programs and assistants that read metrics, submit values, create or change metrics or build dashboards for you, in this workspace only, through the end of the day you pick (UTC). A key sees no more than you do."
-        footer={<Button type="submit" disabled={pending || !scopes.length}>Create key</Button>}
+        description={canCreate ? "For programs and assistants that read metrics, submit values, create or change metrics or build dashboards for you, in this workspace only, through the end of the day you pick (UTC). A key sees no more than you do." : "A Guest has no Access Keys. Those listed here no longer work."}
+        footer={canCreate ? <Button type="submit" disabled={pending || !scopes.length}>Create key</Button> : undefined}
       >
         {keys.length > 0 && (
           <ul className="divide-y divide-border text-sm">
@@ -59,6 +60,7 @@ export function AccessKeys({ keys, logs, people, viewer, isOwner, canCreate, can
             ))}
           </ul>
         )}
+        {canCreate && <>
         <Field>
           <FieldLabel htmlFor="new-key-name">Name</FieldLabel>
           <Input id="new-key-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Shop export" />
@@ -85,12 +87,14 @@ export function AccessKeys({ keys, logs, people, viewer, isOwner, canCreate, can
         {canCreate && <FieldDescription>{SCOPE_LABEL["view-links:write"]}: {SCOPE_HINT["view-links:write"]}.</FieldDescription>}
         {canReadUsage && <FieldDescription>{SCOPE_LABEL["usage:read"]}: {SCOPE_HINT["usage:read"]}.</FieldDescription>}
         {canCreate && <FieldDescription>{SCOPE_LABEL["workflows:people"]}: {SCOPE_HINT["workflows:people"]}.</FieldDescription>}
+        <FieldDescription>Give a key only what its program needs, one key per program. Keep it secret, and revoke it if in doubt.</FieldDescription>
         {secret && (
           <Field>
             <FieldLabel htmlFor="new-key-secret">Copy it now; it is not shown again</FieldLabel>
             <Input id="new-key-secret" readOnly value={secret} onFocus={(e) => e.target.select()} aria-label="New access key" className="font-mono" />
           </Field>
         )}
+        </>}
       </SettingsSection>
     </form>
   );

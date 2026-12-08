@@ -2,7 +2,7 @@
 // GLOSSARY: Workspace, Workspace Profile, Fiscal Year, Number Style, Attainment): the workspace's name, its clock, its
 // year start, its Announcements (spec 0054), its Number Style, its Attainment method and its Workspace Profile
 // (shown as About your business, right after the name). Owners and Admins change them;
-// everyone else reads. Owners and Admins also see its Size and usage (spec 0029).
+// everyone else reads. Its plan, usage and billing are on the Plan page (/settings/plan).
 import { redirect } from "next/navigation";
 import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
@@ -29,17 +29,13 @@ import { AcceptsOffersForm } from "./accepts-offers";
 import { offersAreOn, workspaceAcceptsOffers } from "@ziffr/core/accepts-offers";
 import { WorkspaceRetention } from "@/components/retention-form";
 import { defaultRetention } from "@ziffr/core/retention-setting";
-import { SizeAndUsage } from "./size-usage";
-import { BillingSection } from "./billing";
-import { billingScreen } from "@ziffr/core/billing-owner";
-import { sizeAndUsage } from "@ziffr/core/workspace-usage";
-import { handoverOffered } from "@ziffr/core/cloud-api";
 import { workspaceSettableLimits } from "@ziffr/core/limits";
 import { LimitsForm } from "@/components/limits-form";
 import { setWorkspaceSettableLimit } from "@/app/settings-actions";
 import { workspaceAnnouncements } from "@ziffr/core/workspace-announcements";
 import { WorkspaceAnnouncements } from "./announcements";
 import { DeleteWorkspace } from "./delete-workspace";
+import { OldPlanLinks } from "./old-plan-links";
 import { workspaceDeletionNotice } from "@ziffr/core/workspace-deletion-request";
 
 // Names for country and currency codes, in English like the rest of the app; the code itself where none is known.
@@ -52,15 +48,13 @@ export default async function WorkspaceSettingsPage() {
   const actor = await currentActor();
   // A Guest sees only what is shared with them: the menus offer them no Workspace pages, so the page refuses them too.
   if (actor.role === "guest") redirect("/metrics");
-  const [name, time, profile, demo, year, numbers, answers, attainment, usage, quiet, encrypted, quickAdd] = await Promise.all([workspaceName(actor), workspaceClock(actor), workspaceProfile(actor), isDemo(), yearStartChoices(actor), workspaceNumberStyle(actor), workspaceAnswerLanguages(actor), workspaceAttainmentMethod(actor), sizeAndUsage(actor).catch(() => null), quietHours(actor), workspaceEncrypted(actor), workspaceQuickAdd(actor)]);
+  const [name, time, profile, demo, year, numbers, answers, attainment, quiet, encrypted, quickAdd] = await Promise.all([workspaceName(actor), workspaceClock(actor), workspaceProfile(actor), isDemo(), yearStartChoices(actor), workspaceNumberStyle(actor), workspaceAnswerLanguages(actor), workspaceAttainmentMethod(actor), quietHours(actor), workspaceEncrypted(actor), workspaceQuickAdd(actor)]);
   // The default Retention is for Owners and Admins to read, and for Owners to set (spec 0033); everyone else sees no section.
   const retention = actor.role === "owner" || actor.role === "admin" ? await defaultRetention(actor) : null;
   // The limits Owners and Admins may lower for the Workspace (ticket #518); the demo shows none.
   const limits = (actor.role === "owner" || actor.role === "admin") && !demo ? await workspaceSettableLimits(actor) : null;
   // The Workspace's Announcements are for Owners and Admins to manage (spec 0054); the demo has none.
   const announcements = (actor.role === "owner" || actor.role === "admin") && !demo ? await workspaceAnnouncements(actor) : null;
-  // Billing is the Owners' (spec 0081): who pays, an open offer, the Owners who could take it; the demo has none.
-  const billing = actor.role === "owner" && !demo ? await billingScreen(actor) : null;
   // A waiting deletion and the way to ask for one: Owners and Admins; the demo has none.
   const waiting = (actor.role === "owner" || actor.role === "admin") && !demo ? await workspaceDeletionNotice(actor) : null;
   // Accepts Offers is for Owners (who change it) and Admins (who read it); null hides the section.
@@ -79,9 +73,8 @@ export default async function WorkspaceSettingsPage() {
         {organisation && <OrganisationNameForm id={organisation.id} name={organisation.name} lastRename={organisation.lastRename} />}
         {/* About your business comes right after the name: the answers are what suggestions are made from (spec 0052). */}
         <WorkspaceProfileForm profile={profile} canEdit={canEdit} countries={named(COUNTRIES, "region").sort((a, b) => a.name.localeCompare(b.name, "en"))} currencies={named(CURRENCIES, "currency")} />
-        {/* Size and usage: Owners and Admins only (spec 0029); the demo has no limit to show. */}
-        {usage && !demo && <SizeAndUsage usage={usage} cloud={handoverOffered(actor) && billing?.billingOwner?.id === actor.personId} />}
-        {billing && <BillingSection me={actor.personId} billingOwner={billing.billingOwner} pending={billing.pending} owners={billing.owners} />}
+        {/* Links written before the Plan page existed (#size, #billing) lead there, for whoever sees it. */}
+        {!demo && (actor.role === "owner" || actor.role === "admin") && <OldPlanLinks />}
         {/* The demo is never scheduled: its clock is the pretend date on the Workflows page. */}
         {!demo && <WorkspaceClock timeZone={time.timeZone} runHour={time.runHour} weekStart={time.weekStart} canEdit={canEdit} />}
         {!demo && (

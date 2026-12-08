@@ -71,6 +71,10 @@ export const footerRule = (x: number, w: number): Obj => ({ type: "line", id: "F
  * and an arrow in its tall bar; the editorial design also has rules above and under its headline. */
 export function contentLayout(design: Design, form: "full" | "wide", logo: Logo, emphasis: Emphasis): SlideLayout {
   const g = design[form];
+  if (design.id === "kicker") {
+    const bar: Obj = { type: "shape", shape: "rect", id: "Design panel", role: "panel", ...g.panel, fill: "coveraccent" };
+    return { name: `kicker, ${form}`, objects: [bar, ...logoObjects(logo, g.logo, "right", emphasis)] };
+  }
   const rule = footerRule(g.footer.x, g.footer.w);
   const bar = g.aside === "bar";
   // A compact slide has a thin rule under its tabs, and one above the foot only where the thick rule stands higher.
@@ -294,6 +298,9 @@ export type FrameInput = {
   pen: Pen;
   measure: Measure;
   headline: string;
+  /** A kicker design's line over the headline: what the deck is about and what this slide is. */
+  topic?: string;
+  kicker?: string;
   sections: string[];
   section: string;
   source: string;
@@ -319,6 +326,23 @@ export function frame(o: FrameInput): { objects: Obj[]; body: Box; regions: Box[
   const editorial = design.id === "editorial";
   const dense = g.aside === "foot";
   const objects: Obj[] = [];
+  if (design.id === "kicker") {
+    const { x, y, w } = g.tracker;
+    const topic = measure.fit(o.topic ?? o.deck ?? "", 320, { size: 13, bold: true }, 1);
+    const wide = topic ? measure.columnFor([[`${topic.toUpperCase()}  /  `, { size: 13, bold: true }]], topic.length * 2 + 10) : 0;
+    // Measured in capitals, with room kept for the letter spacing.
+    const here = measure.fit((o.kicker ?? o.section).toUpperCase(), (w - wide - 200) * 0.85, { size: 13 }, 1);
+    // One line of words: the topic in bold, then where in the deck this is.
+    const line: Para = { runs: [...(topic ? [{ t: topic, bold: true, color: "ink" as Role }, { t: "  /  " }] : []), { t: here }] };
+    objects.push(pen.text({ x, y, w: w - 160, h: 20 }, [line], { size: 13, color: "muted", caps: true, track: 0.12, role: "tracker", wrap: false }));
+    const fits = (size: number) => measure.wrap(o.headline, g.title.w, { size, face: "head", bold: true }).length === 1;
+    const size = [32, 26].find(fits) ?? 22;
+    const setting = { size, face: "head" as const, bold: true };
+    const words = measure.fit(measure.balance(o.headline, g.title.w, setting), g.title.w, setting, 2);
+    objects.push(pen.text(g.title, [words], { size, face: "head", bold: true, line: 1.25, valign: "bottom", placeholder: "title", role: "title" }));
+    objects.push(...footerObjects(pen, measure, g, o));
+    return { objects, body: g.body, regions: [g.body] };
+  }
   if (dense) {
     objects.push(...tabs(pen, measure, g.tracker, o.sections, o.section));
     // The deck's name ends before the logo, where there is one.

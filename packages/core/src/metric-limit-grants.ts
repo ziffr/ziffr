@@ -1,4 +1,4 @@
-// Metric limits through the resolver (spec 0087 ticket 1b, D9; GLOSSARY: Workspace Limit, Metric Pool, Organisation, Size, Feature Access):
+// Metric limits through the resolver (spec 0087 ticket 1b, D9; GLOSSARY: Workspace Limit, Metric Pool, Organisation, plan, Feature Access):
 // the two Feature Access keys `workspace_metrics` (the Workspace Limit every Workspace of an Organisation gets) and `metric_pool` (what
 // all of its Workspaces may hold together) are resolved here and stored on the Organisation, which is the copy the database's Metric
 // triggers read (workspace_limit_of, metrics_within_pool). The triggers, the grace and the words are those of specs 0029 and 0086,
@@ -9,8 +9,8 @@ import { cloudEnabled } from "./cloud-api";
 import { eachOrganisationOnSize, organisationFeatureAccess, resolveFeature, withoutCloud, type FeatureAccess } from "./feature-access";
 import { LIMIT_MAX, POOL_MAX } from "./workspace-limits";
 
-/** What the resolver gives an Organisation for the two keys: null is no limit; `label` is the Size's name when the Workspace Limit
- * comes from a Size, so the refusal can say "its Size Team". */
+/** What the resolver gives an Organisation for the two keys: null is no limit; `label` is the plan's name when the Workspace Limit
+ * comes from a plan, so the refusal can say "its Team plan". */
 export type MetricLimitGrants = { workspaceMetrics: number | null; label: string | null; pool: number | null };
 
 // A number above what a limit or pool may be set to is "no limit", as the limit forms already say (LIMIT_MAX).
@@ -72,7 +72,7 @@ export async function refreshMetricLimitsOfWorkspace(workspaceId: string): Promi
   if (w.data?.organisation_id) await refreshMetricLimits(w.data.organisation_id as string);
 }
 
-/** Every Organisation on a Size, again, after the Size changed (their grants have new numbers). */
+/** Every Organisation on a plan, again, after the plan changed (their grants have new numbers). */
 export async function refreshMetricLimitsForSize(size: string): Promise<void> {
   await eachOrganisationOnSize(size, async (id) => { await refreshMetricLimits(id); });
 }

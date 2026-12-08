@@ -1,6 +1,6 @@
 // The Note Widget against the database (GLOSSARY: Note Widget; #1359): who writes it and who reads it through Shares,
 // a Guest's role, Snapshots, View Links, programs and the demo; that it never draws a Metric; and that its words are
-// sealed. And a Free Layout where the slide editor has no key: neither added nor changed, and kept.
+// sealed. And a Free Layout of the old editor: neither added nor changed, and kept.
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused, type KeyActor, type Scope } from "./actor";
 import { actorForKey, createAccessKey } from "./access-keys";
@@ -24,7 +24,7 @@ import { createViewLink, openViewLink } from "./view-links";
 import { forgetWorkspaceKey } from "./workspace-keys";
 
 const savedEnv = { ...process.env };
-const NAMES = ["ZIFFR_SECRETS_KEY", "ZIFFR_TLDRAW_LICENSE_KEY", "ZIFFR_DEMO_CHANGES", "ZIFFR_DEMO_ONLY"] as const;
+const NAMES = ["ZIFFR_SECRETS_KEY", "ZIFFR_DEMO_CHANGES", "ZIFFR_DEMO_ONLY"] as const;
 const cleanups: (() => Promise<void>)[] = [];
 beforeEach(() => forgetStoredSettings());
 afterEach(async () => {
@@ -33,7 +33,6 @@ afterEach(async () => {
   forgetStoredSettings();
 }, 120_000);
 
-const withoutSlideKey = () => { delete process.env.ZIFFR_TLDRAW_LICENSE_KEY; forgetStoredSettings(); };
 const inAMonth = () => new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
 const october = { kind: "month", start: "2026-10-01" };
 
@@ -164,13 +163,14 @@ describe("a Note Widget on a dashboard", () => {
   });
 });
 
-describe("a Free Layout where the slide editor has no key", () => {
+describe("a Free Layout of the old editor", () => {
   it("is neither added, copied nor changed, and the one there is kept, moved and removed", async () => {
     const { as, dash, metric } = await setup();
-    const layout = await placeWidget(as.sara, dash, { type: "spec", template: "canvas", metricIds: [] });
+    const workspaceId = as.sara.workspaceId;
+    const { data: row } = await db().from("widgets").insert({ owner_id: as.sara.personId, dashboard_id: dash, template: "canvas", metric_ids: [], settings: {}, workspace_id: workspaceId }).select("id").single();
+    const layout = row!.id as number;
     const number = await placeWidget(as.sara, dash, { type: "metric", id: metric.id });
     const before = await stored(layout);
-    withoutSlideKey();
     for (const attempt of [
       () => placeWidget(as.sara, dash, { type: "spec", template: "canvas", metricIds: [] }),
       () => placeWidget(as.sara, dash, { type: "widget", id: layout }),
@@ -180,21 +180,12 @@ describe("a Free Layout where the slide editor has no key", () => {
       () => updateWidget(as.sara, layout, { settings: { canvas: { document: { store: {} }, stamp: {} } } }),
       () => updateWidget(as.sara, layout, { title: "x" }),
       () => applyTemplate(as.sara, layout, 1, []),
-    ]) await expect(attempt()).rejects.toThrow("no license key");
+    ]) await expect(attempt()).rejects.toThrow("no longer draws");
     expect(await stored(layout)).toEqual(before);
     expect((await dashboardWidgets(as.vera, dash)).map((x) => x.id)).toContain(layout);
     await saveLayout(as.sara, dash, [{ i: String(layout), x: 1, y: 9, w: 6, h: 6 }]);
     await updateWidget(as.sara, number, { title: "Still changed" });
     await removeWidget(as.sara, layout);
-  });
-
-  it("is added again once there is a key", async () => {
-    const { as, dash } = await setup();
-    withoutSlideKey();
-    await expect(placeWidget(as.sara, dash, { type: "spec", template: "canvas", metricIds: [] })).rejects.toThrow("no license key");
-    process.env.ZIFFR_TLDRAW_LICENSE_KEY = ["tldraw-tests/", "bWFkZQ", ".", "dXA"].join("");
-    forgetStoredSettings();
-    await expect(placeWidget(as.sara, dash, { type: "spec", template: "canvas", metricIds: [] })).resolves.toEqual(expect.any(Number));
   });
 });
 

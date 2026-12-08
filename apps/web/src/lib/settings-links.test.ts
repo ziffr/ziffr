@@ -9,8 +9,8 @@ describe("the sidebar's Workspace tree and Settings list", () => {
     expect(settingsGroups("guest")).toEqual([]);
   });
   it("shows Owners and Admins everything, Members only what they can use", () => {
-    for (const role of ["owner", "admin"] as const) expect(hrefs(role)).toEqual(expect.arrayContaining(["/settings/feeds", "/settings/webhooks", "/settings/usage", "/audit", "/settings/workspace#size"]));
-    for (const href of ["/settings/feeds", "/settings/webhooks", "/settings/usage", "/audit", "/settings/workspace#size"]) expect(hrefs("member")).not.toContain(href);
+    for (const role of ["owner", "admin"] as const) expect(hrefs(role)).toEqual(expect.arrayContaining(["/settings/feeds", "/settings/webhooks", "/settings/usage", "/audit", "/settings/plan", "/settings/workspace#retention"]));
+    for (const href of ["/settings/feeds", "/settings/webhooks", "/settings/usage", "/audit", "/settings/plan", "/settings/workspace#retention"]) expect(hrefs("member")).not.toContain(href);
     expect(hrefs("member")).toEqual(expect.arrayContaining(["/settings/workspace", "/themes", "/settings/packs", "/settings/keys", "/changes"]));
     expect(workspaceTree("member").map((l) => l.label)).toEqual(["Members and Groups", "My content", "Workflows", "Connectors", "Settings"]);
   });
@@ -39,10 +39,12 @@ describe("the sidebar's Workspace tree and Settings list", () => {
     ];
     for (const [name, role, flags] of cases) {
       const inSidebar = packsInSidebar(role, flags);
-      const tree = workspaceTree(role, inSidebar).map((l) => l.label);
+      const tree = workspaceTree(role, inSidebar, flags.demo).map((l) => l.label);
       const settings = settingsGroups(role, inSidebar).flatMap((g) => g.links.map((l) => l.href));
       expect(tree.includes("Packs"), `${name}: Workspace group`).toBe(inSidebar);
-      if (inSidebar) expect(tree.slice(-2), name).toEqual(["Packs", "Settings"]);
+      const plan = !flags.demo && (role === "owner" || role === "admin");
+      expect(tree.includes("Plan"), `${name}: Plan row`).toBe(plan);
+      if (inSidebar) expect(tree.slice(plan ? -3 : -2), name).toEqual(plan ? ["Packs", "Plan", "Settings"] : ["Packs", "Settings"]);
       // Nobody loses a way in: the sidebar row or the Settings entry, never both, never neither (Guests have neither).
       expect(settings.includes("/settings/packs"), `${name}: Settings list`).toBe(role !== "guest" && !inSidebar);
     }
@@ -68,7 +70,7 @@ describe("the sidebar's Workspace tree and Settings list", () => {
     expect(workspaceLinks("admin").map((l) => l.href)).not.toContain("/settings/export");
   });
   it("matches pages ignoring a hash, and finds Settings pages", () => {
-    expect(onPage("/settings/workspace", "/settings/workspace#size")).toBe(true);
+    expect(onPage("/settings/workspace", "/settings/workspace#retention")).toBe(true);
     expect(onPage("/audit/x", "/audit")).toBe(true);
     expect(onPage("/auditor", "/audit")).toBe(false);
     expect(inSettings("/themes", settingsGroups("owner"))).toBe(true);

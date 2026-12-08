@@ -109,7 +109,7 @@ async function assertOwner(actor: Actor): Promise<void> {
 
 /** When the person last signed in, asked of the sign-in service by their account (never from the browser); null if
  * unknown, which counts as too long ago. */
-async function lastSignIn(personId: string): Promise<Date | null> {
+export async function lastSignIn(personId: string): Promise<Date | null> {
   const { data: profile } = await db().from("profiles").select("auth_user_id").eq("id", personId).maybeSingle();
   if (!profile?.auth_user_id) return null;
   const { data, error } = await db().auth.admin.getUserById(profile.auth_user_id as string);
@@ -147,7 +147,7 @@ export type ExportLabels = { person: Map<string, string>; group: Map<number, str
 const MAX_TAGS = WORKSPACE_EXPORT_LIMITS.tags;
 const KEY = /^[a-z][a-z0-9-]{0,39}$/;
 const EMAIL = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
-const SOURCES = new Set(["web_form", "mail", "slack", "teams", "telegram", "api"]);
+const SOURCES = new Set(["web_form", "mail", "slack", "teams", "telegram", "whatsapp", "api"]);
 
 /** A widget's settings as the template made them, with the View Design and Comparisons of the widget it was made from. */
 function withSource(templated: WidgetSettings, source: WidgetSettings | undefined): WidgetSettings {

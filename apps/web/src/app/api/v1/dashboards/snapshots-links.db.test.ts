@@ -152,7 +152,7 @@ describe("View Links over HTTP", () => {
   it("is never given to an assistant or a Guest, and the database backs the core up", async () => {
     const { w, sara } = await setup();
     const guest = await w.person("guest");
-    await expect(createAccessKey(w.actor(guest, "guest"), { name: "G", scopes: ["view-links:write"], expiresOn: inDays(30) })).rejects.toThrow(/cannot share/);
+    await expect(createAccessKey(w.actor(guest, "guest"), { name: "G", scopes: ["view-links:write"], expiresOn: inDays(30) })).rejects.toThrow(/Guest creates nothing/);
     expect(() => checkKeyRequest(w.actor(sara), ["metrics:read", "view-links:write"], inDays(30), { assistant: true })).toThrow(/cannot be allowed/);
     expect(checkKeyRequest(w.actor(sara), ["view-links:write"], inDays(30)).scopes).toEqual(["view-links:write"]);
     expect(await insertAssistantKey(w.id, sara, ["view-links:write"])).toBe("23514");

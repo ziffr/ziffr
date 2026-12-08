@@ -10,7 +10,7 @@ import { refuseInDemo } from "@ziffr/core/demo";
 import { acceptBilling, cancelBillingOffer, declineBilling, offerBilling } from "@ziffr/core/billing-owner";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const refresh = () => revalidatePath("/settings/workspace");
+const refresh = () => revalidatePath("/settings/plan");
 
 /** Offers billing to another Owner of this Workspace; they must accept. */
 export async function offerBillingTo(personId: string) {

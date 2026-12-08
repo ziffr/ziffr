@@ -21,6 +21,7 @@ export default async function ClosedPage() {
           </li>
         ))}
       </ul>
+      <p className="mt-6 text-sm"><a href="/my-data" className="inline-flex min-h-11 items-center underline">Download my data</a></p>
     </AuthShell>
   );
 }

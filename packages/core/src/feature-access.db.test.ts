@@ -12,7 +12,7 @@ const KEY = "k".repeat(40);
 const caller = { cloud: true } as const;
 const cleanups: (() => Promise<void>)[] = [];
 let size: string;
-beforeEach(() => { process.env.ZIFFR_CLOUD_KEY = KEY; size = `Size ${crypto.randomUUID().slice(0, 8)}`; });
+beforeEach(() => { process.env.ZIFFR_CLOUD_KEY = KEY; size = `plan ${crypto.randomUUID().slice(0, 8)}`; });
 afterEach(async () => {
   delete process.env.ZIFFR_CLOUD_KEY;
   await db().from("feature_access_sizes").delete().eq("size", size);
@@ -34,7 +34,7 @@ describe("feature access", () => {
     await expect(assertFeature(actor, "release_lists")).resolves.toBeTruthy();
   });
 
-  it("is off with Ziffr Cloud until a Size or an override gives it", async () => {
+  it("is off with Ziffr Cloud until a plan or an override gives it", async () => {
     const { owner, actor } = await owned();
     expect(await featureAccess(actor, "release_lists")).toMatchObject({ value: false, source: "default" });
     await expect(assertFeature(actor, "release_lists")).rejects.toBeInstanceOf(FeatureUnavailable);
@@ -45,18 +45,18 @@ describe("feature access", () => {
     expect(await featureAccess(actor, "release_list_recipients")).toMatchObject({ value: 10, source: "size" });
   });
 
-  it("lets an override replace the Size's value, and an ended one count for nothing", async () => {
+  it("lets an override replace the plan's value, and an ended one count for nothing", async () => {
     const { owner, actor } = await owned();
     await setCloudFeatureSize(caller, { size, values: { release_list_recipients: 10 } });
     await setCloudFeatureAccount(caller, { account: owner, size, overrides: [{ key: "release_list_recipients", value: 2, reason: "Pilot", endsAt: null }] });
     expect(await featureAccess(actor, "release_list_recipients")).toMatchObject({ value: 2, source: "override" });
     await setCloudFeatureAccount(caller, { account: owner, size, overrides: [{ key: "release_list_recipients", value: 2, reason: "Pilot", endsAt: "2999-01-01T00:00:00Z" }] });
     expect(await featureAccess(actor, "release_list_recipients")).toMatchObject({ value: 2, source: "override" });
-    // The same override seen after its end: the Size's value is back.
+    // The same override seen after its end: the plan's value is back.
     expect(await accountFeatureAccess(owner, "release_list_recipients", new Date("3000-01-01T00:00:00Z"))).toMatchObject({ value: 10, source: "size" });
   });
 
-  it("tells a lapse: an ended override with no Size leaves the key off and lapsed, and the gate refuses", async () => {
+  it("tells a lapse: an ended override with no plan leaves the key off and lapsed, and the gate refuses", async () => {
     const { owner, actor } = await owned();
     await setCloudFeatureAccount(caller, { account: owner, size: null, overrides: [{ key: "release_lists", value: true, reason: "Pilot", endsAt: "2999-01-01T00:00:00Z" }] });
     await assertFeature(actor, "release_lists");

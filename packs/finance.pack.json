@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/finance",
   "name": "Finance",
-  "version": "1.5.0",
-  "summary": "Revenue, cost of goods sold, operating costs, cash and invoices, with gross margin and net result worked out, a monthly dashboard and a close Workflow that locks the month.",
+  "version": "1.7.0",
+  "summary": "Revenue, cost of goods sold, operating costs, cash and invoices, with gross margin and net result worked out, a monthly dashboard, a month-end report deck and a close Workflow that locks the month.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.21",
+  "ziffr": ">=0.23",
   "audience": {
     "functions": [
       "finance"
@@ -22,7 +22,7 @@
     "happens": [
       "The month's revenue, costs, cash and invoices are asked for",
       "Unusual figures are approved, then the month is locked",
-      "The dashboard works out gross margin and net result"
+      "The dashboard and report slides fill in, with gross margin and net result"
     ],
     "needs": [
       "Revenue, cost of goods sold and operating costs",
@@ -33,7 +33,7 @@
     "whatItsFor": [
       {
         "type": "text",
-        "text": "For closing the month: revenue, costs, cash and the money still to collect, with gross margin and net result worked out. The figures are due on the fifth working day. Unusual ones are approved, then the month is locked."
+        "text": "For closing the month: revenue, costs, cash and the money still to collect, with gross margin and net result worked out. The figures are due on the fifth working day. Unusual ones are approved, then the month is locked. Slides for the month-end report fill in from the same figures."
       }
     ],
     "beforeYouStart": [
@@ -61,7 +61,9 @@
     "metrics": [
       {
         "key": "revenue",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Revenue",
@@ -93,7 +95,9 @@
       },
       {
         "key": "cogs",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Cost of goods sold",
@@ -122,7 +126,9 @@
       },
       {
         "key": "operating-costs",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Operating costs",
@@ -152,7 +158,9 @@
       },
       {
         "key": "cash",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Cash balance",
@@ -182,7 +190,9 @@
       },
       {
         "key": "open-invoices",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Open invoices",
@@ -211,7 +221,9 @@
       },
       {
         "key": "overdue-invoices",
-        "comesFrom": { "by": "person" },
+        "comesFrom": {
+          "by": "person"
+        },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Overdue invoices",
@@ -395,6 +407,158 @@
               }
             }
           ]
+        }
+      }
+    ],
+    "decks": [
+      {
+        "key": "month-end-report",
+        "template": {
+          "format": "ziffr.deck-template/4",
+          "name": "Month-end report",
+          "description": "A cover and five slides for the month: headline figures, revenue and margin, costs and result, cash and invoices, highlights and risks.",
+          "slots": [
+            {
+              "label": "Revenue",
+              "suggests": "revenue"
+            },
+            {
+              "label": "Gross margin",
+              "suggests": "gross-margin"
+            },
+            {
+              "label": "Net result",
+              "suggests": "net-result"
+            },
+            {
+              "label": "Cash balance",
+              "suggests": "cash"
+            },
+            {
+              "label": "Cost of goods sold",
+              "suggests": "cogs"
+            },
+            {
+              "label": "Operating costs",
+              "suggests": "operating-costs"
+            },
+            {
+              "label": "Open invoices",
+              "suggests": "open-invoices"
+            },
+            {
+              "label": "Overdue invoices",
+              "suggests": "overdue-invoices"
+            }
+          ],
+          "slides": [
+            {
+              "type": "cover"
+            },
+            {
+              "type": "table",
+              "slots": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              "options": {
+                "cards": 4,
+                "periods": 12
+              },
+              "kicker": "Headline figures",
+              "says": "Revenue of {value:0}, {change:0}"
+            },
+            {
+              "type": "chart",
+              "slots": [
+                0,
+                1,
+                4
+              ],
+              "options": {
+                "periods": 12,
+                "side": 2,
+                "ask": "Why"
+              },
+              "kicker": "Revenue and margin",
+              "says": "Revenue of {value:0} at a gross margin of {value:1}",
+              "questions": [
+                "What moved revenue and margin this month?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                5,
+                2
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "lead": true,
+                "leadLast": true,
+                "ask": "Why"
+              },
+              "kicker": "Costs and result",
+              "says": "Net result of {value:1} after {value:0} of operating costs",
+              "questions": [
+                "Which costs rose or fell, and were they planned?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                3,
+                6,
+                7
+              ],
+              "options": {
+                "periods": 12,
+                "side": 2,
+                "ask": "What to watch"
+              },
+              "kicker": "Cash and invoices",
+              "says": "Cash balance of {value:0}, {change:0}",
+              "questions": [
+                "Which invoices are overdue, and who follows them up?"
+              ]
+            },
+            {
+              "type": "review",
+              "slots": [
+                0,
+                1
+              ],
+              "options": {
+                "left": "Highlights",
+                "right": "Risks",
+                "next": "Decisions needed"
+              },
+              "kicker": "Highlights and risks",
+              "says": "Highlights, risks, and what we do next",
+              "questions": [
+                "What went better than planned?",
+                "Which costs did we save?",
+                "What should we keep doing?",
+                "What may miss the plan, and why?",
+                "Which payments are at risk?",
+                "What would reduce the risk?",
+                "What needs a decision, from whom, and by when?"
+              ]
+            }
+          ],
+          "design": "kicker",
+          "accent": "blue",
+          "art": "hairlines",
+          "topic": "Finance",
+          "subtitle": "For the management team",
+          "about": false
         }
       }
     ],

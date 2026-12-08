@@ -69,11 +69,27 @@ export async function signOut() {
   redirect("/login");
 }
 
+/** Signs the person out and back to the sign-in page, which returns them to the Second Factor page: setting up the first
+ * one asks for a sign-in from the last 15 minutes. */
+export async function signInAgainForSecondFactor() {
+  const user = await sessionUser();
+  if (user && (await atAdminAddress())) await endAdminSession(await currentSessionClaim(), user.id).catch(() => {});
+  await (await authClient()).auth.signOut();
+  redirect(`/login?next=${encodeURIComponent("/installation/security/second-factor")}`);
+}
+
 /** Signs the Owner out and back to the sign-in page, which returns them to the Workspace Export page: a Workspace
  * Export asks for a sign-in from the last 10 minutes (spec 0040), and signing in is what makes one. */
 export async function signInAgainForExport() {
   await (await authClient()).auth.signOut();
   redirect(`/login?next=${encodeURIComponent("/settings/export")}`);
+}
+
+/** Signs the person out and back to the sign-in page, which returns them to Download my data: it asks for a sign-in from
+ * the last 10 minutes. */
+export async function signInAgainForMyData() {
+  await (await authClient()).auth.signOut();
+  redirect(`/login?next=${encodeURIComponent("/my-data")}`);
 }
 
 /** Switches to another of the person's workspaces. */

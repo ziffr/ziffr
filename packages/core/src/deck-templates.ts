@@ -42,7 +42,7 @@ export async function listDeckTemplates(actor: Pick<Actor, "workspaceId" | "pers
   return rows.map((t) => ({
     id: t.id, owner_id: t.owner_id, name: t.name, description: t.description, made: !!t.body.made,
     // A deck Ziffr makes ends with the about slide, which no template lists.
-    slides: t.body.made ? t.body.made.slides.length + 1 : t.body.slides.length,
+    slides: t.body.made ? t.body.made.slides.length + (t.body.made.about === false ? 0 : 1) : t.body.slides.length,
     slots: t.slots.map((s) => ({ label: s.label, multiple: s.multiple, exampleIds: (s.exampleIds ?? []).filter((id) => seen.has(id)) })),
   }));
 }

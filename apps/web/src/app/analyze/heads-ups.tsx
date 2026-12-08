@@ -5,7 +5,9 @@
 // see (both of a pair) reach the page; a failure says nothing about why.
 import type { Actor } from "@ziffr/core/actor";
 import { myHeadsUps, type MyHeadsUps } from "@ziffr/core/heads-up-state";
+import { HeadsUpLook } from "@/components/heads-up-look";
 import { TakeawayView } from "@/components/takeaway-view";
+import { buttonVariants } from "@/components/ui/button";
 import { HeadsUpItem } from "./heads-up-buttons";
 import { HeadsUpsHint, type HintState } from "./heads-up-hint";
 
@@ -36,6 +38,8 @@ export async function HeadsUpsSection({ actor, demo }: { actor: Actor; demo: boo
         {items.map((h) => (
           <HeadsUpItem key={h.key} headsUpKey={h.key} named={h.named.map((m) => ({ id: m.id, name: m.name }))} readOnly={demo}>
             <TakeawayView takeaway={h.takeaway} />
+            {/* A whole page load, so that the canvas starts afresh on this Heads-up. */}
+            <HeadsUpLook full href={`/analyze?headsup=${encodeURIComponent(h.key)}`} phoneHref={h.named.length === 1 ? `/metrics/${encodeURIComponent(h.named[0].slug)}` : undefined} aria-label={`Look at ${h.named.map((m) => m.name).join(" and ")}`} className={buttonVariants({ variant: "outline", size: "sm", className: "mt-2 max-sm:h-11" })}>Look</HeadsUpLook>
           </HeadsUpItem>
         ))}
       </ul>

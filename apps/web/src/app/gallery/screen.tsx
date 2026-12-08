@@ -38,7 +38,7 @@ export function GalleryScreen({ data: sent, metricId, dashboards, canCreate, dem
   const [pending, start] = useTransition();
 
   // Views for dashboards and slides: not the free layout, which draws a sketch only.
-  const groups = TEMPLATE_GROUPS.filter((g) => g.kind !== "layout").map((g) => ({ ...g, items: builtinTemplates(false).filter((t) => t.kind === g.kind) })).filter((g) => g.items.length);
+  const groups = TEMPLATE_GROUPS.map((g) => ({ ...g, items: builtinTemplates().filter((t) => t.kind === g.kind) })).filter((g) => g.items.length);
 
   /** Use this…: the slot dialog (starting from the picked Metric), then where it goes. */
   const use = async (id: TemplateId) => {

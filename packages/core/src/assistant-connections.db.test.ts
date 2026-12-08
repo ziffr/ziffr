@@ -114,11 +114,12 @@ describe("the authorization request", () => {
   });
   it("gives no more than a key of the person's could have, and never in the demo", async () => {
     const guest = await setup("guest");
-    await expect(approveConnection(guest.actor, guest.params, { scopes: ["metrics:read", "metrics:write"], endsOn: inDays(30) })).rejects.toThrow(/role cannot create/);
-    await expect(approveConnection(guest.actor, guest.params, { scopes: ["everything"], endsOn: inDays(30) })).rejects.toThrow(/Pick what/);
-    await expect(approveConnection(guest.actor, guest.params, { scopes: ["metrics:read"], endsOn: inDays(400) })).rejects.toThrow(/within a year/);
-    await expect(approveConnection({ ...guest.actor, workspaceId: DEMO_WORKSPACE_ID }, guest.params, { scopes: ["metrics:read"], endsOn: inDays(30) })).rejects.toThrow(/demo/);
-    await expect(approveConnection({ ...guest.actor, key: { id: "1", scopes: [] } } as never, guest.params, { scopes: ["metrics:read"], endsOn: inDays(30) })).rejects.toThrow();
+    await expect(approveConnection(guest.actor, guest.params, { scopes: ["metrics:read"], endsOn: inDays(30) })).rejects.toThrow(/Guest creates nothing/);
+    const s = await setup();
+    await expect(approveConnection(s.actor, s.params, { scopes: ["everything"], endsOn: inDays(30) })).rejects.toThrow(/Pick what/);
+    await expect(approveConnection(s.actor, s.params, { scopes: ["metrics:read"], endsOn: inDays(400) })).rejects.toThrow(/within a year/);
+    await expect(approveConnection({ ...s.actor, workspaceId: DEMO_WORKSPACE_ID }, s.params, { scopes: ["metrics:read"], endsOn: inDays(30) })).rejects.toThrow(/demo/);
+    await expect(approveConnection({ ...s.actor, key: { id: "1", scopes: [] } } as never, s.params, { scopes: ["metrics:read"], endsOn: inDays(30) })).rejects.toThrow();
   });
   it("makes an Access Key of the kind assistant, audited, whose own secret never works", async () => {
     const s = await setup();
@@ -240,10 +241,12 @@ describe("a connection is an Access Key", () => {
   it("acts with the person's current role, within the key's own limit", async () => {
     const s = await setup();
     const t = await exchange(s, (await consent(s)).code);
-    await s.w.setRole(s.ben, "guest");
-    expect((await actorForAssistantToken(t.access_token))?.role).toBe("guest");
+    await s.w.setRole(s.ben, "admin");
     const actor = (await actorForAssistantToken(t.access_token))!;
+    expect(actor.role).toBe("admin");
     expect((await admitCall(actor)).ok).toBe(true);
+    await s.w.setRole(s.ben, "guest");
+    expect(await actorForAssistantToken(t.access_token)).toBeNull();
   });
   it("is at most one working assistant in a Trial Workspace, ending with the trial", async () => {
     const s = await setup("owner");

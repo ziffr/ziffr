@@ -80,6 +80,9 @@ setInterval(() => {
   // turn with nothing to do is a few counts, and without ZIFFR_SECRETS_KEY it only answers that it waits.
   if (now.getUTCMinutes() % 5 === 2) void call("workspace-keys");
   if (now.getUTCMinutes() === 0) void call("workflows");
+  // Account and Workspace deletions (spec 0071): every five minutes, four past. Only requests whose day has come run;
+  // without this call they wait for ever.
+  if (now.getUTCMinutes() % 5 === 4) void call("account-deletions");
   // Heads-ups (spec 0041): every hour, ten past; a Workspace is scanned at most every six hours, so most calls are a few counts.
   if (now.getUTCMinutes() === 10) void call("heads-ups");
   // Release Reminders (spec 0081): every hour, half past; each list is reminded at most once per period, so most calls are a few counts.
@@ -97,9 +100,12 @@ setInterval(() => {
   // The monthly usage digest (spec 0031): daily at 07:00 UTC; the job acts on days 1 to 7 of a month, once per Owner and
   // month, queues the emails and does nothing without working email.
   if (now.getUTCHours() === 7 && now.getUTCMinutes() === 0) void call("usage-digest");
+  // Tips (spec 0091): hourly in the daytime, 45 past, 07 to 16 UTC, so none lands at night in Europe. A person gets at
+  // most one in the rhythm of the spec however often it is called; it does nothing while Tips are off or without email.
+  if (now.getUTCHours() >= 7 && now.getUTCHours() <= 16 && now.getUTCMinutes() === 45) void call("tips");
   // Retention (spec 0033): daily at 02:40 UTC, away from the other jobs. Confirmed Retentions start and are reminded of,
   // then old values are condensed or deleted in small steps; it does nothing where no Metric has a Retention.
   if (now.getUTCHours() === 2 && now.getUTCMinutes() === 40) void call("retention");
 }, 15_000);
 writeFileSync(ALIVE, "");
-console.log(`Ziffr clock: calling ${APP} (Workflows and Heads-ups hourly, replies from the Mailbox every minute, deliveries and the Workspace Keys' re-encryption every five minutes${DEMO_RESET ? (DEMO_CHANGES ? ", the demo's reset every 15 minutes when it was changed" : ", the demo's seed nightly at 03:30 UTC where it is offered") : ""}${TRIAL_CLEANUP ? ", trials hourly where they are offered" : ""}, unused Workspaces daily, Retention daily at 02:40 UTC${USAGE_FEED ? ", the Usage Feed daily at 05:00 UTC" : ""}).`);
+console.log(`Ziffr clock: calling ${APP} (Workflows and Heads-ups hourly, replies from the Mailbox every minute, deliveries, deletions that are due and the Workspace Keys' re-encryption every five minutes${DEMO_RESET ? (DEMO_CHANGES ? ", the demo's reset every 15 minutes when it was changed" : ", the demo's seed nightly at 03:30 UTC where it is offered") : ""}${TRIAL_CLEANUP ? ", trials hourly where they are offered" : ""}, unused Workspaces daily, Retention daily at 02:40 UTC, Tips hourly from 07:45 to 16:45 UTC where they are offered${USAGE_FEED ? ", the Usage Feed daily at 05:00 UTC" : ""}).`);

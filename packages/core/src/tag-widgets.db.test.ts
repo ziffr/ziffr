@@ -3,7 +3,8 @@
 // a View Link needs the list fixed first, a deck and a Snapshot record the Metrics of the moment, and a template makes a Slot.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused } from "./actor";
-import { deckSeed } from "./conversions";
+import { readDeck } from "./deck-read";
+import { makeDeckFromDashboard } from "./deck-write";
 import { createDashboard, placeWidget, updateWidget } from "./dashboards";
 import { createDeck, saveDeck } from "./decks";
 import { createDashboardFromTemplate, listDashboardTemplates } from "./dashboard-templates";
@@ -131,9 +132,9 @@ describe("a View Link, a deck and a template", () => {
 
   it("records the Metrics of the person doing it when a dashboard becomes a deck", async () => {
     const t = await setup();
-    const seed = await deckSeed(t.as.mia, t.dashboard);
-    expect(seed.widgets[0].metric_ids).toEqual([t.b.id]);
-    expect(seed.widgets[0].settings.tagSource).toBeUndefined();
+    const deck = await makeDeckFromDashboard(t.as.mia, t.dashboard);
+    const { slides } = (await readDeck(t.as.mia, deck)).deck.description;
+    expect([...new Set(slides.flatMap((s) => s.metrics))]).toEqual([t.b.id]);
   });
 
   it("becomes a Slot with a neutral name that no one reads the Tag in, which a person fills with a Tag again", async () => {
@@ -160,14 +161,10 @@ describe("a View Link, a deck and a template", () => {
 });
 
 describe("a Tag widget placed inside another thing", () => {
-  it("keeps no Tag and no Tag name when it sits in a free layout or on a deck slide", async () => {
+  it("keeps no Tag and no Tag name when it sits on a deck slide", async () => {
     const t = await setup();
     const inner = { template: "matrix", metricIds: [t.b.id], settings: JSON.stringify({ tagSource: { id: t.shop }, tagView: { name: "shop", more: 0, removed: false } }) };
     const layout = { canvas: { document: { store: { "shape:w": { type: "ziffr-widget", props: inner } } }, stamp: {} } };
-    const mine = await createDashboard(t.as.mia, "Layouts");
-    const canvasWidget = await placeWidget(t.as.mia, mine, { type: "spec", template: "canvas", metricIds: [], settings: layout as never });
-    const { data } = await db().from("widgets").select("settings").eq("id", canvasWidget).single();
-    expect(JSON.stringify(data?.settings)).not.toMatch(/tagSource|tagView|shop/);
     const deck = await createDeck(t.as.mia, "Deck");
     await saveDeck(t.as.mia, deck, layout.canvas.document);
     const { data: stored } = await db().from("decks").select("document").eq("id", deck).single();

@@ -1,6 +1,7 @@
-// The sign-in page (GLOSSARY: Installation, Trial Workspace): one plain form, the same on every Installation (#759).
+// The sign-in page (GLOSSARY: Installation, Trial Workspace): one form, the same words on every Installation (#759).
+// Hosted Ziffr draws it beside a panel of example screens (sign-in-panel.ts); everywhere else it is the plain column.
 // Where this Ziffr offers trials, one line says that a new address gets an account; elsewhere there is no sign-up
-// wording at all. The demo, where it is on, is one small link below the card.
+// wording at all. The demo, where it is on, is one small link below the card (a button beside the panel).
 import { redirect } from "next/navigation";
 import { demoOnly, isDemo, sessionUser } from "@/lib/auth";
 import { enabledProviders, PROVIDER_LABEL } from "@/lib/sign-in";
@@ -18,6 +19,8 @@ import { AnnouncementLine } from "@/components/announcement-line";
 import { signInAnnouncements } from "@/lib/announcements";
 import { atAdminAddress } from "@/lib/installation";
 import { ForgetSetUpAnswers } from "@/app/use-pack/forget";
+import { SignInSplit } from "@/components/sign-in-panel";
+import { showSignInPanel } from "@/lib/sign-in-panel";
 
 /** The way into the shared demo. A plain link, so a full page load: /demo sets the cookie in the middleware, and the
  * root layout's header must be drawn again for it (#14). */
@@ -58,19 +61,30 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const siteKey = turnstileSiteKey(settings);
   // The form stays when trials are full: whoever has one already still signs in to it.
   const full = offers.trial ? !(await trialsOpen()) : false;
+  // The Admin Address (spec 0066) serves no demo, so it offers none.
+  const adminAddress = await atAdminAddress();
+  const demoOffered = offers.demo && !adminAddress;
+  const form = (
+    <LoginForm above={<>
+      <AuthHeading title="Sign in to Ziffr">{offers.trial && !full ? "New here? The same link creates your account." : null}</AuthHeading>
+      {sp.failed && <AuthNotice>That link did not work, or it was used already. Ask for a new one.</AuthNotice>}
+      {full && <p role="status" className="mb-6 rounded-[var(--radius-control)] border border-border p-3 text-sm">All new trials are taken right now. If you have one already, sign in to it here.</p>}
+    </>} next={sp.next} providers={enabledProviders().map((p) => ({ id: p, label: PROVIDER_LABEL[p] }))} turnstileSiteKey={siteKey} />
+  );
   return (
     <>
     {announcements}
     {/* Whoever signed out leaves no answers of a Pack set-up behind (spec 0068). */}
     <ForgetSetUpAnswers />
-    {/* The Admin Address (spec 0066) serves no demo, so it offers none. */}
-    <AuthShell below={offers.demo && !(await atAdminAddress()) ? DEMO_LINK : undefined}>
-      <LoginForm above={<>
-      <AuthHeading title="Sign in to Ziffr">{offers.trial && !full ? "New here? The same link creates your account." : null}</AuthHeading>
-      {sp.failed && <AuthNotice>That link did not work, or it was used already. Ask for a new one.</AuthNotice>}
-      {full && <p role="status" className="mb-6 rounded-[var(--radius-control)] border border-border p-3 text-sm">All new trials are taken right now. If you have one already, sign in to it here.</p>}
-      </>} next={sp.next} providers={enabledProviders().map((p) => ({ id: p, label: PROVIDER_LABEL[p] }))} turnstileSiteKey={siteKey} />
-    </AuthShell>
+    {showSignInPanel({ demoOnly: false, demoVisit: await isDemo(), adminAddress }) ? (
+      <SignInSplit>
+        {form}
+        {/* A plain link for the same reason as DEMO_LINK. */}
+        {demoOffered && <a href="/demo" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "mt-3 min-h-12 w-full")}>Try the demo</a>}
+      </SignInSplit>
+    ) : (
+      <AuthShell below={demoOffered ? DEMO_LINK : undefined}>{form}</AuthShell>
+    )}
     </>
   );
 }

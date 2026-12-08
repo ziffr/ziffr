@@ -9,7 +9,7 @@ import { deleteDeck } from "@/app/deck-actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
-/** The confirmation behind "Delete…", in the editor's ⋯ menu and on the page of a deck Ziffr makes (`made`). Owner
+/** The confirmation behind "Delete…", on the page of a deck made with the old editor and of a deck Ziffr makes (`made`). Owner
  * only: the page offers it only to the owner, and the core checks again. */
 export function DeleteDeckDialog({ deckId, name, made = false, onClose }: { deckId: number; name: string; made?: boolean; onClose: () => void }) {
   const [pending, start] = useTransition();

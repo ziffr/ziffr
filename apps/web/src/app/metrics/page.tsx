@@ -31,7 +31,7 @@ import { MetricSortSelect } from "@/components/metric-sort-select";
 import { reverseFromParam, sortFromParam, sortRows, SORTS, type SortKey } from "@/lib/metric-sort";
 import { kindFromParam, MADE_HERE, offeredChoices, originFromParam, tagFilterHref, tagsFromParam, type MetricKind, type MoreFilters } from "@/lib/tag-filter";
 import { metricOrigins } from "@ziffr/core/metric-origins";
-import { offeredWays } from "@ziffr/core/teams-api";
+import { offeredWays, teamsOffered } from "@ziffr/core/teams-api";
 import { metricListMarksOnce } from "@/lib/request-reads";
 import type { MetricListMark } from "@ziffr/core/metric-list-marks";
 import { format, parseISO } from "date-fns";
@@ -77,6 +77,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   // line of 30 periods: only those are read. One read gives the Due or Late chip and the open actions of every row (core:
   // metricListMarks); only what the person may see.
   const [{ metrics: all, series, targets: aimed }, people, viewer, yearStart, numberStyle, actor, demo, today] = await Promise.all([getAllSeries({ points: 30 }), getProfileMap(), viewerId(), getYearStart(), getNumberStyle(), currentActor(), isDemo(), getToday()]);
+  const teams = await teamsOffered(actor.workspaceId);
   // The Due and Late chips and the open-actions counts stream in behind the list (the list paints first); one failed read leaves the rows without marks.
   const marks = metricListMarksOnce(actor).catch(() => new Map<number, MetricListMark>());
   const [sight, origins, tagged, visible] = await Promise.all([tagSight(actor), metricOrigins(actor), picked.length ? metricIdsWithTags(actor, picked).then((ids) => new Set(ids)) : null, visibleMetricIds(viewer, all)]);
@@ -229,7 +230,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                       <QuickLookButton slug={m.slug} name={m.name} />
                       {/* The channels, Pack and Tags are on the Metric's page; on a phone the card is the value first. */}
                       <div className="mt-0.5 text-xs text-muted-foreground max-sm:hidden">
-                        {PERIOD_LABEL[m.period]}, {kindOf(m) === "calculated" ? "calculated" : `via ${offeredWays(m.sources).map((s) => SOURCE_LABEL[s]).join(" or ")}`}
+                        {PERIOD_LABEL[m.period]}, {kindOf(m) === "calculated" ? "calculated" : `via ${offeredWays(m.sources, teams).map((s) => SOURCE_LABEL[s]).join(" or ")}`}
                         {/* A Pack's name is a stranger's words, shown as plain text. */}
                         {origins?.has(m.id) && <span className="[overflow-wrap:anywhere]"> · From {origins.get(m.id)!.name}</span>}
                       </div>

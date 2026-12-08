@@ -13,16 +13,18 @@ export type Walk =
 
 const SIGNED_IN = "A demo visit is sent home from it: it needs a signed-in account, which the check does not make.";
 const REDIRECT = "It has no screen of its own: it only sends the person on to another page.";
+// The list itself: Sara has a Main dashboard in the demo, which plain /dashboards opens instead.
+const LIST = "/dashboards?all=1";
 const MONTHLY: Press = { role: "link", name: /^Monthly overview/, to: /^\/dashboards\/\d+$/ };
 
 /** Every Phone-first route and its walk. */
 export const WALK: Record<string, Walk> = {
   "/": { open: "/", sees: "Monthly overview" },
-  "/dashboards": { open: "/dashboards", sees: "Monthly overview" },
-  "/dashboards/[id]": { open: "/dashboards", press: [MONTHLY], sees: "Monthly overview" },
-  "/dashboards/[id]/present": { open: "/dashboards", press: [MONTHLY], then: "/present", sees: "Monthly overview" },
+  "/dashboards": { open: LIST, sees: "Monthly overview" },
+  "/dashboards/[id]": { open: LIST, press: [MONTHLY], sees: "Monthly overview" },
+  "/dashboards/[id]/present": { open: LIST, press: [MONTHLY], then: "/present", sees: "Monthly overview" },
   "/dashboards/[id]/snapshots/[sid]": {
-    open: "/dashboards",
+    open: LIST,
     press: [
       { role: "link", name: /^Weekly numbers/, to: /^\/dashboards\/\d+$/ },
       { role: "button", name: /^More for this dashboard$/ },

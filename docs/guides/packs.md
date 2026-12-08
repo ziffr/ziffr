@@ -2,7 +2,7 @@
 
 A **Pack** is one file of things to add to a Workspace: Metric Catalog entries, Dashboard and Deck Templates, View Designs, Analysis Recipes, Workflow Templates and Themes. It holds no code. Each thing in it is a document in a format Ziffr already checks, and Ziffr checks it exactly as it would on its own. The Pack only wraps them, with a manifest that names the Pack, its version, its author and its license.
 
-For the logo, sizes and the checks in one place, see [For Pack creators](pack-creators.md). The quickest start is **Export as Pack** in Ziffr (below). To give a file you downloaded an approver or a list, start with [Add a role to a Pack file](add-a-role.md).
+For the logo, sizes and the checks in one place, see [For Pack creators](pack-creators.md). The quickest start is **Export as Pack** in Ziffr (below). To give a file you downloaded an approver or a list, start with [Add a role to a Pack file](add-a-role.md). To start from slides you have, [turn a PowerPoint into a Pack](powerpoint-to-pack.md).
 
 Ziffr checks every file you upload. You can also check a Pack on your own computer with the same checks, from [`@ziffr/pack`](../../packages/pack/README.md) (MIT). The kit is not on npm, so run it in a copy of [Ziffr's code](https://github.com/ziffr/ziffr):
 
@@ -126,7 +126,7 @@ A Deck Template in the format `ziffr.deck-template/2` may put **Slide Elements**
 | `logo` | none | The Theme's logo, or a dashed box with `text`. |
 | `art` | none | A fixed ornament (`rings-trend`). |
 
-Colours are always roles of the Theme (`ink`, `muted`, `rule`, `surface`, `canvas`, `band`, `accent`, `soft`, `cover`, `cover-text`, `cover-accent`, `good`, `bad`, `data`), never values. Words hold plain text and these Placeholders: `{metric}`, `{latest}`, `{period}`, `{target}`, `{change yoy}`, `{change}`, `{difference 1 2}`, `{left 1 2}`, `{gap 1 2}`, `{quarter}`, `{quarter week}`, `{quarter weeks}`, `{weeks left}`, `{scale}` and `{slide}`; a number names the element's Slot, counted from 1. A slide may say `"cover": true`: no logo, footer or number of the Theme, and not counted in page numbers. The [user guide](../user-guide/14-decks-and-themes.md#slide-elements) says what each element shows.
+Colours are always roles of the Theme (`ink`, `muted`, `rule`, `surface`, `canvas`, `band`, `accent`, `soft`, `cover`, `cover-text`, `cover-accent`, `good`, `bad`, `data`), never values. Words hold plain text and these Placeholders: `{metric}`, `{latest}`, `{period}`, `{target}`, `{change yoy}`, `{change}`, `{difference 1 2}`, `{left 1 2}`, `{gap 1 2}`, `{quarter}`, `{quarter week}`, `{quarter weeks}`, `{weeks left}`, `{scale}` and `{slide}`; a number names the element's Slot, counted from 1. A slide may say `"cover": true`: no logo, footer or number of the Theme, and not counted in page numbers. Ziffr no longer draws these slides: a Deck Template of this shape is still accepted, and Ziffr makes its own slides about the Metrics of its Slots. Write new Packs in the shape `ziffr.deck-template/4`.
 
 A file without elements and covers stays `ziffr.deck-template/1`. An older Ziffr refuses a `/2` file naming the formats it reads, so give a Pack that uses it a `ziffr` minimum that has it.
 
@@ -413,7 +413,7 @@ Ziffr checks a Pack in full on its server before it shows or installs anything:
 - an item that its own format's checks refuse, with the problem named by its place in the Pack, such as `contents.views[0].design.parts[2].show`, and its line;
 - a reference to an item that is not in the Pack.
 
-Mind the Size. **Choose parts yourself** shows the person how many Metrics a full set-up makes against what their Workspace's Size still holds (the smallest hosted Size, Small, holds 50), and every Metric it makes counts. A Pack of 40 entries fits an empty Small Workspace and few others. Aim for a core of about 8 to 12 entries that answer the question the Pack is named for, and put the rest in a second Pack, so people can start without making room first. This is advice, not a rule of the format: the checks say nothing about it.
+Mind the Plan. **Choose parts yourself** shows the person how many Metrics a full set-up makes against what their Workspace's Plan still holds (the smallest hosted Plan, Small, holds 50), and every Metric it makes counts. A Pack of 40 entries fits an empty Small Workspace and few others. Aim for a core of about 8 to 12 entries that answer the question the Pack is named for, and put the rest in a second Pack, so people can start without making room first. This is advice, not a rule of the format: the checks say nothing about it.
 
 Texts that address an AI assistant, such as "ignore your instructions" or "call delete_metric", do not stop the check. Ziffr shows them to the person installing the Pack, since descriptions of Metrics reach assistants through the MCP Server. It is a filter for the obvious; assistants reach Ziffr only through their key's scopes.
 
@@ -439,21 +439,111 @@ Share the file: whoever installs it uploads it on their Packs page and confirms 
 
 ## Decks Ziffr makes (`ziffr.deck-template/4`)
 
-Formats `/1` to `/3` hold slides that somebody drew. Format `/4` holds only what each slide is about: its Slide Type, the Slots it reads, and optionally a headline and the questions a person answers on it. Ziffr draws the slides, writes the headlines and adds “About these slides” as the last one. The file holds no number, position, shape, colour or font.
+Formats `/1` to `/3` hold slides that somebody drew. Format `/4` holds only what each slide is about: its Slide Type, the Slots it reads, and optionally a headline and the questions a person answers on it. Ziffr draws the slides, writes the headlines and adds “About these slides” as the last one. The file holds no number, position, shape, colour or font. The [schema](../reference/deck-template-4.schema.json) is also served at `https://docs.ziffr.net/schemas/ziffr.deck-template-4.json`.
 
-A Pack with a `/4` Deck Template states `"ziffr": ">=0.23"` or higher, because an older Ziffr refuses a Pack that holds a file it cannot read. Ziffr does not use these templates yet: it checks them with the rest of the Pack and leaves them aside until decks made by Ziffr are switched on. A Pack can bring a `/4` template beside an older one for the same meeting; where Ziffr makes decks, setting up the Pack makes the `/4` one only.
+Have a PowerPoint already? [Turn a PowerPoint into a Pack](powerpoint-to-pack.md) with an AI assistant.
 
-A slide names Slots by their place in `slots`, counted from 0, in the order its type reads them. A Total, a Breakdown and a Derived Metric are one Slot: when the deck is made, Ziffr adds the parts or inputs the slide also reads. A slide that the filled Metrics cannot carry is left out, for example a gap table for a Metric that is not a Total.
+A Pack with a `/4` Deck Template states `"ziffr": ">=0.23"` or higher, because an older Ziffr refuses a Pack that holds a file it cannot read. A Pack can bring a `/4` template beside an older one for the same meeting; setting up the Pack then makes the `/4` one only.
+
+### The template
+
+| Field | What it holds |
+| --- | --- |
+| `format` | `"ziffr.deck-template/4"`. Required. |
+| `name` | Up to 80 characters. Required. |
+| `description` | Up to 300 characters. |
+| `slots` | 1 to 12 [Slots](#items-name-each-other-by-key), each with a `label` of up to 60 characters and, in a Pack, `suggests`, the key of a Metric Catalog entry. Required. Set up makes a deck only when every Slot suggests an entry outside every Repeat. |
+| `slides` | 1 to 39 slides in order. Required. |
+| `design` | `band` (the default), `column`, `column-right`, `takeaway-bar`, `editorial`, `open`, `big-number`, `compact` or `kicker` (an accent bar, a line naming the subject over each headline and a cover with the agenda). |
+| `accent` | `orange`, `blue`, `violet`, `teal`, `amber`, `sky`, `rose` or `slate`. |
+| `art` | The cover's line drawing, which shows no data: `steps`, `hairlines`, `area`, `wave`, `lanes`, `rings`, `frames` or `tracks`. |
+| `topic`, `subtitle` | For `kicker`: the subject over each headline (up to 24 characters) and the line under the cover's title (up to 80). |
+| `emphasis` | `strong` (the default) or `quiet`. |
+| `theme` | In a Pack, the key of one of its Themes. |
+
+Every slide has a `type` and may have a `headline` of up to 140 characters, which replaces the one Ziffr writes and stays the same however the numbers move. `slots` on a slide names Slots by their place in the template's `slots`, counted from 0, in the order the type reads them. `options` may be left out, as may each option in it. All words are one line of plain text, without markup or web addresses. A slide may also have a `kicker`, its short name of up to 40 characters for the agenda and the line over the headline, and `says`, a headline that follows the numbers: `{value:0}` and `{change:0}` stand for the figures of the slide's first Slot.
+
+### Slide Types
+
+| `type` | What it shows | `slots` | `options` | When it is left out |
+| --- | --- | --- | --- | --- |
+| `cover` | The deck's name, the period and an agenda made from the headlines. | none (leave the field out) | none | |
+| `summary` | Up to 4 figures and a chart of the first. | 1 to 4 | `periods`, `target`, `form` | |
+| `chart` | One or two charts, or one chart with a filled part, a reference line or both. | 1 or 2, a chart each. With `part` or `reference`: the chart's Slot, then the part's, then the reference's, so 2 or 3. | `periods`, `target`, `form`, `part`, `reference` | With `part` or `reference`: the Metrics differ in unit or period, or one fills two of the Slots. |
+| `table` | A row per Metric: latest, before, change, trend, on or off target. | 1 to 12 | `periods` | |
+| `gap-table` | Two Breakdowns row by row with the difference; with `total`, a [Total](#totals) and its parts. | 2, or 1 with `total` | `total` | A Metric is calculated; with `total`, the Slot is not a Total or has no part yet. |
+| `bridge` | The change since the period before, a step per part. | 1 | none | The Metric is a Derived Metric that does more than add and subtract. |
+| `mosaic` | A Breakdown with parents as columns as wide as their share. | 1 | none | The Metric is calculated. |
+| `driver-tree` | A Derived Metric and what its formula reads. | 1 | `levels` | The Metric is not a Derived Metric, or is a Total. |
+| `questions` | Up to 3 questions with typed answers. | 0 to 12 (may be left out) | none | |
+| `review` | Up to 7 questions with typed answers in two columns, the last in a band under them. | 0 to 12 (may be left out) | `left`, `right`, `next`, `figures` | |
+| `definitions` | Each Metric and how it is calculated. | 1 to 12 | none | |
+
+Ziffr's last slide, `about`, is not listed in a template.
+
+- `periods` is how many periods are shown, 2 to 53. Left out, Ziffr picks.
+- `target` (`true` or `false`) draws the target.
+- `form` is `columns` (the default) or `line`. A `part` needs columns.
+- `part` and `reference` (`true`): the next Metric fills part of each column, and one more draws a reference line.
+- `levels` is how many levels of the formula are drawn, the first Metric counted as one: 2 or 3 (the default).
+- `left`, `right` and `next` head the two columns and the band of a `review`; with `figures` (`true`), one column stands beside figure cards of up to 2 of its Slots.
+- On a `table`, `cards` turns the first so many Slots into figure cards over it, `repeat` (`first` or `last`) gives those a row too, and `ask` heads one question under it.
+- On a `chart`, `side` turns the last so many Slots into figure cards beside it (`lead`, `leadLast`, `rest`, `ask` and `reads` go with it), and `bridge` puts the cards of a change over it. The [schema](../reference/deck-template-4.schema.json) says what each takes.
+- `questions`, lines of up to 140 characters, are what a person answers on the slide: 1 to 3 on a `questions` slide, which needs them, or a `chart`, one on a `table`, up to 7 on a `review`. No other type takes them.
+
+A Total, a Breakdown and a Derived Metric are one Slot: when the deck is made, Ziffr adds the parts or inputs the slide also reads. Whether a slide is made depends on what the Metrics are, never on whether they have values yet. A slide that reads a Metric you cannot see is left out too, and Ziffr lists each slide it left out with the reason.
+
+### A complete example
+
+Save this as `monthly-review.pack.json`. It passes the Pack checks and uses every Slide Type; the gap table compares two Breakdowns, since a Total needs a [Repeat](#positions-and-repeats).
 
 ```json
 {
-  "format": "ziffr.deck-template/4",
-  "name": "Weekly revenue",
-  "slots": [{ "label": "Revenue", "suggests": "revenue" }],
-  "slides": [
-    { "type": "cover" },
-    { "type": "summary", "slots": [0] },
-    { "type": "chart", "slots": [0], "options": { "periods": 13 }, "questions": ["What moved revenue?"] }
-  ]
+  "format": "ziffr.pack/1",
+  "id": "my-packs/monthly-review",
+  "name": "Monthly review",
+  "version": "1.0.0",
+  "summary": "Revenue, orders and what moved them, as numbers and a deck.",
+  "author": { "name": "Our team" },
+  "license": "CC-BY-4.0",
+  "ziffr": ">=0.23",
+  "contents": {
+    "metrics": [
+      { "key": "revenue", "metric": { "format": "ziffr.metric/1", "name": "Revenue", "period": "month", "aggregation": "sum", "polarity": "higher", "unit": "€", "valueFormat": "currency" } },
+      { "key": "recurring-revenue", "metric": { "format": "ziffr.metric/1", "name": "Recurring revenue", "period": "month", "aggregation": "sum", "polarity": "higher", "unit": "€", "valueFormat": "currency" } },
+      { "key": "orders", "metric": { "format": "ziffr.metric/1", "name": "Orders", "period": "month", "aggregation": "sum", "polarity": "higher" } },
+      { "key": "order-value", "metric": { "format": "ziffr.metric/1", "name": "Average order value", "period": "month", "aggregation": "average", "polarity": "higher", "unit": "€", "valueFormat": "currency", "formula": "{revenue} / {orders}" } }
+    ],
+    "decks": [
+      {
+        "key": "monthly-review",
+        "template": {
+          "format": "ziffr.deck-template/4",
+          "name": "Monthly review",
+          "slots": [
+            { "label": "Revenue", "suggests": "revenue" },
+            { "label": "Recurring revenue", "suggests": "recurring-revenue" },
+            { "label": "Orders", "suggests": "orders" },
+            { "label": "Average order value", "suggests": "order-value" }
+          ],
+          "design": "band",
+          "emphasis": "quiet",
+          "slides": [
+            { "type": "cover" },
+            { "type": "summary", "slots": [0, 2, 3], "options": { "periods": 12, "target": true } },
+            { "type": "chart", "slots": [0, 1], "options": { "periods": 12, "part": true }, "questions": ["What moved revenue?"] },
+            { "type": "table", "slots": [0, 1, 2, 3], "options": { "periods": 6 } },
+            { "type": "gap-table", "slots": [0, 1] },
+            { "type": "bridge", "slots": [0] },
+            { "type": "mosaic", "slots": [0] },
+            { "type": "driver-tree", "slots": [3], "options": { "levels": 2 } },
+            { "type": "review", "options": { "left": "Highlights", "right": "Risks", "next": "Next steps" }, "questions": ["What went well?", "What may slip?", "What do we do next?"] },
+            { "type": "questions", "headline": "What we decide today", "questions": ["What do we do next month?", "What do we need help with?"] },
+            { "type": "definitions", "slots": [0, 1, 2, 3] }
+          ]
+        }
+      }
+    ]
+  }
 }
 ```

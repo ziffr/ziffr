@@ -122,8 +122,12 @@ _Avoid_: Achievement, target fulfilment, performance
 ### Input
 
 **Connector**:
-A link between Ziffr and an outside system, such as Slack, email, Telegram, WhatsApp, a ticket system or the web form, and what it can do there: receive values, send reminders, send questions and tasks, bring replies back, keep a task's status in step. Some, such as Slack, are connected per Workspace by an Owner or Admin, to one workspace of that system, and reach a person only once they are found there by their proven address or link themselves; Telegram, turned on per Workspace, reaches only those who linked their own account. WhatsApp is a preview, offered only where the Installation switched it on: each Workspace connects its own Meta account and number, Meta charges that account, Ziffr adds nothing and never turns to WhatsApp when another way fails, and it reaches only those who linked their own number. A Microsoft Teams organisation is connected to a Workspace by an Owner or Admin who sends the Installation's bot a one-time code, and one organisation may be connected to several Workspaces; there a person is found by their proven address, or links their own account with a code (a Contact confirms it by email), and nobody links another person; as long as Teams is a preview it is offered only where the Installation switched it on, and nothing typed into its cards is read yet. A Member is emailed when an account of Slack, Telegram or Teams becomes theirs, and whoever such an account moves away from is emailed too.
-_Avoid_: Integration, plugin, channel
+A link between Ziffr and an outside system, such as Slack, email, Telegram, WhatsApp, a ticket system or the web form, and what it can do there: receive values, send reminders, send questions and tasks, bring replies back, keep a task's status in step. Some, such as Slack, are connected per Workspace by an Owner or Admin, to one workspace of that system, and reach a person only once they are found there by their proven address or link themselves; Telegram, turned on per Workspace, reaches only those who linked their own account. WhatsApp is a preview, offered only where the Installation switched it on: each Workspace connects its own Meta account and number, Meta charges that account, Ziffr adds nothing and never turns to WhatsApp when another way fails, and it reaches only those who linked their own number. A Microsoft Teams organisation is connected to a Workspace by an Owner or Admin who sends the Installation's bot a one-time code, and one organisation may be connected to several Workspaces; there a person is found by their proven address, or links their own account with a code (a Contact confirms it by email), and nobody links another person; Teams is offered only where the Installation set up a bot, and nothing typed into its cards is read yet. A Member is emailed when an account of Slack, Telegram or Teams becomes theirs, and whoever such an account moves away from is emailed too.
+_Avoid_: Integration, plugin, channel (for the link itself; see Channel)
+
+**Channel**:
+One way Ziffr reaches a person, as they read it on Your channels: email, Slack, Telegram, Microsoft Teams or WhatsApp, each connected, to be connected, or not set up in the Workspace. It is a Connector seen from the person's side; only a connected one can be chosen in a Delivery Preference.
+_Avoid_: Integration, way (in a heading or a list of them)
 
 **Source**:
 A Connector used to receive observations, such as mail, a messenger (Telegram, WhatsApp), Slack or a web form. Programs with an Access Key and Feeds use the API Source, which a metric turns on separately from the personal form link.
@@ -263,7 +267,7 @@ _Avoid_: Drawer, side panel, modal, dialog (a dialog is a small window for a dec
 A Slide-over with a Metric's latest value, target, trend and owner, opened from the Metric's name in a list or on a Widget without leaving the page. _Avoid_: Peek, Details
 
 **View Design**:
-A View written as a file: its Slots, its marks and what each shows, and its Theme colours. Ziffr checks it and draws it with its own renderer; it holds no code. Every built-in View that draws Metrics or an Analysis is one; Findings and the Free layout are drawn by code of their own.
+A View written as a file: its Slots, its marks and what each shows, and its Theme colours. Ziffr checks it and draws it with its own renderer; it holds no code. Every built-in View that draws Metrics or an Analysis is one; Findings are drawn by code of their own.
 _Avoid_: Chart plugin, visualization plugin, custom widget
 
 **Finding**:
@@ -299,7 +303,7 @@ Everything people made in a Workspace, seen in one list on the Content page (Das
 _Avoid_: Assets, library items, objects
 
 **Deck Template**:
-A starting point for a new deck, with the metrics left open as Slots. It holds either drawn slides, with their widgets, words and layout, or a list of Slide Types with the Slots each slide reads, from which Ziffr makes the deck and writes its Deck Description. A deck made from one is an independent copy.
+A starting point for a new deck, with the metrics left open as Slots: a list of Slide Types with the Slots each slide reads, from which Ziffr makes the deck and writes its Deck Description. One saved from a deck of the old editor holds drawn slides; Ziffr makes its own slides about its Slots' Metrics and leaves the drawing out. A deck made from one is an independent copy.
 _Avoid_: Preset, blueprint, master
 
 **Slot**:
@@ -307,7 +311,7 @@ A place in a Widget Template, Dashboard Template or Deck Template that is filled
 _Avoid_: Variable, parameter, input
 
 **Placeholder**:
-A word in braces in a text that is filled in from the data, such as the metric's name, the latest period or the change against last year. It works in a Finding's words, a widget's title, the texts of a View Design, a Slide Element and a text box on a slide (where **Insert value** writes it), is filled each time the words are shown, and shows only what the viewer may see.
+A word in braces in a text that is filled in from the data, such as the metric's name, the latest period or the change against last year. It works in a Finding's words, a widget's title, and the texts of a View Design, is filled each time the words are shown, and shows only what the viewer may see.
 _Avoid_: Token, variable, merge field
 
 **Widget**:
@@ -319,11 +323,11 @@ A widget that holds a person's own words instead of drawing a Metric, to explain
 _Avoid_: Text widget, text box (a box of words on a slide), comment, annotation, sticky note, Value Note (for this)
 
 **Free Layout**:
-A widget that holds an artboard of its own, laid out like a slide: widgets from the Pool, text, arrows, shapes and drawings placed freely. On a dashboard it shows read-only with live numbers; its owner or Editors change it with *Edit layout…*. What is drawn stays where it was placed, so it says when its Metrics have newer periods than when it was drawn. It is drawn by the slide editor, so it is offered, added and changed only where the Installation has that editor's license key; elsewhere those already made are kept, say that they cannot be shown, and can be moved or removed.
+A widget made with the old slide editor, which held widgets, text, arrows, shapes and drawings on an artboard of its own. Ziffr no longer draws it: those already made are kept as stored, say so, and can be moved or removed, never added, copied or changed.
 _Avoid_: Canvas, drawing, board, freeform widget
 
 **Pool**:
-The panel that holds everything a user can put on a canvas: the metrics they can see, their saved widgets and the Widget Templates. On a deck and a Free Layout it is a list titled Pool, beside the canvas; on the Analysis Canvas it is the list of Metrics that **Add a Metric** opens at the side; on a dashboard it opens with **Add widget** and shows them as cards drawn with a Metric, as the Gallery does, with the Note Widget beside them.
+The panel that holds everything a user can put on a canvas: the metrics they can see, their saved widgets and the Widget Templates. On the Analysis Canvas it is the list of Metrics that **Add a Metric** opens at the side; on a dashboard it opens with **Add widget** and shows them as cards drawn with a Metric, as the Gallery does, with the Note Widget beside them.
 _Avoid_: Library, palette, sidebar
 
 **Preview**:
@@ -440,11 +444,11 @@ _Avoid_: Preset analysis, template
 ### Decks
 
 **Deck**:
-An ordered set of slides about Metrics. Ziffr **makes** it from them, **shows** it and lets people **download** it: a person chooses and answers, and does not draw. What Ziffr stores of such a deck, its deck description, says what each slide shows and holds no numbers and no positions; the numbers are filled in for whoever looks. A deck made with the slide editor is one that a user designed from widgets, text, arrows and shapes, and exported as a presentation.
+An ordered set of slides about Metrics. Ziffr **makes** it from them, **shows** it and lets people **download** it: a person chooses and answers, and does not draw. What Ziffr stores of such a deck, its deck description, says what each slide shows and holds no numbers and no positions; the numbers are filled in for whoever looks. A deck **made with the old editor**, drawn by hand before Ziffr removed that editor, is kept as stored: it shows only the words typed on it, as far as the reader may see the Metrics of each slide, and offers to make the slides again as a new deck.
 _Avoid_: Presentation, slideshow, report
 
 **Slide**:
-One 16:9 page of a deck. In a deck Ziffr makes, each slide has a Slide Type, and the slides stand in the order of the deck description's list. Its headline is a person's own or Ziffr's, which proposes up to three from the slide's numbers, best first: they say what the numbers say, in a Takeaway's wording and Number Style, and never a cause or a recommendation; where there is nothing to say, a plain title names the Metrics. In a deck made with the slide editor, the order follows a slide's position on the deck canvas, left to right and top to bottom, and a **cover slide** shows no logo, footer or number of the Theme and is not counted in page numbers.
+One 16:9 page of a deck. In a deck Ziffr makes, each slide has a Slide Type, and the slides stand in the order of the deck description's list. Its headline is a person's own or Ziffr's, which proposes up to three from the slide's numbers, best first: they say what the numbers say, in a Takeaway's wording and Number Style, and never a cause or a recommendation; where there is nothing to say, a plain title names the Metrics.
 _Avoid_: Page, frame, board
 
 **Slide Type**:
@@ -456,11 +460,11 @@ Where things stand on every slide of a deck Ziffr makes: **band** (a headline ba
 _Avoid_: Layout, master, slide template, deck theme
 
 **Slide Element**:
-A part of a slide that draws itself in the deck's Theme and fills its words from today's data: words, a box, a figure, a column chart, a gap table, a metric table, definitions (Metrics with their description and Calculation Note), a numbered list, a logo place or cover art. It may read Metrics, and shows nothing of one the viewer may not see. It is for slides only; on a dashboard stand Widgets.
+A part of a drawn slide of the old editor that named what it showed: words, a box, a figure, a column chart, a gap table, a metric table, definitions, a numbered list, a logo place or cover art. Ziffr no longer draws it; it is still read in stored decks, Deck Templates and Packs, for its words and the Metrics it names.
 _Avoid_: Block, component, shape (for this)
 
 **Snapshot Part**:
-One part of a dashboard's shown Snapshot on a deck's slide: one Widget as the Snapshot kept it, or the **opening part** with the dashboard's name, the period and the Snapshot's introduction. The deck stores only which Snapshot and which part; each person sees it only if the Snapshot itself would show it to them, so a deck's Share opens nothing through it, and View Links leave it out. A slide that holds one, or was made from a Snapshot, **keeps numbers**: every Widget and Slide Element on it that draws numbers draws that Snapshot's.
+One part of a dashboard's shown Snapshot on a deck's slide: one Widget as the Snapshot kept it, or the **opening part**. The deck stores only which Snapshot and which part; each person sees it only if the Snapshot itself would show it to them, so a deck's Share opens nothing through it, and View Links leave it out. On a deck Ziffr makes, a part is a slide of its own, of the Slide Type for a Snapshot, and **keeps numbers**: it draws that Snapshot's, lists no Metric, and a person who may not see it does not get the slide; the opening part is not carried. On a deck made with the old editor Ziffr no longer draws parts and adds none; the words of a slide that holds one are listed only to the deck's owner and Editors.
 _Avoid_: Embed, frozen widget, imported slide
 
 **Theme**:
@@ -474,6 +478,10 @@ _Avoid_: Token (alone), style variable, theme variable
 **Font Set**:
 A named choice of fonts for headlines, text and figures, picked apart from the colours of a Theme, in a field labelled **Fonts**. Ziffr ships a fixed list: IBM Plex, Libre Franklin, Inter, Editorial, Office, Classic, Survey and Front page. A dashboard or a deck may have one of its own (whoever may change its Theme picks it) and the team a default one (Owners and Admins). The fonts drawn are the first of: the dashboard's or deck's own, the team default, the Theme's. The team default is picked on the Themes screen and also dresses emails and the form link, in headlines and text. A dashboard or a deck is drawn in them on screen, when presented and in print; a deck's downloads follow too, except that a made deck's PowerPoint or Keynote file uses Arial and Georgia, so there a Font Set changes only serif or sans. A View Link shows the fonts picked now (a frozen one those of its making); neither pick is sent along, nor to whoever may only view a deck. A deck's Versions keep its own pick, as a dashboard's do. A Snapshot keeps the name of the dashboard's own pick, as it keeps the Theme; without one it follows the team default of the day it is read. A saved Dashboard or Deck Template and a Workspace Export keep the pick; a Pack does not.
 _Avoid_: Font pairing, typography, typeface, font theme
+
+**Personal Data Download**:
+One JSON file with what the Installation keeps about one person, across every Workspace, that only that person gets, signed in as themself within the last 10 minutes; screens call it **Download my data**. It holds Workspace content only as far as they may see it on that day, and nothing about other people. Not a Workspace Export, which is a whole Workspace and only its Owner's.
+_Avoid_: GDPR export, account export, data dump, takeout
 
 **Standard Theme**:
 One of the Themes Ziffr delivers (Ziffr Light, Ziffr Dark, Tokyo, Paris, Oslo, Print, Survey), each with a designed dark variant unless it is dark already (Ziffr Dark, Tokyo). It is part of Ziffr, not of a Workspace: an Owner or Admin looks at it on the Themes page and adds it, or picks it in the Theme picker of a dashboard or deck, which adds it once, and either way there is then a Theme of the Workspace's own that can be changed like any other. Ziffr changing a Standard Theme later never changes a Theme already added.
@@ -510,11 +518,12 @@ A setting of a Workspace, switched on by an Owner of it and **off by default** e
 _Avoid_: Open Workspace, allow sharing
 
 **Trial Workspace**:
-A Workspace on hosted Ziffr that a person or a team makes to try Ziffr for a set number of days; only an Installation with Ziffr Cloud offers them. Its Owner may invite colleagues within the Trial Limits, and every Connector reaches those who accepted, but Contacts stay simulated. At its end it is subscribed to (a Size, everything kept) or closed, its Owner takes a Workspace Export, and it is deleted after a set number of days; an Installation may instead keep it as an ordinary Workspace under the limits of an Organisation without a paid plan. In an Organisation that Ziffr Cloud says has a paid plan, no Workspace is a Trial Workspace: the trials it holds become ordinary Workspaces, all kept, and a new one is ordinary. It starts without any Metric or dashboard; its Owner makes a Metric, installs a Pack or tries the example (the Test Metric): nothing made up, so its first value is the Owner's own. One trial may hold three Trial Workspaces: its Owner makes two more with **New workspace**, all three end at the same moment, each has its own Trial Limits, and deleting one frees its place without moving the end or giving back what it had already sent that day.
-_Avoid_: Sandbox, test workspace, free trial
+A Workspace on hosted Ziffr that a person or a team makes to try Ziffr for a set number of days; only an Installation with Ziffr Cloud offers them. Its Owner may invite colleagues within the Trial Limits, and every Connector reaches those who accepted, but Contacts stay simulated. While it runs it has Release Lists with few Recipients (a Trial Limit); once it has ended they send nothing. At its end it is subscribed to (a Plan, everything kept) or closed, its Owner takes a Workspace Export, and it is deleted after a set number of days; an Installation may instead keep it as an ordinary Workspace under the limits of an Organisation without a paid plan. In an Organisation that Ziffr Cloud says has a paid plan, no Workspace is a Trial Workspace: the trials it holds become ordinary Workspaces, all kept, and a new one is ordinary. It starts without any Metric or dashboard; its Owner makes a Metric, installs a Pack or tries the example (the Test Metric): nothing made up, so its first value is the Owner's own. One trial may hold three Trial Workspaces: its Owner makes two more with **New workspace**, all three end at the same moment, each has its own Trial Limits, and deleting one frees its place without moving the end or giving back what it had already sent that day.
+Screens may call its time the **Free trial**.
+_Avoid_: Sandbox, test workspace
 
 **Trial Limit**:
-One of the numbers that bound every Trial Workspace: people, invitation emails a day, Metrics, messages a day, keys, Feeds, assistants, Webhooks, View Links, and the days a trial lasts and its data stays. Ziffr Cloud or an Installation Admin of hosted Ziffr sets them, each within a range, and a change applies to running trials at once. Lowering one never deletes or stops what a trial has: only what is new waits. Not a Workspace Limit, which counts Metrics of an ordinary Workspace, nor a Sending Limit, which is the same for every Workspace.
+One of the numbers that bound every Trial Workspace: people, invitation emails a day, Metrics, messages a day, keys, Feeds, assistants, Webhooks, View Links, Recipients of Release Lists, and the days a trial lasts and its data stays. Ziffr Cloud or an Installation Admin of hosted Ziffr sets them, each within a range, and a change applies to running trials at once. Lowering one never deletes or stops what a trial has: only what is new waits. Not a Workspace Limit, which counts Metrics of an ordinary Workspace, nor a Sending Limit, which is the same for every Workspace.
 _Avoid_: Plan limit, quota, entitlement
 
 **Practice Workspace**:
@@ -530,7 +539,7 @@ The file a Workspace's Owner downloads that holds the Workspace as the Owner may
 _Avoid_: Backup, dump, archive
 
 **Workspace Deletion Request**:
-The request, made by an Owner of the Workspace (typing its name) or by an Installation Admin, to delete the Workspace. It waits seven days, which no one shortens; every Owner is emailed at once and the day before, with how to take the Workspace Export and a way to cancel, and any Owner may cancel (an Admin sees the day, not the button). On the day the job decides again (still requested, not the demo or a Practice Workspace, no Size paid through Ziffr Cloud) and then destroys the Workspace Key first and deletes the Workspace and its memberships; every member's own account stays, and they can delete it in their profile. The Installation's audit keeps its id, never its name. The operator receives no export.
+The request, made by an Owner of the Workspace (typing its name) or by an Installation Admin, to delete the Workspace. It waits seven days, which no one shortens; every Owner is emailed at once and the day before, with how to take the Workspace Export and a way to cancel, and any Owner may cancel (an Admin sees the day, not the button). On the day the job decides again (still requested, not the demo or a Practice Workspace, no Plan paid through Ziffr Cloud) and then destroys the Workspace Key first and deletes the Workspace and its memberships; every member's own account stays, and they can delete it in their profile. The Installation's audit keeps its id, never its name. The operator receives no export.
 _Avoid_: Close account, remove company
 
 **Values Download**:
@@ -554,7 +563,7 @@ The part of a business a person works in, picked by that person from a fixed lis
 _Avoid_: Department, team (that is a Group), role (that is a Workspace Role), job title
 
 **Screen Link**:
-A Delivery a person asks Ziffr to email to themselves from their phone: the address of a screen that is made for building, such as the deck editor, to open on a larger screen. It holds fixed words and that address, goes only to the person's own email address and counts in the same limit as Test Messages.
+A Delivery a person asks Ziffr to email to themselves from their phone: the address of a screen that is made for building, such as a Workflow, to open on a larger screen. It holds fixed words and that address, goes only to the person's own email address and counts in the same limit as Test Messages.
 _Avoid_: Magic link, share link, handoff
 
 **Test Message**:
@@ -582,7 +591,7 @@ An address of its own that whoever runs the server may give the Installation's p
 _Avoid_: Admin domain, admin subdomain, back office
 
 **Second Factor**:
-A code from an authenticator app that an Installation Admin gives besides signing in, checked by the authentication service (TOTP). Where `ZIFFR_ADMIN_MFA=required` (always on Ziffr's hosted service) no page or action of the Installation's panel opens without one, and an admin who has none set up sees only the page that sets it up. Five wrong codes in ten minutes lock that admin's panel for fifteen minutes. It adds to the check of the Installation Admin and never replaces it.
+A code from an authenticator app that an Installation Admin gives besides signing in, checked by the authentication service (TOTP). Where `ZIFFR_ADMIN_MFA=required` (always on Ziffr's hosted service) no page or action of the Installation's panel opens without one, and an admin who has none set up sees only the page that sets it up. Five wrong codes in ten minutes lock that admin's panel for fifteen minutes. Setting up the first one needs a sign-in from the last 15 minutes. It adds to the check of the Installation Admin and never replaces it.
 _Avoid_: 2FA, MFA (in screens), two-step login
 
 **User**:
@@ -594,7 +603,7 @@ A User an Installation Admin has blocked: they cannot sign in, every session of 
 _Avoid_: Banned, suspended, deactivated, disabled user
 
 **Closed Workspace**:
-A Workspace an Installation Admin has closed: nobody can sign in to it, and nothing acts for it (its Access Keys, Feeds, View Links, form links, Webhooks and mail), until it is reopened. Everything in it is kept. Its members read "This Workspace is closed. Ask" and the contact the Installation Admin wrote. Not a Trial Workspace that ended or one closed because its Size was cancelled: those are deleted after their days, a Closed Workspace is not deleted for being unused.
+A Workspace an Installation Admin has closed: nobody can sign in to it, and nothing acts for it (its Access Keys, Feeds, View Links, form links, Webhooks and mail), until it is reopened. Everything in it is kept. Its members read "This Workspace is closed. Ask" and the contact the Installation Admin wrote. Not a Trial Workspace that ended or one closed because its Plan was cancelled: those are deleted after their days, a Closed Workspace is not deleted for being unused.
 _Avoid_: Suspended Workspace, disabled Workspace, locked Workspace
 
 **Installation Health**:
@@ -602,7 +611,7 @@ What an Installation Admin reads on the Health page to see whether the Installat
 _Avoid_: Monitoring, status page, diagnostics
 
 **Sending Limit**:
-One of the abuse safeguards of an Installation that an Installation Admin may move within a range, as an Installation Setting named `ZIFFR_LIMIT_*`: emails, chat messages, Alerts, values, calls, Webhooks, sign-in links, Contacts and Snapshots per day, hour or minute. None can be switched off; they are the same for every Workspace whatever its Size, and Ziffr Cloud never sets them. Lowering one never deletes or stops what exists: only what is new waits. Not a Workspace Limit, which counts Metrics.
+One of the abuse safeguards of an Installation that an Installation Admin may move within a range, as an Installation Setting named `ZIFFR_LIMIT_*`: emails, chat messages, Alerts, values, calls, Webhooks, sign-in links, Contacts and Snapshots per day, hour or minute. None can be switched off; they are the same for every Workspace whatever its Plan, and Ziffr Cloud never sets them. Lowering one never deletes or stops what exists: only what is new waits. Not a Workspace Limit, which counts Metrics.
 _Avoid_: Rate limit setting, quota
 
 **Settable Limit**:
@@ -610,28 +619,28 @@ A value with a range that is set one level at a time, each level only going down
 _Avoid_: Quota, preference, cap
 
 **Workspace Limit**:
-The most Metrics a Workspace may hold, Archived Metrics not counted, set for it by an Installation Admin or by Ziffr Cloud (with a Size or a Feature Access value, where -1 means no limit), or else the Installation's default; without any there is no limit, as on most self-hosted Installations. A limit Ziffr Cloud grants replaces one it set on the Workspace before; one an Installation Admin sets can only lower it. A Workspace over it keeps everything working and keeps collecting values; only new Metrics wait, after 14 days with room for 10 % more; those 14 days come at most once in 90 days.
-_Avoid_: Quota, cap, plan (for the number of Workspaces or people say Workspace Allowance or People Allowance)
+The most Metrics a Workspace may hold, Archived Metrics not counted, set for it by an Installation Admin or by Ziffr Cloud (with a Plan or a Feature Access value, where -1 means no limit), or else the Installation's default; without any there is no limit, as on most self-hosted Installations. A limit Ziffr Cloud grants replaces one it set on the Workspace before; one an Installation Admin sets can only lower it. A Workspace over it keeps everything working and keeps collecting values; only new Metrics wait, after 14 days with room for 10 % more; those 14 days come at most once in 90 days.
+_Avoid_: Quota, cap (for the number of Workspaces or people say Workspace Allowance or People Allowance)
 
-**Size**:
-What a Workspace on hosted Ziffr is booked for, named by how many Metrics it may hold: Small, Team, Business, or larger on request. There is no Free Size: what an Organisation without a paid plan may hold is the Installation's own setting, not a Size. Every Size has any number of members and every feature, except those Feature Access names. In Ziffr itself a Size is a Workspace Limit with a name; its price is known only to Ziffr Cloud.
-_Avoid_: Plan, tier, package, edition, subscription
+**Plan**:
+What a Workspace on hosted Ziffr is booked for, named by how many Metrics it may hold: Small, Team, Business, or larger on request. There is no Free Plan: what an Organisation without a paid plan may hold is the Installation's own setting, not a Plan. Screens say **Free** for a Workspace on hosted Ziffr that has no Plan, is not a Trial Workspace and is held to the Installation's default Workspace Limit. Every Plan has any number of members and every feature, except those Feature Access names. In Ziffr itself a Plan is a Workspace Limit with a name; its price is known only to Ziffr Cloud.
+_Avoid_: Size (the word screens used before; code, the Cloud API and the database still say `size`), tier, package, edition, subscription
 
 **Billing Owner**:
 The one Owner whose account pays for a Workspace's Feature Access. It is recorded, starts as the person who created the Workspace (for an older Workspace, its earliest Owner) and moves only by consent: the Billing Owner offers it to another Owner, who accepts. Transferring ownership or changing a role never moves it. When the Billing Owner is no longer an Owner, features that need Feature Access are off until an Owner takes billing over the same way. Not an organisation: a shared pool of several Workspaces is a later spec.
 _Avoid_: Payer, billing contact
 
 **Feature Access**:
-What an account may use of a feature that is not in every Size, kept as keys that are either on or off, or a number (such as the Recipients it may tell). Ziffr Cloud sets it for each Size and, with a reason and an end date, for one account, and pushes it to every Installation; where an account has an override, the override replaces the Size's value. It is checked for the account that owns the Workspace, so every Workspace of that account shares it. When access is missing or has lapsed, what already exists keeps working and only what adds reach or updates something waits. Not a Workspace Limit, which counts Metrics, nor a Trial Limit, nor a Role, which says what a person may do inside a Workspace.
-_Avoid_: Entitlement, plan, tier, permission ("licence" is the same word as License, spelled the other way, not a second term)
+What an account may use of a feature that is not in every Plan, kept as keys that are either on or off, or a number (such as the Recipients it may tell). Ziffr Cloud sets it for each Plan and, with a reason and an end date, for one account, and pushes it to every Installation; where an account has an override, the override replaces the Plan's value. It is checked for the account that owns the Workspace, so every Workspace of that account shares it. When access is missing or has lapsed, what already exists keeps working and only what adds reach or updates something waits. Not a Workspace Limit, which counts Metrics, nor a Trial Limit, nor a Role, which says what a person may do inside a Workspace.
+_Avoid_: Entitlement, tier, permission ("licence" is the same word as License, spelled the other way, not a second term)
 
 **Catalogue**:
 Everything Ziffr sells or gives, as Catalogue Entries, with one version number that rises with every change. The free part is in the open code (the free defaults of Feature Access); the paid part is kept by Ziffr Cloud. Spelled with "ue", like the Calculation Catalogue, never "catalog" (that is the Metric Catalog).
 _Avoid_: Price list, product list, plan list
 
 **Catalogue Entry**:
-One thing in the Catalogue: a code, a name, who it is for (a hosted Organisation, an Installation, or both), the Feature Access values it gives, optional Packs, and who sells it. A Size is a Catalogue Entry that also sets the Workspace Limit.
-_Avoid_: Plan, package, edition, bundle
+One thing in the Catalogue: a code, a name, who it is for (a hosted Organisation, an Installation, or both), the Feature Access values it gives, optional Packs, and who sells it. A Plan is a Catalogue Entry that also sets the Workspace Limit.
+_Avoid_: Package, edition, bundle
 
 **License**:
 A signed file that tells one Installation which Catalogue Entries it has and until when. Spelled "license", US. It carries Feature Access values and an end date, never a price or a person. An operator License is one Ziffr gives its own hosted Installations: pushed Feature Access values from Ziffr Cloud count only while one is live. A License that ended still counts for 14 days. Installation Admins read it, and upload a new one, on the License page.
@@ -682,7 +691,7 @@ A person invited by email to a Release List, who is not a Member of the Workspac
 _Avoid_: Subscriber, follower, guest, customer, reader
 
 **Ziffr Cloud**:
-The private service that runs hosted Ziffr's billing: Sizes, prices, payments, invoices and the Marketplace. It sets Workspace Limits and Trial Limits through an API of its own, which can read a Workspace's count of Metrics and nothing of its data.
+The private service that runs hosted Ziffr's billing: Plans, prices, payments, invoices and the Marketplace. It sets Workspace Limits and Trial Limits through an API of its own, which can read a Workspace's count of Metrics and nothing of its data.
 _Avoid_: Billing service, SaaS, hosted edition
 
 **Pack**:
@@ -813,7 +822,7 @@ What stays of a person who was erased because they deleted their account, where 
 _Avoid_: Anonymised user, deactivated user, former user
 
 **Access Key**:
-A secret a person creates so a program can use the API on their behalf, limited to some actions (reading metrics, submitting values, creating metrics owned by that person, changing the Target Range, Target Series, Projections, Sources and Submitters of the metrics that person owns or edits and the Unusual Value check of the Workflows they own, reading dashboards, building dashboards and taking Snapshots as that person, and, only for a program's key and never an assistant's, approving values making View Links to that person's dashboards, sharing what that person owns, managing Groups, inviting or removing people as that person's role allows and deleting a Metric that person owns), bound to one Workspace and ending on a set date. Owners can see and revoke every access key in their workspace; Admins can see every key and its Access Log. An assistant that connects by address, such as Claude.ai, holds an access key of the kind assistant: made when a person approves it on Ziffr's consent screen, and used through short-lived OAuth tokens instead of a secret anyone sees; disconnecting it revokes the key, or, for an Assistant Connection, one key per Workspace. An assistant may also hold the scope to propose sharing, which only prepares a Share Proposal. Not to be confused with a Token, which lets a submitter record values for one metric.
+A secret a person creates so a program can use the API on their behalf, limited to some actions (reading metrics, submitting values, creating metrics owned by that person, changing the Target Range, Target Series, Projections, Sources and Submitters of the metrics that person owns or edits and the Unusual Value check of the Workflows they own, reading dashboards, building dashboards and taking Snapshots as that person, and, only for a program's key and never an assistant's, approving values making View Links to that person's dashboards, sharing what that person owns, managing Groups, inviting or removing people as that person's role allows and deleting a Metric that person owns), bound to one Workspace and ending on a set date. A Guest has none, and no connected assistant: becoming a Guest revokes them. Owners can see and revoke every access key in their workspace; Admins can see every key and its Access Log. An assistant that connects by address, such as Claude.ai, holds an access key of the kind assistant: made when a person approves it on Ziffr's consent screen, and used through short-lived OAuth tokens instead of a secret anyone sees; disconnecting it revokes the key, or, for an Assistant Connection, one key per Workspace. An assistant may also hold the scope to propose sharing, which only prepares a Share Proposal. Not to be confused with a Token, which lets a submitter record values for one metric.
 _Avoid_: API token, personal access token, credential
 
 **Assistant Connection**:
@@ -854,6 +863,10 @@ _Avoid_: Wipe, refresh, restore (a Version is restored), starting over
 **Announcement**:
 A line of plain words above every screen of the app for the current visit, until the person dismisses it with its Dismiss button; it comes back with every new sign-in and every new demo visit, because a dismissal is kept only for the browser tab and visit it was made in. It is decided on the server from the Installation alone and carries nothing private, since it reaches every visitor's browser. Several show at once (a warning before an info; the demo's own first where visitors may change the demo), at most three with the rest behind "more", and each is dismissed on its own unless it cannot be dismissed. The demo's is built in: it cannot be edited or deleted, shows whenever the demo is on, and says that the demo is shared and starts fresh every 15 minutes after a change (or, where visitors may not change it, that it saves nothing), with the countdown of the Demo Reset at its end. An Installation Admin writes the others in the Installation settings (spec 0054): the words (plain text, at most 280 characters), an optional https link with a few words for it, a level (info or a warning), an optional start and end so that it comes and goes by itself, who sees it (everyone, or the demo only), whether the sign-in page shows it too (only a line for everyone can be), and whether a person may dismiss it (one that cannot be is for a running maintenance). At most 20 can be on at once, and every change is in the Installation's audit with who made it. The sign-in page shows only the words, the link and the level of the public ones that are on now. An Owner or Admin of a Workspace writes the Workspace's own in its settings, with the same fields except who sees it and the sign-in page: they show only to the Members and Admins of that Workspace (never a Guest), below the Installation's, at most 10 can be on at once, and every change is in that Workspace's Audit Log; an Admin of one Workspace can neither read nor change another's. Not a Heads-up (found in a person's own Metrics), not an Alert (a person's own standing request on one Metric), and not the Trial bar or the Setup line, which are about a Workspace.
 _Avoid_: Banner, notification (a message sent through a Delivery Preference), toast
+
+**Tip**:
+A short mail about one thing Ziffr can do that the person has not used yet: a heading, two or three sentences, a moving picture and one button that opens the right screen (spec 0091). Only a person who said yes gets Tips, and only they can say yes; one yes or no and one rhythm for a person, however many Workspaces they are in. It is for a person with a sign-in who is an Owner, Admin or Member of a Workspace: never a Contact, a Guest, a demo visitor, a blocked person or one whose account waits to be deleted. Ziffr takes the first Tip of a fixed list that the person can use, has not used and has not had, decided only from what that person may see; the first comes the day after the yes, the next four three days apart, then one a week, and after the first eight at most one in two weeks. When none fits, nothing is sent. The words are the same for everyone and name no Metric, value, Workspace or person. Not an Announcement (a line above every screen), not a Heads-up (found in a person's own Metrics), not an Alert (a person's own standing request on one Metric) and never a Prompt.
+_Avoid_: Newsletter, nudge, campaign, drip
 
 **Share**:
 Giving another user or a Group access to a metric or a dashboard. Sharing a dashboard also gives view access to every metric on it.
@@ -950,7 +963,7 @@ _Avoid_: inbox, reply account
 The two tests on the Installation settings page (spec 0083): **Send a test email** (a message to the Installation Admin's own address through the mail server) and **Receive a test email** (a message to the mailbox with a plus address of its own, read back over IMAP and deleted). Both answer in plain words, record nothing in a Workspace, and allow three a minute; Installation Health keeps the last success and last failure of each. **Receive a test email** also shows the name the mailbox's mail server wrote in `Authentication-Results`; an Installation Admin confirms it with **Confirm this name**, and only then the sender check for replies by mailbox uses it (without one, replies are held). Only the name the latest successful test found can be confirmed, and changing the mailbox host or address clears it.
 
 **Quick add address**:
-A person's own secret email address for **Quick add** by email, which they make, replace or remove under **Your Deliveries**. Ziffr shows it once and keeps only its hash. It is a filter, not a proof: a message counts only when it is written to it alone, from the address the Workspace keeps for that person; one the receiving provider does not vouch for waits as a **Held Reply**. Whatever Ziffr writes about it goes to the address on file. Members only, never in the demo or a Practice Workspace.
+A person's own secret email address for **Quick add** by email, which they make, replace or remove under **Your channels**. Ziffr shows it once and keeps only its hash. It is a filter, not a proof: a message counts only when it is written to it alone, from the address the Workspace keeps for that person; one the receiving provider does not vouch for waits as a **Held Reply**. Whatever Ziffr writes about it goes to the address on file. Members only, never in the demo or a Practice Workspace.
 _Avoid_: inbox address, personal alias, magic address
 
 **Remembered Choice**:
@@ -982,7 +995,7 @@ A person's own standing request, on one Metric they may see, to be told through 
 _Avoid_: Notification, subscription, trigger, watch, threshold
 
 **Delivery Preference**:
-Where a person wants to get questions, tasks, reminders and replies. The team sets a default; whoever sends may choose another for one message. For Prompts it is an ordered list of up to three ways, used all at once; every other kind has one way.
+Where a person wants to get questions, tasks, reminders and replies. The team sets a default; whoever sends may choose another for one message. For Prompts it is an ordered list of up to three ways, used all at once; every other kind has one way. The ticket system cannot be chosen, and a choice of it made earlier counts as not set.
 _Avoid_: Notification settings, routing
 
 **Usage**:

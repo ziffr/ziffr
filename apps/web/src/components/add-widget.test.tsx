@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// A dashboard's Add widget panel (#1338): it offers the Note Widget, every style, the Metrics, saved widgets, templates
-// and, only where the slide editor has a key, the free layout (#1359); + asks nothing for a style of one Metric; beside the dashboard a card is dragged, in the Slide-over it is tapped; and
+// A dashboard's Add widget panel (#1338): it offers the Note Widget, every style, the Metrics, saved widgets and templates, and
+// no free layout; + asks nothing for a style of one Metric; beside the dashboard a card is dragged, in the Slide-over it is tapped; and
 // Escape closes it. Server actions and the drawings are replaced.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -8,8 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { sampleCanvasData } from "@ziffr/core/sample-data";
 import type { Widget, WidgetTemplate } from "@ziffr/core/types";
 
-const { deleteSavedWidget, slideKey } = vi.hoisted(() => ({ deleteSavedWidget: vi.fn<(id: number) => Promise<undefined>>(async () => undefined), slideKey: { set: true } }));
-vi.mock("@/decks/slide-license", () => ({ useFreeLayouts: () => slideKey.set }));
+const { deleteSavedWidget } = vi.hoisted(() => ({ deleteSavedWidget: vi.fn<(id: number) => Promise<undefined>>(async () => undefined) }));
 vi.mock("@/app/canvas-actions", () => ({ deleteSavedWidget }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), usePathname: () => "/dashboards/1" }));
 // The drawings are tested in preview.test.tsx; the template menu imports server actions.
@@ -37,7 +36,7 @@ async function mount(docked: boolean) {
   });
   await tick();
 }
-afterEach(async () => { await act(async () => root.unmount()); host.remove(); document.body.innerHTML = ""; vi.clearAllMocks(); slideKey.set = true; });
+afterEach(async () => { await act(async () => root.unmount()); host.remove(); document.body.innerHTML = ""; vi.clearAllMocks(); });
 
 const button = (name: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
 const card = (id: string) => document.querySelector<HTMLElement>(`[data-card="${id}"]`)!;
@@ -53,7 +52,7 @@ describe("Add widget beside the dashboard", () => {
     const panel = document.querySelector<HTMLElement>("aside[aria-label='Add widget']")!;
     expect(document.activeElement).toBe(panel);
     expect(panel.querySelector("select")!.value).toBe(String(metric.id));
-    expect([...panel.querySelectorAll("section")].map((s) => s.getAttribute("aria-label"))).toEqual(["Your words", "Views", "Analyses", "Findings", "Metrics", "My Widgets", "The team’s templates", "Layout"]);
+    expect([...panel.querySelectorAll("section")].map((s) => s.getAttribute("aria-label"))).toEqual(["Your words", "Views", "Analyses", "Findings", "Metrics", "My Widgets", "The team’s templates"]);
   });
 
   it("adds a note widget with no question and no Metric", async () => {
@@ -62,8 +61,7 @@ describe("Add widget beside the dashboard", () => {
     expect(onAdd).toHaveBeenLastCalledWith({ type: "spec", template: "note", metricIds: [] }, [metric.id]);
   });
 
-  it("offers no free layout, new or saved, where the slide editor has no key", async () => {
-    slideKey.set = false;
+  it("offers no free layout, new or saved", async () => {
     await mount(true);
     expect([...document.querySelectorAll("section")].map((s) => s.getAttribute("aria-label"))).not.toContain("Layout");
     expect(card("bcanvas")).toBeNull();

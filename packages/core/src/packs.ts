@@ -126,7 +126,7 @@ export function themeHashInput(name: unknown, tokens: unknown, slides: Record<st
 }
 
 /** How many slides a deck from this template starts with: one that lists Slide Types gets “About these slides” too. */
-const deckSlideCount = (body: DeckTemplateBody) => (body.made ? body.made.slides.length + 1 : body.slides.length);
+const deckSlideCount = (body: DeckTemplateBody) => (body.made ? body.made.slides.length + (body.made.about === false ? 0 : 1) : body.slides.length);
 
 /** Every item of a checked Pack as it would be stored, in the order of its kinds. View Designs, and Analysis Recipes
  * as View Designs that draw them (the Workspace keeps recipes inside designs), are checked again as they are stored. */
@@ -139,7 +139,7 @@ export function storedItems(pack: Pack) {
     const row = {
       category: m.category ?? pack.name, name: m.name, description: m.description ?? "", unit: m.unit ?? "", unit_position: m.unitPosition ?? "after",
       format: m.valueFormat ?? "number", decimals: m.decimals ?? 0, period: m.period, submission_rule: m.submissionRule ?? "overwrite", polarity: m.polarity,
-      target_min: m.targetMin ?? null, target_max: m.targetMax ?? null, sources: m.formula ? [] : (m.sources ?? ["web_form", "mail", "slack", "teams", "telegram", "api"]),
+      target_min: m.targetMin ?? null, target_max: m.targetMax ?? null, sources: m.formula ? [] : (m.sources ?? ["web_form", "mail", "slack", "teams", "telegram", "whatsapp", "api"]),
       aggregation: m.aggregation, industries: m.industries ?? null, segments: m.segments ?? null, formula: m.formula ?? null,
       // Only an entry that brings Tags has the field, so the hash of every entry installed before Tags existed stays what it was.
       ...(m.tags?.length ? { tags: tagNamesOf(m.tags, TAGS_PER_ENTRY) } : {}),

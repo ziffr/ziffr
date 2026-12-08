@@ -44,6 +44,7 @@ Ziffr is a Next.js app on top of a Supabase project (Postgres and its sign-in se
 | A scheduler | Calls two jobs, hourly and every few minutes | yes, for Workflows to run and email to be retried |
 | A mailbox for replies | One IMAP mailbox only for Ziffr, for replies by email (or, as the advanced option, a domain whose mail is forwarded to Ziffr) | optional |
 | A Slack app | Made from the manifest in the [Slack](slack.md) guide, for messages and answers on Slack | optional |
+| A Microsoft Teams bot | An Azure Bot as the [Microsoft Teams](teams.md) guide says | optional |
 | A Telegram bot | Made with @BotFather as the [Telegram](telegram.md) guide says, for messages and answers by Telegram. Ziffr's [logo and chat pictures](../brand/README.md) are there to upload | optional |
 
 Ziffr keeps everything in Postgres. The server makes outgoing connections only to Supabase and to your SMTP server, and to Slack and Telegram once you set them up.
@@ -100,6 +101,7 @@ Set these where the app runs. `.env.example` has them all with a comment each.
 | `ZIFFR_DEMO_ONLY` | `1` makes this Ziffr a public demo and nothing else: nobody signs in or makes an account, and the sign-in page offers only the demo |
 | `ZIFFR_DEMO_ADDRESS_KEY` | Only where visitors may change the demo (`ZIFFR_DEMO_CHANGES`, in effect only with `ZIFFR_DEMO_ONLY=1`): a secret of at least 32 characters (`openssl rand -hex 32`) under which changes are counted per network address. See [Running a public demo that visitors may change](#running-a-public-demo-that-visitors-may-change) |
 | `ZIFFR_FEEDBACK_PROMPT` | `true` to ask signed-in people now and then whether they like Ziffr (with a link to the repository on GitHub), `false` never; off unless set, on for hosted Ziffr; or choose on the Installation settings page |
+| `ZIFFR_TIPS` | `true` to offer Tips by email to people who say yes; off unless set; or choose on the Installation settings page |
 | `ZIFFR_FEEDBACK_PER_DAY` | The most feedback the whole Installation takes in 24 hours, central version (ziffr.net) only; 20 to 100,000, `200` unless set; or choose on the Installation settings page |
 | `ZIFFR_USER_GUIDE_URL` | Where the app's "User guide" link leads, if your team keeps its guide elsewhere; without it, Ziffr's own guide at `/guide` ([user guide](../user-guide/README.md)) |
 | `ZIFFR_USER_GUIDE_DIR` | A folder of guide chapters other than `docs/user-guide`, such as a translated copy, optional |
@@ -113,7 +115,7 @@ Set these where the app runs. `.env.example` has them all with a comment each.
 | `ZIFFR_ADMIN_URL` | An address of its own for the Installation settings, such as `https://admin.example.com`, optional: they then answer only there ([how](#an-address-of-its-own-for-the-installation-settings)) |
 | `ZIFFR_JOB_SECRET` | The secret your scheduler sends to the jobs, at least 32 characters ([jobs](jobs.md)) |
 | `ZIFFR_INBOUND_DOMAIN`, `ZIFFR_INBOUND_SECRET`, `ZIFFR_INBOUND_AUTHSERV_ID` | Replies by email by the signed forward, the advanced option ([email](email.md#with-a-signed-forward-advanced)). Without `ZIFFR_INBOUND_AUTHSERV_ID`, no provider vouches for senders, so each reply is held until the person confirms it with a one-time link emailed to the address on file (a forged sender never sees the link); the Installation Settings page says so while it is empty |
-| `ZIFFR_ADMIN_MFA` | `required` makes every Installation Admin set up an authenticator app and give a code before any page of the panel opens; `off` (the default) does not. Always required on Ziffr's hosted service. The Docker setup turns authenticator apps on in the sign-in service either way, with the hook that counts wrong codes there too; on a hosted Supabase project switch on the "MFA verification attempt" hook (function `second_factor_verification_hook`) under Authentication > Hooks, or the lock covers only Ziffr's own code page |
+| `ZIFFR_ADMIN_MFA` | `required` makes every Installation Admin set up an authenticator app and give a code before any page of the panel opens; `off` (the default) does not. Always required on Ziffr's hosted service. The Docker setup turns authenticator apps on in the sign-in service either way, with the hook that counts wrong codes there too and takes a first set-up only when Ziffr allowed it after a fresh sign-in; on a hosted Supabase project switch on the "MFA verification attempt" hook (function `second_factor_verification_hook`) under Authentication > Hooks, or both rules hold only on Ziffr's own pages |
 | `ZIFFR_PROXY_HOPS` | How many proxies in front of Ziffr add to `X-Forwarded-For` (usually `1`). Lets the sign-in limit count per network address; without it only the per-address limits apply. Action links (answer or approve from a message) then count only per link, not per address: set it so a client that guesses codes is also stopped by its address. A public demo that visitors may change needs it, and `ZIFFR_DEMO_ADDRESS_KEY` beside it: see [Running a public demo that visitors may change](#running-a-public-demo-that-visitors-may-change). Also lets the Webhook inbound gate count failed requests per address and remember real senders: without it a flood of failed requests past 600 a minute locks out the real sender until it stops |
 | `ZIFFR_REMOTE_MCP` | The remote MCP Server at `<ZIFFR_SITE_URL>/mcp`, for assistants such as Claude.ai. On by default where `ZIFFR_SITE_URL` is https, off otherwise; `1` turns it on, `0` off. Never in a demo-only Ziffr |
 | `ZIFFR_TELEGRAM_BOT_TOKEN` (with `ZIFFR_SECRETS_KEY`) | Telegram, optional ([Telegram](telegram.md)); Telegram sends answers to `ZIFFR_SITE_URL`, which must be https |
@@ -185,17 +187,6 @@ What is yours to set up, since Ziffr restricts nobody's network:
 
 The restriction is on the Admin Address only. Everything else of Ziffr stays as reachable as before, and every page and operation still checks that the person is an Installation Admin.
 
-### The slide editor's license
-
-Decks and free layouts are drawn with [tldraw](https://tldraw.dev), which has a license of its own, apart from Ziffr's. On an `https://` address tldraw shows them only with a **license key**: without one they disappear a few seconds after they appear, so Ziffr shows a notice in their place that says what is missing. Everything else in Ziffr works without a key. Over `http://`, and on `https://localhost`, decks show without one. Free layouts on dashboards are different: Ziffr offers, shows and changes them only where a key is set, whatever the address, and keeps those already made until there is one. A dashboard's Note widget needs no key.
-
-1. Get a key at <https://tldraw.dev/pricing>: tldraw offers a free trial of 100 days, commercial licenses and a hobby license for non-commercial use. Their terms say which one fits you.
-2. Name every domain people reach this Ziffr at when you ask for it. A key does not work on a domain it does not list, View Links included.
-3. Enter the key on the Installation settings page under **Slide editor**, or set `ZIFFR_TLDRAW_LICENSE_KEY` on the server (with Docker: in `.env`, then `docker compose up -d`), which wins over the page. The published image takes it at run time; nothing is built again.
-4. Open a deck on your address and look for more than five seconds. Ziffr checks only the key's shape; whether it is good, tldraw decides in the browser, and a notice says so when it does not accept it.
-
-**What others see.** The key goes to the browser of everyone who sees a deck or a free layout, people with a View Link included; tldraw means it to be public. In a demo-only Ziffr nobody can use the settings page, so set it on the server.
-
 ### A Marketplace key of your own
 
 Ziffr takes a Pack from a Marketplace only with a signed statement about that file by a key it trusts ([Marketplace contract](../reference/marketplace.md)). For a Marketplace you run yourself, name its public keys in `ZIFFR_MARKETPLACE_PUBLIC_KEY`, each the base64 of the raw 32-byte Ed25519 key, separated by commas:
@@ -231,7 +222,7 @@ Self-hosted Ziffr has no limits unless you set one (spec 0029). A **Workspace Li
 
 - **Over the limit** a Workspace keeps working and every value keeps arriving. The first Metric over the limit starts 14 days in which it may hold 10 % more (at least one); after that no new Metric can be made until it holds fewer than the limit. The database enforces it for every way a Metric is made, so the API, the MCP Server, Feeds, Packs and the forms are all refused alike.
 - **`ZIFFR_DEFAULT_LIMIT_PER_PERSON`** (default 3, unset where you do not set a default limit) caps how many Workspaces on the default limit one person may own.
-- **Hosted Ziffr only:** `ZIFFR_CLOUD_KEY` and `ZIFFR_CLOUD_URL` let a billing service set limits through a signed API and hand Owners over to it. Leave both unset and neither exists: the endpoints answer 404 and no screen mentions a Size or a price. The API is in the [reference](../reference/cloud-api.md); set `ZIFFR_SITE_URL` too, since the Owners' handover names it.
+- **Hosted Ziffr only:** `ZIFFR_CLOUD_KEY` and `ZIFFR_CLOUD_URL` let a billing service set limits through a signed API and hand Owners over to it. Leave both unset and neither exists: the endpoints answer 404 and no screen mentions a Plan or a price. The API is in the [reference](../reference/cloud-api.md); set `ZIFFR_SITE_URL` too, since the Owners' handover names it.
 - **Hosted only, Organisations without a paid plan:** `ZIFFR_DEFAULT_WORKSPACE_ALLOWANCE` and `ZIFFR_DEFAULT_PEOPLE_ALLOWANCE` (the Installation must also be set as hosted) cap the Workspaces and the people of an Organisation that nobody granted anything. A grant or a paid plan overrides them and the default Workspace Limit; when the plan ends they apply again. Nobody and nothing is removed, only another one waits. With `ZIFFR_TRIAL_THEN` set to `keep`, an ended trial stays as a Workspace under these limits (the earliest made first, as far as the Workspace Allowance goes). An Organisation without a paid plan then starts no more Workspaces, trials included, than that allowance. An ended trial there is no room for is cut off (keys, Slack, Telegram and the like) and never deleted. Trials already closed for deletion when you switch to `keep` are still deleted. Set `ZIFFR_LIMIT_GRACE_DAYS` to 0 for a Metric limit without the 14 days' extra room.
 - Workspaces deleted for being unused are in their own section below. Trials are hosted Ziffr's ([below](#trials-are-hosted-ziffrs)).
 
@@ -281,11 +272,17 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_SLACK_CLIENT_SECRET` | Client Secret | secret | Under App Credentials too: choose Show and copy it. |
 | `ZIFFR_SLACK_SIGNING_SECRET` | Signing Secret | secret | Under App Credentials too. Slack signs every request it sends Ziffr with it. |
 
-**Slide editor**
+<!-- vale Ziffr.Terms = NO -->
+
+**Microsoft Teams**
 
 | Setting | On the page | Example or choices | What it does |
 | --- | --- | --- | --- |
-| `ZIFFR_TLDRAW_LICENSE_KEY` | tldraw license key | `tldraw-…` | The key tldraw gave you, copied whole, in one line. Ziffr cannot check it: after saving, open a deck on this address and look for more than five seconds. |
+| `ZIFFR_TEAMS_APP_ID` | App ID | `00000000-0000-0000-0000-000000000000` | The Application (client) ID of the app registration behind your Azure Bot. |
+| `ZIFFR_TEAMS_APP_SECRET` | Client secret | secret | A client secret of that app registration: its value, not its Secret ID. It expires on the date you chose for it. |
+| `ZIFFR_TEAMS_TENANT_ID` | Tenant ID | `00000000-0000-0000-0000-000000000000` | The Directory (tenant) ID of the organisation the app registration belongs to. |
+
+<!-- vale Ziffr.Terms = YES -->
 
 **Workspace Limits**
 
@@ -364,6 +361,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_TRIAL_LIMIT_WEBHOOKS` | Webhooks | `2` | The Webhooks one trial may hold, Workspace and personal together. 0: trials cannot add any. 0 to 10; empty: 2. |
 | `ZIFFR_TRIAL_LIMIT_WEBHOOK_SENDS_PER_DAY` | Webhook sends a trial makes a day | `200` | The sends a trial's Webhooks make in 24 hours; past it they wait for tomorrow. 10 to 1,000; empty: 200. |
 | `ZIFFR_TRIAL_LIMIT_VIEW_LINKS` | View Links that work | `5` | The View Links that work at the same time in one trial. 0: trials cannot make any. 0 to 20; empty: 5. |
+| `ZIFFR_TRIAL_LIMIT_RELEASE_RECIPIENTS` | Recipients of Release Lists | `5` | The Recipients one trial may tell across all its Release Lists. 0: trials have no Release Lists. 0 to 25; empty: 5. |
 
 **Usage**
 
@@ -379,6 +377,13 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_FEEDBACK_PROMPT` | Ask people whether they like Ziffr | `true`, `false` | A small card, at most three times per person, after they have submitted values on a few different days; never in the demo, for Guests or on View Links. Empty: on for hosted Ziffr, off everywhere else. |
 | `ZIFFR_FEEDBACK_MODE` | Feedback from people | `direct`, `review` | The central version (ziffr.net) only. Post directly (the default): each feedback is filed on GitHub as it arrives. Review first: each waits in the review queue until a maintainer approves it, edits it or rejects it with a reason. A change applies to new feedback; what already waits stays waiting. |
 | `ZIFFR_FEEDBACK_PER_DAY` | Feedback the whole Installation takes a day | `200` | The most feedback all people together may send in 24 hours, in the central version (ziffr.net) only. Over it, new feedback is refused with a plain message until the day has passed, so many new accounts cannot fill the queue before real feedback is read. 20 to 100,000; empty: 200. |
+
+**Tips**
+
+| Setting | On the page | Example or choices | What it does |
+| --- | --- | --- | --- |
+| `ZIFFR_TIPS` | Tips by email | `true`, `false` | Offered: Home asks each Owner, Admin and Member once, after their first value, and Your channels has the switch. Only a person's own yes counts; never the demo, Guests or Contacts. Empty: off. |
+| `ZIFFR_TIPS_MAIL_FROM` | Sender of Tips | `Ziffr Tips <tips@example.com>` | An address only for Tips, so that a complaint about one does not hurt the emails that ask for numbers. Your mail server must be allowed to send as it. Empty: the usual sender. |
 
 **Demo**
 
@@ -421,6 +426,7 @@ A Trial Workspace is something hosted Ziffr (ziffr.net) offers, not something an
 | `ZIFFR_TRIAL_LIMIT_WEBHOOKS` | Webhooks | 0 to 10 | 2 |
 | `ZIFFR_TRIAL_LIMIT_WEBHOOK_SENDS_PER_DAY` | Webhook sends a trial makes a day | 10 to 1,000 | 200 |
 | `ZIFFR_TRIAL_LIMIT_VIEW_LINKS` | View Links that work | 0 to 20 | 5 |
+| `ZIFFR_TRIAL_LIMIT_RELEASE_RECIPIENTS` | Recipients of Release Lists | 0 to 25 | 5 |
 
 ## Running a public demo that visitors may change
 
@@ -634,6 +640,5 @@ Start with the new key alone, without the old one in `ZIFFR_SECRETS_KEY_PREVIOUS
 - [ ] The demo: filled in with `demo_reset`, or switched off with `ZIFFR_DEMO=0`; if visitors may change it, the [checklist](#before-you-open-it-a-checklist) done
 - [ ] Replies by email, if used: the inbound domain's MX records, a signed forwarder, and `ZIFFR_INBOUND_AUTHSERV_ID`
 - [ ] Slack, if used: the app made from the manifest, its event and interactivity URLs verified by Slack, `ZIFFR_SECRETS_KEY` backed up
-- [ ] Decks and free layouts: a tldraw license key for your domain entered, and a deck still shown after more than five seconds ([the slide editor's license](#the-slide-editors-license))
 - [ ] Backups on, and one restore tried (with Docker: both volumes, `ziffr_db` and `ziffr_keys`)
 - [ ] The workspace's time zone and run hour set on the Team page

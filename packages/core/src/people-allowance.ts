@@ -132,7 +132,7 @@ export async function withPeopleRoom<R extends { error: { code?: string } | null
   return r;
 }
 
-/** Every Organisation on a Size, again, after the Size changed (their grants have new numbers). */
+/** Every Organisation on a plan, again, after the plan changed (their grants have new numbers). */
 export async function refreshPeopleAllowanceForSize(size: string): Promise<void> {
   await eachOrganisationOnSize(size, async (id) => { await refreshPeopleAllowance(id); });
 }

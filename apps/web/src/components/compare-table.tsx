@@ -1,6 +1,6 @@
 // Every comparison for a metric, with spans, values and changes (GLOSSARY: Comparison, Attainment).
 import { formatChange, formatValue } from "@ziffr/core/format";
-import { attainmentShown, attainmentText, comparisonsFor, gapText, summary, type Resolver } from "@ziffr/core/compare";
+import { attainmentShown, attainmentText, comparisonsFor, gapText, limitText, summary, type Resolver } from "@ziffr/core/compare";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { attainmentMethodNote, type AttainmentMethod } from "@ziffr/core/attainment-method";
 import type { Metric, Point } from "@ziffr/core/types";
@@ -19,13 +19,14 @@ export function CompareTable({ metric, resolve, targets, full, compact, figures 
   if (s.value === undefined) return <p className="text-sm text-muted-foreground">{metric.total || metric.reads_total ? noValuesWords(metric) : "No values yet."}</p>;
   // Changes carry a sign, not a colour: colour is kept for on or off target (see target-chip).
   const sign = (n: number) => (n > 0 ? "+" : "");
+  const limit = s.target ? limitText(metric, s.value, s.target, style, 1) : null;
   return (
     <div className={compact ? "text-xs" : "text-sm"}>
       {figures && (
         <dl className="mb-3 grid grid-cols-3 gap-3">
           <div><dt className="text-xs text-muted-foreground">Value, {periodLabel(s.period!, metric.period, yearStart, true)}</dt><dd className="fig font-medium">{formatValue(metric, s.value, style)}</dd></div>
           <div><dt className="text-xs text-muted-foreground">Target{s.target?.fromSeries ? " (series)" : ""}</dt><dd className="fig">{s.target?.value !== null && s.target?.value !== undefined ? formatValue(metric, s.target.value, style) : "–"}</dd></div>
-          <div title={attainmentMethodNote(s.method)}><dt className="text-xs text-muted-foreground">Of target</dt><dd className={cn("fig font-medium", s.onTarget !== null && (s.onTarget ? "text-good" : "text-destructive"))}>{attainmentShown(s.attainment) ? attainmentText(s.attainment, style, 1) : s.gap !== null ? gapText(metric, s.gap, style) : "–"}</dd></div>
+          <div title={limit === null ? attainmentMethodNote(s.method) : undefined}><dt className="text-xs text-muted-foreground">Of target</dt><dd className={cn("fig font-medium", s.onTarget !== null && (s.onTarget ? "text-good" : "text-destructive"))}>{limit ?? (attainmentShown(s.attainment) ? attainmentText(s.attainment, style, 1) : s.gap !== null ? gapText(metric, s.gap, style) : "–")}</dd></div>
         </dl>
       )}
       {/* On a phone each comparison takes its own block (name and change, then its two spans), so nothing scrolls away. */}
