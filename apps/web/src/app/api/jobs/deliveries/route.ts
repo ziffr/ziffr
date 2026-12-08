@@ -4,6 +4,7 @@
 import { purgeExpiredHeldReplies } from "@ziffr/core/held-replies";
 import { purgeExpiredKeptMessages } from "@ziffr/core/kept-messages";
 import { sendAllWaiting } from "@ziffr/core/outbound";
+import { welcomeMailJob } from "@ziffr/core/welcome-mail";
 import { jobAuthorized, jobNotFound } from "@/lib/jobs";
 
 /** Sends what is waiting. */
@@ -13,5 +14,7 @@ export async function POST(req: Request) {
   await purgeExpiredHeldReplies();
   // As do Kept Messages older than 7 days (spec 0077).
   await purgeExpiredKeptMessages();
+  // And the Welcome Email to people who just joined (ticket #2301), where it is on. Its trouble holds up nothing else.
+  await welcomeMailJob().catch((e) => console.error(`Welcome emails: ${(e as Error).message}`));
   return Response.json(await sendAllWaiting(), { headers: { "cache-control": "no-store" } });
 }

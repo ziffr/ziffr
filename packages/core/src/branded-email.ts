@@ -59,6 +59,8 @@ export type EmailContent = { text: string;
   more?: { url: string; label: string; video?: boolean }[];
   /** The one-click stop link Ziffr added, shown in the footer as the words `link` (else `label`). */
   stop?: { label: string; url: string; link?: string }; preheader?: string;
+  /** This Ziffr's Emails page, only for a recipient who signs in: a footer link beside the stop link. */
+  preferences?: string;
   /** The button, where the line of the text that ends with its address stood. Only an address Ziffr itself added:
    * without one there is no button, whatever the text holds. */
   action?: MailAction;
@@ -177,6 +179,7 @@ function layout(frame: Frame, content: EmailContent, scheme: Scheme | undefined)
   if (picture) words = `<img src="${esc(safeUrl(picture.src))}" alt="${esc(picture.alt)}" width="504" class="ink" style="display:block;width:100%;max-width:504px;height:auto;border:0;margin:0 0 16px;color:${base.ink};">${words}`;
   if (content.heading) words = `<h1 class="ink" style="margin:0 0 16px;font:600 22px/1.3 ${heading};color:${base.ink};overflow-wrap:break-word;">${esc(content.heading)}</h1>${words}`;
   const stop = content.stop ? `<p style="margin:0 0 8px;font-size:13px;"><a href="${esc(safeUrl(content.stop.url))}" class="muted" style="color:${base.muted};text-decoration:underline;">${esc(content.stop.link ?? content.stop.label)}</a></p>` : "";
+  const preferences = content.preferences ? `<p style="margin:0 0 8px;font-size:13px;"><a href="${esc(safeUrl(content.preferences))}" class="muted" style="color:${base.muted};text-decoration:underline;">Email preferences</a></p>` : "";
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(name)}</title><style>${css}</style></head>
 <body class="bg" style="margin:0;padding:0;background-color:${base.canvas};">
@@ -186,6 +189,6 @@ ${content.preheader ? `<div style="display:none;max-height:0;overflow:hidden;opa
 <tr><td class="bar" height="4" style="height:4px;line-height:4px;font-size:4px;background-color:${base.accent};">&nbsp;</td></tr>
 <tr><td style="padding:${frame.headerPadding};">${frame.header(base)}</td></tr>
 <tr><td class="ink" style="padding:8px 28px 24px;font:16px/1.55 ${body};color:${base.ink};">${words}</td></tr>
-<tr><td class="rule muted" style="padding:16px 28px;border-top:1px solid ${base.rule};font:12px/1.5 ${body};color:${base.muted};">${stop}${footer.map(esc).join("<br>")}</td></tr>
+<tr><td class="rule muted" style="padding:16px 28px;border-top:1px solid ${base.rule};font:12px/1.5 ${body};color:${base.muted};">${stop}${preferences}${footer.map(esc).join("<br>")}</td></tr>
 </table></td></tr></table></body></html>`;
 }

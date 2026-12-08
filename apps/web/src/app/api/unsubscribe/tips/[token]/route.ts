@@ -7,7 +7,7 @@ import { unsubscribePage as page } from "@/lib/unsubscribe-page";
 
 type Ctx = { params: Promise<{ token: string }> };
 
-const unknown = () => page("Link not known", "<p>This link does not work. You can switch tips off under Your channels in Ziffr.</p>", 404);
+const unknown = () => page("Link not known", "<p>This link does not work. You can switch tips off under Emails in your Ziffr settings.</p>", 404);
 
 /** The page that asks before stopping. */
 export async function GET(_req: Request, ctx: Ctx) {
@@ -20,5 +20,5 @@ export async function GET(_req: Request, ctx: Ctx) {
 export async function POST(_req: Request, ctx: Ctx) {
   const { token } = await ctx.params;
   if (!(await stopTipsByToken(token))) return unknown();
-  return page("Tips stopped", "<p>You will get no more tips. You are still asked for your numbers as before. If you change your mind, switch them on again under Your channels in Ziffr.</p>");
+  return page("Tips stopped", "<p>You will get no more tips. You are still asked for your numbers as before. If you change your mind, switch them on again under Emails in your Ziffr settings.</p>");
 }

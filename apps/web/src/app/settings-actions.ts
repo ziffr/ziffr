@@ -164,6 +164,7 @@ export async function setEmailReminders(on: boolean) {
     if (on === true) await optOut.optBackIn(actor);
     else await optOut.optOutOfEmail(actor);
     revalidatePath("/settings/deliveries");
+    revalidatePath("/settings/emails");
     revalidatePath("/connectors", "layout");
   });
 }
@@ -172,7 +173,7 @@ export async function setEmailReminders(on: boolean) {
 export async function setUsageDigestOn(on: boolean) {
   return attempt(async () => {
     await usageDigest.setUsageDigest(await currentActor(), on === true);
-    revalidatePath("/settings/deliveries");
+    revalidatePath("/settings/emails");
   });
 }
 

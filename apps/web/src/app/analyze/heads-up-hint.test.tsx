@@ -54,7 +54,7 @@ describe("the block on the page", () => {
     heads = { on: false, items: [] } as unknown as MyHeadsUps;
     await show(await HeadsUpsSection({ actor: {} as never, demo: false }));
     expect(host.textContent).toContain("You turned Heads-ups off for yourself.");
-    expect(host.querySelector("a")!.getAttribute("href")).toBe("/settings/deliveries");
+    expect(host.querySelector("a")!.getAttribute("href")).toBe("/settings/emails");
     act(() => root.unmount()); host.remove();
     heads = null;
     await show(await HeadsUpsSection({ actor: {} as never, demo: false }));

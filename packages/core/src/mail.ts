@@ -63,7 +63,7 @@ export const sentByLine = (by: SentBy, workspace: string) => `Sent by Ziffr for 
 
 /** The HTML part, logo and sender name of an email in a Workspace's Theme (GLOSSARY: Theme), for the words in `text`. The
  * From name is always "<Workspace> via <Installation's sender name>", so the brand never passes for Ziffr itself. */
-export async function brandedParts(workspaceId: string, content: Pick<EmailContent, "text" | "stop" | "action">, by?: SentBy): Promise<Pick<OutgoingMail, "html" | "logo" | "fromName">> {
+export async function brandedParts(workspaceId: string, content: Pick<EmailContent, "text" | "stop" | "action" | "preferences">, by?: SentBy): Promise<Pick<OutgoingMail, "html" | "logo" | "fromName">> {
   // A Theme that cannot be read never holds a message back: it goes out in Ziffr's own look.
   try {
     const look = await workspaceLook(workspaceId);
@@ -75,7 +75,7 @@ export async function brandedParts(workspaceId: string, content: Pick<EmailConte
 }
 
 /** The HTML of an email that carries no Workspace's brand. */
-const inZiffrsLook = (content: Pick<EmailContent, "text" | "stop" | "action">) => ziffrEmailHtml({ ...content, sentBy: "Sent by Ziffr." });
+const inZiffrsLook = (content: Pick<EmailContent, "text" | "stop" | "action" | "preferences">) => ziffrEmailHtml({ ...content, sentBy: "Sent by Ziffr." });
 
 /** An email as it leaves, whoever worded it: the plain text with each address Ziffr added (its action and its stop
  * link) on a line of its own in angle brackets, and always an HTML part beside it, in Ziffr's own look when the caller
@@ -271,6 +271,16 @@ export async function addressIn(workspaceId: string, personId: string): Promise<
   return isAddress(address) ? address : null;
 }
 
+/** Whether this person has the Emails page to go to from a message of this Workspace: a member of it who signs in,
+ * never a Contact. */
+async function signsIn(workspaceId: string, personId: string): Promise<boolean> {
+  const [{ data: contact }, { data: member }] = await Promise.all([
+    db().from("contacts").select("person_id").eq("workspace_id", workspaceId).eq("person_id", personId).maybeSingle(),
+    db().from("memberships").select("user_id").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle(),
+  ]);
+  return Boolean(member) && !contact;
+}
+
 /** Sends one queued Delivery. It is claimed first, so the immediate send and the retry job never both send it. */
 export async function sendDelivery(id: number, transport: MailTransport = smtpTransport): Promise<SendResult> {
   const maxAttempts = await sendingLimit("sendAttempts");
@@ -375,6 +385,8 @@ export async function sendDelivery(id: number, transport: MailTransport = smtpTr
     stop = { label: "To get no more of these emails", link: "Unsubscribe from this digest", url: unsubscribe };
     text += `\n\n--\n${stop.label}: ${unsubscribe}`;
   }
+  const preferences = (await signsIn(claimed.workspace_id, claimed.recipient_id)) ? `${site}/settings/emails` : undefined;
+  if (preferences) text += `${stop ? "\n" : "\n\n--\n"}Email preferences:\n<${preferences}>`;
   // Its own reply address, made the first time it is sent while replies come back (24 random bytes, unguessable).
   let replyTo: string | undefined;
   // An Alert, a Checklist Item or the message about a Filled-in Value cannot be answered (GLOSSARY: Alert, Checklist Item, Filled-in Value): its email has no reply address of its own.
@@ -386,7 +398,7 @@ export async function sendDelivery(id: number, transport: MailTransport = smtpTr
     replyTo = replyAddress(token, settings);
   }
   try {
-    const parts = await brandedParts(claimed.workspace_id, { text: words, stop, action });
+    const parts = await brandedParts(claimed.workspace_id, { text: words, stop, action, preferences });
     const { messageId } = await (transport === smtpTransport ? smtpTransportWith(settings) : transport)(composed({ to, subject: headerSafe(claimed.subject), text, ...parts, replyTo, unsubscribe, action }));
     await db().from("deliveries").update({ mail_state: "sent", attempts, sent_at: new Date().toISOString(), provider_id: messageId.slice(0, 300) || null, last_error: null }).eq("id", id);
     return "sent";

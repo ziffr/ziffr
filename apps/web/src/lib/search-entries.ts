@@ -42,6 +42,7 @@ const PAGES: Entry[] = [
   page("/settings/schedule", "My schedule", "Your settings", "schedule calendar due away week month"),
   page("/settings/profile", "Your profile", "Your settings", "settings profile name email account language"),
   page("/settings/deliveries", "Your channels", "Your settings", "your deliveries channels preferences email slack telegram teams whatsapp quiet hours away how to be asked"),
+  page("/settings/emails", "Emails", "Your settings", "email preferences unsubscribe stop mail notifications tips heads-ups digest privacy gdpr"),
   page("/settings/alerts", "Your Alerts", "Your settings", "alerts alert notify threshold"),
   page("/settings/appearance", "Appearance", "Your settings", "appearance dark mode light theme night contrast display colours"),
   page("/settings/assistants", "Connected assistants", "Your settings", "assistant ai claude chatgpt mcp connect"),
@@ -53,7 +54,7 @@ const NOT_FOR_GUESTS = new Set(["/themes", "/settings/your-webhooks", "/connecto
 /** Pages only Owners and Admins have (a section of General, so no menu link lists it). */
 const ADMINS_ONLY = new Set(["/settings/workspace#retention"]);
 /** Pages everyone has. */
-const EVERYONE = new Set(["/connectors/going-out", "/settings/profile#spreadsheet-links", "/schedule", "/dashboards", "/decks", "/metrics", "/analyze", "/settings/schedule", "/settings/profile", "/settings/deliveries", "/settings/alerts", "/settings/appearance", "/settings/assistants"]);
+const EVERYONE = new Set(["/connectors/going-out", "/settings/emails", "/settings/profile#spreadsheet-links", "/schedule", "/dashboards", "/decks", "/metrics", "/analyze", "/settings/schedule", "/settings/profile", "/settings/deliveries", "/settings/alerts", "/settings/appearance", "/settings/assistants"]);
 
 /** The pages this role may open: the ones everyone has, and those the Workspace menu draws for the role. */
 export function pageEntries(role: WorkspaceRoleName): Entry[] {

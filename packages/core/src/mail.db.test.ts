@@ -48,7 +48,12 @@ describe("sending email", () => {
     expect(annMail.Text).not.toMatch(/reply to this email/i);
     expect(annMail.headers["Auto-Submitted"]).toEqual(["auto-generated"]);
     const { data: contact } = await db().from("contacts").select("email").eq("person_id", dana).single();
-    expect(await inbox(contact!.email)).toHaveLength(1);
+    const danas = await inbox(contact!.email);
+    expect(danas).toHaveLength(1);
+    // "Email preferences" leads to a page only someone who signs in has: a Contact keeps the stop link alone.
+    expect(annMail.Text).toContain("https://ziffr.example.test/settings/emails");
+    expect(danas[0].Text).not.toContain("/settings/emails");
+    expect(danas[0].Text).toContain("/api/unsubscribe/");
   });
   it("retries a failed send with growing waits, and gives up after five attempts", async () => {
     const w = await ws(); const sara = await w.person("owner", { email: address("sara") }); const ann = await w.person("member", { email: address("ann") });
