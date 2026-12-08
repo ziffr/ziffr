@@ -56,7 +56,7 @@ export type EmailContent = { text: string;
   /** One picture under the heading, at an http(s) address, never an attachment of the words' own. */
   picture?: { src: string; alt: string };
   /** Further links under the button, or after the words without one, such as a film; never the button. */
-  more?: { url: string; label: string }[];
+  more?: { url: string; label: string; video?: boolean }[];
   /** The one-click stop link Ziffr added, shown in the footer as the words `link` (else `label`). */
   stop?: { label: string; url: string; link?: string }; preheader?: string;
   /** The button, where the line of the text that ends with its address stood. Only an address Ziffr itself added:
@@ -166,7 +166,9 @@ function layout(frame: Frame, content: EmailContent, scheme: Scheme | undefined)
   const button = (a: MailAction) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px;border-collapse:separate;"><tr><td class="bar" align="center" bgcolor="${base.accent}" style="background-color:${base.accent};${corners};mso-padding-alt:14px 28px;"><a href="${esc(safeUrl(a.url))}" class="btn" style="display:inline-block;padding:14px 28px;font:600 16px/1.2 ${heading};color:${onFill(base.accent)};text-decoration:none;${corners};">${esc(a.label)}</a></td></tr></table>`;
   let words: string;
   // Straight under the button: a film belongs with it, not below the closing words.
-  const links = (content.more ?? []).map((m) => `<p style="margin:0 0 16px;"><a href="${esc(safeUrl(m.url))}" class="accent" style="color:${base.accent};text-decoration:underline;">${esc(m.label)}</a></p>`).join("");
+  // A video is drawn as a button of its own with a play sign, in the text itself: nothing is loaded from the video's site.
+  const watch = (m: { url: string; label: string }) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;border-collapse:separate;"><tr><td class="rule" align="center" style="border:1px solid ${base.rule};${corners};mso-padding-alt:12px 22px;"><a href="${esc(safeUrl(m.url))}" class="ink" style="display:inline-block;padding:12px 22px;font-weight:600;line-height:1.2;color:${base.ink};text-decoration:none;"><span style="color:#ff0000;">&#9654;&#65038;</span>&nbsp; ${esc(m.label)}</a></td></tr></table>`;
+  const links = (content.more ?? []).map((m) => m.video ? watch(m) : `<p style="margin:0 0 16px;"><a href="${esc(safeUrl(m.url))}" class="accent" style="color:${base.accent};text-decoration:underline;">${esc(m.label)}</a></p>`).join("");
   if (action) {
     const { before, after } = aroundAction(content.text, action.url);
     words = `${prose(before)}${button(action)}${links}${prose(after)}`;

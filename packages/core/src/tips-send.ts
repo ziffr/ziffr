@@ -23,7 +23,7 @@ export function tipMail(i: { tip: Tip; to: string; name: string | null; site: st
   // Only people with a sign-in get Tips, and their names are stored as written (only Contacts' are sealed).
   const name = i.name ? unlinked(headerSafe(i.name)) : "";
   const action = { url: `${site}${i.tip.path}`, label: i.tip.button };
-  const more = [...(i.tip.film ? [{ url: i.tip.film, label: "Watch how it works" }] : []), ...(i.tip.more ? [i.tip.more] : [])];
+  const more = [...(i.tip.film ? [{ url: i.tip.film, label: "Watch the video on YouTube", video: true }] : []), ...(i.tip.more ? [i.tip.more] : [])];
   const stop = `${site}/api/unsubscribe/tips/${i.stopToken}`;
   const words = `${name ? `Hi ${name},` : "Hi,"}\n\n${i.tip.text}\n\nHave a look: ${action.url}`;
   const closing = "Stopping tips changes nothing else: you are still asked for your numbers as before.";
