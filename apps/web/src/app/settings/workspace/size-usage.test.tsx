@@ -1,6 +1,7 @@
 // The card of the Plan and billing page (GLOSSARY: Plan, Billing Owner): its buttons, with and without the framed plans.
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import type { BoughtPlan } from "@ziffr/core/plan-status";
 import type { UpgradeOffer } from "@ziffr/core/upgrade-offer";
 
 vi.mock("@ziffr/core/workspace-usage", () => ({ dayWords: (d: string) => d }));
@@ -22,5 +23,14 @@ describe("PlanCard", () => {
     const html = card(true, { kind: "trial", daysLeft: 5 } as UpgradeOffer);
     expect(html).toContain("Upgrade</a>");
     expect(html).not.toContain("<form");
+  });
+
+  it("says a payment did not go through, with one button for the Billing Owner and none for others", () => {
+    const plan: BoughtPlan = { name: "Team", scheduled: null, paymentProblem: { endsOn: "2027-01-31" }, pool: null, workspaces: null, people: null, guests: null };
+    const html = (cloud: boolean) => renderToStaticMarkup(<PlanCard usage={null} plan={plan} trial={null} offer={null} cloud={cloud} framed />);
+    expect(html(true)).toContain("The last payment did not go through. Update your card before 2027-01-31 to keep your plan.");
+    expect(html(true).split("Billing and invoices")).toHaveLength(2);
+    expect(html(false)).toContain("Ask the Billing Owner to update the card before 2027-01-31");
+    expect(html(false)).not.toContain("Billing and invoices");
   });
 });

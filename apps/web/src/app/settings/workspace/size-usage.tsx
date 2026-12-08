@@ -45,6 +45,7 @@ export function PlanCard({ usage: u, plan = null, trial: running, owner = false,
   // A bought plan has a name of its own, even while a trial's date is still there.
   const trial = u?.label || plan ? null : running;
   const coming = plan?.scheduled;
+  const unpaid = plan?.paymentProblem;
   const holds = plan ? holdsWords(plan) : null;
   const days = trial?.daysLeft ?? (offer?.kind === "trial" ? offer.daysLeft : null);
   // "Free" only to the person who is offered an upgrade.
@@ -52,6 +53,14 @@ export function PlanCard({ usage: u, plan = null, trial: running, owner = false,
   return (
     <section id="size" aria-labelledby="plan-name" className="min-w-0 scroll-mt-20">
       <Card className="gap-0 divide-y py-0">
+        {unpaid && (
+          <div className={`${PART} flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}>
+            <p className="min-w-0 text-sm font-medium text-destructive">
+              {`The last payment did not go through. ${cloud ? "Update your card" : "Ask the Billing Owner to update the card"} before ${dayWords(unpaid.endsOn)} to keep your plan.`}
+            </p>
+            {cloud && <div className="shrink-0"><Handover to="billing" primary>Billing and invoices</Handover></div>}
+          </div>
+        )}
         <div className={`${PART} flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between`}>
           <div className="min-w-0">
             <p className={LABEL}>Current plan</p>
@@ -68,7 +77,7 @@ export function PlanCard({ usage: u, plan = null, trial: running, owner = false,
               {framed
                 ? <Link href="/settings/plan?view=plans" className={cn(buttonVariants({ variant: offer ? "default" : "outline", size: "lg" }), "min-h-11")}>{offer ? "Upgrade" : "Change plan"}</Link>
                 : <Handover to="size" primary={!!offer}>{offer ? "Upgrade" : "Change plan"}</Handover>}
-              {offer?.kind !== "trial" && <Handover to="billing">Billing and invoices</Handover>}
+              {offer?.kind !== "trial" && !unpaid && <Handover to="billing">Billing and invoices</Handover>}
             </div>
           )}
         </div>

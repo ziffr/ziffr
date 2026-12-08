@@ -3,6 +3,10 @@
 import { db } from "./db";
 import { track } from "./analytics";
 
+/** Whether a day Ziffr Cloud named for a plan is still to come: it lasts through the end of that day in UTC, as in the
+ * database (20270531090000). */
+export const planDayStillComing = (on: string, now: Date): boolean => new Date(on).toISOString().slice(0, 10) >= now.toISOString().slice(0, 10);
+
 /** Whether Ziffr Cloud said this Organisation has a paid plan. A failed read throws: it never reads as "start a trial". */
 export async function organisationHasPaidPlan(organisationId: string): Promise<boolean> {
   const { data, error } = await db().from("organisations").select("paid_plan").eq("id", organisationId).maybeSingle();

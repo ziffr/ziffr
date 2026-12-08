@@ -164,6 +164,40 @@ describe("a running plan keeps the Organisation's last Workspace", () => {
     expect((await push(org, { size: null, paidPlan: false })).scheduled).toBeUndefined();
   });
 
+  it("counts an end through the whole of its day", async () => {
+    const org = await organisation();
+    const owner = await person();
+    const ws = await owned(org, owner);
+    // Today as a day alone is stored as 00:00 UTC, which is already behind now.
+    await push(org, { scheduled: { size: null, on: new Date().toISOString().slice(0, 10) } });
+    expect(await workspaceDeletionHeldByPlan(actor(ws, owner))).toBe(false);
+    expect(await workspaceDeletionLosesPlanUntil(actor(ws, owner))).not.toBeNull();
+    expect((await organisationBoughtPlan(actor(ws, owner)))?.scheduled).not.toBeNull();
+    await ask(ws, owner, false, -1);
+    await push(org, {});
+    expect(await request(ws)).not.toBeNull();
+  });
+
+  it("keeps, shows and clears a payment that did not go through", async () => {
+    const org = await organisation();
+    const owner = await person();
+    const ws = await owned(org, owner);
+    const endsOn = until.slice(0, 10);
+    expect((await push(org, { paymentProblem: { endsOn } })).paymentProblem).toEqual({ endsOn });
+    // Left out keeps what is stored.
+    expect((await push(org, {})).paymentProblem).toEqual({ endsOn });
+    expect((await organisationBoughtPlan(actor(ws, owner)))?.paymentProblem).toEqual({ endsOn });
+    // Nothing is pushed again when the days run out: shown through its own day, hidden afterwards.
+    await push(org, { paymentProblem: { endsOn: days(0).slice(0, 10) } });
+    expect((await organisationBoughtPlan(actor(ws, owner)))?.paymentProblem).not.toBeNull();
+    await push(org, { paymentProblem: { endsOn: days(-1).slice(0, 10) } });
+    expect((await organisationBoughtPlan(actor(ws, owner)))?.paymentProblem).toBeNull();
+    await expect(push(org, { paymentProblem: { endsOn: "2027-02-30" } })).rejects.toThrow(/paymentProblem/);
+    expect((await push(org, { paymentProblem: null })).paymentProblem).toBeUndefined();
+    await push(org, { paymentProblem: { endsOn } });
+    expect((await push(org, { size: null, paidPlan: false })).paymentProblem).toBeUndefined();
+  });
+
   it("names a bought plan to Owners and Admins, and keeps the menu link", async () => {
     const org = await organisation();
     const owner = await person();

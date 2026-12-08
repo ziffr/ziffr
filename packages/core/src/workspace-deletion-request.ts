@@ -9,7 +9,7 @@
 // the operator never receives an export or any content: the emails name only the Workspace to its own Owners.
 // Security: the typed name is compared on the server with an attempt cap per person; ids are validated; nothing here
 // reads a Metric, value or note.
-import { settlePaidPlanOfWorkspace } from "./paid-plan";
+import { settlePaidPlanOfWorkspace, planDayStillComing } from "./paid-plan";
 import { ziffrEmailHtml } from "./branded-email";
 import { mailOn, sendMail, type MailTransport } from "./mail";
 import { Forbidden, Refused, type Actor } from "./actor";
@@ -233,7 +233,7 @@ export async function workspaceDeletionLosesPlanUntil(actor: Actor, now = new Da
   const { data: w, error } = await db().from("workspaces").select("organisations(plan_scheduled_on, plan_scheduled_size)").eq("id", actor.workspaceId).maybeSingle();
   if (error) throw new ServerFault("The plan could not be read.");
   const o = (w as unknown as { organisations: { plan_scheduled_on: string | null; plan_scheduled_size: string | null } | null } | null)?.organisations;
-  if (!o?.plan_scheduled_on || o.plan_scheduled_size !== null || new Date(o.plan_scheduled_on) <= now) return null;
+  if (!o?.plan_scheduled_on || o.plan_scheduled_size !== null || !planDayStillComing(o.plan_scheduled_on, now)) return null;
   const last = await db().rpc("workspace_last_of_plan", { p_workspace: actor.workspaceId, p_waiting_leaves: true });
   if (last.error) throw new ServerFault("The plan could not be read.");
   return last.data === true ? o.plan_scheduled_on : null;
