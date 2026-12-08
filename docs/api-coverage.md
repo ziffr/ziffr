@@ -584,6 +584,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `periodTimelineAbout` (period-timeline.ts): the same lines as `periodTimeline`, which the API reaches, plus the Metric ids the Timeline filters by (ticket #784)
 - `previewViewLink` (view-links.ts): the confirm page of a Share Proposal; reads only (ticket #538)
 - `revokeViewLinksOf` (view-links.ts): called by deleting a deck, which revokes its View Links first (ticket #2087); no route of its own
+- `revokeWorkspaceViewLink` (workspace-view-links.ts): a right of a Role, which no key gets; a signed-in Owner or Admin only
 - `submittingKeyNames` (access-keys.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `createOfferedAlert` (alerts.ts): a member of the target Workspace only, never a key; Offered Metrics have no API or MCP until the switch is on (spec 0088 ticket 8)
 - `alertChoices` (alerts.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads

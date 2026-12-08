@@ -271,6 +271,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "view-link-actions:createViewLink",
     "view-link-actions:fixListsForLink",
     "view-link-actions:revokeViewLink",
+    "view-link-actions:revokeWorkspaceViewLink",
     "view-link-actions:setViewLinkNames",
   ],
   // Messages: email, Slack, Telegram, an invitation, a Webhook.
