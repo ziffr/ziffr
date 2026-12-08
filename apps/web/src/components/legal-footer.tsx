@@ -1,4 +1,4 @@
-// The legal footer (GLOSSARY: Installation, Ziffr Cloud): imprint, privacy notice and terms, on hosted Ziffr only.
+// The legal footer (GLOSSARY: Installation, Ziffr Cloud): imprint, privacy notice, terms and the source, on hosted Ziffr only.
 // Where the core says there are no links (every other Installation) it draws nothing. The links are Ziffr's own
 // public pages and the same for everybody, so no data of anyone reaches the browser.
 import { legalLinks } from "@ziffr/core/legal-links";
@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 // On a phone the link is 44 px high (padding), without a taller footer: the footer gives up its own padding.
 const LINK = "inline-flex min-h-11 items-center md:min-h-0 underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring";
 
-/** Imprint, Privacy notice and Terms as plain links in a new tab; nothing on an Installation that is not hosted by Ziffr. */
+/** Imprint, Privacy notice, Terms and Source code as plain links in a new tab; nothing on an Installation that is not hosted by Ziffr. */
 export function LegalFooter({ className = "" }: { className?: string }) {
   const links = legalLinks();
   if (!links) return null;
@@ -17,6 +17,7 @@ export function LegalFooter({ className = "" }: { className?: string }) {
         <a href={links.imprint} target="_blank" rel="noopener" className={LINK}>Imprint</a>
         <a href={links.privacy} target="_blank" rel="noopener" className={LINK}>Privacy notice</a>
         <a href={links.terms} target="_blank" rel="noopener" className={LINK}>Terms</a>
+        <a href="https://github.com/ziffr/ziffr" target="_blank" rel="noopener" className={LINK}>Source code</a>
       </nav>
     </footer>
   );
