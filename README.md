@@ -64,7 +64,6 @@ docker compose up -d                       # http://localhost; set ZIFFR_DOMAIN 
 ## Not there yet
 
 - [WhatsApp](docs/guides/whatsapp.md) is a preview that whoever runs Ziffr switches on, and it has not yet been tried with a real Meta account.
-- The ticket-system Connector is simulated: the Connectors and Sources pages let you play the other side.
 - Analyses, Views and Sources are built in; the seams for plugging in others are marked in `apps/web/src/views` and `apps/web/src/sources`.
 
 ## Working on Ziffr
