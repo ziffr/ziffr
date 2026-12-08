@@ -368,6 +368,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "settings-actions:keepMyAccount",
     "settings-actions:requestWorkspaceDeletion",
     "settings-actions:cancelWorkspaceDeletion",
+    "settings-actions:deleteWorkspaceNow",
     "settings-actions:setMySettableLimit",
     "settings-actions:setNumberStyle",
     "settings-actions:setUsageDigestOn",

@@ -81,7 +81,7 @@ What belongs to a Workspace carries on while someone is blocked: their Workspace
 
 ## Deletions
 
-**Deletions** (`/installation/deletions`) lists what waits to be deleted, soonest first. Every request waits seven days. **Cancel** stops one, and Ziffr emails the person (for an account) or the Owners of the Workspace (for a Workspace) that nothing was deleted; if that email cannot go, the request is still cancelled and the page says so.
+**Deletions** (`/installation/deletions`) lists what waits to be deleted, soonest first. Every request waits seven days (an Owner of a Workspace can delete it sooner with **Delete now**). **Cancel** stops one, and Ziffr emails the person (for an account) or the Owners of the Workspace (for a Workspace) that nothing was deleted; if that email cannot go, the request is still cancelled and the page says so.
 
 ## Feature access
 

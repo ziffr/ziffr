@@ -1,8 +1,8 @@
 // Deleting a Workspace on request (spec 0084 B10; GLOSSARY: Workspace Deletion Request), against the real database: who may ask,
 // the typed name and its cap, the seven days that nothing shortens, cancel, and the run that decides again.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
-import { cancelWorkspaceDeletion, DELETION_NAME_TRIES_PER_HOUR, requestWorkspaceDeletion, requestWorkspaceDeletionAsAdmin, runDueWorkspaceDeletions, runWorkspaceDeletion, sameTypedName, workspaceDeletionNotice } from "./workspace-deletion-request";
+import { cancelWorkspaceDeletion, DELETION_NAME_TRIES_PER_HOUR, deleteWorkspaceNow, requestWorkspaceDeletion, requestWorkspaceDeletionAsAdmin, runDueWorkspaceDeletions, runWorkspaceDeletion, sameTypedName, workspaceDeletionNotice } from "./workspace-deletion-request";
 import { installationAdmin, workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -120,5 +120,50 @@ describe("the run", () => {
     await due(w.id);
     const counts = await runDueWorkspaceDeletions();
     expect(counts.deleted).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("an Owner's Delete now", () => {
+  const there = async (id: string) => !!(await db().from("workspaces").select("id").eq("id", id).maybeSingle()).data;
+
+  it("is refused for an Admin, a key, a wrong name, a paid plan and, in the database, anyone but an Owner", async () => {
+    const w = await ws(); const owner = await w.person("owner"); const admin = await w.person("admin");
+    await expect(deleteWorkspaceNow(w.actor(admin, "admin"), "Acme Ltd")).rejects.toThrow(/Only an Owner/);
+    await expect(deleteWorkspaceNow({ ...w.actor(owner), key: { id: 1 } } as unknown as Parameters<typeof deleteWorkspaceNow>[0], "Acme Ltd")).rejects.toThrow();
+    await expect(deleteWorkspaceNow(w.actor(owner), "acme ltd")).rejects.toThrow(/exactly/);
+    expect((await db().rpc("delete_workspace_now", { p_workspace: w.id, p_person: admin })).data).toBe(false);
+    await db().from("workspace_limits").upsert({ workspace_id: w.id, set_by: "cloud" }).throwOnError();
+    await expect(deleteWorkspaceNow(w.actor(owner), "Acme Ltd")).rejects.toThrow(/paid plan/);
+    expect((await db().rpc("delete_workspace_now", { p_workspace: w.id, p_person: owner })).data).toBe(false);
+    expect(await there(w.id)).toBe(true);
+  });
+
+  it("shares the cap on wrong names", async () => {
+    const w = await ws(); const owner = await w.person("owner");
+    for (let i = 0; i < DELETION_NAME_TRIES_PER_HOUR; i++) await expect(requestWorkspaceDeletion(w.actor(owner), "nope")).rejects.toThrow(/exactly/);
+    await expect(deleteWorkspaceNow(w.actor(owner), "Acme Ltd")).rejects.toThrow(/Too many/);
+    expect(await there(w.id)).toBe(true);
+  });
+
+  it("deletes at once, even while a request waits; keeps accounts and the id in the audit, never the name", async () => {
+    const w = await ws("Secret Name Inc"); const o1 = await w.person("owner"); const o2 = await w.person("owner"); const m = await w.person("member");
+    const addresses = new Map([o1, o2, m].map((id) => [id, `${id}@example.test`]));
+    for (const [id, email] of addresses) await db().from("profiles").update({ email }).eq("id", id).throwOnError();
+    await requestWorkspaceDeletion(w.actor(o1), "Secret Name Inc");
+    vi.stubEnv("ZIFFR_SMTP_URL", "smtp://127.0.0.1:55425");
+    vi.stubEnv("ZIFFR_MAIL_FROM", "Ziffr <ziffr@example.test>");
+    const sent: { to: string; text: string }[] = [];
+    await deleteWorkspaceNow(w.actor(o2), " Secret Name Inc ", async (mail) => { sent.push(mail); return { messageId: "x" }; });
+    vi.unstubAllEnvs();
+    // Only the other Owner: not the one who deleted, and not a Member.
+    expect(sent.map((s) => s.to)).toEqual([addresses.get(o1)]);
+    expect(sent[0].text).toMatch(/has just deleted it/);
+    expect(await there(w.id)).toBe(false);
+    expect(await row(w.id)).toBeNull();
+    for (const person of [o1, o2, m]) expect((await db().from("profiles").select("id").eq("id", person).maybeSingle()).data).not.toBeNull();
+    const { data: audit } = await db().from("installation_audit_events").select("*").eq("subject", w.id);
+    expect(JSON.stringify(audit)).not.toContain("Secret Name");
+    expect((audit ?? []).map((a) => a.kind)).toEqual(expect.arrayContaining(["workspace.key_destroyed", "workspace.deleted_now"]));
+    expect((audit ?? []).find((a) => a.kind === "workspace.deleted_now")).toMatchObject({ actor_id: o2 });
   });
 });

@@ -1,13 +1,16 @@
 // Deleting a Workspace on request (spec 0084 decision 6, ticket B10; spec 0071; GLOSSARY: Workspace Deletion Request). An
 // Owner of the Workspace (from its settings), or an Installation Admin (core only for now), types the Workspace's name and
-// asks. The request waits seven days, which no one shortens (the table forbids it); every Owner is emailed at once and a
-// day before, with how to take the Workspace Export and how to cancel, and any Owner may cancel. The job decides
+// asks. The request waits seven days, which the table forbids to shorten; any Owner may instead delete at once
+// (deleteWorkspaceNow; an Installation Admin never), and the other Owners are then told. For a request, every Owner is
+// emailed at once and a day before, with how to take the Workspace Export and how to cancel, and any Owner may cancel. The job decides
 // again on the day (still requested, not the demo or a Practice Workspace, no plan paid through Ziffr Cloud) and then
 // destroys the Workspace Key first and deletes the Workspace. The Installation's audit keeps its id, never its name, and
 // the operator never receives an export or any content: the emails name only the Workspace to its own Owners.
 // Security: the typed name is compared on the server with an attempt cap per person; ids are validated; nothing here
 // reads a Metric, value or note.
 import { settlePaidPlanOfWorkspace } from "./paid-plan";
+import { ziffrEmailHtml } from "./branded-email";
+import { mailOn, sendMail, type MailTransport } from "./mail";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
@@ -18,7 +21,7 @@ import { ServerFault } from "./server-fault";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { deleteWorkspaceWith } from "./unused-workspaces";
 
-/** Days a deletion request waits. Never shortened, by an Owner or an Installation Admin. */
+/** Days a deletion request waits. The request itself is never shortened; an Owner who will not wait uses Delete now. */
 export const WORKSPACE_DELETION_WAIT_DAYS = 7;
 /** Wrong names one person may type in an hour before they must wait. */
 export const DELETION_NAME_TRIES_PER_HOUR = 5;
@@ -63,7 +66,7 @@ async function nameAttempts(personId: string, workspaceId: string, typed: unknow
 /** The Owners' words: the day, how to take the Workspace Export, how to cancel. Names only the Workspace, to its own Owners. */
 const wordsFor = (name: string, runAt: string, reminder: boolean) =>
   `${reminder ? `Tomorrow, ${day(runAt)},` : `On ${day(runAt)}`} the Workspace "${name}" will be deleted with all its Metrics, values, dashboards and decks, and its key destroyed, so nothing of it can be read again. ` +
-  "To keep a copy, open Workspace settings and take the Workspace Export before that day. If this is a mistake, any Owner can open Workspace settings and choose Cancel deletion; nothing is deleted then.";
+  "To keep a copy, open Workspace settings and take the Workspace Export before that day. If this is a mistake, any Owner can open Workspace settings and choose Cancel deletion; nothing is deleted then. An Owner can also choose Delete now there and delete it before that day.";
 
 /** Emails every Owner of the Workspace. A failure for one never keeps the others from being told. Returns how many were told. */
 async function emailOwners(workspaceId: string, subject: string, text: string): Promise<number> {
@@ -135,6 +138,53 @@ export async function requestWorkspaceDeletionAsAdmin(actor: InstallationActor, 
   if ((count ?? 0) >= ADMIN_WORKSPACE_DELETIONS_PER_HOUR) throw new Refused(`At most ${ADMIN_WORKSPACE_DELETIONS_PER_HOUR} deletions an hour. Try again later.`);
   await nameAttempts(actor.personId, workspaceId, typedName, String(ws.name ?? ""));
   return start(workspaceId, actor.personId, true, String(ws.name ?? ""));
+}
+
+/** The addresses of the Workspace's Owners other than `except`: read before it is deleted, since its memberships go with it. */
+async function otherOwnerAddresses(workspaceId: string, except: string): Promise<string[]> {
+  const { data: owners, error } = await db().from("memberships").select("user_id").eq("workspace_id", workspaceId).eq("role", "owner").neq("user_id", except);
+  if (error) throw new ServerFault(FAILED);
+  if (!owners.length) return [];
+  const { data: people, error: e2 } = await db().from("profiles").select("email").in("id", owners.map((o) => o.user_id as string));
+  if (e2) throw new ServerFault(FAILED);
+  return people.map((p) => p.email as string | null).filter((a): a is string => !!a);
+}
+
+/** Tells the other Owners their Workspace is gone. A plain email, not a Delivery: a Delivery belongs to its Workspace, so
+ * none can be written once that is deleted. Names only the Workspace, to people who were its Owners. Never throws. */
+async function mailDeletedNow(addresses: string[], name: string, transport?: MailTransport): Promise<void> {
+  if (!addresses.length || !(await mailOn().catch(() => false))) return;
+  const text = [
+    `An Owner of the Workspace "${name}" has just deleted it, with all its Metrics, values, dashboards and decks. Its key is destroyed, so nothing of it can be read again.`,
+    "Your Ziffr account stays, and there is nothing you need to do.",
+  ].join("\n\n");
+  const html = ziffrEmailHtml({ text, preheader: text.slice(0, 120), sentBy: "Sent by Ziffr because you were an Owner of this Workspace." });
+  for (const to of addresses) {
+    try {
+      await sendMail({ to, subject: "Your Ziffr Workspace was deleted", text, html }, null, transport);
+    } catch {
+      console.error("Workspace deletion: an Owner could not be told"); // never the error text: it may hold the address
+    }
+  }
+}
+
+/** An Owner deletes the Workspace at once, typing its name (the page also asks once more). Refused as a request is; the key
+ * is destroyed first, members keep their accounts, a waiting request goes with it, and the other Owners are emailed once it
+ * is gone. Never a key, and no Installation Admin path: their deletions keep the seven days. */
+export async function deleteWorkspaceNow(actor: Actor, typedName: unknown, transport?: MailTransport): Promise<void> {
+  refuseInDemo(actor);
+  if (actor.key || actor.role !== "owner") throw new Forbidden("Only an Owner can delete the Workspace.");
+  const refusal = await whyNot(actor.workspaceId);
+  if (refusal) throw new Refused(refusal);
+  const { data: ws, error } = await db().from("workspaces").select("name").eq("id", actor.workspaceId).single();
+  if (error) throw new ServerFault(FAILED);
+  const name = String(ws.name ?? "");
+  await nameAttempts(actor.personId, actor.workspaceId, typedName, name);
+  const others = await otherOwnerAddresses(actor.workspaceId, actor.personId);
+  // The database decides again under the Workspace's lock: still an Owner, and no paid plan appeared.
+  const done = await deleteWorkspaceWith(actor.workspaceId, () => db().rpc("delete_workspace_now", { p_workspace: actor.workspaceId, p_person: actor.personId }), true);
+  if (!done) throw new Refused((await whyNot(actor.workspaceId)) ?? "The Workspace was not deleted. Reload the page and try again.");
+  await mailDeletedNow(others, name, transport);
 }
 
 /** The day this Workspace will be deleted, for its Owners and Admins; null for anyone else or when nothing waits. */
