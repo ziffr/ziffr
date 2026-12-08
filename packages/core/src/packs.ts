@@ -55,7 +55,7 @@ export type PackPreview = {
   /** Its Positions, Repeats and proposed Shares in words (spec 0058), or null when it has none. */
   people: PackPeople | null;
   /** The Pack's logo, checked again and written out as Ziffr keeps it (a data address), or null. It is drawn only in an
-   * `img` in a bordered box (spec 0039); the file is not installed yet, so it has no address of its own. */
+   * `img` on a white ground (spec 0039); the file is not installed yet, so it has no address of its own. */
   logo: string | null;
   /** The file came from outside the Marketplace: shown as UNSIGNED_WARNING, and installing asks to confirm it. */
   unsigned: boolean;

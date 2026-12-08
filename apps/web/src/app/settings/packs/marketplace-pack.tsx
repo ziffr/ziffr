@@ -98,9 +98,7 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
         </div>
         <Publisher author={manifest.author.name} logo={preview.logo} id={manifest.id} signed={!preview.unsigned} fromMarketplace={preview.source === "marketplace"} included={preview.source === "included"} reviewed={preview.reviewed} />
         {listing.newCreator && <p><span className="rounded-full border border-input px-2 py-0.5 text-xs">New creator</span></p>}
-        {preview.unsigned
-          ? <p className="flex items-start gap-2 rounded-[var(--radius-control)] bg-muted p-2.5"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> {UNSIGNED_WARNING}</p>
-          : <p className="rounded-[var(--radius-control)] bg-muted p-2.5">From the Marketplace: its signature holds. Ziffr checked the whole file as well.</p>}
+        {preview.unsigned && <p className="flex items-start gap-2 rounded-[var(--radius-control)] bg-muted p-2.5"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> {UNSIGNED_WARNING}</p>}
         {preview.assistantTexts.length > 0 && (
           <div className="rounded-[var(--radius-control)] border border-input p-2.5">
             <p className="font-medium">Words aimed at AI assistants</p>
