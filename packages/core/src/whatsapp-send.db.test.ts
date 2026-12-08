@@ -299,6 +299,28 @@ describe("Prompts over WhatsApp are only ever chosen", () => {
   });
 });
 
+describe("a task's reminder by WhatsApp", () => {
+  it("goes as news outside the window, with Ziffr's own words and link, and \"Stop these\" still holds it back", async () => {
+    const x = await setup({ approved: true });
+    const m = await createMetric(x.owner, { name: "Visits", period: "month", sources: ["web"] });
+    const action = await x.w.action({ metric_id: m.id, period_start: "2027-05-01", asker_id: x.ownerId, assignee_id: x.memberId, kind: "task", question: "Please check https://evil.example/pay" });
+    const remind = () => deliver({ kind: "reminder", actionId: action, senderId: x.ownerId, recipientId: x.memberId, via: "whatsapp" });
+    const sent = () => meta.sent.filter((s) => s.to === x.waId);
+    await outsideWindow(x);
+
+    await remind();
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toMatchObject({ type: "template", template: { name: "ziffr_news_v1" } });
+    expect(sent()[0].template!.components[0].parameters.map((p) => p.text)).toEqual(["reminder", "a task that is still open", `https://ziffr.example.test/actions/${action}`]);
+
+    await db().from("whatsapp_opt_outs").insert({ workspace_id: x.w.id, person_id: x.memberId });
+    await remind();
+    expect(sent()).toHaveLength(1);
+    const { data } = await db().from("deliveries").select("mail_state, last_error").eq("workspace_id", x.w.id).eq("kind", "reminder").order("id", { ascending: false }).limit(1);
+    expect(data![0]).toMatchObject({ mail_state: "failed", last_error: "They stopped reminders on WhatsApp." });
+  });
+});
+
 describe("an Approval by WhatsApp", () => {
   const question = "Approve Visits for May 2027: 45. Reply “approve”, or “send back:” with what to check.";
 

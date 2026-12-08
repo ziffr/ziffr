@@ -180,7 +180,8 @@ export function ownLink(text: string, site: string): string {
 /** The values for the template of a Delivery's kind, from the words it carries (nothing else of it leaves in a template). */
 function valuesFor(kind: TemplateKind, deliveryKind: string, text: string, site: string): string[] {
   const link = ownLink(text, site);
-  if (kind === "news") return [NEWS_WORDS[deliveryKind] ?? "message", "your numbers", link];
+  // A reminder that is news is about a task, not a number: fixed words of Ziffr's own, nothing of the task itself.
+  if (kind === "news") return deliveryKind === "reminder" ? ["reminder", "a task that is still open", link] : [NEWS_WORDS[deliveryKind] ?? "message", "your numbers", link];
   const lines = text.split("\n");
   const second = lines[1] ?? "";
   const cut = second.lastIndexOf(", ");
@@ -224,7 +225,9 @@ export async function sendWhatsAppDelivery(id: number): Promise<SendResult> {
   let message: Record<string, unknown>;
   if (Date.now() - link.lastInboundAt.getTime() < WHATSAPP_WINDOW_MS) message = freeText(link.waId, text);
   else {
-    const kind: TemplateKind = d.kind === "prompt" ? "prompt" : d.kind === "reminder" ? "reminder" : "news";
+    // The reminder template asks for a number (question, Metric, period, form), so only a reminder about a Prompt takes it. A
+    // task's reminder is news; its Delivery kind stays "reminder", so "Stop these" above still holds it back.
+    const kind: TemplateKind = d.kind === "prompt" ? "prompt" : d.kind === "reminder" && d.prompt_id ? "reminder" : "news";
     const choice = await templateFor(d.workspace_id, kind);
     if (!choice.usable) {
       if (Date.now() - Date.parse(String(d.created_at)) > TEMPLATE_WAIT_DAYS * 86_400_000) return never(`Not sent: no approved template within ${TEMPLATE_WAIT_DAYS} days (${choice.reason}).`);
