@@ -33,6 +33,7 @@ import { rankPacks, suggestedPacks, type Reason } from "./pack-ranking";
 import { rankAnswers } from "./pack-suggestions";
 import { outboundRequest, outboundTls, type OutboundAnswer } from "./outbound-request";
 import { heldBack } from "./practice";
+import { bundledPacks } from "./included-packs";
 
 /** Ziffr's own Marketplace, where the connection goes unless the Installation names another. */
 export const MARKETPLACE_DEFAULT_URL = "https://marketplace.ziffr.net";
@@ -230,15 +231,16 @@ export async function searchMarketplace(actor: Actor, query: string, filters?: M
 export const MARKETPLACE_LIST_TIMEOUT_MS = 4_000;
 
 /** What Find a Pack shows for one question: the Packs listed, whether the answer was full (there may be more), and, for
- * the list without a search, which of them fit this Workspace best; or that the Marketplace gave no answer Ziffr takes. */
+ * the list without a search, which of them fit this Workspace best, and `lines`, the short sentence this Ziffr ships for
+ * those of its own Packs, by id; or that the Marketplace gave no answer Ziffr takes. */
 export type FoundPacks =
-  | { reachable: true; packs: MarketplaceListing[]; full: boolean; suggested: { id: string; because: Reason[] }[] }
+  | { reachable: true; packs: MarketplaceListing[]; full: boolean; suggested: { id: string; because: Reason[] }[]; lines?: Record<string, string> }
   | { reachable: false };
 
 /** Finds Packs for the Packs page (Owners and Admins): `searchMarketplace` with a short time limit, and an unreachable
  * Marketplace as an answer rather than an error. Without a search word, filter or tag it also names up to three listed
  * Packs the Workspace does not have that fit it, ranked here (spec 0052): what the ranking reads is never part of the
- * request, and only Pack ids and the matched parts are returned. */
+ * request, and only Pack ids, the matched parts and words of the bundled Pack files are returned. */
 export async function findPacks(actor: Actor, query: string, filters?: MarketplaceFilters): Promise<FoundPacks> {
   let list: Awaited<ReturnType<typeof searchList>>;
   try {
@@ -248,7 +250,16 @@ export async function findPacks(actor: Actor, query: string, filters?: Marketpla
     throw e;
   }
   const plain = !words(query) && !Object.keys(chosen(filters)).length;
-  return { reachable: true, ...list, suggested: plain && list.packs.length ? await suggestedAmong(actor, list.packs) : [] };
+  return { reachable: true, ...list, suggested: plain && list.packs.length ? await suggestedAmong(actor, list.packs) : [], lines: shippedLines(list.packs) };
+}
+
+/** The bundled sentence of each listed Pack of Ziffr's own, read from the files this Ziffr ships: nothing is fetched. A
+ * Pack of anyone else keeps its own words, whatever it is called. */
+function shippedLines(packs: MarketplaceListing[]): Record<string, string> {
+  return Object.fromEntries(packs.flatMap(({ id }) => {
+    const line = id.startsWith("ziffr/") ? bundledPacks().get(id)?.pack.setUp?.line : undefined;
+    return line ? [[id, line] as const] : [];
+  }));
 }
 
 /** The listed Packs to suggest: the first three with a match, of those the Workspace does not have, equal matches in the

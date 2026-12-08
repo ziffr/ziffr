@@ -5,7 +5,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { checkMarketplaceVersions, findPacks, installFromMarketplace, marketplaceReportLinks, marketplaceTransport, marketplaceUpdates, marketplaceWithdrawals, readMarketplacePack, readMarketplaceUpdate, searchMarketplace, updateFromMarketplace, MarketplaceUnavailable } from "./marketplace";
-import { installIncludedPack } from "./included-packs";
+import { installIncludedPack, bundledPacks } from "./included-packs";
 import { setWorkspaceProfile } from "./workspace-settings";
 import { listInstalledPacks } from "./packs";
 import { updatePackFile } from "./pack-updates";
@@ -382,9 +382,21 @@ describe("the Marketplace connection", () => {
     expect(sent.map((s) => s.url)).toEqual([search(""), search("plain"), `${search("")}&size=11-50`]);
     // A full answer says so, even when Ziffr takes none of its listings.
     answers["GET /v1/packs"] = () => ({ status: 200, body: JSON.stringify({ packs: Array.from({ length: 50 }, () => ({})) }) });
-    expect(await findPacks(w.actor(ann), "")).toEqual({ reachable: true, packs: [], full: true, suggested: [] });
+    expect(await findPacks(w.actor(ann), "")).toEqual({ reachable: true, packs: [], full: true, suggested: [], lines: {} });
     answers["GET /v1/packs"] = () => ({ status: 503, body: "" });
     expect(await findPacks(w.actor(ann), "")).toEqual({ reachable: false });
     await expect(findPacks(w.actor(mia, "member"), "")).rejects.toThrow();
+  });
+
+  it("gives the sentence Ziffr ships for its own Packs only, with a search too", async () => {
+    const w = await ws("Northwind"); const ann = await w.person("owner");
+    const pack = (id: string) => ({ id, name: id, summary: "A long summary.", author: "Someone", license: "CC-BY-4.0", version: "1.0.0" });
+    // The same name under another publisher, and one of Ziffr's that did not come with this Ziffr.
+    answers["GET /v1/packs"] = () => ({ status: 200, body: JSON.stringify({ packs: [pack("ziffr/finance"), pack("northwind/finance"), pack("ziffr/newer")] }) });
+    const line = bundledPacks().get("ziffr/finance")!.pack.setUp!.line;
+    expect(line).toBeTruthy();
+    for (const query of ["", "finance"]) expect(await findPacks(w.actor(ann), query)).toMatchObject({ lines: { "ziffr/finance": line } });
+    const found = await findPacks(w.actor(ann), "");
+    expect(found.reachable && Object.keys(found.lines!)).toEqual(["ziffr/finance"]);
   });
 });

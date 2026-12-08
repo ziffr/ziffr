@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FoundPacks, MarketplaceListing } from "@ziffr/core/marketplace";
 
-const spies = vi.hoisted(() => ({ searchPacks: vi.fn(), readFromMarketplace: vi.fn(), refresh: vi.fn(), openPack: vi.fn(), close: vi.fn() }));
+const spies = vi.hoisted(() => ({ searchPacks: vi.fn(), readFromMarketplace: vi.fn(), refresh: vi.fn(), openPack: vi.fn(), close: vi.fn(), drawn: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: spies.refresh, push: vi.fn() }) }));
 vi.mock("@/components/slide-over-host", () => ({ useSlideOver: () => ({ open: vi.fn(), close: spies.close }) }));
 vi.mock("@/app/pack-actions", () => ({ searchPacks: spies.searchPacks, readFromMarketplace: spies.readFromMarketplace, installFromTheMarketplace: vi.fn() }));
@@ -14,8 +14,9 @@ vi.mock("./marketplace-pack", () => ({ useOpenMarketplacePack: () => spies.openP
 vi.mock("./after-install", () => ({ useAfterInstall: () => vi.fn() }));
 vi.mock("./marketplace-card", () => ({
   drawingName: (l: { id: string; version: string }) => `${l.id}@${l.version}`,
-  useCardDrawings: () => ({}),
-  MarketplacePackCard: ({ listing, because, onOpen }: { listing: MarketplaceListing; because?: string; onOpen: () => void }) => <li><button onClick={onOpen}>{listing.name}</button>{because && <p>Matches {because}</p>}</li>,
+  useCardDrawings: (packs: { id: string }[]) => { spies.drawn(packs.map((p) => p.id)); return {}; },
+  MarketplacePackCard: ({ listing, because, onOpen }: { listing: MarketplaceListing; because?: string; onOpen: () => void }) => <li data-card><button onClick={onOpen}>{listing.name}</button>{because && <p>Matches {because}</p>}</li>,
+  MarketplacePackRow: ({ listing, line, onOpen }: { listing: MarketplaceListing; line?: string; onOpen: () => void }) => <li><button onClick={onOpen}>{listing.name}</button><p>{line ?? listing.summary}</p></li>,
 }));
 import { FindPacks, TYPING_PAUSE_MS } from "./find";
 import { byFit, NO_CHOICE } from "./find-filter";
@@ -31,7 +32,7 @@ const first = found([sales, finance, club], { suggested: [{ id: "ziffr/finance",
 
 let host: HTMLElement; let root: Root;
 const wait = (ms = TYPING_PAUSE_MS + 50) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-const show = (list: FoundPacks = first) => act(async () => root.render(<FindPacks first={list} installed={[]} viewer="me" numberStyle="1,234.5" />));
+const show = (list: FoundPacks = first, installed: string[] = []) => act(async () => root.render(<FindPacks first={list} installed={installed} viewer="me" numberStyle="1,234.5" />));
 const button = (name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent!.trim().startsWith(name))!;
 const press = async (name: string) => { await act(async () => button(name).click()); await wait(0); };
 const type = async (words: string) => {
@@ -59,6 +60,22 @@ describe("the list that comes with the page", () => {
     expect(rows()).toEqual([["Suggested for you", "Finance"], ["More Packs", "Sales", "Club"]]);
     expect([...host.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["From Ziffr 1", "Community 1"]);
     expect(spies.searchPacks).not.toHaveBeenCalled();
+  });
+
+  it("offers a few good first ones where nothing is suggested, not installed ones, and ends the list with Ziffr's own figures", async () => {
+    const usage = listing("ziffr/workspace-usage", "Workspace usage");
+    const forecast = listing("ziffr/sales-forecast", "Sales forecast");
+    await show(found([usage, finance, sales, forecast]), ["ziffr/finance"]);
+    expect(rows()).toEqual([["Good to start with", "Sales forecast"], ["More Packs", "Finance", "Sales", "Workspace usage"]]);
+    expect(host.querySelectorAll("li[data-card]")).toHaveLength(1);
+    expect(spies.drawn).toHaveBeenLastCalledWith(["ziffr/sales-forecast"]);
+  });
+
+  it("shows rows only, and asks for no picture, while something is searched or filtered", async () => {
+    await show();
+    await press("Sales");
+    expect(host.querySelector("li[data-card]")).toBeNull();
+    expect(spies.drawn).toHaveBeenLastCalledWith([]);
   });
 
   it("says the Marketplace is not reachable, with Check again", async () => {
@@ -103,6 +120,18 @@ describe("search, filters and tags", () => {
     expect(button("Sales").getAttribute("aria-pressed")).toBe("true");
     await press("Clear");
     expect(rows()[0]).toEqual(["Suggested for you", "Finance"]);
+  });
+
+  it("gives a row the sentence Ziffr ships instead of the listing's words, in the list and in a search", async () => {
+    await show(found([sales, club], { lines: { "ziffr/sales": "Your pipeline each week." } }));
+    expect(host.textContent).toContain("Your pipeline each week.");
+    expect(host.textContent).not.toContain("Sales.");
+    expect(host.textContent).toContain("Club.");
+    spies.searchPacks.mockResolvedValue(found([finance], { lines: { "ziffr/finance": "Cash and runway." } }));
+    await type("fin");
+    await wait();
+    expect(host.textContent).toContain("Cash and runway.");
+    expect(host.textContent).not.toContain("Finance.");
   });
 
   it("drops the answer to an earlier question", async () => {

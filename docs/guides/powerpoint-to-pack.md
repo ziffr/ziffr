@@ -151,7 +151,7 @@ A SHORT EXAMPLE OF "positions" AND "contents"
 
 Only an Owner of a Workspace can add this Pack, because it holds a Theme. An Admin can add it after you delete `"themes"` from `contents` and the `"theme"` line of each deck. Members and Guests cannot add Packs, and the demo takes no files.
 
-1. Open **Packs** in the sidebar's **Workspace** group, then **Find a Pack**. (A new account may start in a short introduction with no sidebar: choose **Finish later**.) At its end, under **Add a Pack from a file**, choose **Choose a Pack file…** (at most 1 MiB).
+1. Open **Packs** in the sidebar's **Workspace** group, then **Find a Pack**. (A new account may start in a short introduction with no sidebar: choose **Finish later**.) At the top right of the page, choose **Import from file** (at most 1 MiB).
 2. Ziffr checks the whole file. If something is wrong it lists every problem with its line and installs nothing.
 3. Look at the Preview, tick **I add a file the Marketplace did not check.** and, if Ziffr lists words aimed at assistants, read them and tick that too.
 4. Choose **Use this pack**. The [guided set-up](../user-guide/19-packs.md#use-this-pack) asks who has each role and makes the Metrics, the first dashboard, the deck and the Workflow. **Ready to start?** shows who is asked and when. Read it: its button can send the first request at once. To paste past values yourself, choose **I do**; you can change who submits later.
