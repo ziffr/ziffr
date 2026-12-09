@@ -1,0 +1,8 @@
+{
+  "pricingUrl": "https://ziffr.net/pricing",
+  "plans": [
+    { "name": "Free", "pricePerMonth": null, "currency": null, "note": "Price not stated in any published structured source. Send the visitor to the pricing page." },
+    { "name": "Founder", "pricePerMonth": null, "currency": null, "note": "Price not stated in any published structured source. Send the visitor to the pricing page." },
+    { "name": "Team", "pricePerMonth": null, "currency": null, "note": "Price not stated in any published structured source. Send the visitor to the pricing page." }
+  ]
+}

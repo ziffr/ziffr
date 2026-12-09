@@ -1,0 +1,48 @@
+// The service's settings, read from environment variables once (never from files in the repository). Secrets stay in the
+// environment: the Anthropic key, the session secret, the Turnstile secret and the IP salt.
+
+/** Everything the service needs to run. */
+export interface Config {
+  port: number;
+  /** Origins allowed to call the service, e.g. https://ziffr.net. */
+  allowedOrigins: string[];
+  sessionSecret: string;
+  ipSalt: string;
+  turnstileSecret: string;
+  turnstileVerifyUrl: string;
+  /** SQLite file for counters, usage, leads and the answer cache. */
+  dbPath: string;
+  /** Where the digest and chunks were built. */
+  buildDir: string;
+  /** Global daily spend cap in US dollars. */
+  dailyCapUsd: number;
+  /** Per-session cap on tokens (input + output, cache reads counted). */
+  sessionTokenCap: number;
+  /** File whose existence is the kill switch (the env KILL_SWITCH=1 works too). */
+  killFile: string;
+  /** Link to book a call, shown in hand-offs. */
+  bookingUrl: string;
+}
+
+/** Reads the config from an environment object; throws naming a missing required variable. */
+export function loadConfig(env: Record<string, string | undefined>): Config {
+  const need = (k: string): string => {
+    const v = env[k];
+    if (!v) throw new Error(`Missing environment variable ${k}`);
+    return v;
+  };
+  return {
+    port: Number(env.PORT ?? 8787),
+    allowedOrigins: (env.ALLOWED_ORIGINS ?? "https://ziffr.net,https://www.ziffr.net").split(",").map((s) => s.trim()).filter(Boolean),
+    sessionSecret: need("SESSION_SECRET"),
+    ipSalt: need("IP_SALT"),
+    turnstileSecret: need("TURNSTILE_SECRET"),
+    turnstileVerifyUrl: env.TURNSTILE_VERIFY_URL ?? "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+    dbPath: env.DB_PATH ?? "data/agent.sqlite",
+    buildDir: env.BUILD_DIR ?? "build",
+    dailyCapUsd: Number(env.DAILY_CAP_USD ?? 5),
+    sessionTokenCap: Number(env.SESSION_TOKEN_CAP ?? 120_000),
+    killFile: env.KILL_FILE ?? "data/KILL",
+    bookingUrl: env.BOOKING_URL ?? "https://ziffr.net/book",
+  };
+}

@@ -1,0 +1,51 @@
+// One chat request, start to finish (spec 0099): every cheap check first, then the answer cache, then the model, then the usage
+// log. Returns plain data for the HTTP layer; it holds no HTTP itself.
+import type { DatabaseSync } from "node:sqlite";
+import { answer, handoff, type ModelClient } from "./agent.ts";
+import { cacheGet, cachePut } from "./cache.ts";
+import type { Config } from "./config.ts";
+import { filterMessage, parseConversation } from "./guard.ts";
+import { dailyCapReached, ipRequestAllowed, killSwitchOn, recordUsage, sessionState } from "./limits.ts";
+import { captureLead } from "./leads.ts";
+import { searchDocs } from "./search.ts";
+
+/** Everything the chat handler needs, built once at start. */
+export interface ChatContext {
+  cfg: Config; db: DatabaseSync; index: DatabaseSync; client: ModelClient; digest: string; hash: string; env: Record<string, string | undefined>;
+}
+
+/** The reply to the widget. `refused` is true when no model was called. */
+export interface ChatReply { status: number; text: string; sources: string[]; refused: boolean; reason?: string; cached?: boolean; costUsd: number }
+
+const refuse = (status: number, reason: string, text: string): ChatReply => ({ status, text, sources: [], refused: true, reason, costUsd: 0 });
+
+/** Handles one message of a verified session. `ipGroup` and `ipHash` come from the caller (the address is never stored). */
+export async function handleChat(cx: ChatContext, who: { session: string; ipGroup: string; ipHash: string }, body: unknown, nowMs = Date.now()): Promise<ChatReply> {
+  const hand = (why: string): string => handoff(cx.cfg.bookingUrl, why);
+  if (killSwitchOn(cx.env, cx.cfg.killFile)) return refuse(503, "kill_switch", hand("The chat is paused."));
+  if (!ipRequestAllowed(cx.db, who.ipGroup, nowMs)) return refuse(429, "ip_rate", "Too many messages. Please wait a minute.");
+  const state = sessionState(cx.db, who.session);
+  if (!state) return refuse(401, "unknown_session", "Please reload the page.");
+  const conv = parseConversation(body);
+  if (!conv.ok) return refuse(400, conv.reason, conv.reason === "too_many_turns" ? hand("This chat has reached its length limit.") : "That message could not be read.");
+  const last = conv.turns[conv.turns.length - 1].content;
+  const bad = filterMessage(last);
+  if (bad) return refuse(400, bad, "Please ask a short question about Ziffr.");
+  if (dailyCapReached(cx.db, cx.cfg.dailyCapUsd, nowMs)) return refuse(503, "daily_cap", hand("The chat is resting for today."));
+  if (state.tokens >= cx.cfg.sessionTokenCap) return refuse(429, "session_cap", hand("This chat has reached its length limit."));
+
+  if (conv.turns.length === 1) {
+    const hit = cacheGet(cx.db, last, cx.hash);
+    if (hit) return { status: 200, text: hit, sources: [], refused: false, cached: true, costUsd: 0 };
+  }
+  const res = await answer({
+    client: cx.client, digest: cx.digest, search: (q) => searchDocs(cx.index, q), sessionTokens: state.tokens, sessionTokenCap: cx.cfg.sessionTokenCap, bookingUrl: cx.cfg.bookingUrl,
+    captureLead: (email, note) => captureLead(cx.db, { ...who, nowMs }, { email, note }),
+  }, conv.turns);
+  const alerts = recordUsage(cx.db, { session: who.session, ipHash: who.ipHash, inputTokens: res.inputTokens, outputTokens: res.outputTokens, cacheRead: res.cacheRead, cacheWrite: res.cacheWrite, costUsd: res.costUsd, turn: conv.turns.filter((t) => t.role === "user").length, cut: res.cut }, cx.cfg.dailyCapUsd, nowMs);
+  for (const a of alerts) console.warn(`Sales Agent: ${a}% of the daily spend cap reached.`);
+  // Only clean first answers are cached; an unanswered question goes to the list for the docs.
+  if (conv.turns.length === 1 && res.cut === null && !res.leadCaptured) cachePut(cx.db, last, res.text, cx.hash, nowMs);
+  if (res.cut === "loop_limit" || /do not have (the|an) (price|answer)/i.test(res.text)) cx.db.prepare("INSERT INTO unanswered (ts, question) VALUES (?,?)").run(nowMs, last.slice(0, 500));
+  return { status: 200, text: res.text, sources: res.sources, refused: false, reason: res.cut ?? undefined, costUsd: res.costUsd };
+}

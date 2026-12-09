@@ -1,0 +1,97 @@
+// The HTTP face of the Sales Agent (spec 0099 ticket 2): /health, /suggested, /session (Turnstile in, signed token out) and
+// /chat (token in, answer out). Origin, body size, token and per-IP checks run before any model call. It runs behind the
+// reverse proxy, which sets X-Forwarded-For; the last entry is the address the proxy saw.
+import { readFileSync } from "node:fs";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { join } from "node:path";
+import Anthropic from "@anthropic-ai/sdk";
+import { cacheDropStale, digestHash } from "./cache.ts";
+import type { Chunk } from "./chunks.ts";
+import { handleChat, type ChatContext } from "./chat.ts";
+import { loadConfig, type Config } from "./config.ts";
+import { openDb } from "./db.ts";
+import { originAllowed } from "./guard.ts";
+import { ipGroup, ipHash } from "./ip.ts";
+import { ipConversationAllowed, startSession } from "./limits.ts";
+import { buildIndex } from "./search.ts";
+import { issueToken, verifyToken } from "./session.ts";
+import { verifyTurnstile } from "./turnstile.ts";
+
+const MAX_BODY_BYTES = 8 * 1024;
+
+/** Reads a JSON body of at most `MAX_BODY_BYTES`; null for anything bigger, not JSON, or not an object. */
+async function readJson(req: IncomingMessage): Promise<unknown | null> {
+  let size = 0;
+  const parts: Buffer[] = [];
+  for await (const c of req) {
+    size += (c as Buffer).length;
+    if (size > MAX_BODY_BYTES) return null;
+    parts.push(c as Buffer);
+  }
+  try { const v: unknown = JSON.parse(Buffer.concat(parts).toString("utf8")); return typeof v === "object" && v !== null ? v : null; } catch { return null; }
+}
+
+/** The visitor's address as the proxy saw it. */
+function clientIp(req: IncomingMessage): string {
+  const xff = req.headers["x-forwarded-for"];
+  const last = (Array.isArray(xff) ? xff.join(",") : xff ?? "").split(",").pop()?.trim();
+  return last || req.socket.remoteAddress || "";
+}
+
+/** Builds the request handler for a context (separate from `listen` so tests can call it). */
+export function makeHandler(cx: ChatContext, suggested: string[]): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
+  const { cfg } = cx;
+  return async (req, res) => {
+    const send = (status: number, obj: unknown): void => {
+      const origin = req.headers.origin;
+      res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", ...(originAllowed(origin, cfg.allowedOrigins) ? { "access-control-allow-origin": origin as string, vary: "Origin" } : {}) });
+      res.end(JSON.stringify(obj));
+    };
+    if (req.url === "/health") return send(200, { ok: true });
+    if (req.method === "OPTIONS") {
+      res.writeHead(originAllowed(req.headers.origin, cfg.allowedOrigins) ? 204 : 403, { "access-control-allow-origin": req.headers.origin ?? "", "access-control-allow-headers": "content-type, authorization", "access-control-allow-methods": "GET, POST" });
+      return void res.end();
+    }
+    if (!originAllowed(req.headers.origin, cfg.allowedOrigins)) return send(403, { error: "origin" });
+    if (req.method === "GET" && req.url === "/suggested") return send(200, { questions: suggested });
+    const ip = clientIp(req);
+    const group = ipGroup(ip);
+    const hash = ipHash(group, cfg.ipSalt);
+    if (req.method === "POST" && req.url === "/session") {
+      const body = (await readJson(req)) as { turnstile?: unknown } | null;
+      if (!body) return send(400, { error: "bad_body" });
+      if (!ipConversationAllowed(cx.db, group, Date.now())) return send(429, { error: "ip_conversations" });
+      if (!(await verifyTurnstile(body.turnstile, ip, cfg))) return send(403, { error: "turnstile" });
+      const t = issueToken(cfg.sessionSecret);
+      startSession(cx.db, t.sessionId, hash, Date.now());
+      return send(200, { token: t.token, expiresAt: t.expiresAt });
+    }
+    if (req.method === "POST" && req.url === "/chat") {
+      const m = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "");
+      const session = verifyToken(m?.[1], cfg.sessionSecret);
+      if (!session) return send(401, { error: "token" });
+      const body = await readJson(req);
+      if (!body) return send(400, { error: "bad_body" });
+      const r = await handleChat(cx, { session, ipGroup: group, ipHash: hash }, body);
+      return send(r.status, { text: r.text, sources: r.sources, refused: r.refused, reason: r.reason });
+    }
+    return send(404, { error: "not_found" });
+  };
+}
+
+/** Starts the service from the environment (used by `pnpm start`). */
+function main(): void {
+  const cfg: Config = loadConfig(process.env);
+  const digest = readFileSync(join(cfg.buildDir, "digest.md"), "utf8");
+  const chunks = JSON.parse(readFileSync(join(cfg.buildDir, "chunks.json"), "utf8")) as Chunk[];
+  const db = openDb(cfg.dbPath);
+  const hash = digestHash(digest);
+  cacheDropStale(db, hash);
+  const suggested = JSON.parse(readFileSync(join(cfg.buildDir, "suggested.json"), "utf8")) as string[];
+  const client = new Anthropic({ maxRetries: 1, timeout: 30_000 });
+  const cx: ChatContext = { cfg, db, index: buildIndex(chunks), client, digest, hash, env: process.env };
+  const handler = makeHandler(cx, suggested);
+  createServer((req, res) => { handler(req, res).catch((e) => { console.error("request failed", e instanceof Error ? e.message : "unknown"); if (!res.headersSent) res.writeHead(500); res.end(); }); }).listen(cfg.port, () => console.log(`Sales Agent on :${cfg.port}`));
+}
+
+if (process.argv[1]?.endsWith("server.ts")) main();
