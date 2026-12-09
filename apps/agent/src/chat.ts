@@ -12,6 +12,13 @@ import type { MxResolver } from "./email-check.ts";
 import { searchDocs } from "./search.ts";
 import type { Cta, Video } from "./ctas.ts";
 import { sourceLinks, type SourceLink } from "./docs-site.ts";
+import { PRICING_URL } from "./plans-page.ts";
+
+/** True when an answer quotes a price or talks about plans: those figures come from the plans block, whose source is the pricing page. */
+export const usesPlans = (text: string): boolean => /[€$£]\s?\d|\d\s?(€|eur\b|usd\b)|\b(per|a|\/)\s?(month|year)\b|\bpricing\b|\bplans?\b/i.test(text);
+
+/** The one source for a plans answer, fixed here: never taken from the model or from a docs search. */
+const PRICING_SOURCE: SourceLink = { title: "Pricing", url: PRICING_URL };
 
 /** Everything the chat handler needs, built once at start. */
 export interface ChatContext {
@@ -69,5 +76,5 @@ export async function handleChat(cx: ChatContext, who: { session: string; ipGrou
   for (const a of alerts) console.warn(`Sales Agent: ${a}% of the daily spend cap reached.`);
   // Live answers are never cached (the cache is filled offline from known questions); an unanswered question goes to the list for the docs.
   if (res.cut === "loop_limit" || /do not have (the|an) (price|answer)/i.test(res.text)) cx.db.prepare("INSERT INTO unanswered (ts, question) VALUES (?,?)").run(nowMs, last.slice(0, 500));
-  return { status: 200, text: res.text, sources: sourceLinks(res.sources, cx.titles), sourcePaths: res.sources.filter(isAllowed), refused: false, reason: res.cut ?? undefined, costUsd: res.costUsd, ctas: res.cut ? [] : res.ctas };
+  return { status: 200, text: res.text, sources: usesPlans(res.text) ? [PRICING_SOURCE] : sourceLinks(res.sources, cx.titles), sourcePaths: res.sources.filter(isAllowed), refused: false, reason: res.cut ?? undefined, costUsd: res.costUsd, ctas: res.cut ? [] : res.ctas };
 }

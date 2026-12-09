@@ -3,7 +3,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { PlansBlock } from "./digest.ts";
 
-const PRICING_URL = "https://ziffr.net/pricing";
+/** The public pricing page: the fixed source of every plans answer. */
+export const PRICING_URL = "https://ziffr.net/pricing";
 
 /** Text of an HTML fragment: tags dropped, entities for the few the page uses decoded, spaces collapsed. */
 function text(html: string): string {
