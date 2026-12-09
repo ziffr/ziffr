@@ -13,6 +13,7 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { mailboxKey, mailboxMark } from "./mail";
 import { workspace } from "./test/db-fixtures";
 import { nextTip, setTipChoice, startDefaultTips, tipChoice, tipsOn, tipsQuestionDue, trialTipsNotice } from "./tips";
+import { STARTER_THEME } from "./standard-themes";
 import { FIRST_ROUND, tipDueAt, TIPS } from "./tips-list";
 
 const made: (() => Promise<unknown>)[] = [];
@@ -50,9 +51,11 @@ const yes = (personId: string) => db().from("tip_choices").upsert({ person_id: p
 const next = async (personId: string, days = 30, env: Record<string, string> = HOSTED) => (await nextTip(personId, { now: after(days), env }))?.id ?? null;
 const sent = (personId: string, tip: string, days: number) => db().from("tips_sent").insert({ person_id: personId, tip, sent_at: after(days).toISOString() }).throwOnError();
 /** The first Tip of someone who has done nothing and manages no Workspace. */
-const FIRST_FOR_A_MEMBER = "your-way";
-/** The Tip left when nothing before it applies. */
-const FALLBACK = MADE_DECKS_ON ? "deck" : "assistant";
+const FIRST_FOR_A_MEMBER = "assistant";
+/** The Tip left when nothing before it applies, once the assistant Tip has gone. */
+const FALLBACK = MADE_DECKS_ON ? "deck" : null;
+/** The Tips added after the first design: a test about the older ones takes them out of the way. */
+const NEWER = ["one-message", "view-link", "who-sees-what", "approval", "feeds", "compare", "theme"];
 /** A quiet time of the person's own, which is one way of choosing how they are asked. */
 const quiet = (w: Awaited<ReturnType<typeof space>>, personId: string) => db().from("quiet_hours").insert({ workspace_id: w.id, person_id: personId, from_hour: 22, to_hour: 7 }).throwOnError();
 const addPack = (workspaceId: string) => db().from("pack_installs").insert({ workspace_id: workspaceId, pack_id: "example.tips", version: "1.0.0", license: "MIT", source: "upload", manifest: {} }).throwOnError();
@@ -90,15 +93,18 @@ describe("the next Tip", () => {
     const ben = await w.person("member");
     await account(me);
     await yes(me);
-    expect(await next(me)).toBe("pack");
+    for (const id of NEWER) await sent(me, id, 1);
+    // A deck of their own, so it is not the one left over; no assistants are served until the end.
+    await db().from("decks").insert({ workspace_id: w.id, owner_id: me, name: "Board" }).throwOnError();
+    expect(await next(me, 30, {})).toBe("pack");
     await addPack(w.id);
     // Nothing tells whether a report was brought in: it goes once.
-    expect(await next(me)).toBe("report");
+    expect(await next(me, 30, {})).toBe("report");
     await sent(me, "report", 1);
-    expect(await next(me)).toBe("your-way");
+    expect(await next(me, 30, {})).toBe("your-way");
     await db().from("delivery_preferences").insert({ workspace_id: w.id, user_id: me, kind: "question", connector: "email" }).throwOnError();
     // Ben is here already, so no word about bringing colleagues in.
-    expect(await next(me)).toBe(FALLBACK);
+    expect(await next(me, 30, {})).toBeNull();
 
     const { data: flow } = await db().from("workflows").insert({ owner_id: me, name: "Monthly", config: { dueWorkingDays: 0, steps: [] }, workspace_id: w.id }).select("id").single().throwOnError();
     const m = await w.metric(me, { workflow_id: flow!.id });
@@ -107,28 +113,26 @@ describe("the next Tip", () => {
 
     // Asked by a way that takes replies, then answered that way.
     await db().from("deliveries").insert({ workspace_id: w.id, connector: "email", recipient_id: me, kind: "prompt", subject: "s", body: "b", mail_state: "outbox", answer_source: "mail" }).throwOnError();
-    expect(await next(me, 30)).toBe("reply");
+    expect(await next(me, 30, {})).toBe("reply");
     await db().from("observations").insert({ workspace_id: w.id, metric_id: m.id, period_start: "2026-01-01", value: 1, submitter_id: me, source: "mail" }).throwOnError();
-    expect(await next(me)).toBe("spreadsheet");
+    expect(await next(me, 30, {})).toBe("spreadsheet");
 
     await db().from("intake_log").insert({ workspace_id: w.id, metric_id: m.id, sender_id: me, sender: "Me", source: "web_form", raw: "1", marks: ["paste"], outcome: "recorded", detail: "", observation_id: await w.value(m.id, "2026-02-01", 2, me) }).throwOnError();
-    expect(await next(me)).toBe("stand-in");
+    expect(await next(me, 30, {})).toBe("stand-in");
 
     await db().from("tokens").update({ stand_in_id: me }).eq("metric_id", m.id).eq("submitter_id", ben).throwOnError();
-    expect(await next(me)).toBe("alert");
+    expect(await next(me, 30, {})).toBe("alert");
 
     await db().from("alerts").insert({ workspace_id: w.id, person_id: me, metric_id: m.id, kind: "missing_after_due" }).throwOnError();
-    expect(await next(me)).toBe("history");
+    expect(await next(me, 30, {})).toBe("history");
 
     await w.action({ metric_id: m.id, period_start: "2026-01-01", asker_id: me, assignee_id: ben });
-    expect(await next(me)).toBe(FALLBACK);
+    expect(await next(me, 30, {})).toBe("spreadsheet-link");
 
     const dashboard = await createDashboard(w.actor(me), "Overview");
-    expect(await next(me)).toBe("snapshot");
+    expect(await next(me, 30, {})).toBe("snapshot");
     await db().from("dashboard_snapshots").insert({ workspace_id: w.id, dashboard_id: dashboard, taken_by: me, automatic: false, period_kind: "month", period_start: "2026-01-01", period_end: "2026-01-31", label: "January 2026", frozen: {} }).throwOnError();
-    expect(await next(me)).toBe(FALLBACK);
-
-    await db().from("decks").insert({ workspace_id: w.id, owner_id: me, name: "Board" }).throwOnError();
+    expect(await next(me, 30, {})).toBe("spreadsheet-link");
     expect(await next(me)).toBe("assistant");
     // An Installation that serves no assistants never names them.
     expect(await next(me, 30, {})).toBe("spreadsheet-link");
@@ -158,6 +162,7 @@ describe("the next Tip", () => {
     const hidden = await w.metric(boss);
     await createDashboard(w.actor(boss), "Theirs");
     await quiet(w, me);
+    for (const id of [...NEWER, "assistant"]) await sent(me, id, 1);
     // A Member hears of no Pack and no invitations, and of no Metric they do not see.
     expect(await next(me)).toBe(FALLBACK);
     await w.share(hidden.id, me);
@@ -182,7 +187,7 @@ describe("the next Tip", () => {
     await addPack(theirs.id);
     expect(await next(me)).toBe("pack");
     await addPack(mine.id);
-    expect(await next(me)).toBe("report");
+    expect(await next(me)).toBe("assistant");
   });
 
   it("asks an Owner to bring colleagues in only while they could, and until they have", async () => {
@@ -190,7 +195,7 @@ describe("the next Tip", () => {
     const me = await w.person("owner");
     await account(me);
     await yes(me);
-    for (const tip of ["pack", "report"]) await sent(me, tip, 1);
+    for (const tip of ["pack", "report", "assistant", ...NEWER]) await sent(me, tip, 1);
     await quiet(w, me);
     expect(await next(me)).toBe("colleagues");
 
@@ -213,7 +218,100 @@ describe("the next Tip", () => {
     expect(await next(me, 1)).toBe("pack");
     await sent(me, "pack", 1);
     expect(await next(me, 3)).toBeNull();
-    expect(await next(me, 4)).toBe("report");
+    expect(await next(me, 4)).toBe("assistant");
+  });
+});
+
+describe("the Tips added after the first design", () => {
+  /** A person with a yes who has had every Tip but `id`, so the answer is that Tip or nothing. */
+  async function only(w: Awaited<ReturnType<typeof space>>, role: "owner" | "admin" | "member", id: string) {
+    const me = await w.person(role);
+    await account(me);
+    await yes(me);
+    for (const t of TIPS) if (t.id !== id) await sent(me, t.id, 1);
+    return me;
+  }
+
+  it("one-message: for who is asked for several Metrics the same way, until a Combined Prompt of their own", async () => {
+    const w = await space();
+    const boss = await w.person("owner");
+    const me = await only(w, "member", "one-message");
+    const a = await w.metric(boss);
+    const b = await w.metric(boss);
+    await db().from("prompts").insert({ workspace_id: w.id, metric_id: a.id, submitter_id: me, source: "mail", text: "t", period_start: "2026-01-01" }).throwOnError();
+    expect(await next(me)).toBeNull();
+    await db().from("prompts").insert({ workspace_id: w.id, metric_id: b.id, submitter_id: me, source: "mail", text: "t", period_start: "2026-01-01" }).throwOnError();
+    expect(await next(me)).toBe("one-message");
+    await db().from("deliveries").insert({ workspace_id: w.id, connector: "email", recipient_id: me, kind: "prompt", subject: "s", body: "b", mail_state: "outbox", combined: true }).throwOnError();
+    expect(await next(me)).toBeNull();
+  });
+
+  it("view-link: for a dashboard's owner, until they made a View Link", async () => {
+    const w = await space();
+    const boss = await w.person("owner");
+    const me = await only(w, "member", "view-link");
+    await createDashboard(w.actor(boss), "Theirs");
+    expect(await next(me)).toBeNull();
+    const dashboard = await createDashboard(w.actor(me, "member"), "Mine");
+    expect(await next(me)).toBe("view-link");
+    await db().from("view_links").insert({ workspace_id: w.id, object_type: "dashboard", object_id: dashboard, created_by: me, label: "Board", expires_at: after(60).toISOString(), token_hash: randomUUID() }).throwOnError();
+    expect(await next(me)).toBeNull();
+  });
+
+  it("who-sees-what: for an Owner or Admin with company, until they shared or made a Group", async () => {
+    const w = await space();
+    const member = await only(w, "member", "who-sees-what");
+    expect(await next(member)).toBeNull();
+    const me = await only(w, "owner", "who-sees-what");
+    expect(await next(me)).toBe("who-sees-what");
+    await db().from("audit_events").insert({ workspace_id: w.id, actor_id: me, actor_name: "Me", kind: "group.created" }).throwOnError();
+    expect(await next(me)).toBeNull();
+  });
+
+  it("approval: for who manages a Workspace, until a Workflow there has an Approve step", async () => {
+    const w = await space();
+    const member = await only(w, "member", "approval");
+    expect(await next(member)).toBeNull();
+    const me = await only(w, "owner", "approval");
+    expect(await next(me)).toBe("approval");
+    await db().from("workflows").insert({ owner_id: me, name: "Plain", config: { dueWorkingDays: 0, steps: [] }, workspace_id: w.id }).throwOnError();
+    expect(await next(me)).toBe("approval");
+    await db().from("workflows").insert({ owner_id: me, name: "Checked", config: { dueWorkingDays: 0, steps: [{ type: "approve", approvers: [me] }] }, workspace_id: w.id }).throwOnError();
+    expect(await next(me)).toBeNull();
+  });
+
+  it("feeds: for who manages a Workspace, until they made a Feed", async () => {
+    const w = await space();
+    const member = await only(w, "member", "feeds");
+    expect(await next(member)).toBeNull();
+    const me = await only(w, "owner", "feeds");
+    expect(await next(me)).toBe("feeds");
+    await db().from("feeds").insert({ workspace_id: w.id, person_id: me, created_by: me, name: "CRM" }).throwOnError();
+    expect(await next(me)).toBeNull();
+  });
+
+  it("compare: for who has a Metric with two periods, until a widget of theirs compares", async () => {
+    const w = await space();
+    const me = await only(w, "owner", "compare");
+    const m = await w.metric(me);
+    await w.value(m.id, "2026-01-01", 1, me);
+    expect(await next(me)).toBeNull();
+    await w.value(m.id, "2026-02-01", 2, me);
+    expect(await next(me)).toBe("compare");
+    await db().from("widgets").insert({ workspace_id: w.id, owner_id: me, template: "number", metric_ids: [m.id], settings: { compare: ["previous"] } }).throwOnError();
+    expect(await next(me)).toBeNull();
+  });
+
+  it("theme: for an Owner, until the Workspace has a Theme that is not the standard one", async () => {
+    const w = await space();
+    const admin = await only(w, "admin", "theme");
+    expect(await next(admin)).toBeNull();
+    const me = await only(w, "owner", "theme");
+    expect(await next(me)).toBe("theme");
+    await db().from("themes").insert({ ...STARTER_THEME, workspace_id: w.id, owner_id: me, is_default: true }).throwOnError();
+    expect(await next(me)).toBe("theme");
+    await db().from("themes").insert({ ...STARTER_THEME, name: "Ours", workspace_id: w.id, owner_id: me }).throwOnError();
+    expect(await next(me)).toBeNull();
   });
 });
 
@@ -601,9 +699,11 @@ describe("the rhythm", () => {
     expect(tipDueAt({ yesAt: after(50), lastSentAt: after(1), sent: 1 })).toEqual(after(51));
   });
 
-  it("has fifteen Tips in their order, each short and opening a screen", () => {
-    expect(TIPS.map((t) => t.id)).toEqual(["pack", "report", "reply", "chat-app", "your-way", "spreadsheet", "colleagues", "stand-in", "alert", "history", "snapshot", "deck", "assistant", "assistant-ideas", "spreadsheet-link"]);
-    expect(TIPS.length).toBe(FIRST_ROUND);
+  it("has twenty-two Tips in their order, the first fifteen the first round, each short and opening a screen", () => {
+    expect(TIPS.map((t) => t.id)).toEqual(["pack", "reply", "one-message", "assistant", "chat-app", "spreadsheet", "colleagues", "report", "view-link", "who-sees-what", "stand-in", "alert", "history", "snapshot", "deck",
+      "your-way", "assistant-ideas", "spreadsheet-link", "approval", "feeds", "compare", "theme"]);
+    expect(TIPS.length).toBe(22);
+    expect(FIRST_ROUND).toBe(15);
     for (const t of TIPS) {
       expect(t.path.startsWith("/")).toBe(true);
       expect(t.text.split(/[.!?](?:\s|$)/).filter(Boolean).length).toBeLessThanOrEqual(3);
