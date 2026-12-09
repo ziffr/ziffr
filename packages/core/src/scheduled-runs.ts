@@ -148,7 +148,7 @@ export async function runWorkspaceIfDue(workspace: { id: string; time_zone: stri
  * stop the others. `only` limits it to some workspaces (tests and tools must not run others). Returns how many
  * workspaces ran and failed, and how many Workflows ran and failed on their own schedule. */
 export async function runDueWorkspaces(now: Date = new Date(), only?: string[]): Promise<{ ran: number; failed: number; askingRan: number; askingFailed: number }> {
-  let q = db().from("workspaces").select("id, time_zone, run_hour").neq("id", DEMO_WORKSPACE_ID).is("closed_by_admin_at", null).order("created_at");
+  let q = db().from("workspaces").select("id, time_zone, run_hour").neq("id", DEMO_WORKSPACE_ID).is("closed_by_admin_at", null).is("showcase_id", null).order("created_at");
   if (only) q = q.in("id", only);
   const { data } = await q;
   let ran = 0;

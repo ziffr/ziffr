@@ -27,12 +27,18 @@ import { createPlace, writeInto, type Written, type WrittenPerson } from "./work
 import { applyImportPlan } from "./workspace-import-people";
 import { forgetWorkspaceKey } from "./workspace-keys";
 import { writeValueNote } from "./value-notes";
+import { createAlert } from "./alerts";
+import { writeShowcaseHistory } from "./showcase-history";
+import { saveWorkflow, setAway, setMetricWorkflow, setStandIn } from "./workflows";
+import type { AlertCondition } from "./alert-rules";
+import type { AlertDelivery } from "./alerts";
+import type { WorkflowConfig, WorkflowStep } from "./types";
 import { addStandardTheme, saveTheme, setDefaultTheme } from "./workspace-themes";
 
 /** The Showcase's id: letters, digits and hyphens, as the database mark allows. */
 const SHOWCASE_ID = /^[a-z][a-z0-9-]{0,39}$/;
 /** Bumped when the way the Runner builds changes, so an older Workspace is built again. */
-const RUNNER_VERSION = 3;
+const RUNNER_VERSION = 4;
 
 /** A refusal of the Runner, in words for the person. */
 export class ShowcaseRefused extends Forbidden {
@@ -92,7 +98,7 @@ async function ensureOrganisation(showcase: string, name: string): Promise<strin
 
 /** Hash of everything a Workspace is built from, so an unchanged Workspace is left as it is. */
 function digestOf(c: CompiledWorkspace, acceptsOffers: boolean, offers: unknown): string {
-  return createHash("sha256").update(JSON.stringify({ v: RUNNER_VERSION, h: c.header, r: c.records, t: c.theme, p: c.people, s: c.shares, n: c.metrics.map((m) => m.notes), a: acceptsOffers, o: offers ?? [] })).digest("hex");
+  return createHash("sha256").update(JSON.stringify({ v: RUNNER_VERSION, h: c.header, r: c.records, t: c.theme, p: c.people, s: c.shares, n: c.metrics.map((m) => m.notes), w: [c.workflows, c.metricWorkflows, c.standIns, c.alerts, c.history], a: acceptsOffers, o: offers ?? [] })).digest("hex");
 }
 
 /** The Showcase's Workspaces as stored: slug to id and digest. */
@@ -156,6 +162,39 @@ async function makeShares(runner: Actor, c: CompiledWorkspace, written: Written,
   }
 }
 
+/** Workflows, Stand-ins, Alerts and history (widening B). Each goes through the core's own operation as the person who owns the
+ * thing: a Metric's Owner attaches its Workflow and names its Stand-in. Values were imported before a Workflow is attached, so no
+ * Approval starts; the Asking Schedule is stored as intent and the daily job skips a Showcase Workspace; history is written as
+ * records by the one history operation, which refuses outside a Showcase and never sends. */
+async function makeWorking(owner: Actor, c: CompiledWorkspace, written: Written, profileOf: Map<string, string>, roleOf: Map<string, string>, ownerLabelOf: Map<string, string>): Promise<void> {
+  const workspaceId = owner.workspaceId;
+  const person = (label: string): string => profileOf.get(label) ?? (() => { throw new ShowcaseRefused(`${c.slug}: “${label}” was not built.`); })();
+  const as = (label: string | null | undefined): Actor => {
+    const id = label ? profileOf.get(label) : undefined;
+    return id === undefined ? owner : { personId: id, workspaceId, role: (roleOf.get(label!) ?? "member") as Actor["role"] };
+  };
+  const metricId = (id: string): number => written.metrics.get(id) ?? (() => { throw new ShowcaseRefused(`${c.slug}: the Metric “${id}” was not built.`); })();
+  const workflowIds = new Map<string, number>();
+  for (const w of c.workflows) {
+    const steps = w.steps.map((s): WorkflowStep => (s.type === "approve" ? { type: "approve", approvers: s.approvers.map(person), values: s.values } : s));
+    const config: WorkflowConfig = { dueWorkingDays: w.dueWorkingDays, steps, ...(w.asking ? { asking: w.asking } : {}) } as WorkflowConfig;
+    workflowIds.set(w.id, await saveWorkflow(owner, null, w.name, config));
+  }
+  for (const mw of c.metricWorkflows) await setMetricWorkflow(as(ownerLabelOf.get(mw.metric)), metricId(mw.metric), workflowIds.get(mw.workflow)!);
+  for (const s of c.standIns) {
+    await setStandIn(as(ownerLabelOf.get(s.metric)), metricId(s.metric), person(s.submitter), person(s.standIn));
+    // Away is the person's own, set by the Workspace's Owner as the core allows.
+    if (s.away) await setAway(owner, person(s.submitter), s.away.starts, s.away.ends);
+  }
+  for (const a of c.alerts) await createAlert(as(a.by), { metricId: metricId(a.metric), condition: a.condition as AlertCondition, delivery: a.delivery as AlertDelivery });
+  const idOf = (label: string) => person(label);
+  await writeShowcaseHistory(owner, {
+    prompts: c.history.prompts.map((p) => ({ metricId: metricId(p.metric), personId: idOf(p.person), period: p.period, askedAt: p.askedAt, answeredAt: p.answeredAt, source: p.source, reminders: p.reminders })),
+    approvals: c.history.approvals.map((a) => ({ metricId: metricId(a.metric), period: a.period, askerId: idOf(ownerLabelOf.get(a.metric) ?? c.people[0]!.id), approverId: idOf(a.approver), outcome: a.outcome, askedAt: a.askedAt, decidedAt: a.decidedAt, comment: a.comment })),
+    threads: c.history.threads.map((t) => ({ metricId: metricId(t.metric), period: t.period, kind: t.kind, askerId: idOf(t.by), assigneeId: idOf(t.to), text: t.text, madeAt: t.madeAt, dueOn: t.dueOn, replies: t.replies.map((r) => ({ authorId: idOf(r.by), text: r.text, at: r.at })), done: t.done })),
+  });
+}
+
 /** Builds one Workspace of the file, still marked importing, then opens it. Returns its id. A half-made one is deleted. */
 async function build(actor: InstallationActor, showcase: string, organisationId: string, c: CompiledWorkspace, digest: string, made: (id: string) => void): Promise<string> {
   const mark = { id: showcase, slug: c.slug, organisationId };
@@ -184,6 +223,7 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
     const by: Actor = pid === undefined ? owner : { personId: pid, workspaceId, role: roleOfLabel.get(label!) ?? "member" };
     for (const n of m.notes) await writeValueNote(by, { metricId: id, period: n.period, words: n.words });
   }
+  await makeWorking(owner, c, written, profileOf, roleOfLabel, ownerLabelOf);
   // The Theme with its colours, fonts and logo, which a Workspace Export carries only as a file of its own.
   const themeId = await addStandardTheme(owner, "ziffr-light");
   await saveTheme(owner, themeId, c.theme.name, c.theme.tokens, c.theme.slides);
