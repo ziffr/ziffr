@@ -163,6 +163,16 @@ describe("email to yourself", () => {
     expect(sent).toEqual([]);
     expect(code(await db().from("deliveries").update({ mail_state: "sending" }).eq("id", d.id).eq("recipient_id", p.me))).toBeUndefined();
   });
+  it("lets a Delivery already sending be marked sent after the way is switched off, with nothing else changed", async () => {
+    const p = await practice();
+    await switchPracticeWay(p.actor, "email", true);
+    const d = await queue(p, p.me);
+    expect(code(await db().from("deliveries").update({ mail_state: "sending" }).eq("id", d.id))).toBeUndefined();
+    await switchPracticeWay(p.actor, "email", false);
+    expect(code(await db().from("deliveries").update({ mail_state: "sent", recipient_id: p.ann }).eq("id", d.id))).toBe("ZF4P1");
+    expect(code(await db().from("deliveries").update({ mail_state: "sent" }).eq("id", d.id))).toBeUndefined();
+    expect((await row(d.id))?.mail_state).toBe("sent");
+  });
   it("counts a send only for the person's own Delivery to that inbox, in the database too", async () => {
     const p = await practice();
     await switchPracticeWay(p.actor, "email", true);

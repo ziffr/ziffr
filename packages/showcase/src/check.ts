@@ -1,0 +1,376 @@
+// `check` of a Showcase File (GLOSSARY: Showcase File; spec 0098 A4 and A8): every mistake at once, each with the path
+// in the file, a plain sentence, what would be allowed, a suggested fix and, for a name outside the vocabulary, "did you
+// mean". A file is untrusted input (AGENTS.md rule 4): sizes, counts, ids, addresses and logos are bounded; nothing that
+// looks like a token, key, password or webhook address is accepted anywhere; nothing in it is run. Pure: files such as
+// logos are read through a function the caller gives.
+import type { ZodType } from "zod";
+import { ExpandedFileSchema, type ExpandedShowcase } from "./format.js";
+import { expandLoops, type Mistake, type Origin } from "./expand.js";
+import { lineOfPath, readJsonText } from "./json-text.js";
+import { PACK_CATALOG } from "./catalog.generated.js";
+import { CATALOG_KEYS, LIMITS, STANDARD_THEMES, WORKSPACE_LIMIT } from "./vocabulary.js";
+import { resolveShares } from "./owners.js";
+import { didYouMean, quoted } from "./words.js";
+
+export type { Mistake } from "./expand.js";
+
+/** What `check` is given besides the text. */
+export type CheckOptions = {
+  /** The most Workspaces the file may make (the Installation Setting of the Showcase Installation). Default 50. */
+  workspaceLimit?: number;
+  /** Reads a file of the folder by its path, such as logo/fund.png; undefined when there is none. Without it, logo files are not looked for. */
+  readFile?: (path: string) => Uint8Array | undefined;
+};
+
+/** The outcome: whether the file passed, every mistake, and the file with loops applied when it could be read. */
+export type CheckResult = { ok: boolean; mistakes: Mistake[]; expanded?: ExpandedShowcase };
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const listOf = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isObject) : []);
+/** A name from the file as shown in a message: at most 80 characters, so a huge one cannot blow up a message. */
+const s80 = (v: unknown): string => { const t = String(v); return t.length > LIMITS.name ? `${t.slice(0, LIMITS.name)}...` : t; };
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
+/** A zod path as written in this kit: workspaces[2].metrics[0].shape. */
+function pathText(path: readonly (string | number | symbol)[]): string {
+  return path.map((p, i) => (typeof p === "number" ? `[${p}]` : `${i === 0 ? "" : "."}${String(p)}`)).join("");
+}
+
+function getAt(root: unknown, path: readonly (string | number | symbol)[]): unknown {
+  let at = root;
+  for (const p of path) {
+    if (Array.isArray(at) && typeof p === "number") at = at[p];
+    else if (isObject(at) && typeof p === "string") at = at[p];
+    else return undefined;
+  }
+  return at;
+}
+
+/** The keys an object of the schema may have, found by walking the schema along the path. */
+function keysAt(schema: ZodType, path: readonly (string | number | symbol)[]): string[] {
+  let at: any = schema; // eslint-disable-line @typescript-eslint/no-explicit-any -- walking Zod's own structure
+  for (const p of path) {
+    while (at?.unwrap && !at.shape && !at.element) at = at.unwrap();
+    if (typeof p === "number") at = at?.element;
+    else at = at?.shape?.[String(p)];
+    if (!at) return [];
+  }
+  while (at?.unwrap && !at.shape) at = at.unwrap();
+  return at?.shape ? Object.keys(at.shape) : [];
+}
+
+type Issue = { code: string; path: (string | number | symbol)[]; message: string; [k: string]: unknown };
+
+/** One schema issue as a Mistake. `here` is the value the issue is about; `shown` the path to name (where the file says it). */
+function fromIssue(issue: Issue, here: unknown, schema: ZodType, shown: readonly (string | number | symbol)[] = issue.path): Mistake[] {
+  const path = pathText(shown);
+  const where = path === "" ? "The file" : `“${path}”`;
+  switch (issue.code) {
+    case "invalid_value": {
+      const allowed = ((issue.values as unknown[]) ?? []).map(String);
+      const dym = didYouMean(here, allowed);
+      return [{ path, message: `${where} is ${typeof here === "string" ? `“${here}”` : "not a value"}, which is not one of the allowed values.`, allowed, ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${dym}”.` : `Use one of: ${quoted(allowed)}.` }];
+    }
+    case "unrecognized_keys": {
+      const known = keysAt(schema, issue.path);
+      return ((issue.keys as string[]) ?? []).map((k) => {
+        const dym = didYouMean(k, known);
+        return { path: path ? `${path}.${k}` : k, message: `“${k}” is not a field ${path === "" ? "of a Showcase File" : `of ${path}`}.`, allowed: known, ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Rename it to “${dym}”, or remove it.` : "Remove it; the format has no such field." };
+      });
+    }
+    case "invalid_type": {
+      const expected = String(issue.expected);
+      if (here === undefined) return [{ path, message: `${where} is required but missing.`, fix: `Add it as ${expected === "array" ? "a list" : expected === "object" ? "an object" : `a ${expected}`}.` }];
+      const got = Array.isArray(here) ? "a list" : here === null ? "null" : `a ${typeof here}`;
+      return [{ path, message: `${where} must be a ${expected}, not ${got}.`, fix: `Write it as a ${expected}.` }];
+    }
+    case "too_small":
+    case "too_big": {
+      const big = issue.code === "too_big";
+      const bound = String(big ? issue.maximum : issue.minimum);
+      const origin = String(issue.origin);
+      const unit = origin === "array" ? "items" : origin === "string" ? "characters" : "";
+      const size = Array.isArray(here) ? here.length : typeof here === "string" ? here.length : here;
+      return [{ path, message: `${where} is ${origin === "number" ? String(size) : `${size} ${unit}`}, ${big ? "more" : "fewer"} than the ${big ? "most" : "least"} allowed (${bound}).`, limit: `${big ? "at most" : "at least"} ${bound}${unit ? " " + unit : ""}`, fix: big ? (origin === "number" ? `Use ${bound} or less.` : `Cut it down to ${bound} ${unit} or fewer.`) : origin === "number" ? `Use ${bound} or more.` : `Give it at least ${bound} ${unit}.` }];
+    }
+    case "invalid_format":
+      return [{ path, message: `${where} must be ${issue.message.replace(/^Invalid string: must match pattern .*/, "written in the form the format asks for")}.`, limit: String(issue.message), fix: "Rewrite it in that form." }];
+    default:
+      return [{ path, message: `${where}: ${issue.message}`, fix: "Correct it as the sentence says." }];
+  }
+}
+
+const SECRET_KEYS = /^(password|passwd|secret|client_?secret|token|access_?token|api_?key|access_?key|private_?key|webhook(_?url)?|authorization)$/i;
+const SECRET_VALUES: [RegExp, string][] = [
+  [/xox[abpors]-[A-Za-z0-9-]{8,}/, "a Slack token"],
+  [/\bsk-[A-Za-z0-9_-]{16,}/, "an API key"],
+  [/\bgh[pousr]_[A-Za-z0-9]{20,}/, "a GitHub token"],
+  [/\bAKIA[0-9A-Z]{16}\b/, "an AWS key"],
+  [/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/, "a signed token"],
+  [/-----BEGIN [A-Z ]*PRIVATE KEY/, "a private key"],
+  [/\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{16,}/, "an Authorization header"],
+  [/https?:\/\/[^\s/]*:[^\s/@]+@/, "an address with a password in it"],
+  [/https?:\/\/[^\s]*(?:hooks?\.|webhook|\/hooks\/|\/services\/T[A-Z0-9]+\/B)/i, "a webhook address"],
+  [/\b[A-Za-z0-9_-]{40,}\b/, "a long unbroken string that looks like a key"],
+];
+
+function secrets(v: unknown, path: string, out: Mistake[]): void {
+  if (typeof v === "string") {
+    for (const [re, what] of SECRET_VALUES) {
+      if (re.test(v)) { out.push({ path, message: `“${path}” looks like ${what}. A Showcase File never holds a secret.`, fix: "Remove it. Say only which connection is wanted (a Connector's `kind`); a person makes the connection and keys stay out of the folder." }); return; }
+    }
+  } else if (Array.isArray(v)) v.forEach((x, i) => secrets(x, `${path}[${i}]`, out));
+  else if (isObject(v)) {
+    for (const [k, x] of Object.entries(v)) {
+      const p = path ? `${path}.${k}` : k;
+      if (SECRET_KEYS.test(k)) out.push({ path: p, message: `“${p}” is named like a credential (${k}). A Showcase File never holds a secret.`, fix: "Remove it; keys and passwords stay out of the folder." });
+      else secrets(x, p, out);
+    }
+  }
+}
+
+function logoProblem(bytes: Uint8Array, path: string): string | undefined {
+  const png = bytes.length >= 8 && [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((b, i) => bytes[i] === b);
+  const jpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (bytes.length > LIMITS.logoBytes) return `is ${bytes.length.toLocaleString("en")} bytes; a logo may weigh at most ${LIMITS.logoBytes.toLocaleString("en")}.`;
+  if (!png && !jpeg) return "is not a PNG or JPEG: its first bytes say otherwise (an SVG or another picture is not accepted).";
+  if (/\.png$/.test(path) && !png) return "has the ending .png but is not a PNG.";
+  if (/\.jpe?g$/.test(path) && !jpeg) return "has the ending .jpg but is not a JPEG.";
+  return undefined;
+}
+
+/** The checks that need more than one field: references, uniqueness, combinations. Tolerates a file that is wrong in shape. */
+function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mistake[], schemaFailed: boolean): void {
+  if (!isObject(doc)) return;
+  // A file the schema already refused may hold lists far past their limits: walk each only up to its limit, so a hostile
+  // file costs bounded work (AGENTS.md rule 4). The schema reports the limit itself.
+  const list = (v: unknown, max?: number): Record<string, unknown>[] => (schemaFailed && max !== undefined ? listOf(v).slice(0, max) : listOf(v));
+  const wsPath = (k: number, rest: string) => {
+    const o = origins[k];
+    return o && o.item !== undefined ? `workspaces[${o.source}].workspace${rest}` : `workspaces[${o?.source ?? k}]${rest}`;
+  };
+  const suffix = (k: number) => (origins[k]?.item !== undefined ? ` (when ${origins[k].as} is “${s80(origins[k].slug)}”)` : "");
+  const add = (k: number, rest: string, m: Omit<Mistake, "path">) => out.push({ path: wsPath(k, rest), ...m, message: m.message + suffix(k) });
+
+  const themes = list(doc.themes, LIMITS.themes);
+  const themeNames = new Set<string>();
+  themes.forEach((t, i) => {
+    const n = typeof t.name === "string" ? t.name : undefined;
+    if (n && themeNames.has(n)) out.push({ path: `themes[${i}].name`, message: `Two Themes are called “${s80(n)}”.`, fix: "Give each Theme its own name." });
+    if (n) themeNames.add(n);
+    if (isObject(t.fonts) && typeof t.fontSet === "string") out.push({ path: `themes[${i}].fonts`, message: "A Theme names both `fonts` and `fontSet`.", fix: "Keep one: `fontSet` for three fonts at once, `fonts` to name each." });
+    if (typeof t.logo === "string" && opts.readFile) {
+      const bytes = opts.readFile(t.logo);
+      if (!bytes) out.push({ path: `themes[${i}].logo`, message: `The logo file “${s80(t.logo)}” is not in the folder.`, fix: "Put the PNG or JPEG there, or remove `logo`." });
+      else { const p = logoProblem(bytes, t.logo); if (p) out.push({ path: `themes[${i}].logo`, message: `The logo “${s80(t.logo)}” ${p}`, limit: `PNG or JPEG, at most ${LIMITS.logoBytes.toLocaleString("en")} bytes`, fix: "Use a smaller PNG or JPEG." }); }
+    }
+  });
+
+  const workspaces = list(doc.workspaces, LIMITS.workspaces);
+  const limit = opts.workspaceLimit ?? WORKSPACE_LIMIT;
+  if (workspaces.length > limit) out.push({ path: "workspaces", message: `The file makes ${workspaces.length} Workspaces; this Installation allows ${limit}.`, limit: `at most ${limit}`, fix: `Cut the list (or the loop's list) to ${limit} or fewer.` });
+  const slugs = workspaces.map((w) => (typeof w.slug === "string" ? w.slug : ""));
+  const slugSet = new Set(slugs.filter(Boolean));
+  let totalMetrics = 0;
+
+  workspaces.forEach((w, k) => {
+    if (slugs[k] && slugs.indexOf(slugs[k]) !== k) add(k, ".slug", { message: `Two Workspaces have the slug “${s80(slugs[k])}”.`, fix: "Give each Workspace its own slug." });
+    if (typeof w.timeZone === "string") {
+      let valid = true;
+      try { new Intl.DateTimeFormat("en", { timeZone: w.timeZone }); } catch { valid = false; }
+      if (!valid) add(k, ".timeZone", { message: `“${s80(w.timeZone)}” is not a time zone.`, fix: "Use an IANA name such as Europe/Berlin or America/New_York." });
+    }
+    if (typeof w.theme === "string" && !themeNames.has(w.theme) && !(STANDARD_THEMES as readonly string[]).includes(w.theme)) {
+      const allowed = [...themeNames, ...STANDARD_THEMES];
+      const dym = didYouMean(w.theme, allowed);
+      add(k, ".theme", { message: `The Theme “${s80(w.theme)}” is neither one of this file's Themes nor a standard Theme.`, allowed, ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${s80(dym)}”.` : "Name a Theme of the file's `themes`, or a standard one." });
+    }
+
+    // Metrics
+    const metrics = list(w.metrics, LIMITS.metricsPerWorkspace);
+    totalMetrics += metrics.length;
+    const ids = new Set<string>();
+    metrics.forEach((m, i) => {
+      const at = `.metrics[${i}]`;
+      const id = typeof m.id === "string" ? m.id : undefined;
+      if (id && ids.has(id)) add(k, `${at}.id`, { message: `Two Metrics of this Workspace have the id “${s80(id)}”.`, fix: "Give each Metric its own id." });
+      if (id) ids.add(id);
+      const key = typeof m.key === "string" ? m.key : undefined;
+      const pack = typeof m.pack === "string" ? m.pack : undefined;
+      if (pack && !key) add(k, `${at}.pack`, { message: "A Metric names a Pack but no `key`.", fix: "Add the Catalog `key` the Pack offers, or remove `pack`." });
+      if (pack && key && PACK_CATALOG[pack] && !PACK_CATALOG[pack].metrics.includes(key) && CATALOG_KEYS.includes(key)) {
+        const own = PACK_CATALOG[pack].metrics;
+        const dym = didYouMean(key, own);
+        add(k, `${at}.key`, { message: `The Pack “${s80(pack)}” has no Catalog entry “${s80(key)}”.`, allowed: own, ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${s80(dym)}”.` : `Use one of the Pack's entries, or remove \`pack\` to take “${s80(key)}” from whichever Pack has it.` });
+      }
+      if (!key && typeof m.name !== "string") add(k, `${at}.name`, { message: "A declared Metric (one with no `key`) needs a `name`.", fix: "Add a name, or give a Catalog `key`." });
+      if (key) for (const f of ["unit", "period", "polarity", "aggregation", "formula"] as const) {
+        if (m[f] !== undefined) add(k, `${at}.${f}`, { message: `“${s80(f)}” is for a declared Metric; this one takes it from the Catalog entry “${s80(key)}”.`, fix: `Remove “${s80(f)}”, or remove \`key\` to declare the Metric yourself.` });
+      }
+      if (m.values !== undefined && (m.shape !== undefined || m.level !== undefined || m.from !== undefined || m.to !== undefined)) add(k, `${at}.values`, { message: "A Metric has literal `values` and also a `shape`, `level`, `from` or `to`.", fix: "Keep `values` alone, or remove it and let the shape make the numbers." });
+      if (m.level !== undefined && (m.from !== undefined || m.to !== undefined)) add(k, `${at}.level`, { message: "A Metric has `level` and also `from` or `to`.", fix: "Use `level` (about where it sits) or `from` and `to` (where it starts and ends)." });
+      if ((m.from === undefined) !== (m.to === undefined)) add(k, `${at}.${m.from === undefined ? "from" : "to"}`, { message: "`from` and `to` go together; one is missing.", fix: "Give both, or use `level`." });
+    });
+
+    // People and Groups
+    const peopleIds = new Set<string>();
+    const emails = new Set<string>();
+    list(w.people, LIMITS.peoplePerWorkspace).forEach((p, i) => {
+      const id = typeof p.id === "string" ? p.id : undefined;
+      if (id && peopleIds.has(id)) add(k, `.people[${i}].id`, { message: `Two people of this Workspace have the id “${s80(id)}”.`, fix: "Give each person their own id." });
+      if (id) peopleIds.add(id);
+      const email = typeof p.email === "string" ? p.email.toLowerCase() : undefined;
+      if (email && emails.has(email)) add(k, `.people[${i}].email`, { message: `Two people have the address “${s80(email)}”.`, fix: "Give each person their own address." });
+      if (email) emails.add(email);
+    });
+    list(w.groups, LIMITS.groupsPerWorkspace).forEach((g, i) => strings(g.members).forEach((m, j) => {
+      if (!peopleIds.has(m)) { const dym = didYouMean(m, [...peopleIds]); add(k, `.groups[${i}].members[${j}]`, { message: `The Group has the member “${s80(m)}”, who is not one of this Workspace's people.`, allowed: [...peopleIds], ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${s80(dym)}”.` : "Name a person of `people`, or add the person." }); }
+    }));
+
+    const metricRef = (id: unknown, rest: string) => {
+      if (typeof id === "string" && !ids.has(id)) {
+        const dym = didYouMean(id, [...ids]);
+        add(k, rest, { message: `“${s80(id)}” is not a Metric of this Workspace.`, allowed: [...ids], ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${s80(dym)}”.` : "Name a Metric id of this Workspace's `metrics`." });
+      }
+    };
+    for (const [field, label] of [["dashboards", "Dashboard"], ["decks", "Deck"]] as const) {
+      list(w[field], field === "dashboards" ? LIMITS.dashboardsPerWorkspace : LIMITS.decksPerWorkspace).forEach((d, i) => {
+        const hasT = d.template !== undefined, hasW = d.widgets !== undefined;
+        if (hasT === hasW) add(k, `.${field}[${i}]`, { message: hasT ? `A ${label} has both a \`template\` and \`widgets\`.` : `A ${label} has neither a \`template\` nor \`widgets\`.`, fix: "Give exactly one: a template name, or a list of widgets." });
+        list(d.widgets, LIMITS.widgetsPerDashboard).forEach((x, j) => metricRef(x.metric, `.${field}[${i}].widgets[${j}].metric`));
+      });
+    }
+
+    // Owners and Shares
+    const rolesOf = new Map(list(w.people, LIMITS.peoplePerWorkspace).map((p) => [String(p.id), String(p.role)]));
+    const groupNames = new Set(list(w.groups, LIMITS.groupsPerWorkspace).map((g) => String(g.name)));
+    const dashboardNames = new Set(list(w.dashboards, LIMITS.dashboardsPerWorkspace).map((d) => String(d.name)));
+    const deckNames = new Set(list(w.decks, LIMITS.decksPerWorkspace).map((d) => String(d.name)));
+    const personRef = (id: unknown, rest: string, what: string) => {
+      if (typeof id !== "string" || peopleIds.has(id)) return;
+      const dym = didYouMean(id, [...peopleIds]);
+      add(k, rest, { message: `“${s80(id)}” is not one of this Workspace's people${what}.`, allowed: [...peopleIds], ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${s80(dym)}”.` : "Name a person of `people`, or add the person." });
+    };
+    const firstAdmin = list(w.people, LIMITS.peoplePerWorkspace).find((p) => p.role === "owner" || p.role === "admin");
+    const ownerOfMetric = new Map<string, string | undefined>();
+    metrics.forEach((m, i) => {
+      personRef(m.owner, `.metrics[${i}].owner`, "");
+      if (typeof m.owner === "string" && rolesOf.get(m.owner) === "guest") add(k, `.metrics[${i}].owner`, { message: `“${s80(m.owner)}” is a Guest, and a Guest owns nothing.`, fix: "Name an Owner, Admin or Member." });
+      if (typeof m.id === "string") ownerOfMetric.set(m.id, typeof m.owner === "string" ? m.owner : typeof firstAdmin?.id === "string" ? firstAdmin.id : undefined);
+    });
+    const ownerOfList = new Map<string, string | undefined>();
+    for (const [field, label] of [["dashboards", "Dashboard"], ["decks", "Deck"]] as const) {
+      list(w[field], field === "dashboards" ? LIMITS.dashboardsPerWorkspace : LIMITS.decksPerWorkspace).forEach((d, i) => {
+        personRef(d.owner, `.${field}[${i}].owner`, "");
+        if (typeof d.owner === "string" && rolesOf.get(d.owner) === "guest") add(k, `.${field}[${i}].owner`, { message: `“${s80(d.owner)}” is a Guest, and a Guest owns nothing (${label}).`, fix: "Name an Owner, Admin or Member." });
+        if (typeof d.name === "string" && typeof d.owner === "string") ownerOfList.set(`${field}:${d.name}`, d.owner);
+      });
+    }
+    const sharedTwice = new Set<string>();
+    list(w.shares, LIMITS.sharesPerWorkspace).forEach((s, i) => {
+      const at = `.shares[${i}]`;
+      const things = (["metric", "dashboard", "deck"] as const).filter((f) => s[f] !== undefined);
+      const whos = (["person", "group"] as const).filter((f) => s[f] !== undefined);
+      if (things.length !== 1) add(k, at, { message: things.length === 0 ? "A Share names nothing to share." : "A Share names more than one thing.", allowed: ["metric", "dashboard", "deck"], fix: "Give exactly one of `metric` (a Metric id), `dashboard` or `deck` (a name)." });
+      if (whos.length !== 1) add(k, at, { message: whos.length === 0 ? "A Share names nobody to share with." : "A Share names both a person and a Group.", allowed: ["person", "group"], fix: "Give exactly one of `person` (a person's id) or `group` (a Group's name)." });
+      if (typeof s.metric === "string") metricRef(s.metric, `${at}.metric`);
+      if (typeof s.dashboard === "string" && !dashboardNames.has(s.dashboard)) { const dym = didYouMean(s.dashboard, [...dashboardNames]); add(k, `${at}.dashboard`, { message: `“${s80(s.dashboard)}” is not a Dashboard of this Workspace.`, allowed: [...dashboardNames], ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${s80(dym)}”.` : "Name a Dashboard of `dashboards` as written there." }); }
+      if (typeof s.deck === "string" && !deckNames.has(s.deck)) { const dym = didYouMean(s.deck, [...deckNames]); add(k, `${at}.deck`, { message: `“${s80(s.deck)}” is not a Deck of this Workspace.`, allowed: [...deckNames], ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${s80(dym)}”.` : "Name a Deck of `decks` as written there." }); }
+      personRef(s.person, `${at}.person`, "");
+      if (typeof s.group === "string" && !groupNames.has(s.group)) { const dym = didYouMean(s.group, [...groupNames]); add(k, `${at}.group`, { message: `“${s80(s.group)}” is not a Group of this Workspace.`, allowed: [...groupNames], ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${s80(dym)}”.` : "Name a Group of `groups`, or add the Group." }); }
+      // A Share to the owner: they own it, so it would change nothing.
+      const owner = typeof s.metric === "string" ? ownerOfMetric.get(s.metric) : typeof s.dashboard === "string" ? ownerOfList.get(`dashboards:${s.dashboard}`) : typeof s.deck === "string" ? ownerOfList.get(`decks:${s.deck}`) : undefined;
+      if (typeof s.person === "string" && owner === s.person) add(k, `${at}.person`, { message: `“${s80(s.person)}” owns this already; a Share to the owner changes nothing.`, fix: "Remove the Share, or give the thing another owner." });
+      const key = JSON.stringify([s.metric ?? null, s.dashboard ?? null, s.deck ?? null, s.person ?? null, s.group ?? null]);
+      if (sharedTwice.has(key)) add(k, at, { message: "The same thing is shared with the same person or Group twice.", fix: "List each Share once; `role` says viewer or editor." });
+      sharedTwice.add(key);
+    });
+
+    // Offers
+    if (w.offers !== undefined && list(w.offers, LIMITS.offersPerWorkspace).length > 0 && w.acceptsOffers === undefined) { /* the offering Workspace need not accept */ }
+    list(w.offers, LIMITS.offersPerWorkspace).forEach((o, i) => {
+      strings(o.metrics).forEach((m, j) => metricRef(m, `.offers[${i}].metrics[${j}]`));
+      strings(o.to).forEach((to, j) => {
+        const target = workspaces.find((x) => x.slug === to);
+        if (to === slugs[k]) add(k, `.offers[${i}].to[${j}]`, { message: "A Workspace offers a Metric to itself.", fix: "Offer to another Workspace of the Organisation." });
+        else if (!target) { const dym = didYouMean(to, [...slugSet]); add(k, `.offers[${i}].to[${j}]`, { message: `“${s80(to)}” is not a Workspace of this file.`, allowed: [...slugSet].slice(0, 60), ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${s80(dym)}”.` : "Name the slug of a Workspace of this file." }); }
+        else if (target.acceptsOffers !== true) add(k, `.offers[${i}].to[${j}]`, { message: `The Workspace “${s80(to)}” does not accept Offers.`, fix: `Set \`acceptsOffers\` to true on “${s80(to)}”, or offer elsewhere.` });
+      });
+    });
+
+    // Connectors
+    const kinds = new Set<string>();
+    list(w.connectors, LIMITS.connectorsPerWorkspace).forEach((c, i) => {
+      const kind = typeof c.kind === "string" ? c.kind : undefined;
+      if (kind && kinds.has(kind)) add(k, `.connectors[${i}].kind`, { message: `The Workspace lists “${s80(kind)}” twice.`, fix: "List each kind once." });
+      if (kind) kinds.add(kind);
+      strings(c.metrics).forEach((m, j) => metricRef(m, `.connectors[${i}].metrics[${j}]`));
+      if (c.program !== undefined && kind !== "crm-feed") add(k, `.connectors[${i}].program`, { message: "`program` belongs to a crm-feed.", fix: "Remove it, or make the kind crm-feed." });
+    });
+  });
+  if (totalMetrics > LIMITS.totalMetrics) out.push({ path: "workspaces", message: `The file makes ${totalMetrics} Metrics in all; at most ${LIMITS.totalMetrics} are allowed.`, limit: `at most ${LIMITS.totalMetrics}`, fix: "Use fewer Workspaces or fewer Metrics each." });
+}
+
+/** Counts every Share of each Workspace, the written ones and the default ones, and refuses a Workspace over the limit: the
+ * default shares each Metric with every person, so two lists of 200 make 40 000 rows the Runner would write. */
+function tooManyShares(file: ExpandedShowcase, origins: Origin[], out: Mistake[]): void {
+  file.workspaces.forEach((w, k) => {
+    const n = resolveShares(w).length;
+    if (n <= LIMITS.sharesPerWorkspace) return;
+    const o = origins[k];
+    const at = o && o.item !== undefined ? `workspaces[${o.source}].workspace` : `workspaces[${o?.source ?? k}]`;
+    out.push({ path: at, message: `The Workspace “${s80(w.slug)}” would have ${n} Shares${w.shares === undefined ? " (the default shares every Metric with every person but its owner)" : ""}; at most ${LIMITS.sharesPerWorkspace} are allowed.`, limit: `at most ${LIMITS.sharesPerWorkspace} Shares`, fix: "Use fewer people or Metrics, or write `shares` yourself and list only the ones you want (`shares: []` shares nothing)." });
+  });
+}
+
+/** Checks the text of a `showcase.json`. Returns every mistake at once; ok when there is none. */
+export function checkShowcaseText(text: string, opts: CheckOptions = {}): CheckResult {
+  if (Buffer.byteLength(text) > LIMITS.fileBytes) return { ok: false, mistakes: [{ path: "", line: 1, message: `The file is larger than ${LIMITS.fileBytes.toLocaleString("en")} bytes.`, limit: `at most ${LIMITS.fileBytes.toLocaleString("en")} bytes`, fix: "Use a loop for repeated Workspaces and shapes instead of listing numbers." }] };
+  const parsed = readJsonText(text);
+  if (!parsed.ok) return { ok: false, mistakes: [{ path: "", line: parsed.line, message: `The file is not valid JSON: ${parsed.message}.`, fix: "Fix the JSON at that line (quotes, commas, brackets) and check again." }] };
+  const result = checkShowcase(parsed.value, opts);
+  const mistakes = result.mistakes.map((m) => ({ ...m, line: lineOfPath(parsed.lines, m.path) }));
+  return { ...result, mistakes };
+}
+
+/** Checks a Showcase File already read as a value (no lines are named). */
+export function checkShowcase(value: unknown, opts: CheckOptions = {}): CheckResult {
+  const mistakes: Mistake[] = [];
+  if (!isObject(value)) return { ok: false, mistakes: [{ path: "", message: "The file must be one JSON object.", fix: 'Start it with {"format": "ziffr.showcase/1", ...}.' }] };
+  secrets(value, "", mistakes);
+
+  const expansion = expandLoops(value.workspaces);
+  mistakes.push(...expansion.mistakes);
+  for (const { path, issue } of expansion.loopIssues) mistakes.push(...fromIssue({ ...(issue as Issue), path }, getAt(value, path), ExpandedFileSchema));
+
+  const parsed = ExpandedFileSchema.safeParse({ ...value, workspaces: expansion.workspaces });
+  const doc = { ...value, workspaces: expansion.workspaces };
+  if (!parsed.success) {
+    // An issue inside an expanded Workspace is reported where the file says it, in the loop's template.
+    const seen = new Set<string>();
+    for (const issue of parsed.error.issues as Issue[]) {
+      const [head, k, ...rest] = issue.path;
+      let path = issue.path;
+      let note = "";
+      if (head === "workspaces" && typeof k === "number" && expansion.origins[k]) {
+        const o = expansion.origins[k];
+        path = o.item !== undefined ? ["workspaces", o.source, "workspace", ...rest] : ["workspaces", o.source, ...rest];
+        if (o.item !== undefined) note = ` (when ${o.as} is “${o.slug}”)`;
+      }
+      for (const m of fromIssue(issue, getAt(doc, issue.path), ExpandedFileSchema, path)) {
+        const key = `${m.path}|${m.message.replace(/“[^”]*”/g, "")}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        mistakes.push({ ...m, message: m.message + note });
+      }
+    }
+  }
+  semantic(doc, expansion.origins, opts, mistakes, !parsed.success);
+  if (parsed.success) tooManyShares(parsed.data, expansion.origins, mistakes);
+
+  // The same slip found twice (by the schema and by a cross-check) is told once.
+  const unique = new Map<string, Mistake>();
+  for (const m of mistakes) if (!unique.has(`${m.path}|${m.message}`)) unique.set(`${m.path}|${m.message}`, m);
+  const all = [...unique.values()];
+  return { ok: all.length === 0, mistakes: all, ...(parsed.success ? { expanded: parsed.data } : {}) };
+}

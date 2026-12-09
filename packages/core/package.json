@@ -37,6 +37,7 @@
     "@ziffr/extensions": "workspace:*",
     "@ziffr/figures": "workspace:*",
     "@ziffr/pack": "workspace:*",
+    "@ziffr/showcase": "workspace:*",
     "date-fns": "^4.4.0",
     "imapflow": "2.12.2",
     "nodemailer": "^10.5.0",

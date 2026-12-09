@@ -1,0 +1,214 @@
+// Comparing a Showcase File with the live Showcase (GLOSSARY: Showcase, Showcase File; spec 0098, ticket "showcase verify"). Pure:
+// no database, no clock. `showcase-verify.ts` builds the two sides (what the file says, what is stored and what each made-up person
+// sees); this counts every item it compares and names every difference with its path in the file, what the file says and what
+// was found. Nothing is skipped silently: what the Runner does not build is listed as "not compared", with a count.
+
+/** One value of a Metric: its period and number. */
+export type SideValue = { period: string; value: number };
+/** One Metric as expected or found. `owner` is the made-up owner's address, or null when a real person (the Runner's) owns it. */
+export type SideMetric = {
+  name: string; unit: string; format: string; decimals: number | null; unitPosition: string | null; period: string; polarity: string; aggregation: string;
+  formula: string | null; targetMin: number | null; targetMax: number | null; owner: string | null; values: SideValue[];
+};
+/** One Share as a line of words: of what (`metric:<name>` or `dashboard:<name>`), with whom (`person:<address>` or `group:<name>`), in which role. */
+export type SideShare = { of: string; with: string; role: string };
+/** One dashboard: its name and, widget by widget in order, the view and the names of its Metrics. */
+export type SideDashboard = { name: string; widgets: { view: string; metrics: string[] }[] };
+/** What a made-up person sees: the names of the Metrics and dashboards. */
+export type SideSeen = { metrics: string[]; dashboards: string[] };
+/** One Workspace as expected or found. */
+export type SideWorkspace = {
+  slug: string; name: string; timeZone: string; yearStart: number; acceptsOffers: boolean;
+  people: { email: string; name: string; role: string }[];
+  groups: { name: string; members: string[] }[];
+  metrics: SideMetric[];
+  dashboards: SideDashboard[];
+  shares: SideShare[];
+  /** By the person's address. Found: read through the core as that person. */
+  seen: Record<string, SideSeen>;
+  /** The Workspace's default Theme: name, every token, the logo as a data URL (or null). */
+  theme: { name: string; tokens: Record<string, unknown>; logo: string | null };
+};
+/** An Offer: from a Workspace's Metric to another Workspace. */
+export type SideOffer = { source: string; metric: string; target: string };
+/** A whole Showcase as expected or found. */
+export type SideShowcase = { organisation: string | null; workspaces: SideWorkspace[]; offers: SideOffer[]; workspaceCount: number };
+
+/** One thing that differs. */
+export type Difference = { path: string; expected: string; found: string };
+/** What the file asks for that nothing builds yet, and so cannot be compared. */
+export type NotCompared = { what: string; count: number; why: string };
+/** The outcome: how many items were compared in each area, every difference, and what was not compared. */
+export type VerifyReport = { showcase: string; ok: boolean; compared: Record<string, number>; total: number; differences: Difference[]; notCompared: NotCompared[] };
+
+/** A value as words in a report, never longer than 160 characters. */
+function show(v: unknown): string {
+  const text = v === undefined ? "nothing" : typeof v === "string" ? JSON.stringify(v) : JSON.stringify(v) ?? String(v);
+  return text.length > 160 ? `${text.slice(0, 157)}...` : text;
+}
+
+/** Whether two values are the same, whatever the order of an object's keys. */
+function same(a: unknown, b: unknown): boolean {
+  return canon(a) === canon(b);
+}
+function canon(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canon).join(",")}]`;
+  if (v && typeof v === "object") return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canon((v as Record<string, unknown>)[k])}`).join(",")}}`;
+  return JSON.stringify(v) ?? "undefined";
+}
+
+/** Counts items and collects differences. */
+class Tally {
+  readonly compared: Record<string, number> = {};
+  readonly differences: Difference[] = [];
+  /** One item: expected and found must be the same. */
+  one(area: string, path: string, expected: unknown, found: unknown): void {
+    this.compared[area] = (this.compared[area] ?? 0) + 1;
+    if (!same(expected, found)) this.differences.push({ path, expected: show(expected), found: show(found) });
+  }
+  /** One item that must be there (or must not). */
+  present(area: string, path: string, expected: boolean, found: boolean): void {
+    this.compared[area] = (this.compared[area] ?? 0) + 1;
+    if (expected !== found) this.differences.push({ path, expected: expected ? "there" : "not there", found: found ? "there" : "not there" });
+  }
+  /** Two keyed lists: each expected key must be found, and each found key must be expected. Answers the keys in both. */
+  keys(area: string, path: string, expected: string[], found: string[]): string[] {
+    const f = new Set(found), e = new Set(expected);
+    const both: string[] = [];
+    for (const k of expected) {
+      this.present(area, `${path}[${k}]`, true, f.has(k));
+      if (f.has(k)) both.push(k);
+    }
+    for (const k of found) if (!e.has(k)) this.present(area, `${path}[${k}]`, false, true);
+    return both;
+  }
+}
+
+/** A list by a key, the first of each key (a duplicate is its own difference). */
+function byKey<T>(tally: Tally, area: string, path: string, items: T[], key: (t: T) => string): Map<string, T> {
+  const out = new Map<string, T>();
+  for (const i of items) {
+    const k = key(i);
+    if (out.has(k)) tally.differences.push({ path: `${path}[${k}]`, expected: "one", found: "two or more" });
+    else out.set(k, i);
+  }
+  void area;
+  return out;
+}
+
+function compareMetric(t: Tally, at: string, e: SideMetric, f: SideMetric): void {
+  t.one("Metrics", `${at}.name`, e.name, f.name);
+  t.one("Metrics", `${at}.unit`, e.unit, f.unit);
+  t.one("Metrics", `${at}.format`, e.format, f.format);
+  t.one("Metrics", `${at}.period`, e.period, f.period);
+  t.one("Metrics", `${at}.polarity`, e.polarity, f.polarity);
+  t.one("Metrics", `${at}.aggregation`, e.aggregation, f.aggregation);
+  t.one("Metrics", `${at}.formula`, e.formula, f.formula);
+  t.one("Metrics", `${at}.owner`, e.owner, f.owner);
+  // What the file's Catalog entry or the app's default leaves open is not asked: only what the file's side states.
+  if (e.decimals !== null) t.one("Metrics", `${at}.decimals`, e.decimals, f.decimals);
+  if (e.unitPosition !== null) t.one("Metrics", `${at}.unitPosition`, e.unitPosition, f.unitPosition);
+  t.one("Targets", `${at}.targetMin`, e.targetMin, f.targetMin);
+  t.one("Targets", `${at}.targetMax`, e.targetMax, f.targetMax);
+  // Every period and value, exactly. (The format gives a value no source of its own, so there is none to compare.)
+  const fv = new Map(f.values.map((v) => [v.period, v.value]));
+  const dup = f.values.length - fv.size;
+  if (dup > 0) t.differences.push({ path: `${at}.values`, expected: "one value for each period", found: `${dup} period${dup === 1 ? "" : "s"} with more than one value` });
+  for (const v of e.values) {
+    t.compared["Values"] = (t.compared["Values"] ?? 0) + 1;
+    const got = fv.get(v.period);
+    if (got === undefined) t.differences.push({ path: `${at}.values[${v.period}]`, expected: show(v.value), found: "no value" });
+    else if (got !== v.value) t.differences.push({ path: `${at}.values[${v.period}]`, expected: show(v.value), found: show(got) });
+  }
+  const ep = new Set(e.values.map((v) => v.period));
+  for (const v of f.values) if (!ep.has(v.period)) { t.compared["Values"] = (t.compared["Values"] ?? 0) + 1; t.differences.push({ path: `${at}.values[${v.period}]`, expected: "no value", found: show(v.value) }); }
+}
+
+function compareWorkspace(t: Tally, e: SideWorkspace, f: SideWorkspace): void {
+  const at = `workspaces[${e.slug}]`;
+  t.one("Workspaces", `${at}.name`, e.name, f.name);
+  t.one("Workspaces", `${at}.timeZone`, e.timeZone, f.timeZone);
+  t.one("Workspaces", `${at}.yearStart`, e.yearStart, f.yearStart);
+  t.one("Accepts Offers", `${at}.acceptsOffers`, e.acceptsOffers, f.acceptsOffers);
+
+  const fp = byKey(t, "People", `${at}.people`, f.people, (p) => p.email);
+  for (const k of t.keys("People", `${at}.people`, e.people.map((p) => p.email), [...fp.keys()])) {
+    const ep = e.people.find((p) => p.email === k)!, got = fp.get(k)!;
+    t.one("People", `${at}.people[${k}].name`, ep.name, got.name);
+    t.one("People", `${at}.people[${k}].role`, ep.role, got.role);
+  }
+
+  const fg = byKey(t, "Groups", `${at}.groups`, f.groups, (g) => g.name);
+  for (const k of t.keys("Groups", `${at}.groups`, e.groups.map((g) => g.name), [...fg.keys()])) {
+    const eg = e.groups.find((g) => g.name === k)!;
+    t.keys("Group members", `${at}.groups[${k}].members`, eg.members, fg.get(k)!.members);
+  }
+
+  const fm = byKey(t, "Metrics", `${at}.metrics`, f.metrics, (m) => m.name);
+  for (const k of t.keys("Metrics", `${at}.metrics`, e.metrics.map((m) => m.name), [...fm.keys()])) compareMetric(t, `${at}.metrics[${k}]`, e.metrics.find((m) => m.name === k)!, fm.get(k)!);
+
+  const fd = byKey(t, "Dashboards", `${at}.dashboards`, f.dashboards, (d) => d.name);
+  for (const k of t.keys("Dashboards", `${at}.dashboards`, e.dashboards.map((d) => d.name), [...fd.keys()])) {
+    const ed = e.dashboards.find((d) => d.name === k)!, got = fd.get(k)!;
+    t.one("Widgets", `${at}.dashboards[${k}].widgets.length`, ed.widgets.length, got.widgets.length);
+    ed.widgets.forEach((w, i) => {
+      const g = got.widgets[i];
+      t.one("Widgets", `${at}.dashboards[${k}].widgets[${i}].view`, w.view, g?.view);
+      t.one("Widgets", `${at}.dashboards[${k}].widgets[${i}].metrics`, w.metrics, g?.metrics);
+    });
+  }
+
+  const line = (s: SideShare) => `${s.of} with ${s.with} as ${s.role}`;
+  t.keys("Shares", `${at}.shares`, e.shares.map(line), f.shares.map(line));
+
+  // Who sees what: each made-up person's exact sets, as the core answers for that person.
+  for (const person of e.people) {
+    const want = e.seen[person.email] ?? { metrics: [], dashboards: [] }, got = f.seen[person.email] ?? { metrics: [], dashboards: [] };
+    t.keys("Seen Metrics", `${at}.sees[${person.email}].metrics`, want.metrics, got.metrics);
+    t.keys("Seen dashboards", `${at}.sees[${person.email}].dashboards`, want.dashboards, got.dashboards);
+  }
+
+  t.one("Themes", `${at}.theme.name`, e.theme.name, f.theme.name);
+  for (const [k, v] of Object.entries(e.theme.tokens)) t.one("Themes", `${at}.theme.${k}`, v, f.theme.tokens[k]);
+  t.one("Themes", `${at}.theme.logo`, e.theme.logo === null ? null : fingerprint(e.theme.logo), f.theme.logo === null ? null : fingerprint(f.theme.logo));
+}
+
+/** A short stand-in for a logo's data URL, so a report names it without printing the picture: its type and size. */
+function fingerprint(dataUrl: string): string {
+  return `${dataUrl.slice(0, dataUrl.indexOf(",") + 1)}${simpleHash(dataUrl)} (${dataUrl.length} characters)`;
+}
+/** A hash of the whole text (FNV-1a, 52 bits are enough to tell two logos apart in a report; the comparison itself is exact). */
+function simpleHash(text: string): string {
+  let a = 0x811c9dc5, b = 0xcbf29ce4;
+  for (let i = 0; i < text.length; i++) {
+    a = Math.imul(a ^ text.charCodeAt(i), 0x01000193) >>> 0;
+    b = Math.imul(b ^ text.charCodeAt(text.length - 1 - i), 0x01000193) >>> 0;
+  }
+  return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
+}
+
+/** Compares the file's side with what is live. `notCompared` is what the file asks for that is not built yet. */
+export function compareShowcase(showcase: string, expected: SideShowcase, found: SideShowcase, notCompared: NotCompared[] = []): VerifyReport {
+  const t = new Tally();
+  t.one("Organisation", "organisation.name", expected.organisation, found.organisation);
+  t.one("Workspaces", "workspaceCount", expected.workspaceCount, found.workspaceCount);
+  const fw = byKey(t, "Workspaces", "workspaces", found.workspaces, (w) => w.slug);
+  for (const k of t.keys("Workspaces", "workspaces", expected.workspaces.map((w) => w.slug), [...fw.keys()])) compareWorkspace(t, expected.workspaces.find((w) => w.slug === k)!, fw.get(k)!);
+  const off = (o: SideOffer) => `${o.source}: ${o.metric} to ${o.target}`;
+  t.keys("Offers", "offers", expected.offers.map(off), found.offers.map(off));
+  const total = Object.values(t.compared).reduce((a, b) => a + b, 0);
+  return { showcase, ok: t.differences.length === 0, compared: t.compared, total, differences: t.differences, notCompared: notCompared.filter((n) => n.count > 0) };
+}
+
+/** The report as lines to print: what was compared, every difference, what was not compared, and the verdict. */
+export function verifyLines(r: VerifyReport): string[] {
+  const out = [`Showcase “${r.showcase}”: ${r.total} items compared.`];
+  for (const [area, n] of Object.entries(r.compared)) out.push(`  ${area}: ${n}`);
+  for (const n of r.notCompared) out.push(`Not compared: ${n.what} (${n.count}): ${n.why}`);
+  if (r.differences.length) {
+    out.push(`${r.differences.length} difference${r.differences.length === 1 ? "" : "s"}:`);
+    for (const d of r.differences) out.push(`  ${d.path}: expected ${d.expected}, found ${d.found}`);
+  }
+  out.push(r.ok ? "The live Showcase equals the file." : "The live Showcase does NOT equal the file.");
+  return out;
+}

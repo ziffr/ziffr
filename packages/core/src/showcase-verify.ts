@@ -1,0 +1,217 @@
+// Reading a live Showcase back and comparing it with its file (GLOSSARY: Showcase, Showcase File; spec 0098, ticket "showcase
+// verify"). Two sides are built, then showcase-verify-compare.ts compares them: what the file says (compiled again, exactly as the
+// Runner compiles it) and what is stored. Read-only: nothing here writes. What a made-up person sees is read through the core's own
+// functions as that person (visibleMetricIds, visibleDashboards); what no person can see (Shares as rows, Offers, Themes, the
+// Organisation) is read with the service role. The caller has checked who may (the Runner's `verifyShowcase`).
+import type { ExpandedShowcase } from "@ziffr/showcase";
+import { getGroups, visibleDashboards, visibleMetricIds } from "./access";
+import { db } from "./db";
+import { compareShowcase, type NotCompared, type SideDashboard, type SideMetric, type SideOffer, type SideShare, type SideShowcase, type SideWorkspace, type VerifyReport } from "./showcase-verify-compare";
+import { compileWorkspace, type CompileContext, type CompiledWorkspace } from "./showcase-compile";
+import { getMetrics, getObservations } from "./workspace-data";
+
+type Row = Record<string, unknown>;
+
+/** A read of the database that must work: a failed read is an error here, never "nothing there". */
+async function read<T>(p: PromiseLike<{ data: T | null; error: { message: string } | null }>, what: string): Promise<T> {
+  const { data, error } = await p;
+  if (error) throw new Error(`${what} could not be read.`);
+  return (data ?? []) as T;
+}
+
+/** The address a made-up person is stored under in this Showcase (the Runner puts the Showcase's id in front of `.invalid`). */
+const storedEmail = (showcase: string, email: string): string => (/\.invalid$/i.test(email) ? email.replace(/\.invalid$/i, `.${showcase}.invalid`) : email).toLowerCase();
+
+/** The file's side of one Workspace, from what the Runner compiles. */
+function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedShowcase["workspaces"][number]): SideWorkspace {
+  const email = new Map(c.people.map((p) => [p.id, storedEmail(showcase, p.email)] as const));
+  const roleOf = new Map(c.people.map((p) => [p.id, p.role === "owner" ? "admin" : p.role] as const));
+  const nameOf = new Map(c.metrics.map((m) => [m.id, m.name] as const));
+  const metricRecord = new Map(c.records.flatMap((r) => (r.kind === "metric" ? [[r.id, r] as const] : [])));
+  // The import never makes a Guest the owner of a Metric: the Runner's own person keeps it.
+  const ownerEmail = (label: string | undefined): string | null => (label !== undefined && roleOf.get(label) !== "guest" ? email.get(label) ?? null : null);
+
+  const metrics: SideMetric[] = c.metrics.map((m) => {
+    const f = metricRecord.get(m.id)!.metric as { decimals?: number; unitPosition?: string; targetMin?: number | null; targetMax?: number | null };
+    return {
+      name: m.name, unit: m.unit, format: m.format, decimals: f.decimals ?? null, unitPosition: f.unitPosition ?? null, period: m.period, polarity: m.polarity, aggregation: m.aggregation,
+      formula: m.formula, targetMin: f.targetMin ?? null, targetMax: f.targetMax ?? null, owner: ownerEmail(metricRecord.get(m.id)!.owner), values: m.values,
+    };
+  });
+
+  const dashboards: SideDashboard[] = [];
+  const dashboardNames: string[] = [];
+  c.records.forEach((r) => {
+    if (r.kind !== "dashboard") return;
+    dashboardNames.push(r.dashboard.name);
+    const ordered = r.dashboard.widgets.map((wd, i) => ({ wd, i })).sort((a, b) => a.wd.y - b.wd.y || a.wd.x - b.wd.x || a.i - b.i);
+    dashboards.push({ name: r.dashboard.name, widgets: ordered.map(({ wd }) => ({ view: wd.view, metrics: wd.slots.map((s) => nameOf.get(r.slots[s]![0]!) ?? r.slots[s]![0]!) })) });
+  });
+  // A dashboard's id in `shares` is its position in the file's list, as the compiler labels it.
+  const dashboardAt = new Map(c.records.flatMap((r) => (r.kind === "dashboard" ? [[r.id, r.dashboard.name] as const] : [])));
+
+  const shares: SideShare[] = [];
+  const sharedWith = new Map<string, { metrics: Set<string>; dashboards: Set<string> }>(c.people.map((p) => [email.get(p.id)!, { metrics: new Set(), dashboards: new Set() }]));
+  const groupMembers = new Map(c.groups.map((g) => [g.name, g.members.map((m) => email.get(m)!)] as const));
+  for (const s of c.shares) {
+    if (s.of.kind === "deck") continue;
+    const target = s.of;
+    const of = s.of.kind === "metric" ? `metric:${nameOf.get(s.of.id) ?? s.of.id}` : `dashboard:${dashboardAt.get(`dashboard-${s.of.index}`)}`;
+    const people = s.with.kind === "person" ? [email.get(s.with.id)!] : groupMembers.get(s.with.id) ?? [];
+    shares.push({ of, with: s.with.kind === "person" ? `person:${email.get(s.with.id)}` : `group:${s.with.id}`, role: s.role });
+    for (const p of people) {
+      const seen = sharedWith.get(p);
+      if (!seen) continue;
+      if (target.kind === "metric") seen.metrics.add(nameOf.get(target.id) ?? target.id);
+      else {
+        const dname = dashboardAt.get(`dashboard-${target.index}`)!;
+        seen.dashboards.add(dname);
+        // A person who is shown a dashboard sees the Metrics on it.
+        for (const wd of dashboards.find((d) => d.name === dname)?.widgets ?? []) for (const m of wd.metrics) seen.metrics.add(m);
+      }
+    }
+  }
+  const seen: SideWorkspace["seen"] = {};
+  for (const p of c.people) {
+    const e = email.get(p.id)!;
+    const mine = new Set(sharedWith.get(e)!.metrics);
+    for (const m of metrics) if (m.owner === e) mine.add(m.name);
+    seen[e] = { metrics: [...mine], dashboards: [...sharedWith.get(e)!.dashboards] };
+  }
+
+  return {
+    slug: c.slug, name: w.name, timeZone: c.timeZone, yearStart: c.yearStart, acceptsOffers: w.acceptsOffers === true,
+    people: c.people.map((p) => ({ email: email.get(p.id)!, name: p.name, role: roleOf.get(p.id)! })),
+    groups: c.groups.map((g) => ({ name: g.name, members: g.members.map((m) => email.get(m)!) })),
+    metrics, dashboards, shares, seen,
+    theme: { name: c.theme.name, tokens: c.theme.tokens as Record<string, unknown>, logo: (c.theme.slides.logo as string | null) ?? null },
+  };
+}
+
+/** What the file's side says about Offers: one for each Metric offered and each Workspace that takes it, when the Runner makes it
+ * (the Metric's owner is one of the file's made-up people); and what is left out, for the "not compared" list. */
+function expectedOffers(file: ExpandedShowcase, compiled: CompiledWorkspace[], sides: SideWorkspace[]): { offers: SideOffer[]; notMade: number } {
+  const offers: SideOffer[] = [];
+  let notMade = 0;
+  const slugs = new Set(compiled.map((c) => c.slug));
+  file.workspaces.forEach((w, i) => {
+    const c = compiled[i]!, side = sides[i]!;
+    for (const o of w.offers ?? []) {
+      for (const id of o.metrics) {
+        const m = side.metrics.find((x) => x.name === c.metrics.find((y) => y.id === id)?.name);
+        if (!m) continue;
+        for (const to of o.to) {
+          if (!slugs.has(to)) continue;
+          if (m.owner === null) notMade++;
+          else offers.push({ source: c.slug, metric: m.name, target: to });
+        }
+      }
+    }
+  });
+  return { offers, notMade };
+}
+
+/** The live side of one stored Workspace. */
+async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[]): Promise<SideWorkspace> {
+  const id = row.id as string;
+  const [profiles, memberships, groups, metrics, observations, dashboards, widgets, shares, themes] = await Promise.all([
+    read<Row[]>(db().from("profiles").select("id, name, email").eq("made_up_in", id), "The people"),
+    read<Row[]>(db().from("memberships").select("user_id, role").eq("workspace_id", id), "The people's roles"),
+    getGroups(id, true),
+    getMetrics(id),
+    getObservations(id),
+    read<Row[]>(db().from("dashboards").select("id, name").eq("workspace_id", id).order("id"), "The dashboards"),
+    read<Row[]>(db().from("widgets").select("id, dashboard_id, template, metric_ids, x, y").eq("workspace_id", id).not("dashboard_id", "is", null).order("id"), "The widgets"),
+    read<Row[]>(db().from("shares").select("object_type, object_id, user_id, group_id, role").eq("workspace_id", id), "The Shares"),
+    read<Row[]>(db().from("themes").select("name, tokens, slides").eq("workspace_id", id).eq("is_default", true), "The Theme"),
+  ]);
+  const roles = new Map(memberships.map((m) => [m.user_id as string, m.role as string]));
+  const emailOf = new Map(profiles.map((p) => [p.id as string, String(p.email ?? "").toLowerCase()]));
+  const groupName = new Map(groups.map((g) => [g.id, g.name] as const));
+  const metricName = new Map(metrics.map((m) => [m.id, m.name] as const));
+  const dashboardName = new Map(dashboards.map((d) => [d.id as number, d.name as string]));
+
+  // The file's Metric ids in a stored formula: `{slug}` was written for `{id}`; the other way round is what the file says.
+  const slugToName = new Map(metrics.map((m) => [m.slug, m.name] as const));
+  const sideMetrics: SideMetric[] = metrics.map((m) => ({
+    name: m.name, unit: m.unit, format: m.format, decimals: m.decimals, unitPosition: m.unit_position, period: m.period, polarity: m.polarity, aggregation: m.aggregation,
+    formula: m.formula === null ? null : m.formula.replace(/\{([^}]+)\}/g, (all, s: string) => (slugToName.has(s) ? `{${slugToName.get(s)}}` : all)),
+    targetMin: m.target_min ?? null, targetMax: m.target_max ?? null,
+    owner: emailOf.get(m.owner_id) ?? null,
+    values: observations.filter((o) => o.metric_id === m.id).map((o) => ({ period: String(o.period_start).slice(0, 10), value: o.value })),
+  }));
+
+  // What each of the file's made-up people sees, as the core answers for that person.
+  const seen: SideWorkspace["seen"] = {};
+  for (const p of profiles) {
+    const email = String(p.email ?? "").toLowerCase();
+    if (!expectedPeople.includes(email)) continue;
+    const [m, d] = await Promise.all([visibleMetricIds(id, p.id as string, metrics), visibleDashboards(id, p.id as string, undefined, true)]);
+    seen[email] = { metrics: [...m].map((x) => metricName.get(x) ?? `#${x}`), dashboards: d.map((x) => x.name) };
+  }
+
+  const theme = (themes[0] ?? { name: "", tokens: {}, slides: {} }) as { name: string; tokens: Record<string, unknown>; slides: { logo?: string | null } };
+  const orderedWidgets = [...widgets].sort((a, b) => (a.y as number) - (b.y as number) || (a.x as number) - (b.x as number) || (a.id as number) - (b.id as number));
+  return {
+    slug: String(row.showcase_slug), name: String(row.name), timeZone: String(row.time_zone), yearStart: Number(row.year_start_month), acceptsOffers: row.accepts_offers === true,
+    people: profiles.map((p) => ({ email: emailOf.get(p.id as string)!, name: String(p.name), role: roles.get(p.id as string) ?? "none" })),
+    groups: groups.filter((g) => !g.everyone).map((g) => ({ name: g.name, members: g.members.map((u: string) => emailOf.get(u) ?? u) })),
+    metrics: sideMetrics,
+    dashboards: dashboards.map((d) => ({ name: d.name as string, widgets: orderedWidgets.filter((w) => w.dashboard_id === d.id).map((w) => ({ view: String(w.template), metrics: ((w.metric_ids as number[]) ?? []).map((x) => metricName.get(x) ?? `#${x}`) })) })),
+    shares: shares.flatMap((s): SideShare[] => {
+      const of = s.object_type === "metric" ? `metric:${metricName.get(s.object_id as number) ?? s.object_id}` : s.object_type === "dashboard" ? `dashboard:${dashboardName.get(s.object_id as number) ?? s.object_id}` : null;
+      if (of === null) return [];
+      return [{ of, with: s.user_id ? `person:${emailOf.get(s.user_id as string) ?? s.user_id}` : `group:${groupName.get(s.group_id as number) ?? s.group_id}`, role: String(s.role) }];
+    }),
+    seen,
+    theme: { name: theme.name, tokens: theme.tokens, logo: theme.slides?.logo ?? null },
+  };
+}
+
+/** The file's own Metric ids in a formula, as the compiler holds them: names are what both sides share, so the file's `{id}` is
+ * read as the Metric's name here. */
+function formulaByName(formula: string | null, names: Map<string, string>): string | null {
+  return formula === null ? null : formula.replace(/\{([^}]+)\}/g, (all, k: string) => (names.has(k) ? `{${names.get(k)}}` : all));
+}
+
+/** Reads the live Showcase and compares it with the file; changes nothing. The caller has checked who may and that Showcases are on.
+ * `ctx.now` must be the day the Showcase was built (a Metric's newest period is that day's). */
+export async function verifyLive(showcase: string, file: ExpandedShowcase, ctx: CompileContext): Promise<VerifyReport> {
+  const compiled = file.workspaces.map((w) => compileWorkspace(file, w, ctx));
+  const sides = file.workspaces.map((w, i) => {
+    const side = expectedWorkspace(showcase, compiled[i]!, w);
+    const names = new Map(compiled[i]!.metrics.map((m) => [m.id, m.name] as const));
+    return { ...side, metrics: side.metrics.map((m) => ({ ...m, formula: formulaByName(m.formula, names) })) };
+  });
+  const { offers, notMade } = expectedOffers(file, compiled, sides);
+  const expected: SideShowcase = { organisation: file.organisation.name.slice(0, 120), workspaces: sides, offers, workspaceCount: file.workspaces.length };
+
+  const orgs = await read<Row[]>(db().from("organisations").select("id, name").eq("showcase_id", showcase), "The Organisation");
+  const rows = await read<Row[]>(db().from("workspaces").select("id, name, time_zone, year_start_month, accepts_offers, showcase_slug").eq("showcase_id", showcase).order("showcase_slug"), "The Workspaces");
+  const live: SideWorkspace[] = [];
+  for (const row of rows) {
+    const want = sides.find((s) => s.slug === row.showcase_slug);
+    live.push(await liveWorkspace(showcase, row, want?.people.map((p) => p.email) ?? []));
+  }
+  const slugOf = new Map(rows.map((r) => [r.id as string, r.showcase_slug as string]));
+  const ids = rows.map((r) => r.id as string);
+  const offerRows = ids.length ? await read<Row[]>(db().from("offers").select("source_workspace_id, target_workspace_id, metric_id").in("source_workspace_id", ids).is("withdrawn_at", null), "The Offers") : [];
+  const found: SideOffer[] = [];
+  for (const o of offerRows) {
+    const at = rows.find((r) => r.id === o.source_workspace_id)!;
+    const name = (await getMetrics(at.id as string)).find((m) => m.id === o.metric_id)?.name ?? `#${o.metric_id}`;
+    found.push({ source: slugOf.get(at.id as string)!, metric: name, target: slugOf.get(o.target_workspace_id as string) ?? String(o.target_workspace_id) });
+  }
+  const foundSide: SideShowcase = { organisation: (orgs[0]?.name as string | undefined) ?? null, workspaces: live, offers: found, workspaceCount: rows.length };
+
+  // What the file asks for that nothing builds yet: said, counted, never skipped without a word.
+  const notCompared: NotCompared[] = [
+    { what: "decks", count: file.workspaces.reduce((n, w) => n + (w.decks?.length ?? 0), 0), why: "not built" },
+    { what: "connectors", count: file.workspaces.reduce((n, w) => n + (w.connectors?.length ?? 0), 0), why: "not built (intent only)" },
+    { what: "dashboard owners", count: file.workspaces.reduce((n, w) => n + (w.dashboards ?? []).filter((d) => d.owner).length, 0), why: "not built (a dashboard belongs to the Workspace's Owner)" },
+    { what: "Workspace profile fields (industry, country, currency, number style)", count: file.workspaces.reduce((n, w) => n + [w.industry, w.country, w.currency, w.numberStyle].filter((x) => x !== undefined).length, 0), why: "not built" },
+    { what: "Offers whose Metric has no made-up owner", count: notMade, why: "not made by design" },
+    { what: "Shares of decks", count: file.workspaces.reduce((n, w) => n + (w.shares ?? []).filter((s) => s.deck !== undefined).length, 0), why: "not built (decks are not)" },
+  ];
+  return compareShowcase(showcase, expected, foundSide, notCompared);
+}

@@ -10,7 +10,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import { ASSISTANT_SCOPES, Forbidden, KEY_ONLY_SCOPES, type Actor, type KeyActor, type Scope } from "./actor";
-import { actorOfKey, checkKeyRequest, hash, KEY_ROW, revokeAccessKey } from "./access-keys";
+import { actorOfKey, assertKeysAllowed, checkKeyRequest, hash, KEY_ROW, revokeAccessKey } from "./access-keys";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { audit, recordAudit } from "./audit-log";
 import { trialLimitMessage } from "./trials";
@@ -210,6 +210,7 @@ export async function approveConnection(actor: Actor, params: Record<string, unk
   if (ids.includes(DEMO_WORKSPACE_ID)) throw new Error("The demo has no assistants: connect one to your own workspace.");
   if (!ids.includes(defaultId)) throw new Error("Pick one of the ticked workspaces as the default.");
   const mine = await personsWorkspaces(actor.personId, ids);
+  for (const id of ids) await assertKeysAllowed(id);
   let expires = "";
   const rows = asked.map((r, i) => {
     const m = mine.get(ids[i]);
@@ -630,6 +631,7 @@ export async function addWorkspaceToConnection(actor: Actor, to: { connectionId:
   const m = UUID.test(ws) ? (await personsWorkspaces(actor.personId, [ws])).get(ws) : undefined;
   if (!m) throw new Error("Pick one of your own workspaces.");
   const inThere: Actor = { personId: actor.personId, workspaceId: ws, role: m.role };
+  await assertKeysAllowed(ws);
   // The end date is the connection's; only the scopes are checked here (any valid date passes).
   const checked = checkKeyRequest(inThere, scopes, tomorrow(), { assistant: true });
   const connectionId = "keyId" in to ? await upgradeLegacyConnection(actor, to.keyId) : (await ownConnection(actor, to.connectionId)).id;

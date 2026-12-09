@@ -295,7 +295,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF475` | A Total adds up at most 50 Metrics |
 | `ZF476` | Only the owner changes what an open Total adds up; Only the owner opens a Total |
 | `ZF480` | A period keeps at most 50 notes |
-| `ZF490` | An Offer stays inside one Organisation; The demo takes no part in an Offer; This Workspace does not accept Offers |
+| `ZF490` | An Offer stays inside one Organisation; An Offer stays inside one Showcase; The demo takes no part in an Offer; This Workspace does not accept Offers |
 | `ZF491` | The Metric is not the source Workspace's |
 | `ZF492` | A withdrawn Offer does not change; An Offer is never moved to another Metric or Workspace; An Offer keeps the person who made it, or none |
 | `ZF493` | No live Offer of this Metric to this Workspace |
@@ -318,6 +318,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF4P2` | practice_refused:; practice_refused:memberships; practice_refused:practice_ways; practice_refused:profiles |
 | `ZF4Q1` | This person has the most Pack Drafts one may have |
 | `ZF4Q2` | This person may have no Pack Draft in this Workspace |
+| `ZF4S0` | showcase_mark_is_fixed |
 | `ZF538` | Too many open Share Proposals. |
 | `ZF539` | Too many Share Proposals today. |
 <!-- /generated:refusal-codes -->

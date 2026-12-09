@@ -12,7 +12,7 @@ import { assertFeature } from "@ziffr/core/feature-access";
 import { signInvitationStopToken } from "@ziffr/core/invitation-stop";
 import { isAddress, mailboxKey, sendMail, type MailTransport } from "@ziffr/core/mail";
 import { claimTrialReleaseMail } from "@ziffr/core/trial-release-lists";
-import { neverRouted } from "@ziffr/core/practice";
+import { assertMayLeave, neverRouted } from "@ziffr/core/practice";
 import { openRows, sealRow } from "@ziffr/core/sealed-columns";
 import { sendingLimit } from "@ziffr/core/sending-limit";
 import { assertOwner, ownList } from "./release-lists";
@@ -53,6 +53,8 @@ export async function inviteRecipient(actor: Actor, listId: string, address: str
   assertOwner(actor);
   await assertFeature(actor, "release_lists");
   const list = await ownList(actor, listId);
+  // A Showcase Workspace invites nobody.
+  await assertMayLeave(actor.workspaceId, "invitation");
   const to = exactAddress(String(address ?? ""));
   if (!isAddress(to) || neverRouted(to)) throw new Refused("Enter one email address.");
   const domain = await assertPublisherDomainLive(actor, { resolveTxt: deps.resolveTxt });

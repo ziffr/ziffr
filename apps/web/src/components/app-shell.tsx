@@ -102,7 +102,7 @@ export function AppShell(props: React.ComponentProps<typeof Shell> & { phoneBloc
   return <PhoneMenuProvider on={phoneBlock.on} serverPhone={phoneBlock.phone}><Shell {...rest} /></PhoneMenuProvider>;
 }
 
-function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHref = "/dashboards", account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, upgrade, children }: { workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; pinned: Pinned[]; due: number | Promise<number>; dashboardsHref?: string; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; upgrade?: UpgradeOffer | null; children: React.ReactNode }) {
+function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHref = "/dashboards", account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, upgrade, brand = null, children }: { brand?: { name: string; logo: string | null } | null; workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; pinned: Pinned[]; due: number | Promise<number>; dashboardsHref?: string; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; upgrade?: UpgradeOffer | null; children: React.ReactNode }) {
   const path = usePathname();
   const home = useIsHome();
   const { on, go } = usePressed(path);
@@ -122,7 +122,7 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
         <Sidebar aria-label="Sidebar">
           <SidebarHeader>
             <SidebarBrand />
-            <WorkspaceSwitcher account={account} />
+            <WorkspaceSwitcher account={account} logo={brand?.logo ?? null} />
             <SidebarItem icon={<Search aria-hidden />} label="Search" tooltip="Search (Ctrl+K)" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))} aria-keyshortcuts="Control+K Meta+K" className="border border-sidebar-border" hintOnly badge={<kbd className="font-sans text-xs text-muted-foreground">⌘K</kbd>} />
           </SidebarHeader>
           <SidebarContent>
@@ -151,6 +151,7 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
           <header className="flex min-h-13 flex-wrap items-center gap-x-3 gap-y-1 px-4 max-md:border-b max-md:border-border md:min-h-12 md:px-3">
             <SidebarTrigger className="hidden md:flex" />
             <Link href="/" className="inline-flex min-h-11 min-w-11 items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"><Wordmark /></Link>
+            {brand?.logo && <WorkspaceLogo src={brand.logo} name={brand.name} className="h-8 max-w-[9rem] md:hidden" />}
             {/* The demo's controls live in the sidebar footer like the signed-in menu; phones have no sidebar, so they keep this row. */}
             {demo && <div className="ml-auto flex items-center md:hidden">{demo}</div>}
             {/* Help opens in the side panel: for this screen from here, at the list of chapters from the sidebar's Help entry. */}
@@ -233,13 +234,21 @@ function SidebarBrand() {
   );
 }
 
+/** The Workspace's logo: always an image from the cacheable logo address, never markup; it is scaled down to fit and keeps
+ * its proportions. An empty `name` is for where the Workspace's name stands next to it. */
+function WorkspaceLogo({ src, name, className }: { src: string; name: string; className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element -- a small picture at its own address, served with a year's cache
+  return <img src={src} alt={name} data-workspace-logo="" className={cn("shrink-0 object-contain", className)} />;
+}
+
 /** Under the wordmark: which Workspace this is, and the way to switch; in the demo only its name. */
-function WorkspaceSwitcher({ account }: { account: Account | null }) {
+function WorkspaceSwitcher({ account, logo }: { account: Account | null; logo: string | null }) {
   const { collapsed } = useSidebar();
   const [pending, start] = useTransition();
   const current = account?.workspaces.find((w) => w.id === account.current);
   const name = account ? (current?.name ?? "Workspace") : "Northwind Goods";
-  const tile = <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">{account ? name[0]?.toUpperCase() : <FlaskConical className="size-3.5" />}</span>;
+  // The Workspace's own logo, where its default Theme has one, in place of the initial (spec 0098 decision 18).
+  const tile = logo ? <WorkspaceLogo src={logo} name="" className="size-7 rounded-md bg-card p-0.5" /> : <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">{account ? name[0]?.toUpperCase() : <FlaskConical className="size-3.5" />}</span>;
   const label = (
     <span className={cn("min-w-0 flex-1 text-left leading-tight", collapsed && "sr-only")}>
       <span className="block truncate text-[13px] font-medium">{name}</span>

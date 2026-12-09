@@ -23,6 +23,7 @@ import type { Metric, Period } from "./types";
 import { periodStart, type YearStart } from "./periods";
 import { yearStartFor, yearStartOf } from "./fiscal-year";
 import { refuseInDemo } from "./demo";
+import { assertKeysAllowed } from "./access-keys";
 import { workspaceToday } from "./workspace-clock";
 
 /** Values one Feed may record in any 24 hours, across all its keys. */
@@ -187,6 +188,7 @@ export async function removeFeedFromMetric(actor: Actor, metricId: number, feedI
  * for its creator, and keeps working after they leave. Returns the secret, which is shown this once. */
 export async function createFeedKey(actor: Actor, feedId: string, input: { name: string; expiresOn: string }): Promise<{ id: number; secret: string }> {
   assertManagesFeeds(actor);
+  await assertKeysAllowed(actor.workspaceId);
   const feed = await liveFeed(actor.workspaceId, feedId);
   const latest = new Date(Date.now() + 365 * DAY).toISOString().slice(0, 10);
   const expires = String(input?.expiresOn ?? "");

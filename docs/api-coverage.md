@@ -405,6 +405,10 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `claimInstallation` (installation-admins.ts): claiming the Installation's first admin seat
 - `addInstallationAdmin` (installation-admins.ts): Installation administration
 - `removeInstallationAdmin` (installation-admins.ts): Installation administration
+- `applyShowcase` (showcase-runner.ts): a command-line step for Installation Admins (`pnpm showcase`), never an API route
+- `teardownShowcase` (showcase-runner.ts): a command-line step for Installation Admins (`pnpm showcase`), never an API route
+- `verifyShowcase` (showcase-runner.ts): a command-line step for Installation Admins (`pnpm showcase`), never an API route
+- `resetShowcase` (showcase-runner.ts): a command-line step for Installation Admins (`pnpm showcase`), never an API route
 - `installLicense` (license.ts): the License page in the Installation admin area (spec 0087); an Installation Admin uploads the file, no program does
 - `tipsResults` (tips-results.ts): counts of Tips sent and done, on the Installation Admin's Usage page (spec 0091); Installation administration, never a key
 - `licenseStatus` (license.ts): the License page; it reads, and notes the end of a License once in the Installation's audit
@@ -702,6 +706,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `handover` (cloud-api.ts): hands a Workspace over, for Ziffr Cloud
 - `organisationPlanStatus` (plan-status.ts): the Activating your plan page's read of the Plan Ziffr Cloud pushed; a signed-in person's page, so a key never reads it
 - `organisationBoughtPlan` (plan-status.ts): the bought plan on the Plan and billing page, for Owners and Admins signed in; a key never reads it
+- `frameBrand` (workspace-brand.ts): the Workspace's default Theme's accent, fonts and logo address for Ziffr's own frame; screen only
 - `planInMenu` (plan-status.ts): whether the app's menu offers Plan and billing; screen only
 - `retentionPreview` (retention-setting.ts): the Metric page's preview; setting a Retention needs the page, the counts and a confirmation, so a program only reads it (spec 0033)
 - `retentionPreviewAll` (retention-setting.ts): the Workspace settings' preview of Apply to existing Metrics (spec 0033)
