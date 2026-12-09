@@ -423,6 +423,8 @@ export type WriteSource = {
   records: AsyncIterable<{ record: WorkspaceExportRecord; line: number }>;
   /** The labels of the Metrics that are Totals, whose records come after them. */
   totals: ReadonlySet<string>;
+  /** Only a Showcase build sets this: a value then keeps the channel its record names (slack, mail and so on) instead of every value being an Import. An ordinary import never does (spec 0098, widening A). */
+  keepSource?: boolean;
   /** Whether a person of the records is the one writing, who owns the Workspace already. */
   isSelf: (person: { id: string; email: string }) => boolean;
   /** Keeps everyone, once everything else is written and their plans are complete. */
@@ -490,7 +492,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
     for (const f of formulas.splice(0)) await writeFormula(actor, { id: f.id, name: f.name }, withSlugs(f.formula, (k) => keys.get(k) ?? "-"));
   };
   const series = new SeriesBuffer(actor);
-  const values = new ValueWriter(workspaceId);
+  const values = new ValueWriter(workspaceId, source.keepSource === true);
 
   const apply = async (r: WorkspaceExportRecord): Promise<void> => {
     switch (r.kind) {
@@ -666,7 +668,10 @@ class SeriesBuffer {
 /** Values written in batches, each sealed for its row under the Workspace's key as every value is, as Imports. */
 export class ValueWriter {
   private rows: { metric: number; r: ValueRecord }[] = [];
-  constructor(private readonly workspaceId: string) {}
+  constructor(private readonly workspaceId: string, private readonly keepSource = false) {}
+  private channel(sourceId: ValueRecord["source"]): { source: string; imported: boolean } {
+    return this.keepSource && sourceId && sourceId !== "import" && sourceId !== "whatsapp" ? { source: sourceId, imported: false } : { source: "web_form", imported: true };
+  }
   async add(metric: number, r: ValueRecord): Promise<void> {
     this.rows.push({ metric, r });
     if (this.rows.length >= VALUE_BATCH) await this.flush();
@@ -681,8 +686,8 @@ export class ValueWriter {
     let next = 0;
     const observations = batch.map((b, i) => ({
       id: ids[i], metric_id: b.metric, period_start: b.r.period, ...written(cipher, "observations", ids[i], b.r.value),
-      // Every value is an Import (history), whatever Source the file says.
-      submitter_id: null, source: "web_form", imported: true, created_at: b.r.recordedAt ?? new Date().toISOString(),
+      // Every value is an Import (history), whatever Source the file says; only a Showcase build keeps a channel the app stores (no WhatsApp value exists yet, so that stays an Import).
+      submitter_id: null, ...this.channel(b.r.source), created_at: b.r.recordedAt ?? new Date().toISOString(),
       // Who sent it stays as a name, sealed for the value's row (an id of the old Workspace would mean nothing here).
       submitted_by_name: b.r.submittedBy === undefined ? null : cipher.seal({ table: "observations", column: "submitted_by_name", row: ids[i] }, b.r.submittedBy),
       // And who entered it for them, the same way (spec 0046): shown on the Metric page only, never to Guests.

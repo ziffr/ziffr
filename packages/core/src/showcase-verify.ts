@@ -8,6 +8,9 @@ import { getGroups, visibleDashboards, visibleMetricIds } from "./access";
 import { db } from "./db";
 import { compareShowcase, type NotCompared, type SideDashboard, type SideMetric, type SideOffer, type SideShare, type SideShowcase, type SideWorkspace, type VerifyReport } from "./showcase-verify-compare";
 import { compileWorkspace, type CompileContext, type CompiledWorkspace } from "./showcase-compile";
+import { otherNamesFrom } from "./other-names";
+import { openRows } from "./sealed-columns";
+import { readLinks, readTags } from "./tag-rows";
 import { getMetrics, getObservations } from "./workspace-data";
 
 type Row = Record<string, unknown>;
@@ -36,6 +39,12 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
     return {
       name: m.name, unit: m.unit, format: m.format, decimals: f.decimals ?? null, unitPosition: f.unitPosition ?? null, period: m.period, polarity: m.polarity, aggregation: m.aggregation,
       formula: m.formula, targetMin: f.targetMin ?? null, targetMax: f.targetMax ?? null, owner: ownerEmail(metricRecord.get(m.id)!.owner), values: m.values,
+      ...(m.sources.length ? { sources: Object.fromEntries(m.sources.map((s) => [s.period, s.source])) } : {}),
+      ...(m.targets.length ? { targets: Object.fromEntries(m.targets.map((s) => [s.period, s.value])) } : {}),
+      ...(m.projections.length ? { projections: Object.fromEntries(m.projections.map((s) => [s.period, s.value])) } : {}),
+      ...(m.tags.length ? { tags: m.tags } : {}),
+      ...(m.otherNames.length ? { otherNames: m.otherNames } : {}),
+      ...(m.submitters.length ? { submitters: m.submitters.map((p) => email.get(p)!).filter(Boolean) } : {}),
     };
   });
 
@@ -114,7 +123,7 @@ function expectedOffers(file: ExpandedShowcase, compiled: CompiledWorkspace[], s
 /** The live side of one stored Workspace. */
 async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[]): Promise<SideWorkspace> {
   const id = row.id as string;
-  const [profiles, memberships, groups, metrics, observations, dashboards, widgets, shares, themes] = await Promise.all([
+  const [profiles, memberships, groups, metrics, observations, dashboards, widgets, shares, themes, seriesRows, tagRows, tagLinks, tokenRows] = await Promise.all([
     read<Row[]>(db().from("profiles").select("id, name, email").eq("made_up_in", id), "The people"),
     read<Row[]>(db().from("memberships").select("user_id, role").eq("workspace_id", id), "The people's roles"),
     getGroups(id, true),
@@ -124,7 +133,12 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     read<Row[]>(db().from("widgets").select("id, dashboard_id, template, metric_ids, x, y").eq("workspace_id", id).not("dashboard_id", "is", null).order("id"), "The widgets"),
     read<Row[]>(db().from("shares").select("object_type, object_id, user_id, group_id, role").eq("workspace_id", id), "The Shares"),
     read<Row[]>(db().from("themes").select("name, tokens, slides").eq("workspace_id", id).eq("is_default", true), "The Theme"),
+    read<Row[]>(db().from("series_values").select("id, metric_id, kind, period_start, value, value_sealed").eq("workspace_id", id).range(0, 49999), "The targets and projections"),
+    readTags(id),
+    readLinks(id),
+    read<Row[]>(db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", id).range(0, 49999), "The submitters"),
   ]);
+  const series = await openRows("series_values", id, seriesRows);
   const roles = new Map(memberships.map((m) => [m.user_id as string, m.role as string]));
   const emailOf = new Map(profiles.map((p) => [p.id as string, String(p.email ?? "").toLowerCase()]));
   const groupName = new Map(groups.map((g) => [g.id, g.name] as const));
@@ -139,6 +153,13 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     targetMin: m.target_min ?? null, targetMax: m.target_max ?? null,
     owner: emailOf.get(m.owner_id) ?? null,
     values: observations.filter((o) => o.metric_id === m.id).map((o) => ({ period: String(o.period_start).slice(0, 10), value: o.value })),
+    // An Import reads as "import", whatever channel it was recorded under (as the Workspace Export does).
+    sources: Object.fromEntries(observations.filter((o) => o.metric_id === m.id).map((o) => [String(o.period_start).slice(0, 10), o.imported ? "import" : o.source])),
+    targets: Object.fromEntries(series.filter((s) => s.metric_id === m.id && s.kind === "target" && typeof s.value === "number").map((s) => [String(s.period_start).slice(0, 10), s.value as number])),
+    projections: Object.fromEntries(series.filter((s) => s.metric_id === m.id && s.kind === "projection" && typeof s.value === "number").map((s) => [String(s.period_start).slice(0, 10), s.value as number])),
+    tags: tagLinks.filter((l) => l.metric_id === m.id).map((l) => tagRows.find((t) => t.id === l.tag_id)?.name ?? ""),
+    otherNames: otherNamesFrom(m.other_names),
+    submitters: tokenRows.filter((t) => t.metric_id === m.id).map((t) => emailOf.get(t.submitter_id as string) ?? ""),
   }));
 
   // What each of the file's made-up people sees, as the core answers for that person.
@@ -211,6 +232,9 @@ export async function verifyLive(showcase: string, file: ExpandedShowcase, ctx: 
     { what: "dashboard owners", count: file.workspaces.reduce((n, w) => n + (w.dashboards ?? []).filter((d) => d.owner).length, 0), why: "not built (a dashboard belongs to the Workspace's Owner)" },
     { what: "Workspace profile fields (industry, country, currency, number style)", count: file.workspaces.reduce((n, w) => n + [w.industry, w.country, w.currency, w.numberStyle].filter((x) => x !== undefined).length, 0), why: "not built" },
     { what: "Offers whose Metric has no made-up owner", count: notMade, why: "not made by design" },
+    { what: "notes on values", count: file.workspaces.reduce((n, w) => n + w.metrics.reduce((k, m) => k + (m.points ?? []).filter((p) => p.note).length, 0), 0), why: "built through the note store, not read back here" },
+    { what: "Totals", count: file.workspaces.reduce((n, w) => n + w.metrics.filter((m) => m.totalOf).length, 0), why: "built; the parts are not read back here" },
+    { what: "recording days and who entered a value", count: file.workspaces.reduce((n, w) => n + w.metrics.length, 0), why: "built, not compared" },
     { what: "Shares of decks", count: file.workspaces.reduce((n, w) => n + (w.shares ?? []).filter((s) => s.deck !== undefined).length, 0), why: "not built (decks are not)" },
   ];
   return compareShowcase(showcase, expected, foundSide, notCompared);

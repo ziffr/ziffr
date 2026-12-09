@@ -9,6 +9,14 @@ export type SideValue = { period: string; value: number };
 export type SideMetric = {
   name: string; unit: string; format: string; decimals: number | null; unitPosition: string | null; period: string; polarity: string; aggregation: string;
   formula: string | null; targetMin: number | null; targetMax: number | null; owner: string | null; values: SideValue[];
+  /** What the file states beyond the numbers (widening A); left out where it says nothing. By period: the channel, the target, the projection. */
+  sources?: Record<string, string>;
+  targets?: Record<string, number>;
+  projections?: Record<string, number>;
+  tags?: string[];
+  otherNames?: string[];
+  /** The addresses of the people who fill it in. */
+  submitters?: string[];
 };
 /** One Share as a line of words: of what (`metric:<name>` or `dashboard:<name>`), with whom (`person:<address>` or `group:<name>`), in which role. */
 export type SideShare = { of: string; with: string; role: string };
@@ -110,6 +118,14 @@ function compareMetric(t: Tally, at: string, e: SideMetric, f: SideMetric): void
   if (e.unitPosition !== null) t.one("Metrics", `${at}.unitPosition`, e.unitPosition, f.unitPosition);
   t.one("Targets", `${at}.targetMin`, e.targetMin, f.targetMin);
   t.one("Targets", `${at}.targetMax`, e.targetMax, f.targetMax);
+  // The channel, targets, projections, tags, other names and submitters the file states, each one by one.
+  for (const [p, v] of Object.entries(e.sources ?? {})) t.one("Channels", `${at}.values[${p}].source`, v, f.sources?.[p] ?? "no value");
+  for (const [p, v] of Object.entries(e.targets ?? {})) t.one("Targets", `${at}.targets[${p}]`, v, f.targets?.[p] ?? "none");
+  for (const [p, v] of Object.entries(e.projections ?? {})) t.one("Projections", `${at}.projections[${p}]`, v, f.projections?.[p] ?? "none");
+  const sortedWords = (l: string[] | undefined) => [...(l ?? [])].map((x) => x.trim().toLowerCase()).sort().join(" | ");
+  if (e.tags) t.one("Tags", `${at}.tags`, sortedWords(e.tags), sortedWords(f.tags));
+  if (e.otherNames) t.one("Other names", `${at}.otherNames`, sortedWords(e.otherNames), sortedWords(f.otherNames));
+  for (const who of e.submitters ?? []) t.present("Submitters", `${at}.submitters[${who}]`, true, (f.submitters ?? []).includes(who));
   // Every period and value, exactly. (The format gives a value no source of its own, so there is none to compare.)
   const fv = new Map(f.values.map((v) => [v.period, v.value]));
   const dup = f.values.length - fv.size;
