@@ -62,6 +62,7 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/marketplace.ts": "reads a person asks for, which a Practice Workspace may; no report link is offered there, and the status of a Pack's hand-over is asked only by pack-draft-publish, which refuses a Practice Workspace (marketplace_publish)",
   "packages/core/src/pack-draft-github.ts": "reads a public file a person asks for, which a Practice Workspace may; sends nothing of the Workspace",
   "packages/core/src/feedback-github.ts": "feedback is refused from a Practice Workspace when it is written",
+  "packages/core/src/trial-count.ts": "counts a started trial in the operator's own statistics: only the event's name and the Installation's own address, of no Workspace and no person, and only where ZIFFR_STATS_URL is set (never in the demo or a Practice Workspace, which start no trial)",
   "apps/web/src/lib/turnstile.ts": "the check against bots at sign-in, of no Workspace",
   // In the browser, to Ziffr itself.
   "apps/web/src/app/welcome/import/form.tsx": "the browser, to Ziffr",
