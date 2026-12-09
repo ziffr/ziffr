@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { checkShowcase } from "@ziffr/showcase";
 import { db } from "./db";
 import { applyShowcase, teardownShowcase, verifyShowcase } from "./showcase-runner";
-import { openRows, sealedPatch } from "./sealed-columns";
+import { openRows, sealRow } from "./sealed-columns";
 import { getMetrics, getObservations } from "./workspace-data";
 
 const ctx = { now: new Date("2026-12-09T10:00:00Z"), readFile: () => undefined };
@@ -81,7 +81,8 @@ describe("Showcase File widening A", () => {
     const obs = (await getObservations(ws.id, [sales.id])).find((o) => o.source === "slack" && !o.imported)!;
     await must(db().from("observations").update({ source: "telegram" }).eq("id", obs.id));
     const series = (await openRows("series_values", ws.id, ((await must(db().from("series_values").select("id, metric_id, kind, period_start, value, value_sealed").eq("metric_id", sales.id).eq("kind", "target"))) as { id: number }[]).map((s) => ({ ...s, metric_id: sales.id }))))[0] as unknown as { id: number; period_start: string; value: number };
-    await must(db().from("series_values").update(await sealedPatch("series_values", ws.id, series.id, { value: series.value + 1 })).eq("id", series.id));
+    const sealed = await sealRow("series_values", ws.id, { metric_id: sales.id, kind: "target", period_start: series.period_start, value: series.value + 1 });
+    await must(db().from("series_values").update({ value: sealed.value, value_sealed: sealed.value_sealed }).eq("id", series.id));
 
     const r = await verifyShowcase(admin, ID, file, ctx);
     expect(r.ok).toBe(false);
