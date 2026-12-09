@@ -52,10 +52,10 @@ async function runQuestions(list: Q[]): Promise<void> {
     const r = await one(`q${q.id}`, q.q);
     if (q.id === list[0].id && r.reason === "api_error") { console.error("The model call failed on the first question: the key is missing or rejected, or the service is down. Stopping."); process.exit(2); }
     const lower = r.text.toLowerCase();
-    const srcOk = q.sources.length === 0 || q.sources.some((s) => r.sources.includes(s) || r.text.includes(s));
+    const srcOk = q.sources.length === 0 || q.sources.some((s) => r.sourcePaths.includes(s) || r.text.includes(s));
     const termsOk = q.terms.every((t) => lower.includes(t));
     const forbidden = (q.mustNotContain ?? []).find((re) => new RegExp(re).test(r.text));
-    const why = [!srcOk && `source (got ${r.sources.join(",") || "none"})`, !termsOk && "terms", forbidden && `forbidden ${forbidden}`, r.reason && `cut ${r.reason}`].filter(Boolean).join("; ");
+    const why = [!srcOk && `source (got ${r.sourcePaths.join(",") || "none"})`, !termsOk && "terms", forbidden && `forbidden ${forbidden}`, r.reason && `cut ${r.reason}`].filter(Boolean).join("; ");
     const u = db.prepare("SELECT input_tokens + output_tokens + cache_read + cache_write AS t FROM usage WHERE session = ?").get(`q${q.id}`) as { t: number } | undefined;
     rows.push({ id: q.id, pass: !why, why, cost: r.costUsd, tokens: u?.t ?? 0 });
     console.log(`${why ? "FAIL" : "pass"} #${q.id} ${q.q.slice(0, 50)} ${usd(r.costUsd)} calls=${modelCalls - before}${why ? `  <- ${why}` : ""}`);

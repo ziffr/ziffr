@@ -1,5 +1,5 @@
-// The HTTP face of the Sales Agent (spec 0099 ticket 2): /health, /suggested, /session (Turnstile in, signed token out) and
-// /chat (token in, answer out). Origin, body size, token and per-IP checks run before any model call. It runs behind the
+// The HTTP face of the Sales Agent (spec 0099 ticket 2): /health, /suggested, /session (Turnstile in, signed token out),
+// /chat (token in, answer out) and /lead (token in, one lead row out). Origin, body size, token and per-IP checks run before any model call. It runs behind the
 // reverse proxy, which sets X-Forwarded-For; that header counts only from a proxy listed in TRUSTED_PROXIES. The service listens on
 // 127.0.0.1 unless HOST says otherwise.
 import { readFileSync } from "node:fs";
@@ -9,7 +9,9 @@ import Anthropic from "@anthropic-ai/sdk";
 import { cacheDropStale, cachePrefill, digestHash } from "./cache.ts";
 import type { Chunk } from "./chunks.ts";
 import { handleChat, type ChatContext } from "./chat.ts";
+import { handleLead } from "./lead-route.ts";
 import { loadConfig, type Config } from "./config.ts";
+import { titlesFromChunks } from "./docs-site.ts";
 import { openDb } from "./db.ts";
 import { originAllowed } from "./guard.ts";
 import { clientAddress, ipGroup, ipHash } from "./ip.ts";
@@ -71,6 +73,15 @@ export function makeHandler(cx: ChatContext, suggested: string[]): (req: Incomin
       const r = await handleChat(cx, { session, ipGroup: group, ipHash: hash }, body);
       return send(r.status, { text: r.text, sources: r.sources, refused: r.refused, reason: r.reason });
     }
+    if (req.method === "POST" && req.url === "/lead") {
+      const m = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "");
+      const session = verifyToken(m?.[1], cfg.sessionSecret);
+      if (!session) return send(401, { error: "token" });
+      const body = await readJson(req);
+      if (!body) return send(400, { ok: false, error: "bad_body" });
+      const r = handleLead(cx.db, { session, ipGroup: group, ipHash: hash }, body);
+      return send(r.status, r.body);
+    }
     return send(404, { error: "not_found" });
   };
 }
@@ -88,7 +99,7 @@ function main(): void {
   const known = [...suggested, ...(JSON.parse(readFileSync(join(cfg.buildDir, "cache-questions.json"), "utf8")) as string[])];
   try { console.log(`Answer cache: ${cachePrefill(db, JSON.parse(readFileSync(join(cfg.buildDir, "answers.json"), "utf8")), known, hash, Date.now())} answers`); } catch { console.log("Answer cache: none (no build/answers.json)"); }
   const client = new Anthropic({ maxRetries: 1, timeout: 30_000 });
-  const cx: ChatContext = { cfg, db, index: buildIndex(chunks), client, digest, hash, env: process.env };
+  const cx: ChatContext = { cfg, db, index: buildIndex(chunks), client, digest, hash, env: process.env, titles: titlesFromChunks(chunks) };
   const handler = makeHandler(cx, suggested);
   createServer((req, res) => { handler(req, res).catch((e) => { console.error("request failed", e instanceof Error ? e.message : "unknown"); if (!res.headersSent) res.writeHead(500); res.end(); }); }).listen(cfg.port, cfg.host, () => console.log(`Sales Agent on ${cfg.host}:${cfg.port}`));
 }

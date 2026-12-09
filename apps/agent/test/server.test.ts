@@ -74,3 +74,36 @@ describe("HTTP layers", () => {
     expect((await post("/session", { turnstile: 5 })).status).toBe(403);
   });
 });
+
+describe("POST /lead", () => {
+  const tokenOf = async (): Promise<string> => ((await (await post("/session", { turnstile: "t" })).json()) as { token: string }).token;
+  const lead = (body: unknown, token?: string, headers: Record<string, string> = {}) => post("/lead", body, { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers });
+  it("stores one lead and says ok, with no model call", async () => {
+    const t = await tokenOf();
+    const r = await lead({ email: "Visitor@Example.com", note: "Please call me about the Team plan." }, t);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ ok: true });
+    expect(calls).toBe(0);
+  });
+  it("answers with a code for a bad address, a bad or long note, a bad body", async () => {
+    const t = await tokenOf();
+    expect(await (await lead({ email: "not an address" }, t)).json()).toEqual({ ok: false, error: "invalid_email" });
+    const long = await lead({ email: "a@example.com", note: "x y ".repeat(200) }, t);
+    expect([long.status, await long.json()]).toEqual([400, { ok: false, error: "note_too_long" }]);
+    expect(await (await lead({ email: "a@example.com", note: "hi​there friend" }, t)).json()).toEqual({ ok: false, error: "bad_note" });
+    expect(await (await lead({ email: "a@example.com", note: 5 }, t)).json()).toEqual({ ok: false, error: "bad_body" });
+    expect((await lead("text", t)).status).toBe(400);
+  });
+  it("needs a valid token and an allowed origin", async () => {
+    expect((await lead({ email: "a@example.com" })).status).toBe(401);
+    expect((await lead({ email: "a@example.com" }, "forged.1.x")).status).toBe(401);
+    const t = await tokenOf();
+    expect((await lead({ email: "a@example.com" }, t, { origin: "https://evil.example" })).status).toBe(403);
+  });
+  it("allows one lead per session, then 429 rate_limited", async () => {
+    const t = await tokenOf();
+    expect((await lead({ email: "one@example.com" }, t)).status).toBe(200);
+    const r = await lead({ email: "two@example.com" }, t);
+    expect([r.status, await r.json()]).toEqual([429, { ok: false, error: "rate_limited" }]);
+  });
+});

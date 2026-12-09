@@ -6,18 +6,23 @@ import { cacheGet } from "./cache.ts";
 import type { Config } from "./config.ts";
 import { filterMessage, parseConversation } from "./guard.ts";
 import { dailyCapReached, ipRequestAllowed, killSwitchOn, recordUsage, sessionState } from "./limits.ts";
+import { isAllowed } from "./corpus.ts";
 import { captureLead } from "./leads.ts";
 import { searchDocs } from "./search.ts";
+import { sourceLinks, type SourceLink } from "./docs-site.ts";
 
 /** Everything the chat handler needs, built once at start. */
 export interface ChatContext {
   cfg: Config; db: DatabaseSync; index: DatabaseSync; client: ModelClient; digest: string; hash: string; env: Record<string, string | undefined>;
+  /** Page title per docs path (from the chunks), for source links; a missing one falls back to the file name. */
+  titles?: ReadonlyMap<string, string>;
 }
 
-/** The reply to the widget. `refused` is true when no model was called. */
-export interface ChatReply { status: number; text: string; sources: string[]; refused: boolean; reason?: string; cached?: boolean; costUsd: number }
+/** The reply to the widget. `refused` is true when no model was called. `sources` are links on docs.ziffr.net (never repo paths);
+ * `sourcePaths` are the allow-listed repo paths behind them, for the test pack only and never sent to a browser. */
+export interface ChatReply { status: number; text: string; sources: SourceLink[]; sourcePaths: string[]; refused: boolean; reason?: string; cached?: boolean; costUsd: number }
 
-const refuse = (status: number, reason: string, text: string): ChatReply => ({ status, text, sources: [], refused: true, reason, costUsd: 0 });
+const refuse = (status: number, reason: string, text: string): ChatReply => ({ status, text, sources: [], sourcePaths: [], refused: true, reason, costUsd: 0 });
 
 /** Handles one message of a verified session. `ipGroup` and `ipHash` come from the caller (the address is never stored). */
 export async function handleChat(cx: ChatContext, who: { session: string; ipGroup: string; ipHash: string }, body: unknown, nowMs = Date.now()): Promise<ChatReply> {
@@ -39,7 +44,7 @@ export async function handleChat(cx: ChatContext, who: { session: string; ipGrou
 
   if (conv.turns.length === 1) {
     const hit = cacheGet(cx.db, last, cx.hash);
-    if (hit) return { status: 200, text: hit, sources: [], refused: false, cached: true, costUsd: 0 };
+    if (hit) return { status: 200, text: hit, sources: [], sourcePaths: [], refused: false, cached: true, costUsd: 0 };
   }
   const res = await answer({
     client: cx.client, digest: cx.digest, search: (q) => searchDocs(cx.index, q), sessionTokens: state.tokens, sessionTokenCap: cx.cfg.sessionTokenCap, bookingUrl: cx.cfg.bookingUrl,
@@ -49,5 +54,5 @@ export async function handleChat(cx: ChatContext, who: { session: string; ipGrou
   for (const a of alerts) console.warn(`Sales Agent: ${a}% of the daily spend cap reached.`);
   // Live answers are never cached (the cache is filled offline from known questions); an unanswered question goes to the list for the docs.
   if (res.cut === "loop_limit" || /do not have (the|an) (price|answer)/i.test(res.text)) cx.db.prepare("INSERT INTO unanswered (ts, question) VALUES (?,?)").run(nowMs, last.slice(0, 500));
-  return { status: 200, text: res.text, sources: res.sources, refused: false, reason: res.cut ?? undefined, costUsd: res.costUsd };
+  return { status: 200, text: res.text, sources: sourceLinks(res.sources, cx.titles), sourcePaths: res.sources.filter(isAllowed), refused: false, reason: res.cut ?? undefined, costUsd: res.costUsd };
 }

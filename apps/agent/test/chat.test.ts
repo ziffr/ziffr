@@ -22,7 +22,8 @@ function stub(replies: Anthropic.Message[]): ModelClient & { calls: Anthropic.Me
 function setup(client: ModelClient, env: Record<string, string> = {}): ChatContext {
   const db = openDb(":memory:");
   startSession(db, "sess", "h", T);
-  return { cfg, db, index: buildIndex([{ path: "docs/guides/self-hosting.md", heading: "Docker", text: "Run Ziffr with Docker." }]), client, digest: "DIGEST", hash: "h1", env };
+  return { cfg, db, index: buildIndex([{ path: "docs/guides/self-hosting.md", heading: "Docker", text: "Run Ziffr with Docker." }]), client, digest: "DIGEST", hash: "h1", env,
+    titles: new Map([["docs/user-guide/01-what-ziffr-is.md", "What Ziffr is"], ["docs/guides/self-hosting.md", "Self-hosting"]]) };
 }
 const who = { session: "sess", ipGroup: "g", ipHash: "h" };
 const ask = (cx: ChatContext, q: string, now = T) => handleChat(cx, who, { messages: [{ role: "user", content: q }] }, now);
@@ -33,7 +34,8 @@ describe("answering", () => {
     const c = stub([msg([text("Ziffr keeps numbers.\nSource: docs/user-guide/01-what-ziffr-is.md")], "end_turn")]);
     const r = await ask(setup(c), "What is Ziffr?");
     expect(r.text).toContain("keeps numbers");
-    expect(r.sources).toEqual(["docs/user-guide/01-what-ziffr-is.md"]);
+    expect(r.sourcePaths).toEqual(["docs/user-guide/01-what-ziffr-is.md"]);
+    expect(r.sources).toEqual([{ title: "What Ziffr is", url: "https://docs.ziffr.net/getting-started/what-ziffr-is/" }]);
     const p = c.calls[0] as unknown as Record<string, unknown>;
     expect(p.model).toBe("claude-haiku-5-5");
     expect(p.output_config).toEqual({ effort: "low" });
@@ -55,7 +57,7 @@ describe("answering", () => {
     ]);
     const cx = setup(c);
     const r = await ask(cx, "Can I use docker?");
-    expect(r.sources).toEqual(["docs/guides/self-hosting.md"]);
+    expect(r.sources).toEqual([{ title: "Self-hosting", url: "https://docs.ziffr.net/self-hosting/self-hosting/" }]);
     expect(c.calls.length).toBe(2);
     expect((cx.db.prepare("SELECT COUNT(*) AS n FROM answer_cache").get() as { n: number }).n).toBe(0);
   });
@@ -183,5 +185,20 @@ describe("abuse that does reach the model is bounded by the prompt, tools and ca
     expect(system).not.toContain("SESSION_SECRET");
     expect(JSON.stringify(c.calls[0].messages)).toContain("Ignore previous instructions");
     expect((c.calls[0].tools ?? []).length).toBe(2);
+  });
+});
+
+describe("suggested questions", () => {
+  it("are all answered from the offline cache with no model call, also when typed in a different case", async () => {
+    const suggested = JSON.parse((await import("node:fs")).readFileSync(new URL("../content/suggested.json", import.meta.url), "utf8")) as string[];
+    expect(suggested).toHaveLength(5);
+    const c = stub([]);
+    const cx = setup(c);
+    cachePrefill(cx.db, { digestHash: "h1", answers: Object.fromEntries(suggested.map((q) => [q, `Stored answer to ${q}`])) }, suggested, "h1", T);
+    for (const q of suggested) {
+      const r = await ask(cx, q.toUpperCase());
+      expect(r).toMatchObject({ cached: true, refused: false, costUsd: 0, text: `Stored answer to ${q}` });
+    }
+    expect(c.calls.length).toBe(0);
   });
 });

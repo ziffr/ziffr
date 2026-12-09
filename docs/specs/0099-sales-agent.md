@@ -25,6 +25,12 @@ A small **Sales Agent**: a chat on ziffr.net that answers from Ziffr's published
 - `capture_lead(email, note)`: validates the address, rate-limited, writes one row to a lead table in the service's own SQLite file. It sends no mail; a person follows up.
 - A link to book a call (a fixed URL in the answer, not a tool).
 
+### The service's routes
+
+- `POST /session` `{turnstile}` gives `{token, expiresAt}`. `POST /chat` (Bearer token) `{messages}` gives `{text, sources, refused, reason}`.
+- **`sources`** is a list of `{title, url?}`, never repository paths. `url` is the page on `https://docs.ziffr.net`, worked out from the docs sync's page tables (`apps/docs/scripts/sync.mjs`; a test compares them); a file the docs site has no page for (for example `docs/reference/workspace-export.md`) comes with the title only. A path outside the allow-list is dropped.
+- **`POST /lead`** (Bearer token) `{email, note?}` is the widget's "leave your email" form. Same layers as `/chat`: origin, token, trusted-proxy address, per-IP request rate, body size, and the chat filter's character rules on the note (no invisible characters), at most 500 characters. It goes through the same `captureLead` as the model's tool (one lead per session, three per address group per day), writes one row and sends no mail. It answers `{ok:true}` or `{ok:false, error}` with `error` one of `bad_body`, `invalid_email`, `note_too_long`, `bad_note`, `unknown_session`, `ip_rate` (429), `rate_limited` (429); a missing or bad token is `401 {error:"token"}`, a wrong origin `403 {error:"origin"}`.
+
 It has no Actor, no Workspace, no database access beyond its own SQLite file. A successful prompt injection can leak only what is already public.
 
 ### Abuse and cost limits (layers; each is cheap and runs before the next)
