@@ -48,7 +48,7 @@ try {
   const bar = page.getByRole("status").filter({ hasText: "Showcase:" });
   check("the visit line shows who is signed in", (await bar.count()) > 0 && /signed in as/.test(await bar.first().innerText()), await page.locator("body").innerText().then((t) => t.slice(0, 200)));
 
-  await page.goto(`${app}/dashboards`);
+  await page.goto(`${app}/metrics`);
   await page.waitForLoadState("networkidle");
   const text = await page.locator("body").innerText();
   check(`the person sees the file's Metric "${metric}"`, text.includes(metric), text.slice(0, 200));
@@ -61,7 +61,7 @@ try {
   await page.keyboard.press("Escape");
 
   // The paths a visit never opens go back to the front page.
-  for (const path of ["/settings/keys", "/settings/your-webhooks", "/settings/assistants", "/settings/profile", "/settings/plan", "/installation", "/my-data", "/first-steps", "/welcome", "/oauth/authorize", "/mcp"]) {
+  for (const path of ["/settings/keys", "/settings/your-webhooks", "/settings/assistants", "/settings/profile", "/settings/plan", "/installation", "/my-data", "/first-steps", "/welcome", "/oauth/authorize"]) {
     await page.goto(`${app}${path}`);
     check(`${path} is closed to a visit`, new URL(page.url()).pathname === "/", page.url());
   }

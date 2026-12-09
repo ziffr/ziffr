@@ -8,6 +8,7 @@ import { withoutNestedTagSources } from "./tag-source";
 import { tagWidgetCount } from "./tag-lists";
 import { randomBytes } from "node:crypto";
 import { db } from "./db";
+import { assertNotMadeUp } from "./made-up-person";
 import { openOne, openRows, reserveIds } from "./sealed-columns";
 import { mapViewWords, openFrozenData, opening, openObject, sealFrozenData, sealing, sealObject } from "./sealed-words";
 import { inFontSet } from "./font-sets";
@@ -543,6 +544,7 @@ function frozenCopy(view: ViewPayload, rests: LinkData["rests"]): ViewPayload {
  * dashboard, `snapshotId` makes it show one of its shown Snapshots (spec 0013). A View Link is sharing, so Guests
  * make none. `opts.view` makes a live or frozen link from that very payload (for a dashboard or deck, not a Snapshot). Returns the token. */
 export async function createViewLink(actor: Actor, type: "dashboard" | "deck", id: number, input: { label: string; expires: string; frozen: boolean; snapshotId?: number | null; showNames?: boolean }, opts: { accessKeyId?: number; view?: ViewPayload } = {}): Promise<string> {
+  await assertNotMadeUp(actor, "make a View Link");
   if (input?.snapshotId !== undefined && input?.snapshotId !== null) return createSnapshotLink(actor, id, Number(input.snapshotId), input, opts);
   await assertOwner(actor, type, id);
   assertCan(actor, "share");

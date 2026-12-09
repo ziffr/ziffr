@@ -6,7 +6,17 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { checkShowcaseText } from "@ziffr/showcase";
+import { createAccessKey } from "./access-keys";
+import { addWorkspaceToConnection, approveConnection } from "./assistant-connections";
+import { makeCalendarLink } from "./calendar-links";
 import { db } from "./db";
+import { inviteByEmail } from "./invitations";
+import { assertNotMadeUp } from "./made-up-person";
+import { createPersonalWebhook } from "./personal-webhooks";
+import { setMyAppearance, updateMyProfile } from "./profile";
+import { makeSpreadsheetLink } from "./spreadsheet-links";
+import { createViewLink } from "./view-links";
+import { createWebhook } from "./webhooks";
 import { applyShowcase, teardownShowcase } from "./showcase-runner";
 import { enterShowcase, leaveShowcase, makeShowcaseLink, showcasePeople, showcaseVisitOf, switchShowcasePerson } from "./showcase-visit";
 import { getMetrics } from "./workspace-data";
@@ -150,5 +160,32 @@ describe("what a Showcase session reaches", () => {
     expect(after.length).toBe(0);
     await real.cleanup();
     expect((await getMetrics(p.made_up_in)).length).toBeGreaterThan(0);
+  });
+});
+
+describe("what a made-up person never does, whichever page asks (the core refuses)", () => {
+  it("makes no Webhook, assistant connection, invitation, link or profile change, and no key", async () => {
+    const { ws, people } = await madeUp(ID);
+    const p = who(people, ws, "fund");
+    const actor = { personId: p.id, workspaceId: p.made_up_in, role: "owner" as const };
+    await expect(createWebhook(actor, { name: "w", url: "https://example.test/hook" })).rejects.toThrow(/made-up person cannot make a Webhook/);
+    await expect(createPersonalWebhook(actor, { name: "w", url: "https://example.test/hook" })).rejects.toThrow(/made-up person cannot make a Webhook/);
+    await expect(approveConnection(actor, {}, { scopes: [] } as never)).rejects.toThrow(/made-up person cannot connect an assistant/);
+    await expect(addWorkspaceToConnection(actor, { keyId: 1 }, p.made_up_in, [])).rejects.toThrow(/made-up person cannot connect an assistant/);
+    await expect(inviteByEmail(actor, { email: `x-${randomUUID()}@example.test`, role: "member" }, undefined, false)).rejects.toThrow(/made-up person cannot invite anyone/);
+    await expect(createViewLink(actor, "dashboard", 1, { label: "l", expires: "2099-01-01", frozen: false })).rejects.toThrow(/made-up person cannot make a View Link/);
+    await expect(makeCalendarLink(actor)).rejects.toThrow(/made-up person cannot make a Calendar Link/);
+    await expect(makeSpreadsheetLink(actor, "s", [])).rejects.toThrow(/made-up person cannot make a Spreadsheet Link/);
+    await expect(updateMyProfile(actor, { name: "Someone else" })).rejects.toThrow(/made-up person cannot change a profile/);
+    await expect(setMyAppearance(actor, "dark")).rejects.toThrow(/made-up person cannot change a profile/);
+    await expect(createAccessKey(actor, { name: "k", scopes: ["metrics:read"], expiresOn: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10) })).rejects.toThrow(/made-up person|Showcase Workspace/);
+    expect((await db().from("profiles").select("name").eq("id", p.id).single()).data?.name).toBe(p.name);
+  });
+
+  it("a real person is not refused by the same check", async () => {
+    const real = await workspace("Real person check");
+    const sara = await real.person("owner");
+    await expect(assertNotMadeUp({ personId: sara }, "do it")).resolves.toBeUndefined();
+    await real.cleanup();
   });
 });

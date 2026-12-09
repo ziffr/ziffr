@@ -11,6 +11,7 @@ import { track } from "./analytics";
 import { randomBytes } from "node:crypto";
 import { hashToken } from "./link-token";
 import { db } from "./db";
+import { assertNotMadeUp } from "./made-up-person";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
 import { unlinked } from "./mail-links";
@@ -154,6 +155,7 @@ async function emailInvitation(id: number, sender: string, transport?: MailTrans
  * `send` false makes the invitation and emails nothing, for a caller that hands over the link; no browser sets it. */
 export async function inviteByEmail(actor: Actor, input: { email: string; role: WorkspaceRoleName; contactPersonId?: string | null }, transport?: MailTransport, send = true): Promise<{ token: string; emailed: boolean }> {
   notDemo(actor);
+  await assertNotMadeUp(actor, "invite anyone");
   await assertMayLeave(actor.workspaceId, "invitation");
   // A trial may invite (ADR 0015) while it runs, within the Trial Limits the database keeps.
   if (await trialEnded(actor.workspaceId)) throw new Forbidden("This trial has ended: nobody can be invited.");

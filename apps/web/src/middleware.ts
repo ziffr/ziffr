@@ -40,7 +40,7 @@ const overHttps = (req: NextRequest) => (req.headers.get("x-forwarded-proto")?.s
 
 // The user guide holds only its own text, so it can be read before signing in.
 /** What a Showcase visit never opens: its person is made up, so nothing that could make a key, a Webhook, an assistant, a plan or a way to sign in. */
-const SHOWCASE_BLOCKED = [/^\/settings\/(keys|your-webhooks|assistants|profile|plan)(\/|$)/, /^\/installation(\/|$)/, /^\/my-data(\/|$)/, /^\/first-steps(\/|$)/, /^\/welcome(\/|$)/, /^\/oauth(\/|$)/, /^\/mcp$/];
+const SHOWCASE_BLOCKED = [/^\/settings\/(keys|your-webhooks|assistants|profile|plan)(\/|$)/, /^\/installation(\/|$)/, /^\/my-data(\/|$)/, /^\/first-steps(\/|$)/, /^\/welcome(\/|$)/, /^\/oauth(\/|$)/];
 const OPEN = [/^\/login(\/|$)/, /^\/auth\//, /^\/v\//, /^\/submit\//, /^\/act$/, /^\/r(\/|$)/, /^\/guide(\/|$)/];
 
 // What assistants call without a session (spec 0023): exactly these paths, nothing under them.
@@ -52,6 +52,29 @@ async function sessionClaims(req: NextRequest) {
   const { url, anonKey } = authSettings();
   const supabase = createServerClient(url, anonKey, { cookies: { getAll: () => req.cookies.getAll(), setAll: () => {} } });
   return supabase.auth.getClaims().then(({ data }) => data?.claims ?? null, () => null);
+}
+
+/** Whether a Showcase session secret names a live session, asked of the database (the same function the pages use, showcase_visit_check,
+ * through the service role: the hash of the secret is all the database sees). Any failure to ask is no. */
+async function showcaseSessionLives(secret: string): Promise<boolean> {
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return false;
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
+    const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+    const res = await fetch(`${url.replace(/\/$/, "")}/rest/v1/rpc/showcase_visit_check`, {
+      method: "POST",
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_session_hash: hash }),
+      cache: "no-store",
+    });
+    if (!res.ok) return false;
+    const rows: unknown = await res.json();
+    return Array.isArray(rows) && rows.length === 1;
+  } catch {
+    return false;
+  }
 }
 
 /** In a demo-only Ziffr, expires the browser's leftover sign-in cookies on this response, best effort, so the stale token is not sent for ever. */
@@ -158,10 +181,12 @@ async function handle(req: NextRequest) {
   // Showcase Visit (spec 0098): the entry and the exit need no session; the link's secret is checked by the route itself.
   if (path === "/showcase/enter" || path === "/showcase/leave") return NextResponse.next({ request: { headers } });
   let res = NextResponse.next({ request: { headers } });
-  // A Showcase visit (cookie of the same name as SHOWCASE_COOKIE in lib/auth.ts, which is server-only): like the demo's, the
-  // middleware only lets a well-shaped cookie pass and every page asks showcaseVisit(), which checks it against the database.
-  // The pages that could change who may sign in, or reach outside the Showcase, are not for a visit at all.
-  if (process.env.ZIFFR_DEMO_ONLY !== "1" && /^[A-Za-z0-9_-]{43}$/.test(req.cookies.get("ziffr-showcase")?.value ?? "") && path !== "/demo" && path !== "/demo/leave") {
+  // A Showcase visit (cookie of the same name as SHOWCASE_COOKIE in lib/auth.ts, which is server-only): a cookie that merely has
+  // the right shape passes nothing. The session is confirmed against the database (showcase_visit_check) here; anything else
+  // falls through to the normal sign-in check below. The pages that could change who may sign in, or reach outside the
+  // Showcase, are not for a visit at all (the core refuses those operations to a made-up person as well).
+  const showcaseCookie = req.cookies.get("ziffr-showcase")?.value ?? "";
+  if (process.env.ZIFFR_DEMO_ONLY !== "1" && /^[A-Za-z0-9_-]{43}$/.test(showcaseCookie) && path !== "/demo" && path !== "/demo/leave" && (await showcaseSessionLives(showcaseCookie))) {
     if (SHOWCASE_BLOCKED.some((r) => r.test(path))) return NextResponse.redirect(new URL("/", req.url));
     return res;
   }
