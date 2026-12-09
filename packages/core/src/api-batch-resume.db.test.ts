@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FeedActor, KeyActor } from "./actor";
 import { actorForKey, actorForSecret, createAccessKey } from "./access-keys";
-import { BATCH_STALE_SECONDS, canonical, once, submitObservations, type ApiItemResult, type BatchRun } from "./api-submissions";
+import { BATCH_STALE_SECONDS, canonical, claimValues, once, submitObservations, type ApiItemResult, type BatchRun } from "./api-submissions";
 import { db } from "./db";
 import { addFeedToMetric, claimFeedBatch, createFeed, createFeedKey, finishFeedBatch, submitFeedObservations, type FeedItemResult } from "./feeds";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
@@ -120,6 +120,59 @@ describe("a batch of values that crashed half way", () => {
     const hash = createHash("sha256").update(canonical({ x: 1 })).digest("hex");
     await db().from("api_idempotency").insert({ key_id: Number(actor.key.id), idempotency_key: "single", body_hash: hash, progress_at: new Date(0).toISOString() });
     expect(await once(actor, "single", { x: 1 }, async () => ({ status: 200, body: {} }))).toEqual({ conflict: "in_progress" });
+  });
+});
+
+describe("the key row belongs to the call that owns it", () => {
+  const hashOf = (body: unknown) => createHash("sha256").update(canonical(body)).digest("hex");
+  const ownerRow = async (keyId: number, idem: string) => (await db().from("api_idempotency").select("owner, status").eq("key_id", keyId).eq("idempotency_key", idem).maybeSingle()).data;
+
+  it("is never deleted or finished by a call that lost it: its taker's row stays and a third call is told it is running", async () => {
+    const { actor } = await setup();
+    const keyId = Number(actor.key.id);
+    let failA!: () => void; let finishB!: () => void;
+    const gateA = new Promise<void>((r) => { failA = r; });
+    const gateB = new Promise<void>((r) => { finishB = r; });
+    // A stalls before it takes any item, so it has recorded nothing when it fails with an ordinary error.
+    const a = once(actor, "run-lost", { x: 1 }, async () => { await gateA; throw new Error("the database went away"); }, { resumable: true });
+    const aRejected = expect(a).rejects.toThrow("database");
+    for (let i = 0; i < 100 && !(await ownerRow(keyId, "run-lost")); i++) await new Promise((r) => setTimeout(r, 50));
+    await db().from("api_idempotency").update({ progress_at: new Date(Date.now() - 120_000).toISOString() }).eq("idempotency_key", "run-lost");
+    const b = once(actor, "run-lost", { x: 1 }, async () => { await gateB; return { status: 200, body: { done: true } }; }, { resumable: true });
+    // B has the key once the row's owner changed.
+    const before = (await ownerRow(keyId, "run-lost"))!.owner;
+    for (let i = 0; i < 100 && (await ownerRow(keyId, "run-lost"))!.owner === before; i++) await new Promise((r) => setTimeout(r, 50));
+    failA();
+    await aRejected;
+    expect(await ownerRow(keyId, "run-lost")).toMatchObject({ status: null });
+    expect(await once(actor, "run-lost", { x: 1 }, async () => ({ status: 200, body: { ranAgain: true } }), { resumable: true })).toEqual({ conflict: "in_progress" });
+    finishB();
+    expect(await b).toMatchObject({ status: 200, body: { done: true } });
+    expect(await ownerRow(keyId, "run-lost")).toMatchObject({ status: 200 });
+  });
+
+  it("is taken over without a claim when the first call died before it claimed: the taker claims, and the day counts the values", async () => {
+    const { actor } = await setup();
+    const keyId = Number(actor.key.id);
+    const since = () => new Date(Date.now() - 86_400_000).toISOString();
+    const counted = async () => Number((await db().rpc("key_values_total", { p_key: keyId, p_since: since() })).data);
+    const body = { x: 2 };
+    // The first process died between the key insert and the claim: a row with no claim, no progress, an old heartbeat.
+    await db().from("api_idempotency").insert({ key_id: keyId, idempotency_key: "no-claim", body_hash: hashOf(body), owner: crypto.randomUUID(), progress_at: new Date(0).toISOString() });
+    const before = await counted();
+    const seen: boolean[] = [];
+    await once(actor, "no-claim", body, async (run) => {
+      seen.push(run.resumed, run.claimed);
+      if (!run.claimed) { expect((await claimValues(actor, 7)).ok).toBe(true); await run.markClaimed(); }
+      return { status: 200, body: {} };
+    }, { resumable: true });
+    expect(seen).toEqual([true, false]);
+    expect(await counted()).toBe(before + 7);
+    // A call that did claim leaves the flag for its taker, which then claims nothing.
+    await db().from("api_idempotency").insert({ key_id: keyId, idempotency_key: "claimed", body_hash: hashOf(body), owner: crypto.randomUUID(), claimed: true, progress_at: new Date(0).toISOString() });
+    const again: boolean[] = [];
+    await once(actor, "claimed", body, async (run) => { again.push(run.claimed); return { status: 200, body: {} }; }, { resumable: true });
+    expect(again).toEqual([true]);
   });
 });
 

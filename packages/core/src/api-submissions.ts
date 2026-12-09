@@ -289,7 +289,7 @@ export type BatchProgress<R> = { done: R[]; record: (result: R) => Promise<void>
 
 /** What `once` hands to a call: the earlier call's `done` results (empty for a first call), whether this call took over,
  * and the ways to record an item or the Feed batch it claimed. */
-export type BatchRun = { done: unknown[]; resumed: boolean; record: (result: unknown) => Promise<void>; alive: () => Promise<void>; attachBatch: (batchId: number) => Promise<void> };
+export type BatchRun = { done: unknown[]; resumed: boolean; /** Whether the key's day already holds a claim for this batch (made by this call or by the one it took over). */ claimed: boolean; markClaimed: () => Promise<void>; record: (result: unknown) => Promise<void>; alive: () => Promise<void>; attachBatch: (batchId: number) => Promise<void> };
 
 /** Thrown by `record` when another call took the key over: this one must stop and write nothing more. */
 export class LostBatch extends Error {}
@@ -314,9 +314,10 @@ export async function once(actor: KeyActor | FeedActor, idempotencyKey: string, 
   const { error } = await db().from("api_idempotency").insert({ key_id: keyId, idempotency_key: idem, body_hash: hash, owner });
   let done: unknown[] = [];
   let resumed = false;
+  let claimed = false;
   if (error) {
     if (error.code !== "23505") throw new Error("The idempotency key could not be stored.");
-    const { data: first } = await db().from("api_idempotency").select("body_hash, status, response").eq("key_id", keyId).eq("idempotency_key", idem).maybeSingle();
+    const { data: first } = await db().from("api_idempotency").select("body_hash, status, response, claimed").eq("key_id", keyId).eq("idempotency_key", idem).maybeSingle();
     if (!first || first.body_hash !== hash) return { conflict: "different_body" };
     if (first.status !== null) return { status: first.status, body: first.response, replayed: true };
     if (!options.resumable) return { conflict: "in_progress" };
@@ -325,10 +326,13 @@ export async function once(actor: KeyActor | FeedActor, idempotencyKey: string, 
     if (!Array.isArray(taken)) return { conflict: "in_progress" };
     done = taken;
     resumed = true;
+    claimed = first.claimed === true;
   }
   let recorded = done.length;
   const run: BatchRun = {
-    done, resumed,
+    done, resumed, claimed,
+    // Kept with the key row, so a taker knows whether the dead call ever claimed its values for the key's day.
+    markClaimed: async () => { await db().from("api_idempotency").update({ claimed: true }).eq("key_id", keyId).eq("idempotency_key", idem).eq("owner", owner); },
     record: async (result) => {
       const { data: ok, error: e } = await db().rpc("append_idempotency_progress", { p_key: keyId, p_idem: idem, p_owner: owner, p_index: recorded, p_result: result });
       if (e) throw new Error("The progress of the batch could not be stored.");
@@ -349,14 +353,14 @@ export async function once(actor: KeyActor | FeedActor, idempotencyKey: string, 
     const result = await answer(run);
     if (result.keep === false) {
       if (result.pause && recorded > 0) await handOver();
-      else await db().from("api_idempotency").delete().eq("key_id", keyId).eq("idempotency_key", idem);
-    } else await db().from("api_idempotency").update({ status: result.status, response: result.body }).eq("key_id", keyId).eq("idempotency_key", idem);
+      else await db().from("api_idempotency").delete().eq("key_id", keyId).eq("idempotency_key", idem).eq("owner", owner);
+    } else await db().from("api_idempotency").update({ status: result.status, response: result.body }).eq("key_id", keyId).eq("idempotency_key", idem).eq("owner", owner);
     return result;
   } catch (e) {
     if (e instanceof LostBatch) return { conflict: "in_progress" };
     // Items already taken stay on record for a retry to carry on from; with none taken, nothing was answered and a retry may try again.
     if (recorded > 0) await handOver();
-    else await db().from("api_idempotency").delete().eq("key_id", keyId).eq("idempotency_key", idem);
+    else await db().from("api_idempotency").delete().eq("key_id", keyId).eq("idempotency_key", idem).eq("owner", owner);
     throw e;
   }
 }

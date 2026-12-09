@@ -27,27 +27,30 @@ export const POST = keyRoute("values:submit", async (actor, req) => {
   }
   let retryAfter: number | null = null;
   const answer = async (run?: BatchRun): Promise<StoredAnswer> => {
-    // A call that took over carries on under the first call's claim, which counted every cell whole and stays counted.
+    // A call that took over carries on under the first call's claim, which counted every cell whole and stays counted;
+    // when the first call died before it claimed, the taker claims.
     const resumed = Boolean(run?.resumed);
-    if (!resumed) await assertRoomForValues(actor, filled);
-    const claimed = resumed ? { ok: true as const, claim: 0 } : await claimValues(actor, filled);
+    const ownsClaim = !resumed || !run?.claimed;
+    if (ownsClaim) await assertRoomForValues(actor, filled);
+    const claimed = ownsClaim ? await claimValues(actor, filled) : { ok: true as const, claim: 0 };
+    if (claimed.ok) await run?.markClaimed();
     if (!claimed.ok) {
       retryAfter = claimed.retryAfter;
-      return { ...errorBody("rate_limited", `This key may submit ${claimed.limit} values in 24 hours, and this call would cross that; nothing was recorded. Try again in ${claimed.retryAfter} seconds.`), keep: false };
+      return { ...errorBody("rate_limited", `This key may submit ${claimed.limit} values in 24 hours, and this call would cross that; nothing was recorded. Try again in ${claimed.retryAfter} seconds.`), keep: false, pause: resumed };
     }
     let table: Awaited<ReturnType<typeof submitValueTable>>;
     try {
       table = await submitValueTable(actor, input, undefined, run && { done: run.done as TableCellResult[], record: run.record, alive: run.alive });
     } catch (e) {
       // Refused whole before any cell was taken (a shape the core will not read): the claim is given back, and the answer is not stored.
-      if (!resumed) await settleValues(actor, claimed.claim, 0);
+      if (ownsClaim) await settleValues(actor, claimed.claim, 0);
       if (e instanceof TableRefused) throw new ApiError("unprocessable", e.message);
       throw e;
     }
     const { results, untouched } = table;
     // From here on values may be written, so nothing may throw: `once` would free the Idempotency-Key and a retry would
     // record them again. A locked value counts too, as it sends a proposed Correction, and so does one that may have been written.
-    if (!resumed) await settleValues(actor, claimed.claim, results.filter((r) => r.status === "recorded" || r.status === "awaiting_approval" || (r.status === "refused" && (r.code === "locked" || r.code === "failed"))).length);
+    if (ownsClaim) await settleValues(actor, claimed.claim, results.filter((r) => r.status === "recorded" || r.status === "awaiting_approval" || (r.status === "refused" && (r.code === "locked" || r.code === "failed"))).length);
     const body = ValueTableAnswer.safeParse({ results });
     if (body.success) return { status: 200, body: body.data, keep: !untouched };
     console.error("The answer to a table of values could not be built.", body.error);

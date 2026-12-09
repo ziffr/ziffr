@@ -8,7 +8,10 @@ alter table api_idempotency
   -- Who runs the call now: a taker gets a new owner, and the one that was running can then write no more progress.
   add column owner uuid,
   -- The Feed batch the call claimed, so a takeover releases the claim of a dead batch.
-  add column feed_batch_id bigint;
+  add column feed_batch_id bigint,
+  -- Whether the call claimed its values for the key's day (claim_key_values), so a taker whose first call died before
+  -- claiming claims them itself.
+  add column claimed boolean not null default false;
 
 -- Adds one item's result as item number p_index (counted from 0), for the call that owns the key and only in order.
 -- False when the key is no longer this owner's or the item is not the next one: the caller must stop.

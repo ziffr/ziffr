@@ -107,7 +107,7 @@ Networks fail, and tools retry. Send an `Idempotency-Key` header (1 to 200 visib
 | the same key and items, for a call with several items (up to 50 values, a table, a Feed batch), when the first call has made no progress for 60 seconds | Carries on where the first stopped: items it already took keep their results and are not recorded again, and the rest are recorded. The answer lists all items in order, as if one call had done it. |
 | the same key after a 429 or 500 | Handles it as new. |
 
-The stored answer includes refused items. After you fix what refused them, use a new key. A call with several items keeps the result of each item as it is taken, so if the process behind it dies after item 34, send the same call again with the same key: the first 34 are not recorded twice, even under "add up". While the first call still makes progress, a repeat gets 409 until it has been quiet for 60 seconds. Without a key, or after 24 hours, a repeat is a new value, and the Submission Rule applies again: under "add up" it counts twice.
+The stored answer includes refused items. After you fix what refused them, use a new key. A call with several items keeps the result of each item as it is taken, so if the process behind it dies after item 34, send the same call again with the same key: the first 34 are not recorded twice, even under "add up". At most the one value in hand when the call died can be taken twice. While the first call still makes progress, a repeat gets 409 until it has been quiet for 60 seconds. Without a key, or after 24 hours, a repeat is a new value, and the Submission Rule applies again: under "add up" it counts twice.
 
 ## When Ziffr cannot be reached
 
