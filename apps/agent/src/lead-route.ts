@@ -30,6 +30,9 @@ export async function handleLead(db: DatabaseSync, who: { session: string; ipGro
   // Consent first, before any address work: without it nothing is looked up or stored.
   const consent = deps.consent ?? currentConsent();
   if (purpose === "stay_in_touch") {
+    // Only a visitor the server itself offered "stay in touch" to in THIS session may use it: a forged request gets the generic error.
+    const offered = db.prepare("SELECT stay_offered FROM sessions WHERE id = ?").get(who.session) as { stay_offered: number } | undefined;
+    if (!offered?.stay_offered) return fail(400, "bad_body");
     if (b.consent !== true) return fail(400, "consent_required");
     if (b.consentTextId !== consent.id) return { status: 409, body: { ok: false, error: "consent_outdated", consent } };
   }

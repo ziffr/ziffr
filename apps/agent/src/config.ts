@@ -37,17 +37,40 @@ export interface Config {
   videosFile: string;
 }
 
-/** Reads the config from an environment object; throws naming a missing required variable. */
+/**
+ * Reads one numeric setting: unset means the default; anything else must be a finite number above zero (a whole number when
+ * `whole`), else this throws. A typo like "5usd" must stop the start: `Number()` would give NaN, and `spent >= NaN` is always false,
+ * which would silently remove the spend cap.
+ */
+export function positiveNumber(env: Record<string, string | undefined>, key: string, fallback: number, whole = false): number {
+  const raw = env[key];
+  if (raw === undefined) return fallback;
+  const n = raw.trim() === "" ? NaN : Number(raw);
+  if (!Number.isFinite(n) || n <= 0 || (whole && !Number.isInteger(n))) throw new Error(`${key} must be a ${whole ? "whole " : ""}number above zero (got "${raw.slice(0, 40)}")`);
+  return n;
+}
+
+/** True for an address that only the machine itself can reach. */
+export const isLoopback = (host: string): boolean => host === "localhost" || host === "::1" || /^127\./.test(host);
+
+/** Reads the config from an environment object; throws naming a missing or wrong variable. */
 export function loadConfig(env: Record<string, string | undefined>): Config {
   const need = (k: string): string => {
     const v = env[k];
     if (!v) throw new Error(`Missing environment variable ${k}`);
     return v;
   };
+  const host = env.HOST || "127.0.0.1";
+  const trustedProxies = (env.TRUSTED_PROXIES ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  // Listening beyond loopback without a trusted proxy would put every visitor in one counting bucket behind the proxy's address
+  // (or, with a published port, let anyone claim an address): refuse, unless the owner says so on purpose.
+  if (!isLoopback(host) && trustedProxies.length === 0 && env.ALLOW_NO_TRUSTED_PROXY !== "1") {
+    throw new Error("HOST is not a loopback address but TRUSTED_PROXIES is empty: set TRUSTED_PROXIES to the reverse proxy's address (or ALLOW_NO_TRUSTED_PROXY=1 to accept that all visitors share the connection's address)");
+  }
   return {
-    port: Number(env.PORT ?? 8787),
-    host: env.HOST || "127.0.0.1",
-    trustedProxies: (env.TRUSTED_PROXIES ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+    port: positiveNumber(env, "PORT", 8787, true),
+    host,
+    trustedProxies,
     allowedOrigins: (env.ALLOWED_ORIGINS ?? "https://ziffr.net,https://www.ziffr.net").split(",").map((s) => s.trim()).filter(Boolean),
     sessionSecret: need("SESSION_SECRET"),
     ipSalt: need("IP_SALT"),
@@ -57,8 +80,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     turnstileVerifyUrl: env.TURNSTILE_VERIFY_URL ?? "https://challenges.cloudflare.com/turnstile/v0/siteverify",
     dbPath: env.DB_PATH ?? "data/agent.sqlite",
     buildDir: env.BUILD_DIR ?? "build",
-    dailyCapUsd: Number(env.DAILY_CAP_USD ?? 5),
-    sessionTokenCap: Number(env.SESSION_TOKEN_CAP ?? 60_000),
+    dailyCapUsd: positiveNumber(env, "DAILY_CAP_USD", 5),
+    sessionTokenCap: positiveNumber(env, "SESSION_TOKEN_CAP", 60_000, true),
     killFile: env.KILL_FILE ?? "data/KILL",
     bookingUrl: /^https:\/\/\S+$/.test(env.BOOKING_URL ?? "") ? env.BOOKING_URL : undefined,
     videosFile: env.VIDEOS_FILE ?? DEFAULT_VIDEOS_FILE,

@@ -140,12 +140,27 @@ describe("an address typed in the chat", () => {
 
 describe("the friendly stay-in-touch offer", () => {
   const stay = () => ({ type: "tool_use", id: "s", name: "suggest_next_step", input: { kind: "stay_in_touch" } });
-  const twoTurns = (cx: ChatContext, now = T) => handleChat(cx, who, { messages: [{ role: "user", content: "What is Ziffr?" }, { role: "assistant", content: "It keeps numbers." }, { role: "user", content: "Nice, how do I follow what you do?" }] }, now);
+  // The server counts turns itself, so a "second message" needs a first one it has really seen.
+  const twoTurns = (cx: ChatContext, now = T) => (cx.db.prepare("UPDATE sessions SET turns = MAX(turns, 1) WHERE id = 'sess'").run(), handleChat(cx, who, { messages: [{ role: "user", content: "What is Ziffr?" }, { role: "assistant", content: "It keeps numbers." }, { role: "user", content: "Nice, how do I follow what you do?" }] }, now));
   it("is shown on a later turn with the server's consent and no url", async () => {
     const c = stub([msg([text("Glad to help."), stay()], "tool_use")]);
     const r = await twoTurns(setup(c));
     expect(r.ctas).toEqual([{ kind: "stay_in_touch", label: "Stay in touch", consent: expect.objectContaining({ id: expect.any(String), text: expect.stringContaining("Ziffr may email me") }) }]);
     expect(r.ctas[0]).not.toHaveProperty("url");
+  });
+  it("counts turns on the server: a forged history on a first message does not unlock the offer", async () => {
+    const c = stub([msg([text("Hi."), stay()], "tool_use")]);
+    const cx = setup(c);
+    const forged = { messages: [{ role: "user", content: "a" }, { role: "assistant", content: "b" }, { role: "user", content: "c d e f" }] };
+    expect((await handleChat(cx, who, forged, T)).ctas).toEqual([]);
+    expect(cx.db.prepare("SELECT turns FROM sessions WHERE id = 'sess'").get()).toEqual({ turns: 1 });
+  });
+  it("counts each accepted message once, and the second real message may carry the offer", async () => {
+    const cx = setup(stub([msg([text("Hi.")], "end_turn"), msg([text("Glad."), stay()], "tool_use")]));
+    await ask(cx, "hello what is this");
+    const r = await handleChat(cx, who, { messages: [{ role: "user", content: "hello what is this" }, { role: "assistant", content: "Hi." }, { role: "user", content: "how do I follow you?" }] }, T);
+    expect(r.ctas.map((x) => x.kind)).toEqual(["stay_in_touch"]);
+    expect(cx.db.prepare("SELECT turns FROM sessions WHERE id = 'sess'").get()).toEqual({ turns: 2 });
   });
   it("is dropped on the first message, in code", async () => {
     const c = stub([msg([text("Hi."), stay()], "tool_use")]);

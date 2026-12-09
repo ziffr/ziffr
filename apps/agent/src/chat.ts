@@ -62,17 +62,21 @@ export async function handleChat(cx: ChatContext, who: { session: string; ipGrou
   if (dailyCapReached(cx.db, cx.cfg.dailyCapUsd, nowMs)) return refuse(503, "daily_cap", hand("The chat is resting for today."));
   if (state.tokens >= cx.cfg.sessionTokenCap) return refuse(429, "session_cap", hand("This chat has reached its length limit."));
 
+  // The server counts the turns itself: the history the browser sends can carry made-up assistant turns, so it never decides how far along a chat is.
+  // Counted here, for every accepted message (a cached answer too), after the cheap refusals above.
+  const serverTurn = state.turns + 1;
+  cx.db.prepare("UPDATE sessions SET turns = turns + 1 WHERE id = ?").run(who.session);
   if (turns.length === 1) {
     const hit = cacheGet(cx.db, last, cx.hash);
     if (hit) return { status: 200, text: hit, sources: [], sourcePaths: [], refused: false, cached: true, costUsd: 0, ctas: [] };
   }
-  const stayAllowed = turns.filter((t) => t.role === "user").length > 1 && !(cx.db.prepare("SELECT stay_offered FROM sessions WHERE id = ?").get(who.session) as { stay_offered: number }).stay_offered;
+  const stayAllowed = serverTurn > 1 && !(cx.db.prepare("SELECT stay_offered FROM sessions WHERE id = ?").get(who.session) as { stay_offered: number }).stay_offered;
   const res = await answer({
     client: cx.client, digest: cx.digest, search: (q) => searchDocs(cx.index, q), sessionTokens: state.tokens, sessionTokenCap: cx.cfg.sessionTokenCap, bookingUrl: cx.cfg.bookingUrl, videos: cx.videos,
     stayInTouchAllowed: stayAllowed, consent: cx.consent,
   }, turns);
   if (res.ctas.some((c) => c.kind === "stay_in_touch")) cx.db.prepare("UPDATE sessions SET stay_offered = 1 WHERE id = ?").run(who.session);
-  const alerts = recordUsage(cx.db, { session: who.session, ipHash: who.ipHash, inputTokens: res.inputTokens, outputTokens: res.outputTokens, cacheRead: res.cacheRead, cacheWrite: res.cacheWrite, costUsd: res.costUsd, turn: turns.filter((t) => t.role === "user").length, cut: res.cut }, cx.cfg.dailyCapUsd, nowMs);
+  const alerts = recordUsage(cx.db, { session: who.session, ipHash: who.ipHash, inputTokens: res.inputTokens, outputTokens: res.outputTokens, cacheRead: res.cacheRead, cacheWrite: res.cacheWrite, costUsd: res.costUsd, turn: serverTurn, cut: res.cut }, cx.cfg.dailyCapUsd, nowMs);
   for (const a of alerts) console.warn(`Sales Agent: ${a}% of the daily spend cap reached.`);
   // Live answers are never cached (the cache is filled offline from known questions); an unanswered question goes to the list for the docs.
   if (res.cut === "loop_limit" || /do not have (the|an) (price|answer)/i.test(res.text)) cx.db.prepare("INSERT INTO unanswered (ts, question) VALUES (?,?)").run(nowMs, last.slice(0, 500));
