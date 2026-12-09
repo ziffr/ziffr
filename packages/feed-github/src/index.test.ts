@@ -128,7 +128,8 @@ describe("settingsFrom", () => {
   });
   it("takes the repository the Action runs in, else ZIFFR_GITHUB_REPO, else says so", () => {
     expect(settingsFrom({ ...base, GITHUB_REPOSITORY: "me/mine", ZIFFR_GITHUB_REPO: "x/y" })?.repo).toBe("me/mine");
-    expect(settingsFrom({ ...base, ZIFFR_GITHUB_REPO: "x/y" })).toEqual({ repo: "x/y", feedUrl: "https://a", feedKey: "zk_x", githubToken: "" });
+    expect(settingsFrom({ ...base, ZIFFR_GITHUB_REPO: "x/y" })).toEqual({ repo: "x/y", feedUrl: "https://a", feedKey: "zk_x", githubToken: "", trafficToken: "" });
     expect(() => settingsFrom(base)).toThrow(/No repository/);
+    expect(settingsFrom({ ...base, GITHUB_REPOSITORY: "me/mine", ZIFFR_GITHUB_TRAFFIC_TOKEN: " tt " })?.trafficToken).toBe("tt");
   });
 });

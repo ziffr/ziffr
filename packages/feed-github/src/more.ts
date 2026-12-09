@@ -1,0 +1,376 @@
+// The GitHub Feed's traffic, code, issue and pull request figures (spec 0096, GLOSSARY: Feed, Breakdown, Period). Counts
+// only: the logins and names GitHub returns are used on the spot (to tell the opener from an answer) and never kept in
+// a figure or a label. Absent is absent: what GitHub will not give, has not computed yet, or no longer lists for a
+// period is sent as nothing, never as zero. Every GitHub answer is untrusted: shapes, sizes and label lengths are
+// checked, and one malformed row makes the whole figure absent rather than wrong. The traffic token is used for the
+// traffic calls only, sent to api.github.com alone and never put into a message.
+import type { BreakdownRow, FetchResult, MetricSource } from "@ziffr/feed-kit";
+import { METRICS, type GithubCaller, type GithubSettings } from "./index.js";
+
+const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+/** Most Breakdown rows and rows of any list we keep. */
+const MAX_ROWS = 100;
+/** How far back history goes (about a year), so a run never asks for more than Ziffr's daily limit allows. */
+const HISTORY_DAYS = 366;
+/** The most pages (of 100) of issues or pull requests, and the most single issues or pull requests looked up for an answer. */
+const MAX_PAGES = 10;
+const MAX_LOOKUPS = 150;
+
+const count = (x: unknown): number | null => (typeof x === "number" && Number.isInteger(x) && x >= 0 ? x : null);
+const time = (x: unknown): number | null => {
+  const t = typeof x === "string" ? Date.parse(x) : NaN;
+  return Number.isFinite(t) ? t : null;
+};
+const rec = (x: unknown): Record<string, unknown> => (x && typeof x === "object" ? (x as Record<string, unknown>) : {});
+const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const startOf = (d: string) => Date.parse(`${d}T00:00:00Z`);
+
+/** The median of numbers, rounded to a tenth; null for none. */
+export function median(xs: number[]): number | null {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return Math.round(((s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) * 10)) / 10;
+}
+
+/** One day's traffic counts. */
+export type TrafficDay = { count: number; uniques: number };
+/** The traffic GitHub still has: the last 14 days per day, and the top referring sites and pages of those 14 days. Each
+ * part is null when it could not be read. */
+type Traffic = {
+  views: Map<string, TrafficDay> | null;
+  clones: Map<string, TrafficDay> | null;
+  referrers: BreakdownRow[] | null;
+  pages: BreakdownRow[] | null;
+  /** The first day GitHub's window covers (YYYY-MM-DD); the window ends today. */
+  fromDay: string;
+};
+
+/** Maps GitHub's views or clones answer to days; null when any row is not as expected. */
+export function parseDaily(body: unknown, key: "views" | "clones"): Map<string, TrafficDay> | null {
+  const rows = rec(body)[key];
+  if (!Array.isArray(rows) || rows.length > 100) return null;
+  const out = new Map<string, TrafficDay>();
+  for (const r of rows) {
+    const t = time(rec(r).timestamp);
+    const c = count(rec(r).count);
+    const u = count(rec(r).uniques);
+    if (t === null || c === null || u === null) return null;
+    out.set(day(t), { count: c, uniques: u });
+  }
+  return out;
+}
+
+/** Maps a top-referrers or top-pages answer to Breakdown rows (label cut to 200 characters, the page's title is not used);
+ * null when any row is not as expected. */
+export function parseTop(body: unknown, labelKey: "referrer" | "path"): BreakdownRow[] | null {
+  if (!Array.isArray(body) || body.length > 1000) return null;
+  const rows: BreakdownRow[] = [];
+  for (const r of body) {
+    const label = rec(r)[labelKey];
+    const c = count(rec(r).count);
+    if (typeof label !== "string" || !label.trim() || c === null) return null;
+    rows.push({ label: label.slice(0, 200), value: c });
+  }
+  return rows.slice(0, MAX_ROWS);
+}
+
+/** One issue or pull request, with only what the figures need. */
+export type Item = {
+  number: number;
+  created: number;
+  updated: number;
+  closed: number | null;
+  merged: number | null;
+  /** Who opened it, for telling an answer from the opener's own comment; never leaves this file. */
+  author: string;
+  comments: number;
+  /** When the first answer or review came: a time, null for none, undefined for not looked up. */
+  first: number | null | undefined;
+};
+/** Issues or pull requests with how far back the list is complete. */
+type Activity = {
+  items: Item[];
+  /** Everything touched at or after this time (ms) is in the list; -Infinity when the list is all there is. */
+  coveredFrom: number;
+  /** Looks up the first answers or reviews (a call each, the newest first, within a cap). Never throws. */
+  resolveFirst: () => Promise<void>;
+};
+
+/** What the Feed can be given beyond the repository itself: each loader returns null (after saying why) when it could not read. */
+export type Extras = {
+  traffic?: () => Promise<Traffic | null>;
+  /** Per Monday (YYYY-MM-DD): commits, lines added, lines removed, active contributors. */
+  code?: () => Promise<Map<string, { commits: number; added: number; removed: number; contributors: number }> | null>;
+  issues?: () => Promise<Activity | null>;
+  pulls?: () => Promise<Activity | null>;
+  /** How many issues or pull requests are open now. */
+  openNow?: (kind: "issue" | "pr") => Promise<number | null>;
+  /** The clock, for tests. */
+  now?: () => number;
+};
+
+/** The Metrics for traffic, code, issues and pull requests, from loaders that read GitHub at most once each. */
+export function extraMetrics(extras: Extras): Record<string, MetricSource> {
+  const now = extras.now ?? Date.now;
+  const lazy = <T>(f: (() => Promise<T | null>) | undefined) => {
+    let p: Promise<T | null> | null = null;
+    return () => (p ??= f ? f().catch(() => null) : Promise.resolve(null));
+  };
+  const traffic = lazy(extras.traffic);
+  const code = lazy(extras.code);
+  const issues = lazy(extras.issues);
+  const pulls = lazy(extras.pulls);
+  const floor = () => now() - HISTORY_DAYS * DAY_MS;
+
+  const daily = (pick: (t: Traffic) => Map<string, TrafficDay> | null, field: "count" | "uniques"): MetricSource => ({
+    fetch: async ({ period }) => {
+      const t = await traffic();
+      const m = t && pick(t);
+      // GitHub leaves days without traffic out of its answer: inside the 14-day window that means none; outside, unknown.
+      if (!m || period < t.fromDay || period > day(now())) return null;
+      return m.get(period)?.[field] ?? 0;
+    },
+  });
+  const top = (pick: (t: Traffic) => BreakdownRow[] | null): MetricSource => ({
+    // The top lists cover the last 14 days as of now and have no history: only today's period gets them.
+    fetch: async ({ current }): Promise<FetchResult> => {
+      const t = await traffic();
+      const rows = t && pick(t);
+      if (!current || !rows) return null;
+      return { value: rows.reduce((s, r) => s + r.value, 0), breakdown: rows };
+    },
+  });
+  const codeFigure = (field: "commits" | "added" | "removed" | "contributors"): MetricSource => ({
+    fetch: async ({ period }) => {
+      const c = await code();
+      if (!c || startOf(period) < floor()) return null;
+      return c.get(period)?.[field] ?? null;
+    },
+  });
+  const inRange = (t: number | null, s: number, e: number) => t !== null && t >= s && t < e;
+  const known = (a: Activity | null, s: number): a is Activity => a !== null && s >= a.coveredFrom && s >= floor();
+  const opened = (get: () => Promise<Activity | null>): MetricSource => ({
+    fetch: async ({ period, periodEnd }) => {
+      const a = await get();
+      const s = startOf(period);
+      return known(a, s) ? a.items.filter((i) => inRange(i.created, s, startOf(periodEnd))).length : null;
+    },
+  });
+  const ended = (get: () => Promise<Activity | null>, by: "closed" | "merged"): MetricSource => ({
+    fetch: async ({ period, periodEnd }) => {
+      const a = await get();
+      const s = startOf(period);
+      return known(a, s) ? a.items.filter((i) => inRange(i[by], s, startOf(periodEnd))).length : null;
+    },
+  });
+  const openNow = (kind: "issue" | "pr"): MetricSource => ({ fetch: async ({ current }) => (current && extras.openNow ? extras.openNow(kind).catch(() => null) : null) });
+  const toEnd = (get: () => Promise<Activity | null>, by: "closed" | "merged"): MetricSource => ({
+    fetch: async ({ period, periodEnd }) => {
+      const a = await get();
+      const s = startOf(period);
+      if (!known(a, s)) return null;
+      return median(a.items.filter((i) => inRange(i[by], s, startOf(periodEnd))).map((i) => ((i[by] as number) - i.created) / HOUR_MS));
+    },
+  });
+  const toFirst = (get: () => Promise<Activity | null>): MetricSource => ({
+    fetch: async ({ period, periodEnd }) => {
+      const a = await get();
+      const s = startOf(period);
+      if (!known(a, s)) return null;
+      await a.resolveFirst();
+      const mine = a.items.filter((i) => inRange(i.created, s, startOf(periodEnd)));
+      // One that was not looked up (over the cap or out of calls) would bias the median: then the week is unknown.
+      if (mine.some((i) => i.first === undefined)) return null;
+      return median(mine.flatMap((i) => (i.first === null || i.first === undefined ? [] : [Math.max(i.first - i.created, 0) / HOUR_MS])));
+    },
+  });
+
+  return {
+    [METRICS.views.slug]: daily((t) => t.views, "count"),
+    [METRICS.uniqueVisitors.slug]: daily((t) => t.views, "uniques"),
+    [METRICS.clones.slug]: daily((t) => t.clones, "count"),
+    [METRICS.uniqueCloners.slug]: daily((t) => t.clones, "uniques"),
+    [METRICS.topReferrers.slug]: top((t) => t.referrers),
+    [METRICS.topPages.slug]: top((t) => t.pages),
+    [METRICS.commits.slug]: codeFigure("commits"),
+    [METRICS.linesAdded.slug]: codeFigure("added"),
+    [METRICS.linesRemoved.slug]: codeFigure("removed"),
+    [METRICS.activeContributors.slug]: codeFigure("contributors"),
+    [METRICS.issuesOpened.slug]: opened(issues),
+    [METRICS.issuesClosed.slug]: ended(issues, "closed"),
+    [METRICS.issuesOpen.slug]: openNow("issue"),
+    [METRICS.issueFirstAnswerHours.slug]: toFirst(issues),
+    [METRICS.issueCloseHours.slug]: toEnd(issues, "closed"),
+    [METRICS.prsOpened.slug]: opened(pulls),
+    [METRICS.prsMerged.slug]: ended(pulls, "merged"),
+    [METRICS.prsOpen.slug]: openNow("pr"),
+    [METRICS.prFirstReviewHours.slug]: toFirst(pulls),
+    [METRICS.prMergeHours.slug]: toEnd(pulls, "merged"),
+  };
+}
+
+/** Parses a list of issues or pull requests; null when any row is not as expected. Rows that are pull requests in an
+ * issue list are left out. */
+export function parseItems(rows: unknown[], kind: "issue" | "pr"): Item[] | null {
+  const out: Item[] = [];
+  for (const raw of rows) {
+    const r = rec(raw);
+    if (kind === "issue" && r.pull_request !== undefined) continue;
+    const number = count(r.number);
+    const created = time(r.created_at);
+    const updated = time(r.updated_at);
+    const author = rec(r.user).login;
+    if (number === null || created === null || updated === null || typeof author !== "string") return null;
+    const closed = r.closed_at == null ? null : time(r.closed_at);
+    const merged = r.merged_at == null ? null : time(r.merged_at);
+    if ((r.closed_at != null && closed === null) || (r.merged_at != null && merged === null)) return null;
+    const comments = kind === "issue" ? count(r.comments) : 0;
+    if (comments === null) return null;
+    out.push({ number, created, updated, closed, merged, author, comments, first: kind === "issue" && comments === 0 ? null : undefined });
+  }
+  return out;
+}
+
+/** Sums GitHub's contributor statistics per week without keeping who wrote what. GitHub's weeks start on Sunday; each
+ * is counted for the Monday-to-Sunday week that holds six of its seven days, the one starting the next day. Null when the
+ * answer is not as expected. */
+export function parseCode(body: unknown): Map<string, { commits: number; added: number; removed: number; contributors: number }> | null {
+  if (!Array.isArray(body) || body.length > 1000) return null;
+  const out = new Map<string, { commits: number; added: number; removed: number; contributors: number }>();
+  for (const person of body) {
+    const weeks = rec(person).weeks;
+    if (!Array.isArray(weeks) || weeks.length > 600) return null;
+    for (const w of weeks) {
+      const start = count(rec(w).w);
+      const c = count(rec(w).c);
+      const a = count(rec(w).a);
+      const d = count(rec(w).d);
+      if (start === null || c === null || a === null || d === null) return null;
+      const monday = day(start * 1000 + DAY_MS);
+      const row = out.get(monday) ?? { commits: 0, added: 0, removed: 0, contributors: 0 };
+      row.commits += c;
+      row.added += a;
+      row.removed += d;
+      if (c > 0) row.contributors += 1;
+      out.set(monday, row);
+    }
+  }
+  return out;
+}
+
+/** Reads traffic, code, issues and pull requests from GitHub. Each loader says in one line why it gave nothing, through
+ * `log`, and returns null; the Feed's other figures are not affected. */
+export function githubExtras(caller: GithubCaller, settings: Pick<GithubSettings, "repo" | "trafficToken">, options: { log?: (line: string) => void; wait?: (ms: number) => Promise<void>; now?: () => number } = {}): Extras {
+  const log = options.log ?? (() => {});
+  const wait = options.wait ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
+  const now = options.now ?? Date.now;
+  const why = (e: unknown) => (e instanceof Error ? e.message : "it failed");
+
+  async function traffic(): Promise<Traffic | null> {
+    if (!settings.trafficToken) {
+      log("GitHub traffic needs your own read-only token: set ZIFFR_GITHUB_TRAFFIC_TOKEN (the Action's built-in token cannot read it). Views, visitors, clones, top sites and top pages send nothing; everything else still arrives.");
+      return null;
+    }
+    const part = async <T>(path: string, parse: (b: unknown) => T | null): Promise<T | null> => {
+      try {
+        return parse((await caller.get(path, { token: settings.trafficToken })).body);
+      } catch (e) {
+        if ((e as { status?: number }).status === 403 || (e as { status?: number }).status === 404) throw new Error("GitHub would not give the traffic: the token needs read access to the repository's Administration (fine-grained) or the repo scope (classic), and must belong to someone who can push.");
+        throw e;
+      }
+    };
+    try {
+      const views = await part("/traffic/views?per=day", (b) => parseDaily(b, "views"));
+      const clones = await part("/traffic/clones?per=day", (b) => parseDaily(b, "clones"));
+      const referrers = await part("/traffic/popular/referrers", (b) => parseTop(b, "referrer"));
+      const pages = await part("/traffic/popular/paths", (b) => parseTop(b, "path"));
+      return { views, clones, referrers, pages, fromDay: day(now() - 13 * DAY_MS) };
+    } catch (e) {
+      log(`GitHub traffic: ${why(e)} Nothing is sent for traffic.`);
+      return null;
+    }
+  }
+
+  async function code() {
+    try {
+      // GitHub computes these statistics on demand: 202 means "come back in a moment". Twice more, then nothing.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const { status, body } = await caller.get("/stats/contributors");
+        if (status === 200) {
+          const parsed = parseCode(body);
+          if (!parsed || !parsed.size) log("GitHub gave no code statistics for this repository (it may be empty or very large). Nothing is sent for code.");
+          return parsed && parsed.size ? parsed : null;
+        }
+        if (status === 204) break;
+        if (attempt < 2) await wait(3000);
+      }
+      log("GitHub is still computing the code statistics. Nothing is sent for code this run; the next run asks again.");
+      return null;
+    } catch (e) {
+      log(`GitHub code statistics: ${why(e)} Nothing is sent for code.`);
+      return null;
+    }
+  }
+
+  async function activity(kind: "issue" | "pr"): Promise<Activity | null> {
+    const since = now() - HISTORY_DAYS * DAY_MS;
+    const items: Item[] = [];
+    let coveredFrom = -Infinity;
+    try {
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        const path = kind === "issue" ? `/issues?state=all&sort=updated&direction=desc&since=${new Date(since).toISOString()}&per_page=100&page=${page}` : `/pulls?state=all&sort=updated&direction=desc&per_page=100&page=${page}`;
+        const { body } = await caller.get(path);
+        if (!Array.isArray(body)) throw new Error("GitHub's answer is not a list.");
+        const parsed = parseItems(body, kind);
+        if (!parsed) throw new Error("GitHub's answer is not as expected.");
+        items.push(...parsed);
+        const last = body.length ? time(rec(body[body.length - 1]).updated_at) : null;
+        if (body.length < 100 || (last !== null && last < since)) break;
+        if (page === MAX_PAGES) coveredFrom = last ?? Infinity;
+      }
+    } catch (e) {
+      log(`GitHub ${kind === "issue" ? "issues" : "pull requests"}: ${why(e)} Nothing is sent for them.`);
+      return null;
+    }
+    let resolved: Promise<void> | null = null;
+    const resolveFirst = () =>
+      (resolved ??= (async () => {
+        const todo = items.filter((i) => i.first === undefined && i.created >= since).sort((a, b) => b.created - a.created).slice(0, MAX_LOOKUPS);
+        try {
+          for (const i of todo) {
+            const path = kind === "issue" ? `/issues/${i.number}/comments?per_page=10` : `/pulls/${i.number}/reviews?per_page=10`;
+            const { body } = await caller.get(path);
+            if (!Array.isArray(body)) throw new Error("GitHub's answer is not a list.");
+            let first: number | null = null;
+            for (const row of body) {
+              const r = rec(row);
+              const who = rec(r.user);
+              const t = time(kind === "issue" ? r.created_at : r.submitted_at);
+              if (t === null || typeof who.login !== "string") throw new Error("GitHub's answer is not as expected.");
+              if (who.login === i.author || who.type === "Bot" || (kind === "pr" && r.state === "PENDING")) continue;
+              first = first === null ? t : Math.min(first, t);
+            }
+            i.first = first;
+          }
+        } catch (e) {
+          log(`GitHub first ${kind === "issue" ? "answers" : "reviews"}: ${why(e)} The median hours to first ${kind === "issue" ? "answer" : "review"} stay empty for weeks not fully read.`);
+        }
+      })());
+    return { items, coveredFrom, resolveFirst };
+  }
+
+  async function openNow(kind: "issue" | "pr"): Promise<number | null> {
+    try {
+      const q = encodeURIComponent(`repo:${settings.repo} type:${kind === "pr" ? "pr" : "issue"} state:open`);
+      const total = count(rec((await caller.get(`/search/issues?q=${q}&per_page=1`, { root: true })).body).total_count);
+      return total;
+    } catch (e) {
+      log(`GitHub open ${kind === "issue" ? "issues" : "pull requests"}: ${why(e)} Nothing is sent for it.`);
+      return null;
+    }
+  }
+
+  return { traffic, code, issues: () => activity("issue"), pulls: () => activity("pr"), openNow, now };
+}

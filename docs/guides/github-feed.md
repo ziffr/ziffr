@@ -15,8 +15,34 @@ Every Metric has a daily period. Downloads, stars, forks and watchers are cumula
 | `github-stars` | Stars | stars of the repository | none | from the dates of the stars (the newest 1,000) |
 | `github-forks` | Forks | forks of the repository | none | from the forks that still exist |
 | `github-watchers` | Watchers | people watching the repository, as a count | none | none |
+| `github-views` | Views | page views of the repository, that day (day; needs the traffic token) | none | 14 days |
+| `github-unique-visitors` | Unique visitors | people who viewed it, that day (day; token) | none | 14 days |
+| `github-clones` | Clones | clones, that day (day; token) | none | 14 days |
+| `github-unique-cloners` | Unique cloners | people who cloned it, that day (day; token) | none | 14 days |
+| `github-top-referrers` | Top referring sites | views from the sites sending most, over the last 14 days (day; token) | per site | none |
+| `github-top-pages` | Top pages | views of the pages seen most, over the last 14 days (day; token) | per page path | none |
+| `github-commits` | Commits | commits in the week (week) | none | about a year |
+| `github-lines-added` | Lines added | lines added in the week (week) | none | about a year |
+| `github-lines-removed` | Lines removed | lines removed in the week (week) | none | about a year |
+| `github-active-contributors` | Active contributors | how many people committed in the week, a count (week) | none | about a year |
+| `github-issues-opened` | Issues opened | issues opened in the week (week) | none | about a year |
+| `github-issues-closed` | Issues closed | issues closed in the week (week) | none | about a year |
+| `github-issues-open` | Issues open now | open issues, as of now (week) | none | none |
+| `github-issues-first-answer-hours` | Median hours to first answer | hours until someone other than the opener (not a bot) first answered, for issues opened that week (week) | none | up to 150 newest issues |
+| `github-issues-close-hours` | Median hours to close an issue | hours from opening to closing, for issues closed that week (week) | none | about a year |
+| `github-prs-opened` | Pull requests opened | pull requests opened in the week (week) | none | about a year |
+| `github-prs-merged` | Pull requests merged | pull requests merged in the week (week) | none | about a year |
+| `github-prs-open` | Pull requests open now | open pull requests, as of now (week) | none | none |
+| `github-prs-first-review-hours` | Median hours to first review | hours until someone other than the author first reviewed, for pull requests opened that week (week) | none | up to 150 newest pull requests |
+| `github-prs-merge-hours` | Median hours to merge | hours from opening to merging, for pull requests merged that week (week) | none | about a year |
 
-The Metric slugs are fixed, so a Workspace holds one repository. The Breakdown labels (release tags and file names) are visible to everyone who sees the Metric, which matters for a private repository. No figure is kept per person: no names, no logins.
+The Metric slugs are fixed, so a Workspace holds one repository. The Breakdown labels (release tags and file names, referring sites, page paths) are visible to everyone who sees the Metric, which matters because the Action may run on a private repository: a page path or a referrer can name something private. Leave the two Breakdown Metrics of traffic out when that matters. No figure is kept per person: no names, no logins; active contributors is a count.
+
+**Traffic needs a token of your own.** GitHub gives views, clones, referrers and pages only to someone who can push, and the Action's built-in token cannot read them. Make a fine-grained token limited to this one repository with read access to Administration and nothing else, store it as an Actions secret and give it to the Feed as `ZIFFR_GITHUB_TRAFFIC_TOKEN`. It is used for the traffic calls only, sent to api.github.com alone, never written to a log and never sent to Ziffr. Without it the traffic Metrics get nothing, one line says why, and every other figure still arrives. GitHub keeps 14 days of traffic: days inside that window with no visits are zero, older days cannot be filled, and the top lists have no history.
+
+**Code, issues and pull requests are per week.** GitHub counts its weeks from Sunday; the code figures use the Monday-to-Sunday week that holds six of the seven days. GitHub computes code statistics when asked: when it answers "still computing" (202) the Feed waits a few seconds, tries twice more, and then sends nothing for code that run, never zero. Only the 100 most active committers are in GitHub's statistics. The first-answer and first-review medians need one call per item and cover up to the 150 newest; weeks that reach past that stay empty. Issue and pull request history goes back about a year, at most 1,000 items; a week the Feed cannot see completely stays empty.
+
+**Limits.** The Feed reads GitHub's rate-limit headers and stops, with one line, when few calls are left; the next run continues. It sends at most 500 values in a batch (the Feed runner splits larger runs), and a first run with `--backfill 52` for weekly figures stays far below Ziffr's 10,000 values a day.
 
 **Absent is absent.** A figure GitHub does not give (for example no access, or history that does not reach back far enough) sends nothing for that period. It is never recorded as zero.
 
@@ -29,7 +55,7 @@ Pulls of the image `ghcr.io/ziffr/ziffr` are not here. GitHub's API shows a pack
 ## Set it up, once (the owner)
 
 1. In the Workspace that should hold the numbers, open Connectors → Coming in → Feeds, create a Feed named "GitHub" and a Feed Key for it. Copy the key; it is shown once.
-2. Create the five Metrics above with the period day, the slugs as listed, and the Feed as Submitter, with its API Source on. Do not set a Due Date for the Feed's Submission.
+2. Create the Metrics above (the first five are enough to start) with the period day, the slugs as listed, and the Feed as Submitter, with its API Source on. Do not set a Due Date for the Feed's Submission.
 3. Add the Feed Key to this repository as the Actions secret `ZIFFR_DOGFOOD_FEED_KEY` (Settings, Secrets and variables, Actions).
 
 The workflow `.github/workflows/dogfood-downloads.yml` runs daily at 05:23 UTC and can be started by hand. While the secret is missing it says so and succeeds. It has `contents: read` only and sends to https://app.ziffr.net.
