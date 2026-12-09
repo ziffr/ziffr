@@ -66,6 +66,27 @@ services:
     command: ["node", "--experimental-strip-types", "scripts/leads-digest.ts"]
     volumes:
       - agent-data:/data
+  # The instant lead mail: a small daemon, same image, ONLY the mail setting (the public chat service never holds the mail login). Checks every
+  # 20 seconds for new leads and mails each at once; at most NOTIFY_MAX_PER_HOUR (20) a rolling hour, then one "more leads are waiting" mail an hour.
+  # No published port, default network. It marks its own columns; the daily digest is unaffected.
+  agent-notify:
+    <<: *hardened
+    image: ziffr-agent:latest
+    restart: unless-stopped
+    mem_limit: 96m
+    healthcheck:
+      disable: true          # the image's health check asks the web service; this one has none
+    env_file:
+      - /home/admin/docker/ziffr-app/smtp.settings
+    environment:
+      - DB_PATH=/data/agent.sqlite
+      - AGENT_MAIL_FROM=hello@ziffr.net
+      - AGENT_DIGEST_TO
+      - NOTIFY_INTERVAL_SECONDS=20
+      - NOTIFY_MAX_PER_HOUR=20
+    command: ["node", "--experimental-strip-types", "scripts/leads-notify.ts"]
+    volumes:
+      - agent-data:/data
 volumes:
   agent-data:
 networks:

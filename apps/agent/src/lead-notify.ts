@@ -1,0 +1,79 @@
+// The instant lead mail for the owner (spec 0099, "Notification"): one plain-text mail per new lead, sent within seconds by the small
+// `agent-notify` service, in addition to the daily digest. It marks its own columns (instant_at, instant_state) and never touches
+// notified_at, so the digest still lists every lead. Visitor text appears only in the body, single-line; the subject carries only a
+// letters/digits/dot/hyphen domain. Logs and errors never carry an address or message text.
+import type { DatabaseSync } from "node:sqlite";
+import { oneLine, type MailTransport } from "./lead-digest.ts";
+import { MAX_NOTE_CHARS } from "./leads.ts";
+
+/** How the notifier behaves: the flood limit per rolling hour. */
+export interface NotifyConfig { from: string; to: string; maxPerHour: number }
+
+const HOUR = 3_600_000;
+
+interface Row { id: number; ts: number; purpose: string; email: string; email_kind: string | null; consent_id: string | null; consent_ts: number | null; note: string; language: string | null }
+
+/** The domain of an address reduced to safe subject characters; "unknown" when nothing usable is left (no header injection possible). */
+export function subjectDomain(email: string): string {
+  const d = String(email).split("@").pop()?.toLowerCase().replace(/[^a-z0-9.-]/g, "").slice(0, 80) ?? "";
+  return d && !d.startsWith(".") ? d : "unknown";
+}
+
+const stamp = (ms: number): string => new Date(ms).toISOString().replace("T", " ").slice(0, 16) + " UTC";
+
+/** The subject and plain-text body for one lead. */
+export function renderInstant(r: Row): { subject: string; text: string } {
+  const kind = r.email_kind === "business" ? "business address" : r.email_kind === "free_mail" ? "free mail address" : "address type unknown";
+  const consent = r.purpose === "stay_in_touch"
+    ? `yes (consent sentence ${oneLine(r.consent_id, 60) || "unknown"}, at ${r.consent_ts ? stamp(r.consent_ts) : "unknown time"})` : "no (asked for a follow-up only)";
+  const out = ["Hello,", "", "a new lead just left an address in the Ziffr chat.", "",
+    `Address: ${oneLine(r.email, 254)} (${kind})`, `Left at: ${stamp(r.ts)}`, `Why: ${r.purpose === "stay_in_touch" ? "agreed to stay in touch" : "asked for a follow-up"}`,
+    `Consent to stay in touch: ${consent}`];
+  if (r.language) out.push(`Language: ${oneLine(r.language, 20)}`);
+  out.push("Came from: the website chat widget (the service records no page or button beyond this)");
+  const note = oneLine(r.note, MAX_NOTE_CHARS);
+  if (note) out.push(`Note: ${note}`);
+  out.push("", "To delete everything about this address: pnpm --filter @ziffr/agent leads:forget <the address above>",
+    "The daily summary will still list this lead.", "", "Sent by the Ziffr Sales Agent notify service. It never writes to visitors.");
+  return { subject: `New Ziffr chat lead: ${subjectDomain(r.email)}`, text: out.join("\n") + "\n" };
+}
+
+/** Result of one pass: mails sent, leads left to the digest by the flood guard, and whether a send failed. */
+export interface NotifyResult { sent: number; skipped: number; failed: boolean }
+
+/** A notifier with its small memory (when the last "more waiting" mail went out). */
+export function createNotifier(db: DatabaseSync, transport: MailTransport, cfg: NotifyConfig): { tick(nowMs: number): Promise<NotifyResult> } {
+  let lastMore: number | null = null;
+  return {
+    async tick(nowMs) {
+      const res: NotifyResult = { sent: 0, skipped: 0, failed: false };
+      const rows = db.prepare("SELECT id, ts, purpose, email, email_kind, consent_id, consent_ts, note, language FROM leads WHERE instant_at IS NULL ORDER BY id LIMIT 500").all() as unknown as Row[];
+      if (!rows.length) return res;
+      const used = Number((db.prepare("SELECT COUNT(*) AS n FROM leads WHERE instant_state = 'sent' AND instant_at > ?").get(nowMs - HOUR) as { n: number }).n);
+      const mark = db.prepare("UPDATE leads SET instant_at = ?, instant_state = ? WHERE id = ? AND instant_at IS NULL");
+      const room = Math.max(0, cfg.maxPerHour - used);
+      try {
+        for (const r of rows.slice(0, room)) {
+          const { subject, text } = renderInstant(r);
+          await transport.sendMail({ from: cfg.from, to: cfg.to, subject, text });
+          mark.run(nowMs, "sent", r.id); res.sent++;
+        }
+        const over = rows.slice(room);
+        if (over.length) {
+          if (lastMore === null || nowMs - lastMore >= HOUR) {
+            await transport.sendMail({ from: cfg.from, to: cfg.to, subject: "Ziffr chat: more leads are waiting",
+              text: "Hello,\n\nmore new leads came in than the instant mails allow per hour. They are not mailed one by one; see the daily summary.\n" });
+            lastMore = nowMs;
+          }
+          for (const r of over) { mark.run(nowMs, "skipped", r.id); res.skipped++; }
+        }
+      } catch { res.failed = true; }
+      return res;
+    },
+  };
+}
+
+/** The wait before the next pass: the interval, doubled for each failure in a row, at most 15 minutes. */
+export function nextDelayMs(intervalMs: number, failures: number): number {
+  return Math.min(15 * 60_000, intervalMs * 2 ** Math.min(failures, 20));
+}

@@ -13,6 +13,7 @@
     "leads:export": "node --experimental-strip-types scripts/leads-export.ts",
     "leads:forget": "node --experimental-strip-types scripts/leads-forget.ts",
     "leads:digest": "node --experimental-strip-types scripts/leads-digest.ts",
+    "leads:notify": "node --experimental-strip-types scripts/leads-notify.ts",
     "build:answers": "node --experimental-strip-types scripts/build-answers.ts",
     "start": "node --experimental-strip-types src/server.ts",
     "typecheck": "tsc --noEmit",

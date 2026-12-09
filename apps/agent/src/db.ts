@@ -34,6 +34,8 @@ export function openDb(path: string): DatabaseSync {
     ["consent_id", "TEXT"], ["consent_text", "TEXT"], ["consent_ts", "INTEGER"], ["language", "TEXT"],
     // When the daily summary mail listed the lead; NULL (also for rows from before) means not yet reported.
     ["notified_at", "INTEGER"],
+    // The instant mail (leads-notify service), independent of notified_at: when it was handled and whether a mail was "sent" or skipped by the flood guard ("skipped").
+    ["instant_at", "INTEGER"], ["instant_state", "TEXT"],
   ]) if (!have.has(name)) db.exec(`ALTER TABLE leads ADD COLUMN ${name} ${def}`);
   const hasStay = (db.prepare("PRAGMA table_info(sessions)").all() as Array<{ name: string }>).some((c) => c.name === "stay_offered");
   if (!hasStay) db.exec("ALTER TABLE sessions ADD COLUMN stay_offered INTEGER NOT NULL DEFAULT 0");
