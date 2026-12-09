@@ -913,6 +913,11 @@
                         "minimum": -1000000000000,
                         "maximum": 1000000000000
                       }
+                    },
+                    "owner": {
+                      "description": "The id of the person who owns it. Default: the first Owner or Admin of `people`.",
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$"
                     }
                   },
                   "required": [
@@ -1000,6 +1005,11 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "owner": {
+                      "description": "The id of the person who owns it. Not built yet: a dashboard belongs to the Workspace's Owner (the Runner says so).",
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$"
                     }
                   },
                   "required": [
@@ -1085,11 +1095,63 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "owner": {
+                      "description": "The id of the person who owns it. Decks are not built yet.",
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$"
                     }
                   },
                   "required": [
                     "name"
                   ],
+                  "additionalProperties": false
+                }
+              },
+              "shares": {
+                "description": "Who sees what. Leave it out and everything is shared as viewer with every person of `people` except its owner; write `[]` to share nothing.",
+                "maxItems": 5000,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "metric": {
+                      "description": "A Metric id of this Workspace.",
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                    },
+                    "dashboard": {
+                      "description": "A Dashboard's name.",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "deck": {
+                      "description": "A Deck's name.",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "person": {
+                      "description": "A person's id.",
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                    },
+                    "group": {
+                      "description": "A Group's name.",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "role": {
+                      "description": "Default viewer.",
+                      "type": "string",
+                      "enum": [
+                        "viewer",
+                        "editor"
+                      ]
+                    }
+                  },
                   "additionalProperties": false
                 }
               },

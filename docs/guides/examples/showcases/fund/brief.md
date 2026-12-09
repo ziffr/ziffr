@@ -6,6 +6,8 @@ Workspaces: one for the fund, one for each company. The fund sees every company'
 
 People: the fund has a managing partner and an analyst. Each company has a chief executive and a finance lead.
 
+Who owns what and who sees what: in the fund, the partner owns ARR and the analyst owns headcount; each sees the other's Metric, the analyst may fill in ARR, and the investment team sees the dashboard. In each company the finance lead owns ARR and the chief executive owns the other Metrics (nothing is written for those: the first Owner or Admin owns what has no owner, and everything is shared as viewer with everyone else), so both see all of their company's numbers and nobody sees another company's.
+
 Numbers that matter, and the story they tell:
 
 - Growth: ARR and revenue growth.

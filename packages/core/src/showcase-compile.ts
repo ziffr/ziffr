@@ -1,7 +1,7 @@
 // Compiling a Showcase File (GLOSSARY: Showcase, Showcase File) into the records of a Workspace Export, so the one import
 // builds it (spec 0098: one build path). Pure: no database, no clock (the caller says what today is), nothing random (the
 // numbers come from the seeded generator). The same file on the same day gives the same records.
-import { generate, type ExpandedShowcase, type ShowcaseMetric, type ShowcaseTheme, type ShowcaseWorkspace } from "@ziffr/showcase";
+import { generate, metricOwner, resolveShares, type ExpandedShowcase, type ResolvedShare, type ShowcaseMetric, type ShowcaseTheme, type ShowcaseWorkspace } from "@ziffr/showcase";
 import type { DashboardTemplateFile } from "@ziffr/pack/dashboard-template-file";
 import type { MetricFile } from "@ziffr/pack/metric-file";
 import type { DashboardRecord, GroupRecord, HeaderRecord, MetricRecord, PersonRecord, ValueRecord, WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
@@ -32,6 +32,8 @@ export type CompiledWorkspace = {
   people: CompiledPerson[];
   groups: { name: string; members: string[] }[];
   dashboards: CompiledDashboard[];
+  /** Who sees what, by the file's own labels (`dashboard-<index>` for a dashboard); the Runner makes them through the core's Share operations. */
+  shares: ResolvedShare[];
   theme: CompiledTheme;
   profile: { industry: string | null; country: string | null; currency: string | null; numberStyle: string | null };
   yearStart: number;
@@ -177,7 +179,9 @@ export function compileWorkspace(file: ExpandedShowcase, ws: ShowcaseWorkspace, 
     const numbers = derived ? [] : m.values ?? generate({ shape: m.shape ?? "steady-growth", level: m.level, from: m.from, to: m.to, periods: n, seed: `${ws.slug}/${m.id}/${m.seed ?? 0}` });
     const values = numbers.map((value, k) => ({ period: shiftPeriod(newest, file1.period as Span, -(numbers.length - 1 - k)), value }));
     metrics.push({ id: m.id, name: file1.name, unit: file1.unit ?? "", format: file1.valueFormat ?? "number", period: file1.period, polarity: file1.polarity, aggregation: file1.aggregation, formula: derived ? m.formula! : null, values });
-    records.push({ kind: "metric", id: m.id, key: m.id, metric: file1 } satisfies MetricRecord);
+    // The Metric Owner: the file's, else its first Owner or Admin; none means the Workspace's Owner (the Runner's person) keeps it.
+    const owner = metricOwner(ws, m);
+    records.push({ kind: "metric", id: m.id, key: m.id, metric: file1, ...(owner ? { owner } : {}) } satisfies MetricRecord);
   });
   const ids = ws.metrics.map((m) => m.id);
   const dashboards: CompiledDashboard[] = [];
@@ -188,7 +192,7 @@ export function compileWorkspace(file: ExpandedShowcase, ws: ShowcaseWorkspace, 
   });
   for (const m of metrics) for (const v of m.values) records.push({ kind: "value", metric: m.id, period: v.period, value: v.value } satisfies ValueRecord);
   return {
-    slug: ws.slug, header, records, metrics, people, groups, dashboards, theme, yearStart, timeZone: ws.timeZone ?? "UTC", today,
+    slug: ws.slug, header, records, metrics, people, groups, dashboards, shares: resolveShares(ws), theme, yearStart, timeZone: ws.timeZone ?? "UTC", today,
     profile: { industry: ws.industry ?? null, country: ws.country ?? null, currency: ws.currency ?? null, numberStyle: ws.numberStyle ?? null },
   };
 }

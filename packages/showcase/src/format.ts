@@ -5,7 +5,7 @@
 import { z } from "zod";
 import {
   AGGREGATIONS, CATALOG_KEYS, CONNECTOR_KINDS, COUNTRY_CODES, CURRENCIES, DASHBOARD_TEMPLATES, DECK_TEMPLATES, FONTS, FONT_SETS, INDUSTRY_KEYS,
-  LIMITS, NUMBER_STYLES, PACK_IDS, PERIODS, POLARITIES, ROLES, SCHEDULES, SHAPES, SHOWCASE_FORMAT, STANDARD_THEMES, UNITS, WIDGET_VIEWS,
+  LIMITS, NUMBER_STYLES, PACK_IDS, PERIODS, POLARITIES, ROLES, SCHEDULES, SHARE_ROLES, SHAPES, SHOWCASE_FORMAT, STANDARD_THEMES, UNITS, WIDGET_VIEWS,
 } from "./vocabulary.js";
 
 const oneOf = <T extends string>(list: readonly T[]) => z.enum(list as unknown as [T, ...T[]]);
@@ -44,6 +44,7 @@ export const MetricSchema = z.strictObject({
   periods: z.number().int().min(1).max(LIMITS.periods).optional().describe("How many periods of numbers, the newest being today's. Default 24."),
   seed: z.number().int().min(0).max(2147483647).optional().describe("Changes the made-up numbers; the same file with the same seed gives the same numbers every time."),
   values: z.array(number).min(1).max(LIMITS.periods).optional().describe("Literal values, oldest first, the last being the newest period. Instead of `shape`."),
+  owner: slug.optional().describe("The id of the person who owns it. Default: the first Owner or Admin of `people`."),
 });
 
 /** One widget of a declared Dashboard or Deck. */
@@ -54,6 +55,7 @@ export const DashboardSchema = z.strictObject({
   name,
   template: oneOf(DASHBOARD_TEMPLATES).optional().describe("A Dashboard Template name. Either this or `widgets`."),
   widgets: z.array(WidgetSchema).min(1).max(LIMITS.widgetsPerDashboard).optional(),
+  owner: slug.optional().describe("The id of the person who owns it. Not built yet: a dashboard belongs to the Workspace's Owner (the Runner says so)."),
 });
 
 /** A Deck: from a Pack's Deck Template, or declared widgets. */
@@ -61,6 +63,7 @@ export const DeckSchema = z.strictObject({
   name,
   template: oneOf(DECK_TEMPLATES).optional().describe("A Deck Template name. Either this or `widgets`."),
   widgets: z.array(WidgetSchema).min(1).max(LIMITS.widgetsPerDashboard).optional(),
+  owner: slug.optional().describe("The id of the person who owns it. Decks are not built yet."),
 });
 
 /** An Offer: some of this Workspace's Metrics offered to other Workspaces of the Organisation. */
@@ -89,6 +92,16 @@ export const ThemeSchema = z.strictObject({
   logo: z.string().regex(/^logo\/[a-z0-9][a-z0-9._-]{0,60}\.(png|jpe?g)$/, "a path such as logo/fund.png (a PNG or JPEG in the folder's logo folder)").optional().describe("A PNG or JPEG of at most 150 KB."),
 });
 
+/** A Share: one Metric, Dashboard or Deck shown to one person or one Group. Exactly one of metric, dashboard, deck and exactly one of person, group. */
+export const ShareSchema = z.strictObject({
+  metric: slug.optional().describe("A Metric id of this Workspace."),
+  dashboard: name.optional().describe("A Dashboard's name."),
+  deck: name.optional().describe("A Deck's name."),
+  person: slug.optional().describe("A person's id."),
+  group: name.optional().describe("A Group's name."),
+  role: oneOf(SHARE_ROLES).optional().describe("Default viewer."),
+});
+
 /** One Workspace of the Organisation. */
 export const WorkspaceSchema = z.strictObject({
   slug: slug.min(2),
@@ -105,6 +118,7 @@ export const WorkspaceSchema = z.strictObject({
   metrics: z.array(MetricSchema).min(1).max(LIMITS.metricsPerWorkspace),
   dashboards: z.array(DashboardSchema).max(LIMITS.dashboardsPerWorkspace).optional(),
   decks: z.array(DeckSchema).max(LIMITS.decksPerWorkspace).optional(),
+  shares: z.array(ShareSchema).max(LIMITS.sharesPerWorkspace).optional().describe("Who sees what. Leave it out and everything is shared as viewer with every person of `people` except its owner; write `[]` to share nothing."),
   offers: z.array(OfferSchema).max(LIMITS.offersPerWorkspace).optional(),
   acceptsOffers: z.boolean().optional().describe("Whether this Workspace takes Offers from the others. Default false."),
   connectors: z.array(ConnectorSchema).max(LIMITS.connectorsPerWorkspace).optional(),
@@ -140,6 +154,8 @@ export type ShowcaseFile = z.infer<typeof ShowcaseFileSchema>;
 export type ShowcaseWorkspace = z.infer<typeof WorkspaceSchema>;
 /** One Metric of a Workspace. */
 export type ShowcaseMetric = z.infer<typeof MetricSchema>;
+/** One Share of a Workspace. */
+export type ShowcaseShare = z.infer<typeof ShareSchema>;
 /** One Theme of a file. */
 export type ShowcaseTheme = z.infer<typeof ThemeSchema>;
 /** A file with its loops applied. */

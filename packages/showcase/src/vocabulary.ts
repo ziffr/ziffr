@@ -34,6 +34,8 @@ export const POLARITIES = ["higher", "lower", "target"] as const;
 export const UNITS = ["number", "currency", "percent", "days", "months", "hours", "multiple", "people"] as const;
 /** The Workspace Roles a made-up person may have. */
 export const ROLES = ["owner", "admin", "member", "guest"] as const;
+/** The role a Share gives: see, or see and fill in. */
+export const SHARE_ROLES = ["viewer", "editor"] as const;
 /** How a Workspace writes numbers. */
 export const NUMBER_STYLES = ["1,234.5", "1.234,5", "1 234,5", "1'234.5"] as const;
 /** The currencies a Workspace may use (ISO 4217). */
@@ -79,6 +81,7 @@ export const LIMITS = {
   widgetsPerDashboard: 24,
   decksPerWorkspace: 50,
   offersPerWorkspace: 200,
+  sharesPerWorkspace: 5000,
   connectorsPerWorkspace: 10,
   themes: 50,
   loopItems: WORKSPACE_LIMIT,
@@ -97,6 +100,7 @@ export function vocabulary(): Record<string, readonly string[]> {
     "polarities": POLARITIES,
     "units": UNITS,
     "roles": ROLES,
+    "share roles": SHARE_ROLES,
     "number styles": NUMBER_STYLES,
     "currencies": CURRENCIES,
     "industries": INDUSTRY_KEYS,

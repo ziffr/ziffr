@@ -235,6 +235,51 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
       });
     }
 
+    // Owners and Shares
+    const rolesOf = new Map(list(w.people).map((p) => [String(p.id), String(p.role)]));
+    const groupNames = new Set(list(w.groups).map((g) => String(g.name)));
+    const dashboardNames = new Set(list(w.dashboards).map((d) => String(d.name)));
+    const deckNames = new Set(list(w.decks).map((d) => String(d.name)));
+    const personRef = (id: unknown, rest: string, what: string) => {
+      if (typeof id !== "string" || peopleIds.has(id)) return;
+      const dym = didYouMean(id, [...peopleIds]);
+      add(k, rest, { message: `“${id}” is not one of this Workspace's people${what}.`, allowed: [...peopleIds], ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${dym}”.` : "Name a person of `people`, or add the person." });
+    };
+    const firstAdmin = list(w.people).find((p) => p.role === "owner" || p.role === "admin");
+    const ownerOfMetric = new Map<string, string | undefined>();
+    metrics.forEach((m, i) => {
+      personRef(m.owner, `.metrics[${i}].owner`, "");
+      if (typeof m.owner === "string" && rolesOf.get(m.owner) === "guest") add(k, `.metrics[${i}].owner`, { message: `“${m.owner}” is a Guest, and a Guest owns nothing.`, fix: "Name an Owner, Admin or Member." });
+      if (typeof m.id === "string") ownerOfMetric.set(m.id, typeof m.owner === "string" ? m.owner : typeof firstAdmin?.id === "string" ? firstAdmin.id : undefined);
+    });
+    const ownerOfList = new Map<string, string | undefined>();
+    for (const [field, label] of [["dashboards", "Dashboard"], ["decks", "Deck"]] as const) {
+      list(w[field]).forEach((d, i) => {
+        personRef(d.owner, `.${field}[${i}].owner`, "");
+        if (typeof d.owner === "string" && rolesOf.get(d.owner) === "guest") add(k, `.${field}[${i}].owner`, { message: `“${d.owner}” is a Guest, and a Guest owns nothing (${label}).`, fix: "Name an Owner, Admin or Member." });
+        if (typeof d.name === "string" && typeof d.owner === "string") ownerOfList.set(`${field}:${d.name}`, d.owner);
+      });
+    }
+    const sharedTwice = new Set<string>();
+    list(w.shares).forEach((s, i) => {
+      const at = `.shares[${i}]`;
+      const things = (["metric", "dashboard", "deck"] as const).filter((f) => s[f] !== undefined);
+      const whos = (["person", "group"] as const).filter((f) => s[f] !== undefined);
+      if (things.length !== 1) add(k, at, { message: things.length === 0 ? "A Share names nothing to share." : "A Share names more than one thing.", allowed: ["metric", "dashboard", "deck"], fix: "Give exactly one of `metric` (a Metric id), `dashboard` or `deck` (a name)." });
+      if (whos.length !== 1) add(k, at, { message: whos.length === 0 ? "A Share names nobody to share with." : "A Share names both a person and a Group.", allowed: ["person", "group"], fix: "Give exactly one of `person` (a person's id) or `group` (a Group's name)." });
+      if (typeof s.metric === "string") metricRef(s.metric, `${at}.metric`);
+      if (typeof s.dashboard === "string" && !dashboardNames.has(s.dashboard)) { const dym = didYouMean(s.dashboard, [...dashboardNames]); add(k, `${at}.dashboard`, { message: `“${s.dashboard}” is not a Dashboard of this Workspace.`, allowed: [...dashboardNames], ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${dym}”.` : "Name a Dashboard of `dashboards` as written there." }); }
+      if (typeof s.deck === "string" && !deckNames.has(s.deck)) { const dym = didYouMean(s.deck, [...deckNames]); add(k, `${at}.deck`, { message: `“${s.deck}” is not a Deck of this Workspace.`, allowed: [...deckNames], ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${dym}”.` : "Name a Deck of `decks` as written there." }); }
+      personRef(s.person, `${at}.person`, "");
+      if (typeof s.group === "string" && !groupNames.has(s.group)) { const dym = didYouMean(s.group, [...groupNames]); add(k, `${at}.group`, { message: `“${s.group}” is not a Group of this Workspace.`, allowed: [...groupNames], ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${dym}”.` : "Name a Group of `groups`, or add the Group." }); }
+      // A Share to the owner: they own it, so it would change nothing.
+      const owner = typeof s.metric === "string" ? ownerOfMetric.get(s.metric) : typeof s.dashboard === "string" ? ownerOfList.get(`dashboards:${s.dashboard}`) : typeof s.deck === "string" ? ownerOfList.get(`decks:${s.deck}`) : undefined;
+      if (typeof s.person === "string" && owner === s.person) add(k, `${at}.person`, { message: `“${s.person}” owns this already; a Share to the owner changes nothing.`, fix: "Remove the Share, or give the thing another owner." });
+      const key = JSON.stringify([s.metric ?? null, s.dashboard ?? null, s.deck ?? null, s.person ?? null, s.group ?? null]);
+      if (sharedTwice.has(key)) add(k, at, { message: "The same thing is shared with the same person or Group twice.", fix: "List each Share once; `role` says viewer or editor." });
+      sharedTwice.add(key);
+    });
+
     // Offers
     if (w.offers !== undefined && list(w.offers).length > 0 && w.acceptsOffers === undefined) { /* the offering Workspace need not accept */ }
     list(w.offers).forEach((o, i) => {
