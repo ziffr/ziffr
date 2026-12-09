@@ -17,6 +17,7 @@ import { setMyAppearance, updateMyProfile } from "./profile";
 import { makeSpreadsheetLink } from "./spreadsheet-links";
 import { createViewLink } from "./view-links";
 import { createWebhook } from "./webhooks";
+import { deleteWorkspaceNow } from "./workspace-deletion-request";
 import { applyShowcase, teardownShowcase } from "./showcase-runner";
 import { enterShowcase, leaveShowcase, makeShowcaseLink, showcasePeople, showcaseVisitOf, switchShowcasePerson } from "./showcase-visit";
 import { getMetrics } from "./workspace-data";
@@ -180,6 +181,14 @@ describe("what a made-up person never does, whichever page asks (the core refuse
     await expect(setMyAppearance(actor, "dark")).rejects.toThrow(/made-up person cannot change a profile/);
     await expect(createAccessKey(actor, { name: "k", scopes: ["metrics:read"], expiresOn: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10) })).rejects.toThrow(/made-up person|Showcase Workspace/);
     expect((await db().from("profiles").select("name").eq("id", p.id).single()).data?.name).toBe(p.name);
+  });
+
+  it("a made-up Owner cannot delete the Showcase Workspace", async () => {
+    const { ws, people } = await madeUp(ID);
+    const p = who(people, ws, "fund");
+    const actor = { personId: p.id, workspaceId: p.made_up_in, role: "owner" as const };
+    await expect(deleteWorkspaceNow(actor, "Example Fund")).rejects.toThrow(/Showcase Workspace is removed with the Showcase command/);
+    expect((await db().from("workspaces").select("id").eq("id", p.made_up_in).maybeSingle()).data?.id).toBe(p.made_up_in);
   });
 
   it("a real person is not refused by the same check", async () => {
