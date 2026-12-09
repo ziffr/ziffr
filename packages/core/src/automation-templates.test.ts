@@ -83,7 +83,7 @@ describe("every template in docs/automations: shape", () => {
 
 // ---- Feed templates (spec 0043) ----
 
-const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-nodes-base.microsoftExcel", "n8n-nodes-base.googleBigQuery", "n8n-nodes-base.snowflake"]);
+const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-nodes-base.microsoftExcel", "n8n-nodes-base.googleBigQuery", "n8n-nodes-base.snowflake", "n8n-nodes-base.switch", "n8n-nodes-base.wait"]);
 type FeedIndex = { templates: { id: string; label: string; file: string; guide: string; reads: string; needs: string }[] };
 
 describe("Feed templates in docs/automations (spec 0043)", () => {
@@ -181,6 +181,41 @@ describe("google-sheets-feed.json: from rows to the items a Feed takes", () => {
     const ok = await runNode(wf, "Check the answers", { items: [{ json: { results: [{ status: "recorded" }, { status: "awaiting_approval" }, { status: "locked" }] } }], nodes });
     expect(ok[0].json).toMatchObject({ recorded: 1, waitingForApproval: 1, proposedAsCorrection: 1 });
     await expect(runNode(wf, "Check the answers", { items: [{ json: { results: [{ status: "recorded" }, { status: "refused", metric: "nope", period: null, code: "not_found", detail: "No such Metric." }] } }], nodes })).rejects.toThrow(/refused 1 of 2.*nope.*not_found/);
+  });
+});
+
+describe("Feed templates ride out Ziffr being down (node What now)", () => {
+  const wf = load("google-sheets-feed.json");
+  const now = async (answer: Param, runIndex = 0) => {
+    const code = String(wf.nodes.find((n) => n.name === "What now")!.parameters.jsCode);
+    const shapedItem = { json: { items: [{ metric: "x", value: 1 }], key: "k-1" } };
+    const fn = vm.runInNewContext(`(async function(){${code}})`, { $input: { first: () => ({ json: answer }) }, $: () => ({ first: () => shapedItem }), $runIndex: runIndex, Math, Number, String, Array, Object }) as () => Promise<{ json: Param }[]>;
+    return (await fn())[0].json;
+  };
+  const reply = (statusCode: number, body: Param = {}, headers: Param = {}) => ({ statusCode, headers, body });
+  it("waits on a lost answer, 429, 500, 502, 503 and 504, with the same items and key, and longer each time", async () => {
+    for (const status of [429, 500, 502, 503, 504]) expect(await now(reply(status))).toMatchObject({ action: "wait", waitSeconds: 30, key: "k-1", items: [{ metric: "x", value: 1 }] });
+    expect(await now({ error: "ECONNREFUSED" })).toMatchObject({ action: "wait", lastStatus: "network error" });
+    expect(await Promise.all([0, 1, 2, 3, 4, 5, 20].map(async (i) => (await now(reply(503), i)).waitSeconds))).toEqual([30, 60, 120, 240, 480, 600, 600]);
+  });
+  it("waits for Retry-After when sent, at most an hour, and 5 seconds on a 409 without it", async () => {
+    expect((await now(reply(503, {}, { "retry-after": "7" }))).waitSeconds).toBe(7);
+    expect((await now(reply(503, {}, { "retry-after": "999999" }))).waitSeconds).toBe(3600);
+    expect(await now(reply(409, { error: { code: "conflict" } }))).toMatchObject({ action: "wait", waitSeconds: 5 });
+    expect((await now(reply(409, { error: { code: "conflict" } }, { "retry-after": "2" }))).waitSeconds).toBe(2);
+  });
+  it("stops at once on 400, 401, 403, 404 and a 409 idempotency_conflict, and after 150 tries", async () => {
+    for (const status of [400, 401, 403, 404]) expect((await now(reply(status, { error: { code: "x", message: "no" } }))).action).toBe("stop");
+    expect(await now(reply(409, { error: { code: "idempotency_conflict", message: "other items" } }))).toMatchObject({ action: "stop", why: expect.stringContaining("idempotency_conflict") });
+    expect((await now(reply(503), 148)).action).toBe("wait");
+    expect((await now(reply(503), 149)).action).toBe("stop");
+  });
+  it("is done on a 2xx, and stops when a value was refused", async () => {
+    expect((await now(reply(200, { results: [{ status: "recorded" }, { status: "locked" }] }))).action).toBe("done");
+    expect(await now(reply(200, { results: [{ status: "refused", metric: "nope", code: "not_found", detail: "No such Metric." }] }))).toMatchObject({ action: "stop", why: expect.stringMatching(/refused 1 of 1.*nope.*not_found/) });
+  });
+  it("ends in one error node that fails the run with the reason", async () => {
+    await expect(runNode(wf, "Ziffr did not take the values", { items: [{ json: { tries: 2, why: "nope" } }] })).rejects.toThrow(/try 2.*nope/);
   });
 });
 
@@ -490,8 +525,11 @@ describe("every Feed template meets the same contract", () => {
         const seen: string[] = [];
         for (;;) { seen.push(at); const next = wf.connections[at]?.main[0]?.[0]?.node; if (!next) break; at = next; }
         expect(seen.slice(1, 3)).toEqual(order);
-        expect(seen.slice(-4)).toEqual(["Figures", "Shape values", "Send to Ziffr", "Check the answers"]);
-        expect(seen.length).toBe(wf.nodes.filter((n) => n.type !== "n8n-nodes-base.stickyNote").length);
+        expect(seen.slice(-6)).toEqual(["Figures", "Shape values", "Send to Ziffr", "What now", "Route", "Check the answers"]);
+        // Route's three ways out: done, wait (back to Send to Ziffr with the same key), stop (the one named error node).
+        expect(wf.connections["Route"].main.map((o) => o.map((l) => l.node))).toEqual([["Check the answers"], ["Wait to try again"], ["Ziffr did not take the values"]]);
+        expect(wf.connections["Wait to try again"].main[0][0].node).toBe("Send to Ziffr");
+        expect(seen.length + 2).toBe(wf.nodes.filter((n) => n.type !== "n8n-nodes-base.stickyNote").length);
       });
       it("reaches Ziffr only through its two nodes, with the Feed Key in a credential, in UTC", () => {
         const talksToZiffr = wf.nodes.filter((n) => JSON.stringify(n.parameters).includes("ziffrUrl")).map((n) => n.name).sort();

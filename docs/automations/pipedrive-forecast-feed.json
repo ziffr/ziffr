@@ -306,7 +306,16 @@
         "contentType": "json",
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ items: $json.items }) }}",
-        "options": {}
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
       },
       "id": "eb57bf4b-db17-5c8a-9f7d-785e95ce2872",
       "name": "Send to Ziffr",
@@ -320,7 +329,107 @@
         "httpHeaderAuth": {
           "name": "Ziffr Feed Key"
         }
-      }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// What now (spec 0043): decides what to do with Ziffr's answer to \"Send to Ziffr\", which keeps the whole answer (status, headers,\n// body) instead of failing on a bad status. The node \"Route\" after it sends the run on:\n//  - done:  Ziffr took the batch (2xx) and refused no value; \"Check the answers\" counts what happened;\n//  - wait:  not now; \"Wait to try again\" waits, then \"Send to Ziffr\" sends the same items with the same key;\n//  - stop:  the batch will not be taken as sent, a value was refused, or the tries ran out; \"Ziffr did not take the values\" says why.\n// The key is made once in \"Shape values\" and never changes for the same figures, so a try whose answer got lost records nothing twice.\nconst MAX_TRIES = 150; // about 24 hours: 30 s, 60 s, 120 s, 240 s, 480 s, then 10 minutes a try\nconst FIRST_WAIT = 30;\nconst LONGEST_WAIT = 600;\nconst CONFLICT_WAIT = 5; // a 409 that says \"wait\": Ziffr's first call with this key may still be running\nconst LONGEST_RETRY_AFTER = 3600;\nconst shaped = $('Shape values').first().json;\nconst answer = $input.first().json;\nconst tries = $runIndex + 1;\nconst status = Number(answer.statusCode ?? answer.status);\nconst body = answer.body !== null && typeof answer.body === 'object' ? answer.body : {};\nconst err = body.error !== null && typeof body.error === 'object' ? body.error : {};\nconst code = String(err.code ?? '');\nconst message = String(err.message ?? '');\nconst headers = answer.headers !== null && typeof answer.headers === 'object' ? answer.headers : {};\nconst sent = Number(headers['retry-after']);\nconst retryAfter = Number.isFinite(sent) && sent >= 0 ? Math.min(Math.ceil(sent), LONGEST_RETRY_AFTER) : null;\nconst backoff = Math.min(LONGEST_WAIT, FIRST_WAIT * Math.pow(2, tries - 1));\nconst out = (action, extra) => [{ json: { action, items: shaped.items, key: shaped.key, tries, ...extra } }];\nconst stop = (why) => out('stop', { why: why.replace(/\\.?$/, '.') + ' Key: ' + shaped.key + '.' });\nconst said = (what) => what + (code ? ' (' + code + ')' : '') + (message ? ': ' + message : '');\n\nif (status >= 200 && status < 300) {\n  const results = Array.isArray(body.results) ? body.results : [];\n  const refused = results.filter((r) => r && r.status === 'refused');\n  if (refused.length === 0) return out('done', { results });\n  // The other values were recorded all the same (each stands on its own); a new key is only for the values after they are fixed.\n  const why = refused.slice(0, 10).map((r) => String(r.metric) + ' ' + String(r.period ?? '') + ' (' + String(r.code ?? 'refused') + '): ' + String(r.detail)).join('; ');\n  return stop('Ziffr refused ' + refused.length + ' of ' + results.length + ' values: ' + why + (refused.length > 10 ? '; and more' : '') + '.');\n}\n// 409 `idempotency_conflict` is the same key with other values: waiting cannot help, and a new key would send the numbers twice.\nif (status === 409 && code === 'idempotency_conflict') return stop(said('Ziffr says this Idempotency-Key was used before for other values.'));\n// Any other 409 is waited out with the same key. So are a lost answer (no status), 429, 500, 502, 503 and 504.\nconst retry = !Number.isFinite(status) || status === 409 || status === 429 || status === 500 || (status >= 502 && status <= 504);\nif (!retry) return stop(said('Ziffr answered ' + status + ' and will not take this as it is.'));\nif (tries >= MAX_TRIES) return stop(said('Ziffr kept answering ' + (Number.isFinite(status) ? status : 'with a network error') + ' for ' + tries + ' tries.'));\nconst waitSeconds = status === 409 ? (retryAfter ?? CONFLICT_WAIT) : (retryAfter ?? backoff);\nreturn out('wait', { waitSeconds, lastStatus: Number.isFinite(status) ? status : 'network error' });\n"
+      },
+      "id": "94d5fd1c-669f-57ff-8861-b133ef0a19fb",
+      "name": "What now",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "done",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "done"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "wait",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "wait"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "stop",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "stop"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "deb9c396-98d6-56f7-8076-419afa4f8459",
+      "name": "Route",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2420,
+        300
+      ]
     },
     {
       "parameters": {
@@ -331,8 +440,36 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2200,
-        300
+        2640,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ziffr did not take the values (spec 0043): the one node where a delivery that cannot succeed ends. It fails the run on purpose,\n// with Ziffr's reason, so that n8n shows the run as failed and an Error Trigger or error workflow can tell a person. To tell\n// someone yourself instead, turn on the setting that continues after an error in this node and wire it on to Slack or mail.\nconst gave = $input.first().json;\nif (gave.why !== undefined) throw new Error('Ziffr did not take the values (try ' + gave.tries + '): ' + gave.why);\nreturn [];\n"
+      },
+      "id": "a00a69c6-b1a5-58fd-822e-6327b36a9042",
+      "name": "Ziffr did not take the values",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $json.waitSeconds }}",
+        "unit": "seconds"
+      },
+      "id": "87d5be2e-e80c-5894-9af8-2570d9035fa3",
+      "name": "Wait to try again",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2420,
+        500
       ]
     }
   ],
@@ -440,7 +577,54 @@
       "main": [
         [
           {
+            "node": "What now",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What now": {
+      "main": [
+        [
+          {
+            "node": "Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route": {
+      "main": [
+        [
+          {
             "node": "Check the answers",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait to try again",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ziffr did not take the values",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait to try again": {
+      "main": [
+        [
+          {
+            "node": "Send to Ziffr",
             "type": "main",
             "index": 0
           }

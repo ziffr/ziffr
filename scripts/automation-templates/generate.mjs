@@ -318,10 +318,22 @@ function feedFlow(s, reads) {
   const x = 660 + 220 * names.length;
   w.code("Figures", s.figures, x, 300);
   w.code("Shape values", finishFor(s.system), x + 220, 300);
-  w.http("Send to Ziffr", "POST", FEED_URL, FEED_CRED, x + 440, 300, { headers: [["Idempotency-Key", "={{ $json.key }}"]], body: "={{ JSON.stringify({ items: $json.items }) }}" });
-  w.code("Check the answers", code("feed-answers"), x + 660, 300);
-  const chain = [when.name, "Settings", "What is filled", ...names, "Figures", "Shape values", "Send to Ziffr", "Check the answers"];
+  const send = w.http("Send to Ziffr", "POST", FEED_URL, FEED_CRED, x + 440, 300, { headers: [["Idempotency-Key", "={{ $json.key }}"]], body: "={{ JSON.stringify({ items: $json.items }) }}" });
+  // Keep the whole answer and never fail on a status: "What now" reads it. A refused connection stays an item too, so it is waited out like a 503.
+  send.parameters.options = { response: { response: { fullResponse: true, neverError: true, responseFormat: "json" } }, timeout: 60000 };
+  send.onError = "continueRegularOutput";
+  w.code("What now", code("feed-retry"), x + 660, 300);
+  w.add("Route", "n8n-nodes-base.switch", { rules: { values: ["done", "wait", "stop"].map((v) => ({ conditions: { options: { caseSensitive: true, leftValue: "", typeValidation: "strict", version: 2 }, conditions: [{ leftValue: "={{ $json.action }}", rightValue: v, operator: { type: "string", operation: "equals" } }], combinator: "and" }, renameOutput: true, outputKey: v })) }, options: {} }, x + 880, 300, 3.2);
+  w.code("Check the answers", code("feed-answers"), x + 1100, 200);
+  // The one place a delivery that cannot succeed ends: it fails the run with the reason, for n8n's Error Trigger, or wire it on to Slack or mail.
+  w.code("Ziffr did not take the values", code("feed-gave-up"), x + 1100, 440);
+  w.add("Wait to try again", "n8n-nodes-base.wait", { resume: "timeInterval", amount: "={{ $json.waitSeconds }}", unit: "seconds" }, x + 880, 500, 1.1);
+  const chain = [when.name, "Settings", "What is filled", ...names, "Figures", "Shape values", "Send to Ziffr", "What now", "Route"];
   for (let i = 0; i + 1 < chain.length; i++) w.link(chain[i], chain[i + 1]);
+  w.link("Route", "Check the answers", 0);
+  w.link("Route", "Wait to try again", 1);
+  w.link("Route", "Ziffr did not take the values", 2);
+  w.link("Wait to try again", "Send to Ziffr");
   return w;
 }
 const sheetsFeed = () => feedFlow({ ...SHEETS, figures: fill(code("sheets-figures"), { LABEL: SHEETS.label }), settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["spreadsheetId", "REPLACE-WITH-THE-SPREADSHEET-ID"], ["sheetName", "REPLACE-WITH-THE-SHEET-NAME"]], fillIn: "where the figures are", readNames: ["Read the sheet"] }, (w, x, y) => {
