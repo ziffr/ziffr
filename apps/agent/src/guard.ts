@@ -21,8 +21,9 @@ export function filterMessage(text: string): "empty" | "too_long" | "gibberish" 
   const t = text.trim();
   if (t.length === 0) return "empty";
   if (text.length > MAX_MESSAGE_CHARS) return "too_long";
-  // Control characters (except tab and newline) are never typed by a person.
-  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text)) return "gibberish";
+  // Control characters (except tab and newline), format characters (zero-width, bidi, tags) and combining marks are never needed for
+  // a question; refusing them means the model and the cache key see the same text.
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\p{Cf}\p{M}]/u.test(text)) return "gibberish";
   const letters = (t.match(/\p{L}/gu) ?? []).length;
   if (letters < 2 || letters / t.length < 0.3) return "gibberish";
   // One character or one word repeated over and over.
@@ -45,7 +46,8 @@ export function parseConversation(body: unknown): { ok: true; turns: Turn[] } | 
     if (role !== (i % 2 === 0 ? "user" : "assistant")) return { ok: false, reason: "bad_shape" };
     // Earlier assistant text is bounded too, so a visitor cannot smuggle a long forged answer into the history.
     if (content.length > (role === "user" ? MAX_MESSAGE_CHARS : 4000)) return { ok: false, reason: "too_long" };
-    turns.push({ role, content });
+    // NFC first, so an accent typed as two code points is one letter and is not mistaken for a stray combining mark.
+    turns.push({ role, content: content.normalize("NFC") });
   }
   if (turns[turns.length - 1].role !== "user") return { ok: false, reason: "bad_shape" };
   const users = turns.filter((t) => t.role === "user").length;

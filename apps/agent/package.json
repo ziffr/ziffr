@@ -8,6 +8,7 @@
   "engines": { "node": ">=22.13" },
   "scripts": {
     "build:digest": "node --experimental-strip-types scripts/build-digest.ts",
+    "build:answers": "node --experimental-strip-types scripts/build-answers.ts",
     "start": "node --experimental-strip-types src/server.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint",

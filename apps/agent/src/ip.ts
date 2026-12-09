@@ -1,7 +1,7 @@
 // Visitor addresses: grouped so one person with a whole IPv6 block counts once (/64), and hashed with a salt before anything
 // is stored, so the usage log never holds an address (spec 0099).
 import { createHmac } from "node:crypto";
-import { isIPv4, isIPv6 } from "node:net";
+import { isIP, isIPv4, isIPv6 } from "node:net";
 
 /** Expands an IPv6 address to its eight 16-bit groups (handles `::` and a trailing IPv4 part). */
 function groups(ip: string): number[] {
@@ -33,4 +33,28 @@ export function ipGroup(ip: string): string {
 /** A salted, one-way hash of an address group, for the usage log. */
 export function ipHash(group: string, salt: string): string {
   return createHmac("sha256", salt).update(group).digest("hex").slice(0, 24);
+}
+
+/** The same address in one spelling (an IPv4-mapped IPv6 address becomes plain IPv4), for comparing with the trusted list. */
+const plain = (ip: string): string => ip.toLowerCase().replace(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/, "$1");
+
+/**
+ * The visitor's address. The X-Forwarded-For header is believed only when the connection itself comes from a trusted proxy
+ * (an exact address in `trusted`; an empty list trusts nobody); then the right-most entry that is not itself a trusted proxy
+ * is the visitor, because every proxy appends the peer it saw and anything left of that was written by the client. Returns null
+ * when no valid address results, so the caller refuses the request instead of sharing one bucket.
+ */
+export function clientAddress(remote: string | undefined, forwardedFor: string | string[] | undefined, trusted: readonly string[]): string | null {
+  if (!remote) return null;
+  const peer = plain(remote);
+  if (!isIP(peer)) return null;
+  const trust = new Set(trusted.map(plain));
+  const header = (Array.isArray(forwardedFor) ? forwardedFor.join(",") : forwardedFor ?? "").trim();
+  if (!trust.has(peer) || header === "") return peer;
+  const entries = header.split(",").map((e) => plain(e.trim()));
+  for (let i = entries.length - 1; i >= 0; i--) {
+    if (trust.has(entries[i])) continue;
+    return isIP(entries[i]) ? entries[i] : null;
+  }
+  return peer;
 }

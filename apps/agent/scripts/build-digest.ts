@@ -23,6 +23,7 @@ writeFileSync(join(out, "digest.md"), digest);
 const chunks: Chunk[] = listCorpus(root).flatMap((p) => chunkMarkdown(p, readFileSync(join(root, p), "utf8")));
 writeFileSync(join(out, "chunks.json"), JSON.stringify(chunks));
 copyFileSync(join(here, "../content/suggested.json"), join(out, "suggested.json"));
+copyFileSync(join(here, "../content/cache-questions.json"), join(out, "cache-questions.json"));
 
 const est = estimateTokens(digest);
 console.log(`digest: ${digest.length} chars, about ${est} tokens (offline estimate); ${chunks.length} chunks from ${new Set(chunks.map((c) => c.path)).size} files`);

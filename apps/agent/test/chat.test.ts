@@ -2,6 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
 import { MAX_CALLS, MAX_TOKENS, type ModelClient } from "../src/agent.ts";
 import { handleChat, type ChatContext } from "../src/chat.ts";
+import { cachePrefill } from "../src/cache.ts";
 import { loadConfig } from "../src/config.ts";
 import { openDb } from "../src/db.ts";
 import { startSession } from "../src/limits.ts";
@@ -47,7 +48,7 @@ describe("answering", () => {
     expect(msgs[msgs.length - 1].role).toBe("user");
     expect(r.costUsd).toBeGreaterThan(0);
   });
-  it("runs search_docs and returns the hit as a source, then caches the clean first answer", async () => {
+  it("runs search_docs and returns the hit as a source, and never caches a live answer", async () => {
     const c = stub([
       msg([{ type: "tool_use", id: "t1", name: "search_docs", input: { query: "docker" } }], "tool_use"),
       msg([text("Use Docker.")], "end_turn"),
@@ -56,10 +57,39 @@ describe("answering", () => {
     const r = await ask(cx, "Can I use docker?");
     expect(r.sources).toEqual(["docs/guides/self-hosting.md"]);
     expect(c.calls.length).toBe(2);
-    const again = await ask(cx, "can i use DOCKER");
-    expect(again.cached).toBe(true);
+    expect((cx.db.prepare("SELECT COUNT(*) AS n FROM answer_cache").get() as { n: number }).n).toBe(0);
+  });
+  it("serves a prefilled answer for a known question without a model call, and only by the normalised text", async () => {
+    const c = stub([msg([text("Live answer.")], "end_turn")]);
+    const cx = setup(c);
+    cachePrefill(cx.db, { digestHash: "h1", answers: { "What is Ziffr?": "A record of numbers." } }, ["What is Ziffr?"], "h1", T);
+    const hit = await ask(cx, "what is ZIFFR");
+    expect(hit).toMatchObject({ cached: true, text: "A record of numbers.", costUsd: 0 });
+    expect(c.calls.length).toBe(0);
+    const miss = await ask(cx, "What is Ziffr and who made it?");
+    expect(miss.cached).toBeUndefined();
+    expect(c.calls.length).toBe(1);
+  });
+  it("invisible-character variants of a known question never hit the cache, never reach the model, and never write it", async () => {
+    const c = stub([]);
+    const cx = setup(c);
+    cachePrefill(cx.db, { digestHash: "h1", answers: { "What is Ziffr?": "A record of numbers." } }, ["What is Ziffr?"], "h1", T);
+    for (const q of ["What is Zif\u200Bfr?", "What is Ziffr?\u202E", "What is Zif\u0338fr?", "What is\u00ADZiffr?", "\uFEFFWhat is Ziffr?", "What is Ziffr?\u{E0041}"]) {
+      const r = await ask(cx, q);
+      expect(r.refused, q).toBe(true);
+      expect(r.cached).toBeUndefined();
+    }
+    expect(c.calls.length).toBe(0);
+    expect((cx.db.prepare("SELECT COUNT(*) AS n FROM answer_cache").get() as { n: number }).n).toBe(1);
+  });
+  it("an unknown question never writes the cache, however often it is asked", async () => {
+    const c = stub([msg([text("One.")], "end_turn"), msg([text("Two.")], "end_turn")]);
+    const cx = setup(c);
+    await ask(cx, "Is Ziffr good for a bakery?");
+    const second = await ask(cx, "Is Ziffr good for a bakery?");
+    expect(second.cached).toBeUndefined();
     expect(c.calls.length).toBe(2);
-    expect(again.costUsd).toBe(0);
+    expect((cx.db.prepare("SELECT COUNT(*) AS n FROM answer_cache").get() as { n: number }).n).toBe(0);
   });
   it("hands off on a refusal and on an API error, without retrying by hand", async () => {
     const r1 = await ask(setup(stub([msg([], "refusal")])), "What is Ziffr?");

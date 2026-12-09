@@ -4,6 +4,10 @@
 /** Everything the service needs to run. */
 export interface Config {
   port: number;
+  /** Address to listen on; loopback unless HOST says otherwise (in the container the compose file sets it). */
+  host: string;
+  /** Exact addresses of reverse proxies whose X-Forwarded-For header is believed; empty trusts nobody. */
+  trustedProxies: string[];
   /** Origins allowed to call the service, e.g. https://ziffr.net. */
   allowedOrigins: string[];
   sessionSecret: string;
@@ -33,6 +37,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   };
   return {
     port: Number(env.PORT ?? 8787),
+    host: env.HOST || "127.0.0.1",
+    trustedProxies: (env.TRUSTED_PROXIES ?? "").split(",").map((s) => s.trim()).filter(Boolean),
     allowedOrigins: (env.ALLOWED_ORIGINS ?? "https://ziffr.net,https://www.ziffr.net").split(",").map((s) => s.trim()).filter(Boolean),
     sessionSecret: need("SESSION_SECRET"),
     ipSalt: need("IP_SALT"),

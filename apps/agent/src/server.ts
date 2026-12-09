@@ -1,17 +1,18 @@
 // The HTTP face of the Sales Agent (spec 0099 ticket 2): /health, /suggested, /session (Turnstile in, signed token out) and
 // /chat (token in, answer out). Origin, body size, token and per-IP checks run before any model call. It runs behind the
-// reverse proxy, which sets X-Forwarded-For; the last entry is the address the proxy saw.
+// reverse proxy, which sets X-Forwarded-For; that header counts only from a proxy listed in TRUSTED_PROXIES. The service listens on
+// 127.0.0.1 unless HOST says otherwise.
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
-import { cacheDropStale, digestHash } from "./cache.ts";
+import { cacheDropStale, cachePrefill, digestHash } from "./cache.ts";
 import type { Chunk } from "./chunks.ts";
 import { handleChat, type ChatContext } from "./chat.ts";
 import { loadConfig, type Config } from "./config.ts";
 import { openDb } from "./db.ts";
 import { originAllowed } from "./guard.ts";
-import { ipGroup, ipHash } from "./ip.ts";
+import { clientAddress, ipGroup, ipHash } from "./ip.ts";
 import { ipConversationAllowed, startSession } from "./limits.ts";
 import { buildIndex } from "./search.ts";
 import { issueToken, verifyToken } from "./session.ts";
@@ -31,13 +32,6 @@ async function readJson(req: IncomingMessage): Promise<unknown | null> {
   try { const v: unknown = JSON.parse(Buffer.concat(parts).toString("utf8")); return typeof v === "object" && v !== null ? v : null; } catch { return null; }
 }
 
-/** The visitor's address as the proxy saw it. */
-function clientIp(req: IncomingMessage): string {
-  const xff = req.headers["x-forwarded-for"];
-  const last = (Array.isArray(xff) ? xff.join(",") : xff ?? "").split(",").pop()?.trim();
-  return last || req.socket.remoteAddress || "";
-}
-
 /** Builds the request handler for a context (separate from `listen` so tests can call it). */
 export function makeHandler(cx: ChatContext, suggested: string[]): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   const { cfg } = cx;
@@ -54,7 +48,9 @@ export function makeHandler(cx: ChatContext, suggested: string[]): (req: Incomin
     }
     if (!originAllowed(req.headers.origin, cfg.allowedOrigins)) return send(403, { error: "origin" });
     if (req.method === "GET" && req.url === "/suggested") return send(200, { questions: suggested });
-    const ip = clientIp(req);
+    // The header is only believed from a configured proxy (see clientAddress); an address that cannot be read is refused, not pooled.
+    const ip = clientAddress(req.socket.remoteAddress, req.headers["x-forwarded-for"], cfg.trustedProxies);
+    if (!ip) return send(400, { error: "bad_address" });
     const group = ipGroup(ip);
     const hash = ipHash(group, cfg.ipSalt);
     if (req.method === "POST" && req.url === "/session") {
@@ -88,10 +84,13 @@ function main(): void {
   const hash = digestHash(digest);
   cacheDropStale(db, hash);
   const suggested = JSON.parse(readFileSync(join(cfg.buildDir, "suggested.json"), "utf8")) as string[];
+  // The answer cache is read-only at run time: answers made offline (`pnpm build:answers`) for known questions only.
+  const known = [...suggested, ...(JSON.parse(readFileSync(join(cfg.buildDir, "cache-questions.json"), "utf8")) as string[])];
+  try { console.log(`Answer cache: ${cachePrefill(db, JSON.parse(readFileSync(join(cfg.buildDir, "answers.json"), "utf8")), known, hash, Date.now())} answers`); } catch { console.log("Answer cache: none (no build/answers.json)"); }
   const client = new Anthropic({ maxRetries: 1, timeout: 30_000 });
   const cx: ChatContext = { cfg, db, index: buildIndex(chunks), client, digest, hash, env: process.env };
   const handler = makeHandler(cx, suggested);
-  createServer((req, res) => { handler(req, res).catch((e) => { console.error("request failed", e instanceof Error ? e.message : "unknown"); if (!res.headersSent) res.writeHead(500); res.end(); }); }).listen(cfg.port, () => console.log(`Sales Agent on :${cfg.port}`));
+  createServer((req, res) => { handler(req, res).catch((e) => { console.error("request failed", e instanceof Error ? e.message : "unknown"); if (!res.headersSent) res.writeHead(500); res.end(); }); }).listen(cfg.port, cfg.host, () => console.log(`Sales Agent on ${cfg.host}:${cfg.port}`));
 }
 
 if (process.argv[1]?.endsWith("server.ts")) main();

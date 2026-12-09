@@ -29,6 +29,29 @@ afterAll(() => { turnstile.close(); app.close(); });
 const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
   fetch(base + path, { method: "POST", headers: { origin: ORIGIN, "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
 
+describe("client address", () => {
+  // A second service whose proxy list trusts this machine's loopback: a header counts, but only the right-most untrusted entry.
+  let trusting: Server, tbase = "";
+  beforeAll(async () => {
+    const cfg = loadConfig({ SESSION_SECRET: "s", IP_SALT: "i", KILL_FILE: "/nonexistent/KILL", TURNSTILE_SECRET: "x", TRUSTED_PROXIES: "127.0.0.1, ::1" });
+    const client: ModelClient = { messages: { create: async () => { throw new Error("no model"); } } };
+    const handler = makeHandler({ cfg, db: openDb(":memory:"), index: buildIndex([]), client, digest: "d", hash: "h", env: {} }, []);
+    trusting = createServer((q, s) => void handler(q, s));
+    await new Promise<void>((r) => trusting.listen(0, "127.0.0.1", r));
+    tbase = `http://127.0.0.1:${(trusting.address() as AddressInfo).port}`;
+  });
+  afterAll(() => { trusting.close(); });
+  const get = (b: string, xff?: string) => fetch(`${b}/session`, { method: "POST", headers: { origin: ORIGIN, "content-type": "application/json", ...(xff ? { "x-forwarded-for": xff } : {}) }, body: "{}" });
+  it("refuses with 400 a header from a trusted proxy that holds no valid address", async () => {
+    expect((await get(tbase, "not-an-ip")).status).toBe(400);
+    expect((await get(tbase, "203.0.113.9, garbage")).status).toBe(400);
+    expect((await get(tbase, "203.0.113.9")).status).not.toBe(400);
+  });
+  it("ignores the header from an untrusted peer, so garbage there is not even read", async () => {
+    expect((await get(base, "not-an-ip")).status).not.toBe(400);
+  });
+});
+
 describe("HTTP layers", () => {
   it("health needs nothing; everything else needs an allowed origin", async () => {
     expect((await fetch(`${base}/health`)).status).toBe(200);

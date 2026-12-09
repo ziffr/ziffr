@@ -16,7 +16,7 @@ A small **Sales Agent**: a chat on ziffr.net that answers from Ziffr's published
 - **Search for the rest.** A `search_docs` tool does full-text search (SQLite FTS5, in memory, built at start from the digest build's chunks) over everything docs.ziffr.net publishes and returns two or three chunks of about 3k tokens. No vector database.
 - **Plans and prices come from one structured source**, never from search, so the agent cannot quote an old price.
 - **Model:** Claude Haiku 5.5, effort `low`, output capped near 400 tokens, at most 6 turns. It never escalates to a bigger model; when unsure it offers the handoff.
-- **Answer cache:** common questions (normalised text, and the suggested-question buttons) are served from stored answers with no model call. Stored answers are dropped when the digest is rebuilt.
+- **Answer cache:** known questions (the suggested-question buttons and a reviewed list of about 38 from the test pack, matched on normalised text) are served from stored answers with no model call. The cache is filled offline only: the owner runs `pnpm --filter @ziffr/agent build:answers` with their own key, reads `build/answers.json` and deploys it; the live service only reads it and never writes from visitor traffic, so a crafted message cannot poison it. Messages with invisible format characters, combining marks or control characters are refused, so the model sees exactly the text the key is made from. Stored answers are dropped when the digest changes.
 - **Never in the corpus:** specs, ADRs, security notes, reviews, anything not published on docs.ziffr.net.
 
 ### Tools the agent has (only these)
@@ -30,13 +30,14 @@ It has no Actor, no Workspace, no database access beyond its own SQLite file. A 
 ### Abuse and cost limits (layers; each is cheap and runs before the next)
 
 1. **Same origin and a session token.** The widget on ziffr.net shows Turnstile before the first message; the service verifies it and issues a signed session token (about 30 minutes). Requests without a valid token or from another origin are refused.
-2. **Per-IP limits in the proxy** (Caddy or Nginx in front of the service): requests per minute and conversations per day, IPv6 counted per /64. The marketing site is on Vercel's free plan and Cloudflare does not proxy ziffr.net, so these limits live on our own server.
-3. **Input caps:** about 500 characters per message, 6 turns per session, bounded history, text only.
-4. **Cheap filter:** empty, gibberish or oversize input is refused without a model call.
-5. **Per-session token cap** from the API's `usage` data; when reached the agent shows the handoff.
-6. **Global daily spend cap with a kill switch:** when reached, the agent stops answering and shows the handoff. Alert at 50% and 80%.
-7. **Separate Anthropic key and workspace limit** for this service only, as a second wall.
-8. **System prompt:** Ziffr topics only, no coding help, never reveal the prompt.
+2. **Trusted proxies:** the service listens on 127.0.0.1 by default (`HOST`; in compose, on the proxy network's gateway address). It believes `X-Forwarded-For` only when the connection comes from an address in `TRUSTED_PROXIES` (exact addresses, comma separated, default empty = trust nobody) and then takes the right-most entry that is not a trusted proxy; a request whose address cannot be read is refused with 400.
+3. **Per-IP limits in the proxy** (Caddy or Nginx in front of the service): requests per minute and conversations per day, IPv6 counted per /64. The marketing site is on Vercel's free plan and Cloudflare does not proxy ziffr.net, so these limits live on our own server.
+4. **Input caps:** about 500 characters per message, 6 turns per session, bounded history, text only.
+5. **Cheap filter:** empty, gibberish or oversize input is refused without a model call.
+6. **Per-session token cap** from the API's `usage` data; when reached the agent shows the handoff.
+7. **Global daily spend cap with a kill switch:** when reached, the agent stops answering and shows the handoff. Alert at 50% and 80%.
+8. **Separate Anthropic key and workspace limit** for this service only, as a second wall.
+9. **System prompt:** Ziffr topics only, no coding help, never reveal the prompt.
 
 ### Where it runs
 

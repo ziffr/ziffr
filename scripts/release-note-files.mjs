@@ -10,6 +10,10 @@ const IGNORED_PATH = [
   /\.test\.(ts|tsx|mjs|js)$/,
   /(^|\/)(test|tests|__tests__|e2e|__fixtures__|fixtures)\//,
   /^apps\/web\/phone\/.*\.spec\.ts$/,
+  // The Sales Agent (spec 0099) is not released or deployed yet; remove this line when it goes live, so its changes get notes.
+  /^apps\/agent\//,
+  // Its lockfile lines come with it; any other package's package.json change still counts.
+  /^pnpm-lock\.yaml$/,
 ];
 
 /** True when a file needs no release note by its path alone: tests, fixtures, docs, specs, CI, agent settings. */
