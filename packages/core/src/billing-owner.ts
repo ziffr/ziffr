@@ -8,7 +8,7 @@
 import { Forbidden, Refused, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
-import { isPracticeWorkspace } from "./practice";
+import { isPracticeOrShowcase } from "./practice";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { metricCount } from "./workspace-limits";
 
@@ -87,7 +87,7 @@ export async function workspacesPaidBy(actor: Actor): Promise<PaidWorkspace[]> {
   const mine = (owned.data ?? []).filter((r) => pays.has(r.workspace_id as string) && r.workspace_id !== DEMO_WORKSPACE_ID);
   const list = await Promise.all(mine.map(async (r) => {
     const id = r.workspace_id as string;
-    if (await isPracticeWorkspace(id)) return null;
+    if (await isPracticeOrShowcase(id)) return null;
     return { name: (r.workspaces as unknown as { name: string }).name, metrics: await metricCount(id) };
   }));
   return list.filter((w) => w !== null).sort((a, b) => a.name.localeCompare(b.name));

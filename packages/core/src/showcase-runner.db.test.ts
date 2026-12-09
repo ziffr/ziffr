@@ -7,7 +7,18 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { checkShowcaseText } from "@ziffr/showcase";
 import { db } from "./db";
+import { createInviteLink, inviteByEmail, setJoinDomain } from "./invitations";
 import { makeOffer } from "./offers";
+import { startSlackInstall } from "./slack-connection";
+import { addContact } from "./team";
+import { setTelegramEnabled } from "./telegram-connection";
+import { createAccessKey } from "./access-keys";
+import { addWorkspaceToConnection } from "./assistant-connections";
+import { createCaptureAddress } from "./capture-address";
+import { createFeedKey } from "./feeds";
+import { organisationBoughtPlan } from "./plan-status";
+import { createViewLink } from "./view-links";
+import { createWebhook } from "./webhooks";
 import { runRunner } from "./showcase-cli";
 import { applyShowcase, resetShowcase, showcasesAreOn, teardownShowcase } from "./showcase-runner";
 import { getMetrics } from "./workspace-data";
@@ -200,6 +211,104 @@ describe("the Showcase Runner", () => {
     expect(out.out[0]).toMatch(/No person has the address/);
   });
 
-  // The refusals of the other tables a Practice Workspace has (webhooks, channels) for a Showcase Workspace belong to the Showcase flag ticket.
-  it.skip("TODO #2388 (the Showcase flag): a Showcase Workspace refuses a Webhook and a channel as a Practice Workspace does", () => {});
+  // The gate (#2388): a Showcase Workspace refuses what a Practice Workspace refuses, the Installation Admin who owns it included.
+  describe("a Showcase Workspace refuses what a Practice Workspace refuses", () => {
+    const code = (r: { error: { code?: string } | null }) => r.error?.code;
+    it("refuses an invitation, a Webhook, Slack, Telegram, a View Link and a Contact in the core, and an ordinary Workspace still does them", async () => {
+      await applyShowcase(admin, ID, file, ctx);
+      const ws = (await ids(ID))[0]!.id;
+      const owner = { personId: admin.personId, workspaceId: ws, role: "owner" as const };
+      const dash = (await must(db().from("dashboards").select("id").eq("workspace_id", ws).limit(1))) as { id: number }[];
+      expect(dash.length).toBe(1);
+      const attempts: [string, () => Promise<unknown>][] = [
+        ["an invitation", () => inviteByEmail(owner, { email: "someone@example.org", role: "member" })],
+        ["an invite link", () => createInviteLink(owner, "member")],
+        ["domain joining", () => setJoinDomain(owner, "me@example.org", true)],
+        ["a Webhook", () => createWebhook(owner, { name: "Hook", url: "https://example.org/hook" })],
+        ["Slack", () => startSlackInstall(owner)],
+        ["Telegram", () => setTelegramEnabled(owner, true)],
+        ["a Contact", () => addContact(owner, { name: "Real Person", email: "real@example.org" })],
+        ["a View Link", () => createViewLink(owner, "dashboard", dash[0]!.id, { label: "x", expires: "2099-01-01", frozen: false })],
+      ];
+      for (const [what, attempt] of attempts) await expect(attempt(), what).rejects.toThrow(/Showcase Workspace/);
+      // The same in the database, for every table a Practice Workspace refuses.
+      const refused = ((await db().rpc("showcase_refused_tables")).data ?? []) as string[];
+      expect(refused.length).toBeGreaterThan(20);
+      for (const t of ["access_keys", "capture_addresses", "whatsapp_connections", "whatsapp_sends", "whatsapp_templates"]) expect(refused).toContain(t);
+      for (const table of refused) {
+        expect([table, code(await db().from(table).insert({ workspace_id: ws, ...(table === "share_proposals" ? { kind: "view_link" } : {}) }))]).toEqual([table, "ZF4P2"]);
+      }
+      // A real person is no member, and a made-up person of another Workspace is none either.
+      const real = `t-${randomUUID()}`;
+      await must(db().from("profiles").insert({ id: real, name: "Real", role: "", color: "#000" }));
+      expect(code(await db().from("memberships").insert({ workspace_id: ws, user_id: real, role: "member" }))).toBe("ZF4P2");
+      await db().from("profiles").delete().eq("id", real);
+      // An ordinary Workspace does all of this as before.
+      const plain = await workspace("Plain");
+      try {
+        const p = await plain.person("owner");
+        const plainOwner = plain.actor(p, "owner");
+        await expect(createInviteLink(plainOwner, "member")).resolves.toBeTruthy();
+        await expect(addContact(plainOwner, { name: "Real Person", email: "real@example.org" })).resolves.toBeTruthy();
+        await expect(createWebhook(plainOwner, { name: "Hook", url: "https://example.org/hook" })).resolves.toBeTruthy();
+      } finally { await plain.cleanup(); }
+      await teardownShowcase(admin, ID);
+    });
+
+    it("makes no key, assistant, Feed Key or capture address, and shows no plan", async () => {
+      await applyShowcase(admin, ID, file, ctx);
+      const ws = (await ids(ID))[0]!.id;
+      const owner = { personId: admin.personId, workspaceId: ws, role: "owner" as const };
+      const end = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+      await expect(createAccessKey(owner, { name: "k", scopes: ["metrics:read"], expiresOn: end })).rejects.toThrow(/Showcase Workspace/);
+      await expect(createFeedKey(owner, randomUUID(), { name: "k", expiresOn: end })).rejects.toThrow(/Showcase Workspace/);
+      await expect(addWorkspaceToConnection(owner, { connectionId: randomUUID() }, ws, ["metrics:read"])).rejects.toThrow(/Showcase Workspace/);
+      await expect(createCaptureAddress(owner)).rejects.toThrow(/not available/);
+      // The database refuses the same, with nothing before it.
+      expect(code(await db().from("access_keys").insert({ workspace_id: ws, created_by: admin.personId, name: "k", prefix: randomUUID().slice(0, 12), secret_hash: "x", scopes: ["metrics:read"], expires_on: end }))).toBe("ZF4P2");
+      expect(code(await db().from("capture_addresses").insert({ workspace_id: ws, person_id: admin.personId, secret_hash: "x" }))).toBe("ZF4P2");
+      // A Showcase Workspace behaves as a Practice one does for the plan: none is shown.
+      const before = process.env.ZIFFR_CLOUD_KEY;
+      process.env.ZIFFR_CLOUD_KEY = "k".repeat(40);
+      try { expect(await organisationBoughtPlan(owner)).toBeNull(); } finally { if (before === undefined) delete process.env.ZIFFR_CLOUD_KEY; else process.env.ZIFFR_CLOUD_KEY = before; }
+      await teardownShowcase(admin, ID);
+    });
+
+    it("keeps every Delivery in the Outbox and lets none be sending or sent", async () => {
+      await applyShowcase(admin, ID, file, ctx);
+      const ws = (await ids(ID))[0]!.id;
+      const put = (mail_state: string) => db().from("deliveries").insert({ workspace_id: ws, connector: "email", recipient_id: admin.personId, kind: "notice", subject: "Hello", body: "Hello", mail_state }).select("mail_state").single();
+      expect((await put("queued")).data?.mail_state).toBe("outbox");
+      expect(code(await put("sending"))).toBe("ZF4P1");
+      expect(code(await put("sent"))).toBe("ZF4P1");
+      await teardownShowcase(admin, ID);
+    });
+  });
+
+  describe("Offers stay inside one Showcase", () => {
+    it("refuses an ordinary Workspace in the Showcase's Organisation, and an Offer between a Showcase Workspace and an outside one", async () => {
+      await applyShowcase(admin, ID, file, ctx);
+      const rows = await ids(ID);
+      const org = ((await must(db().from("organisations").select("id").eq("showcase_id", ID))) as { id: string }[])[0]!.id;
+      const plain = await workspace("Outside");
+      try {
+        // Moved into the Showcase's Organisation, an outside Workspace is refused: the Showcase's Organisation holds only its own.
+        expect((await db().from("workspaces").update({ organisation_id: org }).eq("id", plain.id)).error?.code).toBe("ZF4S0");
+        // And a Showcase Workspace may not leave it.
+        expect((await db().from("workspaces").update({ organisation_id: null }).eq("id", rows[0]!.id)).error?.code).toBe("ZF4S0");
+        // The Offer check itself: a Metric of a Showcase Workspace offered to an outside Workspace, even one that accepts Offers.
+        const outsideOrg = await must(db().from("organisations").insert({ name: "Outside org" }).select("id").single());
+        const out = randomUUID();
+        await must(db().from("workspaces").insert({ id: out, name: "Outside two", organisation_id: (outsideOrg as { id: string }).id, accepts_offers: true }));
+        const metric = (await getMetrics(rows[0]!.id))[0]!;
+        const owner = { personId: admin.personId, workspaceId: rows[0]!.id, role: "owner" as const };
+        await expect(makeOffer(owner, { metricId: metric.id, targetWorkspaceId: out })).rejects.toThrow();
+        // Straight into the table too: the database refuses it, by the Showcase rule or the Organisation rule.
+        expect((await db().from("offers").insert({ source_workspace_id: rows[0]!.id, target_workspace_id: out, metric_id: metric.id, beyond_members: false })).error).not.toBeNull();
+        await db().from("workspaces").delete().eq("id", out);
+        await db().from("organisations").delete().eq("id", (outsideOrg as { id: string }).id);
+      } finally { await plain.cleanup(); }
+      await teardownShowcase(admin, ID);
+    });
+  });
 });

@@ -18,7 +18,7 @@ import { deliverNotice, refFor } from "./deliveries";
 import type { Actor, WorkspaceRoleName } from "./actor";
 import { takeCaptureTurn } from "./capture-limit";
 import { takeCapture } from "./mail-capture-take";
-import { isPracticeWorkspace } from "./practice";
+import { isPracticeOrShowcase } from "./practice";
 import { personBlocked } from "./user-block";
 import { quickAddOf } from "./workspace-settings";
 import { addressIn } from "./mail";
@@ -221,7 +221,7 @@ async function findCapture(token: string, row: { id: unknown; capture_address_id
   const { data: to } = await db().from("capture_addresses").select("id, workspace_id, person_id").eq("id", row.capture_address_id as number).maybeSingle();
   if (!to) return null;
   const workspaceId = to.workspace_id as string, personId = to.person_id as string;
-  if (workspaceId === DEMO_WORKSPACE_ID || (await isPracticeWorkspace(workspaceId)) || (await trialEnded(workspaceId)) || !(await quickAddOf(workspaceId))) return null;
+  if (workspaceId === DEMO_WORKSPACE_ID || (await isPracticeOrShowcase(workspaceId)) || (await trialEnded(workspaceId)) || !(await quickAddOf(workspaceId))) return null;
   const { data: member } = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle();
   if (!member || (await personBlocked(personId))) return null;
   const address = await addressIn(workspaceId, personId);

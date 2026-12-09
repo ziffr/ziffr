@@ -14,6 +14,7 @@ import { deliverNotice } from "./deliveries";
 import { refuseInDemo } from "./demo";
 import { mailHostResolver, privateAddress } from "./mail-hosts";
 import { outboundUrlProblem } from "./outbound-request";
+import { assertMayLeave } from "./practice";
 import { openRows, sealRow } from "./sealed-columns";
 import { webhookRules } from "./webhook-trial";
 import { WEBHOOK_NAME_MAX, WEBHOOK_SECRET_OVERLAP_HOURS, WEBHOOK_URL_MAX } from "./webhook-limits";
@@ -156,6 +157,8 @@ export async function findWebhook(actor: Actor, id: unknown, owner: string | nul
 export async function createWebhook(actor: Actor, input: { name: string; url: string; events?: string[] }): Promise<{ id: string; secret: string }> {
   assertManagesWebhooks(actor);
   if (typeof input !== "object" || input === null) throw new Error("That is not a Webhook.");
+  // A Showcase Workspace makes none (a Practice Workspace's own person may, as the database also allows).
+  await assertMayLeave(actor.workspaceId, "webhook");
   // A trial has smaller limits and no private hosts, and none at all where the operator switched them off (spec 0037).
   const rules = await webhookRules(actor.workspaceId);
   if (!rules.allowed) throw new Forbidden(rules.why ?? "Webhooks are not possible here.");
@@ -247,6 +250,7 @@ export async function replaceWebhookSecret(actor: Actor, id: string): Promise<{ 
 export async function switchWebhook(actor: Actor, id: string, enabled: boolean, owner: string | null = null): Promise<{ row: Record<string, unknown>; address: string } | null> {
   if (typeof enabled !== "boolean") throw new Error("A Webhook is switched on or off.");
   const { row, address } = await findWebhook(actor, id, owner);
+  if (enabled) await assertMayLeave(actor.workspaceId, "webhook");
   if (!!row.disabled_at === !enabled) return null;
   const patch = enabled ? { disabled_at: null, disabled_reason: null, failing_since: null, failure_count: 0 } : { disabled_at: new Date().toISOString(), disabled_reason: "owner" };
   const q = db().from("webhooks").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", String(row.id)).eq("workspace_id", actor.workspaceId);
