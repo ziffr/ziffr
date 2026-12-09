@@ -98,3 +98,22 @@ describe("search and answer cache", () => {
     expect(cacheGet(db, "what is ziffr", "h1")).toBeNull();
   });
 });
+
+describe("lead export and forget", () => {
+  it("exports only consented stay_in_touch rows by default, defuses formulas, and forgets by address", async () => {
+    const { exportLeadsCsv, forgetEmail, csvField } = await import("../src/leads-admin.ts");
+    const db = openDb(":memory:");
+    const ins = db.prepare("INSERT INTO leads (ts, session, ip_hash, email, note, purpose, consent_id, consent_text, consent_ts) VALUES (1,'s','h',?,?,?,?,?,?)");
+    ins.run("a@example.com", "", "stay_in_touch", "v1", "Yes, \"ok\"", 5);
+    ins.run("b@example.com", "call me", "followup", null, null, null);
+    ins.run("A@Example.com", "", "followup", null, null, null);
+    const csv = exportLeadsCsv(db);
+    expect(csv).toContain("a@example.com");
+    expect(csv).not.toContain("b@example.com");
+    expect(csv).toContain('"Yes, ""ok"""');
+    expect(exportLeadsCsv(db, { all: true })).toContain("b@example.com");
+    expect(csvField("=HYPERLINK(1)")).toBe("'=HYPERLINK(1)");
+    expect(forgetEmail(db, "a@example.com")).toBe(2);
+    expect(exportLeadsCsv(db, { all: true })).not.toContain("a@example.com");
+  });
+});
