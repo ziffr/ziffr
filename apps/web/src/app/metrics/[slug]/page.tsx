@@ -32,6 +32,7 @@ import { canEditMetric } from "@ziffr/core/metrics";
 import { readingOnce } from "@ziffr/core/sharing";
 import { otherNamesOfMetrics } from "@ziffr/core/submitted-names";
 import { firstAsksFor } from "@ziffr/core/first-asks";
+import { MetricSetupCard } from "@/components/metric-setup-card";
 import { WhoSubmits } from "./who-submits";
 import { StopNotes } from "./stop-notes";
 import { SourcesEditor } from "./sources-editor";
@@ -296,6 +297,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
       {tab === "overview" && (
         <>
+          <Suspense fallback={null}><MetricSetupCard actor={actor} metricId={metric.id} slug={metric.slug} justCreated={Boolean(sp.created && canEdit)} /></Suspense>
           <LatestFigures metric={metric} shown={shown} values={all} kind={kind} resolve={resolve} mark={mark} yearStart={yearStart} numberStyle={numberStyle} attainmentMethod={attainmentMethod} />
           {notes && <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />}
           {derivedProblem || points.length === 0 ? (

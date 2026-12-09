@@ -458,6 +458,14 @@ export const deleteMetricQuery = z.object({ confirm: z.string().min(1).max(200).
 /** What DELETE /metrics/{slug} answers: the slug deleted and how many values went with it. */
 export const DeletedMetric = z.object({ deleted: z.string(), values: z.number().int().nonnegative() });
 
+/** GET /metrics/{slug}/setup answers this: the Metric's setup in plain sentences, only what the key's creator may see. */
+export const MetricSetup = z.object({
+  name: z.string(),
+  lines: z.array(z.object({ id: z.string().describe("What the sentence is about, such as counted, asked or sees."), label: z.string(), text: z.string() })),
+  text: z.string().describe("The same sentences as plain text, one per line, for an assistant to pass on."),
+  next_step: z.object({ label: z.string(), tab: z.enum(["targets", "settings"]) }).nullable().describe("What the key's creator may do next, such as adding a target; null when nothing is offered."),
+});
+
 /** GET /metrics/{slug}/deletion answers this: nothing is deleted by asking. */
 export const MetricDeletion = z.object({
   metric: z.string().describe("The slug."),

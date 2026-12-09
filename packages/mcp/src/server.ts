@@ -294,12 +294,22 @@ async function firstMessageText(ziffr: Ziffr, slug: string, messages: MetricDeta
   return messages.map((m) => `${people.find((p) => p.id === m.person_id)?.name ?? `Person ${m.person_id}`}: ${m.words}`).join(" ");
 }
 
+/** What the Metric just made is set up to do, in plain sentences (core's metricSetupFor): only what this person may see, so
+ * who was asked is told to the Metric's owner alone. Null when it cannot be read; the answer then goes without it. */
+async function setupText(ziffr: Ziffr, slug: string): Promise<string | null> {
+  try {
+    return (await ziffr.metrics.setup(slug)).text;
+  } catch {
+    return null;
+  }
+}
+
 /** create_metric (ticket #612, #614): one call does the whole job for someone new to Ziffr: the Metric, its schedule,
  * who is asked and where, a first value, with sensible defaults, and an answer that says which were used. */
 function registerMetricCreation(server: McpServer, ziffr: Ziffr): void {
   server.registerTool("create_metric", {
     title: "Create a Metric",
-    description: "Creates a Metric for the user in one call: the number, how often it has a value, who is asked for it and when, and its first value. Only when the user asks for a new number, even in few words (\"ask me every day at 1 pm for the kilometres driven\"). First check list_metrics that it does not exist, and get_workspace for the time zone and default time. Then propose the whole Metric in one short message and ask once: a name, a one-sentence description, the unit, how often (period), whether higher or lower is better (the only question that changes its meaning, unless obvious) and when they want to be asked. Call this once, only after a clear yes or \"do it\" to that proposal (\"you choose, just do it\" counts): a shrug, \"whatever\", \"never mind\", a new subject or an unrelated reply is no yes. A request that contradicts itself (daily but monthly, a new number but nothing new) is settled first. Whoever is asked, the user too, normally gets a first message at once: say so when proposing; afterwards report only what `first_message` says. Everything left out gets a default, and the answer lists them: period month, higher is better, the user is the one asked (submit), values may arrive by every channel including the API, no schedule unless `schedule` or `workflow` is given. Do not ask about channels, submission rules or Workflows, and ask who else sends values only if they mention others; mention the defaults and offer to change them (update_metric). With `first_value` the first value is recorded in the same call: only one the user gave, never one you suggested or guessed. The answer carries the Metric's url (give the user the link) and when they are asked next. For a number worked out from other numbers (a Derived Metric), pass `formula` (read its description first). Needs a key that may create metrics; `schedule`, `workflow` and `submitters` also need one that may change metrics, and `schedule` one that may build workflows; `first_value` needs one that may submit values.",
+    description: "Creates a Metric for the user in one call: the number, how often it has a value, who is asked for it and when, and its first value. Only when the user asks for a new number (\"ask me every day at 1 pm for the kilometres driven\"). First check list_metrics that it does not exist, and get_workspace for the time zone and default time. Then propose the whole Metric in one short message and ask once: a name, a short description, the unit, how often (period), whether higher or lower is better (the only question that changes its meaning, unless obvious) and when they want to be asked. Call this once, only after a clear yes or \"do it\" to that proposal (\"you choose, just do it\" counts): a shrug, \"whatever\", \"never mind\", a new subject or an unrelated reply is no yes. A request that contradicts itself (daily but monthly, a new number but nothing new) is settled first. Whoever is asked, the user too, normally gets a first message at once: say so when proposing; afterwards report only what `first_message` says. Whatever is left out gets a default, listed in the answer: period month, higher is better, the user is the one asked (submit), values may arrive by every channel including the API, no schedule unless `schedule` or `workflow` is given. Do not ask about channels, submission rules or Workflows; ask who else sends values only if they mention others; mention the defaults, offer update_metric to change them. With `first_value` the first value is recorded in the same call: only one the user gave, never one you suggested or guessed. The answer carries the Metric's url (give the user the link), when they are asked next and `what_you_set_up` (how it works; pass it on in short). For a Derived Metric (worked out from other numbers), pass `formula` (see its description). Needs a key that may create metrics; `schedule`, `workflow` and `submitters` also need one that may change metrics, and `schedule` one that may build workflows; `first_value` needs one that may submit values.",
     inputSchema: {
       name: z.string().trim().min(1).max(120).describe("What it is called, in the user's language, such as Weekly signups."),
       description: z.string().max(2000).optional().describe("One sentence on what it measures and why it matters, proposed by you with the rest and confirmed by the user."),
@@ -340,6 +350,7 @@ function registerMetricCreation(server: McpServer, ziffr: Ziffr): void {
         ...(first_messages ? { first_message: "Nobody was sent a message: a calculated Metric asks nobody." } : {}),
         defaults_used: [...(created.defaults ?? []), "Nobody is asked for it: it is worked out from its inputs whenever they have values."],
         next_ask: null,
+        ...(await setupText(ziffr, created.slug).then((t) => (t ? { what_you_set_up: t } : {}))),
       });
     }
     // A Metric made here takes values here: the api channel stays unless the caller leaves it out on purpose.
@@ -396,6 +407,7 @@ function registerMetricCreation(server: McpServer, ziffr: Ziffr): void {
       next_ask: created.next_asked ? `You are asked next on ${askedText(created.next_asked)}.` : null,
       ...(asked ? { who_is_asked: asked } : {}),
       ...(first ? { first_value: first } : {}),
+      ...(await setupText(ziffr, created.slug).then((t) => (t ? { what_you_set_up: t } : {}))),
     });
   }));
 }
@@ -552,7 +564,7 @@ const STARTERS: Record<(typeof STARTER_NAMES)[number], Starter> = {
     steps: [
       "I may know nothing about Ziffr: use my words, never Ziffr's inner ones. Call get_workspace (time zone, usual time of asking, how I am reached) and list_metrics first: if a Metric for it exists, show it to me instead of making another.",
       "Otherwise propose the whole Metric in one short message, with sensible defaults for everything I did not say: a name, a one-sentence description, the unit, how often it has a value, whether higher or lower is better (the one question worth asking if it is not obvious) and when I am asked, in my time zone. Do not ask me about channels, rules or settings: decide, and say which defaults you chose. If what I asked for contradicts itself (daily but monthly, a new number but nothing new), ask which I mean before proposing. Ask who else sends values only if I mentioned others (list_people, and list_feeds if the key may; use only the ids they return, and tell me which is a person and which a Contact when names match).",
-      "On my clear yes or \"do it\", and never on a shrug or a new subject, call create_metric once with everything, a schedule if I named a time, a first_value only if I gave one and an idempotency_key. Then tell me in plain words: what was made, its link, when I am asked next, who is asked and where, and which defaults you used, and offer to change any of them. If something is refused, fix it yourself where you can (update_metric, set_metric_workflow) once I say yes, or say plainly what I must do.",
+      "On my clear yes or \"do it\", and never on a shrug or a new subject, call create_metric once with everything, a schedule if I named a time, a first_value only if I gave one and an idempotency_key. Then tell me in plain words, from its what_you_set_up: what was made, its link, when I am asked next, who is asked and where, and which defaults you used, and offer to change any of them. If something is refused, fix it yourself where you can (update_metric, set_metric_workflow) once I say yes, or say plainly what I must do.",
     ],
   },
   set_targets: {

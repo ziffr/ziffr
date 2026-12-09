@@ -413,6 +413,39 @@ Changes a Metric's name, description, unit, format, period (only while it has no
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## What a Metric is set up to do, in words
+
+`GET /metrics/{slug}/setup` · scope `metrics:read`
+
+Plain sentences on how often the Metric is counted, what a second value for a period does, who may send values and by which way, who sees it, its unit, target, Alerts, Workflow and Retention. Says only what the key's creator may see: who was asked only for the Metric's owner. A Metric the key's creator may not see is not found.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `slug` | path | string | yes | The Metric's slug. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `name` | string | yes |  |
+| `lines` | array of object | yes |  |
+| `lines[].id` | string | yes | What the sentence is about, such as counted, asked or sees. |
+| `lines[].label` | string | yes |  |
+| `lines[].text` | string | yes |  |
+| `text` | string | yes | The same sentences as plain text, one per line, for an assistant to pass on. |
+| `next_step` | object or null | yes | What the key's creator may do next, such as adding a target; null when nothing is offered. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## What deleting a Metric would do
 
 `GET /metrics/{slug}/deletion` · scope `metrics:write`
