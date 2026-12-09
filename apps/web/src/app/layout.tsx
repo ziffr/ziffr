@@ -1,10 +1,12 @@
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { Metadata } from "next";
 import "./globals.css";
 import { getPeopleIn, getProfiles } from "@/lib/data";
 import { waitingForYouOnce, pinnedDashboardsOnce, switchableDashboardsOnce, chosenHomeIdOnce } from "@/lib/request-reads";
 import { currentActor, currentWorkspaceId, myWorkspaces, viewerId } from "@/lib/viewer";
-import { isDemo, personFor, sessionUser } from "@/lib/auth";
+import { isDemo, personFor, sessionUser, SHOWCASE_COOKIE, showcaseVisit } from "@/lib/auth";
+import { showcaseName, showcasePeople } from "@ziffr/core/showcase-visit";
+import { ShowcaseBar } from "@/components/showcase-bar";
 import { demoEnabled } from "@/lib/demo-mode";
 import { packsInSidebar, settingsGroups, workspaceTree } from "@/lib/settings-links";
 import { mayHavePackDrafts } from "@ziffr/core/pack-drafts";
@@ -126,7 +128,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // Signed out, or signed in without a workspace yet: the page (login, welcome, a form link) and only the name.
   const demo = await isDemo();
   const user = demo ? null : await sessionUser();
-  const person = user ? await personFor(user) : null;
+  // A Showcase visit (spec 0098) is no sign-in: its person is the made-up one, and myWorkspaces gives only that Showcase's Workspaces.
+  const visit = demo ? null : await showcaseVisit();
+  const person = visit ? visit.personId : user ? await personFor(user) : null;
   const workspaces = person ? await myWorkspaces(person) : [];
   const asks = await headers();
   const atFirstSteps = asks.get("x-ziffr-first-steps");
@@ -207,7 +211,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // Workspaces of one Organisation sit together, the Organisations in the order they first appear.
   const organisationNames = demo ? null : await organisationNamesOfWorkspaces(workspaces).catch(() => null);
   const switcherWorkspaces = orderForSwitcher(workspaces.map((w) => ({ id: w.id, name: w.name, ...(organisationNames?.get(w.id) ? { organisation: organisationNames.get(w.id) } : {}) })));
-  const accountOf = demo ? null : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, installationAdmin, plan, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", demo: Boolean(demoOn), sendFeedback: !practice && hostedByCloud(settings) };
+  // The visit's people are those of its own Showcase, read by the session's secret; a visit has no Installation menu, Plan or feedback.
+  const showcase = await showcaseShell(visit);
+  const accountOf = demo ? null : visit ? { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, guest: role === "guest", showcase } : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, installationAdmin, plan, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", demo: Boolean(demoOn), sendFeedback: !practice && hostedByCloud(settings) };
   // On a phone the demo bar is this one control; "Leave the demo" and the guided tour are in More.
   const demoControls = demo && roles ? <ViewAs profiles={profiles.filter((p) => !p.contact)} current={viewer} roles={roles} /> : undefined;
   // And pins and Home are the visit's own, kept in its browser: it is told the dashboards the person viewed as may open (id and name only).
@@ -225,6 +231,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   ) : null;
   const banners = (
     <>
+      {showcase && <ShowcaseBar showcase={showcase.name} person={profiles.find((p) => p.id === viewer)?.name ?? ""} />}
       {practice && <PracticeBar startOver={installationAdmin ? panelHref("practice") : null} />}
       {/* Owners and Admins get the bar with counts and links; everyone else the plain words (spec 0040). */}
       {trial && !trial.ended && (role === "owner" || role === "admin"
@@ -342,4 +349,11 @@ function Plain({ appearance, actions, lines, children, bare }: { appearance: App
 /** Gives the page the visit's own pins and Home where visitors may change the demo (spec 0051); elsewhere it adds nothing. */
 function PrefsScope({ visit, children }: { visit: { person: string; known: { id: number; name: string }[]; demoPinned: { id: number; name: string }[] } | null; children: React.ReactNode }) {
   return visit ? <DemoVisitPrefs {...visit}>{children}</DemoVisitPrefs> : <>{children}</>;
+}
+
+/** What a Showcase visit's menu shows: the Showcase's name and the made-up people of that Showcase only (read by the session's secret). */
+async function showcaseShell(visit: { showcase: string; personId: string } | null) {
+  if (!visit) return undefined;
+  const people = await showcasePeople((await cookies()).get(SHOWCASE_COOKIE)?.value);
+  return { name: await showcaseName(visit.showcase), people: people.map((p) => ({ id: p.id, name: p.name, role: p.role, workspace: p.workspaceName })), current: visit.personId };
 }

@@ -207,6 +207,8 @@ export const AUDIT_KINDS = {
   "quick_add_address.made": "made their own address for sending values by email",
   "quick_add_address.removed": "removed their own address for sending values by email",
   "person.signed_in": "signed in",
+  "showcase.link_made": "made a one-time sign-in link to a Showcase for",
+  "showcase.signed_in": "signed in to a Showcase with a one-time link, as",
   "announcement.created": "made the Announcement",
   "announcement.changed": "changed the Announcement",
   "announcement.switched_on": "switched on the Announcement",
@@ -221,7 +223,7 @@ export type AuditKind = keyof typeof AUDIT_KINDS;
 export const AUDIT_CATEGORIES = {
   member: "Members", invitation: "Invitations", join_request: "Join requests", domain_joining: "Domain Joining", contact: "Contacts",
   share: "Shares", group: "Groups", view_link: "View Links", share_proposal: "Share Proposals", access_key: "Access Keys", calendar_link: "Calendar Links", spreadsheet_link: "Spreadsheet Links", release_import_link: "Import Links", action_link: "Action links", schedule: "Schedules", assistant: "Assistants", feed: "Feeds", webhook: "Webhooks", view_design: "View Designs", theme: "Themes", pack: "Packs", dashboard: "Dashboards", content: "Content", metric: "Metrics", organisation: "Organisation", offer: "Offers", tag: "Tags", period: "Locks", value: "Filled-in Values", away: "Away",
-  workflow: "Workflow runs", retention: "Retention runs", approval: "Approvals", self_check: "Self-checks", correction: "Corrections", value_note: "Value Notes", workspace: "Settings", setup: "Setup Guide", connector: "Connectors", slack: "Slack", telegram: "Telegram", teams: "Microsoft Teams", whatsapp: "WhatsApp", snapshot: "Snapshots", export: "Exports", email_reply: "Email replies", quick_add_address: "Quick add", person: "Sign-ins", announcement: "Announcements", billing: "Billing",
+  showcase: "Showcase visits", workflow: "Workflow runs", retention: "Retention runs", approval: "Approvals", self_check: "Self-checks", correction: "Corrections", value_note: "Value Notes", workspace: "Settings", setup: "Setup Guide", connector: "Connectors", slack: "Slack", telegram: "Telegram", teams: "Microsoft Teams", whatsapp: "WhatsApp", snapshot: "Snapshots", export: "Exports", email_reply: "Email replies", quick_add_address: "Quick add", person: "Sign-ins", announcement: "Announcements", billing: "Billing",
 } as const;
 
 /** What an Audit Log event can be about. */

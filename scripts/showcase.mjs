@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 
-if (["apply", "reset", "teardown", "verify"].includes(args[0] ?? "")) {
+if (["apply", "reset", "teardown", "verify", "signin"].includes(args[0] ?? "")) {
   const { createServer } = await import("vite");
   const server = await createServer({
     root, configFile: false, appType: "custom", logLevel: "error",
