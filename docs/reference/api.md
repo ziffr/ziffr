@@ -443,7 +443,7 @@ Plain sentences on how often the Metric is counted, what a second value for a pe
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## What deleting a Metric would do
