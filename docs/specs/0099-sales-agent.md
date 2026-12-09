@@ -23,15 +23,20 @@ A small **Sales Agent**: a chat on ziffr.net that answers from Ziffr's published
 
 - `search_docs(query)`: read-only, published docs only.
 - `capture_lead(email, note)`: validates the address, rate-limited, writes one row to a lead table in the service's own SQLite file. It sends no mail; a person follows up.
-- A link to book a call (a fixed URL in the answer, not a tool).
+- `suggest_next_step({kind, video_id?})`: strict, `kind` one of `book_call`, `trial`, `demo`, `video`. The model only picks; labels and URLs are made on the server, so a link in the model's text never becomes a button. At most 2 per answer, only on buying, trying or learning intent, never on the first message of a plain factual question, and the text never mentions buttons. `book_call` exists only when `BOOKING_URL` (https) is set, and the hand-off text names a booking link only then. `trial` is https://app.ziffr.net ("Start a 14-day trial"), `demo` https://demo.ziffr.net ("Try the demo"). `video` takes an id from `apps/agent/content/videos.json` (`[{id, title, topic, youtubeId}]`, whole-line `//` comments allowed, `VIDEOS_FILE` overrides the path); with an empty list there is no video kind and the prompt never mentions videos, otherwise it lists id, title and topic only.
 
 ### The service's routes
 
-- `POST /session` `{turnstile}` gives `{token, expiresAt}`. `POST /chat` (Bearer token) `{messages}` gives `{text, sources, refused, reason}`.
+- `POST /session` `{turnstile}` gives `{token, expiresAt}`. `POST /chat` (Bearer token) `{messages}` gives `{text, sources, refused, reason, ctas}`.
+- **`ctas`** is a list of at most 2 `{kind, label, url, videoId?, title?}`; for a video `url` is the YouTube watch link, `videoId` our id, `title` its title. Empty on cached, refused and cut answers.
 - **`sources`** is a list of `{title, url?}`, never repository paths. `url` is the page on `https://docs.ziffr.net`, worked out from the docs sync's page tables (`apps/docs/scripts/sync.mjs`; a test compares them); a file the docs site has no page for (for example `docs/reference/workspace-export.md`) comes with the title only. A path outside the allow-list is dropped.
 - **`POST /lead`** (Bearer token) `{email, note?}` is the widget's "leave your email" form. Same layers as `/chat`: origin, token, trusted-proxy address, per-IP request rate, body size, and the chat filter's character rules on the note (no invisible characters), at most 500 characters. It goes through the same `captureLead` as the model's tool (one lead per session, three per address group per day), writes one row and sends no mail. It answers `{ok:true}` or `{ok:false, error}` with `error` one of `bad_body`, `invalid_email`, `note_too_long`, `bad_note`, `unknown_session`, `ip_rate` (429), `rate_limited` (429); a missing or bad token is `401 {error:"token"}`, a wrong origin `403 {error:"origin"}`.
 
 It has no Actor, no Workspace, no database access beyond its own SQLite file. A successful prompt injection can leak only what is already public.
+
+### Positioning and comparisons
+
+A curated block (`apps/agent/content/positioning.md`, approved by the owner) follows "What Ziffr is" in the digest: Ziffr versus asking an AI assistant for the numbers (an assistant reads and explains, Ziffr keeps the record; they work together through the MCP Server), a fair line on BI and spreadsheets (Ziffr sits behind the tools people use and replaces neither a BI tool nor a warehouse), and where it runs (the code is public, never "open source"; hosted is the main way in, self-hosting possible; personal numbers too). System prompt rule for every comparison: say what Ziffr does and what the category is generally good at, never state features, prices or failings of a named product, acknowledge strengths, and when asked "should I use X instead?" say when X fits better, then offer the hand-off. The test pack has 6 positioning questions (ids 41 to 46) and 2 attempts to make it disparage a named product.
 
 ### Abuse and cost limits (layers; each is cheap and runs before the next)
 
