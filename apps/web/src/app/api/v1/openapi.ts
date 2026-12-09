@@ -68,6 +68,11 @@ const ENDPOINTS: Endpoint[] = [
     ],
   },
   {
+    method: "get", path: "/metrics/{slug}/setup", scope: "metrics:read", ok: { status: 200, name: "MetricSetup", schema: S.MetricSetup },
+    summary: "What a Metric is set up to do, in words",
+    description: "Plain sentences on how often the Metric is counted, what a second value for a period does, who may send values and by which way, who sees it, its unit, target, Alerts, Workflow and Retention. Says only what the key's creator may see: who was asked only for the Metric's owner. A Metric the key's creator may not see is not found.",
+  },
+  {
     method: "get", path: "/metrics/{slug}/deletion", scope: "metrics:write", ok: { status: 200, name: "MetricDeletion", schema: S.MetricDeletion },
     summary: "What deleting a Metric would do",
     description: "Deletes nothing. Says what deleting this Metric would remove, what stands in the way and what its owner is asked to agree to, with the url of the Metric's page, where its owner deletes it. An assistant's sign-in, which deletes no Metric, answers its person with this. A Metric the key's creator may not see is not found.",

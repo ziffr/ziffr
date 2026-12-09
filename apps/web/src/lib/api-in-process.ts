@@ -41,6 +41,7 @@ import * as undo from "@/app/api/v1/metrics/[slug]/observations/undo/route";
 import * as severalValues from "@/app/api/v1/observations/route";
 import * as valueTable from "@/app/api/v1/observations/table/route";
 import * as projections from "@/app/api/v1/metrics/[slug]/projections/route";
+import * as metricSetup from "@/app/api/v1/metrics/[slug]/setup/route";
 import * as restore from "@/app/api/v1/metrics/[slug]/restore/route";
 import * as submitters from "@/app/api/v1/metrics/[slug]/submitters/route";
 import * as thread from "@/app/api/v1/metrics/[slug]/thread/route";
@@ -103,6 +104,7 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["observations", severalValues],
   ["observations/table", valueTable],
   ["metrics/[slug]/projections", projections],
+  ["metrics/[slug]/setup", metricSetup],
   ["metrics/[slug]/restore", restore],
   ["metrics/[slug]/submitters", submitters],
   ["metrics/[slug]/target-series", targetSeries],

@@ -15,11 +15,11 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 /** The Record a value button with its form. */
-export function RecordValue({ offer, wide, label = "Record a value", onClose }: { offer: RecordingOffer; /** Fills its row, as in the list's slide-over. */ wide?: boolean; label?: string; /** Called when the form is closed, whether or not a value was recorded. */ onClose?: () => void }) {
+export function RecordValue({ offer, wide, quiet, label = "Record a value", onClose }: { offer: RecordingOffer; /** An outline button, where the page already has its filled one (the empty line under the figures). */ quiet?: boolean; /** Fills its row, as in the list's slide-over. */ wide?: boolean; label?: string; /** Called when the form is closed, whether or not a value was recorded. */ onClose?: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <RecordSheet offer={offer} open={open} onOpenChange={(next) => { setOpen(next); if (!next) onClose?.(); }}>
-      <SheetTrigger className={buttonVariants({ className: wide ? "w-full" : "max-md:h-11" })}><Plus aria-hidden /> {label}</SheetTrigger>
+      <SheetTrigger className={buttonVariants({ variant: quiet ? "outline" : "default", className: wide ? "w-full" : "max-md:h-11" })}><Plus aria-hidden /> {label}</SheetTrigger>
     </RecordSheet>
   );
 }

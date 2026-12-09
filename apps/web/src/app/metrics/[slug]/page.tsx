@@ -32,6 +32,7 @@ import { canEditMetric } from "@ziffr/core/metrics";
 import { readingOnce } from "@ziffr/core/sharing";
 import { otherNamesOfMetrics } from "@ziffr/core/submitted-names";
 import { firstAsksFor } from "@ziffr/core/first-asks";
+import { MetricSetupCard } from "@/components/metric-setup-card";
 import { WhoSubmits } from "./who-submits";
 import { StopNotes } from "./stop-notes";
 import { SourcesEditor } from "./sources-editor";
@@ -244,7 +245,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const mark = (period: string, short?: boolean) => (soFar.includes(period) ? <SoFarMark /> : <NotApprovedMark short={short} />);
   // Only Actions this person may read (`readableActions`).
   const open = actions.filter((a) => a.status === "open").sort((a, b) => b.period_start.localeCompare(a.period_start));
-  const hasAside = tab === "overview" && (open.length > 0 || kind.breakdown || (!derivedProblem && all.length > 0));
+  const hasAside = tab === "overview";
   const aside = hasAside ? {
     asideLabel: "About this metric",
     aside: (
@@ -254,6 +255,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
             <BreakdownAside metric={shown} metricId={metric.id} bp={sp.bp} all={all} href={(bp) => view({ bp })} yearStart={yearStart} numberStyle={numberStyle} />
           </Suspense>
         ) : null}
+        setup={<Suspense fallback={null}><MetricSetupCard actor={actor} metricId={metric.id} slug={metric.slug} justCreated={Boolean(sp.created && canEdit)} className="max-md:hidden" /></Suspense>}
         latest={!derivedProblem && all.length > 0 ? { values: all, pending, mark: (period) => mark(period, true) } : null} />
     ),
   } : {};
@@ -303,6 +305,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           ) : (
             <MetricWorkspace numberStyle={numberStyle} metric={shown} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} people={people} viewer={viewer} yearStart={yearStart} />
           )}
+          {/* On a phone the card stands under the figures and the line; from 768 px it is in the aside. */}
+          <Suspense fallback={null}><MetricSetupCard actor={actor} metricId={metric.id} slug={metric.slug} justCreated={Boolean(sp.created && canEdit)} className="md:hidden" /></Suspense>
           {/* On a phone the questions come before the comparisons; from 768 px they are in the aside. */}
           <OpenQuestions metric={shown} open={open} people={peopleById} yearStart={yearStart} className="md:hidden" />
           {kind.total && <TotalPanel metric={shown} data={kind.total} values={all} yearStart={yearStart} numberStyle={numberStyle} periods={periodChoices(metric.period, yearStart, today)} />}

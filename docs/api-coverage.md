@@ -14,6 +14,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `askingStops` (prompt-preview.ts): what the Metric page in the app says about stopped requests (who unsubscribed, to its owner, Editors and the person); a program reads Submitters through the API
 - `nextPromptWays` (prompt-preview.ts): the line under each submitter on the Metric page in the app, where their next Prompt goes and why; a program sets Sources and reads Metrics through the API
 - `metricQuickLook` (quick-look.ts): the slide-over beside a list or Widget in the app; a program reads a Metric through the API
+- `metricSetupFor` (metric-setup.ts): the same summary by Metric id, for the Metric page in the app; a program reads it by slug with `metricSetupWithKey`
 - `openActionsAboutMetrics` (metric-actions.ts): the panel a Widget's "N open" mark opens in the app; a program lists Actions through the API's actions endpoint
 - `recordDeckExport` (audit-log.ts): Deck export is noted in the Audit Log
 - `checkedFormula` (derived-metrics.ts): the check a restored Version's formula goes through, as a changed one does; Versions are restored in the app, and a program changes a formula through the API's update

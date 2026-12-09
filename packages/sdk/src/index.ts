@@ -54,6 +54,9 @@ export type FirstMessage = { person_id: string; state: "sent" | "waiting" | "not
  * owner deletes it; `in_the_way` is what must change first, `also_changes` what the owner agrees to while deleting. */
 export type MetricDeletion = { metric: string; name: string; url: string; summary: string; in_the_way: string[]; also_changes: string[] };
 
+/** What a Metric is set up to do in plain sentences (`metrics.setup`): only what the key's creator may see. `text` is the same as the lines. */
+export type MetricSetup = { name: string; lines: { id: string; label: string; text: string }[]; text: string; next_step: { label: string; tab: "targets" | "settings" } | null };
+
 /** A Metric on its own (`metrics.get`, `create` and `update` answer this): its description, its Workflow and when a value is due next. */
 export type MetricDetail = Metric & {
   /** A Derived Metric's formula by its inputs' slugs, only when the key's creator sees all of them; otherwise null. */
@@ -714,6 +717,7 @@ export class Ziffr {
       return { ...body, replayed: headers.get("idempotent-replayed") === "true" };
     },
     /** What deleting a Metric would do and what stands in its way (scope metrics:write). Deletes nothing. */
+    setup: (slug: string) => this.get<MetricSetup>(`/metrics/${encodeURIComponent(slug)}/setup`),
     deletion: (slug: string) => this.get<MetricDeletion>(`/metrics/${encodeURIComponent(slug)}/deletion`),
     /** Deletes a Metric the key's creator owns (scope metrics:write), repeating its exact name to confirm. Refused
      * (ZiffrError 422) while another Metric's formula, a widget, a deck or a working View Link uses it, and (403) for
