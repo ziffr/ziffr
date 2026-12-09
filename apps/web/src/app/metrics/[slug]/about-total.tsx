@@ -93,7 +93,7 @@ export function NoValues({ metric, teams, problem, seen, aimed, offer }: { metri
   return (
     <div className={cn(box, "flex flex-col items-center gap-3 max-sm:p-5")}>
       <p><span className="block">{firstValueWords("line")}</span>{how}</p>
-      <RecordValue offer={offer} label={recordLabel(metric.period)} />
+      <RecordValue offer={offer} quiet label={recordLabel(metric.period)} />
     </div>
   );
 }
