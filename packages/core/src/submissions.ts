@@ -18,6 +18,7 @@ import { readAnswer, type AnswerReading } from "./numbers";
 import { NUMBER_STYLE_MARKS, type NumberStyle } from "./number-style";
 import { answerReadingOf, numberStyleOf } from "./workspace-settings";
 import { readParents } from "@ziffr/pack/breakdown-parents";
+import { admitSubmitted } from "./value-admission";
 import { BREAKDOWN_REFUSED, BREAKDOWN_REFUSED_EXISTING, recordObservation, type BreakdownInput, type Recorded, type Recording } from "./record-value";
 import { addUp } from "./adding-up";
 import { keptRows, LATE_BEFORE_ADDING, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, readKeptRows, type LateApply } from "./late-values";
@@ -98,6 +99,8 @@ export type SubmissionResult = {
   /** Set when a person's value came in an interactive way with no note, so a question may follow (note-question.ts):
    * never for a program, a Feed, an Import or a paste. It holds ids and a number: no browser and no program gets it. */
   numberOnly?: NumberOnly;
+  /** Set when the daily limit on values refused it (value-admission.ts): the seconds until there is room. */
+  retryAfter?: number;
 };
 
 /** What the intake log marks a value with: `paste` for a cell of a paste, and `import` beside it when it was recorded
@@ -186,7 +189,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
       observation_id: r.observationId ?? null,
       marks,
     }]);
-    return { outcome: r.outcome, detail: r.detail, ok: r.ok, metricSlug: r.metricSlug, ...(r.imported ? { imported: true } : {}), ...(r.valueNote ? { valueNote: r.valueNote } : {}), ...(r.numberOnly ? { numberOnly: r.numberOnly } : {}) };
+    return { outcome: r.outcome, detail: r.detail, ok: r.ok, metricSlug: r.metricSlug, ...(r.imported ? { imported: true } : {}), ...(r.valueNote ? { valueNote: r.valueNote } : {}), ...(r.numberOnly ? { numberOnly: r.numberOnly } : {}), ...(r.retryAfter ? { retryAfter: r.retryAfter } : {}) };
   };
 
   // 1. Who sent it? The Token is implied by the sender's identity on this Source.
@@ -271,7 +274,9 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
     value = answer.value;
     period = answer.period;
   }
-  const may = await periodStage({ byLink, preview, ws: workspaceId, metric, token, period, current, yearStart: ys });
+  // The daily limits on values come with it (value-admission.ts): a Feed's and a paste's values keep their own limits
+  // and count only against the Workspace's; a form link has its own as well. Nothing is recorded when refused.
+  const may = await periodThenAdmit({ byLink, preview, ws: workspaceId, metric, token, period, current, yearStart: ys }, { feed, pasted, senderId });
   if ("refused" in may) return log({ ...base, ok: false, ...may.refused });
   // The reply writes values the way the workspace does, so a misreading shows at once.
   const fv = (v: number) => formatValue(metric, v, style);
@@ -443,6 +448,14 @@ function unread(byLink: boolean, ...args: Parameters<typeof askBack>): { outcome
  * that is still due (asked-periods.ts). Such an earlier period is asked for as a first value, so it is written under
  * "reject". A visitor of the demo (spec 0051) enters values for the last two years up to the current period only, whichever way the value came in
  * (the form, a paste, a filled-in value, an answer in a simulated channel). The seed is never a visit. */
+/** The period's rules, then the day's count of values; a refusal of either records nothing. A preview records nothing and is not counted. */
+async function periodThenAdmit(i: Parameters<typeof periodStage>[0], by: { feed: unknown; pasted: unknown; senderId: string | null }): Promise<Awaited<ReturnType<typeof periodStage>> | { refused: { outcome: string; detail: string; retryAfter: number } }> {
+  const may = await periodStage(i);
+  if ("refused" in may || i.preview) return may;
+  const admitted = await admitSubmitted({ workspaceId: i.ws, personId: by.feed || by.pasted ? null : by.senderId, link: i.byLink ? i.token.code : null });
+  return admitted.ok ? may : { refused: { outcome: "rejected_rate_limited", detail: admitted.detail, retryAfter: admitted.retryAfter } };
+}
+
 async function periodStage(i: { byLink: boolean; preview: boolean; ws: string; metric: Metric; token: Token; period: string; current: string; yearStart: YearStart }): Promise<{ refused: { outcome: string; detail: string } } | { earlierByLink: boolean; rules: Metric }> {
   const earlierByLink = i.byLink && i.period !== i.current;
   if (earlierByLink && !(await askedPeriods(i.ws, i.metric, i.token, i.current, i.yearStart)).includes(i.period)) return { refused: LINK_PERIOD_REFUSED };

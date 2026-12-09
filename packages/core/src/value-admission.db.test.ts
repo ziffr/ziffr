@@ -1,0 +1,120 @@
+// The daily limits on submitted values, against the real database (GLOSSARY: Installation Settings; sending-limits.ts:
+// valuesPerPerson, valuesPerWorkspace, valuesPerFormLink): every way in meets them at the one place a value is taken,
+// a refusal records nothing and says nothing of anyone else's count, a value older than 24 hours no longer counts, and
+// requests at the same moment share one count. Rows are put into the counter directly, so a limit is reached in a call.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { actorForKey, createAccessKey } from "./access-keys";
+import { assertRoomForValues, submitObservation } from "./api-submissions";
+import { db } from "./db";
+import { submitFormLink } from "./form-submit";
+import { recordOwnValue } from "./record-own-value";
+import type { SubmissionEffects } from "./submissions";
+import { valuesOf, workspace } from "./test/db-fixtures";
+import { admitSubmitted, ValuesLimited } from "./value-admission";
+import type { KeyActor } from "./actor";
+
+const cleanups: (() => Promise<void>)[] = [];
+afterEach(async () => { vi.unstubAllEnvs(); for (const c of cleanups.splice(0)) await c(); });
+async function ws() { const w = await workspace(); cleanups.push(w.cleanup); return w; }
+const quiet = (): SubmissionEffects => ({ notifyCorrection: vi.fn(async () => {}), afterValue: vi.fn(async () => []) });
+
+/** Puts `n` admissions into the counter, `hoursAgo` old. */
+async function fill(ws: string, n: number, over: { person?: string; link?: string; hoursAgo?: number } = {}) {
+  const at = new Date(Date.now() - (over.hoursAgo ?? 0) * 3_600_000).toISOString();
+  const rows = Array.from({ length: n }, () => ({ workspace_id: ws, person_id: over.person ?? null, link: over.link ?? null, at }));
+  for (let i = 0; i < rows.length; i += 500) { const { error } = await db().from("value_admissions").insert(rows.slice(i, i + 500)); if (error) throw new Error(error.message); }
+}
+
+describe("the daily limits on submitted values", () => {
+  it("refuses a signed-in person's web form past the limit, records nothing and names no count", async () => {
+    vi.stubEnv("ZIFFR_LIMIT_VALUES_PER_PERSON_PER_DAY", "100");
+    const w = await ws(); const ann = await w.person("member"); const bob = await w.person("member");
+    const m = await w.metric(ann, { period: "month", submission_rule: "keep_both" }); await w.token(m.id, ann);
+    await fill(w.id, 100, { person: ann });
+    const r = await recordOwnValue(w.actor(ann, "member"), m.id, { value: "5" }, quiet());
+    expect(r).toMatchObject({ ok: false, outcome: "rejected_rate_limited" });
+    expect(r.detail).toMatch(/Too many values were sent today.*Nothing was recorded.*hour.*ask an Owner to raise the limit/);
+    expect(r.detail).not.toMatch(/\d{3}/);
+    expect(await valuesOf(m.id)).toEqual([]);
+    // Another person's day is their own.
+    const m2 = await w.metric(bob, { period: "month" }); await w.token(m2.id, bob);
+    expect(await recordOwnValue(w.actor(bob, "member"), m2.id, { value: "5" }, quiet())).toMatchObject({ ok: true });
+  });
+
+  it("counts below the limit, and a value older than 24 hours no longer counts", async () => {
+    vi.stubEnv("ZIFFR_LIMIT_VALUES_PER_PERSON_PER_DAY", "100");
+    const w = await ws(); const ann = await w.person("member");
+    const m = await w.metric(ann, { period: "month", submission_rule: "keep_both" }); await w.token(m.id, ann);
+    await fill(w.id, 98, { person: ann }); await fill(w.id, 500, { person: ann, hoursAgo: 25 });
+    expect(await recordOwnValue(w.actor(ann, "member"), m.id, { value: "1" }, quiet())).toMatchObject({ ok: true });
+    expect(await recordOwnValue(w.actor(ann, "member"), m.id, { value: "2" }, quiet())).toMatchObject({ ok: true });
+    expect(await recordOwnValue(w.actor(ann, "member"), m.id, { value: "3" }, quiet())).toMatchObject({ ok: false, outcome: "rejected_rate_limited" });
+    expect(await valuesOf(m.id)).toHaveLength(2);
+  });
+
+  it("limits one form link on its own, for a Member's and a Contact's link, not the person's other links", async () => {
+    vi.stubEnv("ZIFFR_LIMIT_VALUES_PER_FORM_LINK_PER_DAY", "20");
+    const w = await ws(); const ann = await w.person("member");
+    const a = await w.metric(ann, { period: "month", submission_rule: "keep_both" }); const b = await w.metric(ann, { period: "month", submission_rule: "keep_both" });
+    const codeA = await w.token(a.id, ann); const codeB = await w.token(b.id, ann);
+    await fill(w.id, 20, { link: codeA });
+    const r = await submitFormLink(codeA, { value: "7" }, quiet());
+    expect(r).toMatchObject({ ok: false, outcome: "rejected_rate_limited" });
+    expect(await valuesOf(a.id)).toEqual([]);
+    expect(await submitFormLink(codeB, { value: "7" }, quiet())).toMatchObject({ ok: true });
+    // The value that was taken counted for its link, and for the person.
+    const { count } = await db().from("value_admissions").select("id", { count: "exact", head: true }).eq("link", codeB).eq("person_id", ann);
+    expect(count).toBe(1);
+    const contact = (await w.contact({ email: `c-${w.id.slice(0, 8)}@example.test` }));
+    const c = await w.metric(ann, { period: "month" }); const codeC = await w.token(c.id, contact);
+    await fill(w.id, 20, { link: codeC });
+    expect(await submitFormLink(codeC, { value: "1" }, quiet())).toMatchObject({ ok: false, outcome: "rejected_rate_limited" });
+  });
+
+  it("limits a Workspace over all people, and a key's call is refused with the seconds to wait, nothing recorded", async () => {
+    vi.stubEnv("ZIFFR_LIMIT_VALUES_PER_WORKSPACE_PER_DAY", "1000");
+    const w = await ws(); const ben = await w.person("member");
+    const m = await w.metric(ben, { period: "month" }); await w.token(m.id, ben);
+    const { secret } = await createAccessKey(w.actor(ben, "member"), { name: "Export", scopes: ["values:submit"], expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) });
+    const key = (await actorForKey(secret)) as KeyActor;
+    await fill(w.id, 1000, { hoursAgo: 1 });
+    const err = await submitObservation(key, m.slug, { value: 3 }, quiet()).catch((e) => e);
+    expect(err).toBeInstanceOf(ValuesLimited);
+    expect(err.retryAfter).toBeGreaterThan(22 * 3600);
+    expect(err.retryAfter).toBeLessThanOrEqual(23 * 3600 + 5);
+    expect(await valuesOf(m.id)).toEqual([]);
+    // A call with several values asks first for all of them: refused whole.
+    await expect(assertRoomForValues(key, 5)).rejects.toBeInstanceOf(ValuesLimited);
+  });
+
+  it("takes a Workspace's values from a key and admits them one by one, below the limits", async () => {
+    const w = await ws(); const ben = await w.person("member");
+    const m = await w.metric(ben, { period: "month" }); await w.token(m.id, ben);
+    const { secret } = await createAccessKey(w.actor(ben, "member"), { name: "Export", scopes: ["values:submit"], expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) });
+    const key = (await actorForKey(secret)) as KeyActor;
+    expect(await submitObservation(key, m.slug, { value: 3 }, quiet())).toMatchObject({ ok: true });
+    await expect(assertRoomForValues(key, 5)).resolves.toBeUndefined();
+    const { count } = await db().from("value_admissions").select("id", { count: "exact", head: true }).eq("workspace_id", w.id).eq("person_id", ben);
+    expect(count).toBe(1);
+  });
+
+  it("shares one count between requests at the same moment", async () => {
+    const w = await ws(); const ann = await w.person("member");
+    await fill(w.id, 90, { person: ann });
+    // 30 at the same moment with room for 10: exactly ten get in.
+    const racers = await Promise.all(Array.from({ length: 30 }, async () => (await db().rpc("admit_values", { p_ws: w.id, p_person: ann, p_link: null, p_n: 1, p_ws_limit: 100_000, p_person_limit: 100, p_link_limit: 100, p_dry: false })).data));
+    expect(racers.filter((r) => (r as { ok: boolean }[])[0].ok)).toHaveLength(10);
+    const { count } = await db().from("value_admissions").select("id", { count: "exact", head: true }).eq("person_id", ann);
+    expect(count).toBe(100);
+  });
+
+  it("holds the demo to smaller numbers of its own", async () => {
+    const { DEMO_WORKSPACE_ID } = await import("./team");
+    await fill(DEMO_WORKSPACE_ID, 1_000);
+    try {
+      expect(await admitSubmitted({ workspaceId: DEMO_WORKSPACE_ID, personId: null, link: null }, 1, true)).toMatchObject({ ok: false });
+    } finally {
+      await db().from("value_admissions").delete().eq("workspace_id", DEMO_WORKSPACE_ID);
+    }
+  });
+});

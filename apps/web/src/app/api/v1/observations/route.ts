@@ -2,7 +2,7 @@
 // in one call (scope values:submit), each through the same core path as one value, with one result per item. Each value
 // counts against the key's day, a call that would cross it is refused whole, and an Idempotency-Key covers the call.
 // All items are claimed in one locked database step before any is taken, and the claim is then set to what counted.
-import { claimValues, once, settleValues, submitObservations, type StoredAnswer } from "@ziffr/core/api-submissions";
+import { assertRoomForValues, claimValues, once, settleValues, submitObservations, type StoredAnswer } from "@ziffr/core/api-submissions";
 import { errorBody, jsonBody, keyRoute } from "@/lib/api";
 import { idempotencyKey, idempotentAnswer } from "@/lib/api-idempotency";
 import { ObservationBatchAnswer, SubmitObservations } from "../schemas";
@@ -17,6 +17,7 @@ export const POST = keyRoute("values:submit", async (actor, req) => {
   const input = SubmitObservations.parse(await jsonBody(req, MAX_BODY));
   let retryAfter: number | null = null;
   const answer = async (): Promise<StoredAnswer> => {
+    await assertRoomForValues(actor, input.items.length);
     const claimed = await claimValues(actor, input.items.length);
     if (!claimed.ok) {
       retryAfter = claimed.retryAfter;

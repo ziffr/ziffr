@@ -323,7 +323,7 @@ export async function submitFeedObservations(feed: FeedActor, items: FeedItem[],
       value: { value, breakdown }, period: named ?? undefined,
     }, effects);
     if (r.outcome === "proposed_locked") { results.push({ metric: slug, period, status: "locked", detail: "The period is locked; the value went to the Metric's owner as a proposed correction." }); continue; }
-    if (!r.ok) { results.push({ metric: slug, period, status: "refused", code: r.outcome.replace(/^rejected_/, ""), detail: r.outcome === "rejected_breakdown" ? r.detail : REFUSED[r.outcome] ?? "The Metric's rules refused the value." }); continue; }
+    if (!r.ok) { results.push({ metric: slug, period, status: "refused", code: r.outcome.replace(/^rejected_/, ""), detail: r.outcome === "rejected_breakdown" || r.outcome === "rejected_rate_limited" ? r.detail : REFUSED[r.outcome] ?? "The Metric's rules refused the value." }); continue; }
     const { data: state } = await db().from("period_states").select("state").eq("metric_id", target.metric.id).eq("period_start", period).maybeSingle();
     const waiting = state?.state === "approval";
     results.push({ metric: slug, period, status: waiting ? "awaiting_approval" : "recorded", imported: Boolean(r.imported), detail: r.imported ? "Imported." : waiting ? `${DONE[r.outcome] ?? "Recorded."} It waits for Approval.` : DONE[r.outcome] ?? "Recorded." });

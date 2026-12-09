@@ -7,6 +7,7 @@ import { actorForAssistantToken } from "@ziffr/core/assistant-connections";
 import { calledFromMcp, mcpChoice } from "@/lib/mcp-context";
 import { LimitReached } from "@ziffr/core/workspace-limits";
 import { TrialRefused } from "@ziffr/core/trials";
+import { ValuesLimited } from "@ziffr/core/value-admission";
 import { admitCall, recordCall } from "@ziffr/core/access-log";
 import { callKind, countCall } from "@ziffr/core/usage-calls";
 import { Forbidden, scopeRefusal, type FeedActor, type KeyActor, type Scope } from "@ziffr/core/actor";
@@ -118,6 +119,8 @@ async function run<A, C>(actor: A, req: Request, ctx: C, handler: (actor: A, req
     return await handler(actor, req, ctx);
   } catch (e) {
     if (e instanceof ApiError) return apiError(e.code, e.message);
+    // The daily limit on submitted values: 429 with the seconds until there is room, nothing recorded.
+    if (e instanceof ValuesLimited) return apiError("rate_limited", e.message, { "retry-after": String(e.retryAfter) });
     if (e instanceof LimitReached) { const { status, body } = limitErrorBody(e); return json(body, status); }
     if (e instanceof z.ZodError) return apiError("invalid_request", e.issues.map((i) => `${i.path.join(".") || "request"}: ${i.message}`).join("; "));
     if (e instanceof Forbidden) return apiError("not_found", "Not found.");

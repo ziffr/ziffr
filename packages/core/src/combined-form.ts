@@ -10,6 +10,7 @@ import { askedPeriods } from "./asked-periods";
 import { publicLook } from "./brand-logo";
 import { COMBINED_MAX } from "./combined-words";
 import { db } from "./db";
+import { admitSubmitted } from "./value-admission";
 import { workspaceClosed } from "./workspace-closed";
 import { noteFieldsOn, submitFormLink } from "./form-submit";
 import { yearStartOf } from "./fiscal-year";
@@ -231,6 +232,9 @@ export async function submitCombinedForm(code: unknown, entries: unknown, effect
   // A database that does not answer takes nothing either: failing open would turn the limit off when it is needed.
   if (error) throw new Error("The form could not be sent. Try again in a moment.");
   if (may !== true) return { rows: {}, refused: COMBINED_TOO_OFTEN };
+  // The daily limits on values: asked for the whole form first, so a form that would cross one records nothing.
+  const room = await admitSubmitted({ workspaceId: m.ws, personId: m.recipientId, link: null }, filled.length, true);
+  if (!room.ok) return { rows: {}, refused: room.detail };
   const figures = await figuresOf(m);
   const rows: Record<number, CombinedRowResult> = {};
   // One after the other: two rows of one Metric and period would otherwise race each other's Submission Rule.

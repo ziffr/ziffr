@@ -25,6 +25,7 @@ import { unusualReasons } from "./workflow-rules";
 import { getLatestObservations, getMetrics } from "./workspace-data";
 import { answerReadingOf, numberStyleOf } from "./workspace-settings";
 import type { NumberStyle } from "./number-style";
+import { admitSubmitted } from "./value-admission";
 import { refuseInDemo } from "./demo";
 import { DEMO_VALUE_LIMITS } from "./demo-limits";
 import { visitHeaders } from "./demo-visit-scope";
@@ -397,6 +398,11 @@ export async function recordPastedValues(actor: Actor, input: PasteInput, effect
   if (visitHeaders() && go.length) {
     if (!hooks.chargeValues) throw new Forbidden(DEMO_VALUE_WORDS.paste);
     await hooks.chargeValues(go.length);
+  }
+  // The daily limit on a Workspace's values: asked for the whole paste first, so a paste that would cross it records nothing.
+  if (go.length) {
+    const room = await admitSubmitted({ workspaceId: s.ws, personId: null, link: null }, go.length, true);
+    if (!room.ok) return { ok: false, reason: "daily_limit", detail: room.detail };
   }
   const claimed = go.length && !visitHeaders() ? await claimPasted(actor, go.length) : s.leftToday;
   if (claimed < 0) {
