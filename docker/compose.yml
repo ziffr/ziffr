@@ -222,6 +222,20 @@ configs:
       	handle {
       		reverse_proxy app:3000
       	}
+      	# While the app does not answer (an update restarts it), say so in a way a program understands: the API gets
+      	# 503 in Ziffr's error shape with Retry-After, pages a plain 503. Nothing changes while the app answers.
+      	handle_errors 502 503 504 {
+      		@api path /api/*
+      		handle @api {
+      			header Content-Type application/json
+      			header Retry-After 10
+      			respond `{"error":{"code":"unavailable","message":"Ziffr is restarting. Try again in a moment."}}` 503
+      		}
+      		handle {
+      			header Retry-After 10
+      			respond "Ziffr is restarting. Try again in a moment." 503
+      		}
+      	}
       }
 
       # The app's way to Auth and PostgREST, as Supabase's own gateway would offer them. No port is published.
