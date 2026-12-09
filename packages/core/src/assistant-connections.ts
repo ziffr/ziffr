@@ -9,6 +9,7 @@
 // RFC 8252), a code works once for ten minutes, and a refresh token or code presented twice ends the connection.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
+import { assertNotMadeUp } from "./made-up-person";
 import { ASSISTANT_SCOPES, Forbidden, KEY_ONLY_SCOPES, type Actor, type KeyActor, type Scope } from "./actor";
 import { actorOfKey, assertKeysAllowed, checkKeyRequest, hash, KEY_ROW, revokeAccessKey } from "./access-keys";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -201,6 +202,7 @@ const keyParts = () => ({ prefix: randomBytes(6).toString("hex"), secret_hash: h
  * must be the person's, at most ten, and the default one of them. Answers where to send the browser. */
 export async function approveConnection(actor: Actor, params: Record<string, unknown>, choice: ConnectionChoice): Promise<{ redirect: string; keyId: number; connectionId: string; keyIds: Record<string, number> }> {
   if (actor.key) throw new Forbidden("A key cannot connect assistants.");
+  await assertNotMadeUp(actor, "connect an assistant");
   const req = await checkAuthorizationRequest(params);
   const asked = "workspaces" in choice ? choice.workspaces : [{ id: actor.workspaceId, scopes: choice.scopes }];
   const defaultId = "workspaces" in choice ? String(choice.defaultId ?? "") : actor.workspaceId;
@@ -627,6 +629,7 @@ export async function upgradeLegacyConnection(actor: Actor, keyId: number): Prom
  * in the added Workspace's Audit Log only. Answers the new key's id. */
 export async function addWorkspaceToConnection(actor: Actor, to: { connectionId: string } | { keyId: number }, workspaceId: string, scopes: unknown): Promise<number> {
   if (actor.key) throw new Forbidden("A key cannot connect assistants.");
+  await assertNotMadeUp(actor, "connect an assistant");
   const ws = String(workspaceId ?? "");
   const m = UUID.test(ws) ? (await personsWorkspaces(actor.personId, [ws])).get(ws) : undefined;
   if (!m) throw new Error("Pick one of your own workspaces.");

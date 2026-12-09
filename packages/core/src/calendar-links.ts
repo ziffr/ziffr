@@ -8,6 +8,7 @@ import { Forbidden, type Actor, type WorkspaceRoleName } from "./actor";
 import { audit } from "./audit-log";
 import { calendarFile } from "./calendar-ics";
 import { db } from "./db";
+import { assertNotMadeUp } from "./made-up-person";
 import { calendarEntries } from "./schedule";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { refuseInDemo } from "./demo";
@@ -44,6 +45,7 @@ export async function myCalendarLink(actor: Actor): Promise<CalendarLinkInfo | n
  * `/cal/<secret>.ics`, shown this once. The "no names" choice carries over unless given. */
 export async function makeCalendarLink(actor: Actor, opts: { noNames?: boolean } = {}): Promise<{ secret: string }> {
   assertMayHaveLink(actor);
+  await assertNotMadeUp(actor, "make a Calendar Link");
   await assertMayLeave(actor.workspaceId, "calendar_link");
   const secret = randomBytes(32).toString("base64url");
   const before = await myCalendarLink(actor);

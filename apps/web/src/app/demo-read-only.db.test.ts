@@ -90,6 +90,7 @@ const CASES: Record<string, Case> = {
   "auth-actions:signInAgainForMyData": { outside: "signs the person out to sign in again before downloading their data; the demo offers no download" },
   "auth-actions:signInAgainForSecondFactor": { outside: "signs an Installation Admin out to sign in again before setting up a Second Factor; the demo has none" },
   "auth-actions:signOut": { outside: "signing out, not the demo Workspace" },
+  "showcase/actions:switchShowcaseViewer": { outside: "a Showcase visit's own session rows and cookies, never the demo Workspace; refuses anyone without a live visit" },
   "workspace-import-actions:openImported": { outside: "opens a Workspace of one's own that an import made, never the demo" },
   "first-steps/actions:makeWorkspace": { outside: "First Steps makes a Workspace of one's own, never the demo" },
   "first-steps/actions:savePicks": { outside: "First Steps sends the demo away; the core refuses it (saveFirstStepsPicks)" },

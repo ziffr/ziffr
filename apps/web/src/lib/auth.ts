@@ -12,6 +12,7 @@ import { db } from "./db";
 import type { SignedIn } from "@ziffr/core/invitations";
 import { PERSON_COLORS } from "@ziffr/core/profile";
 import { linkedPerson } from "@ziffr/core/erase-person";
+import { showcaseVisitOf, type ShowcaseVisit } from "@ziffr/core/showcase-visit";
 
 import { demoEnabled, demoOnly } from "./demo-mode";
 import { visitIdOf } from "./demo-visit-cookie";
@@ -28,6 +29,16 @@ export async function isDemo(): Promise<boolean> {
   const value = (await cookies()).get(DEMO_COOKIE)?.value;
   return (value === "1" || visitIdOf(value) !== null) && (await demoEnabled());
 }
+
+/** The Showcase session's cookie (GLOSSARY: Showcase Visit): a random secret that only this app reads; the database holds its hash. */
+export const SHOWCASE_COOKIE = "ziffr-showcase";
+
+/** The Showcase visit this request is part of, or null: the cookie names a live session of one made-up person of one Showcase.
+ * While there is one, nothing else counts: no real sign-in (sessionUser answers null) and no way out of the Showcase. Once per request. */
+export const showcaseVisit = cache(async (): Promise<ShowcaseVisit | null> => {
+  if (demoOnly()) return null;
+  return showcaseVisitOf((await cookies()).get(SHOWCASE_COOKIE)?.value);
+});
 
 /** A Supabase client acting with the signed-in person's session, read from and written to cookies. */
 export async function authClient() {
@@ -58,6 +69,8 @@ export const sessionUser = cache(async () => {
   // A demo-only Ziffr ignores any real session, e.g. one left from before it became demo-only (lib/demo-only-session.ts):
   // nobody is signed in there, so the visitor gets the demo entry and no stale session reaches a Workspace or a write.
   if (demoOnly()) return null;
+  // A Showcase visit shuts out any real sign-in the browser still holds: a made-up person's pages must never be reached with it, nor it with theirs.
+  if (await showcaseVisit()) return null;
   const { data } = await (await authClient()).auth.getUser();
   const user = data.user ?? null;
   // A Blocked User is signed out whatever their browser still holds (spec 0066): the block ends their sessions, and

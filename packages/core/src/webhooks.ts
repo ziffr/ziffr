@@ -10,6 +10,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
+import { assertNotMadeUp } from "./made-up-person";
 import { deliverNotice } from "./deliveries";
 import { refuseInDemo } from "./demo";
 import { mailHostResolver, privateAddress } from "./mail-hosts";
@@ -156,6 +157,7 @@ export async function findWebhook(actor: Actor, id: unknown, owner: string | nul
  * is shown this once and never read back. The limit is checked in the database under a lock. */
 export async function createWebhook(actor: Actor, input: { name: string; url: string; events?: string[] }): Promise<{ id: string; secret: string }> {
   assertManagesWebhooks(actor);
+  await assertNotMadeUp(actor, "make a Webhook");
   if (typeof input !== "object" || input === null) throw new Error("That is not a Webhook.");
   // A Showcase Workspace makes none (a Practice Workspace's own person may, as the database also allows).
   await assertMayLeave(actor.workspaceId, "webhook");

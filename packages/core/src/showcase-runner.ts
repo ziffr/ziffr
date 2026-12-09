@@ -11,7 +11,6 @@ import { createHash, randomUUID } from "node:crypto";
 import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import type { ExpandedShowcase } from "@ziffr/showcase";
 import type { Actor } from "./actor";
-import { Forbidden } from "./actor";
 import { setAcceptsOffers } from "./accepts-offers";
 import { share, shareWithGroup } from "./sharing";
 import { db } from "./db";
@@ -20,6 +19,7 @@ import { makeOffer } from "./offers";
 import { madeUpAddress } from "./practice-copy";
 import { PRACTICE_STALE_MS } from "./practice-workspace";
 import { compileWorkspace, type CompileContext, type CompiledWorkspace } from "./showcase-compile";
+import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
 import { verifyLive } from "./showcase-verify";
 import { verifyLines, type VerifyReport } from "./showcase-verify-compare";
 import { getMetrics } from "./workspace-data";
@@ -34,26 +34,10 @@ const SHOWCASE_ID = /^[a-z][a-z0-9-]{0,39}$/;
 /** Bumped when the way the Runner builds changes, so an older Workspace is built again. */
 const RUNNER_VERSION = 3;
 
-/** A refusal of the Runner, in words for the person. */
-export class ShowcaseRefused extends Forbidden {
-  constructor(message: string) {
-    super(message);
-    this.name = "ShowcaseRefused";
-  }
-}
-
 /** What one run did to one Workspace of the file. */
 export type ShowcaseWorkspaceReport = { slug: string; id: string; action: "built" | "rebuilt" | "unchanged" };
 /** What `apply` did, and what the file asks for that is not built yet. */
 export type ApplyReport = { showcase: string; organisationId: string; workspaces: ShowcaseWorkspaceReport[]; offers: number; todo: string[]; verified?: VerifyReport };
-
-/** Whether Showcases are switched on for this Installation (installation_settings ZIFFR_SHOWCASES, off unless "true", "1" or
- * "yes"): read as ZIFFR_OFFERS is. A read that fails is an error, never "yes". */
-export async function showcasesAreOn(): Promise<boolean> {
-  const { data, error } = await db().from("installation_settings").select("value").eq("name", "ZIFFR_SHOWCASES").maybeSingle();
-  if (error) throw new Error("The Installation could not be read.");
-  return ["true", "1", "yes"].includes(String(data?.value ?? "").trim().toLowerCase());
-}
 
 /** Who may run, and that the Installation has Showcases on, and that the id is one the mark allows. */
 async function allowed(actor: InstallationActor, showcase: string): Promise<void> {
@@ -321,3 +305,5 @@ export async function resetShowcase(actor: InstallationActor, showcase: string, 
   await teardownShowcase(actor, showcase);
   return applyShowcase(actor, showcase, file, ctx);
 }
+
+export { ShowcaseRefused, showcasesAreOn };

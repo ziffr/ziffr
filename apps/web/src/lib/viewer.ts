@@ -9,7 +9,7 @@ import type { Actor, WorkspaceRoleName } from "@ziffr/core/actor";
 import { touchWorkspace } from "@ziffr/core/unused-workspaces";
 import { closedWorkspacesOf } from "@ziffr/core/workspace-closed";
 import { db } from "./db";
-import { isDemo, personFor, sessionUser } from "./auth";
+import { isDemo, personFor, sessionUser, showcaseVisit } from "./auth";
 
 export const VIEWER_COOKIE = "ziffr-viewer";
 /** Which of their workspaces a signed-in person is looking at. */
@@ -26,6 +26,9 @@ export const viewerId = cache(async (): Promise<string> => {
     const { data } = await db.from("memberships").select("user_id").eq("workspace_id", DEMO_WORKSPACE_ID).eq("user_id", wanted).maybeSingle();
     return data ? wanted : "sara";
   }
+  // A Showcase visit: the one made-up person of the session, never anyone else.
+  const visit = await showcaseVisit();
+  if (visit) return visit.personId;
   const user = await sessionUser();
   if (!user) redirect("/login");
   return personFor(user);
@@ -71,6 +74,7 @@ export async function actorIn(workspaceId: string): Promise<Actor> {
  * link), so it never sends anyone to sign in. */
 export async function optionalActor(): Promise<Actor | null> {
   if (!(await isDemo())) {
+    if (await showcaseVisit()) return currentActor();
     const user = await sessionUser();
     if (!user || !(await myWorkspaces(await personFor(user))).length) return null;
   }
