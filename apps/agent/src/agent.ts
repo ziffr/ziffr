@@ -36,7 +36,7 @@ export interface AgentDeps {
 }
 
 /** Why an answer is a hand-off rather than a model answer. */
-export type Cut = "session_cap" | "refusal" | "max_tokens" | "api_error" | "loop_limit" | null;
+type Cut = "session_cap" | "refusal" | "max_tokens" | "api_error" | "loop_limit" | null;
 
 /** The agent's answer to one visitor message. */
 export interface AgentResult {
@@ -104,7 +104,7 @@ export const handoff = (bookingUrl: string | undefined, why: string): string =>
   `${why} A person can help: ${bookingUrl ? `book a call at ${bookingUrl} or ` : ""}leave your email address in the form and we will write to you.`;
 
 /** Docs paths named in an answer's `Source:` lines. */
-export function sourcesIn(text: string): string[] {
+function sourcesIn(text: string): string[] {
   return [...text.matchAll(/(?:docs\/[\w./-]+\.md|GLOSSARY\.md|packages\/[\w-]+\/README\.md)/g)].map((m) => m[0]);
 }
 

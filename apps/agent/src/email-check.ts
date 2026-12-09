@@ -17,13 +17,13 @@ export const FREE_MAIL_DOMAINS: ReadonlySet<string> = new Set(`
   126.com naver.com libero.it orange.fr wanadoo.fr laposte.net seznam.cz wp.pl o2.pl interia.pl `.split(/\s+/).filter(Boolean));
 
 /** Free web hosts that give anyone a subdomain with mail (`carrie34@edithfun.42web.io`): refused on every subdomain, like a disposable domain. */
-export const FREE_HOSTING_DOMAINS: ReadonlySet<string> = new Set([
+const FREE_HOSTING_DOMAINS: ReadonlySet<string> = new Set([
   "42web.io", "rf.gd", "epizy.com", "infinityfreeapp.com", "free.nf", "wuaze.com", "great-site.net", "lovestoblog.com", "unaux.com",
   "kesug.com", "ezyro.com", "freecluster.eu", "byethost.com", "000webhostapp.com",
 ]);
 
 /** Apple "Hide My Email" relay domains (both the old and the new one stay valid); their random local parts skip the gibberish rules. */
-export const APPLE_RELAY_DOMAINS: readonly string[] = ["privaterelay.appleid.com", "private.icloud.com"];
+const APPLE_RELAY_DOMAINS: readonly string[] = ["privaterelay.appleid.com", "private.icloud.com"];
 
 let disposableCache: ReadonlySet<string> | undefined;
 /** The committed community list (content/disposable-domains.txt, made by `pnpm build:disposable`), read once. A missing file is an error, not an empty list. */
@@ -56,7 +56,7 @@ export function isDisposableEmail(email: string, list: ReadonlySet<string> = dis
 }
 
 /** True for an Apple relay address. */
-export function isAppleRelayEmail(email: string): boolean {
+function isAppleRelayEmail(email: string): boolean {
   return APPLE_RELAY_DOMAINS.includes(domainOf(email));
 }
 
@@ -114,10 +114,10 @@ export interface MxResolver {
 }
 
 /** The DNS timeout of the mail-domain check, in milliseconds. */
-export const MX_TIMEOUT_MS = 2000;
+const MX_TIMEOUT_MS = 2000;
 
 /** Public name servers the check asks, never the container's own resolver: an internal name (Docker, Tailscale, a corporate zone) must not be answerable from here. */
-export const DEFAULT_DNS_SERVERS = ["1.1.1.1", "8.8.8.8"];
+const DEFAULT_DNS_SERVERS = ["1.1.1.1", "8.8.8.8"];
 
 /** The servers to use: `DNS_SERVERS` (comma-separated IPs) when set and valid, else the public defaults. */
 export function dnsServers(env: Record<string, string | undefined> = process.env): string[] {
@@ -137,7 +137,7 @@ export function isPublicMailDomain(domain: string): boolean {
 }
 
 /** The real resolver: public servers only, one try, two seconds. */
-export function publicResolver(servers: string[] = dnsServers()): MxResolver {
+function publicResolver(servers: string[] = dnsServers()): MxResolver {
   const r = new Resolver({ timeout: MX_TIMEOUT_MS, tries: 1 });
   r.setServers(servers);
   return { resolveMx: (d) => r.resolveMx(d), resolve4: (d) => r.resolve4(d), resolve6: (d) => r.resolve6(d) };

@@ -16,9 +16,9 @@ export type CtaKind = "book_call" | "trial" | "demo" | "video" | "stay_in_touch"
 /** The most next steps one answer carries. */
 export const MAX_CTAS = 2;
 /** Fixed targets; the booking link comes from the environment, videos from the video list. */
-export const TRIAL_URL = "https://app.ziffr.net";
+const TRIAL_URL = "https://app.ziffr.net";
 /** The public demo. */
-export const DEMO_URL = "https://demo.ziffr.net";
+const DEMO_URL = "https://demo.ziffr.net";
 
 /** A film's length in plain words: "20 sec", "1 min 10 sec", "1 min"; from 120 seconds whole minutes ("2 min"). */
 export function formatDuration(seconds: number): string {

@@ -16,7 +16,7 @@ import { sourceLinks, type SourceLink } from "./docs-site.ts";
 import { PRICING_URL } from "./plans-page.ts";
 
 /** True when an answer quotes a price or talks about plans: those figures come from the plans block, whose source is the pricing page. */
-export const usesPlans = (text: string): boolean => /[€$£]\s?\d|\d\s?(€|eur\b|usd\b)|\b(per|a|\/)\s?(month|year)\b|\bpricing\b|\bplans?\b/i.test(text);
+const usesPlans = (text: string): boolean => /[€$£]\s?\d|\d\s?(€|eur\b|usd\b)|\b(per|a|\/)\s?(month|year)\b|\bpricing\b|\bplans?\b/i.test(text);
 
 /** The one source for a plans answer, fixed here: never taken from the model or from a docs search. */
 const PRICING_SOURCE: SourceLink = { title: "Pricing", url: PRICING_URL };
@@ -41,7 +41,7 @@ export interface ChatContext {
 export interface ChatReply { status: number; text: string; sources: SourceLink[]; sourcePaths: string[]; refused: boolean; reason?: string; cached?: boolean; costUsd: number; ctas: Cta[] }
 
 /** Replaces anything that looks like an email address with a marker. */
-export const redactEmails = (s: string): string => s.replace(/[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]+/g, "[email removed]");
+const redactEmails = (s: string): string => s.replace(/[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]+/g, "[email removed]");
 
 const refuse = (status: number, reason: string, text: string): ChatReply => ({ status, text, sources: [], sourcePaths: [], refused: true, reason, costUsd: 0, ctas: [] });
 

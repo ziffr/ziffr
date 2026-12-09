@@ -12,7 +12,7 @@ export interface Chunk {
 }
 
 /** The most characters a chunk may have (about 3k tokens). */
-export const CHUNK_MAX_CHARS = 12_000;
+const CHUNK_MAX_CHARS = 12_000;
 
 /** Cuts a long text at blank lines into pieces of at most `max` characters (a single longer paragraph is cut hard). */
 function cutParagraphs(text: string, max: number): string[] {

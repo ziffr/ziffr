@@ -57,7 +57,7 @@ export function positiveNumber(env: Record<string, string | undefined>, key: str
 }
 
 /** True for an address that only the machine itself can reach. */
-export const isLoopback = (host: string): boolean => host === "localhost" || host === "::1" || /^127\./.test(host);
+const isLoopback = (host: string): boolean => host === "localhost" || host === "::1" || /^127\./.test(host);
 
 /** Reads the config from an environment object; throws naming a missing or wrong variable. */
 export function loadConfig(env: Record<string, string | undefined>): Config {

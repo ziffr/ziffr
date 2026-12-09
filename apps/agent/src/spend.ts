@@ -10,13 +10,13 @@ import type { MailTransport } from "./lead-digest.ts";
 const HOUR = 3_600_000, DAY = 86_400_000;
 
 /** The balance the owner read in the Console and the day it was read (YYYY-MM-DD). */
-export interface CreditBalance { balanceUsd: number; asOf: string }
+interface CreditBalance { balanceUsd: number; asOf: string }
 
 /** Settings for the cost lines and the burn alert; all from the environment. */
 export interface SpendSettings { capUsd: number; hourlyUsd: number; dayFraction: number; lowCreditUsd: number; credit: CreditBalance | null }
 
 /** How often one reason may mail again. */
-export const ALERT_COOLDOWN_MS = 6 * HOUR;
+const ALERT_COOLDOWN_MS = 6 * HOUR;
 
 /** Reads DAILY_CAP_USD, ALERT_HOURLY_USD (0.50), ALERT_DAY_FRACTION (0.6), ALERT_LOW_CREDIT_USD (5), CREDIT_BALANCE_USD and CREDIT_BALANCE_AS_OF (both or neither). Throws Error with the setting name. */
 export function loadSpendSettings(env: Record<string, string | undefined>): SpendSettings {
@@ -38,17 +38,17 @@ export function loadSpendSettings(env: Record<string, string | undefined>): Spen
 const one = (db: DatabaseSync, sql: string, ...p: Array<string | number>): number => Number((db.prepare(sql).get(...p) as { v: number | null }).v ?? 0);
 
 /** Dollars spent on one UTC day, and the calls and distinct chats (sessions with a model call) of that day. */
-export function dayFigures(db: DatabaseSync, day: string): { usd: number; calls: number; chats: number } {
+function dayFigures(db: DatabaseSync, day: string): { usd: number; calls: number; chats: number } {
   const start = Date.parse(`${day}T00:00:00Z`);
   return { usd: one(db, "SELECT SUM(cost_usd) AS v FROM daily WHERE day = ?", day), calls: one(db, "SELECT SUM(calls) AS v FROM daily WHERE day = ?", day),
     chats: one(db, "SELECT COUNT(DISTINCT session) AS v FROM usage WHERE ts >= ? AND ts < ?", start, start + DAY) };
 }
 
 /** Dollars spent from `fromDay` (included) to the end of the data. */
-export const spentFrom = (db: DatabaseSync, fromDay: string): number => one(db, "SELECT SUM(cost_usd) AS v FROM daily WHERE day >= ?", fromDay);
+const spentFrom = (db: DatabaseSync, fromDay: string): number => one(db, "SELECT SUM(cost_usd) AS v FROM daily WHERE day >= ?", fromDay);
 
 /** Balance minus what this service spent from the balance day on (that day included, so the estimate errs low); null when no balance is set. */
-export function creditsLeft(db: DatabaseSync, credit: CreditBalance | null): number | null {
+function creditsLeft(db: DatabaseSync, credit: CreditBalance | null): number | null {
   return credit ? credit.balanceUsd - spentFrom(db, credit.asOf) : null;
 }
 
@@ -73,10 +73,10 @@ export function costLines(db: DatabaseSync, s: SpendSettings, nowMs: number): st
 }
 
 /** Why a burn alert fires; also the key of its 6-hour memory. */
-export type BurnReason = "hourly" | "day_fraction" | "spike" | "low_credit" | "daily_cap" | "kill_switch";
+type BurnReason = "hourly" | "day_fraction" | "spike" | "low_credit" | "daily_cap" | "kill_switch";
 
 /** The reasons that hold right now (before the 6-hour limit), each with the sentence that names the numbers. */
-export function burnReasons(db: DatabaseSync, s: SpendSettings, nowMs: number): Array<{ reason: BurnReason; why: string }> {
+function burnReasons(db: DatabaseSync, s: SpendSettings, nowMs: number): Array<{ reason: BurnReason; why: string }> {
   const out: Array<{ reason: BurnReason; why: string }> = [];
   const hour = one(db, "SELECT SUM(cost_usd) AS v FROM usage WHERE ts > ?", nowMs - HOUR);
   const avg = one(db, "SELECT SUM(cost_usd) AS v FROM usage WHERE ts > ? AND ts <= ?", nowMs - 7 * DAY - HOUR, nowMs - HOUR) / 168;
@@ -93,7 +93,7 @@ export function burnReasons(db: DatabaseSync, s: SpendSettings, nowMs: number): 
 }
 
 /** The plain-text body: the numbers, how to switch the chat off and on, and the cap that stops it anyway. */
-export function renderBurnAlert(why: string, s: SpendSettings): { subject: string; text: string } {
+function renderBurnAlert(why: string, s: SpendSettings): { subject: string; text: string } {
   return { subject: `ALERT: Ziffr chat is spending fast (${why})`, text: [
     "Hello,", "", `the Ziffr chat service: ${why}.`, "",
     "To switch the chat off now (no restart needed):", "  docker exec ziffr-agent-agent-1 touch /data/OFF",

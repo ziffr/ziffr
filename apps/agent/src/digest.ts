@@ -16,7 +16,7 @@ export interface DigestSection {
 
 /** Scales every file budget below. Measured 2026-12-09: the digest tokenises at about 2.8 characters a token, so the budgets
  * as written gave 89k tokens; 0.72 lands it near 65k (inside the 30-70k aim, far below the 100k line). */
-export const BUDGET_SCALE = 0.72;
+const BUDGET_SCALE = 0.72;
 
 /** The digest's structure. Every path must pass the allow-list (checked at build time and in a test). */
 export const SECTIONS: readonly DigestSection[] = [

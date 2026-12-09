@@ -7,9 +7,9 @@ export interface Turn { role: "user" | "assistant"; content: string }
 /** The most characters in one message. */
 export const MAX_MESSAGE_CHARS = 500;
 /** The most user turns in a session. */
-export const MAX_TURNS = 6;
+const MAX_TURNS = 6;
 /** The most history messages accepted in one request (user and assistant together). */
-export const MAX_HISTORY = 2 * MAX_TURNS + 2;
+const MAX_HISTORY = 2 * MAX_TURNS + 2;
 
 /** True when the request's Origin header is one of the allowed origins (a missing Origin is refused). */
 export function originAllowed(origin: string | undefined, allowed: readonly string[]): boolean {

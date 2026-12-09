@@ -9,7 +9,7 @@ import { hit } from "./limits.ts";
 /** The most characters of a lead's note. */
 export const MAX_NOTE_CHARS = 500;
 /** Leads one address group may leave per day, and per session and purpose. */
-export const LEAD_LIMITS = { perIpPerDay: 3, perSession: 1 } as const;
+const LEAD_LIMITS = { perIpPerDay: 3, perSession: 1 } as const;
 
 /** True for a plain single address (a "+" is fine); the same format check the email rules start with. */
 export const validEmail = isValidEmailFormat;

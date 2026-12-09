@@ -42,7 +42,7 @@ const stamp = (ms: number, tz: string): string =>
   new Intl.DateTimeFormat("en-GB", { timeZone: tz, dateStyle: "medium", timeStyle: "short" }).format(new Date(ms));
 
 /** What the mail says about spend: yesterday's figure against the cap, and the events not yet reported. */
-export interface SpendInfo { spentUsd: number; capUsd: number; alerts: Array<{ kind: AlertKind; ts: number }>; /** Extra cost lines (chats, month, total, credits) shown after the yesterday line. */ extra?: string[] }
+interface SpendInfo { spentUsd: number; capUsd: number; alerts: Array<{ kind: AlertKind; ts: number }>; /** Extra cost lines (chats, month, total, credits) shown after the yesterday line. */ extra?: string[] }
 
 const money = (n: number): string => `$${n.toFixed(2)}`;
 const ALERT_TEXT: Record<AlertKind, string> = {
@@ -53,7 +53,7 @@ const ALERT_TEXT: Record<AlertKind, string> = {
 };
 
 /** The spend lines: yesterday against the cap, then one line per pending event with its time (UTC and Berlin). */
-export function spendLines(s: SpendInfo): string[] {
+function spendLines(s: SpendInfo): string[] {
   const pct = s.capUsd > 0 ? Math.round((s.spentUsd / s.capUsd) * 100) : 0;
   const out = [`Chat agent spend yesterday: ${money(s.spentUsd)} of ${money(s.capUsd)} (${pct}%)`];
   if (s.extra) out.push(...s.extra);
@@ -62,7 +62,7 @@ export function spendLines(s: SpendInfo): string[] {
 }
 
 /** The subject and plain-text body for the listed leads; `total`, `business` and `free` count every unreported lead (total 0: a spend-only mail). */
-export function renderDigest(rows: Row[], total: number, kinds: { business: number; free: number }, spend?: SpendInfo): { subject: string; text: string } {
+function renderDigest(rows: Row[], total: number, kinds: { business: number; free: number }, spend?: SpendInfo): { subject: string; text: string } {
   const flagged = spend !== undefined && spend.alerts.length > 0;
   const subject = (total > 0 ? `Ziffr chat: ${total} new ${total === 1 ? "lead" : "leads"}` : "Ziffr chat: spend alert") + (total > 0 && flagged ? " (spend alert)" : "");
   const out = total === 0 ? ["Hello,", "", "no new leads since the last summary, but there is something about the chat's spend.", ""] : [

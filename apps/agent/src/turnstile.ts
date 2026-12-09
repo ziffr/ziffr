@@ -2,7 +2,7 @@
 // the environment; tests use Cloudflare's documented always-pass and always-fail test secrets, never a real one.
 
 /** The action the website widget sets when it renders Turnstile. */
-export const TURNSTILE_ACTION = "agent-chat";
+const TURNSTILE_ACTION = "agent-chat";
 
 /** True when Turnstile says the visitor passed. Any error, timeout or odd answer counts as a fail. */
 export async function verifyTurnstile(

@@ -4,7 +4,7 @@ import { isAllowed } from "./corpus.ts";
 import { pagePath } from "./published-pages.ts";
 
 /** The docs site every source link points to. */
-export const DOCS_SITE = "https://docs.ziffr.net";
+const DOCS_SITE = "https://docs.ziffr.net";
 
 /** One source shown with an answer: its title always, its address only when the docs site has a page for the file. */
 export interface SourceLink { title: string; url?: string }

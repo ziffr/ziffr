@@ -10,7 +10,7 @@ import { MAX_NOTE_CHARS, storeLead, type LeadPurpose } from "./leads.ts";
 import { ipRequestAllowed, sessionState } from "./limits.ts";
 
 /** The error codes the widget can show in plain words. */
-export type LeadError = "bad_body" | "invalid_email" | "note_too_long" | "bad_note" | "unknown_session" | "ip_rate" | "rate_limited" | "consent_required" | "consent_outdated";
+type LeadError = "bad_body" | "invalid_email" | "note_too_long" | "bad_note" | "unknown_session" | "ip_rate" | "rate_limited" | "consent_required" | "consent_outdated";
 /** The HTTP answer: `{ ok: true }` or `{ ok: false, error }`; `consent_outdated` also carries the current consent so the form can refresh. */
 export type LeadReply = { status: 200; body: { ok: true } } | { status: number; body: { ok: false; error: LeadError; consent?: Consent } };
 

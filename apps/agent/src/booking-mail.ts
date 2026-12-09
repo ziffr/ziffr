@@ -8,18 +8,18 @@ export interface Booking { eventUuid: string; startIso: string; endIso: string; 
 
 const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 /** One line: control characters (also line breaks) become spaces, cut to `max` characters. */
-export const oneLineText = (s: string, max: number): string => String(s ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+const oneLineText = (s: string, max: number): string => String(s ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 /** Only an https address, else null (a link in a mail is never made from anything else). */
-export const httpsUrl = (u: string | null | undefined): string | null => {
+const httpsUrl = (u: string | null | undefined): string | null => {
   try { const x = new URL(String(u)); return x.protocol === "https:" && String(u).length <= 600 ? x.toString() : null; } catch { return null; }
 };
 /** The time zone name if the runtime knows it, else UTC. */
-export function safeZone(tz: string): string {
+function safeZone(tz: string): string {
   try { new Intl.DateTimeFormat("en-GB", { timeZone: tz }); return tz; } catch { return "UTC"; }
 }
 
 /** "Tuesday, 15 December 2026, 14:30" and the zone, short ("CET") and long ("Central European Standard Time"), for an instant in a zone. */
-export function whenIn(startIso: string, tz: string): { day: string; time: string; short: string; long: string } {
+function whenIn(startIso: string, tz: string): { day: string; time: string; short: string; long: string } {
   const d = new Date(startIso), timeZone = safeZone(tz);
   const f = (o: Intl.DateTimeFormatOptions): string => new Intl.DateTimeFormat("en-GB", { timeZone, ...o }).format(d);
   const zone = (style: "short" | "long"): string => oneLineText(new Intl.DateTimeFormat("en-GB", { timeZone, timeZoneName: style }).formatToParts(d).find((p) => p.type === "timeZoneName")?.value ?? timeZone, 60);
@@ -27,7 +27,7 @@ export function whenIn(startIso: string, tz: string): { day: string; time: strin
 }
 
 /** The subject: "Your call with Ziffr: Tuesday, 15 December, 14:30 CET". Built from formatter output only, so no visitor text and no line break can enter. */
-export function bookingSubject(b: Booking): string {
+function bookingSubject(b: Booking): string {
   const d = new Date(b.startIso), timeZone = safeZone(b.timezone);
   const day = new Intl.DateTimeFormat("en-GB", { timeZone, weekday: "long", day: "numeric", month: "long" }).format(d);
   const w = whenIn(b.startIso, b.timezone);
@@ -61,13 +61,13 @@ export function bookingIcs(b: Booking, nowMs: number): string {
 
 /** The booker types the name, and the mail goes to the address they typed (not necessarily theirs): greet only with a plain first name made of
  * letters, marks, apostrophes and hyphens (max 30), never a link or other text; otherwise a plain "Hi,". */
-export function greetingName(name: string): string {
+function greetingName(name: string): string {
   const first = oneLineText(name, 80).split(" ")[0] ?? "";
   return /^[\p{L}\p{M}][\p{L}\p{M}'’-]{0,29}$/u.test(first) ? first : "";
 }
 
 /** The content id of the logo attachment; the HTML refers to it as cid:ziffr-logo. */
-export const LOGO_CID = "ziffr-logo";
+const LOGO_CID = "ziffr-logo";
 let logoCache: Buffer | undefined;
 /** The logo for the mail header: content/mail-logo.png (the dark-ground wordmark, 240x103, made from packages/design-tokens/brand/ziffr-wordmark-dark.png with `sips --resampleWidth 240`), read once. */
 export function logoAttachment(): { filename: string; content: Buffer; contentType: string; cid: string; contentDisposition: "inline" } {
