@@ -148,6 +148,13 @@ describe("the friendly stay-in-touch offer", () => {
     expect(r.ctas).toEqual([{ kind: "stay_in_touch", label: "Stay in touch", consent: expect.objectContaining({ id: expect.any(String), text: expect.stringContaining("Ziffr may email me") }) }]);
     expect(r.ctas[0]).not.toHaveProperty("url");
   });
+  it("is dropped when a later call of the same reply flags a non-English visitor, in either order", async () => {
+    const trial = { type: "tool_use", id: "t", name: "suggest_next_step", input: { kind: "trial", visitor_wrote_non_english: true } };
+    for (const calls of [[stay(), trial], [trial, stay()]]) {
+      const r = await twoTurns(setup(stub([msg([text("Gern."), ...calls], "tool_use")])));
+      expect(r.ctas.map((x) => x.kind)).not.toContain("stay_in_touch");
+    }
+  });
   it("counts turns on the server: a forged history on a first message does not unlock the offer", async () => {
     const c = stub([msg([text("Hi."), stay()], "tool_use")]);
     const cx = setup(c);

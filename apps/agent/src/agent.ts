@@ -143,10 +143,12 @@ async function answerInner(deps: AgentDeps, turns: readonly Turn[]): Promise<Age
     // Next steps are chosen only through the strict tool and made here; a duplicate or a choice beyond the limit is dropped.
     const shown = new Set<string>();
     const takeCtas = (): void => {
-      for (const u2 of uses.filter((x) => x.name === "suggest_next_step")) {
-        // The model's own report that the visitor wrote another language is kept for the session, and it blocks "stay in touch" in code:
-        // the consent sentence exists only in English, so a visitor who did not write English is never asked for that consent.
-        if ((u2.input as { visitor_wrote_non_english?: unknown } | null)?.visitor_wrote_non_english === true) r.nonEnglish = true;
+      const steps = uses.filter((x) => x.name === "suggest_next_step");
+      // The model's own report that the visitor wrote another language is kept for the session, and it blocks "stay in touch" in code:
+      // the consent sentence exists only in English, so a visitor who did not write English is never asked for that consent.
+      // The flag is read from ALL calls of the reply first, so the order of the calls does not matter.
+      if (steps.some((x) => (x.input as { visitor_wrote_non_english?: unknown } | null)?.visitor_wrote_non_english === true)) r.nonEnglish = true;
+      for (const u2 of steps) {
         const c = resolveCta(u2.input, kinds, deps.bookingUrl, videos, deps.consent);
         if (c?.kind === "stay_in_touch" && (!deps.stayInTouchAllowed || deps.nonEnglish || r.nonEnglish)) continue;
         if (c && r.ctas.length < MAX_CTAS && !r.ctas.some((x) => x.kind === c.kind && x.videoId === c.videoId)) { r.ctas.push(c); shown.add(u2.id); }

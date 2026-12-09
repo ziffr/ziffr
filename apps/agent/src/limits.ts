@@ -1,17 +1,25 @@
 // The counters and caps (spec 0099, layers 2, 5 and 6): per-IP requests and conversations, the per-session token cap, the
 // global daily spend cap with its kill switch, and the usage log. Time is passed in, so tests need no clock.
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { cappedTokens } from "./pricing.ts";
 
 /** The limits that are about one visitor address group. */
 export const IP_LIMITS = { requestsPerMinute: 12, conversationsPerDay: 20, statusPerMinute: 120 } as const;
 
+// Expired rows are deleted at most once a second per database handle: the delete is cheap with the expires_at index, but a flood
+// of requests should not each pay for it.
+const lastCleanup = new WeakMap<DatabaseSync, number>();
+
 /** Adds one to a fixed-window counter and says whether it is still within `limit` (the call that goes over is refused). */
 export function hit(db: DatabaseSync, key: string, limit: number, windowS: number, nowMs: number): boolean {
   const windowStart = Math.floor(nowMs / 1000 / windowS);
   const k = `${key}:${windowStart}`;
-  db.prepare("DELETE FROM counters WHERE expires_at < ?").run(Math.floor(nowMs / 1000));
+  const nowS = Math.floor(nowMs / 1000);
+  if (lastCleanup.get(db) !== nowS) {
+    db.prepare("DELETE FROM counters WHERE expires_at < ?").run(nowS);
+    lastCleanup.set(db, nowS);
+  }
   db.prepare("INSERT INTO counters (key, n, expires_at) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET n = n + 1").run(k, (windowStart + 2) * windowS);
   const row = db.prepare("SELECT n FROM counters WHERE key = ?").get(k) as { n: number };
   return row.n <= limit;
@@ -41,7 +49,11 @@ export function killSwitchOn(env: Record<string, string | undefined>, killFile: 
 }
 
 /** True when the on/off switch is ON (no `OFF` file). Read from disk on every call, never cached: flipping it needs no restart. */
-export const chatEnabled = (switchFile: string): boolean => !existsSync(switchFile);
+export function chatEnabled(switchFile: string): boolean {
+  // Only "no such file" means ON. A present file, a dangling symlink, a symlink loop or an unreadable directory all mean OFF
+  // (fail closed): existsSync would say "missing" for the last three and leave the chat on by mistake.
+  try { lstatSync(switchFile); return false; } catch (e) { return (e as NodeJS.ErrnoException).code === "ENOENT"; }
+}
 
 /** Dollars spent today. */
 export function spentToday(db: DatabaseSync, nowMs: number): number {

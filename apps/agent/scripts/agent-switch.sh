@@ -7,6 +7,8 @@
 # SWITCH_FILE defaults to /data/OFF (the container's volume).
 set -eu
 f="${SWITCH_FILE:-/data/OFF}"
+# A wrong path must not report ON: the folder has to exist (it is the data volume).
+if [ ! -d "$(dirname "$f")" ]; then echo "Sales Agent switch: folder $(dirname "$f") does not exist, check SWITCH_FILE" >&2; exit 1; fi
 case "${1:-}" in
   off) touch "$f" ;;
   on) rm -f "$f" ;;

@@ -11,6 +11,8 @@ export function openDb(path: string): DatabaseSync {
   db.exec(`
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS counters (key TEXT PRIMARY KEY, n INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+    -- Every counted request deletes expired rows by expires_at; IF NOT EXISTS also adds the index to databases made before it.
+    CREATE INDEX IF NOT EXISTS counters_exp ON counters(expires_at);
     CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, ip_hash TEXT NOT NULL, created_at INTEGER NOT NULL,
       turns INTEGER NOT NULL DEFAULT 0, tokens INTEGER NOT NULL DEFAULT 0, cut TEXT);
     CREATE TABLE IF NOT EXISTS usage (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, session TEXT NOT NULL, ip_hash TEXT NOT NULL,

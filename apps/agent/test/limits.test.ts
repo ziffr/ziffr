@@ -1,15 +1,58 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { openDb } from "../src/db.ts";
 import { storeLead, validEmail } from "../src/leads.ts";
-import { dailyCapReached, hit, IP_LIMITS, ipConversationAllowed, ipRequestAllowed, killSwitchOn, recordUsage, sessionState, spentToday, startSession } from "../src/limits.ts";
+import { chatEnabled, dailyCapReached, hit, IP_LIMITS, ipConversationAllowed, ipRequestAllowed, killSwitchOn, recordUsage, sessionState, spentToday, startSession } from "../src/limits.ts";
 import { buildIndex, searchDocs, toFtsQuery } from "../src/search.ts";
 import { cacheDropStale, cacheGet, cachePrefill } from "../src/cache.ts";
 
 const T = 1_800_000_000_000;
 const usage = (cost: number) => ({ session: "s1", ipHash: "h", inputTokens: 100, outputTokens: 50, cacheRead: 10, cacheWrite: 0, costUsd: cost, turn: 1, cut: null });
+
+describe("counters cleanup and index", () => {
+  it("has the expires_at index, also on a database made without it", () => {
+    const dir = mkdtempSync(join(tmpdir(), "agent-idx-"));
+    const names = (d: ReturnType<typeof openDb>) => (d.prepare("PRAGMA index_list(counters)").all() as Array<{ name: string }>).map((i) => i.name);
+    const db = openDb(join(dir, "a.db"));
+    expect(names(db)).toContain("counters_exp");
+    db.exec("DROP INDEX counters_exp");
+    db.close();
+    expect(names(openDb(join(dir, "a.db")))).toContain("counters_exp");
+  });
+  it("still expires old rows, at most once a second", () => {
+    const db = openDb(":memory:");
+    hit(db, "old", 5, 60, T);
+    const n = () => (db.prepare("SELECT COUNT(*) n FROM counters WHERE key LIKE 'old:%'").get() as { n: number }).n;
+    hit(db, "x", 5, 60, T + 500_000);
+    expect(n()).toBe(0);
+    db.prepare("INSERT INTO counters (key, n, expires_at) VALUES ('old:z', 1, 1)").run();
+    hit(db, "x", 5, 60, T + 500_000); // same second: no cleanup
+    expect(n()).toBe(1);
+    hit(db, "x", 5, 60, T + 501_000);
+    expect(n()).toBe(0);
+  });
+});
+
+describe("chatEnabled", () => {
+  const dir = mkdtempSync(join(tmpdir(), "agent-sw-"));
+  it("is ON only when the file is missing", () => {
+    expect(chatEnabled(join(dir, "OFF"))).toBe(true);
+    writeFileSync(join(dir, "OFF"), "");
+    expect(chatEnabled(join(dir, "OFF"))).toBe(false);
+  });
+  it("is OFF for a dangling symlink and a symlink loop", () => {
+    symlinkSync(join(dir, "nowhere"), join(dir, "dangling"));
+    expect(chatEnabled(join(dir, "dangling"))).toBe(false);
+    symlinkSync(join(dir, "loop2"), join(dir, "loop1")); symlinkSync(join(dir, "loop1"), join(dir, "loop2"));
+    expect(chatEnabled(join(dir, "loop1"))).toBe(false);
+  });
+  it("is OFF when the folder cannot be read", () => {
+    const sub = join(dir, "locked"); mkdirSync(sub); chmodSync(sub, 0o000);
+    try { if (process.getuid?.() !== 0) expect(chatEnabled(join(sub, "OFF"))).toBe(false); } finally { chmodSync(sub, 0o700); }
+  });
+});
 
 describe("counters", () => {
   it("allows up to the limit in a window and resets in the next", () => {

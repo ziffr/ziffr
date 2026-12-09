@@ -19,6 +19,7 @@ The file `OFF` (`SWITCH_FILE`, default `/data/OFF`, next to the database) turns 
 
 - In the container: `docker compose exec agent sh scripts/agent-switch.sh off` (also `on`, `status`).
 - On the host, against the volume: `SWITCH_FILE=<path to the volume>/OFF apps/agent/scripts/agent-switch.sh off`.
+- The script exits 1 when the folder of the switch file does not exist (a wrong path must not report ON). The service treats only a missing file as ON; any other result, such as a symlink loop or an unreadable folder, is OFF.
 - The daily spend cap is separate: when it trips mid-conversation the visitor sees the friendly hand-off, not "off".
 
 ## Scripts
