@@ -63,13 +63,22 @@ describe("Showcase File widening A", () => {
     const obs = await getObservations(ws[0]!.id, [sales.id]);
     // Channels: the file's own, a point's override, and "import" kept as an Import.
     const by = new Map(obs.map((o) => [o.period_start.slice(0, 10), o]));
-    expect(obs.filter((o) => o.source === "slack" && !o.imported).length).toBe(4);
-    expect(obs.find((o) => o.value === 99)).toMatchObject({ source: "api", submitted_by_name: "Outside Partner" });
+    // Bo sent most of them: a draw from Bo's mix (mail or Slack) comes before the Metric's own channel (generate.ts), so only the stored channels are named here, and verify has compared each against the file.
+    expect(obs.filter((o) => !o.imported && o.value !== 99).every((o) => o.source === "slack" || o.source === "mail")).toBe(true);
+    expect(obs.filter((o) => o.source === "slack").length).toBeGreaterThan(0);
+    const api = obs.find((o) => o.value === 99)!;
+    expect(api.source).toBe("api");
+    // The name of who sent it is sealed for its row: read it opened.
+    const named = await openRows("observations", ws[0]!.id, (await must(db().from("observations").select("id, submitted_by_name").eq("id", api.id))) as Record<string, unknown>[]);
+    expect(named[0]!.submitted_by_name).toBe("Outside Partner");
     expect(obs.filter((o) => o.imported).length).toBe(1);
     // Recorded a few days after the period's end, some later.
-    for (const o of obs) expect(Date.parse(o.created_at)).toBeGreaterThan(Date.parse(o.period_start));
+    // (the Import point carries a recordedAt of its own, in the past)
+    for (const o of obs.filter((x) => !x.imported)) expect(Date.parse(o.created_at)).toBeGreaterThan(Date.parse(o.period_start));
     expect(by.size).toBe(6);
-    expect(sales.other_names ?? "").toContain("Revenue");
+    // Other Names are not on a loaded Metric; the stored column is read opened.
+    const stored = await openRows("metrics", ws[0]!.id, (await must(db().from("metrics").select("id, other_names").eq("id", sales.id))) as Record<string, unknown>[]);
+    expect(String(stored[0]!.other_names)).toContain("Revenue");
     // The people named as submitters have a Token each, and nothing else was started.
     const tokens = (await must(db().from("tokens").select("submitter_id").eq("metric_id", sales.id))) as { submitter_id: string }[];
     expect(tokens.length).toBeGreaterThanOrEqual(2);

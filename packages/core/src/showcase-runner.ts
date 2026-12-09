@@ -172,11 +172,17 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
     keepPeople: (a, list, groupOf) => keepMadeUp(a, showcase, list, groupOf, byLabel, profileOf),
   });
   await makeShares(owner, c, written, profileOf);
+  const ownerLabelOf = new Map(c.records.flatMap((r) => (r.kind === "metric" && r.owner !== undefined ? [[r.id, r.owner] as const] : [])));
+  const roleOfLabel = new Map(c.people.map((p) => [p.id, p.role === "owner" ? "admin" : p.role] as const));
   // Notes on values go through the note store, which seals them like any note; the values are in by now.
   for (const m of c.metrics) {
     const id = written.metrics.get(m.id);
     if (id === undefined) continue;
-    for (const n of m.notes) await writeValueNote(owner, { metricId: id, period: n.period, words: n.words });
+    // As the Metric's Owner, a made-up person once the import has handed it over: the Runner's own Actor cannot see it.
+    const label = ownerLabelOf.get(m.id);
+    const pid = label === undefined ? undefined : profileOf.get(label);
+    const by: Actor = pid === undefined ? owner : { personId: pid, workspaceId, role: roleOfLabel.get(label!) ?? "member" };
+    for (const n of m.notes) await writeValueNote(by, { metricId: id, period: n.period, words: n.words });
   }
   // The Theme with its colours, fonts and logo, which a Workspace Export carries only as a file of its own.
   const themeId = await addStandardTheme(owner, "ziffr-light");

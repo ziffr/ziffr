@@ -84,7 +84,8 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
   for (const p of c.people) {
     const e = email.get(p.id)!;
     const mine = new Set(sharedWith.get(e)!.metrics);
-    for (const m of metrics) if (m.owner === e) mine.add(m.name);
+    // The owner sees a Metric, and so does a person it asks for values (a submitter).
+    for (const m of metrics) if (m.owner === e || m.submitters?.includes(e)) mine.add(m.name);
     seen[e] = { metrics: [...mine], dashboards: [...sharedWith.get(e)!.dashboards] };
   }
 
@@ -139,6 +140,8 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     read<Row[]>(db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", id).range(0, 49999), "The submitters"),
   ]);
   const series = await openRows("series_values", id, seriesRows);
+  // getMetrics leaves Other Names out (they are read on their own); the stored column is opened here.
+  const otherNamesOf = new Map((await openRows("metrics", id, await read<Row[]>(db().from("metrics").select("id, other_names").eq("workspace_id", id), "The Other Names"))).map((r) => [r.id as number, r.other_names]));
   const roles = new Map(memberships.map((m) => [m.user_id as string, m.role as string]));
   const emailOf = new Map(profiles.map((p) => [p.id as string, String(p.email ?? "").toLowerCase()]));
   const groupName = new Map(groups.map((g) => [g.id, g.name] as const));
@@ -149,7 +152,8 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
   const slugToName = new Map(metrics.map((m) => [m.slug, m.name] as const));
   const sideMetrics: SideMetric[] = metrics.map((m) => ({
     name: m.name, unit: m.unit, format: m.format, decimals: m.decimals, unitPosition: m.unit_position, period: m.period, polarity: m.polarity, aggregation: m.aggregation,
-    formula: m.formula === null ? null : m.formula.replace(/\{([^}]+)\}/g, (all, s: string) => (slugToName.has(s) ? `{${slugToName.get(s)}}` : all)),
+    // A Total's formula is the add-up of its parts, which the file does not write as one.
+    formula: m.formula === null || m.total ? null : m.formula.replace(/\{([^}]+)\}/g, (all, s: string) => (slugToName.has(s) ? `{${slugToName.get(s)}}` : all)),
     targetMin: m.target_min ?? null, targetMax: m.target_max ?? null,
     owner: emailOf.get(m.owner_id) ?? null,
     values: observations.filter((o) => o.metric_id === m.id).map((o) => ({ period: String(o.period_start).slice(0, 10), value: o.value })),
@@ -158,7 +162,7 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     targets: Object.fromEntries(series.filter((s) => s.metric_id === m.id && s.kind === "target" && typeof s.value === "number").map((s) => [String(s.period_start).slice(0, 10), s.value as number])),
     projections: Object.fromEntries(series.filter((s) => s.metric_id === m.id && s.kind === "projection" && typeof s.value === "number").map((s) => [String(s.period_start).slice(0, 10), s.value as number])),
     tags: tagLinks.filter((l) => l.metric_id === m.id).map((l) => tagRows.find((t) => t.id === l.tag_id)?.name ?? ""),
-    otherNames: otherNamesFrom(m.other_names),
+    otherNames: otherNamesFrom(otherNamesOf.get(m.id)),
     submitters: tokenRows.filter((t) => t.metric_id === m.id).map((t) => emailOf.get(t.submitter_id as string) ?? ""),
   }));
 
