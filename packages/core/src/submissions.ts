@@ -294,7 +294,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if (condensedDay) return log({ ...base, ok: false, outcome: "rejected_period_condensed", detail: condensedRefusal(condensedDay) });
 
   // A locked period takes no more values: a late one becomes a proposal for the metric owner (GLOSSARY: Lock).
-  if (await isLocked(metric.id, period)) return log({ ...base, ...(await lateValue({ ws: workspaceId, metric, period, value, rows: breakdown?.rows, note: noteOf(input, senderId), mayAsk: mayAskNote(input, workspaceId, pasted !== null), senderName: sender?.name, senderId, preview, fv, when, notify: effects.notifyCorrection }, { filled: Boolean(filled || ownerFill), source: input.source, token, prompt })) });
+  if (await isLocked(metric.id, period)) return log({ ...base, ...(await lateValue({ ws: workspaceId, metric, period, value, rows: breakdown?.rows, note: noteOf(input, senderId), mayAsk: mayAskNote(input, workspaceId, pasted !== null), senderName: sender?.name, senderId, preview, fv, when, notify: effects.notifyCorrection }, { filled: Boolean(filled || ownerFill), source: input.source, token, prompt, admit: { bulk: [feed, pasted], link: [byLink, token.code] } })) });
 
   // A Stand-in's answer to a Prompt sent in someone's place is the submitter's value, entered by the Stand-in; asked after
   // the Lock, so a late one is still proposed as a Correction, as any late value is.
@@ -486,10 +486,14 @@ function breakdownWords(breakdown: { rows: BreakdownInput[]; total: number | nul
 /** A value for a locked period: refused for a Stand-in outside what their Token is narrowed to (spec 0046: no Access Key,
  * only the periods they were asked about), otherwise proposed as a Correction as any late value is. A Filled-in Value
  * already decided on (by the Metric's or the Workflow's owner) is not a Stand-in's answer and goes straight to the proposal. */
-async function lateValue(i: Parameters<typeof proposeLate>[0], by: { filled: boolean; source: SourceId; token: Token; prompt: AnsweredPrompt | null }): ReturnType<typeof proposeLate> {
+async function lateValue(i: Parameters<typeof proposeLate>[0], by: { filled: boolean; source: SourceId; token: Token; prompt: AnsweredPrompt | null; admit: { bulk: unknown[]; link: [boolean, string] } }): ReturnType<typeof proposeLate> {
   const standsFor = by.token.stands_in_for ?? by.prompt?.stands_in_for ?? null;
   const refused = by.filled ? null : await standInLateRefusal(i.ws, i.metric, i.period, { source: by.source }, i.senderId, standsFor);
   if (refused) return { ok: false, outcome: "rejected_fill_in", detail: refused };
+  // A proposal is a submitted value: it counts against the same daily limits as one that is recorded, and is refused the
+  // same way, before anything is written or the owner is told (value-admission.ts). A preview is not counted.
+  const limited = await admitStage(i.preview, { ws: i.ws, bulk: by.admit.bulk, senderId: i.senderId, link: by.admit.link });
+  if (limited) return { ok: false, ...limited };
   return proposeLate(i);
 }
 

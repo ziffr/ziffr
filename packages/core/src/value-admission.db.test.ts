@@ -41,6 +41,22 @@ describe("the daily limits on submitted values", () => {
     expect(await recordOwnValue(w.actor(bob, "member"), m2.id, { value: "5" }, quiet())).toMatchObject({ ok: true });
   });
 
+  it("counts a late value for a locked period like any value: refused at the limit, nothing proposed or sent", async () => {
+    vi.stubEnv("ZIFFR_LIMIT_VALUES_PER_PERSON_PER_DAY", "100");
+    const w = await ws(); const ann = await w.person("member"); const bob = await w.person("member");
+    const m = await w.metric(bob, { period: "month", submission_rule: "keep_both" }); await w.token(m.id, ann);
+    const { JANUARY, periodStart } = await import("./periods");
+    await w.lock(m.id, periodStart(new Date(), "month", JANUARY));
+    await fill(w.id, 99, { person: ann });
+    const effects = quiet();
+    expect(await recordOwnValue(w.actor(ann, "member"), m.id, { value: "5" }, effects)).toMatchObject({ ok: false, outcome: "proposed_locked" });
+    const r = await recordOwnValue(w.actor(ann, "member"), m.id, { value: "6" }, effects);
+    expect(r).toMatchObject({ ok: false, outcome: "rejected_rate_limited" });
+    const { count } = await db().from("actions").select("id", { count: "exact", head: true }).eq("metric_id", m.id);
+    expect(count).toBe(1);
+    expect(effects.notifyCorrection).toHaveBeenCalledTimes(1);
+  });
+
   it("counts below the limit, and a value older than 24 hours no longer counts", async () => {
     vi.stubEnv("ZIFFR_LIMIT_VALUES_PER_PERSON_PER_DAY", "100");
     const w = await ws(); const ann = await w.person("member");
