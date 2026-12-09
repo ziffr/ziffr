@@ -11,7 +11,7 @@ Open **Decks** in the sidebar. Owners, Admins and Members can make decks. Guests
 
 ## The Decks page
 
-The page lists every deck you made and every deck someone shared with you. Each card shows the deck's name and when it was last changed. A deck that Ziffr makes says **Slides made by Ziffr**; an older one says **Made with the old editor**. On a deck from someone else, the card also says who it is from and what you may do: "you can edit it" or "you can present it".
+The page lists every deck you made and every deck someone shared with you. Each card shows a small picture of the deck's first slide (its cover, in the deck's Theme; a deck without a cover shows a plain box), the deck's name and when it was last changed. A deck that Ziffr makes says **Slides made by Ziffr**; an older one says **Made with the old editor**. On a deck from someone else, the card also says who it is from and what you may do: "you can edit it" or "you can present it".
 
 - **Open a deck** by choosing its card. If you may change it, a made deck opens on [its own page](#changing-a-made-deck); if you may only present it, it opens for presenting. A [deck made with the old editor](#decks-made-with-the-old-editor) opens on a page that lists its words.
 - **Make a deck from a Deck Template**: choose **From a Deck Template** (see [From a Deck Template](#from-a-deck-template)). The button shows when there is a Deck Template you can use, one your team saved or one a Pack brought.

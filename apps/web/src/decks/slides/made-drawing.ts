@@ -2,7 +2,7 @@
 // core's readDeck answered, which holds only the slides and numbers this person may see (or from what a View Link of the
 // deck may show), to the drawing the viewer shows. Visibility: reads nothing but its argument. Pure, so a page and its
 // tests can call it anywhere.
-import type { ReadDeck } from "@ziffr/core/deck-read";
+import type { DeckCover, ReadDeck } from "@ziffr/core/deck-read";
 import { formatDate } from "@ziffr/core/format";
 import { drawDeck, type DeckDrawing, type DeckDrawingInput } from "@ziffr/core/deck-drawing/draw-deck";
 import { periodLabel } from "@ziffr/core/periods";
@@ -69,4 +69,20 @@ export function drawLinkDeck(view: ViewPayload, today: string): DeckDrawing | nu
   const metrics = view.data.metrics.map((m) => ({ ...m, description: NOT_ON_A_LINK, calculation_note: m.formula || m.total ? "" : NOT_ON_A_LINK }));
   const deck = { name: view.name, themeId: view.themeId, footer: view.footer ?? null, description: view.document as DeckDescription };
   return drawMadeDeck({ deck, data: { ...view.data, metrics } }, today, { viewLink: true });
+}
+
+/** The cover of a deck for its small picture on the Decks page: the one slide `deckCovers` sent, drawn in the deck's Theme.
+ * Visibility: the data is empty, so nothing but the cover's own words can show. Null where the drawing fails, so the card
+ * keeps its quiet box rather than an error. */
+export function drawDeckCover(cover: DeckCover, today: string): DeckDrawing | null {
+  try {
+    const { description } = cover;
+    const data = { viewer: "", metrics: [], series: {}, people: [], openActions: {}, submitters: {}, targets: {}, projections: {}, breakdowns: {}, pending: {}, locked: {}, templates: [], themes: [], groups: [], canEditThemes: false } as unknown as ReadDeck["data"];
+    return drawDeck({
+      name: cover.name, design: description.design, emphasis: description.emphasis, accent: description.accent, art: description.art, topic: description.topic, subtitle: description.subtitle,
+      slides: description.slides, data, theme: { tokens: cover.theme.tokens, slides: cover.theme.slides }, footer: cover.footer, period: "", date: DAY.format(Date.parse(today)), today,
+    });
+  } catch {
+    return null;
+  }
 }

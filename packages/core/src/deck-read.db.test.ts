@@ -5,7 +5,7 @@ import { visibleMetricIds } from "./access";
 import { Forbidden, Refused } from "./actor";
 import { createDashboard, placeWidget } from "./dashboards";
 import { db } from "./db";
-import { deckMetricsToShare, readDeck } from "./deck-read";
+import { deckCovers, deckMetricsToShare, readDeck } from "./deck-read";
 import { describedFrom } from "./deck-edits";
 import { clearDeckAnswers, makeDeckFromDashboard, saveMadeDeck } from "./deck-write";
 import { saveDeck } from "./decks";
@@ -13,6 +13,7 @@ import { deleteChosenMetrics, planMetricDelete } from "./metric-delete";
 import { exportMetricRecord } from "./metric-record";
 import { share, shareWithGroup } from "./sharing";
 import { createGroup, setGroupMember } from "./team";
+import { STARTER_THEME } from "./standard-themes";
 import { workspace } from "./test/db-fixtures";
 import { listVersions, restoreVersion } from "./version-history";
 import { ensureBaseline } from "./versions";
@@ -244,5 +245,27 @@ describe("deleting a Metric a made deck lists", () => {
     expect((await deleteChosenMetrics(w.actor(sara), [secret.id], choices, "Secret churn", plan.seen)).stopped).toBeNull();
     expect(allDeckMetricIds(await stored(), true)).toEqual([open.id]);
     expect((await readDeck(w.actor(sara), deck)).leftOut).toBe(0);
+  });
+});
+
+describe("the covers on the Decks page", () => {
+  it("gives a cover to a deck the person opens, with no Metric and no other slide's words", async () => {
+    const { w, sara, ben, deck } = await setup();
+    await db().from("themes").insert({ ...STARTER_THEME, owner_id: sara, is_default: true, workspace_id: w.id });
+    const covers = await deckCovers(w.actor(sara));
+    expect(Object.keys(covers)).toEqual([String(deck)]);
+    expect(covers[deck]!.description.slides).toHaveLength(1);
+    expect(covers[deck]!.description.slides[0]!.type).toBe("cover");
+    expect(JSON.stringify(covers)).not.toContain("Hidden headline");
+    // Ben has no role on the deck: nothing of it.
+    expect(await deckCovers(w.actor(ben))).toEqual({});
+  });
+
+  it("leaves out a deck whose first slide is no cover, and an old deck", async () => {
+    const { w, sara, deck, stored } = await setup();
+    await db().from("themes").insert({ ...STARTER_THEME, owner_id: sara, is_default: true, workspace_id: w.id });
+    const doc = (await stored()) as { slides: { type: string; metrics: number[] }[] };
+    await db().from("decks").update({ document: { ...doc, slides: [...doc.slides].reverse() } }).eq("id", deck);
+    expect(await deckCovers(w.actor(sara))).toEqual({});
   });
 });
