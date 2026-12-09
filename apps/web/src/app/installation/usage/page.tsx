@@ -4,16 +4,26 @@ import { panelPageActor } from "@/lib/installation";
 import { panelPath } from "@/lib/panel-routes";
 import { PanelShell } from "../panel-nav";
 import { SettingsBody } from "../settings-body";
-import { TipsResultsSection } from "../tips-results";
+import { Suspense } from "react";
+import { TipsResultsSection, TipsResultsSkeleton } from "../tips-results";
 import { tipsResults } from "@ziffr/core/tips-results";
+
+/** The Tips section on its own, so the counts above show at once; a failed read says so here and leaves the page whole. */
+async function TipsSection({ actor }: { actor: Awaited<ReturnType<typeof panelPageActor>> }) {
+  try {
+    return <TipsResultsSection results={await tipsResults(actor)} />;
+  } catch (e) {
+    console.error("Tips figures could not be read", e);
+    return <section className="space-y-2"><h3 className="text-sm font-medium">Tips</h3><p className="text-sm text-muted-foreground">Tips figures are not available.</p></section>;
+  }
+}
 
 export default async function Page() {
   const actor = await panelPageActor(panelPath("usage"));
-  const results = await tipsResults(actor);
   return (
     <PanelShell current="usage" title="Usage" sub="What this Installation is used for, as daily counts and never anything a Workspace holds. Only Installation Admins see this page.">
       <SettingsBody actor={actor} ids={["usage"]} />
-      <TipsResultsSection results={results} />
+      <Suspense fallback={<TipsResultsSkeleton />}><TipsSection actor={actor} /></Suspense>
     </PanelShell>
   );
 }

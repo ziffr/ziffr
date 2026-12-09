@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { installationAdmin, workspace } from "./test/db-fixtures";
-import { tipsResults } from "./tips-results";
+import { TIPS_RESULTS_SAMPLE, tipsResults } from "./tips-results";
 
 const made: (() => Promise<unknown>)[] = [];
 afterAll(async () => { for (const undo of made.reverse()) await undo(); });
@@ -28,6 +28,23 @@ describe("the Tips figures", () => {
     expect(row.share).toBeGreaterThan(0);
     expect(after.reached).toBeGreaterThanOrEqual(2);
     expect(JSON.stringify(after)).not.toContain(a);
+  });
+
+  it("checks a bounded sample across all Tips and shows no share for a Tip that cannot be known", async () => {
+    const admin = await installationAdmin();
+    made.push(admin.cleanup);
+    const w = await workspace("Tips figures sample");
+    made.push(w.cleanup);
+    const a = await w.person("owner");
+    await db().from("tips_sent").insert([{ person_id: a, tip: "report" }, { person_id: a, tip: "your-way" }]).throwOnError();
+    const r = await tipsResults(admin.actor);
+    expect(r.sample).toBeLessThanOrEqual(TIPS_RESULTS_SAMPLE);
+    for (const t of r.tips) expect(t.checked).toBeLessThanOrEqual(r.sample);
+    expect(r.sampled).toBe(r.reached > r.sample || r.reachedCapped);
+    const report = r.tips.find((t) => t.id === "report")!;
+    expect(report.knowable).toBe(false);
+    expect(report.share).toBeNull();
+    expect(r.tips.find((t) => t.id === "your-way")!.knowable).toBe(true);
   });
 
   it("is for Installation Admins only", async () => {

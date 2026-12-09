@@ -166,7 +166,8 @@ export async function tipsQuestionDue(actor: Actor): Promise<boolean> {
 }
 
 type Context = { personId: string; places: Actor[]; ids: string[]; env: Record<string, string | undefined>; now: Date };
-type Rule = { used: (c: Context) => Promise<boolean>; can: (c: Context) => Promise<boolean> };
+/** `knowable: false` marks a Tip whose rule cannot tell whether it was done (it is sent once), so no share is shown for it. */
+type Rule = { used: (c: Context) => Promise<boolean>; can: (c: Context) => Promise<boolean>; knowable?: false };
 
 /** The ways whose messages can be answered by replying. */
 const REPLY_SOURCES = ["mail", "slack", "teams", "telegram", "whatsapp"];
@@ -216,7 +217,7 @@ const RULES: Record<TipId, Rule> = {
   },
   // Nothing tells whether a report was brought in, so it is sent once.
   // Owners only: a report usually brings a Theme, and only an Owner may add a Pack that holds one.
-  report: { used: async () => false, can: async (c) => c.places.some((a) => a.role === "owner" && mayAddPack(a)) },
+  report: { knowable: false, used: async () => false, can: async (c) => c.places.some((a) => a.role === "owner" && mayAddPack(a)) },
   reply: {
     used: (c) => has(db().from("observations").select("id").in("workspace_id", c.ids).eq("submitter_id", c.personId).in("source", REPLY_SOURCES).limit(1)),
     // Each Delivery keeps whether a reply to it is taken (answer_source), as decided when it was made; a Combined Prompt
@@ -299,6 +300,7 @@ const RULES: Record<TipId, Rule> = {
     can: async (c) => remoteMcpEnabled(c.env),
   },
   "assistant-ideas": {
+    knowable: false,
     // Nothing tells what they asked it, so it is sent once.
     used: async () => false,
     // Only with an assistant connected now: neither disconnected nor run out.
@@ -316,6 +318,9 @@ const RULES: Record<TipId, Rule> = {
   },
 };
 
+/** Whether a Tip's rule can tell that it was done; false for one that is sent once. Read by the Installation Admin's counts. */
+export const tipKnowable = (id: TipId): boolean => RULES[id].knowable !== false;
+
 /** Which of these Tips the person has done now, by the same per-person rules that decide what to send. For the
  * Installation Admin's counts (tips-results.ts), which acts for no person: reads only that person's own records and
  * returns only ids of Tips, never a record. A person with no real Workspace has done none. */
@@ -324,7 +329,7 @@ export async function tipsDoneBy(personId: string, ids: readonly TipId[], opts: 
   const done = new Set<TipId>();
   if (!places.length) return done;
   const context: Context = { personId, places, ids: places.map((a) => a.workspaceId), env: opts.env ?? process.env, now: opts.now ?? new Date() };
-  for (const id of ids) if (await RULES[id].used(context)) done.add(id);
+  for (const id of ids) if (RULES[id].knowable !== false && (await RULES[id].used(context))) done.add(id);
   return done;
 }
 
