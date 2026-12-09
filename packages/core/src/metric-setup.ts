@@ -172,8 +172,12 @@ export async function metricSetupFor(actor: Actor | KeyActor, metricId: number):
   add("unit", "Unit", shown(metric.unit ? `in ${metric.unit}` : "as plain numbers"), shown(metric.unit ? `in ${quoted(metric.unit)}` : "as plain numbers"));
 
   const targetSeries = ((await getSeriesValues(ws, [metric.id])).targets[metric.id] ?? []).length > 0;
-  const range = metric.target_min !== null && metric.target_max !== null ? `between ${formatValue(metric, metric.target_min, style.style)} and ${formatValue(metric, metric.target_max, style.style)}` : metric.target_min !== null ? `at least ${formatValue(metric, metric.target_min, style.style)}` : metric.target_max !== null ? `at most ${formatValue(metric, metric.target_max, style.style)}` : null;
-  if (range || targetSeries) add("target", "Target", `${range ? `The target is ${range}` : "It has a target for single periods"}${range && targetSeries ? ", and one for single periods" : ""}.`);
+  // The target as words, for the screen with the Metric's own unit, and for the assistant with the unit quoted as data (a unit is typed by a person).
+  const rangeWith = (n: (v: number) => string): string | null => metric.target_min !== null && metric.target_max !== null ? `between ${n(metric.target_min)} and ${n(metric.target_max)}` : metric.target_min !== null ? `at least ${n(metric.target_min)}` : metric.target_max !== null ? `at most ${n(metric.target_max)}` : null;
+  const range = rangeWith((v) => formatValue(metric, v, style.style));
+  const sayRange = rangeWith((v) => `${formatValue({ ...metric, unit: "" }, v, style.style)}${metric.unit ? ` ${quoted(metric.unit)}` : ""}`);
+  const targetWords = (r: string | null) => `${r ? `The target is ${r}` : "It has a target for single periods"}${r && targetSeries ? ", and one for single periods" : ""}.`;
+  if (range || targetSeries) add("target", "Target", targetWords(range), targetWords(sayRange));
   const alerts = (await listMyAlerts(actor as Actor, metric.id)).length;
   if (alerts) add("alerts", "Alerts", `You have ${alerts === 1 ? "an Alert" : `${alerts} Alerts`} on it.`);
 
@@ -185,7 +189,7 @@ export async function metricSetupFor(actor: Actor | KeyActor, metricId: number):
     add("next_step", "Next", "No target, Alert or Workflow yet.");
     if (await canEditMetric(actor as Actor, metric.id)) next = { label: "Add a target", tab: "targets" };
   }
-  const text = [quoted(metric.name), ...says.map((t) => `- ${t}`), ...(next ? [`- You can add a target on its Targets tab.`] : [])].join("\n");
+  const text = [quoted(metric.name), ...says.map((t) => `- ${t.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ")}`), ...(next ? [`- You can add a target on its Targets tab.`] : [])].join("\n");
   return { name: metric.name, lines, text, next_step: next };
 }
 
