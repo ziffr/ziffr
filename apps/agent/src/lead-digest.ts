@@ -92,13 +92,12 @@ export interface DigestResult { sent: number }
 
 /**
  * Mails the unreported leads in one message and, only after the send succeeded, marks exactly the listed rows.
- * A failed send throws and marks nothing, so the next run retries; no new leads sends no mail. Run it from one scheduler only.
+ * A failed send throws and marks nothing, so the next run retries; a day without leads still sends the cost report. Run it from one scheduler only.
  */
 export async function runDigest(db: DatabaseSync, transport: MailTransport, cfg: Pick<DigestConfig, "from" | "to"> & { capUsd?: number; spend?: SpendSettings }, nowMs: number): Promise<DigestResult> {
   const total = Number((db.prepare("SELECT COUNT(*) AS n FROM leads WHERE notified_at IS NULL").get() as { n: number }).n);
   const pending = db.prepare("SELECT kind, day, ts FROM alerts WHERE reported_at IS NULL ORDER BY ts").all() as unknown as Array<{ kind: AlertKind; day: string; ts: number }>;
-  // A mail with no new lead goes out ONLY when a spend alert or a cap / kill-switch event is waiting.
-  if (total === 0 && pending.length === 0) return { sent: 0 };
+  // Owner decision: the daily mail always goes out, so the cost report (yesterday, month, credits) arrives even on a day without leads.
   const yesterday = (db.prepare("SELECT cost_usd FROM daily WHERE day = ?").get(dayOf(nowMs - 86_400_000)) as { cost_usd: number } | undefined)?.cost_usd ?? 0;
   const spend: SpendInfo = { spentUsd: yesterday, capUsd: cfg.capUsd ?? 5, alerts: pending, extra: costLines(db, cfg.spend ?? { ...loadSpendSettings({}), capUsd: cfg.capUsd ?? 5 }, nowMs) };
   const rows = db.prepare("SELECT id, ts, purpose, email, email_kind, consent_id, note FROM leads WHERE notified_at IS NULL ORDER BY id LIMIT ?").all(DIGEST_MAX_LEADS) as unknown as Row[];

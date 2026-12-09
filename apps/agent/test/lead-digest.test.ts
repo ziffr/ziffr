@@ -19,12 +19,13 @@ function recorder(): MailTransport & { sent: Array<Record<string, unknown>> } {
 const marked = (db: ReturnType<typeof openDb>) => Number((db.prepare("SELECT COUNT(*) AS n FROM leads WHERE notified_at IS NOT NULL").get() as { n: number }).n);
 
 describe("the daily lead digest", () => {
-  it("sends nothing when there is no new lead", async () => {
+  it("still sends the cost report on a day without new leads", async () => {
     const db = openDb(":memory:"), t = recorder();
     expect(await runDigest(db, t, cfg, T)).toEqual({ sent: 0 });
-    expect(t.sent).toEqual([]);
+    expect(t.sent).toHaveLength(1);
+    expect(t.sent[0].text as string).toMatch(/spend|cost|\$/i);
   });
-  it("sends one mail for two leads, marks both, and a second run sends nothing", async () => {
+  it("sends one mail for two leads, marks both, and a second run marks nothing new", async () => {
     const db = openDb(":memory:"), t = recorder();
     add(db, { note: "Call me", kind: "business" });
     add(db, { email: "b@gmail.example", purpose: "stay_in_touch", kind: "free_mail", consent: "c-2026-12-09" });
@@ -44,7 +45,9 @@ describe("the daily lead digest", () => {
     expect(body).toContain("leads:export");
     expect(body).toContain("leads:forget");
     expect(await runDigest(db, t, cfg, T + 1)).toEqual({ sent: 0 });
-    expect(t.sent).toHaveLength(1);
+    expect(marked(db)).toBe(2); // the second run reports no lead again (it only carries the cost report)
+    expect(t.sent).toHaveLength(2);
+    expect(t.sent[1].text as string).not.toContain("a@acme.example");
   });
   it("says 'lead' for one", async () => {
     const db = openDb(":memory:"), t = recorder();
