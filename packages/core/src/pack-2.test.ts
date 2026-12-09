@@ -352,8 +352,8 @@ describe("older files and older Ziffr", () => {
   });
 
   it("refuses a later format, naming those it reads", () => {
-    const res = checkPack(changed((p) => (p.format = "ziffr.pack/5")));
-    expect(!res.ok && res.problems[0].message).toBe("This file is in format ziffr.pack/5; this Ziffr reads ziffr.pack/1, ziffr.pack/2, ziffr.pack/3, ziffr.pack/4.");
+    const res = checkPack(changed((p) => (p.format = "ziffr.pack/6")));
+    expect(!res.ok && res.problems[0].message).toBe("This file is in format ziffr.pack/6; this Ziffr reads ziffr.pack/1, ziffr.pack/2, ziffr.pack/3, ziffr.pack/4, ziffr.pack/5.");
   });
 });
 
