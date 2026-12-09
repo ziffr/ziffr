@@ -31,6 +31,11 @@ function cutParagraphs(text: string, max: number): string[] {
   return out;
 }
 
+/** Removes HTML comments: the docs keep source-path notes in them that are for maintainers, not for visitors. */
+export function stripComments(markdown: string): string {
+  return markdown.replace(/<!--[\s\S]*?-->/g, "");
+}
+
 /** Splits one markdown file into chunks by its `#`/`##`/`###` headings (code fences are not split). */
 export function chunkMarkdown(path: string, markdown: string): Chunk[] {
   const chunks: Chunk[] = [];
@@ -43,7 +48,7 @@ export function chunkMarkdown(path: string, markdown: string): Chunk[] {
     if (!body) return;
     for (const piece of cutParagraphs(body, CHUNK_MAX_CHARS)) chunks.push({ path, heading, text: piece });
   };
-  for (const line of markdown.split("\n")) {
+  for (const line of stripComments(markdown).split("\n")) {
     if (line.startsWith("```")) fenced = !fenced;
     const h = !fenced && /^(#{1,3})\s+(.+?)\s*$/.exec(line);
     if (h) {

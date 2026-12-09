@@ -1,6 +1,7 @@
 // Builds the digest, the cached system prompt of the Sales Agent: a hand-curated structure (what Ziffr is, concepts, plans,
 // Packs, connectors, security and privacy, self-hosting) filled from allow-listed published docs, each file cut to a character
 // budget so the whole stays inside 30 to 70k tokens (spec 0099 ticket 1). The structure is chosen by hand; the words are not.
+import { stripComments } from "./chunks.ts";
 import { isAllowed } from "./corpus.ts";
 
 /** One part of the digest: a heading, an optional hand-written lead, and the files it draws from with their character budgets. */
@@ -104,7 +105,7 @@ export function buildDigest(read: (path: string) => string, plans: PlansBlock, f
     if (sec.title.startsWith("Plans")) parts.push("### Plans (structured, the only source of prices)", "```json", JSON.stringify(plans, null, 1), "```");
     for (const [path, budget] of sec.files) {
       if (!isAllowed(path)) throw new Error(`Digest source not allowed: ${path}`);
-      parts.push(`### Source: ${path}`, condense(read(path), budget));
+      parts.push(`### Source: ${path}`, condense(stripComments(read(path)), budget));
     }
   }
   parts.push("## Frequently asked", faq.trim());

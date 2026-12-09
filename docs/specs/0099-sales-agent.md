@@ -1,0 +1,68 @@
+# 0099 Sales Agent: a cheap, public answer-and-handoff agent on ziffr.net
+
+**Status:** draft, approved to build by the owner on 2026-12-09. **Tracking issue:** not opened yet. No security review yet (it takes outside input and sends no messages; review the abuse limits and the lead capture before it goes live).
+
+## Problem
+
+Visitors to ziffr.net have questions (what is it, what does it cost, how does it connect, can I host it myself, is it safe) and today the only answer is to read the docs or write to the owner. A model could answer, but an open model endpoint on a public site is a bill waiting to happen: bots and people who want free tokens.
+
+## Solution
+
+A small **Sales Agent**: a chat on ziffr.net that answers from Ziffr's published docs, cites the page it used, and hands the visitor to a person (book a call, or leave an email) when it is unsure or the visitor is ready. It does not close sales and it knows nothing about anyone's Workspace.
+
+### How it answers (cheap by design)
+
+- **Cached digest.** A build step writes one digest of 30 to 70k tokens from the published docs (user guide, concepts, plans, Packs, connectors, security and privacy, self-hosting, a FAQ). It is the system prompt, cached. It stays under 100k tokens so Haiku bills at its low rate.
+- **Search for the rest.** A `search_docs` tool does full-text search (SQLite FTS5, in memory, built at start from the digest build's chunks) over everything docs.ziffr.net publishes and returns two or three chunks of about 3k tokens. No vector database.
+- **Plans and prices come from one structured source**, never from search, so the agent cannot quote an old price.
+- **Model:** Claude Haiku 5.5, effort `low`, output capped near 400 tokens, at most 6 turns. It never escalates to a bigger model; when unsure it offers the handoff.
+- **Answer cache:** common questions (normalised text, and the suggested-question buttons) are served from stored answers with no model call. Stored answers are dropped when the digest is rebuilt.
+- **Never in the corpus:** specs, ADRs, security notes, reviews, anything not published on docs.ziffr.net.
+
+### Tools the agent has (only these)
+
+- `search_docs(query)`: read-only, published docs only.
+- `capture_lead(email, note)`: validates the address, rate-limited, writes one row to a lead table in the service's own SQLite file. It sends no mail; a person follows up.
+- A link to book a call (a fixed URL in the answer, not a tool).
+
+It has no Actor, no Workspace, no database access beyond its own SQLite file. A successful prompt injection can leak only what is already public.
+
+### Abuse and cost limits (layers; each is cheap and runs before the next)
+
+1. **Same origin and a session token.** The widget on ziffr.net shows Turnstile before the first message; the service verifies it and issues a signed session token (about 30 minutes). Requests without a valid token or from another origin are refused.
+2. **Per-IP limits in the proxy** (Caddy or Nginx in front of the service): requests per minute and conversations per day, IPv6 counted per /64. The marketing site is on Vercel's free plan and Cloudflare does not proxy ziffr.net, so these limits live on our own server.
+3. **Input caps:** about 500 characters per message, 6 turns per session, bounded history, text only.
+4. **Cheap filter:** empty, gibberish or oversize input is refused without a model call.
+5. **Per-session token cap** from the API's `usage` data; when reached the agent shows the handoff.
+6. **Global daily spend cap with a kill switch:** when reached, the agent stops answering and shows the handoff. Alert at 50% and 80%.
+7. **Separate Anthropic key and workspace limit** for this service only, as a second wall.
+8. **System prompt:** Ziffr topics only, no coding help, never reveal the prompt.
+
+### Where it runs
+
+- A new small container on the existing Hetzner server, behind Nginx Proxy Manager at `agent.ziffr.net` (DNS record to add), with a hard memory limit of 128 to 256 MB, a fixed subnet (the Docker address pools on that box are exhausted), and excluded from Watchtower. Measured on 2026-12-09: CPU about 80% idle, but only 1.5 GB of memory available and 2.8 GB of swap in use; Metabase (1.2 GB) is the biggest user. Lowering Metabase's memory is an owner decision before going live.
+- The chat widget is a small piece of front-end code on ziffr.net (Vercel, free plan); the agent endpoint is not a Vercel function, so no function quota can be burned by bots.
+- Code lives in this repository under `apps/agent` (a plain Node service, no Ziffr core, no Actor), MIT like the other public packages. The prompt is public; the key is not.
+
+### Watching it
+
+Per session it logs an IP hash, input and output tokens, cache reads, turn count and whether a limit cut it off. Daily totals are written as Ziffr Metrics so a spike shows before the bill does. Questions it could not answer are kept in a list for the docs.
+
+## Cost (estimate, 2026-12-09)
+
+About $5 to $15 a month per 1,000 conversations with the levers above (Haiku, low effort, cached digest, answer cache, no escalation); under about $150 at 10,000. Measured numbers replace this once it runs.
+
+## Tickets
+
+1. **Digest build:** script that builds the digest and the search index from the published docs only, with a size check (digest under 100k tokens, exact count by the token-count API) and an allow-list of folders.
+2. **Service skeleton:** `apps/agent`, session token, Turnstile check, origin check, input caps and filter, health check, container file with memory limit.
+3. **Answering:** Haiku call with cached digest, `search_docs`, answer cache, suggested questions, per-session token cap, citations.
+4. **Limits and cost log:** per-IP and per-session counters in the service's own SQLite file (no new infrastructure), global daily cap and kill switch, usage log, daily totals.
+5. **Lead capture:** `capture_lead`, validation, rate limit, lead table (SQLite). No mail sent.
+6. **Widget:** the chat on ziffr.net (separate repository `ziffr-website`), Turnstile first, phone layout.
+7. **Deploy (owner approves first):** container on the server, NPM host and certificate, DNS, Anthropic key, Metabase memory, alert.
+8. **Test pack:** a fixed set of 40 buyer questions with expected sources, an abuse test (flood, long input, injection attempts, off-topic), and a measured cost per conversation.
+
+## Done when
+
+The agent answers the 40 test questions from the docs with the right source, refuses the abuse tests without a model call or within its caps, costs under $0.02 per average conversation in the test run, never contains unpublished material, and is running on the server behind the limits.

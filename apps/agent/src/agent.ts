@@ -2,7 +2,7 @@
 // strict tools (search_docs, capture_lead), a bounded tool loop, and the per-session token cap. It never retries by hand and
 // never uses a bigger model; when something is wrong the visitor gets the hand-off.
 import Anthropic from "@anthropic-ai/sdk";
-import { MODEL, costUsd } from "./pricing.ts";
+import { MODEL, cappedTokens, costUsd } from "./pricing.ts";
 import type { SearchHit } from "./search.ts";
 import type { Turn } from "./guard.ts";
 
@@ -78,7 +78,7 @@ export async function answer(deps: AgentDeps, turns: readonly Turn[]): Promise<A
   const messages: Anthropic.MessageParam[] = turns.map((t) => ({ role: t.role, content: t.content }));
   const system: Anthropic.TextBlockParam[] = [{ type: "text", text: `${RULES.replace("{{BOOKING_URL}}", deps.bookingUrl)}\n\n${deps.digest}`, cache_control: { type: "ephemeral" } }];
   for (let i = 0; i < MAX_CALLS; i++) {
-    if (deps.sessionTokens + r.inputTokens + r.outputTokens + r.cacheRead + r.cacheWrite >= deps.sessionTokenCap) {
+    if (deps.sessionTokens + cappedTokens({ input_tokens: r.inputTokens, output_tokens: r.outputTokens, cache_read_input_tokens: r.cacheRead, cache_creation_input_tokens: r.cacheWrite }) >= deps.sessionTokenCap) {
       r.cut = "session_cap";
       r.text = handoff(deps.bookingUrl, "This chat has reached its length limit.");
       return r;

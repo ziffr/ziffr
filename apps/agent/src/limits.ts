@@ -2,6 +2,7 @@
 // global daily spend cap with its kill switch, and the usage log. Time is passed in, so tests need no clock.
 import { existsSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
+import { cappedTokens } from "./pricing.ts";
 
 /** The limits that are about one visitor address group. */
 export const IP_LIMITS = { requestsPerMinute: 12, conversationsPerDay: 20 } as const;
@@ -55,7 +56,7 @@ export function recordUsage(db: DatabaseSync, u: UsageRow, capUsd: number, nowMs
   db.prepare("INSERT INTO usage (ts, session, ip_hash, input_tokens, output_tokens, cache_read, cache_write, cost_usd, turn, cut) VALUES (?,?,?,?,?,?,?,?,?,?)")
     .run(nowMs, u.session, u.ipHash, u.inputTokens, u.outputTokens, u.cacheRead, u.cacheWrite, u.costUsd, u.turn, u.cut);
   db.prepare("UPDATE sessions SET turns = MAX(turns, ?), tokens = tokens + ?, cut = COALESCE(?, cut) WHERE id = ?")
-    .run(u.turn, u.inputTokens + u.outputTokens + u.cacheRead + u.cacheWrite, u.cut, u.session);
+    .run(u.turn, cappedTokens({ input_tokens: u.inputTokens, output_tokens: u.outputTokens, cache_read_input_tokens: u.cacheRead, cache_creation_input_tokens: u.cacheWrite }), u.cut, u.session);
   const day = dayOf(nowMs);
   db.prepare("INSERT INTO daily (day, cost_usd, calls) VALUES (?, ?, 1) ON CONFLICT(day) DO UPDATE SET cost_usd = cost_usd + excluded.cost_usd, calls = calls + 1").run(day, u.costUsd);
   const row = db.prepare("SELECT cost_usd, alerted50, alerted80 FROM daily WHERE day = ?").get(day) as { cost_usd: number; alerted50: number; alerted80: number };

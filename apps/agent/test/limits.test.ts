@@ -1,0 +1,96 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { openDb } from "../src/db.ts";
+import { captureLead, validEmail } from "../src/leads.ts";
+import { dailyCapReached, hit, IP_LIMITS, ipConversationAllowed, ipRequestAllowed, killSwitchOn, recordUsage, sessionState, spentToday, startSession } from "../src/limits.ts";
+import { buildIndex, searchDocs, toFtsQuery } from "../src/search.ts";
+import { cacheDropStale, cacheGet, cachePut } from "../src/cache.ts";
+
+const T = 1_800_000_000_000;
+const usage = (cost: number) => ({ session: "s1", ipHash: "h", inputTokens: 100, outputTokens: 50, cacheRead: 10, cacheWrite: 0, costUsd: cost, turn: 1, cut: null });
+
+describe("counters", () => {
+  it("allows up to the limit in a window and resets in the next", () => {
+    const db = openDb(":memory:");
+    for (let i = 0; i < 3; i++) expect(hit(db, "k", 3, 60, T)).toBe(true);
+    expect(hit(db, "k", 3, 60, T)).toBe(false);
+    expect(hit(db, "k", 3, 60, T + 61_000)).toBe(true);
+  });
+  it("limits requests per minute and conversations per day per address group", () => {
+    const db = openDb(":memory:");
+    for (let i = 0; i < IP_LIMITS.requestsPerMinute; i++) expect(ipRequestAllowed(db, "g", T)).toBe(true);
+    expect(ipRequestAllowed(db, "g", T)).toBe(false);
+    expect(ipRequestAllowed(db, "other", T)).toBe(true);
+    for (let i = 0; i < IP_LIMITS.conversationsPerDay; i++) expect(ipConversationAllowed(db, "g", T)).toBe(true);
+    expect(ipConversationAllowed(db, "g", T)).toBe(false);
+  });
+});
+
+describe("spend cap, session cap, kill switch, usage log", () => {
+  it("adds up the day, raises alerts once and trips the cap", () => {
+    const db = openDb(":memory:");
+    startSession(db, "s1", "h", T);
+    expect(recordUsage(db, usage(0.5), 1, T)).toEqual([50]);
+    expect(recordUsage(db, usage(0.1), 1, T)).toEqual([]);
+    expect(recordUsage(db, usage(0.25), 1, T)).toEqual([80]);
+    expect(dailyCapReached(db, 1, T)).toBe(false);
+    recordUsage(db, usage(0.2), 1, T);
+    expect(spentToday(db, T)).toBeCloseTo(1.05);
+    expect(dailyCapReached(db, 1, T)).toBe(true);
+    expect(dailyCapReached(db, 1, T + 86_400_000)).toBe(false);
+    expect(sessionState(db, "s1")?.tokens).toBe(4 * 151);
+  });
+  it("logs no address, only the salted hash", () => {
+    const db = openDb(":memory:");
+    const cols = (db.prepare("PRAGMA table_info(usage)").all() as Array<{ name: string }>).map((c) => c.name);
+    expect(cols).toContain("ip_hash");
+    expect(cols).not.toContain("ip");
+  });
+  it("kill switch by environment or file", () => {
+    const dir = mkdtempSync(join(tmpdir(), "kill-"));
+    expect(killSwitchOn({}, join(dir, "KILL"))).toBe(false);
+    expect(killSwitchOn({ KILL_SWITCH: "1" }, join(dir, "KILL"))).toBe(true);
+    writeFileSync(join(dir, "KILL"), "");
+    expect(killSwitchOn({}, join(dir, "KILL"))).toBe(true);
+  });
+});
+
+describe("lead capture", () => {
+  const ctx = (session: string, ipGroup = "g") => ({ session, ipGroup, ipHash: "h", nowMs: T });
+  it("validates addresses", () => {
+    for (const e of ["a@b.co", "first.last+x@sub.example.com"]) expect(validEmail(e)).toBe(true);
+    for (const e of ["", "a@b", "a b@c.de", "a@b.c,d@e.fg", "<a@b.co>", "a@b.co\nBcc: x@y.zz", "a@@b.co", 5, null, `${"a".repeat(250)}@b.co`]) expect(validEmail(e), String(e)).toBe(false);
+  });
+  it("writes rows only, bounds the note, and rate limits per session and per address group", () => {
+    const db = openDb(":memory:");
+    expect(captureLead(db, ctx("s1"), { email: "x", note: "n" })).toEqual({ ok: false, reason: "invalid_email" });
+    expect(captureLead(db, ctx("s1"), { email: "Buyer@Example.com", note: `${"n".repeat(900)}\u0000` })).toEqual({ ok: true });
+    expect(captureLead(db, ctx("s1"), { email: "b@example.com", note: "again" })).toEqual({ ok: false, reason: "rate_limited" });
+    const row = db.prepare("SELECT email, note FROM leads").get() as { email: string; note: string };
+    expect(row.email).toBe("buyer@example.com");
+    expect(row.note.length).toBe(500);
+    for (const s of ["s2", "s3"]) expect(captureLead(db, ctx(s), { email: `${s}@example.com`, note: "" }).ok).toBe(true);
+    expect(captureLead(db, ctx("s4"), { email: "s4@example.com", note: "" })).toEqual({ ok: false, reason: "rate_limited" });
+    expect((db.prepare("SELECT COUNT(*) AS n FROM leads").get() as { n: number }).n).toBe(3);
+  });
+});
+
+describe("search and answer cache", () => {
+  it("finds chunks, caps results at three and never treats text as query syntax", () => {
+    const idx = buildIndex(Array.from({ length: 6 }, (_, i) => ({ path: `docs/guides/a${i}.md`, heading: "Hosting", text: `Self-hosting Ziffr with Docker number ${i}` })));
+    expect(searchDocs(idx, "can I host it myself with docker").length).toBe(3);
+    expect(searchDocs(idx, 'NEAR(" OR * ) AND ""')).toEqual([]);
+    expect(toFtsQuery("???")).toBeNull();
+    expect(searchDocs(idx, "")).toEqual([]);
+  });
+  it("serves stored answers only for the same digest", () => {
+    const db = openDb(":memory:");
+    cachePut(db, "What is Ziffr?", "A record of numbers.", "h1", T);
+    expect(cacheGet(db, "what is ziffr", "h1")).toBe("A record of numbers.");
+    expect(cacheGet(db, "what is ziffr", "h2")).toBeNull();
+    expect(cacheDropStale(db, "h2")).toBe(1);
+    expect(cacheGet(db, "what is ziffr", "h1")).toBeNull();
+  });
+});

@@ -16,7 +16,7 @@ export interface Config {
   buildDir: string;
   /** Global daily spend cap in US dollars. */
   dailyCapUsd: number;
-  /** Per-session cap on tokens (input + output, cache reads counted). */
+  /** Per-session cap on tokens (input + output + cache writes, cache reads at a tenth). */
   sessionTokenCap: number;
   /** File whose existence is the kill switch (the env KILL_SWITCH=1 works too). */
   killFile: string;
@@ -41,7 +41,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     dbPath: env.DB_PATH ?? "data/agent.sqlite",
     buildDir: env.BUILD_DIR ?? "build",
     dailyCapUsd: Number(env.DAILY_CAP_USD ?? 5),
-    sessionTokenCap: Number(env.SESSION_TOKEN_CAP ?? 120_000),
+    sessionTokenCap: Number(env.SESSION_TOKEN_CAP ?? 60_000),
     killFile: env.KILL_FILE ?? "data/KILL",
     bookingUrl: env.BOOKING_URL ?? "https://ziffr.net/book",
   };
