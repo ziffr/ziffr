@@ -86,11 +86,11 @@ describe("the Showcase Visit link", () => {
     const other = await madeUp(OTHER);
     const p = who(people, ws, "fund");
     const real = await must(db().from("profiles").insert({ id: `t-${randomUUID()}`, name: "Real", role: "", color: "#000", email: `real-${randomUUID()}@example.test` }).select("id, email").single());
-    await expect(makeShowcaseLink(admin, { showcase: ID, workspaceSlug: "fund", email: real.email })).rejects.toThrow(/made-up person/);
+    await expect(makeShowcaseLink(admin, { showcase: ID, workspaceSlug: "fund", email: real!.email })).rejects.toThrow(/made-up person/);
     await expect(makeShowcaseLink(admin, { showcase: ID, workspaceSlug: "fund", email: who(other.people, other.ws, "fund").email })).rejects.toThrow(/made-up person/);
     await expect(makeShowcaseLink(admin, { showcase: ID, workspaceSlug: "no-such", email: p.email })).rejects.toThrow(/no such Workspace/);
     await expect(makeShowcaseLink({ personId: "t-nobody" }, { showcase: ID, workspaceSlug: "fund", email: p.email })).rejects.toThrow(/Installation Admins/);
-    await db().from("profiles").delete().eq("id", real.id);
+    await db().from("profiles").delete().eq("id", real!.id);
   });
 
   it("refuses everything while the Showcases are switched off", async () => {

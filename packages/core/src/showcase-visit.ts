@@ -8,7 +8,7 @@ import { Forbidden } from "./actor";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
 import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
-import { ShowcaseRefused, showcasesAreOn } from "./showcase-runner";
+import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
 
 /** How long a link lives unless the command says otherwise, and the most it may (the database allows an hour). */
 export const LINK_MINUTES = 10;
