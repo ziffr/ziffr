@@ -34,7 +34,6 @@ writeFileSync(join(out, "chunks.json"), JSON.stringify(chunks));
 copyFileSync(join(here, "../content/suggested.json"), join(out, "suggested.json"));
 // Soft step: film lengths come from YouTube; when it cannot be reached the committed lengths stay and the build goes on.
 try { await refreshVideosFile(join(here, "../content/videos.json")); } catch (e) { console.warn(`WARNING: film lengths not refreshed: ${e instanceof Error ? e.message : "unknown error"}`); }
-copyFileSync(join(here, "../content/videos.json"), join(out, "videos.json"));
 copyFileSync(join(here, "../content/cache-questions.json"), join(out, "cache-questions.json"));
 
 const est = estimateTokens(digest);

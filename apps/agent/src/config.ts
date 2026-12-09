@@ -1,7 +1,10 @@
 // The service's settings, read from environment variables once (never from files in the repository). Secrets stay in the
-// environment: the Anthropic key, the session secret, the Turnstile secret and the IP salt.
+// environment: the Anthropic key, the session secret, the Turnstile secret (ZIFFR_TURNSTILE_SECRET, the name the app uses) and the IP salt.
 
-import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+/** The video list: always content/videos.json (the committed file, lengths included); there is no build copy. */
+export const DEFAULT_VIDEOS_FILE = fileURLToPath(new URL("../content/videos.json", import.meta.url));
 
 /** Everything the service needs to run. */
 export interface Config {
@@ -46,7 +49,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     allowedOrigins: (env.ALLOWED_ORIGINS ?? "https://ziffr.net,https://www.ziffr.net").split(",").map((s) => s.trim()).filter(Boolean),
     sessionSecret: need("SESSION_SECRET"),
     ipSalt: need("IP_SALT"),
-    turnstileSecret: need("TURNSTILE_SECRET"),
+    turnstileSecret: need("ZIFFR_TURNSTILE_SECRET"),
     turnstileVerifyUrl: env.TURNSTILE_VERIFY_URL ?? "https://challenges.cloudflare.com/turnstile/v0/siteverify",
     dbPath: env.DB_PATH ?? "data/agent.sqlite",
     buildDir: env.BUILD_DIR ?? "build",
@@ -54,6 +57,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     sessionTokenCap: Number(env.SESSION_TOKEN_CAP ?? 60_000),
     killFile: env.KILL_FILE ?? "data/KILL",
     bookingUrl: /^https:\/\/\S+$/.test(env.BOOKING_URL ?? "") ? env.BOOKING_URL : undefined,
-    videosFile: env.VIDEOS_FILE ?? join(env.BUILD_DIR ?? "build", "videos.json"),
+    videosFile: env.VIDEOS_FILE ?? DEFAULT_VIDEOS_FILE,
   };
 }
