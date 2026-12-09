@@ -13,6 +13,7 @@ import type { ExpandedShowcase } from "@ziffr/showcase";
 import type { Actor } from "./actor";
 import { Forbidden } from "./actor";
 import { setAcceptsOffers } from "./accepts-offers";
+import { share, shareWithGroup } from "./sharing";
 import { db } from "./db";
 import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { makeOffer } from "./offers";
@@ -20,7 +21,7 @@ import { madeUpAddress } from "./practice-copy";
 import { PRACTICE_STALE_MS } from "./practice-workspace";
 import { compileWorkspace, type CompileContext, type CompiledWorkspace } from "./showcase-compile";
 import { getMetrics } from "./workspace-data";
-import { createPlace, writeInto, type WrittenPerson } from "./workspace-import";
+import { createPlace, writeInto, type Written, type WrittenPerson } from "./workspace-import";
 import { applyImportPlan } from "./workspace-import-people";
 import { forgetWorkspaceKey } from "./workspace-keys";
 import { addStandardTheme, saveTheme, setDefaultTheme } from "./workspace-themes";
@@ -28,7 +29,7 @@ import { addStandardTheme, saveTheme, setDefaultTheme } from "./workspace-themes
 /** The Showcase's id: letters, digits and hyphens, as the database mark allows. */
 const SHOWCASE_ID = /^[a-z][a-z0-9-]{0,39}$/;
 /** Bumped when the way the Runner builds changes, so an older Workspace is built again. */
-const RUNNER_VERSION = 1;
+const RUNNER_VERSION = 2;
 
 /** A refusal of the Runner, in words for the person. */
 export class ShowcaseRefused extends Forbidden {
@@ -87,8 +88,8 @@ async function ensureOrganisation(showcase: string, name: string): Promise<strin
 }
 
 /** Hash of everything a Workspace is built from, so an unchanged Workspace is left as it is. */
-function digestOf(c: CompiledWorkspace, acceptsOffers: boolean): string {
-  return createHash("sha256").update(JSON.stringify({ v: RUNNER_VERSION, h: c.header, r: c.records, t: c.theme, p: c.people, a: acceptsOffers })).digest("hex");
+function digestOf(c: CompiledWorkspace, acceptsOffers: boolean, offers: unknown): string {
+  return createHash("sha256").update(JSON.stringify({ v: RUNNER_VERSION, h: c.header, r: c.records, t: c.theme, p: c.people, s: c.shares, a: acceptsOffers, o: offers ?? [] })).digest("hex");
 }
 
 /** The Showcase's Workspaces as stored: slug to id and digest. */
@@ -106,7 +107,7 @@ async function* numbered(records: WorkspaceExportRecord[]): AsyncGenerator<{ rec
 
 /** Makes the people of the file made-up people of the Workspace: their own address under `.invalid`, no sign-in, their
  * Groups. The Runner's own person is the Workspace's Owner, so a file's Owner is an Admin here. */
-async function keepMadeUp(actor: Actor, showcase: string, people: WrittenPerson[], groupOf: (label: string) => number, byLabel: Map<string, CompiledWorkspace["people"][number]>): Promise<void> {
+async function keepMadeUp(actor: Actor, showcase: string, people: WrittenPerson[], groupOf: (label: string) => number, byLabel: Map<string, CompiledWorkspace["people"][number]>, profileOf: Map<string, string>): Promise<void> {
   for (const p of people) {
     const was = byLabel.get(p.label);
     const id = randomUUID();
@@ -118,7 +119,37 @@ async function keepMadeUp(actor: Actor, showcase: string, people: WrittenPerson[
     if (error) throw new Error("A made-up person could not be added.");
     const { error: joined } = await db().from("memberships").insert({ workspace_id: actor.workspaceId, user_id: id, role: p.role });
     if (joined) throw new Error("A made-up person could not be added.");
+    profileOf.set(p.label, id);
     await applyImportPlan(actor.workspaceId, id, p.role, { ...p.plan, groups: p.groups.map(groupOf) });
+  }
+}
+
+/** Makes the Shares of a Workspace through the core's own Share operations, each as the owner of what is shared (the import
+ * has handed a Metric to its Owner by now; a dashboard stays with the Workspace's Owner, as the core has no hand-over for one).
+ * A Share the core refuses stops the build: a Showcase that shows nobody their numbers is not one. */
+async function makeShares(runner: Actor, c: CompiledWorkspace, written: Written, profileOf: Map<string, string>): Promise<void> {
+  const roleOf = new Map(c.people.map((p) => [p.id, p.role === "owner" ? "admin" : p.role] as const));
+  const ownerOfMetric = new Map(c.records.flatMap((r) => (r.kind === "metric" && r.owner !== undefined ? [[r.id, r.owner] as const] : [])));
+  const actorFor = (label: string | undefined): Actor => {
+    const id = label === undefined ? undefined : profileOf.get(label);
+    return id === undefined ? runner : { personId: id, workspaceId: runner.workspaceId, role: roleOf.get(label!) ?? "member" };
+  };
+  for (const s of c.shares) {
+    // Decks are not built yet (reported by apply), so there is nothing to share.
+    if (s.of.kind === "deck") continue;
+    const type = s.of.kind;
+    const id = s.of.kind === "metric" ? written.metrics.get(s.of.id) : written.dashboards.get(`dashboard-${s.of.index}`);
+    if (id === undefined) throw new ShowcaseRefused(`${c.slug}: a Share names ${s.of.kind === "metric" ? `the Metric “${s.of.id}”` : "a dashboard"} that was not built.`);
+    const by = actorFor(s.of.kind === "metric" ? ownerOfMetric.get(s.of.id) : undefined);
+    if (s.with.kind === "person") {
+      const to = profileOf.get(s.with.id);
+      if (!to) throw new ShowcaseRefused(`${c.slug}: a Share names the person “${s.with.id}”, who was not built.`);
+      await share(by, type, id, to, s.role);
+    } else {
+      const group = written.groups.get(s.with.id);
+      if (group === undefined) throw new ShowcaseRefused(`${c.slug}: a Share names the Group “${s.with.id}”, which was not built.`);
+      await shareWithGroup(by, type, id, group, s.role);
+    }
   }
 }
 
@@ -129,12 +160,14 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
   made(workspaceId);
   const owner: Actor = { personId: actor.personId, workspaceId, role: "owner" };
   const byLabel = new Map(c.people.map((p) => [p.id, p]));
-  await writeInto(actor.personId, workspaceId, c.header, {
+  const profileOf = new Map<string, string>();
+  const written = await writeInto(actor.personId, workspaceId, c.header, {
     records: numbered(c.records),
     totals: new Set<string>(),
     isSelf: () => false,
-    keepPeople: (a, list, groupOf) => keepMadeUp(a, showcase, list, groupOf, byLabel),
+    keepPeople: (a, list, groupOf) => keepMadeUp(a, showcase, list, groupOf, byLabel, profileOf),
   });
+  await makeShares(owner, c, written, profileOf);
   // The Theme with its colours, fonts and logo, which a Workspace Export carries only as a file of its own.
   const themeId = await addStandardTheme(owner, "ziffr-light");
   await saveTheme(owner, themeId, c.theme.name, c.theme.tokens, c.theme.slides);
@@ -153,10 +186,22 @@ async function removeWorkspace(workspaceId: string, showcase: string): Promise<b
   return data === true;
 }
 
-/** The Metric of a Workspace by the name the file gave it (names are unique in a Workspace of a file). */
-async function metricIdByName(workspaceId: string, name: string): Promise<number | null> {
+/** The Metric of a Workspace by the name the file gave it (names are unique in a Workspace of a file), with the person who owns it. */
+async function metricByName(workspaceId: string, name: string): Promise<{ id: number; ownerId: string } | null> {
   const found = (await getMetrics(workspaceId)).find((m) => m.name === name);
-  return found ? found.id : null;
+  return found ? { id: found.id, ownerId: found.owner_id } : null;
+}
+
+/** The Actor for a Metric's owner, only when that owner is a made-up person of this very Workspace (a profile with
+ * `made_up_in` set to it and no sign-in). Anyone else (the Runner's admin, a real member a Metric was handed to) is never
+ * acted as: the Offer is not made, so a Showcase run cannot offer a real person's Metric. Null then. */
+async function actorOwning(workspaceId: string, ownerId: string): Promise<Actor | null> {
+  const { data: p, error } = await db().from("profiles").select("made_up_in, auth_user_id").eq("id", ownerId).maybeSingle();
+  if (error) throw new Error("The owner of a Metric could not be read.");
+  if (!p || p.made_up_in !== workspaceId || p.auth_user_id !== null) return null;
+  const { data, error: e2 } = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", ownerId).maybeSingle();
+  if (e2 || !data) throw new Error("The owner of a Metric could not be read.");
+  return { personId: ownerId, workspaceId, role: data.role as Actor["role"] };
 }
 
 /** Builds the Showcase of the file; a Workspace already built from the same file today is left as it is, a changed one is
@@ -171,7 +216,7 @@ export async function applyShowcase(actor: InstallationActor, showcase: string, 
   const ids = new Map<string, string>();
 
   for (const { w, c } of compiled) {
-    const digest = digestOf(c, w.acceptsOffers === true);
+    const digest = digestOf(c, w.acceptsOffers === true, w.offers);
     const had = stored.get(c.slug);
     if (had && had.ready && had.digest === digest) {
       ids.set(c.slug, had.id);
@@ -206,17 +251,23 @@ export async function applyShowcase(actor: InstallationActor, showcase: string, 
   for (const { w, c } of compiled) {
     for (const offer of w.offers ?? []) {
       for (const metric of offer.metrics) {
-        const id = await metricIdByName(ids.get(c.slug)!, metricName.get(c.slug)!.get(metric)!);
-        if (id === null) continue;
+        const found = await metricByName(ids.get(c.slug)!, metricName.get(c.slug)!.get(metric)!);
+        if (found === null) continue;
+        const by = await actorOwning(ids.get(c.slug)!, found.ownerId);
+        if (by === null) {
+          report.todo.push(`${c.slug}: Offer from “${metricName.get(c.slug)!.get(metric)!.slice(0, 80)}” not made: its owner is not a made-up person of this Showcase.`);
+          continue;
+        }
         for (const to of offer.to) {
           const target = ids.get(to);
           if (!target) continue;
-          await makeOffer(asOwner(c.slug), { metricId: id, targetWorkspaceId: target });
+          await makeOffer(by, { metricId: found.id, targetWorkspaceId: target });
           report.offers++;
         }
       }
     }
-    for (const d of w.decks ?? []) report.todo.push(`${c.slug}: the deck “${d.name}” is not built yet (Decks are a later step).`);
+    for (const d of w.decks ?? []) report.todo.push(`${c.slug}: the deck “${d.name}” is not built yet (Decks are a later step), so its owner and Shares are not either.`);
+    for (const d of w.dashboards ?? []) if (d.owner) report.todo.push(`${c.slug}: the dashboard “${d.name}” belongs to the Workspace's Owner; the owner “${d.owner}” is not built yet (the core has no hand-over for a dashboard).`);
     for (const k of w.connectors ?? []) report.todo.push(`${c.slug}: connector ${k.kind}${k.note ? ` (${k.note})` : ""} is intent only: the Runner builds none.`);
   }
   report.organisationId = organisationId;

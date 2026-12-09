@@ -16,4 +16,5 @@ pnpm showcase teardown <folder> --as <admin email> [--id <id>] # delete only wha
 
 - The neutral example is `docs/guides/examples/showcases/fund/` (a brief and a file, written with a loop).
 - The JSON Schema is `schema/showcase.schema.json`, generated from the types (`pnpm --filter @ziffr/showcase generate`); a test fails when it drifts.
+- Owners and Shares: a Metric (and a Dashboard or Deck) may name an `owner` (a person of the Workspace), and a Workspace may list `shares` (to a person or a Group, viewer or editor). When the file says nothing, the first Owner or Admin person of the Workspace owns everything and everything is shared as viewer with every other person of the file (Guests too), so each made-up person sees their Workspace's numbers. `shares: []` shares nothing. The check refuses an unknown person or Group, a second owner and a Share to the owner. Dashboard and Deck owners are accepted but not built yet (the core has no hand-over for them).
 - Rules: bounded sizes, `.invalid` addresses only, a logo of PNG or JPEG up to 150 KB, no secrets, at most 50 Workspaces.

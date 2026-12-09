@@ -26,13 +26,18 @@
       ],
       "groups": [{ "name": "Investment team", "members": ["partner", "analyst"] }],
       "metrics": [
-        { "id": "portfolio-arr", "name": "Portfolio ARR", "unit": "currency", "aggregation": "last", "shape": "steady-growth", "from": 9000000, "to": 16000000 },
-        { "id": "portfolio-headcount", "name": "Portfolio headcount", "unit": "people", "aggregation": "last", "shape": "steady-growth", "from": 310, "to": 420 }
+        { "id": "portfolio-arr", "name": "Portfolio ARR", "unit": "currency", "aggregation": "last", "shape": "steady-growth", "from": 9000000, "to": 16000000, "owner": "partner" },
+        { "id": "portfolio-headcount", "name": "Portfolio headcount", "unit": "people", "aggregation": "last", "shape": "steady-growth", "from": 310, "to": 420, "owner": "analyst" }
       ],
       "dashboards": [
         { "name": "Portfolio overview", "widgets": [{ "metric": "portfolio-arr", "view": "line" }, { "metric": "portfolio-headcount", "view": "number" }] }
       ],
       "decks": [{ "name": "Quarterly board pack", "template": "quarterly-board" }],
+      "shares": [
+        { "metric": "portfolio-arr", "person": "analyst", "role": "editor" },
+        { "metric": "portfolio-headcount", "person": "partner" },
+        { "dashboard": "Portfolio overview", "group": "Investment team" }
+      ],
       "connectors": [
         { "kind": "slack", "note": "Weekly portfolio digest to the investment team.", "schedule": "weekly" },
         { "kind": "email", "note": "Quarterly board pack to the partners.", "schedule": "quarterly" }
@@ -60,7 +65,7 @@
           { "id": "cfo", "name": "Finance Lead", "email": "cfo@{company.slug}.example.invalid", "role": "owner" }
         ],
         "metrics": [
-          { "id": "arr", "pack": "ziffr/saas-metrics", "key": "arr", "shape": "{company.trend}", "from": "{company.arrFrom}", "to": "{company.arrTo}" },
+          { "id": "arr", "pack": "ziffr/saas-metrics", "key": "arr", "shape": "{company.trend}", "from": "{company.arrFrom}", "to": "{company.arrTo}", "owner": "cfo" },
           { "id": "revenue-growth", "name": "Revenue growth", "unit": "percent", "aggregation": "last", "shape": "{company.trend}", "level": 30 },
           { "id": "nrr", "pack": "ziffr/saas-metrics", "key": "nrr", "shape": "{company.health}", "level": "{company.nrrLevel}" },
           { "id": "grr", "name": "Gross revenue retention", "unit": "percent", "aggregation": "last", "shape": "{company.health}", "level": 90 },

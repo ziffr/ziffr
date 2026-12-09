@@ -3,6 +3,7 @@
 // 0098 "Later" rules 7 and 9: a Showcase never connects anything; the Runner leaves a named list). Pure.
 import { PACK_CATALOG } from "./catalog.generated.js";
 import type { ExpandedShowcase } from "./format.js";
+import { defaultOwner, resolveShares } from "./owners.js";
 import { CONNECTOR_KINDS } from "./vocabulary.js";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -37,6 +38,15 @@ export function explain(file: ExpandedShowcase): string[] {
   lines.push(`${plural(people, "made-up person", "made-up people")} written out${generatedCast ? `, and a generated cast with plain role names in ${plural(generatedCast, "Workspace")}` : ""}.`);
   lines.push(`${plural(metrics.length, "Metric")}: ${fromCatalog} from the Metric Catalog${packs.size ? ` (${[...packs].join(", ")})` : ""}, ${metrics.length - fromCatalog} declared. The numbers are made up: ${metrics.filter((m) => m.values).length} Metrics have literal values, the rest follow a seeded shape, so the same file gives the same numbers every time.`);
   lines.push(`${plural(dashboards, "Dashboard")} and ${plural(decks, "Deck")}.`);
+  // Who owns what and who sees what, with the defaults said out loud (a file that says nothing still shows its people their numbers).
+  const sharing = ws.map((w) => ({ w, n: resolveShares(w).length })).filter((x) => (x.w.people?.length ?? 0) > 0);
+  const own = (w: (typeof ws)[number]) => defaultOwner(w);
+  const defaults = sharing.filter((x) => x.w.shares === undefined);
+  if (sharing.length === 0) lines.push("Owners and Shares: no made-up people written out, so nothing is shared.");
+  else {
+    lines.push(`Owners and Shares: ${plural(sharing.reduce((n, x) => n + x.n, 0), "Share")} in ${plural(sharing.length, "Workspace")}. A Metric belongs to its \`owner\`, else to the first Owner or Admin of the Workspace${sharing.some((x) => !own(x.w)) ? " (a Workspace with none keeps them with the Workspace's Owner)" : ""}.`);
+    if (defaults.length) lines.push(`  - ${plural(defaults.length, "Workspace")} (${defaults.map((x) => x.w.name).slice(0, 5).join(", ")}${defaults.length > 5 ? ", ..." : ""}) say nothing about \`shares\`, so every Metric and Dashboard is shared as viewer with every person but its owner, Guests included.`);
+  }
   lines.push(offers > 0 ? `${plural(offers, "Offer")} of a Metric to another Workspace; ${accepting.length ? `accepted by ${accepting.join(", ")}` : "no Workspace accepts them yet"}.` : "No Offers.");
   lines.push(`${plural(file.themes?.length ?? 0, "Theme")} of its own${file.themes?.some((t) => t.logo) ? ", with a logo" : ""}; every other Workspace uses a standard Theme.`);
 
