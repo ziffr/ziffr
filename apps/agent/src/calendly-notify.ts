@@ -2,6 +2,7 @@
 // mails each new booker a friendly mail with a calendar file. Polling, no public route. Each booking is claimed in the table `bookings`
 // BEFORE the send (counted in the hourly limit); a failed send is released for retry, a failed mark after a good send keeps the claim
 // (one missed mark over a duplicate mail). The table holds only Calendly URIs and times. Logs hold no name, no address and no token.
+import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { renderBookingMail, type Booking } from "./booking-mail.ts";
 
@@ -44,10 +45,12 @@ export function createCalendlyPoller(db: DatabaseSync, transport: BookingTranspo
   };
   const state = (k: string): number | null => { const r = db.prepare("SELECT value FROM notifier_state WHERE key = ?").get(k) as { value: number } | undefined; return r ? Number(r.value) : null; };
 
+  let hashColumn = false;
   async function pass(nowMs: number, res: PollResult): Promise<void> {
     let baseline = state("calendly_baseline");
     if (baseline === null) { db.prepare("INSERT OR IGNORE INTO notifier_state (key, value) VALUES ('calendly_baseline', ?)").run(nowMs); baseline = nowMs; }
     if (!userUri) { const u = str(rec(rec(await get(`${API}/users/me`)).resource).uri); if (!u.startsWith(`${API}/users/`)) throw new Error("bad user"); userUri = u; }
+    if (!hashColumn) { try { db.exec("ALTER TABLE bookings ADD COLUMN to_hash TEXT"); } catch { /* the column exists already */ } hashColumn = true; }
     const claim = db.prepare("INSERT INTO bookings (event_uri, invitee_uri, mailed_at, state) VALUES (?,?,?, 'sending') ON CONFLICT(event_uri, invitee_uri) DO UPDATE SET state = 'sending', mailed_at = excluded.mailed_at WHERE bookings.state = 'retry'");
     const mark = db.prepare("UPDATE bookings SET state = ?, mailed_at = ? WHERE event_uri = ? AND invitee_uri = ? AND state IN ('sending','retry')");
     const events: Json[] = [];
@@ -70,7 +73,13 @@ export function createCalendlyPoller(db: DatabaseSync, transport: BookingTranspo
         if (!invUri || i.status !== "active" || !/^[^\s@<>",;]+@[^\s@<>",;]+$/.test(to) || !(created > baseline)) continue;
         const used = Number((db.prepare("SELECT COUNT(*) AS n FROM bookings WHERE state IN ('sending','sent','retry') AND mailed_at > ?").get(nowMs - HOUR) as { n: number }).n);
         if (used >= cfg.maxPerHour) { db.prepare("INSERT OR IGNORE INTO bookings (event_uri, invitee_uri, mailed_at, state) VALUES (?,?,?, 'skipped')").run(evUri, invUri, nowMs); res.skipped++; continue; }
+        // The mail goes to the address the booker typed, which may not be theirs: at most 2 mails per address in 24 hours. Only a salted hash of the
+        // address is kept (never the address), so the limit works without storing personal data.
+        const toHash = createHash("sha256").update(`${cfg.token}|${to.toLowerCase()}`).digest("hex").slice(0, 32);
+        const sameAddress = Number((db.prepare("SELECT COUNT(*) AS n FROM bookings WHERE to_hash = ? AND state IN ('sending','sent','retry') AND mailed_at > ?").get(toHash, nowMs - 24 * HOUR) as { n: number }).n);
+        if (sameAddress >= 2) { db.prepare("INSERT OR IGNORE INTO bookings (event_uri, invitee_uri, mailed_at, state) VALUES (?,?,?, 'skipped')").run(evUri, invUri, nowMs); res.skipped++; continue; }
         if (Number(claim.run(evUri, invUri, nowMs).changes) !== 1) continue;
+        db.prepare("UPDATE bookings SET to_hash = ? WHERE event_uri = ? AND invitee_uri = ?").run(toHash, evUri, invUri);
         const loc = rec(ev.location);
         const b: Booking = { eventUuid: m[1], startIso: str(ev.start_time), endIso: str(ev.end_time), name: str(i.name), timezone: str(i.timezone), joinUrl: str(loc.join_url) || null,
           rescheduleUrl: str(i.reschedule_url) || null, cancelUrl: str(i.cancel_url) || null };

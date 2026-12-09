@@ -65,6 +65,23 @@ describe("the booking mail", () => {
     const r2 = await p.tick(T + 30 * MIN); expect(r2.failed).toBe(false);
     expect(t.sent.length + r2.skipped).toBe(3); expect(t.sent.length).toBe(2);
   });
+  it("sends at most 2 mails per address in 24 hours, keeping only a hash of the address", async () => {
+    const db = openDb(":memory:"), t = transport();
+    await createCalendlyPoller(db, t, cfg, world([]).fetchFn).tick(T);
+    const same = "victim@acme.example";
+    const w = world([1, 2, 3].map((n) => ({ uuid: `bbbbbbb${n}`, invitees: [inv(`x${n}`, T + MIN, { email: same })] })));
+    const r = await createCalendlyPoller(db, t, cfg, w.fetchFn).tick(T + 2 * MIN);
+    expect(t.sent).toHaveLength(2); expect(r.skipped).toBe(1);
+    const rows = db.prepare("SELECT to_hash FROM bookings WHERE to_hash IS NOT NULL").all() as Array<{ to_hash: string }>;
+    expect(rows.length).toBe(2);
+    expect(JSON.stringify(rows)).not.toContain("victim");
+  });
+  it("greets only with a plain first name, never a link", () => {
+    const html = (name: string): string => renderBookingMail({ eventUuid: "u", startIso: iso(T), endIso: iso(T + 30 * MIN), name, timezone: "Europe/Berlin", joinUrl: null, rescheduleUrl: null, cancelUrl: null }, T).text;
+    expect(html("Anna Muster")).toContain("Hi Anna,");
+    expect(html("https://evil.example/pay now")).toContain("Hi,\n");
+    expect(html("Zoë-Marie O'Neil")).toContain("Hi Zoë-Marie,");
+  });
   it("logs a rejected token once an hour, without the token, and keeps going slowly", async () => {
     const db = openDb(":memory:"), logs: string[] = [], w = world([]); w.setStatus(401);
     const p = createCalendlyPoller(db, transport(), cfg, w.fetchFn, (m) => logs.push(m));
@@ -87,9 +104,9 @@ describe("the mail text and calendar file", () => {
     expect(m.subject).toBe("Your call with Ziffr: Tuesday 15 December, 14:30 CET");
     expect(m.subject).not.toMatch(/[\r\n]/);
   });
-  it("escapes the name and has no images or scripts", () => {
+  it("never puts a hostile name into the mail and has no images or scripts", () => {
     const m = renderBookingMail(B, T);
-    expect(m.html).not.toContain("<script>"); expect(m.html).toContain("&lt;script&gt;");
+    expect(m.html).not.toContain("<script>"); expect(m.html).not.toContain("&lt;script&gt;"); expect(m.html).toContain("Hi,");
     expect(m.html).not.toMatch(/<img|<script|src=/i);
     expect(m.text).not.toMatch(/\nBcc:/); expect(m.text).toContain("https://meet.google.com/abc");
     expect(m.html).toContain("a=1&amp;b=2");

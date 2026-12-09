@@ -58,18 +58,30 @@ export function bookingIcs(b: Booking, nowMs: number): string {
   return lines.map(foldLine).join("\r\n") + "\r\n";
 }
 
+/** The booker types the name, and the mail goes to the address they typed (not necessarily theirs): greet only with a plain first name made of
+ * letters, marks, apostrophes and hyphens (max 30), never a link or other text; otherwise a plain "Hi,". */
+export function greetingName(name: string): string {
+  const first = oneLineText(name, 80).split(" ")[0] ?? "";
+  return /^[\p{L}\p{M}][\p{L}\p{M}'’-]{0,29}$/u.test(first) ? first : "";
+}
+
+/** Where the mail sends people to try Ziffr while they wait for the call. */
+const DEMO_URL = "https://demo.ziffr.net";
+
 /** The mail: subject, plain text, HTML and the .ics text. */
 export function renderBookingMail(b: Booking, nowMs: number): { subject: string; text: string; html: string; ics: string } {
-  const w = whenIn(b.startIso, b.timezone), first = oneLineText(b.name, 80).split(" ")[0] ?? "";
+  const w = whenIn(b.startIso, b.timezone), first = greetingName(b.name);
   const hello = first ? `Hi ${first},` : "Hi,";
   const join = httpsUrl(b.joinUrl), resched = httpsUrl(b.rescheduleUrl), cancel = httpsUrl(b.cancelUrl);
   const when = `${w.day}, ${w.time} (${w.long})`;
-  const text = [hello, "", "Thanks for booking a call with us. We are looking forward to it.", "", `When: ${when}`,
+  const text = [hello, "", "Thank you for booking a call. I am Stefan, the founder of Ziffr.", "",
+    "I worked in BI for over 10 years, and I believe in it. As a COO I had a great BI system, and I still had to chase numbers: customer satisfaction, NPS, bug counts, time to hire. Ziffr is what I built for those numbers. I am looking forward to our conversation.", "", `When: ${when}`,
     join ? `How to join: ${join}` : "How to join: the link is in the confirmation mail from Calendly.", "",
     "What we will talk about: the numbers you want to keep track of, and whether Ziffr fits. You do not need to prepare anything.", "",
     "The calendar file is attached: open it to put the call in your calendar.", "",
+    `Until then, feel free to play with the demo: ${DEMO_URL}`, "",
     resched || cancel ? `Need another time? ${resched ? `Change it here: ${resched}` : ""}${resched && cancel ? " " : ""}${cancel ? `Or cancel here: ${cancel}` : ""}` : "Need another time? Use the link in the confirmation mail from Calendly.",
-    "", "See you soon,", "Stefan at Ziffr", ""].join("\n");
+    "", "See you soon,", "Stefan", "Founder of Ziffr", ""].join("\n");
   const p = "margin:0 0 16px;font-size:16px;line-height:1.55";
   const btn = join ? `<p style="margin:8px 0 24px"><a class="btn" href="${esc(join)}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:600;font-size:16px;padding:12px 22px;border-radius:8px">Join the call</a></p>` : "";
   const links = [resched ? `<a href="${esc(resched)}" style="color:#2563eb">change the time</a>` : "", cancel ? `<a href="${esc(cancel)}" style="color:#2563eb">cancel</a>` : ""].filter(Boolean).join(" or ");
@@ -79,14 +91,16 @@ export function renderBookingMail(b: Booking, nowMs: number): { subject: string;
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="card" style="max-width:560px;background:#ffffff;color:#111827;border-radius:12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"><tr><td style="padding:28px 28px 24px">
 <p style="margin:0 0 20px;font-size:22px;font-weight:700;letter-spacing:-0.3px">Ziffr</p>
 <p style="${p}">${esc(hello)}</p>
-<p style="${p}">Thanks for booking a call with us. We are looking forward to it.</p>
+<p style="${p}">Thank you for booking a call. I am Stefan, the founder of Ziffr.</p>
+<p style="${p}">I worked in BI for over 10 years, and I believe in it. As a COO I had a great BI system, and I still had to chase numbers: customer satisfaction, NPS, bug counts, time to hire. Ziffr is what I built for those numbers. I am looking forward to our conversation.</p>
 <p style="margin:0 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280" class="muted">When</p>
 <p style="margin:0 0 16px;font-size:18px;font-weight:600;line-height:1.4">${esc(w.day)}, ${esc(w.time)}<br><span style="font-size:14px;font-weight:400;color:#6b7280" class="muted">${esc(w.long)}</span></p>
 ${btn}${!join ? `<p style="${p}">How to join: the link is in the confirmation mail from Calendly.</p>` : ""}
 <p style="${p}">We will talk about the numbers you want to keep track of, and whether Ziffr fits. You do not need to prepare anything.</p>
 <p style="${p}">The calendar file is attached: open it to put the call in your calendar.</p>
+<p style="${p}">Until then, feel free to <a href="${DEMO_URL}" style="color:#2563eb">play with the demo</a>.</p>
 <p style="${p}">${links ? `Need another time? You can ${links}.` : "Need another time? Use the link in the confirmation mail from Calendly."}</p>
-<p style="margin:24px 0 0;font-size:16px;line-height:1.55">See you soon,<br>Stefan at Ziffr</p>
+<p style="margin:24px 0 0;font-size:16px;line-height:1.55">See you soon,<br>Stefan<br><span style="font-size:14px;color:#6b7280" class="muted">Founder of Ziffr</span></p>
 </td></tr></table></td></tr></table></body></html>`;
   return { subject: bookingSubject(b), text, html, ics: bookingIcs(b, nowMs) };
 }
