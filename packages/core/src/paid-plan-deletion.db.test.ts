@@ -162,6 +162,11 @@ describe("a running plan keeps the Organisation's last Workspace", () => {
     expect(await workspaceDeletionHeldByPlan(actor(ws, owner))).toBe(true);
     expect(await workspaceDeletionLosesPlanUntil(actor(ws, owner))).toBeNull();
     await expect(push(org, { scheduled: { size: null, on: "soon" } })).rejects.toThrow(/scheduled\.on/);
+    // How often the coming plan is paid is kept with it, and goes when a later change says none.
+    expect((await push(org, { scheduled: { size: "Founder", on: day, interval: "year" } })).scheduled).toEqual({ size: "Founder", on: `${day}T00:00:00.000Z`, interval: "year" });
+    await expect(push(org, { scheduled: { size: null, on: day, interval: "month" } })).rejects.toThrow(/scheduled\.interval/);
+    await expect(push(org, { scheduled: { size: "Founder", on: day, interval: "week" as "month" } })).rejects.toThrow(/scheduled\.interval/);
+    expect((await push(org, { scheduled: { size: "Founder", on: day } })).scheduled).toEqual({ size: "Founder", on: `${day}T00:00:00.000Z` });
     expect((await push(org, { size: null, paidPlan: false })).scheduled).toBeUndefined();
   });
 

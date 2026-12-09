@@ -58,19 +58,20 @@ export async function organisationBoughtPlan(actor: Actor, now = new Date()): Pr
   const status = await organisationPlanStatus(actor, now);
   const id = (await payerOf(actor)).id;
   const [org, pool] = await Promise.all([
-    db().from("organisations").select("implicit, paid_plan, plan_scheduled_on, plan_scheduled_size, plan_payment_ends_on").eq("id", id).maybeSingle(),
+    db().from("organisations").select("implicit, paid_plan, plan_scheduled_on, plan_scheduled_size, plan_scheduled_interval, plan_payment_ends_on").eq("id", id).maybeSingle(),
     db().from("organisation_pools").select("metrics, used").eq("organisation_id", id).maybeSingle(),
   ]);
   if (org.error || pool.error) throw new Error("The plan could not be read.");
   if (!org.data || org.data.implicit || (org.data.paid_plan !== true && !status.active)) return null;
   const on = org.data.plan_scheduled_on as string | null;
   const payBy = org.data.plan_payment_ends_on as string | null;
+  const interval = org.data.plan_scheduled_interval as "month" | "year" | null;
   const mayCount = pool.data ? (await billingOwnerOf(actor.workspaceId)) === actor.personId : false;
   const [workspaces, people, guests] = await Promise.all([resolveWorkspaceAllowance(id, now), resolvePeopleAllowance(id, now), resolveGuestAllowance(id, now)]);
   return {
     name: status.size ?? "Paid plan",
     // A day that has passed is no longer coming.
-    scheduled: on && planDayStillComing(on, now) ? { size: (org.data.plan_scheduled_size as string | null) ?? null, on } : null,
+    scheduled: on && planDayStillComing(on, now) ? { size: (org.data.plan_scheduled_size as string | null) ?? null, on, ...(interval ? { interval } : {}) } : null,
     paymentProblem: payBy && planDayStillComing(payBy, now) ? { endsOn: payBy } : null,
     pool: pool.data ? { metrics: pool.data.metrics as number, used: mayCount ? (pool.data.used as number) : null } : null,
     workspaces, people, guests,

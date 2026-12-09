@@ -40,12 +40,22 @@ function holdsWords(p: BoughtPlan): string | null {
   return `Your plan holds up to ${parts.length ? `${parts.join(", ")} and ${last}` : last}.`;
 }
 
+/** The line on a coming change: an end, another plan, or the same plan paid another way (`now`: the plan's name). */
+function comingWords({ size, on, interval }: NonNullable<BoughtPlan["scheduled"]>, now: string): string {
+  if (!size) return `Ends on ${dayWords(on)}.`;
+  if (!interval) return `Changes to ${size} on ${dayWords(on)}.`;
+  const paid = interval === "month" ? "monthly" : "yearly";
+  return size === now ? `Changes to ${paid} payment on ${dayWords(on)}.` : `Changes to ${size}, paid ${paid}, on ${dayWords(on)}.`;
+}
+
 /** The card of the Plan and billing page, which the banner and the emails link to. `framed`: the page can show the plans itself. `children` is the line on who pays. */
 export function PlanCard({ usage: u, plan = null, trial: running, owner = false, offer, cloud = false, managedIn = null, framed = false, paid = [], children }: { usage: Usage | null; plan?: BoughtPlan | null; trial: RunningTrial | null; owner?: boolean; offer: UpgradeOffer | null; cloud?: boolean; managedIn?: string | null; framed?: boolean; paid?: PaidWorkspace[]; children?: React.ReactNode }) {
   // A bought plan has a name of its own, even while a trial's date is still there.
   const trial = u?.label || plan ? null : running;
   const coming = plan?.scheduled;
   const unpaid = plan?.paymentProblem;
+  // Both a payment that failed and a booked end that comes later: one line says both days, in place of two that seem to disagree.
+  const twoEnds = unpaid && coming && !coming.size && coming.on.slice(0, 10) > unpaid.endsOn ? { unpaid: unpaid.endsOn, booked: coming.on } : null;
   const holds = plan ? holdsWords(plan) : null;
   const days = trial?.daysLeft ?? (offer?.kind === "trial" ? offer.daysLeft : null);
   // "Free" only to the person who is offered an upgrade.
@@ -56,7 +66,9 @@ export function PlanCard({ usage: u, plan = null, trial: running, owner = false,
         {unpaid && (
           <div className={`${PART} flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}>
             <p className="min-w-0 text-sm font-medium text-destructive">
-              {`The last payment did not go through. ${cloud ? "Update your card" : managedIn ? `Ask the Billing Owner of ${managedIn} to update the card` : "Ask the Billing Owner to update the card"} before ${dayWords(unpaid.endsOn)} to keep your plan.`}
+              {twoEnds
+                ? `The plan ends on ${dayWords(twoEnds.unpaid)} unless the open payment goes through, in which case it runs until ${dayWords(twoEnds.booked)}.`
+                : `The last payment did not go through. ${cloud ? "Update your card" : managedIn ? `Ask the Billing Owner of ${managedIn} to update the card` : "Ask the Billing Owner to update the card"} before ${dayWords(unpaid.endsOn)} to keep your plan.`}
             </p>
             {cloud && <div className="shrink-0"><Handover to="billing" primary>Billing and invoices</Handover></div>}
           </div>
@@ -67,7 +79,7 @@ export function PlanCard({ usage: u, plan = null, trial: running, owner = false,
             <h2 id="plan-name" className="mt-1 text-xl leading-tight font-semibold break-words">{name}</h2>
             {trial && <p className={`mt-1 ${LABEL}`}>Ends on {dayWords(trial.endsAt)}. {trial.keeps ? "Your Workspace stays after the trial." : "Upgrade to keep your Workspace, or take your numbers with you."}</p>}
             {coming
-              ? <p className={`mt-1 ${LABEL}`}>{coming.size ? `Changes to ${coming.size}` : "Ends"} on {dayWords(coming.on)}.</p>
+              ? !twoEnds && <p className={`mt-1 ${LABEL}`}>{comingWords(coming, name)}</p>
               : u?.next && <p className={`mt-1 ${LABEL}`}>Changes to {u.next.label} on {dayWords(u.next.on)}.</p>}
             {holds && <p className={`mt-1 ${LABEL}`}>{holds}</p>}
             {managedIn && <p className={`mt-1 break-words ${LABEL}`}>This plan is managed in {managedIn}.</p>}

@@ -24,7 +24,9 @@ const PERSON_ID_MAX = 64;
  * account the sign-in service has just verified becomes one.
  */
 export async function linkedPerson(authUserId: string): Promise<{ personId: string; erased: boolean } | null> {
-  const { data, error } = await db().from("profiles").select("id, erased_at").eq("auth_user_id", authUserId).maybeSingle();
+  // Always asked of the database: while a page renders, React answers a repeated GET from its first answer, so the
+  // read-back after a person was just made would still find nobody. A request with a signal of its own is left alone.
+  const { data, error } = await db().from("profiles").select("id, erased_at").eq("auth_user_id", authUserId).abortSignal(new AbortController().signal).maybeSingle();
   if (error) throw new ServerFault("Ziffr could not check your sign-in. Try again.");
   return data ? { personId: data.id as string, erased: data.erased_at !== null } : null;
 }

@@ -42,6 +42,12 @@ describe("the Organisation plan body", () => {
     expect(body({ scheduled: { size: null, on: "2027-01-31T23:00:00Z" } })).toBe(true);
   });
 
+  it("takes how often a coming plan is paid, with a plan name only", () => {
+    for (const interval of ["month", "year"]) expect(body({ scheduled: { size: "Founder", on: "2027-01-31", interval } })).toBe(true);
+    for (const interval of ["week", "", null, 1]) expect(body({ scheduled: { size: "Founder", on: "2027-01-31", interval } })).toBe(false);
+    expect(body({ scheduled: { size: null, on: "2027-01-31", interval: "month" } })).toBe(false);
+  });
+
   it("refuses anything else, and any field it does not know", () => {
     expect(body({ scheduled: { size: null } })).toBe(false);
     expect(body({ scheduled: { on: "2027-01-31" } })).toBe(false);
