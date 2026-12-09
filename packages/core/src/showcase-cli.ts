@@ -1,0 +1,57 @@
+// The Showcase Runner's command (GLOSSARY: Showcase, Showcase File; spec 0098): `pnpm showcase apply|reset|teardown <folder>`
+// with `--as <email>` (the Installation Admin who runs it) and `--id <showcase id>` (default: the folder's name). It reads
+// the folder (showcase.json and the logo files it names, never anything outside it), checks the file, and calls the core's
+// operations as that Installation Admin; the database it reaches is the one SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY name.
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { basename, join, resolve, sep } from "node:path";
+import { checkShowcaseText } from "@ziffr/showcase";
+import { db } from "./db";
+import { applyShowcase, resetShowcase, teardownShowcase, type ApplyReport } from "./showcase-runner";
+
+const USAGE = ["Usage:", "  showcase apply <folder> --as <admin email> [--id <id>]      build or update the Showcase", "  showcase reset <folder> --as <admin email> [--id <id>]      delete it, then build it again", "  showcase teardown <folder> --as <admin email> [--id <id>]   delete its Workspaces and Organisation, nothing else"];
+
+/** The words after a flag, or undefined. */
+function flag(args: string[], name: string): string | undefined {
+  const at = args.indexOf(name);
+  return at >= 0 ? args[at + 1] : undefined;
+}
+
+/** The lines that say what a run did and what the file asks for that is not built. */
+export function reportLines(r: ApplyReport): string[] {
+  return [
+    `Showcase “${r.showcase}”: ${r.workspaces.length} Workspaces, ${r.offers} Offers.`,
+    ...r.workspaces.map((w) => `  ${w.slug}: ${w.action}`),
+    ...(r.todo.length ? ["Not built (to do by hand or in a later step):", ...r.todo.map((t) => `  ${t}`)] : []),
+  ];
+}
+
+/** Runs the command; returns what to print and the exit code (0 well, 1 a mistake or a refusal, 2 misused). */
+export async function runRunner(argv: string[]): Promise<{ out: string[]; code: number }> {
+  const [command, folder] = argv;
+  const email = flag(argv, "--as");
+  if (!["apply", "reset", "teardown"].includes(command ?? "") || !folder || !email) return { out: USAGE, code: 2 };
+  const root = resolve(folder);
+  const text = existsSync(join(root, "showcase.json")) ? readFileSync(join(root, "showcase.json"), "utf8") : null;
+  if (text === null) return { out: [`${folder} has no showcase.json.`], code: 2 };
+  const readFile = (p: string): Uint8Array | undefined => {
+    const at = resolve(root, p);
+    return at.startsWith(root + sep) && existsSync(at) && statSync(at).isFile() ? new Uint8Array(readFileSync(at)) : undefined;
+  };
+  const showcase = flag(argv, "--id") ?? basename(root).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^[^a-z]+/, "").slice(0, 40);
+  const { data: me } = await db().from("profiles").select("id").ilike("email", email.trim()).limit(1).maybeSingle();
+  if (!me) return { out: [`No person has the address ${email}.`], code: 1 };
+  const actor = { personId: me.id as string };
+  try {
+    if (command === "teardown") {
+      const gone = await teardownShowcase(actor, showcase);
+      return { out: [`Showcase “${showcase}”: ${gone.workspaces} Workspaces deleted${gone.organisation ? ", and its Organisation" : ""}.`], code: 0 };
+    }
+    const checked = checkShowcaseText(text, { readFile });
+    if (!checked.ok || !checked.expanded) return { out: [`${folder}/showcase.json has mistakes: run showcase check ${folder}.`], code: 1 };
+    const ctx = { now: new Date(), readFile };
+    const report = command === "apply" ? await applyShowcase(actor, showcase, checked.expanded, ctx) : await resetShowcase(actor, showcase, checked.expanded, ctx);
+    return { out: reportLines(report), code: 0 };
+  } catch (e) {
+    return { out: [(e as Error).message], code: 1 };
+  }
+}

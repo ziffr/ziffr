@@ -64,8 +64,10 @@ function metricFile(m: ShowcaseMetric, currency: string, at: string): MetricFile
       const entry = b.pack.contents.metrics?.find((e) => e.key === m.key);
       // A Catalog Metric is generated, never Derived: its Pack's formula is left out, so its numbers are made up like the rest.
       if (entry) {
-        const { formula: _formula, sources: _sources, ...rest } = entry.metric;
-        return { ...rest, name: m.name ?? entry.metric.name };
+        const rest: Record<string, unknown> = { ...entry.metric };
+        delete rest.formula;
+        delete rest.sources;
+        return { ...rest, name: m.name ?? entry.metric.name } as typeof entry.metric;
       }
     }
     throw new Error(`${at}: no Pack of Ziffr has the Catalog key “${m.key}”.`);
@@ -81,7 +83,7 @@ function metricFile(m: ShowcaseMetric, currency: string, at: string): MetricFile
  * whose slots it cannot fill is left out), or the declared widgets. */
 function dashboardRecord(index: number, d: { name: string; template?: string; widgets?: { metric: string; view?: string }[] }, catalog: Map<string, string>, ids: string[]): { record: DashboardRecord; shown: CompiledDashboard } {
   const own = (): { dashboard: DashboardTemplateFile; slots: string[][] } => {
-    const picked = d.widgets ?? ids.slice(0, 6).map((metric) => ({ metric }));
+    const picked: { metric: string; view?: string }[] = d.widgets ?? ids.slice(0, 6).map((metric) => ({ metric }));
     const used = [...new Set(picked.map((w) => w.metric))];
     return {
       dashboard: {

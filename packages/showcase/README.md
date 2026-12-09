@@ -9,6 +9,9 @@ pnpm showcase check docs/guides/examples/showcases/fund      # every mistake at 
 pnpm showcase check <folder> --json                           # the same for a program
 pnpm showcase vocabulary                                      # every closed list the file may use
 pnpm showcase explain <folder>                                # what it builds, and the connections only a person can make
+pnpm showcase apply <folder> --as <admin email> [--id <id>]   # build or update it (Installation Admin; needs ZIFFR_SHOWCASES on)
+pnpm showcase reset <folder> --as <admin email> [--id <id>]   # teardown, then apply
+pnpm showcase teardown <folder> --as <admin email> [--id <id>] # delete only what carries this Showcase mark
 ```
 
 - The neutral example is `docs/guides/examples/showcases/fund/` (a brief and a file, written with a loop).
