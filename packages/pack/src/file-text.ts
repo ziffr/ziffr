@@ -92,6 +92,12 @@ export function withoutAddresses(text: string): string {
 const SHARED_PLACEHOLDERS = "metrics|metric|period|latest|change yoy|change prev|top row|target";
 const withPlaceholders = (names: string) => `^${NO_ADDRESS}(?:${CHARS}|\\{(?:${names})(?: [1-9])?\\})*$`;
 
+/** Plain text of at most `max` characters that may hold only the Placeholders in `names` (letters only, each written
+ * `{name}`, never numbered), for a field whose Placeholders are not a slide's (spec 0068, `setUp.next`). */
+export const textWithPlaceholders = (max: number, names: readonly string[], description: string): Schema => ({
+  type: "string", maxLength: max, pattern: `^${NO_ADDRESS}(?:${CHARS}|\\{(?:${names.join("|")})\\})*$`, description,
+});
+
 /** Plain text that may also hold Placeholders such as {metric} or {latest} (GLOSSARY: Placeholder): only the known
  * ones, each a fixed word, so braces can never read as a template of anything else. For words filled each time they
  * are drawn. */

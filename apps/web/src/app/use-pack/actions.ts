@@ -10,11 +10,13 @@ import { askAfterSetUp } from "@ziffr/core/pack-after-ask";
 import { confirmPackNumber, invitePackPeople, packInvite, sendFirstPackNumber } from "@ziffr/core/pack-after-invite";
 import { setPackNumbers } from "@ziffr/core/pack-after-numbers";
 import { setPackProviders } from "@ziffr/core/pack-after-providers";
+import { makePackFeedKey, packNextState } from "@ziffr/core/pack-set-up-next";
 import { checkStart, startPackStep, type PackStartRef } from "@ziffr/core/pack-start";
 import type { SetupRun } from "@ziffr/core/pack-setup";
 import type { StartChoices, StartPerson } from "@ziffr/core/pack-start-steps";
 import { headers } from "next/headers";
 import { attempt } from "@/lib/action-result";
+import { SITE_URL } from "@/lib/sign-in";
 import { currentActor } from "@/lib/viewer";
 
 // A read after the set-up, and a change after it, whose pages are read again once it ends: one stopped half way has
@@ -67,6 +69,17 @@ export async function readPackInvite(installId: number) {
  * if `test`. The server reads who is asked from the set-up; the browser names only the install and the tick. */
 export async function askPeopleNow(installId: number, test: boolean) {
   return changed((actor) => askAfterSetUp(actor, installId, test));
+}
+
+/** The steps a set-up Pack lists to finish outside Ziffr, as the last screen first shows them: filled. Nothing is made. */
+export async function readPackNext(installId: number) {
+  return asked((actor) => packNextState(actor, installId, SITE_URL));
+}
+
+/** Makes a new Feed and its Feed Key, at the person's press. The key is in this answer only: the browser names nothing but
+ * the install. */
+export async function finishPackNext(installId: number) {
+  return changed((actor) => makePackFeedKey(actor, installId));
 }
 
 /** Records the Owner's first number of a set-up, without any message. */

@@ -11,10 +11,11 @@ import type { PackHolders } from "@ziffr/core/pack-after-holder";
 import type { PackNumbers } from "@ziffr/core/pack-after-numbers";
 import type { PackProviders } from "@ziffr/core/pack-after-providers";
 import { cn } from "@/lib/utils";
-import { changeHolder, choosePackProviders, confirmPackCheck, invitePeople, readHolderPlan, readPackInvite, savePackNumbers, sendPackNumber } from "./actions";
+import { changeHolder, choosePackProviders, confirmPackCheck, invitePeople, finishPackNext, readHolderPlan, readPackInvite, readPackNext, savePackNumbers, sendPackNumber } from "./actions";
 import { PackColumn } from "./column";
 import { HolderTask } from "./holder-task";
 import { InvitePanel, type InviteActions } from "./invite";
+import type { StepActions } from "./next-steps";
 import { NumbersTask } from "./numbers-task";
 import { ProvidersTask } from "./providers-task";
 import { afterHref, PACKS_PAGE } from "./paths";
@@ -32,6 +33,12 @@ export const inviteActions = (installId: number): InviteActions => ({
   send: (metricId, text, whose) => sendPackNumber(installId, metricId, text, whose),
   confirm: (actionId) => confirmPackCheck(installId, actionId),
   invite: (ids) => invitePeople(installId, ids),
+});
+
+/** The steps of one install, as the last screen asks for them. */
+export const stepActions = (installId: number): StepActions => ({
+  read: () => readPackNext(installId),
+  finish: () => finishPackNext(installId),
 });
 
 function Screen({ installId, data }: { installId: number; data: PackTaskData }) {

@@ -1,0 +1,87 @@
+"use client";
+// "To finish, do this" on the last screen of a guided Pack set-up (spec 0068, amendment 2026-12-09; GLOSSARY: Pack, Feed Key).
+// The steps are the Pack author's words, shown as plain text: a link is written out in full and opens only on the person's own
+// click, a copy block is text with a copy button and is never run or sent. Steps that use a Feed Key wait for a press, because
+// that press makes a Feed and its key; the key then appears once, in a field of Ziffr's own. No step can hold it. The server fills and checks everything.
+import { Copy } from "lucide-react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { isActionError, type ActionError } from "@/lib/action-error";
+import type { PackNextState } from "@ziffr/core/pack-set-up-next";
+import type { PackNextStep } from "@ziffr/pack/set-up";
+import { NOTE } from "./parts";
+
+/** What the screen asks the server for: the steps as they first show, and the steps after the Feed Key was made. */
+export type StepActions = {
+  read: () => Promise<PackNextState | null | ActionError>;
+  finish: () => Promise<{ secret: string; expiresOn: string } | ActionError>;
+};
+
+function copyText(text: string) {
+  void navigator.clipboard?.writeText(text).then(() => toast.success("Copied"), () => toast.error("Not copied", { description: "Select it and copy by hand." }));
+}
+
+function List({ steps }: { steps: PackNextStep[] }) {
+  return (
+    <ol className="space-y-3 text-sm">
+      {steps.map((s, i) => (
+        <li key={i} className="space-y-1.5 break-words">
+          <p>{i + 1}. {s.text}</p>
+          {s.link && <p><a href={s.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center break-all underline underline-offset-4 sm:min-h-8">{s.link}</a></p>}
+          {s.copy && (
+            <div className="space-y-1.5">
+              <pre className="fig overflow-x-auto whitespace-pre-wrap break-all rounded-[var(--radius-control)] bg-muted p-2.5 text-sm">{s.copy}</pre>
+              <Button type="button" variant="outline" className="h-11 sm:h-9" onClick={() => copyText(s.copy!)}><Copy aria-hidden /> Copy</Button>
+            </div>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The steps of this Pack, or nothing where it lists none. */
+export function NextSteps({ actions }: { actions: StepActions }) {
+  const [state, setState] = useState<PackNextState | ActionError | null>(null);
+  const [made, setMade] = useState<{ secret: string; expiresOn: string } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void actions.read().then((r) => setState(r)).catch(() => setState(null)); }, [actions]);
+  if (!state || isActionError(state)) return null;
+  const make = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const r = await actions.finish();
+      if (isActionError(r)) setProblem(r.error);
+      else setMade(r);
+    } catch {
+      setProblem("The key could not be made just now. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section aria-label="To finish, do this" className="space-y-2">
+      <h2 className="text-sm font-medium text-muted-foreground">To finish, do this</h2>
+      <p className="text-sm text-muted-foreground">These steps come from the Pack&rsquo;s author.</p>
+      <List steps={state.steps} />
+      {state.canKey && (
+        <div className="space-y-2">
+          {made ? (
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium">Your Feed Key, shown once (works until {made.expiresOn})</p>
+              <pre className="fig overflow-x-auto whitespace-pre-wrap break-all rounded-[var(--radius-control)] bg-muted p-2.5 text-sm">{made.secret}</pre>
+              <Button type="button" variant="outline" className="h-11 sm:h-9" onClick={() => copyText(made.secret)}><Copy aria-hidden /> Copy</Button>
+              <p className={NOTE}>Ziffr does not keep it for you. If you lose it, make a new one under Connectors → Coming in → Feeds.</p>
+            </div>
+          ) : (
+            <Button type="button" variant="outline" className="h-11 w-full sm:h-9 sm:w-auto" disabled={busy} onClick={() => void make()}>Create my Feed Key</Button>
+          )}
+        </div>
+      )}
+      {problem && <p role="alert" className={NOTE}>{problem}</p>}
+    </section>
+  );
+}

@@ -25,6 +25,7 @@ import { CheckScreen } from "./check";
 import { PackColumn } from "./column";
 import { DoneScreen } from "./done";
 import type { InviteActions } from "./invite";
+import type { StepActions } from "./next-steps";
 import { dropDraft, keepDraft, loadDraft } from "./draft";
 import { LinesScreen } from "./lines";
 import { NumbersScreen, type Unit } from "./numbers";
@@ -57,6 +58,8 @@ export type PackFlowActions = {
   takeStep: (choices: StartChoices, run: SetupRun | null) => Promise<PackStartStep | ActionError>;
   /** The first number and the invitations of what was just set up; "Try it" has none. */
   invites?: (installId: number) => InviteActions;
+  /** The Pack author's steps to finish outside Ziffr, for what was just set up; "Try it" has none. */
+  steps?: (installId: number) => StepActions;
   /** The first request of what was just set up, after a test copy to the person pressing if wanted; "Try it" has none. */
   askNow?: (installId: number, test: boolean) => Promise<PackAskResult | ActionError>;
   /** From First Steps: notes that the Owner leaves it for now. */
@@ -176,6 +179,7 @@ function Flow({ data, actions, keep, tryOut }: Props) {
   const { confirm, dialog } = useConfirm();
   // One object for the finished set-up, so the panel that reads with it does not start again on every draw.
   const installed = result?.pack.installId;
+  const nextSteps = useMemo(() => (installed === undefined ? undefined : actions.steps?.(installed)), [actions, installed]);
   const invites = useMemo(() => (installed === undefined ? undefined : actions.invites?.(installed)), [actions, installed]);
 
   const choices = toChoices(answers, steps, numberStyle);
@@ -228,7 +232,7 @@ function Flow({ data, actions, keep, tryOut }: Props) {
   const everyone = { room, me, people };
   function screen() {
     if (tried) return tryOut.end(tried);
-    if (result) return <DoneScreen result={result} declarations={declarations} feeds={data.feeds} addedPeople={addedPeople} invites={invites} asked={asked} firstSteps={firstSteps} later={actions.leaveFirstSteps} />;
+    if (result) return <DoneScreen result={result} declarations={declarations} feeds={data.feeds} addedPeople={addedPeople} invites={invites} steps={nextSteps} asked={asked} firstSteps={firstSteps} later={actions.leaveFirstSteps} />;
     if (sent) return <SettingUp takeStep={takeStep} onDone={done} onChange={() => setSent(null)} />;
     switch (step.step) {
       case "preview":

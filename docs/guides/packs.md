@@ -547,3 +547,19 @@ Save this as `monthly-review.pack.json`. It passes the Pack checks and uses ever
   }
 }
 ```
+
+## Steps to finish outside Ziffr (`ziffr.pack/5`)
+
+A Pack in the format `ziffr.pack/5` holds everything a `/4` file holds, and may add `setUp.next`: one to five steps the person does after setting it up, shown on the last screen under "To finish, do this". It states a `ziffr` minimum of 0.34 or later. Export writes the oldest format that holds the Pack and keeps `setUp.next`.
+
+| Field | What it is |
+| --- | --- |
+| `text` | needed, plain text, 140 characters |
+| `link` | optional, an `https` address, 200 characters; shown in full and opened only by the person's click |
+| `copy` | optional, plain text, 2000 characters; shown with a Copy button, never run or sent |
+
+In `text` and `copy`, two placeholders are filled in on the server: `{feedUrl}` (the Feed address, the site address followed by `/api/v1/feed/observations`) and `{workspaceName}`. Any other word in braces is refused; text such as `${{ secrets.X }}` is not a placeholder and stays as written. `{feedKey}` is allowed only when the Pack declares a Feed (a `feeds` entry or a Metric that comes from a system). The person's press makes the Feed Key then, if they may create Feeds; it is never stored in the Pack. The check also refuses words that address an assistant.
+
+```json
+"setUp": { "next": [{ "text": "Add this secret to your repository", "link": "https://github.com/settings/secrets", "copy": "Name: ZIFFR_FEED_KEY" }] }
+```

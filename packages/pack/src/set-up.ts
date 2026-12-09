@@ -14,7 +14,11 @@ export type PackAskEvery = (typeof PACK_ASK_EVERY)[number];
 
 /** What a Pack says on the preview of its set-up: one sentence under the name, the lines under "Every week" and the
  * lines under "You need". */
-export type PackSetUpWords = { line: string; happens: string[]; needs?: string[] };
+export type PackSetUpWords = { line: string; happens: string[]; needs?: string[]; next?: PackNextStep[] };
+
+/** A step to finish outside Ziffr once the Pack is set up (ziffr.pack/5): a sentence, a page that helps, and text to copy.
+ * `text` and `copy` may hold the Placeholders {feedUrl} and {workspaceName}. */
+export type PackNextStep = { text: string; link?: string; copy?: string };
 
 /** A number asked at set-up for a Metric Catalog entry, one per line where the entry is made per line, and written as
  * that Metric's target for every period of the span. */

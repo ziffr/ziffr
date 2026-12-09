@@ -12,10 +12,10 @@ import { auditOrRefuse } from "./audit-log";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { marketplaceHandOverAddress, marketplaceHandOverStatus, MarketplaceUnavailable } from "./marketplace";
-import { MADE_FOR_SINCE } from "@ziffr/pack";
+import { MADE_FOR_SINCE, NEXT_SINCE } from "@ziffr/pack";
 import { TAGS_SINCE } from "@ziffr/pack/pack-tag";
 import { holdsTheme3, THEME_3_SINCE } from "@ziffr/pack/theme-file";
-import { checkPack, checkPackValue, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, versionBelow } from "./pack";
+import { checkPack, checkPackValue, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, versionBelow, WIDGETS_SINCE } from "./pack";
 import { parsed, slugOf, written, type Doc } from "./pack-draft-items";
 import { keepPublishing, readPublishing, type PackPublished } from "./pack-draft-record";
 import type { PackDraftStatus } from "./pack-draft-status";
@@ -54,7 +54,7 @@ export function nextPackVersion(published: PackPublished | undefined, parts: str
 
 /** The first release that reads each format, and the first that reads a Pack's audience and logo (its Pack Tags came
  * later still: TAGS_SINCE, what it is made for: MADE_FOR_SINCE, and a ziffr.theme/3 Theme: THEME_3_SINCE). */
-const FORMATS = [[PACK_FORMAT, "0.12"], [PACK_FORMAT_2, "0.20"], [PACK_FORMAT_3, "0.21"]] as const;
+const FORMATS = [[PACK_FORMAT, "0.12"], [PACK_FORMAT_2, "0.20"], [PACK_FORMAT_3, "0.21"], [PACK_FORMAT_4, WIDGETS_SINCE], [PACK_FORMAT_5, NEXT_SINCE]] as const;
 const AUDIENCE_AND_LOGO = "0.16";
 
 /** The file a draft is handed over as. Ziffr sets what the person types nowhere: the id (`unpublished/<name>` before

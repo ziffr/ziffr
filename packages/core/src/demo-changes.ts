@@ -120,6 +120,8 @@ const OUTSIDE: readonly string[] = [
   "use-pack/actions:checkPackStart",
   "use-pack/actions:takePackStartStep",
   "use-pack/actions:readPackInvite",
+  "use-pack/actions:readPackNext",
+  "use-pack/actions:finishPackNext",
   "use-pack/actions:sendPackNumber",
   "use-pack/actions:askPeopleNow",
   "use-pack/actions:confirmPackCheck",

@@ -9,6 +9,7 @@
 import { PLAIN, textPasses } from "@ziffr/pack/file-text";
 import { PACK_LIMITS } from "@ziffr/pack/pack";
 import { PACK_SET_UP_LIMITS as L, type PackSetUpWords } from "@ziffr/pack/set-up";
+import { nextSteps } from "./pack-next-read";
 import { safeOverview } from "./installed-pack-guides";
 import { readPlaces, type PackPlaces, type PlacedWorkflow } from "./pack-places";
 import { placeMaps } from "./pack-setup-build";
@@ -31,7 +32,7 @@ const some = <K extends string, V>(key: K, v: V | undefined) => (v === undefined
 export function setUpWords(raw: unknown): Partial<PackSetUpWords> {
   const s = object(raw);
   const lines = (v: unknown, most: number) => (Array.isArray(v) ? v.slice(0, most).flatMap((x) => plain(x, L.listed) ?? []) : undefined);
-  return { ...some("line", plain(s.line, L.line)), ...some("happens", lines(s.happens, L.happens)), ...some("needs", lines(s.needs, L.needs)) };
+  return { ...some("line", plain(s.line, L.line)), ...some("happens", lines(s.happens, L.happens)), ...some("needs", lines(s.needs, L.needs)), ...some("next", nextSteps(s.next)) };
 }
 
 function workflowOf(t: DeclaredTemplate, placed: PlacedWorkflow | undefined): StartWorkflow {

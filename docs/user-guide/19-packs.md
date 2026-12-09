@@ -59,6 +59,10 @@ The last screen says who was asked and what became of it, or who is asked and wh
 
 **Later, on the installed Pack** (its main action, or under **More**): **Set it up** (never set up), **Open dashboard**, **Choose who provides them**, **Add a** line, set a number **for a new quarter**, **Change who approves**, **Invite the people from this set-up**, and [Choose parts yourself](#set-up-with-positions), a form where you pick each part. Only what applies to the Pack and to you is shown.
 
+### To finish, do this
+
+Some Packs end with steps you do outside Ziffr, such as adding a workflow to GitHub or pasting a setting. They show on the last screen under **To finish, do this**, with the line "These steps come from the Pack's author." A link is written out in full and opens only when you click it. A text to copy has a **Copy** button; Ziffr never runs it or sends it anywhere. Ziffr fills in the name of your Workspace and the address numbers are sent to. Where the Pack gets numbers from a system, **Create my Feed Key** makes a new Feed and key when you press it, with your own permission (an Owner or Admin), and shows the key once in a field of its own. It is not saved in the Pack. If you lose it, make a new one under **Connectors → Coming in → Feeds**.
+
 ## Who does what in a Pack
 
 A Pack may name **Positions**, such as "Sales lead" or "Salesperson": places that people fill when the Pack is set up. It names no person. It may also have **Repeats**: parts that are made once for each line of a list, such as each salesperson or site.
@@ -464,6 +468,8 @@ A guide holds no link, web or email address, image, HTML or code, a paragraph or
 When what you picked came from an installed Pack that has a guide, or the id you gave is that Pack's, the step offers **Use its guide**: it fills the fields with that guide, for you to change. The words are their author's, so take them over only if you may.
 
 ### Set-up questions and Try it
+
+A Pack may also list one to five **steps to finish outside Ziffr**, in `setUp.next`; see [Packs, for authors](../guides/packs.md#steps-to-finish-outside-ziffr-ziffrpack5).
 
 Under **Set-up questions**, at the end of **Describe your Pack**, you write what whoever gets your Pack is asked when they set it up, one question on each screen. Write as you would ask a colleague. Ziffr draws every Pack the same way: you write short plain text only, never a screen, markup, a link or an email address. Everything is optional, and where you write nothing Ziffr uses its own words. Every field says how long it may be.
 

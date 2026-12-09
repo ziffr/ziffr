@@ -10,7 +10,7 @@ import { visibleMetricIds } from "./access";
 import { tagSight } from "./tag-sight";
 import { normaliseTagName, tagKey, tagNameProblem, TAGS_PER_ENTRY } from "./tag-names";
 import { getMetrics } from "./workspace-data";
-import { checkPack, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_4, PACK_LICENSES, versionBelow, WIDGETS_SINCE, type Pack } from "./pack";
+import { checkPack, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_4, PACK_FORMAT_5, PACK_LICENSES, versionBelow, WIDGETS_SINCE, type Pack } from "./pack";
 import { checkWidgetTemplateFileValue, WIDGET_TEMPLATE_FORMAT, type WidgetTemplateFile } from "./widget-template-file";
 import { guideFromText, type PackGuideText } from "./pack-guide-text";
 import { comesFromOf, type ComesFromChoice } from "./pack-export-numbers";
@@ -31,7 +31,7 @@ import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
 import { cleanLogo, logoProblem, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
 import { fontSet } from "./font-sets";
 import { TAGS_SINCE, typedPackTags } from "@ziffr/pack/pack-tag";
-import { MADE_FOR_SINCE } from "@ziffr/pack";
+import { MADE_FOR_SINCE, NEXT_SINCE } from "@ziffr/pack";
 import { checkDescribedDeckTemplateFileValue, DECK_TEMPLATE_FORMAT_4, DESCRIBED_DECKS_SINCE } from "@ziffr/pack/described-deck-template";
 import type { DashboardTemplateBody, DeckTemplateBody, Metric, SlideShape, Slot, ThemeSlides, ThemeTokens, WidgetSettings, WorkflowTemplateBody } from "./types";
 import type { FormatCheck } from "./json-check";
@@ -373,12 +373,18 @@ function widgetFile(head: { name: string; description?: string }, slots: WidgetT
 /** Raises a Pack to the format and Ziffr its content needs, and never lowers either: Pack Tags, `madeFor` and a
  * ziffr.theme/3 Theme need the first Ziffr that reads them, and a Widget Template needs ziffr.pack/4 and the first
  * Ziffr that reads that. */
-export function holdToContent(pack: { format: string; ziffr?: string; tags?: string[]; madeFor?: string[]; contents: { widgets?: unknown[]; themes?: object[]; decks?: { template: unknown }[] } }): void {
+export function holdToContent(pack: { format: string; ziffr?: string; tags?: string[]; madeFor?: string[]; setUp?: { next?: unknown }; contents: { widgets?: unknown[]; themes?: object[]; decks?: { template: unknown }[] } }): void {
   const atLeast = (since: string) => { if (!pack.ziffr || versionBelow(pack.ziffr, since)) pack.ziffr = `>=${since}`; };
   if (pack.tags !== undefined) atLeast(TAGS_SINCE);
   if (pack.madeFor !== undefined) atLeast(MADE_FOR_SINCE);
   if (holdsTheme3(pack.contents.themes)) atLeast(THEME_3_SINCE);
   if (pack.contents.decks?.some((d) => (d.template as { format?: string } | null)?.format === DECK_TEMPLATE_FORMAT_4)) atLeast(DESCRIBED_DECKS_SINCE);
+  if (pack.setUp?.next !== undefined) {
+    // Steps to finish outside Ziffr need the newest format; everything else keeps the oldest that holds it.
+    pack.format = PACK_FORMAT_5;
+    atLeast(NEXT_SINCE);
+    return;
+  }
   if (!pack.contents.widgets?.length) return;
   pack.format = PACK_FORMAT_4;
   atLeast(WIDGETS_SINCE);
