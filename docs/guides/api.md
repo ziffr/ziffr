@@ -13,7 +13,7 @@ curl -H "Authorization: Bearer $ZIFFR_ACCESS_KEY" https://your-ziffr.example/api
 
 ## What every answer has in common
 
-- **Errors** are `{ "error": { "code": "...", "message": "..." } }`. The codes are `invalid_request` (400), `unauthorized` (401: no key, or one that ended, was revoked, or whose creator left), `forbidden` (403: the key lacks the scope), `not_found` (404), `conflict` (409), `unprocessable` (422: a rule refused it), `locked` (422: the period is locked), `which_period` (422: only when asked for; say which period), `rate_limited` (429) and `internal` (500).
+- **Errors** are `{ "error": { "code": "...", "message": "..." } }`. The codes are `invalid_request` (400), `unauthorized` (401: no key, or one that ended, was revoked, or whose creator left), `forbidden` (403: the key lacks the scope), `not_found` (404), `in_progress` (409: the first call with this Idempotency-Key still runs; `Retry-After` says when to ask again), `idempotency_conflict` (409: the same Idempotency-Key with another body), `unprocessable` (422: a rule refused it), `locked` (422: the period is locked), `which_period` (422: only when asked for; say which period), `rate_limited` (429) and `internal` (500).
 - **Scopes and refusal codes** are listed at the end of this guide.
 - **Something you may not see is not found.** A Metric in another workspace, or one not shared with the key's creator, answers 404, the same as one that does not exist.
 - **Lists page with a cursor.** Pass `limit` (1 to 100, default 50) and the `next` value of the previous page as `cursor`. `next` is null on the last page. Treat cursors as opaque.

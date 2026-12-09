@@ -42,7 +42,7 @@ export const POST = feedRoute(async (feed, req) => {
       if (claim.batchId) await finishFeedBatch(feed, claim.batchId, left);
     }
   };
-  const result = idem === null ? await answer() : await once(feed, idem, { endpoint: "feed_batch", items }, answer, { resumable: true });
+  const result = idem === null ? await answer() : await once(feed, idem, { endpoint: "feed_batch", items }, answer, { resumable: true, items: items.length });
   // Counted towards the day's limit only for values taken now, not when a stored answer is replayed.
   return idempotentAnswer(result, "batch", retryAfter, taken ? { "x-ziffr-submitted": String(taken) } : {});
 });

@@ -40,6 +40,6 @@ export const POST = keyRoute("values:submit", async (actor, req) => {
     console.error("The answer to a call with several values could not be built.", body.error);
     return { ...errorBody("internal", "Something went wrong with the answer, and values of this call may have been recorded. Look at the Metrics before sending any of them again."), keep: !untouched };
   };
-  const result = idem === null ? await answer() : await once(actor, idem, { endpoint: "observations", ...input }, answer, { resumable: true });
+  const result = idem === null ? await answer() : await once(actor, idem, { endpoint: "observations", ...input }, answer, { resumable: true, items: input.items.length });
   return idempotentAnswer(result, "batch", retryAfter);
 });

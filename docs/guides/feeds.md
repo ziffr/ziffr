@@ -139,6 +139,15 @@ When the other system can call a URL but not Ziffr's API (a form tool, a shop, a
 
 The webhook takes one value, `{ "metric": "sign-ups", "value": 1 }`, with an optional `period` and `breakdown`, or `{ "items": [ … ] }` with up to 500. It refuses calls without the secret (403) and bodies that are not values (400) before anything reaches Ziffr, passes an `Idempotency-Key` header on, and answers with Ziffr's results. Whoever knows the secret can send values for every Metric the Feed submits to, so give the Feed only the Metrics the webhook is meant for. For a Metric that counts events, such as one sign-up per call, use the Submission Rule "add up".
 
+## After a lost connection
+
+You sent a batch and never saw the answer. Did Ziffr take it?
+
+1. **Send the same batch again with the same `Idempotency-Key`.** If Ziffr took it, you get the first answer back with `Idempotent-Replayed: true`. If it died half way, the repeat carries on after the items it took.
+2. **On 409 `in_progress`, wait `Retry-After` seconds** (5) and send it again. The batch still runs.
+3. **Or ask the status.** `GET /api/v1/idempotency/{key}` with the Feed Key answers `{ "state": "running" | "done", "items_total", "items_done", "results", "updated_at" }`. It needs no scope and sees only batches that key sent: an unknown key, one older than 24 hours and another key's key all answer 404. Write a key with `/` or `#` in it percent-encoded.
+4. **Never make a new key for the same numbers.** A new key is a new batch, and its values are recorded again.
+
 ## Limits
 
 - About 60 calls a minute and 10,000 values a day per Feed, counted over all its keys. Every value sent counts, refused ones too. A batch that would go over the day's limit is refused as a whole with 429 and `Retry-After`.
@@ -165,7 +174,8 @@ There are two kinds of answer, and a program should look at both.
 | **400**, a field Ziffr does not know | Only `metric`, `period`, `value` and `breakdown` are taken, and only `items` in the body. | Remove the extra field. |
 | **400**, `Idempotency-Key` | Not 1 to 200 visible ASCII characters. | Use a plain string such as `crm-2026-10-01`. |
 | **400**, "larger than 1 MB" | The body is too big. | Send fewer items, or fewer Breakdown rows. |
-| **409** `conflict` | The same `Idempotency-Key` with another body, or its first call is still running. | Use a new key for new values; wait for the first call (a call quiet for 60 seconds is carried on by sending it again). |
+| **409** `idempotency_conflict` | The same `Idempotency-Key` with another body. | Use a new key for new values. |
+| **409** `in_progress` | The first call with this `Idempotency-Key` still runs. The answer has `Retry-After: 5` and `items_done`. | Wait that long and send the same batch again (a call quiet for 60 seconds is carried on by sending it again), or ask `GET /api/v1/idempotency/{key}`. |
 | **429** `rate_limited` | The Feed's 10,000 values a day, its 60 calls a minute, or another batch is still running. `Retry-After` says when. | Wait that many seconds; send fewer values. |
 | **500** `internal` | A fault in Ziffr. Nothing is promised about the batch. | Try again with the same `Idempotency-Key`, so nothing is recorded twice. |
 

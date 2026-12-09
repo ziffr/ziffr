@@ -14,9 +14,9 @@ import { Forbidden, scopeRefusal, type FeedActor, type KeyActor, type Scope } fr
 import { readLimited } from "./limited-body";
 
 /** The stable error codes a program can handle. */
-export type ApiErrorCode = "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "unprocessable" | "locked" | "which_period" | "period_condensed" | "rate_limited" | "workspace_limit" | "internal";
+export type ApiErrorCode = "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "in_progress" | "idempotency_conflict" | "unprocessable" | "locked" | "which_period" | "period_condensed" | "rate_limited" | "workspace_limit" | "internal";
 
-const STATUS: Record<ApiErrorCode, number> = { invalid_request: 400, unauthorized: 401, forbidden: 403, not_found: 404, conflict: 409, unprocessable: 422, locked: 422, which_period: 422, period_condensed: 409, rate_limited: 429, workspace_limit: 403, internal: 500 };
+const STATUS: Record<ApiErrorCode, number> = { invalid_request: 400, unauthorized: 401, forbidden: 403, not_found: 404, in_progress: 409, idempotency_conflict: 409, unprocessable: 422, locked: 422, which_period: 422, period_condensed: 409, rate_limited: 429, workspace_limit: 403, internal: 500 };
 
 /** An error answer's body, for answers that are stored before they are sent (idempotency). */
 export const errorBody = (code: ApiErrorCode, message: string) => ({ status: STATUS[code], body: { error: { code, message } } });
@@ -65,6 +65,12 @@ export function keyRoute<C>(scope: Scope | null, handler: (actor: KeyActor, req:
     if (scope && !actor.key.scopes.includes(scope)) return apiError("forbidden", scopeRefusal(scope));
     return run(actor, req, ctx, handler);
   });
+}
+
+/** Wraps an endpoint that any valid key may call for its own records, an Access Key or a Feed Key (no scope; the
+ * handler reads only what belongs to the calling key). Limited and logged like every call. */
+export function ownKeyRoute<C>(handler: (actor: KeyActor | FeedActor, req: Request, ctx: C) => Promise<Response>) {
+  return guarded<C>((actor, req, ctx) => run(actor, req, ctx, handler));
 }
 
 /** Wraps an endpoint that changes who sees what (ticket #434: Shares, Groups, people, invitations). Like keyRoute, and

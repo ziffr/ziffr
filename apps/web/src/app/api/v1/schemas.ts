@@ -450,7 +450,17 @@ export const ApiErrorBody = z.object({ error: z.object({
   message: z.string().describe("For people; may change."),
   count: z.number().int().optional().describe("With workspace_limit: the Metrics the workspace holds, Archived Metrics not counted."),
   limit: z.number().int().optional().describe("With workspace_limit: the most Metrics its Workspace Limit allows."),
+  items_done: z.number().int().optional().describe("With in_progress: how many items the running call has taken so far."),
 }) });
+
+/** GET /idempotency/{key} answers this: what the key's own Idempotency-Key recorded. */
+export const IdempotencyStatusAnswer = z.object({
+  state: z.enum(["running", "done"]).describe("`running`: the call has not answered yet. `done`: it answered, and `results` is its answer."),
+  items_total: z.number().int().describe("How many items the call holds (1 for a single value)."),
+  items_done: z.number().int().describe("How many of them have a result."),
+  results: z.array(z.unknown()).describe("One result per item taken so far, in order: for a batch, the items of its answer; for a single value, its answer. Empty when the answer was an error."),
+  updated_at: z.string().describe("When the call last made progress (running) or answered (done), ISO 8601."),
+}).meta({ examples: [{ state: "running", items_total: 50, items_done: 34, results: [], updated_at: "2026-12-09T10:15:00.000Z" }] });
 
 /** What DELETE /metrics/{slug} needs: the Metric's exact name, so a wrong slug deletes nothing. */
 export const deleteMetricQuery = z.object({ confirm: z.string().min(1).max(200).describe("The Metric's exact name, repeated to confirm.") });

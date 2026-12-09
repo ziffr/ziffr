@@ -102,12 +102,23 @@ Networks fail, and tools retry. Send an `Idempotency-Key` header (1 to 200 visib
 | You send, within 24 hours | Ziffr does |
 |---|---|
 | the same key with the same items | Answers as the first time, with the header `Idempotent-Replayed: true`, and records nothing. |
-| the same key with other items | 409 `conflict`. Use a new key for new numbers. |
-| the same key while the first call still runs | 409 `conflict`. Wait. |
+| the same key with other items | 409 `idempotency_conflict`. Use a new key for new numbers. |
+| the same key while the first call still runs | 409 `in_progress`, with `Retry-After: 5` and `items_done` in the body. Wait. |
 | the same key and items, for a call with several items (up to 50 values, a table, a Feed batch), when the first call has made no progress for 60 seconds | Carries on where the first stopped: items it already took keep their results and are not recorded again, and the rest are recorded. The answer lists all items in order, as if one call had done it. |
 | the same key after a 429 or 500 | Handles it as new. |
 
 The stored answer includes refused items. After you fix what refused them, use a new key. A call with several items keeps the result of each item as it is taken, so if the process behind it dies after item 34, send the same call again with the same key: the first 34 are not recorded twice, even under "add up". At most the one value in hand when the call died can be taken twice. While the first call still makes progress, a repeat gets 409 until it has been quiet for 60 seconds. Without a key, or after 24 hours, a repeat is a new value, and the Submission Rule applies again: under "add up" it counts twice.
+
+## After a lost connection
+
+You sent a call and never saw the answer. Did Ziffr take it?
+
+1. **Send it again with the same `Idempotency-Key`.** If Ziffr took it, you get the first answer back with `Idempotent-Replayed: true`, and nothing is recorded twice. If the first call died half way, the repeat carries on after the items it took.
+2. **On 409 `in_progress`, wait `Retry-After` seconds** (5) and send it again. The first call still runs. The body names `items_done`.
+3. **Or ask what the key recorded.** `GET /api/v1/idempotency/{key}` answers `{ "state": "running" | "done", "items_total", "items_done", "results", "updated_at" }`. `done` means there is nothing to send again, and `results` holds the answer. Write a key with `/` or `#` in it percent-encoded. The call needs no scope, and a key sees only calls it sent itself: an unknown key, one older than 24 hours and another key's key all answer 404.
+4. **Never make a new key for the same numbers.** A new key is a new call, and the numbers are recorded again.
+
+A 409 `idempotency_conflict` means the same key came with other items. Make a new key only if the numbers are new.
 
 ## When Ziffr cannot be reached
 
@@ -129,7 +140,7 @@ A refused call is `{ "error": { "code": "…", "message": "…" } }`; nothing in
 | 400 | Not JSON, no `Content-Type: application/json`, a field of the wrong shape (the message names it), or a body over 1 MB. |
 | 401 | No `Authorization: Bearer …` header, or the key is wrong, ended or revoked. A key in the address is not read. |
 | 403 | Your own Access Key instead of a Feed Key. |
-| 409 | An `Idempotency-Key` used again with other items, or still running. |
+| 409 | `idempotency_conflict`: an `Idempotency-Key` used again with other items. `in_progress`: its first call still runs (see `Retry-After`). |
 | 429 | Too many calls or values, or another batch still runs. Wait for the seconds in `Retry-After`. |
 | 500 | A fault in Ziffr. Send again with the same `Idempotency-Key`. |
 | 502, 503, 504 | Ziffr is not up, for instance during an update. A self-hosted Ziffr answers `unavailable` (503) with `Retry-After`. Send again with the same `Idempotency-Key`, as [described above](#when-ziffr-cannot-be-reached). |

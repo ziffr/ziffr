@@ -15,8 +15,14 @@ export function idempotencyKey(req: Request): string | null {
  * `call` names it), else the answer with Retry-After when a limit was met, Idempotent-Replayed for a stored answer
  * given again, and the `fresh` headers only for an answer given now. */
 export function idempotentAnswer(result: Awaited<ReturnType<typeof once>>, call: "creation" | "submission" | "batch" | "Undo", retryAfter: number | null, fresh: Record<string, string> = {}): Response {
+  // Two codes, so a program tells them apart without reading words: `in_progress` (wait, or ask GET /idempotency/{key})
+  // and `idempotency_conflict` (the same key with another body: use a new key for new numbers).
   if ("conflict" in result) {
-    return json(errorBody("conflict", result.conflict === "in_progress" ? `${call === "Undo" ? "An" : "A"} ${call} with this Idempotency-Key is still running.` : "This Idempotency-Key was used with another body.").body, 409);
+    if (result.conflict === "in_progress") {
+      const { body } = errorBody("in_progress", `${call === "Undo" ? "An" : "A"} ${call} with this Idempotency-Key is still running. Wait for Retry-After seconds and send it again, or ask GET /api/v1/idempotency/{key}.`);
+      return json({ error: { ...body.error, items_done: result.items_done } }, 409, { "retry-after": "5" });
+    }
+    return json(errorBody("idempotency_conflict", "This Idempotency-Key was used with another body. Use a new key for new numbers.").body, 409);
   }
   const headers: Record<string, string> = {};
   if (retryAfter !== null) headers["retry-after"] = String(retryAfter);
