@@ -9,6 +9,7 @@ import { currentActor, viewerId } from "@/lib/viewer";
 import { deckDocuments } from "@ziffr/core/page-data";
 import { deckCovers } from "@ziffr/core/deck-read";
 import { drawDeckCover } from "@/decks/slides/made-drawing";
+import { CoverBoundary } from "./cover-boundary";
 import { SlideView } from "@/decks/slides/slide-view";
 import { slideFontsHrefs } from "@/decks/slides/fonts";
 import { getProfileMap, getToday } from "@/lib/data";
@@ -93,7 +94,7 @@ function DeckPicture({ drawing }: { drawing: ReturnType<typeof drawDeckCover> })
   return (
     <div className="pointer-events-none mb-3 aspect-video select-none overflow-hidden rounded-[var(--radius-control)] border border-[var(--border)]" aria-hidden inert>
       {slideFontsHrefs(drawing.look.fonts).map((href) => <link key={href} rel="stylesheet" href={href} />)}
-      <SlideView slide={slide} look={drawing.look} />
+      <CoverBoundary><SlideView slide={slide} look={drawing.look} /></CoverBoundary>
     </div>
   );
 }
