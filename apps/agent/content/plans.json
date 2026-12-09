@@ -1,0 +1,76 @@
+{
+  "pricingUrl": "https://ziffr.net/pricing",
+  "terms": [
+    "Every plan starts with 14 days of everything, without a card.",
+    "Yearly, 2 months free",
+    "Prices include VAT. Cancel at any time."
+  ],
+  "plans": [
+    {
+      "name": "Free",
+      "pricePerMonth": 0,
+      "pricePerYear": 0,
+      "currency": "EUR",
+      "limits": [
+        "1 Workspace",
+        "10 numbers",
+        "3 people"
+      ],
+      "note": "Price includes VAT."
+    },
+    {
+      "name": "Founder",
+      "pricePerMonth": 9,
+      "pricePerYear": 90,
+      "currency": "EUR",
+      "limits": [
+        "1 Workspace",
+        "50 numbers",
+        "5 people"
+      ],
+      "note": "Price includes VAT."
+    },
+    {
+      "name": "Team",
+      "pricePerMonth": 19,
+      "pricePerYear": 190,
+      "currency": "EUR",
+      "limits": [
+        "10 Workspaces",
+        "No limit on numbers or people",
+        "Release Lists, 25 recipients"
+      ],
+      "note": "Price includes VAT."
+    },
+    {
+      "name": "Business",
+      "pricePerMonth": 79,
+      "pricePerYear": 790,
+      "currency": "EUR",
+      "limits": [
+        "Unlimited Workspaces",
+        "No limit on numbers or people",
+        "Release Lists, 250 recipients"
+      ],
+      "note": "Price includes VAT."
+    }
+  ],
+  "faq": [
+    {
+      "question": "What happens after the 14 days?",
+      "answer": "Your Workspace stays, on the Free plan. Nothing is charged, because we never asked for a card."
+    },
+    {
+      "question": "Do I need a plan to start?",
+      "answer": "No. Everyone starts with the trial. You choose a plan inside Ziffr, when you want one."
+    },
+    {
+      "question": "What are Release Lists?",
+      "answer": "A list of people outside your Workspace who get your update by email, such as investors or a board."
+    },
+    {
+      "question": "Can I run it myself instead?",
+      "answer": "Yes. The code is public and you can host Ziffr for your own organisation for free. Release Lists need a paid plan."
+    }
+  ]
+}

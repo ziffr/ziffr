@@ -50,6 +50,12 @@
       // reference.ts, cases.ts and wording.ts as files of the folder, run in a process of their own, not as imports.
       "entry": ["*/*/*.ts"]
     },
+    "apps/agent": {
+      // The Sales Agent (spec 0099) is plain Node run with --experimental-strip-types: the server and each script are programs of their own
+      // (the Dockerfile and compose file start them by path), and the tests import what they check.
+      "entry": ["scripts/*.ts", "test/**/*.test.ts"],
+      "project": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts"]
+    },
     "packages/mcp": {
       // The eval scenarios for a connection of several Workspaces (spec 0089): written, not yet played, since the harness builds one
       // Workspace and one key. Remove this line when the harness imports them.

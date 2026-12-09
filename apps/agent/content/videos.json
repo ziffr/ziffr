@@ -1,0 +1,156 @@
+[
+  {
+    "id": "pack",
+    "title": "Start with a Pack",
+    "topic": "A Pack brings ready-made Metrics and dashboards for a job like yours.",
+    "youtubeId": "q7w8147Agsc",
+    "durationSeconds": 27
+  },
+  {
+    "id": "reply",
+    "title": "Just reply with the number",
+    "topic": "When Ziffr asks you for a number, you can answer the message itself.",
+    "youtubeId": "KRuiNppYG3E",
+    "durationSeconds": 20
+  },
+  {
+    "id": "one-message",
+    "title": "Answer several numbers in one message",
+    "topic": "When several numbers are due together, Ziffr asks for them in one message.",
+    "youtubeId": "eR5dt01idpM",
+    "durationSeconds": 36
+  },
+  {
+    "id": "assistant",
+    "title": "Ask your assistant about your numbers",
+    "topic": "Connect Claude or another assistant to Ziffr and ask about your numbers in plain words.",
+    "youtubeId": "WCkFnTuNkNY",
+    "durationSeconds": 24
+  },
+  {
+    "id": "chat-app",
+    "title": "Send your numbers from your chat app",
+    "topic": "Ziffr can ask you where you already chat with your team.",
+    "youtubeId": "fwEqxitpAyM",
+    "durationSeconds": 19
+  },
+  {
+    "id": "spreadsheet",
+    "title": "Drop a spreadsheet in",
+    "topic": "Have your numbers in a spreadsheet already? Drop the file in or paste the cells.",
+    "youtubeId": "ap238AQxsE0",
+    "durationSeconds": 22
+  },
+  {
+    "id": "colleagues",
+    "title": "Bring your colleagues in",
+    "topic": "Invite the people who know the numbers.",
+    "youtubeId": "Y45egJNRD4w",
+    "durationSeconds": 24
+  },
+  {
+    "id": "report",
+    "title": "Bring your report with you",
+    "topic": "Have a monthly report in PowerPoint or PDF? Give it to your AI assistant with our instructions, and it writes a Pack with your Metrics, a dashboard and slides.",
+    "youtubeId": "p9R7xDtNkoo",
+    "durationSeconds": 44
+  },
+  {
+    "id": "view-link",
+    "title": "Share a dashboard without an account",
+    "topic": "A View Link shows one dashboard to someone outside your team, such as a board member.",
+    "youtubeId": "n0-WarK5CEM",
+    "durationSeconds": 45
+  },
+  {
+    "id": "who-sees-what",
+    "title": "Decide who sees what",
+    "topic": "A Group is a named set of people.",
+    "youtubeId": "BD-cxDz7Bm0",
+    "durationSeconds": 51
+  },
+  {
+    "id": "stand-in",
+    "title": "Going on holiday? Name a Stand-in",
+    "topic": "A Stand-in is asked in someone's place while they are away.",
+    "youtubeId": "I4TGkFh9-Z0",
+    "durationSeconds": 28
+  },
+  {
+    "id": "alert",
+    "title": "Let Ziffr tell you when a number matters",
+    "topic": "Set an Alert on a Metric and Ziffr sends you a message when it crosses the line you chose.",
+    "youtubeId": "rJt8EQdP9ik",
+    "durationSeconds": 28
+  },
+  {
+    "id": "history",
+    "title": "Ask about a number, right where it is",
+    "topic": "Every value sent in keeps its history: who sent it and what changed.",
+    "youtubeId": "NsRHEPsNnQQ",
+    "durationSeconds": 27
+  },
+  {
+    "id": "snapshot",
+    "title": "Keep a dashboard as it looked",
+    "topic": "A Snapshot keeps a dashboard as it stood for a week, a month or a quarter.",
+    "youtubeId": "3l_zUe0IgKc",
+    "durationSeconds": 22
+  },
+  {
+    "id": "deck",
+    "title": "Let Ziffr make the deck",
+    "topic": "Ziffr can build slides from your numbers for your next meeting.",
+    "youtubeId": "V1aiWNowLGA",
+    "durationSeconds": 26
+  },
+  {
+    "id": "your-way",
+    "title": "Be asked your way",
+    "topic": "Choose where Ziffr reaches you, and set quiet hours so nothing arrives at night.",
+    "youtubeId": "vD2SDvFMKxs",
+    "durationSeconds": 21
+  },
+  {
+    "id": "assistant-ideas",
+    "title": "Three things to ask your assistant",
+    "topic": "Try: What changed this week? Which numbers are missing? Build me a dashboard for Monday.",
+    "youtubeId": "VkGwborP8gQ",
+    "durationSeconds": 31
+  },
+  {
+    "id": "spreadsheet-link",
+    "title": "Your numbers in your own spreadsheet",
+    "topic": "Tick the Metrics you need and press Use in a spreadsheet.",
+    "youtubeId": "h3duI2JrUr4",
+    "durationSeconds": 37
+  },
+  {
+    "id": "approval",
+    "title": "Check it before it counts",
+    "topic": "Add an Approve step to a Workflow and choose who checks.",
+    "youtubeId": "h_HT7YQcjCA",
+    "durationSeconds": 46
+  },
+  {
+    "id": "feeds",
+    "title": "Let your systems send the numbers",
+    "topic": "A Feed lets another system, such as a CRM or a data warehouse, send values into Ziffr by itself, so nobody has to be asked.",
+    "youtubeId": "jM_520cUlrA",
+    "durationSeconds": 56
+  },
+  {
+    "id": "compare",
+    "title": "See this month against last",
+    "topic": "Under each number on a dashboard, Ziffr says how it changed against the period before and against a year earlier.",
+    "youtubeId": "AKgJ5GDwVOc",
+    "durationSeconds": 34
+  },
+  {
+    "id": "theme",
+    "title": "Make it look like your company",
+    "topic": "A Theme is the look of your dashboards and decks.",
+    "youtubeId": "a5jLiSm-XSQ",
+    "durationSeconds": 41
+  }
+]
