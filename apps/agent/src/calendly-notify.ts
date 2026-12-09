@@ -4,10 +4,10 @@
 // (one missed mark over a duplicate mail). The table holds only Calendly URIs and times. Logs hold no name, no address and no token.
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import { renderBookingMail, type Booking } from "./booking-mail.ts";
+import { logoAttachment, renderBookingMail, type Booking } from "./booking-mail.ts";
 
 /** A mail with a calendar file attached; nodemailer's transport accepts it as is. */
-export interface BookingMail { from: string; to: string; subject: string; text: string; html: string; attachments: Array<{ filename: string; content: string; contentType: string }> }
+export interface BookingMail { from: string; to: string; subject: string; text: string; html: string; attachments: Array<{ filename: string; content: string | Buffer; contentType: string; cid?: string; contentDisposition?: "inline" | "attachment" }> }
 /** The part of a mail transport the poller uses. */
 export interface BookingTransport { sendMail(mail: BookingMail): Promise<unknown> }
 
@@ -89,7 +89,7 @@ export function createCalendlyPoller(db: DatabaseSync, transport: BookingTranspo
           rescheduleUrl: str(i.reschedule_url) || null, cancelUrl: str(i.cancel_url) || null };
         if (Number.isNaN(Date.parse(b.startIso)) || Number.isNaN(Date.parse(b.endIso))) { mark.run("skipped", nowMs, evUri, invUri); continue; }
         const { subject, text, html, ics } = renderBookingMail(b, nowMs);
-        try { await transport.sendMail({ from: cfg.from, to, subject, text, html, attachments: [{ filename: "invite.ics", content: ics, contentType: "text/calendar; charset=utf-8; method=PUBLISH" }] }); }
+        try { await transport.sendMail({ from: cfg.from, to, subject, text, html, attachments: [logoAttachment(), { filename: "invite.ics", content: ics, contentType: "text/calendar; charset=utf-8; method=PUBLISH" }] }); }
         catch (e) { try { db.prepare("UPDATE bookings SET state = 'retry' WHERE event_uri = ? AND invitee_uri = ? AND state = 'sending'").run(evUri, invUri); } catch { /* stale claim is freed below */ } throw e; }
         res.sent++;
         try { mark.run("sent", nowMs, evUri, invUri); } catch { log("calendly: mail sent but could not be marked; the claim stays to avoid a duplicate"); }
