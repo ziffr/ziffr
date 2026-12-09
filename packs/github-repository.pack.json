@@ -2,7 +2,7 @@
   "format": "ziffr.pack/5",
   "id": "ziffr/github-repository",
   "name": "GitHub repository",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "summary": "Keeps the record of a GitHub repository: stars, traffic, downloads, code, issues, pull requests and builds, sent by a GitHub Action, with a dashboard. Counts only.",
   "author": {
     "name": "Ziffr"
@@ -10,20 +10,20 @@
   "license": "CC-BY-4.0",
   "ziffr": ">=0.34",
   "listing": {
-    "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
+    "homepage": "https://github.com/ziffr/ziffr/blob/main/docs/guides/github-feed.md"
   },
   "setUp": {
-    "line": "Your repository's numbers, kept day by day, without anyone typing them.",
+    "line": "One workflow file in your repository sends its numbers to Ziffr every day, so nobody types them.",
     "happens": [
-      "A GitHub Action in your repository sends the counts every day",
+      "That one GitHub Action file sends the counts every day, and once for each release",
       "A dashboard and a review deck show popularity, traffic, code, issues and builds",
       "Figures GitHub does not give are left empty, never shown as zero",
       "Each week a Snapshot of the dashboard is sent to the people you choose"
     ],
     "needs": [
-      "A GitHub repository you can add a workflow file to",
-      "A Feed with a Feed Key in this Workspace",
-      "Room for 31 Metrics: the Free plan holds 10, so tick the ones you want most"
+      "A GitHub repository you can add one workflow file to",
+      "A Feed Key, made for you at the end of set-up",
+      "Room for 31 Metrics (the Free plan holds 10: see the guide)"
     ],
     "next": [
       {
