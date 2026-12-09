@@ -105,14 +105,16 @@ async function* numbered(records: WorkspaceExportRecord[]): AsyncGenerator<{ rec
 
 /** Makes the people of the file made-up people of the Workspace: their own address under `.invalid`, no sign-in, their
  * Groups. The Runner's own person is the Workspace's Owner, so a file's Owner is an Admin here. */
-async function keepMadeUp(actor: Actor, people: WrittenPerson[], groupOf: (label: string) => number, byLabel: Map<string, CompiledWorkspace["people"][number]>): Promise<void> {
+async function keepMadeUp(actor: Actor, showcase: string, people: WrittenPerson[], groupOf: (label: string) => number, byLabel: Map<string, CompiledWorkspace["people"][number]>): Promise<void> {
   for (const p of people) {
     const was = byLabel.get(p.label);
     const id = randomUUID();
     // The file's check demands `.invalid`; this is the second look, since the database refuses nothing else for a made-up person.
-    const email = was && /\.invalid$/i.test(was.email) ? was.email : madeUpAddress(p.plan.name, id);
+    // The Showcase's id goes in front of `.invalid`: addresses are unique, and two Showcases built from the same file hold the same
+    // made-up people. Stable for the same Showcase, so a run again makes the same address.
+    const email = was && /\.invalid$/i.test(was.email) ? was.email.replace(/\.invalid$/i, `.${showcase}.invalid`) : madeUpAddress(p.plan.name, id);
     const { error } = await db().from("profiles").insert({ id, name: p.plan.name, role: "", color: "#6B7280", email, made_up_in: actor.workspaceId });
-    if (error) throw new Error("A made-up person could not be added.");
+    if (error) throw new Error(`A made-up person could not be added (${error.message}).`);
     const { error: joined } = await db().from("memberships").insert({ workspace_id: actor.workspaceId, user_id: id, role: p.role });
     if (joined) throw new Error("A made-up person could not be added.");
     await applyImportPlan(actor.workspaceId, id, p.role, { ...p.plan, groups: p.groups.map(groupOf) });
@@ -130,7 +132,7 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
     records: numbered(c.records),
     totals: new Set<string>(),
     isSelf: () => false,
-    keepPeople: (a, list, groupOf) => keepMadeUp(a, list, groupOf, byLabel),
+    keepPeople: (a, list, groupOf) => keepMadeUp(a, showcase, list, groupOf, byLabel),
   });
   // The Theme with its colours, fonts and logo, which a Workspace Export carries only as a file of its own.
   const themeId = await addStandardTheme(owner, "ziffr-light");
@@ -162,7 +164,7 @@ export async function applyShowcase(actor: InstallationActor, showcase: string, 
   await allowed(actor, showcase);
   // Compile everything first: a file that cannot be compiled changes nothing.
   const compiled = file.workspaces.map((w) => ({ w, c: compileWorkspace(file, w, ctx) }));
-  const organisationId = await ensureOrganisation(showcase, file.organisation.name);
+  let organisationId = await ensureOrganisation(showcase, file.organisation.name);
   const stored = await storedWorkspaces(showcase);
   const report: ApplyReport = { showcase, organisationId, workspaces: [], offers: 0, todo: [] };
   const ids = new Map<string, string>();
@@ -176,6 +178,8 @@ export async function applyShowcase(actor: InstallationActor, showcase: string, 
       continue;
     }
     if (had && !(await removeWorkspace(had.id, showcase))) throw new ShowcaseRefused(`The Workspace “${c.slug}” could not be replaced.`);
+    // The Organisation goes with its last Workspace: a rebuild of the only one needs it made again.
+    organisationId = await ensureOrganisation(showcase, file.organisation.name);
     let made: string | null = null;
     try {
       const id = await build(actor, showcase, organisationId, c, digest, (x) => (made = x));
@@ -210,6 +214,7 @@ export async function applyShowcase(actor: InstallationActor, showcase: string, 
     for (const d of w.decks ?? []) report.todo.push(`${c.slug}: the deck “${d.name}” is not built yet (Decks are a later step).`);
     for (const k of w.connectors ?? []) report.todo.push(`${c.slug}: connector ${k.kind}${k.note ? ` (${k.note})` : ""} is intent only: the Runner builds none.`);
   }
+  report.organisationId = organisationId;
   await recordInstallationEvent(actor.personId, "showcase.applied", showcase);
   await verifyAfterRun(report, file);
   return report;
@@ -220,12 +225,16 @@ export async function applyShowcase(actor: InstallationActor, showcase: string, 
 export async function teardownShowcase(actor: InstallationActor, showcase: string): Promise<{ workspaces: number; organisation: boolean }> {
   await allowed(actor, showcase);
   const stored = await storedWorkspaces(showcase);
+  const had = await organisationOf(showcase);
   let gone = 0;
   for (const s of stored.values()) if (await removeWorkspace(s.id, showcase)) gone++;
-  const org = await organisationOf(showcase);
   let organisation = false;
-  if (org) {
-    const { data, error } = await db().rpc("delete_showcase_organisation", { p_organisation: org, p_showcase: showcase });
+  // An Organisation made for a Showcase goes with its last Workspace (the database does that, as for any Organisation made on
+  // the spot), so by now it is usually gone already: that counts as deleted. The explicit step below is for one left empty.
+  const left = had ? await organisationOf(showcase) : null;
+  if (had && left === null) organisation = true;
+  else if (left) {
+    const { data, error } = await db().rpc("delete_showcase_organisation", { p_organisation: left, p_showcase: showcase });
     if (error) throw new Error("The Showcase's Organisation could not be deleted.");
     organisation = data === true;
   }
