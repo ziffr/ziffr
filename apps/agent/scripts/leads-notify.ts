@@ -1,5 +1,6 @@
 // The instant lead mail service (long-running, its own container `agent-notify`): every NOTIFY_INTERVAL_SECONDS (default 20, min 5) it mails
 // new leads at once. Needs DB_PATH, ZIFFR_SMTP_URL, AGENT_DIGEST_TO, optionally AGENT_MAIL_FROM and NOTIFY_MAX_PER_HOUR (default 20).
+// Also the burn alert: DAILY_CAP_USD, ALERT_HOURLY_USD, ALERT_DAY_FRACTION, ALERT_LOW_CREDIT_USD, CREDIT_BALANCE_USD, CREDIT_BALANCE_AS_OF (see README).
 // Logs hold no address and no message text, only counts and an error code. SIGTERM ends it cleanly.
 import nodemailer from "nodemailer";
 import { openDb } from "../src/db.ts";
@@ -14,7 +15,7 @@ try { cfg = loadDigestConfig(process.env); } catch (e) {
 const num = (v: string | undefined, d: number, min: number): number => { const n = Number(v); return Number.isFinite(n) && n >= min ? n : d; };
 const intervalMs = num(process.env.NOTIFY_INTERVAL_SECONDS, 20, 5) * 1000;
 const maxPerHour = Math.floor(num(process.env.NOTIFY_MAX_PER_HOUR, 20, 1));
-const notifier = createNotifier(openDb(loadConfigDbPath()), nodemailer.createTransport(cfg.smtpUrl), { from: cfg.from, to: cfg.to, maxPerHour });
+const notifier = createNotifier(openDb(loadConfigDbPath()), nodemailer.createTransport(cfg.smtpUrl), { from: cfg.from, to: cfg.to, maxPerHour, spend: cfg.spend });
 
 let stop = false, wake: (() => void) | undefined;
 process.on("SIGTERM", () => { stop = true; wake?.(); });

@@ -5,9 +5,10 @@
 import type { DatabaseSync } from "node:sqlite";
 import { oneLine, type MailTransport } from "./lead-digest.ts";
 import { MAX_NOTE_CHARS } from "./leads.ts";
+import { runBurnAlerts, type SpendSettings } from "./spend.ts";
 
 /** How the notifier behaves: the flood limit per rolling hour. */
-export interface NotifyConfig { from: string; to: string; maxPerHour: number }
+export interface NotifyConfig { from: string; to: string; maxPerHour: number; /** When set, every pass also checks for fast spending and mails the owner (spend.ts). */ spend?: SpendSettings }
 
 const HOUR = 3_600_000;
 
@@ -57,6 +58,7 @@ export function createNotifier(db: DatabaseSync, transport: MailTransport, cfg: 
     async tick(nowMs) {
       const res: NotifyResult = { sent: 0, skipped: 0, failed: false };
       if (!started) { started = true; try { releaseStaleClaims(db, nowMs); } catch { /* retried by the next start */ } }
+      if (cfg.spend) { try { await runBurnAlerts(db, transport, cfg, cfg.spend, nowMs); } catch { res.failed = true; } }
       const rows = db.prepare("SELECT id, ts, purpose, email, email_kind, consent_id, consent_ts, note, language FROM leads WHERE instant_at IS NULL OR instant_state = 'retry' ORDER BY id LIMIT 500").all() as unknown as Row[];
       if (!rows.length) return res;
       const used = Number((db.prepare("SELECT COUNT(*) AS n FROM leads WHERE instant_state IN ('sending','sent','retry') AND instant_at > ?").get(nowMs - HOUR) as { n: number }).n);

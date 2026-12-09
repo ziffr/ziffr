@@ -63,6 +63,11 @@ services:
       - AGENT_MAIL_FROM=hello@ziffr.net
       - AGENT_DIGEST_TO
       - DAILY_CAP_USD=5      # same value as above: the mail says "yesterday's spend of $X of $5.00"
+      - CREDIT_BALANCE_USD
+      - CREDIT_BALANCE_AS_OF
+      - ALERT_HOURLY_USD
+      - ALERT_DAY_FRACTION
+      - ALERT_LOW_CREDIT_USD
     command: ["node", "--experimental-strip-types", "scripts/leads-digest.ts"]
     volumes:
       - agent-data:/data
@@ -84,6 +89,12 @@ services:
       - AGENT_DIGEST_TO
       - NOTIFY_INTERVAL_SECONDS=20
       - NOTIFY_MAX_PER_HOUR=20
+      - DAILY_CAP_USD=5
+      - CREDIT_BALANCE_USD
+      - CREDIT_BALANCE_AS_OF
+      - ALERT_HOURLY_USD
+      - ALERT_DAY_FRACTION
+      - ALERT_LOW_CREDIT_USD
     command: ["node", "--experimental-strip-types", "scripts/leads-notify.ts"]
     volumes:
       - agent-data:/data
