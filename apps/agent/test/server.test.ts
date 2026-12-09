@@ -18,7 +18,7 @@ beforeAll(async () => {
   await new Promise<void>((r) => turnstile.listen(0, r));
   const cfg = loadConfig({ SESSION_SECRET: "s", IP_SALT: "i", KILL_FILE: "/nonexistent/KILL", TURNSTILE_SECRET: "1x0000000000000000000000000000000AA", TURNSTILE_VERIFY_URL: `http://127.0.0.1:${(turnstile.address() as AddressInfo).port}/` });
   const client: ModelClient = { messages: { create: async () => { calls++; throw new Error("the model must not be called in this test"); } } };
-  const cx = { cfg, db: openDb(":memory:"), index: buildIndex([]), client, digest: "d", hash: "h", env: {} };
+  const cx = { cfg, db: openDb(":memory:"), index: buildIndex([]), client, digest: "d", hash: "h", env: {}, resolver: { resolveMx: async () => [{ exchange: "mx.example.com", priority: 10 }], resolve4: async () => [], resolve6: async () => [] } };
   const handler = makeHandler(cx, ["What is Ziffr?"]);
   app = createServer((q, s) => void handler(q, s));
   await new Promise<void>((r) => app.listen(0, r));

@@ -8,6 +8,10 @@
   "engines": { "node": ">=22.13" },
   "scripts": {
     "build:digest": "node --experimental-strip-types scripts/build-digest.ts",
+    "videos:refresh": "node --experimental-strip-types scripts/videos-refresh.ts",
+    "build:disposable": "node --experimental-strip-types scripts/build-disposable-domains.ts",
+    "leads:export": "node --experimental-strip-types scripts/leads-export.ts",
+    "leads:forget": "node --experimental-strip-types scripts/leads-forget.ts",
     "build:answers": "node --experimental-strip-types scripts/build-answers.ts",
     "start": "node --experimental-strip-types src/server.ts",
     "typecheck": "tsc --noEmit",

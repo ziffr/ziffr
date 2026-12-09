@@ -10,6 +10,7 @@ import { cacheDropStale, cachePrefill, digestHash } from "./cache.ts";
 import type { Chunk } from "./chunks.ts";
 import { handleChat, type ChatContext } from "./chat.ts";
 import { handleLead } from "./lead-route.ts";
+import { currentConsent } from "./consent.ts";
 import { loadConfig, type Config } from "./config.ts";
 import { titlesFromChunks } from "./docs-site.ts";
 import { loadVideos } from "./ctas.ts";
@@ -80,7 +81,7 @@ export function makeHandler(cx: ChatContext, suggested: string[]): (req: Incomin
       if (!session) return send(401, { error: "token" });
       const body = await readJson(req);
       if (!body) return send(400, { ok: false, error: "bad_body" });
-      const r = handleLead(cx.db, { session, ipGroup: group, ipHash: hash }, body);
+      const r = await handleLead(cx.db, { session, ipGroup: group, ipHash: hash }, body, Date.now(), { resolver: cx.resolver, consent: cx.consent });
       return send(r.status, r.body);
     }
     return send(404, { error: "not_found" });
@@ -101,6 +102,7 @@ function main(): void {
   try { console.log(`Answer cache: ${cachePrefill(db, JSON.parse(readFileSync(join(cfg.buildDir, "answers.json"), "utf8")), known, hash, Date.now())} answers`); } catch { console.log("Answer cache: none (no build/answers.json)"); }
   const client = new Anthropic({ maxRetries: 1, timeout: 30_000 });
   const cx: ChatContext = { cfg, db, index: buildIndex(chunks), client, digest, hash, env: process.env, titles: titlesFromChunks(chunks), videos: loadVideos(cfg.videosFile) };
+  currentConsent(); // fail at start, not at the first visitor, when the consent file is broken
   const handler = makeHandler(cx, suggested);
   createServer((req, res) => { handler(req, res).catch((e) => { console.error("request failed", e instanceof Error ? e.message : "unknown"); if (!res.headersSent) res.writeHead(500); res.end(); }); }).listen(cfg.port, cfg.host, () => console.log(`Sales Agent on ${cfg.host}:${cfg.port}`));
 }

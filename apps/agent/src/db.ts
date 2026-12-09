@@ -1,5 +1,5 @@
 // The service's own small database: one SQLite file for counters, sessions, the usage log, leads, the answer cache and the
-// list of unanswered questions (spec 0099, ticket 4). It holds no addresses (only salted hashes) and no Ziffr data.
+// list of unanswered questions (spec 0099, ticket 4). It holds no visitor addresses of the network (only salted hashes); it does hold the email addresses visitors leave in the lead form, with the consent sentence for "stay in touch" rows. No Ziffr data.
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -23,5 +23,13 @@ export function openDb(path: string): DatabaseSync {
     CREATE TABLE IF NOT EXISTS answer_cache (key TEXT PRIMARY KEY, answer TEXT NOT NULL, digest_hash TEXT NOT NULL, ts INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS unanswered (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, question TEXT NOT NULL);
   `);
+  // Columns added after the first release (a file made by an older version gets them here; SQLite has no ADD COLUMN IF NOT EXISTS).
+  const have = new Set((db.prepare("PRAGMA table_info(leads)").all() as Array<{ name: string }>).map((c) => c.name));
+  for (const [name, def] of [
+    ["purpose", "TEXT NOT NULL DEFAULT 'followup'"], ["email_kind", "TEXT"], ["mx_checked", "INTEGER"],
+    ["consent_id", "TEXT"], ["consent_text", "TEXT"], ["consent_ts", "INTEGER"], ["language", "TEXT"],
+  ]) if (!have.has(name)) db.exec(`ALTER TABLE leads ADD COLUMN ${name} ${def}`);
+  const hasStay = (db.prepare("PRAGMA table_info(sessions)").all() as Array<{ name: string }>).some((c) => c.name === "stay_offered");
+  if (!hasStay) db.exec("ALTER TABLE sessions ADD COLUMN stay_offered INTEGER NOT NULL DEFAULT 0");
   return db;
 }

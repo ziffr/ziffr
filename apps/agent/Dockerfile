@@ -14,6 +14,7 @@ ENV NODE_ENV=production NODE_OPTIONS=--max-old-space-size=160
 COPY --from=build /repo/apps/agent/package.json ./
 COPY --from=build /repo/apps/agent/src ./src
 COPY --from=build /repo/apps/agent/build ./build
+COPY --from=build /repo/apps/agent/content ./content
 COPY --from=build /repo/apps/agent/node_modules ./node_modules
 COPY --from=build /repo/node_modules/.pnpm ./node_modules/.pnpm
 USER node

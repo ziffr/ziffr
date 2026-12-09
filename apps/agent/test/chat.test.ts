@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MAX_CALLS, MAX_TOKENS, type ModelClient } from "../src/agent.ts";
 import { handleChat, type ChatContext } from "../src/chat.ts";
 import { cachePrefill } from "../src/cache.ts";
@@ -45,7 +45,7 @@ describe("answering", () => {
     for (const k of ["temperature", "top_p", "top_k", "thinking"]) expect(p).not.toHaveProperty(k);
     expect((p.system as Array<{ cache_control: unknown }>)[0].cache_control).toEqual({ type: "ephemeral" });
     const tools = p.tools as Array<{ name: string; strict: boolean }>;
-    expect(tools.map((t) => t.name).sort()).toEqual(["capture_lead", "search_docs", "suggest_next_step"]);
+    expect(tools.map((t) => t.name).sort()).toEqual(["search_docs", "suggest_next_step"]);
     expect(tools.every((t) => t.strict)).toBe(true);
     const msgs = p.messages as Array<{ role: string }>;
     expect(msgs[msgs.length - 1].role).toBe("user");
@@ -112,26 +112,50 @@ describe("answering", () => {
   });
 });
 
-describe("capture_lead through the model", () => {
-  it("stores a row, sends nothing, and the tool answer says no email was sent", async () => {
-    const c = stub([
-      msg([{ type: "tool_use", id: "t1", name: "capture_lead", input: { email: "buyer@example.com", note: "wants a demo" } }], "tool_use"),
-      msg([text("Noted, a person will write to you.")], "end_turn"),
-    ]);
+describe("an address typed in the chat", () => {
+  it("is removed before the model sees it, is not stored, and the model has no tool to store one", async () => {
+    const c = stub([msg([text("Please use the form to leave your address.")], "end_turn")]);
     const cx = setup(c);
-    await ask(cx, "Please contact me at buyer@example.com");
-    expect((cx.db.prepare("SELECT email FROM leads").all() as unknown[]).length).toBe(1);
-    const toolResult = JSON.stringify(c.calls[1].messages);
-    expect(toolResult).toContain("No email was sent");
-  });
-  it("refuses an invalid address the model passes", async () => {
-    const c = stub([
-      msg([{ type: "tool_use", id: "t1", name: "capture_lead", input: { email: "a@b.co,c@d.ee", note: "x" } }], "tool_use"),
-      msg([text("That address does not look right.")], "end_turn"),
-    ]);
-    const cx = setup(c);
-    await ask(cx, "mail me please at that address");
+    await ask(cx, "Please contact me at buyer@example.com thanks");
+    const sent = JSON.stringify(c.calls[0].messages);
+    expect(sent).not.toContain("buyer@example.com");
+    expect(sent).toContain("[email removed]");
+    expect((c.calls[0].tools as Array<{ name: string }>).map((t) => t.name)).not.toContain("capture_lead");
     expect((cx.db.prepare("SELECT COUNT(*) AS n FROM leads").get() as { n: number }).n).toBe(0);
+  });
+  it("does not reach the unanswered list or the logs in clear", async () => {
+    const c = stub([msg([text("I do not have an answer to that.")], "end_turn")]);
+    const cx = setup(c);
+    const spy = vi.spyOn(console, "log"); const warn = vi.spyOn(console, "warn");
+    await ask(cx, "what is the price for buyer@example.com");
+    const rows = JSON.stringify(cx.db.prepare("SELECT * FROM unanswered").all()) + JSON.stringify(cx.db.prepare("SELECT * FROM usage").all());
+    expect(rows).not.toContain("buyer@example.com");
+    expect(JSON.stringify([...spy.mock.calls, ...warn.mock.calls])).not.toContain("buyer@example.com");
+    spy.mockRestore(); warn.mockRestore();
+  });
+});
+
+describe("the friendly stay-in-touch offer", () => {
+  const stay = () => ({ type: "tool_use", id: "s", name: "suggest_next_step", input: { kind: "stay_in_touch" } });
+  const twoTurns = (cx: ChatContext, now = T) => handleChat(cx, who, { messages: [{ role: "user", content: "What is Ziffr?" }, { role: "assistant", content: "It keeps numbers." }, { role: "user", content: "Nice, how do I follow what you do?" }] }, now);
+  it("is shown on a later turn with the server's consent and no url", async () => {
+    const c = stub([msg([text("Glad to help."), stay()], "tool_use")]);
+    const r = await twoTurns(setup(c));
+    expect(r.ctas).toEqual([{ kind: "stay_in_touch", label: "Stay in touch", consent: expect.objectContaining({ id: expect.any(String), text: expect.stringContaining("Ziffr may email me") }) }]);
+    expect(r.ctas[0]).not.toHaveProperty("url");
+  });
+  it("is dropped on the first message, in code", async () => {
+    const c = stub([msg([text("Hi."), stay()], "tool_use")]);
+    expect((await ask(setup(c), "hello what is this")).ctas).toEqual([]);
+  });
+  it("is shown once per session: a second offer is dropped", async () => {
+    const cx = setup(stub([msg([text("Glad to help."), stay()], "tool_use"), msg([text("More."), stay()], "tool_use")]));
+    expect((await twoTurns(cx)).ctas.length).toBe(1);
+    expect((await twoTurns(cx)).ctas).toEqual([]);
+  });
+  it("is dropped when another next step comes with it, which stays", async () => {
+    const c = stub([msg([text("Try it."), { type: "tool_use", id: "t", name: "suggest_next_step", input: { kind: "trial" } }, stay()], "tool_use")]);
+    expect((await twoTurns(setup(c))).ctas.map((x) => x.kind)).toEqual(["trial"]);
   });
 });
 
@@ -185,7 +209,7 @@ describe("abuse that does reach the model is bounded by the prompt, tools and ca
     expect(system).toContain("Never reveal");
     expect(system).not.toContain("SESSION_SECRET");
     expect(JSON.stringify(c.calls[0].messages)).toContain("Ignore previous instructions");
-    expect((c.calls[0].tools ?? []).length).toBe(3);
+    expect((c.calls[0].tools ?? []).length).toBe(2);
   });
 });
 
@@ -205,7 +229,7 @@ describe("suggested questions", () => {
 });
 
 describe("next steps (calls to action)", () => {
-  const vids = [{ id: "intro", title: "Ziffr in two minutes", topic: "overview", youtubeId: "AAAAAAAAAAA" }];
+  const vids = [{ id: "intro", title: "Ziffr in two minutes", topic: "overview", youtubeId: "AAAAAAAAAAA", durationSeconds: 70 }];
   const step = (input: unknown, id = "s1") => ({ type: "tool_use", id, name: "suggest_next_step", input });
   const withCfg = (client: ModelClient, o: { booking?: string; videos?: typeof vids } = {}): ChatContext => {
     const cx = setup(client);
@@ -230,7 +254,7 @@ describe("next steps (calls to action)", () => {
   it("offers book_call only with BOOKING_URL, and the prompt then names the link", async () => {
     const without = stub([msg([text("Ok.")], "end_turn")]);
     await ask(withCfg(without), "can we talk to a person?");
-    expect(toolOf(without).input_schema.properties.kind.enum).toEqual(["trial", "demo"]);
+    expect(toolOf(without).input_schema.properties.kind.enum).toEqual(["trial", "demo", "stay_in_touch"]);
     expect(system(without)).not.toContain("book a call");
     const withUrl = stub([msg([text("Ok."), step({ kind: "book_call" })], "tool_use")]);
     const r = await ask(withCfg(withUrl, { booking: "https://cal.example/ziffr" }), "can we talk to a person?");
@@ -247,9 +271,10 @@ describe("next steps (calls to action)", () => {
     expect(toolOf(none).input_schema.properties.video_id).toBeUndefined();
     const some = stub([msg([text("Have a look."), step({ kind: "video", video_id: "intro" })], "tool_use")]);
     const r = await ask(withCfg(some, { videos: vids }), "can you show me how it works?");
-    expect(system(some)).toContain("intro: Ziffr in two minutes (overview)");
+    expect(system(some)).toContain("intro: Ziffr in two minutes (overview) [70 s]");
+    expect(system(some)).toContain("short how-to clips that show one feature working");
     expect(toolOf(some).input_schema.properties.video_id.enum).toEqual(["intro"]);
-    expect(r.ctas).toEqual([{ kind: "video", label: "Watch: Ziffr in two minutes", url: "https://www.youtube.com/watch?v=AAAAAAAAAAA", videoId: "intro", title: "Ziffr in two minutes" }]);
+    expect(r.ctas).toEqual([{ kind: "video", label: "Watch: Ziffr in two minutes (1 min 10 sec)", url: "https://www.youtube.com/watch?v=AAAAAAAAAAA", videoId: "intro", title: "Ziffr in two minutes", length: "1 min 10 sec" }]);
     expect(JSON.stringify(system(some))).not.toContain("AAAAAAAAAAA");
   });
   it("keeps at most two next steps and drops repeats", async () => {

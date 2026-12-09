@@ -1,31 +1,48 @@
-// The widget's "leave your email" form (spec 0099): POST /lead. It checks the body like a chat message and then goes through the same
-// `captureLead` the model's tool uses, so there is one place that validates, rate-limits and writes. No mail is sent.
+// The widget's lead form (spec 0099): POST /lead, two purposes. "followup" asks a person to write back; "stay_in_touch" is the friendly
+// offer to hear from Ziffr now and then and needs the visitor's consent to the server's current sentence. Both go through the same
+// layers (per-IP rate, session, body shape, email checks with DNS) and the same `storeLead`. No mail is sent. Without consent nothing
+// is stored for "stay_in_touch". The visitor is never told which address rule fired.
 import type { DatabaseSync } from "node:sqlite";
+import { currentConsent, type Consent } from "./consent.ts";
+import { checkEmail, type MxResolver } from "./email-check.ts";
 import { filterMessage } from "./guard.ts";
-import { captureLead, MAX_NOTE_CHARS, validEmail } from "./leads.ts";
+import { MAX_NOTE_CHARS, storeLead, type LeadPurpose } from "./leads.ts";
 import { ipRequestAllowed, sessionState } from "./limits.ts";
 
 /** The error codes the widget can show in plain words. */
-export type LeadError = "bad_body" | "invalid_email" | "note_too_long" | "bad_note" | "unknown_session" | "ip_rate" | "rate_limited";
-/** The HTTP answer: `{ ok: true }` or `{ ok: false, error }`. */
-export type LeadReply = { status: 200; body: { ok: true } } | { status: number; body: { ok: false; error: LeadError } };
+export type LeadError = "bad_body" | "invalid_email" | "mx_missing" | "note_too_long" | "bad_note" | "unknown_session" | "ip_rate" | "rate_limited" | "consent_required" | "consent_outdated";
+/** The HTTP answer: `{ ok: true }` or `{ ok: false, error }`; `consent_outdated` also carries the current consent so the form can refresh. */
+export type LeadReply = { status: 200; body: { ok: true } } | { status: number; body: { ok: false; error: LeadError; consent?: Consent } };
 
 const fail = (status: number, error: LeadError): LeadReply => ({ status, body: { ok: false, error } });
 
-/** Handles one form post of a verified session. The note is untrusted text: same size and character rules as a chat message. */
-export function handleLead(db: DatabaseSync, who: { session: string; ipGroup: string; ipHash: string }, body: unknown, nowMs = Date.now()): LeadReply {
+/** Things tests replace: the DNS resolver, the consent sentence and the disposable list. */
+export interface LeadDeps { resolver?: MxResolver; consent?: Consent; disposable?: ReadonlySet<string> }
+
+/** Handles one form post of a verified session. The note and language are untrusted text: size and character rules apply. */
+export async function handleLead(db: DatabaseSync, who: { session: string; ipGroup: string; ipHash: string }, body: unknown, nowMs = Date.now(), deps: LeadDeps = {}): Promise<LeadReply> {
   if (!ipRequestAllowed(db, who.ipGroup, nowMs)) return fail(429, "ip_rate");
   if (!sessionState(db, who.session)) return fail(401, "unknown_session");
-  const b = body as { email?: unknown; note?: unknown } | null;
+  const b = body as { email?: unknown; note?: unknown; purpose?: unknown; consent?: unknown; consentTextId?: unknown; language?: unknown } | null;
   if (!b || Array.isArray(b) || (b.note !== undefined && typeof b.note !== "string")) return fail(400, "bad_body");
-  if (!validEmail(b.email)) return fail(400, "invalid_email");
-  const note = b.note ?? "";
+  if (b.purpose !== undefined && b.purpose !== "followup" && b.purpose !== "stay_in_touch") return fail(400, "bad_body");
+  const purpose: LeadPurpose = b.purpose ?? "followup";
+  // Consent first, before any address work: without it nothing is looked up or stored.
+  const consent = deps.consent ?? currentConsent();
+  if (purpose === "stay_in_touch") {
+    if (b.consent !== true) return fail(400, "consent_required");
+    if (b.consentTextId !== consent.id) return { status: 409, body: { ok: false, error: "consent_outdated", consent } };
+  }
+  const email = typeof b.email === "string" ? b.email.trim() : b.email;
+  const checked = await checkEmail(email, { resolver: deps.resolver, disposable: deps.disposable });
+  if (!checked.ok) return fail(400, checked.error);
+  const note = purpose === "followup" ? b.note ?? "" : "";
   if (note.trim() !== "") {
     if (note.length > MAX_NOTE_CHARS) return fail(400, "note_too_long");
-    // A form note may be short ("call me"), so only the character rules of the chat filter apply, plus the size; a note of
-    // nothing but symbols or pasted blobs is refused the same way a chat message is.
+    // A form note may be short ("call me"), so only the character rules of the chat filter apply, plus the size.
     if (filterMessage(note) !== null) return fail(400, "bad_note");
   }
-  const r = captureLead(db, { ...who, nowMs }, { email: b.email, note });
-  return r.ok ? { status: 200, body: { ok: true } } : fail(r.reason === "rate_limited" ? 429 : 400, r.reason);
+  const language = typeof b.language === "string" && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$/.test(b.language) ? b.language : null;
+  const r = storeLead(db, { ...who, nowMs }, { email: email as string, note, purpose, emailKind: checked.kind, mxChecked: checked.mxChecked, consent: purpose === "stay_in_touch" ? consent : undefined, language });
+  return r.ok ? { status: 200, body: { ok: true } } : fail(429, "rate_limited");
 }

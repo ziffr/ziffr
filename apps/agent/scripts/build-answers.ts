@@ -28,10 +28,10 @@ const answers: Record<string, string> = {};
 let cost = 0;
 for (const q of new Set([...suggested, ...more])) {
   if (filterMessage(q) !== null) { console.warn(`skipped (the live filter would refuse it): ${q}`); continue; }
-  const r = await answer({ client, digest, search: (s) => searchDocs(index, s), sessionTokens: 0, sessionTokenCap: cfg.sessionTokenCap, bookingUrl: cfg.bookingUrl, captureLead: () => ({ ok: false, reason: "offline" }) }, [{ role: "user", content: q }]);
+  const r = await answer({ client, digest, search: (s) => searchDocs(index, s), sessionTokens: 0, sessionTokenCap: cfg.sessionTokenCap, bookingUrl: cfg.bookingUrl }, [{ role: "user", content: q }]);
   cost += r.costUsd;
   // Only clean answers are kept: no cut-off, no lead, and not an "I do not have it" answer.
-  if (r.cut !== null || r.leadCaptured || /do not have (the|an) (price|answer)/i.test(r.text)) { console.warn(`not stored (${r.cut ?? "no answer"}): ${q}`); continue; }
+  if (r.cut !== null || /do not have (the|an) (price|answer)/i.test(r.text)) { console.warn(`not stored (${r.cut ?? "no answer"}): ${q}`); continue; }
   answers[q] = r.text;
 }
 writeFileSync(join(build, "answers.json"), JSON.stringify({ digestHash: digestHash(digest), answers }, null, 2));

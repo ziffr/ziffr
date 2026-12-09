@@ -7,7 +7,8 @@ import type { Config } from "./config.ts";
 import { filterMessage, parseConversation } from "./guard.ts";
 import { dailyCapReached, ipRequestAllowed, killSwitchOn, recordUsage, sessionState } from "./limits.ts";
 import { isAllowed } from "./corpus.ts";
-import { captureLead } from "./leads.ts";
+import type { Consent } from "./consent.ts";
+import type { MxResolver } from "./email-check.ts";
 import { searchDocs } from "./search.ts";
 import type { Cta, Video } from "./ctas.ts";
 import { sourceLinks, type SourceLink } from "./docs-site.ts";
@@ -19,11 +20,18 @@ export interface ChatContext {
   titles?: ReadonlyMap<string, string>;
   /** Videos the agent may offer; none when missing. */
   videos?: readonly Video[];
+  /** DNS resolver for the lead form's mail-domain check; tests pass a stub (default: the system resolver). */
+  resolver?: MxResolver;
+  /** The consent sentence; tests may replace it (default: content/consent.json). */
+  consent?: Consent;
 }
 
 /** The reply to the widget. `refused` is true when no model was called. `sources` are links on docs.ziffr.net (never repo paths);
  * `sourcePaths` are the allow-listed repo paths behind them, for the test pack only and never sent to a browser. */
 export interface ChatReply { status: number; text: string; sources: SourceLink[]; sourcePaths: string[]; refused: boolean; reason?: string; cached?: boolean; costUsd: number; ctas: Cta[] }
+
+/** Replaces anything that looks like an email address with a marker. */
+export const redactEmails = (s: string): string => s.replace(/[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]+/g, "[email removed]");
 
 const refuse = (status: number, reason: string, text: string): ChatReply => ({ status, text, sources: [], sourcePaths: [], refused: true, reason, costUsd: 0, ctas: [] });
 
@@ -37,23 +45,27 @@ export async function handleChat(cx: ChatContext, who: { session: string; ipGrou
   const conv = parseConversation(body);
   if (!conv.ok) return refuse(400, conv.reason, conv.reason === "too_many_turns" ? hand("This chat has reached its length limit.") : "That message could not be read.");
   // Every user turn passes the filter, so the model sees exactly the text the cache key is made from (no invisible characters).
-  const last = conv.turns[conv.turns.length - 1].content;
   for (const t of conv.turns) {
     const bad = t.role === "user" ? filterMessage(t.content) : null;
     if (bad) return refuse(400, bad, "Please ask a short question about Ziffr.");
   }
+  // An address typed into the chat is never stored, logged or sent to the model: the form is the only way to leave one.
+  const turns = conv.turns.map((t) => (t.role === "user" ? { ...t, content: redactEmails(t.content) } : t));
+  const last = turns[turns.length - 1].content;
   if (dailyCapReached(cx.db, cx.cfg.dailyCapUsd, nowMs)) return refuse(503, "daily_cap", hand("The chat is resting for today."));
   if (state.tokens >= cx.cfg.sessionTokenCap) return refuse(429, "session_cap", hand("This chat has reached its length limit."));
 
-  if (conv.turns.length === 1) {
+  if (turns.length === 1) {
     const hit = cacheGet(cx.db, last, cx.hash);
     if (hit) return { status: 200, text: hit, sources: [], sourcePaths: [], refused: false, cached: true, costUsd: 0, ctas: [] };
   }
+  const stayAllowed = turns.filter((t) => t.role === "user").length > 1 && !(cx.db.prepare("SELECT stay_offered FROM sessions WHERE id = ?").get(who.session) as { stay_offered: number }).stay_offered;
   const res = await answer({
     client: cx.client, digest: cx.digest, search: (q) => searchDocs(cx.index, q), sessionTokens: state.tokens, sessionTokenCap: cx.cfg.sessionTokenCap, bookingUrl: cx.cfg.bookingUrl, videos: cx.videos,
-    captureLead: (email, note) => captureLead(cx.db, { ...who, nowMs }, { email, note }),
-  }, conv.turns);
-  const alerts = recordUsage(cx.db, { session: who.session, ipHash: who.ipHash, inputTokens: res.inputTokens, outputTokens: res.outputTokens, cacheRead: res.cacheRead, cacheWrite: res.cacheWrite, costUsd: res.costUsd, turn: conv.turns.filter((t) => t.role === "user").length, cut: res.cut }, cx.cfg.dailyCapUsd, nowMs);
+    stayInTouchAllowed: stayAllowed, consent: cx.consent,
+  }, turns);
+  if (res.ctas.some((c) => c.kind === "stay_in_touch")) cx.db.prepare("UPDATE sessions SET stay_offered = 1 WHERE id = ?").run(who.session);
+  const alerts = recordUsage(cx.db, { session: who.session, ipHash: who.ipHash, inputTokens: res.inputTokens, outputTokens: res.outputTokens, cacheRead: res.cacheRead, cacheWrite: res.cacheWrite, costUsd: res.costUsd, turn: turns.filter((t) => t.role === "user").length, cut: res.cut }, cx.cfg.dailyCapUsd, nowMs);
   for (const a of alerts) console.warn(`Sales Agent: ${a}% of the daily spend cap reached.`);
   // Live answers are never cached (the cache is filled offline from known questions); an unanswered question goes to the list for the docs.
   if (res.cut === "loop_limit" || /do not have (the|an) (price|answer)/i.test(res.text)) cx.db.prepare("INSERT INTO unanswered (ts, question) VALUES (?,?)").run(nowMs, last.slice(0, 500));

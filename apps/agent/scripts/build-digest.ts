@@ -1,5 +1,6 @@
 // Build step of the Sales Agent (spec 0099 ticket 1): writes build/digest.md and build/chunks.json from the allow-listed
 // published docs, then checks the size. With ANTHROPIC_API_KEY set it also gets the exact count from the token-count API.
+import { refreshVideosFile } from "../src/video-length.ts";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,6 +32,8 @@ writeFileSync(join(out, "digest.md"), digest);
 const chunks: Chunk[] = listCorpus(root).flatMap((p) => chunkMarkdown(p, readFileSync(join(root, p), "utf8")));
 writeFileSync(join(out, "chunks.json"), JSON.stringify(chunks));
 copyFileSync(join(here, "../content/suggested.json"), join(out, "suggested.json"));
+// Soft step: film lengths come from YouTube; when it cannot be reached the committed lengths stay and the build goes on.
+try { await refreshVideosFile(join(here, "../content/videos.json")); } catch (e) { console.warn(`WARNING: film lengths not refreshed: ${e instanceof Error ? e.message : "unknown error"}`); }
 copyFileSync(join(here, "../content/videos.json"), join(out, "videos.json"));
 copyFileSync(join(here, "../content/cache-questions.json"), join(out, "cache-questions.json"));
 
