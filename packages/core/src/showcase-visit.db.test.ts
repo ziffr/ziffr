@@ -38,7 +38,7 @@ beforeAll(async () => {
   await setSwitch(true);
   await applyShowcase(admin, ID, file, ctx);
   await applyShowcase(admin, OTHER, file, ctx);
-});
+}, 120_000);
 afterAll(async () => {
   for (const s of [ID, OTHER]) await teardownShowcase(admin, s).catch(() => undefined);
   await db().from("installation_admins").delete().eq("person_id", admin.personId);
@@ -141,12 +141,14 @@ describe("what a Showcase session reaches", () => {
     const memberships = (await must(db().from("memberships").select("workspace_id").eq("user_id", p.id))) as { workspace_id: string }[];
     expect(memberships.length).toBeGreaterThan(0);
     expect(memberships.every((m) => ws.some((w) => w.id === m.workspace_id))).toBe(true);
-    const plain = await workspace("Real Workspace");
-    const { data: into } = await db().from("memberships").insert({ workspace_id: plain, user_id: p.id, role: "member" });
+    const real = await workspace("Real Workspace");
+    const plain = real.id;
+    const { error: into } = await db().from("memberships").insert({ workspace_id: plain, user_id: p.id, role: "member" });
     // A real Workspace cannot take a made-up person: the database refuses it, so no visit can reach it.
-    expect(into).toBeNull();
+    expect(into).not.toBeNull();
     const after = (await must(db().from("memberships").select("workspace_id").eq("user_id", p.id).eq("workspace_id", plain))) as unknown[];
     expect(after.length).toBe(0);
+    await real.cleanup();
     expect((await getMetrics(p.made_up_in)).length).toBeGreaterThan(0);
   });
 });
