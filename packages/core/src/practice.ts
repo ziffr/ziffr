@@ -16,6 +16,8 @@ import { ServerFault } from "./server-fault";
 export const PRACTICE_HELD = "Practice Workspace: nothing is sent.";
 /** The refusal of something that would reach somebody else from a Practice Workspace, or let them in. */
 export const PRACTICE_REFUSED = "This is a Practice Workspace: nothing reaches anyone but you or an address you entered yourself, and nobody else can be let in.";
+/** The refusal of the same in a Showcase Workspace, where not even a way to oneself exists. */
+export const SHOWCASE_REFUSED = "This is a Showcase Workspace: nothing is sent from it or connected to it, and nobody can be let in.";
 
 /** Thrown where a person asks for something a Practice Workspace does not do; its message is for people. */
 export class PracticeRefused extends Forbidden {
@@ -43,23 +45,34 @@ export type Reaches = {
   destination?: string;
 };
 
-// Whom a Workspace was made for never changes (the database refuses to change the mark), so an answer read once holds
-// for as long as the process runs. Only answers about a Workspace that exists are kept.
-const known = new Map<string, string | null>();
+// Whom a Workspace was made for, and whether it belongs to a Showcase, never change (the database refuses to change either
+// mark), so an answer read once holds for as long as the process runs. Only answers about a Workspace that exists are kept.
+const known = new Map<string, { madeFor: string | null; showcase: boolean }>();
 const KEPT = 10_000;
+
+async function marks(workspaceId: string): Promise<{ madeFor: string | null; showcase: boolean } | undefined> {
+  const before = known.get(workspaceId);
+  if (before !== undefined) return before;
+  const { data, error } = await db().from("workspaces").select("practice_for, showcase_id").eq("id", workspaceId).maybeSingle();
+  if (error) throw new ServerFault("Whether this Workspace may send could not be read, so nothing was sent.");
+  if (!data) return undefined;
+  const marked = { madeFor: (data.practice_for as string | null) ?? null, showcase: ((data.showcase_id as string | null) ?? null) !== null };
+  if (known.size >= KEPT) known.clear();
+  known.set(workspaceId, marked);
+  return marked;
+}
 
 /** Whom a Practice Workspace was made for; null for an ordinary Workspace; "" for one that is gone, which counts as
  * made for nobody. Throws when it cannot be read. */
 export async function practiceFor(workspaceId: string): Promise<string | null> {
-  const before = known.get(workspaceId);
-  if (before !== undefined) return before;
-  const { data, error } = await db().from("workspaces").select("practice_for").eq("id", workspaceId).maybeSingle();
-  if (error) throw new ServerFault("Whether this Workspace may send could not be read, so nothing was sent.");
-  if (!data) return "";
-  const madeFor = (data.practice_for as string | null) ?? null;
-  if (known.size >= KEPT) known.clear();
-  known.set(workspaceId, madeFor);
-  return madeFor;
+  const m = await marks(workspaceId);
+  return m ? m.madeFor : "";
+}
+
+/** Whether a Workspace belongs to a Showcase (spec 0098): made up by the Showcase Runner for showing Ziffr, and, unlike a
+ * Practice Workspace, nothing at all leaves it or lets anyone in, not even to the Installation Admin who owns it. */
+export async function isShowcaseWorkspace(workspaceId: string): Promise<boolean> {
+  return (await marks(workspaceId))?.showcase === true;
 }
 
 /** Whether a Workspace is a Practice Workspace (one that is gone counts as one: nothing is sent for it). */
@@ -92,6 +105,7 @@ export async function verifiedSignInAddress(personId: string): Promise<string | 
  * that is switched on, while its person is still an Installation Admin. What connects or hands out a bot asks this;
  * what sends asks `heldBack` with where it would go. */
 export async function wayOpen(workspaceId: string, way: SelfWay): Promise<boolean> {
+  if (await isShowcaseWorkspace(workspaceId)) return false;
   const madeFor = await practiceFor(workspaceId);
   if (madeFor === null) return true;
   return madeFor !== "" && (await switched(workspaceId, way)) !== undefined && (await isInstallationAdmin({ personId: madeFor }));
@@ -99,6 +113,7 @@ export async function wayOpen(workspaceId: string, way: SelfWay): Promise<boolea
 
 /** Whether a new message to this person by this way may be queued. Where it would go is compared again when it is sent. */
 export async function mayQueue(workspaceId: string, way: SelfWay, recipientId: string): Promise<boolean> {
+  if (await isShowcaseWorkspace(workspaceId)) return false;
   const madeFor = await practiceFor(workspaceId);
   return madeFor === null || (recipientId === madeFor && (await wayOpen(workspaceId, way)));
 }
@@ -125,24 +140,29 @@ async function allowed(workspaceId: string, way: WayOut, madeFor: string, reache
 /** Whether this must not leave the Workspace by this way. Asked where it would leave, with who and where it would reach.
  * Throws, so nothing leaves, when it cannot be answered. */
 export async function heldBack(workspaceId: string, way: WayOut, reaches: Reaches = {}): Promise<boolean> {
-  const madeFor = await practiceFor(workspaceId);
+  // A Showcase Workspace allows no way out at all: not a View Link, not a Webhook, not a message to its own owner.
+  const m = await marks(workspaceId);
+  if (m?.showcase) return true;
+  const madeFor = m ? m.madeFor : "";
   return madeFor !== null && !(await allowed(workspaceId, way, madeFor, reaches));
 }
 
 /** Whether Ziffr may answer a chat that wrote to it: in a Practice Workspace only the account recorded for its person,
  * never whoever else writes to the bot. */
 export async function mayAnswer(workspaceId: string, way: "slack" | "telegram" | "teams", destination: string): Promise<boolean> {
+  if (await isShowcaseWorkspace(workspaceId)) return false;
   const madeFor = await practiceFor(workspaceId);
   return madeFor === null || !(await heldBack(workspaceId, way, { recipientId: madeFor, destination }));
 }
 
 /** Refuses, in plain words, what a Practice Workspace does not do. */
 export async function assertMayLeave(workspaceId: string, way: WayOut, reaches: Reaches = {}): Promise<void> {
-  if (await heldBack(workspaceId, way, reaches)) throw new PracticeRefused();
+  if (await heldBack(workspaceId, way, reaches)) throw new PracticeRefused((await isShowcaseWorkspace(workspaceId)) ? SHOWCASE_REFUSED : PRACTICE_REFUSED);
 }
 
 /** Refuses to set up a way to oneself that is not switched on, saying where it is switched on. */
 export async function assertWayOpen(workspaceId: string, way: SelfWay): Promise<void> {
+  if (await isShowcaseWorkspace(workspaceId)) throw new PracticeRefused(SHOWCASE_REFUSED);
   if (!(await wayOpen(workspaceId, way))) throw new PracticeRefused("This is a Practice Workspace: switch this way on under Connectors, Send to yourself, first.");
 }
 
