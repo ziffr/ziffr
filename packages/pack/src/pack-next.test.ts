@@ -69,4 +69,3 @@ describe("filling a step", () => {
     expect(fillNext("{workspaceName} {feedUrl} {other}", { workspaceName: "{feedUrl}", feedUrl: "u" })).toBe("{feedUrl} u {other}");
   });
 });
-});

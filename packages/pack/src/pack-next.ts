@@ -9,7 +9,6 @@
 import { APP_REFUSED, textWithPlaceholders } from "./file-text.js";
 import type { Schema } from "./json-check.js";
 import type { Pack } from "./pack.js";
-import type { PackNextStep } from "./set-up.js";
 
 /** The first release that reads ziffr.pack/5: a Pack of that format states a `ziffr` minimum of this or later. */
 export const NEXT_SINCE = "0.34";
