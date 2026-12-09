@@ -12,6 +12,7 @@ import { mayAddPack } from "@ziffr/core/packs";
 import { PackOffers } from "@/components/from-a-pack";
 import { GuideLink } from "@/components/nav-parts";
 import { AppShell } from "@/components/app-shell";
+import { frameBrand } from "@ziffr/core/workspace-brand";
 import { StartFrame } from "@/components/start-frame";
 import { sidebarCollapsed } from "@/lib/sidebar-state";
 import { guideHref } from "@/lib/user-guide";
@@ -149,7 +150,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // The count is the number of things Home lists (no page fails over a badge: 0 where it cannot be read). Not awaited: the
   // shell and the page paint first and the badge fills in when the read finishes (the read is shared with Home's own).
   const due = waitingForYouOnce(actor).then((w) => w.count, () => 0);
-  const [profiles, practice, trial, overLimit, upgrade, installationAdmin, pinned, dashboardsHref, offersTrials, installationLines, workspaceLines, appearance, collapsed, demoOn, settings, roles, plan] = await Promise.all([
+  const [profiles, practice, trial, overLimit, upgrade, installationAdmin, pinned, dashboardsHref, offersTrials, installationLines, workspaceLines, appearance, collapsed, demoOn, settings, roles, plan, brand] = await Promise.all([
     // The demo's Viewing as picker offers all its made-up people, also while viewing as its Guest.
     demo ? getPeopleIn(workspaceId) : shown,
     // A Practice Workspace (spec 0063) says so on every page; nothing of the Setup Guide or feedback is offered there.
@@ -177,6 +178,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     demo ? demoRoles() : null,
     // Plan and billing in the menu: only where there is something to see. A failed read keeps the link.
     demo ? false : planInMenu(actor).catch(() => role === "owner" || role === "admin"),
+    // The Workspace's own look in the frame (spec 0098 decision 18): its default Theme's accent and fonts, and its logo.
+    frameBrand(actor),
   ]);
   // What the trial has used of its limits (spec 0040): Owners and Admins only, counts of this Workspace alone.
   const noSetup = { applies: false, shown: false, done: 0, total: 0, next: null };
@@ -237,17 +240,20 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       {!demo && !trial?.ended && <HomeScreenHint wait={setup.shown || firstSteps?.hidden === false} />}
     </>
   );
+  // The Workspace's colours and fonts, except in the high-contrast Appearance, which is the person's own and stays as it is.
+  const brandStyle = brand && appearance !== "contrast" ? (brand.vars as React.CSSProperties) : undefined;
   return (
     <html lang="en" data-appearance={appearance}>
       <head>
         <ThemeColour appearance={appearance} />
         <InterfaceFonts />
       </head>
-      <body className="min-h-screen bg-background font-sans antialiased">
+      <body className="min-h-screen bg-background font-sans antialiased" style={brandStyle}>
+        {brand?.fonts.map((href) => <link key={href} href={href} rel="stylesheet" precedence="theme-font" data-theme-font={href} />)}
         <PrefsScope visit={visitPrefs}>
         <PackOffers may={mayAddPack(actor)}>
         {/* What the menus list, not who may see what (phone-block.ts): the same reading of the request as the notice, so the first paint is right. */}
-        <AppShell phoneBlock={{ on: phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK), phone: isPhone(asks.get("sec-ch-ua-mobile"), asks.get("user-agent")) }} workspace={workspaceTree(role, packs)} settings={settingsGroups(role, packs)} pinned={pinned} due={due} dashboardsHref={dashboardsHref ?? undefined} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={collapsed} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>} upgrade={upgrade}>
+        <AppShell phoneBlock={{ on: phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK), phone: isPhone(asks.get("sec-ch-ua-mobile"), asks.get("user-agent")) }} workspace={workspaceTree(role, packs)} settings={settingsGroups(role, packs)} pinned={pinned} due={due} dashboardsHref={dashboardsHref ?? undefined} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={collapsed} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>} upgrade={upgrade} brand={brand ? { name: brand.name, logo: brand.logo } : null}>
           {trial?.ended ? (role === "owner" || role === "admin" ? <TrialEnded deletedAt={trial.deletedAt} cancelled={trial.cancelled} isOwner={role === "owner"} only={workspaces.length <= 1} workspaceExport={role === "owner" ? await workspaceExportState(actor, { sessionStartedAt: await sessionStartedAt() }).catch(() => null) : null} /> : <TrialEndedForMembers owner={trial.ownerName} cancelled={trial.cancelled} />) : children}
         </AppShell>
         </PackOffers>
