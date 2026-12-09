@@ -87,9 +87,9 @@ describe("Turnstile", () => {
   const FAIL = "2x0000000000000000000000000000000AA";
   const stub: typeof fetch = async (_u, init) => {
     const secret = (init?.body as URLSearchParams).get("secret");
-    return new Response(JSON.stringify({ success: secret === PASS }), { status: 200 });
+    return new Response(JSON.stringify({ success: secret === PASS, hostname: "ziffr.net", action: "agent-chat" }), { status: 200 });
   };
-  const cfg = (s: string) => ({ turnstileSecret: s, turnstileVerifyUrl: "https://example.invalid/siteverify" });
+  const cfg = (s: string) => ({ turnstileSecret: s, turnstileVerifyUrl: "https://example.invalid/siteverify", turnstileHostnames: ["ziffr.net"] });
   it("passes and fails by the secret, and fails closed on errors", async () => {
     expect(await verifyTurnstile("tok", null, cfg(PASS), stub)).toBe(true);
     expect(await verifyTurnstile("tok", null, cfg(FAIL), stub)).toBe(false);

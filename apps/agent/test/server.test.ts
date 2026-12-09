@@ -13,7 +13,7 @@ const ORIGIN = "https://ziffr.net";
 
 beforeAll(async () => {
   turnstile = createServer((req, res) => {
-    let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { res.end(JSON.stringify({ success: new URLSearchParams(b).get("secret") === "1x0000000000000000000000000000000AA" })); });
+    let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { res.end(JSON.stringify({ success: new URLSearchParams(b).get("secret") === "1x0000000000000000000000000000000AA", hostname: "ziffr.net", action: "agent-chat" })); });
   });
   await new Promise<void>((r) => turnstile.listen(0, r));
   const cfg = loadConfig({ SESSION_SECRET: "s", IP_SALT: "i", KILL_FILE: "/nonexistent/KILL", ZIFFR_TURNSTILE_SECRET: "1x0000000000000000000000000000000AA", TURNSTILE_VERIFY_URL: `http://127.0.0.1:${(turnstile.address() as AddressInfo).port}/` });

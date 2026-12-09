@@ -19,6 +19,8 @@ export interface Config {
   ipSalt: string;
   turnstileSecret: string;
   turnstileVerifyUrl: string;
+  /** Hostnames Turnstile may report for a passed check (the site the widget ran on). */
+  turnstileHostnames: string[];
   /** SQLite file for counters, usage, leads and the answer cache. */
   dbPath: string;
   /** Where the digest and chunks were built. */
@@ -50,6 +52,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     sessionSecret: need("SESSION_SECRET"),
     ipSalt: need("IP_SALT"),
     turnstileSecret: need("ZIFFR_TURNSTILE_SECRET"),
+    // localhost passes only when DEV_TURNSTILE_HOSTNAMES=1 (local tests), never by default.
+    turnstileHostnames: [...(env.TURNSTILE_HOSTNAMES ?? "ziffr.net,www.ziffr.net").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean), ...(env.DEV_TURNSTILE_HOSTNAMES === "1" ? ["localhost"] : [])],
     turnstileVerifyUrl: env.TURNSTILE_VERIFY_URL ?? "https://challenges.cloudflare.com/turnstile/v0/siteverify",
     dbPath: env.DB_PATH ?? "data/agent.sqlite",
     buildDir: env.BUILD_DIR ?? "build",
