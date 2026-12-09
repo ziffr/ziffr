@@ -30,10 +30,11 @@ const DEMO_LINK = <a href="/demo" className="font-medium text-foreground underli
 
 const PLAIN_LINK = "underline underline-offset-4 hover:text-foreground max-md:inline-flex max-md:min-h-11 max-md:items-center";
 
-/** Under the demo-only page: hosted Ziffr is the way to one's own numbers; the public source is the second line. */
+/** Under the demo-only page: hosted Ziffr is the way to one's own numbers; the public source is the second line. The link's
+ * class is how the visitor statistics of the demo count clicks on it (Plausible's tagged events; inert without that script). */
 const DEMO_ONLY_BELOW = (
   <>
-    <p>To use Ziffr with your own numbers, <a href="https://app.ziffr.net" className={cn(PLAIN_LINK, "font-medium text-foreground")}>start a free trial</a>.</p>
+    <p>To use Ziffr with your own numbers, <a href="https://app.ziffr.net" className={cn(PLAIN_LINK, "font-medium text-foreground", "plausible-event-name=Start+trial+click")}>start a free trial</a>.</p>
     <p className="mt-2">The code is public: <a href="https://github.com/ziffr/ziffr" className={PLAIN_LINK}>see it on GitHub</a>, or run Ziffr yourself.</p>
   </>
 );
