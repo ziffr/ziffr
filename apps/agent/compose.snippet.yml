@@ -32,6 +32,8 @@ services:
       - SESSION_SECRET
       - IP_SALT
       - ALLOWED_ORIGINS=https://ziffr.net,https://www.ziffr.net
+      # Without a booking link the agent does not offer the 'book a call' button and tells visitors to leave an email instead.
+      - BOOKING_URL=https://calendly.com/ziffr-intro/30min?utm_source=ziffr-chat
       - DAILY_CAP_USD=5
       - HOST=0.0.0.0
       - PORT=8787
