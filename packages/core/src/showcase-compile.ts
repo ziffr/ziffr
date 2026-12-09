@@ -299,7 +299,10 @@ export function compileWorkspace(file: ExpandedShowcase, ws: ShowcaseWorkspace, 
     return { metric: a.metric, by, condition: a.kind === "missing_after_due" ? { kind: a.kind } : a.kind === "at_or_above" || a.kind === "below" ? { kind: a.kind, value: String(a.value) } : { kind: a.kind, share: String(a.share) }, delivery: a.delivery ?? "usual" };
   });
   // A moment of a day for history: nine in the morning, never later than now (the newest period has not ended yet).
-  const at9 = (day: string, plusHours = 0) => { const t = new Date(Date.parse(`${day}T09:00:00.000Z`) + plusHours * 3_600_000).toISOString(); return t > ctx.now.toISOString() ? ctx.now.toISOString() : t; };
+  // A moment still in the future is held at the start of today (UTC), not at the clock: the same file must give the same history on
+  // every run of the day, or verify would find a difference only because time passed.
+  const capAt = `${ctx.now.toISOString().slice(0, 10)}T00:00:00.000Z`;
+  const at9 = (day: string, plusHours = 0) => { const t = new Date(Date.parse(`${day}T09:00:00.000Z`) + plusHours * 3_600_000).toISOString(); return t > capAt ? capAt : t; };
   const line = (metric: string, ago: number, what: string) => {
     const t = timeline.get(metric);
     const k = t ? t.periods.length - 1 - ago : -1;

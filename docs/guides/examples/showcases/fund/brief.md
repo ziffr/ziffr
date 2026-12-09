@@ -24,3 +24,9 @@ So: one company clearly ahead, one steady, one in decline (the weakest), one up 
 Look: the fund's blue (#1F4E79), a small logo, the Inter fonts.
 
 Connections: the fund wants a weekly Slack digest and a quarterly email. The companies send numbers from a spreadsheet and from their CRM.
+
+How the work goes (nothing is sent; all of it is records):
+
+- Every company has a "Monthly close" Workflow for ARR and net revenue retention. The finance lead fills them in; a fourth person in each company, the controller, approves.
+- The leader answered on time and its Approval is done. The weakest company has a Prompt for ARR that nobody has answered, with reminders already gone out, and an Approval for net revenue retention that is stuck. It also has an Alert on net revenue retention below 92 percent, made by its chief executive.
+- One company has a Stand-in: its chief executive covered the finance lead during a holiday month.
