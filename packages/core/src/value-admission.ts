@@ -3,7 +3,7 @@
 // every value passes (takeValue in submissions.ts), so no way in can miss it: a counter table with indexes, counted in
 // one locked database step (admit_values), so requests at the same moment share one count. Values sent by a Feed or
 // pasted (bulk intake) keep their own limits (feeds.ts, paste-values.ts) and count apart, against the Workspace's bulk limit,
-// so they never use up the room people's answers need. The demo is not counted here: everyone there acts as the same
+// so they never use up the room people's answers need; values that came by a form link are counted apart too (valuesPerWorkspaceLinks). The demo is not counted here: everyone there acts as the same
 // made-up people, so a shared count would let one visitor lock the others out; its per-visit budget holds. Visibility: the words
 // say nothing of how many values anyone else has sent.
 import { db } from "./db";
@@ -14,9 +14,9 @@ import { DEMO_WORKSPACE_ID } from "./team";
  * their own limits and are marked `bulk`) and the form link it came by (the Token's code), when it came by one. */
 export type Admitting = { workspaceId: string; personId: string | null; link: string | null; bulk?: boolean };
 
-/** The limits in effect: the Workspace's bulk limit for bulk intake, its people's limit for everything else. */
-async function limitsFor(bulk: boolean): Promise<{ workspace: number; person: number; link: number }> {
-  const [workspace, person, link] = await Promise.all([sendingLimit(bulk ? "valuesPerWorkspaceBulk" : "valuesPerWorkspace"), sendingLimit("valuesPerPerson"), sendingLimit("valuesPerFormLink")]);
+/** The limits in effect: the Workspace's bulk limit for bulk intake, its form links' limit for values that came by a link, its people's limit for everything else. The person's count is per Workspace. */
+async function limitsFor(bulk: boolean, byLink: boolean): Promise<{ workspace: number; person: number; link: number }> {
+  const [workspace, person, link] = await Promise.all([sendingLimit(bulk ? "valuesPerWorkspaceBulk" : byLink ? "valuesPerWorkspaceLinks" : "valuesPerWorkspace"), sendingLimit("valuesPerPerson"), sendingLimit("valuesPerFormLink")]);
   return { workspace, person, link };
 }
 
@@ -45,7 +45,7 @@ export type Admission = { ok: true } | { ok: false; retryAfter: number; detail: 
 export async function admitSubmitted(who: Admitting, count = 1, dry = false): Promise<Admission> {
   if (who.workspaceId === DEMO_WORKSPACE_ID) return { ok: true };
   const bulk = Boolean(who.bulk);
-  const l = await limitsFor(bulk);
+  const l = await limitsFor(bulk, who.link !== null);
   const { data, error } = await db().rpc("admit_values", {
     p_ws: who.workspaceId, p_person: who.personId, p_link: who.link, p_n: Math.max(1, Math.trunc(count)),
     p_ws_limit: l.workspace, p_person_limit: l.person, p_link_limit: l.link, p_dry: dry, p_bulk: bulk,
