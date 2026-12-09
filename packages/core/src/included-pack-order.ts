@@ -6,5 +6,5 @@
 export const INCLUDED_PACK_ORDER = [
   "ziffr/saas-metrics", "ziffr/online-shop", "ziffr/agency", "ziffr/sports-club", "ziffr/board-meeting",
   "ziffr/sales", "ziffr/sales-forecast", "ziffr/finance", "ziffr/people", "ziffr/customer-support", "ziffr/fulfilment",
-  "ziffr/workspace-usage", "ziffr/ziffr-operations",
+  "ziffr/workspace-usage", "ziffr/ziffr-operations", "ziffr/github-repository",
 ] as const;
