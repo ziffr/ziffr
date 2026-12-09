@@ -681,6 +681,12 @@ export class ZiffrError extends Error {
   }
 }
 
+/** Server faults worth another try, besides 429. */
+const RETRY_STATUSES = new Set([500, 502, 503, 504]);
+/** Growing wait in seconds before retry number `attempt` (0-based): 1, 2, 4, 8. */
+const backoff = (attempt: number) => 2 ** attempt;
+/** A little random extra, up to a quarter second in ms, so many programs do not return together. */
+const jitter = () => Math.random() * 250;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const newIdempotencyKey = () => globalThis.crypto.randomUUID();
 
@@ -1110,21 +1116,28 @@ export class Ziffr {
     const headers: Record<string, string> = { authorization: `Bearer ${this.key}`, accept: "application/json" };
     if (body !== undefined) headers["content-type"] = "application/json";
     if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
+    const repeatable = method === "GET" || Boolean(idempotencyKey);
     for (let attempt = 0; ; attempt++) {
       let res: Response;
       try {
         res = await this.fetcher(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
       } catch (e) {
-        throw new ZiffrError(0, "network", `Could not reach Ziffr: ${(e as Error).message}`);
+        const unreachable = new ZiffrError(0, "network", `Could not reach Ziffr: ${(e as Error).message}`);
+        const wait = backoff(attempt);
+        if (!repeatable || attempt >= this.maxRetries || wait > this.maxRetryWait) throw unreachable;
+        await sleep(wait * 1000 + jitter());
+        continue;
       }
       if (res.ok) return { body: (await res.json()) as T, headers: res.headers };
       const err = await res.json().catch(() => null) as { error?: { code?: string; message?: string } } | null;
       const retryAfter = res.headers.has("retry-after") ? Number(res.headers.get("retry-after")) : null;
       const error = new ZiffrError(res.status, err?.error?.code ?? "unknown", err?.error?.message ?? `Ziffr answered ${res.status}.`, retryAfter);
-      // Only a 429 is retried, and only GETs or submissions with an idempotency key: both are safe to repeat.
-      const wait = retryAfter ?? 1;
-      if (res.status !== 429 || attempt >= this.maxRetries || wait > this.maxRetryWait || (method !== "GET" && !idempotencyKey)) throw error;
-      await sleep(wait * 1000);
+      // A 429 and a server fault (500, 502, 503, 504) are retried, and only for GETs or submissions with an idempotency
+      // key: both are safe to repeat. Retry-After wins over the growing wait; 400, 401, 403, 404 and 409 never retry.
+      const retryable = res.status === 429 || RETRY_STATUSES.has(res.status);
+      const wait = retryAfter ?? (res.status === 429 ? 1 : backoff(attempt));
+      if (!retryable || attempt >= this.maxRetries || wait > this.maxRetryWait || !repeatable) throw error;
+      await sleep(wait * 1000 + (retryAfter === null && res.status !== 429 ? jitter() : 0));
     }
   }
 }

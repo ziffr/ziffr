@@ -28,7 +28,7 @@ console.log(result.status); // "recorded", or "awaiting_approval" for an unusual
 ## What it does for you
 
 - **Pages for you.** Every list has `list({ limit, cursor })` for one page and `all()` to iterate over every item.
-- **Waits out limits.** On a 429 it waits as long as the server's `Retry-After` says and tries again, up to `maxRetries` (default 3) and `maxRetryWait` seconds (default 60). A longer wait, such as the daily limit on values, throws at once.
+- **Waits out limits.** On a 429 it waits as long as the server's `Retry-After` says and tries again, up to `maxRetries` (default 3) and `maxRetryWait` seconds (default 60). A longer wait, such as the daily limit on values, throws at once. When Ziffr cannot be reached (a network error, or a 500, 502, 503 or 504), a GET and a submission with an idempotency key are tried again after 1, 2, 4 and 8 seconds, with the same bounds and `Retry-After` honoured; a call without a key, and a 400, 401, 403, 404 or 409, are never repeated.
 - **Never makes a Metric twice.** `metrics.create` sends a fresh idempotency key too; it needs a key with "Create metrics", and the Metric belongs to the key's creator.
 - **Never records a value twice.** Each `submit` sends a fresh idempotency key, so its own retries are safe. To make retries across runs of your program safe too, pass your own: `submit("orders", { value: 42 }, { idempotencyKey: "orders-2026-11" })`. A repeat with the same key and value gets the first answer back, with `replayed: true`.
 - **One kind of error.** Every failure is a `ZiffrError` with the HTTP `status` and the API's stable `code` (`not_found`, `forbidden`, `locked`, `rate_limited`, and so on; `network` when Ziffr could not be reached).
