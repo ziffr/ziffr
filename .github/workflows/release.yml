@@ -298,7 +298,7 @@ jobs:
         run: gh workflow run docs.yml -R "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"
 
   # The MIT packages others build on (@ziffr/sdk, @ziffr/figures, @ziffr/feed-kit, @ziffr/mcp, @ziffr/feed-sql,
-  # @ziffr/design-tokens) carry the product's version from 0.12.0 on, written into them here and never committed (their
+  # @ziffr/feed-github, @ziffr/design-tokens) carry the product's version from 0.12.0 on, written into them here and never committed (their
   # package.json says 0.0.0-dev). main's CI tested each on this commit, those that call Ziffr against the running app.
   # Packed in a job of its own, with no OIDC token and no environment while dependencies install and build.
   pack:
@@ -323,8 +323,8 @@ jobs:
           VERSION: ${{ needs.tag.outputs.version }}
         # Every package gets the version first, so pnpm pack writes it where a package says workspace:* of another.
         run: |
-          for p in sdk figures feed-kit mcp feed-sql design-tokens; do (cd "packages/$p" && npm pkg set "version=$VERSION"); done
-          for p in sdk figures feed-kit mcp feed-sql design-tokens; do
+          for p in sdk figures feed-kit mcp feed-sql feed-github design-tokens; do (cd "packages/$p" && npm pkg set "version=$VERSION"); done
+          for p in sdk figures feed-kit mcp feed-sql feed-github design-tokens; do
             pnpm --filter "@ziffr/$p" build
             (cd "packages/$p" && pnpm pack --pack-destination "$RUNNER_TEMP/pack/$p")
           done
@@ -369,7 +369,7 @@ jobs:
         # no token to store or leak. No registry-url above, as setup-node would write an .npmrc that asks for a token.
         # A version npm has already (a job run again) is left as it is: npm never takes the same version twice.
         run: |
-          for p in sdk figures feed-kit mcp feed-sql design-tokens; do
+          for p in sdk figures feed-kit mcp feed-sql feed-github design-tokens; do
             if npm view "@ziffr/$p@$VERSION" version > /dev/null 2>&1; then echo "@ziffr/$p@$VERSION is published already."; continue; fi
             npx -y npm@11.6.2 publish "$RUNNER_TEMP/pack/$p"/*.tgz --provenance --access public
           done
