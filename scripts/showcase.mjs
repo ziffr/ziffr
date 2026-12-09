@@ -1,5 +1,5 @@
 // `pnpm showcase <command>`: the Showcase kit's check, vocabulary and explain (packages/showcase, built first) and the Runner's
-// apply, reset and teardown (packages/core, which needs the database and the core's TypeScript, so it is loaded through Vite).
+// apply, reset, teardown and verify (packages/core, which needs the database and the core's TypeScript, so it is loaded through Vite).
 import { spawnSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 
-if (["apply", "reset", "teardown"].includes(args[0] ?? "")) {
+if (["apply", "reset", "teardown", "verify"].includes(args[0] ?? "")) {
   const { createServer } = await import("vite");
   const server = await createServer({
     root, configFile: false, appType: "custom", logLevel: "error",
