@@ -75,7 +75,7 @@ export function renderBookingMail(b: Booking, nowMs: number): { subject: string;
   const join = httpsUrl(b.joinUrl), resched = httpsUrl(b.rescheduleUrl), cancel = httpsUrl(b.cancelUrl);
   const when = `${w.day}, ${w.time} (${w.long})`;
   const text = [hello, "", "Thank you for booking a call. I am Stefan, the founder of Ziffr.", "",
-    "I worked in BI for over 10 years, and I believe in it. As a COO I had a great BI system, and I still had to chase numbers: customer satisfaction, NPS, bug counts, time to hire. Ziffr is what I built for those numbers. I am looking forward to our conversation.", "", `When: ${when}`,
+    "I worked in BI for over 10 years, and I believe in it. As a COO I had a great BI system, but I still had to chase numbers that were not in it: customer satisfaction, NPS, bug counts, time to hire, and confidential ones such as compensation and quota attainment targets, which is exactly why they were not in the BI system. Ziffr is what I built for those numbers. I am looking forward to our conversation.", "", `When: ${when}`,
     join ? `How to join: ${join}` : "How to join: the link is in the confirmation mail from Calendly.", "",
     "What we will talk about: the numbers you want to keep track of, and whether Ziffr fits. You do not need to prepare anything.", "",
     "The calendar file is attached: open it to put the call in your calendar.", "",
@@ -92,7 +92,7 @@ export function renderBookingMail(b: Booking, nowMs: number): { subject: string;
 <p style="margin:0 0 20px;font-size:22px;font-weight:700;letter-spacing:-0.3px">Ziffr</p>
 <p style="${p}">${esc(hello)}</p>
 <p style="${p}">Thank you for booking a call. I am Stefan, the founder of Ziffr.</p>
-<p style="${p}">I worked in BI for over 10 years, and I believe in it. As a COO I had a great BI system, and I still had to chase numbers: customer satisfaction, NPS, bug counts, time to hire. Ziffr is what I built for those numbers. I am looking forward to our conversation.</p>
+<p style="${p}">I worked in BI for over 10 years, and I believe in it. As a COO I had a great BI system, but I still had to chase numbers that were not in it: customer satisfaction, NPS, bug counts, time to hire, and confidential ones such as compensation and quota attainment targets, which is exactly why they were not in the BI system. Ziffr is what I built for those numbers. I am looking forward to our conversation.</p>
 <p style="margin:0 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280" class="muted">When</p>
 <p style="margin:0 0 16px;font-size:18px;font-weight:600;line-height:1.4">${esc(w.day)}, ${esc(w.time)}<br><span style="font-size:14px;font-weight:400;color:#6b7280" class="muted">${esc(w.long)}</span></p>
 ${btn}${!join ? `<p style="${p}">How to join: the link is in the confirmation mail from Calendly.</p>` : ""}
