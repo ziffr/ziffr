@@ -12,6 +12,7 @@
 // fixed words, leaves here. A read that fails throws, so that nobody is sent a Tip on a guess.
 // The Installation Admin's switch (off by default; tipsOn): while it is off nobody is asked, nothing is offered and no new
 // yes is taken. nextTip does not look at it: whoever sends must call tipsOn first.
+import { isDeepStrictEqual } from "node:util";
 import { Forbidden, type Actor, type WorkspaceRoleName } from "./actor";
 import { visibleDashboards, visibleMetricIdsStrict } from "./access";
 import { db } from "./db";
@@ -25,6 +26,7 @@ import { assertRoomToInvite, PeopleAllowanceReached } from "./people-allowance";
 import { remoteMcpEnabled } from "./remote-mcp-on";
 import { ServerFault } from "./server-fault";
 import { settingsInEffect } from "./settings-in-effect";
+import { STARTER_THEME } from "./standard-themes";
 import { slackSends } from "./slack-send";
 import { spreadsheetLinksOn } from "./spreadsheet-links";
 import { mayTakeSnapshot } from "./snapshots";
@@ -37,6 +39,7 @@ import { trialEnded } from "./trials";
 import { personBlocked } from "./user-block";
 import { whatsAppSends } from "./whatsapp-send";
 import { getMetrics } from "./workspace-data";
+import { openWorkflowRows } from "./workflow-rows";
 
 const FAILED = "Ziffr could not read your tips. Try again in a moment.";
 
@@ -315,6 +318,76 @@ const RULES: Record<TipId, Rule> = {
     used: (c) => has(db().from("spreadsheet_links").select("id").in("workspace_id", c.ids).eq("person_id", c.personId).limit(1)),
     // The Metric has to be in a Workspace whose Owner left the links on. The demo and Practice Workspaces are not in `places`.
     can: (c) => anyPlace(c.places, async (actor) => (await spreadsheetLinksOn(actor)) && seesAMetricIn(actor)),
+  },
+  "one-message": {
+    used: (c) => has(db().from("deliveries").select("id").in("workspace_id", c.ids).eq("recipient_id", c.personId).eq("kind", "prompt").eq("combined", true).limit(1)),
+    // Asked for several Metrics by the same way lately: a Combined Prompt would bring them in one message.
+    can: async (c) => {
+      const since = new Date(c.now.getTime() - ASKED_DAYS * 86_400_000).toISOString();
+      const rows = (await read(db().from("prompts").select("metric_id, source").in("workspace_id", c.ids).eq("submitter_id", c.personId).gte("sent_at", since).limit(500))) ?? [];
+      const by = new Map<string, Set<unknown>>();
+      for (const r of rows) by.set(r.source as string, (by.get(r.source as string) ?? new Set()).add(r.metric_id));
+      return [...by.values()].some((metrics) => metrics.size >= 2);
+    },
+  },
+  "view-link": {
+    used: (c) => has(db().from("view_links").select("id").in("workspace_id", c.ids).eq("created_by", c.personId).limit(1)),
+    // Only a dashboard's owner may make a View Link.
+    can: (c) => has(db().from("dashboards").select("id").in("workspace_id", c.ids).eq("owner_id", c.personId).limit(1)),
+  },
+  "who-sees-what": {
+    // Shares and Groups keep no maker, so the audit trail tells.
+    used: (c) => has(db().from("audit_events").select("id").in("workspace_id", c.ids).eq("actor_id", c.personId).in("kind", ["share.granted", "group.created"]).limit(1)),
+    // An Owner or Admin of a Workspace with company.
+    can: async (c) => {
+      const ids = managed(c).map((a) => a.workspaceId);
+      return ids.length > 0 && has(db().from("memberships").select("user_id").in("workspace_id", ids).neq("user_id", c.personId).limit(1));
+    },
+  },
+  approval: {
+    // An Approve step in a Workflow of a Workspace they manage (the steps are sealed in the row).
+    used: async (c) => {
+      for (const a of managed(c)) {
+        const rows = await openWorkflowRows(a.workspaceId, (await read(db().from("workflows").select("id, config").eq("workspace_id", a.workspaceId))) ?? []);
+        for (const r of rows) {
+          const steps = (r.config as { steps?: { type?: string }[] } | null)?.steps;
+          if (Array.isArray(steps) && steps.some((st) => st?.type === "approve")) return true;
+        }
+      }
+      return false;
+    },
+    can: async (c) => managed(c).length > 0,
+  },
+  feeds: {
+    used: async (c) => (await has(db().from("feeds").select("person_id").in("workspace_id", c.ids).eq("created_by", c.personId).is("deleted_at", null).limit(1)))
+      || has(db().from("access_keys").select("id").in("workspace_id", c.ids).eq("created_by", c.personId).eq("kind", "program").limit(1)),
+    can: async (c) => managed(c).length > 0,
+  },
+  compare: {
+    // Made one: a widget of theirs with a comparison chosen.
+    used: async (c) => {
+      const rows = (await read(db().from("widgets").select("settings").in("workspace_id", c.ids).eq("owner_id", c.personId).limit(500))) ?? [];
+      return rows.some((r) => Array.isArray((r.settings as { compare?: unknown } | null)?.compare) && ((r.settings as { compare: unknown[] }).compare.length > 0));
+    },
+    // A Metric of their own with values for two periods or more.
+    can: async (c) => {
+      const mine = (await ownMetrics(c)).map((m) => m.id as number);
+      if (!mine.length) return false;
+      const rows = (await read(db().from("observations").select("metric_id, period_start").in("metric_id", mine).limit(2000))) ?? [];
+      const by = new Map<unknown, Set<unknown>>();
+      for (const r of rows) by.set(r.metric_id, (by.get(r.metric_id) ?? new Set()).add(r.period_start));
+      return [...by.values()].some((p) => p.size >= 2);
+    },
+  },
+  theme: {
+    // Every Workspace starts with the standard Theme; one that differs from it is their own.
+    used: async (c) => {
+      const ids = c.places.filter((a) => a.role === "owner").map((a) => a.workspaceId);
+      if (!ids.length) return false;
+      const rows = (await read(db().from("themes").select("name, tokens, slides").in("workspace_id", ids))) ?? [];
+      return rows.some((t) => t.name !== STARTER_THEME.name || !isDeepStrictEqual(t.tokens, STARTER_THEME.tokens) || !isDeepStrictEqual(t.slides, STARTER_THEME.slides));
+    },
+    can: async (c) => c.places.some((a) => a.role === "owner"),
   },
 };
 

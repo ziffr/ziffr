@@ -1,6 +1,6 @@
 // The Tips (GLOSSARY: Tip; spec 0091): the fixed list, in the order they are chosen, with their words, the rhythm and how
 // the Installation Admin's switch is read.
-// Pure. Content is code: a new Tip comes with a release, added at the end once the first have gone out. The words are the same for everyone and name
+// Pure. Content is code: a new Tip comes with a release, added at the end once the first have gone out (nothing had been sent when the order was last changed; ids never change). The words are the same for everyone and name
 // no Metric, value, Workspace or person; each button opens a screen that asks for sign-in as usual, and any other link is a
 // public page that is the same for everyone.
 
@@ -14,7 +14,8 @@ export const tipsByDefaultForTrials = (settings: Record<string, string | undefin
 
 /** A Tip's id, as stored with what a person was sent. Never reuse or rename one. */
 export type TipId = "pack" | "report" | "reply" | "chat-app" | "your-way" | "spreadsheet" | "colleagues" | "stand-in" | "alert"
-  | "history" | "snapshot" | "deck" | "assistant" | "assistant-ideas" | "spreadsheet-link";
+  | "history" | "snapshot" | "deck" | "assistant" | "assistant-ideas" | "spreadsheet-link" | "one-message" | "view-link"
+  | "who-sees-what" | "approval" | "feeds" | "compare" | "theme";
 
 /** One Tip: a heading, a few sentences, one button and the screen it opens. */
 export type Tip = { id: TipId; heading: string; text: string; button: string; path: string;
@@ -41,29 +42,28 @@ export const TIPS: readonly Tip[] = [
     picture: picture("pack", "Use this pack is pressed on the Sales Pack. Ziffr then says Sales is set up, with a dashboard and slides to open."),
   },
   {
-    id: "report", heading: "Bring your report with you", button: "Import a Pack", path: "/settings/packs",
-    text: "Have a monthly report in PowerPoint or PDF? Give it to your AI assistant with our instructions, and it writes a Pack with your Metrics, a dashboard and slides. Check the result before you rely on it.",
-    more: { url: "https://docs.ziffr.net/packs-and-themes/powerpoint-to-pack/", label: "Read the instructions" },
-    film: film("p9R7xDtNkoo"),
-    picture: picture("report", "A Pack file is chosen. Ziffr lists everything the Pack brings before anything is added."),
-  },
-  {
     id: "reply", heading: "Just reply with the number", button: "See how you are asked", path: "/settings/deliveries",
     text: "When Ziffr asks you for a number, you can answer the message itself. Type the number and send it: there is nothing to open and nothing to sign in to.",
     film: film("KRuiNppYG3E"),
     picture: picture("reply", "An email from Ziffr asks for this week's number of orders and says to reply with it. After the reply 158, a second email says it is recorded."),
   },
   {
+    id: "one-message", heading: "Answer several numbers in one message", button: "See how you are asked", path: "/settings/deliveries",
+    text: "When several numbers are due together, Ziffr asks for them in one message. Reply with one line for each number, and add a few words under a number to say what is behind it.",
+    film: film("eR5dt01idpM"),
+    picture: picture("one-message", "In one message listing three numbers, a reply with one line for each is sent. Ziffr then answers that all three are recorded."),
+  },
+  {
+    id: "assistant", heading: "Ask your assistant about your numbers", button: "Connect an assistant", path: "/settings/assistants",
+    text: "Connect Claude or another assistant to Ziffr and ask about your numbers in plain words. It sees no more than you do, and you can disconnect it at any time.",
+    film: film("WCkFnTuNkNY"),
+    picture: picture("assistant", "The Assistants settings show how to connect Claude: the address of your Ziffr, to add there as a custom connector, is marked."),
+  },
+  {
     id: "chat-app", heading: "Send your numbers from your chat app", button: "Choose your chat app", path: "/settings/deliveries",
     text: "Ziffr can ask you where you already chat with your team. Choose your chat app once, then answer there in a few seconds.",
     film: film("fwEqxitpAyM"),
     picture: picture("chat-app", "On Your channels, Connect is pressed beside Telegram, then Connect Telegram. An Open Telegram button appears, with the words to tap Start."),
-  },
-  {
-    id: "your-way", heading: "Be asked your way", button: "Choose how you are asked", path: "/settings/deliveries",
-    text: "Choose where Ziffr reaches you, and set quiet hours so nothing arrives at night.",
-    film: film("vD2SDvFMKxs"),
-    picture: picture("your-way", "On Your channels, Email is chosen for everything, and quiet hours are set from 18:00 to 08:00."),
   },
   {
     id: "spreadsheet", heading: "Drop a spreadsheet in", button: "Add your values", path: "/paste-values",
@@ -76,6 +76,25 @@ export const TIPS: readonly Tip[] = [
     text: "Invite the people who know the numbers. Each sees only what their role and your sharing allow.",
     film: film("Y45egJNRD4w"),
     picture: picture("colleagues", "In Members and Groups, Invite is pressed. The invited colleague then shows in the list, with the invitation emailed."),
+  },
+  {
+    id: "report", heading: "Bring your report with you", button: "Import a Pack", path: "/settings/packs",
+    text: "Have a monthly report in PowerPoint or PDF? Give it to your AI assistant with our instructions, and it writes a Pack with your Metrics, a dashboard and slides. Check the result before you rely on it.",
+    more: { url: "https://docs.ziffr.net/packs-and-themes/powerpoint-to-pack/", label: "Read the instructions" },
+    film: film("p9R7xDtNkoo"),
+    picture: picture("report", "A Pack file is chosen. Ziffr lists everything the Pack brings before anything is added."),
+  },
+  {
+    id: "view-link", heading: "Share a dashboard without an account", button: "Open your dashboards", path: "/dashboards",
+    text: "A View Link shows one dashboard to someone outside your team, such as a board member. They need no account and cannot change anything. You choose until when it works and can stop it at any time.",
+    film: film("n0-WarK5CEM"),
+    picture: picture("view-link", "On a dashboard, View links is chosen from the menu. A name and an end date are set, and the link is made."),
+  },
+  {
+    id: "who-sees-what", heading: "Decide who sees what", button: "Open Members and Groups", path: "/team",
+    text: "A Group is a named set of people. Share a dashboard with a Group, and its people see that dashboard and the Metrics on it, and nothing else.",
+    film: film("BD-cxDz7Bm0"),
+    picture: picture("who-sees-what", "Share is pressed on a dashboard. The Group Marketing is set to Viewer, and Ziffr says what its people will newly see."),
   },
   {
     id: "stand-in", heading: "Going on holiday? Name a Stand-in", button: "Open your Metrics", path: "/metrics",
@@ -108,10 +127,10 @@ export const TIPS: readonly Tip[] = [
     picture: picture("deck", "On a dashboard, Make a deck is pressed, then Make deck. Ziffr opens the new deck with its slides."),
   },
   {
-    id: "assistant", heading: "Ask your assistant about your numbers", button: "Connect an assistant", path: "/settings/assistants",
-    text: "Connect Claude or another assistant to Ziffr and ask about your numbers in plain words. It sees no more than you do, and you can disconnect it at any time.",
-    film: film("WCkFnTuNkNY"),
-    picture: picture("assistant", "The Assistants settings show how to connect Claude: the address of your Ziffr, to add there as a custom connector, is marked."),
+    id: "your-way", heading: "Be asked your way", button: "Choose how you are asked", path: "/settings/deliveries",
+    text: "Choose where Ziffr reaches you, and set quiet hours so nothing arrives at night.",
+    film: film("vD2SDvFMKxs"),
+    picture: picture("your-way", "On Your channels, Email is chosen for everything, and quiet hours are set from 18:00 to 08:00."),
   },
   {
     id: "assistant-ideas", heading: "Three things to ask your assistant", button: "See your assistants", path: "/settings/assistants",
@@ -124,6 +143,30 @@ export const TIPS: readonly Tip[] = [
     text: "Tick the Metrics you need and press Use in a spreadsheet. Google Sheets or Excel then reads them through a private address; it is not live, so numbers arrive when the spreadsheet reloads.",
     film: film("h3duI2JrUr4"),
     picture: picture("spreadsheet-link", "Use in a spreadsheet is pressed for ticked Metrics and the formula is copied. In an example spreadsheet the values then appear."),
+  },
+  {
+    id: "approval", heading: "Check it before it counts", button: "Open your Workflows", path: "/workflows",
+    text: "Add an Approve step to a Workflow and choose who checks. A new value is marked not approved yet until that second person has approved it, or sent it back.",
+    film: film("h_HT7YQcjCA"),
+    picture: picture("approval", "A recorded value is marked not approved yet. The approver finds it waiting on Home and approves it, and it counts."),
+  },
+  {
+    id: "feeds", heading: "Let your systems send the numbers", button: "Set up a Feed", path: "/settings/feeds",
+    text: "A Feed lets another system, such as a CRM or a data warehouse, send values into Ziffr by itself, so nobody has to be asked. The record shows where each value came from.",
+    film: film("jM_520cUlrA"),
+    picture: picture("feeds", "A system sends a value for Orders shipped. Ziffr answers that it is recorded."),
+  },
+  {
+    id: "compare", heading: "See this month against last", button: "Open your dashboards", path: "/dashboards",
+    text: "Under each number on a dashboard, Ziffr says how it changed against the period before and against a year earlier. Choose other comparisons, such as quarter on quarter, in the widget's menu.",
+    film: film("AKgJ5GDwVOc"),
+    picture: picture("compare", "In a widget's menu, Comparisons is chosen and quarter on quarter is ticked. The change then shows under the number."),
+  },
+  {
+    id: "theme", heading: "Make it look like your company", button: "Open Themes", path: "/themes",
+    text: "A Theme is the look of your dashboards and decks. Start from a standard one, add your colours, logo and footer, and make it your team's default.",
+    film: film("a5jLiSm-XSQ"),
+    picture: picture("theme", "A Theme is made the team default. Dashboards and decks then wear its colours."),
   },
 ];
 
