@@ -166,14 +166,24 @@ Whoever runs your Ziffr can change the first two. Send many numbers in one call 
 
 ### When Ziffr is down: the ready Feed templates
 
-Every ready Feed template sends its values with an `Idempotency-Key` made from the figures, so the same figures always send the same key. The send is a loop of four nodes:
+Every ready Feed template sends its values with an `Idempotency-Key` made from the figures, so the same figures always send the same key. The send is a loop of four nodes, and a fifth is asked once at the end:
 
 1. **Send to Ziffr** sends the values and keeps the whole answer, whatever its status.
-2. **What now** reads the answer. After a lost answer or a 429, 500, 502, 503 or 504 it waits the `Retry-After` seconds when Ziffr sent them, else 30 seconds, doubling up to 10 minutes. After a 409 it waits the `Retry-After` seconds, else 5, because the first call with that key may still run. It never makes a new key for the same numbers.
+2. **What now** reads the answer. After a lost answer or a 429, 500, 502, 503 or 504 it waits the `Retry-After` seconds when Ziffr sent them, else 30 seconds, doubling up to 10 minutes. After a 409 `in_progress` it waits the `Retry-After` seconds, else 5, because the first call with that key still runs, and writes `items_done` to the run log. Any other 409 is waited out the same way. It never makes a new key for the same numbers.
 3. **Wait to try again** waits, then **Send to Ziffr** sends the same values with the same key again.
-4. After about 150 tries (roughly 24 hours) the run gives up. It also stops at once on 400, 401, 403 and 404, on a 409 with the code `idempotency_conflict`, and when a value in a 200 answer was refused.
+4. After about 150 tries (roughly 24 hours) the run gives up, after asking Ziffr what the key recorded. It also stops at once on 400, 401, 403 and 404, on a 409 with the code `idempotency_conflict`, and when a value in a 200 answer was refused.
 
 **Ziffr did not take the values** is the one node where a failed delivery ends. It fails the run with the reason, key included, so n8n's Error Trigger or an error workflow can tell you. To send a Slack message or a mail yourself, open that node, turn on its setting that continues after an error, and wire it on. Values recorded, waiting for approval or proposed as a correction count as taken.
+
+#### What a crash looks like
+
+Say Ziffr dies after taking 34 of 40 values.
+
+1. **Send to Ziffr** gets no answer, or a 502 or 503, and the run waits.
+2. Ziffr is back and the same values go out again with the same key. While the dead call's progress is fresh, Ziffr answers 409 `in_progress` with `items_done`. The run waits 5 seconds and writes how far Ziffr got into the run log.
+3. After 60 seconds without progress Ziffr keeps the 34 results, records the other 6 and answers 200. Nothing is counted twice.
+4. If the run gives up, **What Ziffr recorded** asks `GET /api/v1/idempotency/{key}`, and **Ziffr did not take the values** says "Ziffr has 34 of 40 items recorded" and names the refused items. Fix those by hand and do not send the recorded ones again. If that lookup fails too, the error shows the plain reason.
+5. A 409 `idempotency_conflict` stops the run at once: "The same Idempotency-Key was used for other numbers."
 
 ## Zapier
 

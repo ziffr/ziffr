@@ -2,12 +2,13 @@
 // no n8n and no account: the shape of each file, and a run of its Code nodes against the Webhook fixtures, signed with a
 // test secret. What the other system does is tried by hand and written in each template's README.
 import { readFileSync, readdirSync } from "node:fs";
+import http from "node:http";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 import { signWebhookBody, verifyWebhookSignature } from "./webhook-send";
 
 type Param = Record<string, unknown>;
-type N8nNode = { id: string; name: string; type: string; parameters: Param };
+type N8nNode = { id: string; name: string; type: string; parameters: Param; onError?: string };
 type Workflow = { nodes: N8nNode[]; connections: Record<string, { main: { node: string }[][] }> };
 
 const dir = new URL("../../../docs/automations/", import.meta.url);
@@ -189,7 +190,7 @@ describe("Feed templates ride out Ziffr being down (node What now)", () => {
   const now = async (answer: Param, runIndex = 0) => {
     const code = String(wf.nodes.find((n) => n.name === "What now")!.parameters.jsCode);
     const shapedItem = { json: { items: [{ metric: "x", value: 1 }], key: "k-1" } };
-    const fn = vm.runInNewContext(`(async function(){${code}})`, { $input: { first: () => ({ json: answer }) }, $: () => ({ first: () => shapedItem }), $runIndex: runIndex, Math, Number, String, Array, Object }) as () => Promise<{ json: Param }[]>;
+    const fn = vm.runInNewContext(`(async function(){${code}})`, { $input: { first: () => ({ json: answer }) }, $: () => ({ first: () => shapedItem }), $runIndex: runIndex, Math, Number, String, Array, Object, console: { log: () => {} } }) as () => Promise<{ json: Param }[]>;
     return (await fn())[0].json;
   };
   const reply = (statusCode: number, body: Param = {}, headers: Param = {}) => ({ statusCode, headers, body });
@@ -206,9 +207,13 @@ describe("Feed templates ride out Ziffr being down (node What now)", () => {
   });
   it("stops at once on 400, 401, 403, 404 and a 409 idempotency_conflict, and after 150 tries", async () => {
     for (const status of [400, 401, 403, 404]) expect((await now(reply(status, { error: { code: "x", message: "no" } }))).action).toBe("stop");
-    expect(await now(reply(409, { error: { code: "idempotency_conflict", message: "other items" } }))).toMatchObject({ action: "stop", why: expect.stringContaining("idempotency_conflict") });
+    expect(await now(reply(409, { error: { code: "idempotency_conflict", message: "other items" } }))).toMatchObject({ action: "stop", why: expect.stringContaining("The same Idempotency-Key was used for other numbers") });
     expect((await now(reply(503), 148)).action).toBe("wait");
-    expect((await now(reply(503), 149)).action).toBe("stop");
+    expect((await now(reply(503), 149)).action).toBe("lookup");
+  });
+  it("waits on 409 in_progress for Retry-After (5 when missing) and reports items_done", async () => {
+    expect(await now(reply(409, { error: { code: "in_progress", items_done: 34 } }, { "retry-after": "5" }))).toMatchObject({ action: "wait", waitSeconds: 5, progress: expect.stringContaining("34 of 1") });
+    expect((await now(reply(409, { error: { code: "in_progress", items_done: 0 } }))).waitSeconds).toBe(5);
   });
   it("is done on a 2xx, and stops when a value was refused", async () => {
     expect((await now(reply(200, { results: [{ status: "recorded" }, { status: "locked" }] }))).action).toBe("done");
@@ -219,11 +224,77 @@ describe("Feed templates ride out Ziffr being down (node What now)", () => {
   });
 });
 
+describe("Feed templates after a crash: a fake Ziffr answers the real codes", () => {
+  const wf = load("google-sheets-feed.json");
+  const code = (name: string) => String(wf.nodes.find((n) => n.name === name)!.parameters.jsCode);
+  const shapedItem = { json: { items: [{ metric: "a", value: 1 }, { metric: "b", value: 2 }, { metric: "c", value: 3 }], key: "crm/2026-12-09" } };
+  /** n8n's "Send to Ziffr" (full answer, never fails on a status) against the fake server, then "What now". */
+  async function send(base: string, runIndex: number) {
+    const r = await fetch(`${base}/api/v1/feed/observations`, { method: "POST", headers: { "idempotency-key": shapedItem.json.key, "content-type": "application/json" }, body: "{}" });
+    const answer = { statusCode: r.status, headers: Object.fromEntries(r.headers), body: await r.json() };
+    const fn = vm.runInNewContext(`(async function(){${code("What now")}})`, { $input: { first: () => ({ json: answer }) }, $: () => ({ first: () => shapedItem }), $runIndex: runIndex, Math, Number, String, Array, Object, console: { log: () => {} } }) as () => Promise<{ json: Param }[]>;
+    return (await fn())[0].json;
+  }
+  /** The error node after "What Ziffr recorded" (a real GET to the fake status endpoint, like the HTTP Request node). */
+  async function giveUp(base: string, what: Param) {
+    let lookup: Param;
+    try { const r = await fetch(`${base}/api/v1/idempotency/${encodeURIComponent(shapedItem.json.key)}`); lookup = { statusCode: r.status, headers: {}, body: await r.json() }; } catch (e) { lookup = { error: String(e) }; }
+    const fn = vm.runInNewContext(`(async function(){${code("Ziffr did not take the values")}})`, { $input: { first: () => ({ json: lookup }) }, $: () => ({ itemMatching: () => ({ json: what }) }), Number, String, Array, Object, Error }) as () => Promise<unknown>;
+    return fn();
+  }
+  const serve = async (handler: (req: http.IncomingMessage, res: http.ServerResponse) => void) => {
+    const server = http.createServer(handler);
+    await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+    return { base: `http://127.0.0.1:${(server.address() as { port: number }).port}`, close: () => new Promise((ok) => server.close(ok)) };
+  };
+  const reply = (res: http.ServerResponse, status: number, body: Param, headers: Record<string, string> = {}) => { res.writeHead(status, { "content-type": "application/json", ...headers }); res.end(JSON.stringify(body)); };
+
+  it("waits twice on 409 in_progress (Retry-After 5, items_done shown), then is done on the 200", async () => {
+    let calls = 0;
+    const fake = await serve((_req, res) => (++calls <= 2 ? reply(res, 409, { error: { code: "in_progress", message: "running", items_done: calls * 10 } }, { "retry-after": "5" }) : reply(res, 200, { results: [{ status: "recorded" }] })));
+    try {
+      const a = await send(fake.base, 0), b = await send(fake.base, 1), c = await send(fake.base, 2);
+      expect(a).toMatchObject({ action: "wait", waitSeconds: 5, progress: expect.stringContaining("10 of 3"), key: "crm/2026-12-09" });
+      expect(b).toMatchObject({ action: "wait", waitSeconds: 5, progress: expect.stringContaining("20 of 3") });
+      expect(c.action).toBe("done");
+    } finally { await fake.close(); }
+  });
+  it("stops at once on 409 idempotency_conflict, saying the key was used for other numbers", async () => {
+    const fake = await serve((_req, res) => reply(res, 409, { error: { code: "idempotency_conflict", message: "other body" } }));
+    try { expect(await send(fake.base, 0)).toMatchObject({ action: "stop", why: "The same Idempotency-Key was used for other numbers. Key: crm/2026-12-09." }); } finally { await fake.close(); }
+  });
+  it("on give-up asks the status endpoint and reports items_done of items_total and the refused items", async () => {
+    const fake = await serve((req, res) => (req.url === "/api/v1/idempotency/crm%2F2026-12-09"
+      ? reply(res, 200, { state: "done", items_total: 3, items_done: 3, updated_at: "2026-12-09T10:00:00Z", results: [{ status: "recorded" }, { status: "refused", metric: "b", period: "2026-11-01", code: "locked", detail: "The period is locked." }, { status: "recorded" }] })
+      : reply(res, 404, { error: { code: "not_found", message: "Not found." } })));
+    try {
+      await expect(giveUp(fake.base, { action: "lookup", tries: 150, why: "Ziffr kept answering 503 for 150 tries. Key: crm/2026-12-09." })).rejects.toThrow(/try 150.*503.*3 of 3 items recorded.*Refused: b 2026-11-01 \(locked\): The period is locked\..*Do not send the recorded ones again/);
+    } finally { await fake.close(); }
+  });
+  it("falls back to the old message when the lookup itself fails or finds nothing", async () => {
+    const fake = await serve((_req, res) => reply(res, 404, { error: { code: "not_found", message: "Not found." } }));
+    const what = { action: "lookup", tries: 150, why: "Ziffr kept answering 503 for 150 tries. Key: k." };
+    const old = /^Ziffr did not take the values \(try 150\): Ziffr kept answering 503 for 150 tries\. Key: k\.$/;
+    try { await expect(giveUp(fake.base, what)).rejects.toThrow(old); } finally { await fake.close(); }
+    await expect(giveUp("http://127.0.0.1:1", what)).rejects.toThrow(old);
+  });
+  it("routes a give-up through the lookup and every other stop straight to the error node", () => {
+    const link = (from: string) => (wf.connections[from] as { main: { node: string }[][] }).main.map((o) => o.map((c) => c.node));
+    expect(link("Route")).toEqual([["Check the answers"], ["Wait to try again"], ["Ziffr did not take the values"], ["What Ziffr recorded"]]);
+    expect(link("What Ziffr recorded")).toEqual([["Ziffr did not take the values"]]);
+    const asked = wf.nodes.find((n) => n.name === "What Ziffr recorded")!;
+    expect(asked.parameters).toMatchObject({ method: "GET", authentication: "genericCredentialType", genericAuthType: "httpHeaderAuth" });
+    expect(String(asked.parameters.url)).toContain("/api/v1/idempotency/{{ encodeURIComponent($json.key) }}");
+    expect(JSON.stringify(asked)).toContain("Ziffr Feed Key");
+    expect(asked.onError).toBe("continueRegularOutput");
+  });
+});
+
 describe("stripe-feed.json and hubspot-feed.json: only reads, only figures", () => {
   for (const file of ["stripe-feed.json", "hubspot-feed.json"]) {
     it(`${file}: never writes to the other system, and runs once a month for the month that ended`, () => {
       const wf = load(file);
-      for (const n of wf.nodes.filter((x) => x.type === "n8n-nodes-base.httpRequest" && x.name !== "Send to Ziffr" && x.name !== "What is filled")) {
+      for (const n of wf.nodes.filter((x) => x.type === "n8n-nodes-base.httpRequest" && x.name !== "Send to Ziffr" && x.name !== "What is filled" && x.name !== "What Ziffr recorded")) {
         const method = String(n.parameters.method);
         const url = String(n.parameters.url);
         // Stripe is read with GET; HubSpot's search is a POST that only reads (its address says so).
@@ -526,14 +597,15 @@ describe("every Feed template meets the same contract", () => {
         for (;;) { seen.push(at); const next = wf.connections[at]?.main[0]?.[0]?.node; if (!next) break; at = next; }
         expect(seen.slice(1, 3)).toEqual(order);
         expect(seen.slice(-6)).toEqual(["Figures", "Shape values", "Send to Ziffr", "What now", "Route", "Check the answers"]);
-        // Route's three ways out: done, wait (back to Send to Ziffr with the same key), stop (the one named error node).
-        expect(wf.connections["Route"].main.map((o) => o.map((l) => l.node))).toEqual([["Check the answers"], ["Wait to try again"], ["Ziffr did not take the values"]]);
+        // Route's four ways out: done, wait (back to Send to Ziffr with the same key), stop (the one named error node), lookup (ask what Ziffr recorded, then the error node).
+        expect(wf.connections["Route"].main.map((o) => o.map((l) => l.node))).toEqual([["Check the answers"], ["Wait to try again"], ["Ziffr did not take the values"], ["What Ziffr recorded"]]);
+        expect(wf.connections["What Ziffr recorded"].main[0][0].node).toBe("Ziffr did not take the values");
         expect(wf.connections["Wait to try again"].main[0][0].node).toBe("Send to Ziffr");
-        expect(seen.length + 2).toBe(wf.nodes.filter((n) => n.type !== "n8n-nodes-base.stickyNote").length);
+        expect(seen.length + 3).toBe(wf.nodes.filter((n) => n.type !== "n8n-nodes-base.stickyNote").length);
       });
-      it("reaches Ziffr only through its two nodes, with the Feed Key in a credential, in UTC", () => {
+      it("reaches Ziffr only through its three nodes, with the Feed Key in a credential, in UTC", () => {
         const talksToZiffr = wf.nodes.filter((n) => JSON.stringify(n.parameters).includes("ziffrUrl")).map((n) => n.name).sort();
-        expect(talksToZiffr).toEqual(["Send to Ziffr", "Settings", "What is filled"]);
+        expect(talksToZiffr).toEqual(["Send to Ziffr", "Settings", "What Ziffr recorded", "What is filled"]);
         expect((wf as unknown as { settings: { timezone: string } }).settings.timezone).toBe("UTC");
       });
     });
