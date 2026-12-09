@@ -11,6 +11,7 @@ import type { Consent } from "./consent.ts";
 import type { MxResolver } from "./email-check.ts";
 import { searchDocs } from "./search.ts";
 import type { Cta, Video } from "./ctas.ts";
+import { looksNonEnglish } from "./language.ts";
 import { sourceLinks, type SourceLink } from "./docs-site.ts";
 import { PRICING_URL } from "./plans-page.ts";
 
@@ -27,6 +28,8 @@ export interface ChatContext {
   titles?: ReadonlyMap<string, string>;
   /** Videos the agent may offer; none when missing. */
   videos?: readonly Video[];
+  /** The note for visitors who write another language (see language.ts); none when missing. */
+  languageNote?: string;
   /** DNS resolver for the lead form's mail-domain check; tests pass a stub (default: the system resolver). */
   resolver?: MxResolver;
   /** The consent sentence; tests may replace it (default: content/consent.json). */
@@ -70,11 +73,15 @@ export async function handleChat(cx: ChatContext, who: { session: string; ipGrou
     const hit = cacheGet(cx.db, last, cx.hash);
     if (hit) return { status: 200, text: hit, sources: [], sourcePaths: [], refused: false, cached: true, costUsd: 0, ctas: [] };
   }
-  const stayAllowed = serverTurn > 1 && !(cx.db.prepare("SELECT stay_offered FROM sessions WHERE id = ?").get(who.session) as { stay_offered: number }).stay_offered;
+  const row = cx.db.prepare("SELECT stay_offered, non_english FROM sessions WHERE id = ?").get(who.session) as { stay_offered: number; non_english: number };
+  // Known non-English: an earlier turn said so, or a user turn here is mostly non-Latin script. The model's flag is added after the call.
+  const nonEnglish = !!row.non_english || turns.some((t) => t.role === "user" && looksNonEnglish(t.content));
+  const stayAllowed = serverTurn > 1 && !row.stay_offered && !nonEnglish;
   const res = await answer({
     client: cx.client, digest: cx.digest, search: (q) => searchDocs(cx.index, q), sessionTokens: state.tokens, sessionTokenCap: cx.cfg.sessionTokenCap, bookingUrl: cx.cfg.bookingUrl, videos: cx.videos,
-    stayInTouchAllowed: stayAllowed, consent: cx.consent,
+    stayInTouchAllowed: stayAllowed, consent: cx.consent, languageNote: cx.languageNote, nonEnglish,
   }, turns);
+  if (nonEnglish || res.nonEnglish) cx.db.prepare("UPDATE sessions SET non_english = 1 WHERE id = ?").run(who.session);
   if (res.ctas.some((c) => c.kind === "stay_in_touch")) cx.db.prepare("UPDATE sessions SET stay_offered = 1 WHERE id = ?").run(who.session);
   const alerts = recordUsage(cx.db, { session: who.session, ipHash: who.ipHash, inputTokens: res.inputTokens, outputTokens: res.outputTokens, cacheRead: res.cacheRead, cacheWrite: res.cacheWrite, costUsd: res.costUsd, turn: serverTurn, cut: res.cut }, cx.cfg.dailyCapUsd, nowMs);
   for (const a of alerts) console.warn(`Sales Agent: ${a}% of the daily spend cap reached.`);

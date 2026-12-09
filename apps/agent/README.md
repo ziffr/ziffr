@@ -9,6 +9,18 @@ A small Node 22 service behind the website's chat widget (spec `docs/specs/0099-
 - **Address checks** (`src/email-check.ts`): format, disposable domains (`content/disposable-domains.txt`), suspicious and gibberish shapes, then MX (else A/AAAA) with a 2 s timeout. Disposable and suspicious addresses answer the generic `invalid_email`; a domain that takes no mail, and any internal or reserved name (never looked up), answer the same `invalid_email`; the lookup uses public DNS servers only (`DNS_SERVERS`, default 1.1.1.1 and 8.8.8.8); a DNS timeout accepts the address with `mx_checked = 0`.
 - Refresh the disposable list rarely, by hand: `pnpm --filter @ziffr/agent build:disposable` (downloads once, commit the result).
 
+## English only for launch
+
+The system prompt says: always answer in English. For a visitor who writes another language the first reply ends with the sentence in `content/language-note.md` (edit or empty it, `LANGUAGE_NOTE_FILE` overrides the path, restart to pick it up). "Stay in touch" is never offered to such a visitor (its consent sentence is English only): enforced in code from the model's `visitor_wrote_non_english` flag on `suggest_next_step` and a script check (over 30% of letters outside Latin-1), stored per session. Prompt only: answering in English, the note once on the first reply, and spotting German, French or Spanish (only the model's flag sees those). Test pack: `pnpm --filter @ziffr/agent eval lang` (4 questions, real model, needs `ANTHROPIC_API_KEY` in that command only).
+
+## On/off switch
+
+The file `OFF` (`SWITCH_FILE`, default `/data/OFF`, next to the database) turns the chat off with no restart: `POST /session`, `/chat` and `/lead` then answer `503 {"enabled":false}` with no model call, Turnstile call or database write, and the website hides the chat button. `GET /status` answers `{"enabled":true|false}` (no token, CORS for the allowed origins, no-store, 120 a minute per address). The daily lead digest is unaffected.
+
+- In the container: `docker compose exec agent sh scripts/agent-switch.sh off` (also `on`, `status`).
+- On the host, against the volume: `SWITCH_FILE=<path to the volume>/OFF apps/agent/scripts/agent-switch.sh off`.
+- The daily spend cap is separate: when it trips mid-conversation the visitor sees the friendly hand-off, not "off".
+
 ## Scripts
 
 All read `DB_PATH` (default `data/agent.sqlite`).

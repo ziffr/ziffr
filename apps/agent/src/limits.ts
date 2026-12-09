@@ -5,7 +5,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { cappedTokens } from "./pricing.ts";
 
 /** The limits that are about one visitor address group. */
-export const IP_LIMITS = { requestsPerMinute: 12, conversationsPerDay: 20 } as const;
+export const IP_LIMITS = { requestsPerMinute: 12, conversationsPerDay: 20, statusPerMinute: 120 } as const;
 
 /** Adds one to a fixed-window counter and says whether it is still within `limit` (the call that goes over is refused). */
 export function hit(db: DatabaseSync, key: string, limit: number, windowS: number, nowMs: number): boolean {
@@ -22,6 +22,11 @@ export function ipRequestAllowed(db: DatabaseSync, group: string, nowMs: number)
   return hit(db, `ip-req:${group}`, IP_LIMITS.requestsPerMinute, 60, nowMs);
 }
 
+/** Counts one GET /status from an address group: generous (120 a minute), separate from the chat limit. False when over it. */
+export function ipStatusAllowed(db: DatabaseSync, group: string, nowMs: number): boolean {
+  return hit(db, `ip-status:${group}`, IP_LIMITS.statusPerMinute, 60, nowMs);
+}
+
 /** Counts one new conversation (session) from an address group: false when over the daily limit. */
 export function ipConversationAllowed(db: DatabaseSync, group: string, nowMs: number): boolean {
   return hit(db, `ip-conv:${group}`, IP_LIMITS.conversationsPerDay, 86_400, nowMs);
@@ -34,6 +39,9 @@ export const dayOf = (nowMs: number): string => new Date(nowMs).toISOString().sl
 export function killSwitchOn(env: Record<string, string | undefined>, killFile: string): boolean {
   return env.KILL_SWITCH === "1" || existsSync(killFile);
 }
+
+/** True when the on/off switch is ON (no `OFF` file). Read from disk on every call, never cached: flipping it needs no restart. */
+export const chatEnabled = (switchFile: string): boolean => !existsSync(switchFile);
 
 /** Dollars spent today. */
 export function spentToday(db: DatabaseSync, nowMs: number): number {

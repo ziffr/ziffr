@@ -17,7 +17,8 @@ import { loadVideos } from "./ctas.ts";
 import { openDb } from "./db.ts";
 import { originAllowed } from "./guard.ts";
 import { clientAddress, ipGroup, ipHash } from "./ip.ts";
-import { ipConversationAllowed, startSession } from "./limits.ts";
+import { chatEnabled, ipConversationAllowed, ipStatusAllowed, startSession } from "./limits.ts";
+import { loadLanguageNote } from "./language.ts";
 import { buildIndex } from "./search.ts";
 import { issueToken, verifyToken } from "./session.ts";
 import { verifyTurnstile } from "./turnstile.ts";
@@ -52,11 +53,17 @@ export function makeHandler(cx: ChatContext, suggested: string[]): (req: Incomin
     }
     if (!originAllowed(req.headers.origin, cfg.allowedOrigins)) return send(403, { error: "origin" });
     if (req.method === "GET" && req.url === "/suggested") return send(200, { questions: suggested });
+    // The on/off switch (a file, read on every request, nothing cached): when off, the routes that cost money or write data answer 503 at once,
+    // before any address work, Turnstile call, database write or model call. /status and /health stay up so the website can ask.
+    const on = chatEnabled(cfg.switchFile);
+    if (!on && req.method === "POST" && (req.url === "/session" || req.url === "/chat" || req.url === "/lead")) return send(503, { enabled: false });
     // The header is only believed from a configured proxy (see clientAddress); an address that cannot be read is refused, not pooled.
     const ip = clientAddress(req.socket.remoteAddress, req.headers["x-forwarded-for"], cfg.trustedProxies);
     if (!ip) return send(400, { error: "bad_address" });
     const group = ipGroup(ip);
     const hash = ipHash(group, cfg.ipSalt);
+    // The website asks this once per page view before it shows the chat button: tiny, public, no token, counted generously per address.
+    if (req.method === "GET" && req.url === "/status") return ipStatusAllowed(cx.db, group, Date.now()) ? send(200, { enabled: on }) : send(429, { error: "ip_rate" });
     if (req.method === "POST" && req.url === "/session") {
       const body = (await readJson(req)) as { turnstile?: unknown } | null;
       if (!body) return send(400, { error: "bad_body" });
@@ -101,7 +108,7 @@ function main(): void {
   const known = [...suggested, ...(JSON.parse(readFileSync(join(cfg.buildDir, "cache-questions.json"), "utf8")) as string[])];
   try { console.log(`Answer cache: ${cachePrefill(db, JSON.parse(readFileSync(join(cfg.buildDir, "answers.json"), "utf8")), known, hash, Date.now())} answers`); } catch { console.log("Answer cache: none (no build/answers.json)"); }
   const client = new Anthropic({ maxRetries: 1, timeout: 30_000 });
-  const cx: ChatContext = { cfg, db, index: buildIndex(chunks), client, digest, hash, env: process.env, titles: titlesFromChunks(chunks), videos: loadVideos(cfg.videosFile) };
+  const cx: ChatContext = { cfg, db, index: buildIndex(chunks), client, digest, hash, env: process.env, titles: titlesFromChunks(chunks), videos: loadVideos(cfg.videosFile), languageNote: loadLanguageNote(cfg.languageNoteFile) };
   currentConsent(); // fail at start, not at the first visitor, when the consent file is broken
   const handler = makeHandler(cx, suggested);
   createServer((req, res) => { handler(req, res).catch((e) => { console.error("request failed", e instanceof Error ? e.message : "unknown"); if (!res.headersSent) res.writeHead(500); res.end(); }); }).listen(cfg.port, cfg.host, () => console.log(`Sales Agent on ${cfg.host}:${cfg.port}`));

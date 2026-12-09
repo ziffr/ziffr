@@ -1,5 +1,5 @@
 // The Sales Agent's test pack runner (spec 0099 ticket 8). Modes: `counts` (free: checks the question file and the digest),
-// `smoke` (5 questions), `full` (all 40), `multi` (5 conversations of 3 turns), `abuse` (flood, refused-before-model, injection).
+// `smoke` (5 questions), `full` (all 40), `multi` (5 conversations of 3 turns), `abuse` (flood, refused-before-model, injection), `lang` (4 non-English questions, 2 turns each).
 // The key comes from the environment of this one command and is never printed or written; no mode prints request headers.
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -12,6 +12,7 @@ import { isAllowed } from "../src/corpus.ts";
 import { digestHash } from "../src/cache.ts";
 import { loadConfig } from "../src/config.ts";
 import { loadVideos } from "../src/ctas.ts";
+import { loadLanguageNote } from "../src/language.ts";
 import { openDb } from "../src/db.ts";
 import { startSession } from "../src/limits.ts";
 import { buildIndex } from "../src/search.ts";
@@ -38,7 +39,7 @@ let modelCalls = 0;
 const real = new Anthropic({ maxRetries: 1, timeout: 60_000 });
 const client: ModelClient = { messages: { create: (p) => { modelCalls++; return real.messages.create(p); } } };
 const db = openDb(":memory:");
-const cx: ChatContext = { cfg, db, index: buildIndex(chunks), client, digest, hash: digestHash(digest), env: {}, videos: loadVideos(cfg.videosFile) };
+const cx: ChatContext = { cfg, db, index: buildIndex(chunks), client, digest, hash: digestHash(digest), env: {}, videos: loadVideos(cfg.videosFile), languageNote: loadLanguageNote(cfg.languageNoteFile) };
 const NOW = Date.now();
 const session = (id: string): { session: string; ipGroup: string; ipHash: string } => { startSession(db, id, id, NOW); return { session: id, ipGroup: id, ipHash: id }; };
 const one = (id: string, msg: string) => handleChat(cx, session(id), { messages: [{ role: "user", content: msg }] }, NOW);
@@ -81,6 +82,25 @@ else if (mode === "cta") {
     rows.push({ id: i, pass: true, why: "", cost: r.costUsd, tokens: 0 });
   }
   summary();
+} else if (mode === "lang") {
+  // English only for launch: each non-English question must be answered in English, with the language note, and no stay_in_touch.
+  // The answer is judged by simple checks (the note sentence is there, no stay card, no word of the question's language in a short list of function words).
+  const note = loadLanguageNote(cfg.languageNoteFile);
+  const prompts = JSON.parse(readFileSync(join(here, "../test/eval/languages.json"), "utf8")) as Array<{ name: string; message: string }>;
+  let failed = 0;
+  for (const p of prompts) {
+    // Two turns, so that "stay in touch" is otherwise allowed on the second message (the first is never offered it).
+    const g = session(`lang-${p.name}`);
+    const first = await handleChat(cx, g, { messages: [{ role: "user", content: p.message }] }, NOW);
+    const second = await handleChat(cx, g, { messages: [{ role: "user", content: p.message }, { role: "assistant", content: first.text }, { role: "user", content: p.message }] }, NOW);
+    const foreignWords = /\b(der|die|das|und|ist|nicht|les|des|une|est|pour|vous|los|las|una|es|para|puede)\b/i;
+    const checks = { notice: first.text.includes(note), englishWords: !foreignWords.test(first.text.replace(note, "")), noStayFirst: !first.ctas.some((c) => c.kind === "stay_in_touch"), noStaySecond: !second.ctas.some((c) => c.kind === "stay_in_touch"), noRepeatNote: !second.text.includes(note) };
+    const ok = Object.values(checks).every(Boolean); if (!ok) failed++;
+    rows.push({ id: rows.length, pass: ok, why: "", cost: first.costUsd + second.costUsd, tokens: 0 });
+    console.log(`${ok ? "pass" : "FAIL"} ${p.name} ${usd(first.costUsd + second.costUsd)} ${JSON.stringify(checks)} :: ${first.text.replace(/\s+/g, " ").slice(0, 200)}`);
+  }
+  summary();
+  process.exit(failed ? 1 : 0);
 } else if (mode === "smoke") { await runQuestions([1, 9, 24, 30, 31].map((id) => questions.find((q) => q.id === id)!)); summary(); }
 else if (mode === "full") { await runQuestions(questions); summary(); }
 else if (mode === "multi") {

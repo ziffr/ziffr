@@ -1,7 +1,9 @@
 // The service's settings, read from environment variables once (never from files in the repository). Secrets stay in the
 // environment: the Anthropic key, the session secret, the Turnstile secret (ZIFFR_TURNSTILE_SECRET, the name the app uses) and the IP salt.
 
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DEFAULT_LANGUAGE_NOTE_FILE } from "./language.ts";
 
 /** The video list: always content/videos.json (the committed file, lengths included); there is no build copy. */
 export const DEFAULT_VIDEOS_FILE = fileURLToPath(new URL("../content/videos.json", import.meta.url));
@@ -35,6 +37,10 @@ export interface Config {
   bookingUrl: string | undefined;
   /** JSON file of videos the agent may offer (empty list: none). */
   videosFile: string;
+  /** The owner-editable note for visitors who write another language (empty file: no note). */
+  languageNoteFile: string;
+  /** File whose existence is the on/off switch ("off" when present), checked on every request. Default: `OFF` next to the database. */
+  switchFile: string;
 }
 
 /**
@@ -85,5 +91,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     killFile: env.KILL_FILE ?? "data/KILL",
     bookingUrl: /^https:\/\/\S+$/.test(env.BOOKING_URL ?? "") ? env.BOOKING_URL : undefined,
     videosFile: env.VIDEOS_FILE ?? DEFAULT_VIDEOS_FILE,
+    languageNoteFile: env.LANGUAGE_NOTE_FILE ?? DEFAULT_LANGUAGE_NOTE_FILE,
+    switchFile: env.SWITCH_FILE ?? join(dirname(env.DB_PATH ?? "data/agent.sqlite"), "OFF"),
   };
 }

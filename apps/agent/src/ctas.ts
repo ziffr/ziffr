@@ -62,6 +62,7 @@ export function availableKinds(bookingUrl: string | undefined, videos: readonly 
 /** The strict tool definition for the kinds and videos available. */
 export function ctaTool(kinds: readonly CtaKind[], videos: readonly Video[]): { name: string; description: string; strict: true; input_schema: Record<string, unknown> } {
   const props: Record<string, unknown> = { kind: { type: "string", enum: [...kinds] } };
+  props.visitor_wrote_non_english = { type: "boolean", description: "Set true on every call when the visitor's latest message was not written in English." };
   if (videos.length) props.video_id = { type: "string", enum: videos.map((v) => v.id), description: "Only with kind video." };
   return {
     name: "suggest_next_step", strict: true,

@@ -35,5 +35,8 @@ export function openDb(path: string): DatabaseSync {
   ]) if (!have.has(name)) db.exec(`ALTER TABLE leads ADD COLUMN ${name} ${def}`);
   const hasStay = (db.prepare("PRAGMA table_info(sessions)").all() as Array<{ name: string }>).some((c) => c.name === "stay_offered");
   if (!hasStay) db.exec("ALTER TABLE sessions ADD COLUMN stay_offered INTEGER NOT NULL DEFAULT 0");
+  // Set once the visitor of this session has written a language other than English (script check or the model's flag): never offered "stay in touch" then.
+  const hasLang = (db.prepare("PRAGMA table_info(sessions)").all() as Array<{ name: string }>).some((c) => c.name === "non_english");
+  if (!hasLang) db.exec("ALTER TABLE sessions ADD COLUMN non_english INTEGER NOT NULL DEFAULT 0");
   return db;
 }
