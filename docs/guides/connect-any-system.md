@@ -117,7 +117,7 @@ Ziffr can be down for a few minutes, for instance while an update restarts it. A
 - **Use the same `Idempotency-Key` for every try of one delivery.** Then a try whose answer got lost never records twice: Ziffr answers as the first time. Make a new key only for new numbers.
 - **Without a key, or after 24 hours, a repeat is a new value.** Under the Submission Rule "add up" it counts twice. This is why the 24 hours of retrying and of the key's memory match.
 
-Our own tools do this already, or will. The SDK retries these answers once [ticket #2362](https://github.com/ziffr/ziffr/issues/2362) is in. A Feed from [`@ziffr/feed-kit`](../../packages/feed-kit/README.md) or the SQL Feed sends again on its next run. The n8n templates retry twice. Your own script or workflow needs the steps above.
+Our own tools do this already, or will. The SDK retries these answers once [ticket #2362](https://github.com/ziffr/ziffr/issues/2362) is in. A Feed from [`@ziffr/feed-kit`](../../packages/feed-kit/README.md) or the SQL Feed sends again on its next run. The ready n8n Feed templates [wait and send again](#when-ziffr-is-down-the-ready-feed-templates) for up to about 24 hours. Your own script or workflow needs the steps above.
 
 ## Errors
 
@@ -150,6 +150,18 @@ Whoever runs your Ziffr can change the first two. Send many numbers in one call 
 - **A ready template.** On a Metric, under **Who submits**, choose **Fill from n8n**: you get a workflow with your Ziffr's address in it, for the systems under [Automation Templates](../automations/README.md).
 - **Your own workflow.** Read your system with its n8n node, then add an **HTTP Request** node: method `POST`, URL `…/api/v1/feed/observations`, authentication **Header Auth** (name `Authorization`, value `Bearer ` and your key), a header `Idempotency-Key`, and a JSON body. [`n8n-feed-workflow.json`](n8n-feed-workflow.json) is a small one to start from.
 - Add a check after it that fails the run when a result says `refused`, so you hear of it.
+- n8n's own retry setting tries at most 5 times, at most 5 seconds apart. That does not cover a restart or an outage of minutes. Use the loop below.
+
+### When Ziffr is down: the ready Feed templates
+
+Every ready Feed template sends its values with an `Idempotency-Key` made from the figures, so the same figures always send the same key. The send is a loop of four nodes:
+
+1. **Send to Ziffr** sends the values and keeps the whole answer, whatever its status.
+2. **What now** reads the answer. After a lost answer or a 429, 500, 502, 503 or 504 it waits the `Retry-After` seconds when Ziffr sent them, else 30 seconds, doubling up to 10 minutes. After a 409 it waits the `Retry-After` seconds, else 5, because the first call with that key may still run. It never makes a new key for the same numbers.
+3. **Wait to try again** waits, then **Send to Ziffr** sends the same values with the same key again.
+4. After about 150 tries (roughly 24 hours) the run gives up. It also stops at once on 400, 401, 403 and 404, on a 409 with the code `idempotency_conflict`, and when a value in a 200 answer was refused.
+
+**Ziffr did not take the values** is the one node where a failed delivery ends. It fails the run with the reason, key included, so n8n's Error Trigger or an error workflow can tell you. To send a Slack message or a mail yourself, open that node, turn on its setting that continues after an error, and wire it on. Values recorded, waiting for approval or proposed as a correction count as taken.
 
 ## Zapier
 
