@@ -9,8 +9,13 @@ import { IdempotencyKey, IdempotencyStatusAnswer } from "../../schemas";
 type KeyCtx = { params: Promise<{ key: string }> };
 
 /** Answers `{ state, items_total, items_done, results, updated_at }` for the key's own Idempotency-Key, or 404. */
-export const GET = ownKeyRoute(async (actor, _req, ctx: KeyCtx) => {
-  const key = IdempotencyKey.parse((await ctx.params).key);
+export const GET = ownKeyRoute(async (actor, req, _ctx: KeyCtx) => {
+  // Read from the address and decoded exactly once here ("crm%2F2026-12-09" is "crm/2026-12-09"), so the key does not
+  // depend on whether the framework decoded the segment already (a key may hold a "%" itself).
+  const raw = new URL(req.url).pathname.split("/").pop() ?? "";
+  let decoded: string;
+  try { decoded = decodeURIComponent(raw); } catch { return apiError("invalid_request", "The Idempotency-Key is not valid."); }
+  const key = IdempotencyKey.parse(decoded);
   const status = await idempotencyStatus(actor, key);
   if (!status) return apiError("not_found", "Not found.");
   return json(IdempotencyStatusAnswer.parse(status));

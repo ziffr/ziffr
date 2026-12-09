@@ -201,8 +201,8 @@ describe("Feed templates ride out Ziffr being down (node What now)", () => {
   it("waits for Retry-After when sent, at most an hour, and 5 seconds on a 409 without it", async () => {
     expect((await now(reply(503, {}, { "retry-after": "7" }))).waitSeconds).toBe(7);
     expect((await now(reply(503, {}, { "retry-after": "999999" }))).waitSeconds).toBe(3600);
-    expect(await now(reply(409, { error: { code: "conflict" } }))).toMatchObject({ action: "wait", waitSeconds: 5 });
-    expect((await now(reply(409, { error: { code: "conflict" } }, { "retry-after": "2" }))).waitSeconds).toBe(2);
+    expect(await now(reply(409, { error: { code: "in_progress" } }))).toMatchObject({ action: "wait", waitSeconds: 5 });
+    expect((await now(reply(409, { error: { code: "in_progress" } }, { "retry-after": "2" }))).waitSeconds).toBe(2);
   });
   it("stops at once on 400, 401, 403, 404 and a 409 idempotency_conflict, and after 150 tries", async () => {
     for (const status of [400, 401, 403, 404]) expect((await now(reply(status, { error: { code: "x", message: "no" } }))).action).toBe("stop");

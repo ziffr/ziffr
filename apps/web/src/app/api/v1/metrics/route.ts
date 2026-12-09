@@ -52,6 +52,6 @@ export const POST = keyRoute("metrics:write", async (actor, req) => {
   };
   // The body that is hashed names the endpoint, so the same key text reused for a submission is a conflict, never a
   // replay of the other endpoint's answer.
-  const result = idem === null ? await answer() : await once(actor, idem, { endpoint: "create_metric", ...input }, answer);
+  const result = idem === null ? await answer() : await once(actor, idem, { endpoint: "create_metric", ...input }, answer, { items: 1 });
   return idempotentAnswer(result, "creation", retryAfter);
 });
