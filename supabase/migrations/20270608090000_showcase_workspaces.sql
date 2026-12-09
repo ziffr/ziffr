@@ -10,6 +10,9 @@ alter table workspaces add constraint workspaces_showcase_whole check ((showcase
 -- Never the demo, never a Practice Workspace, never a Trial Workspace: those have ways of their own.
 alter table workspaces add constraint workspaces_showcase_alone
   check (showcase_id is null or (practice_for is null and trial_ends_at is null and join_domain is null and id <> 'd3e00000-0000-4000-8000-000000000001'::uuid));
+-- What the Runner built it from (a hash of the compiled records), so a second `apply` of the same file changes nothing. Not part of
+-- the mark: the Runner may change it.
+alter table workspaces add column showcase_digest text check (showcase_digest is null or char_length(showcase_digest) <= 64);
 create unique index workspaces_one_showcase_slug on workspaces (showcase_id, showcase_slug) where showcase_id is not null;
 
 create function showcase_mark_fixed() returns trigger language plpgsql set search_path = public as $$
@@ -50,6 +53,20 @@ begin
   if new.contact_workspace is not null and is_practice_workspace(new.contact_workspace) then
     raise exception using errcode = 'ZF4P2', message = 'practice_refused:profiles';
   end if;
+  return new;
+end $$;
+
+-- 3b. Nothing is sent from a Showcase Workspace: its Deliveries stay in the Outbox, as a Practice Workspace's do (the same
+-- trigger function, with the one extra test). The refusals of the other tables a Practice Workspace has (webhooks, channels)
+-- are for the Showcase flag ticket.
+create or replace function practice_holds_delivery() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if not (is_practice_workspace(new.workspace_id) or is_showcase_workspace(new.workspace_id)) or practice_allows(tg_table_name, to_jsonb(new)) then return new; end if;
+  if new.mail_state in ('sending', 'sent') then
+    raise exception using errcode = 'ZF4P1', message = 'practice_sends_nothing';
+  end if;
+  if new.mail_state = 'queued' then new.mail_state := 'outbox'; end if;
+  if new.mail_state = 'outbox' and new.last_error is null then new.last_error := 'Showcase or Practice Workspace: nothing is sent.'; end if;
   return new;
 end $$;
 
@@ -95,3 +112,7 @@ begin
 end $$;
 revoke execute on function delete_showcase_organisation(uuid, text) from public, anon, authenticated;
 grant execute on function delete_showcase_organisation(uuid, text) to service_role;
+
+revoke execute on function showcase_mark_fixed(), showcase_org_fixed() from public, anon, authenticated;
+revoke execute on function is_showcase_workspace(uuid) from public, anon, authenticated;
+grant execute on function is_showcase_workspace(uuid) to service_role;
