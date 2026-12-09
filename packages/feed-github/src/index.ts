@@ -40,6 +40,16 @@ export const METRICS = {
   prsOpen: { slug: "github-prs-open", name: "Pull requests open now" },
   prFirstReviewHours: { slug: "github-prs-first-review-hours", name: "Median hours to first review" },
   prMergeHours: { slug: "github-prs-merge-hours", name: "Median hours to merge" },
+  // Builds (week): what GitHub still lists of workflow runs (90 days unless the repository keeps them longer) and deployments.
+  workflowRuns: { slug: "github-workflow-runs", name: "Workflow runs" },
+  failedRunShare: { slug: "github-failed-run-share", name: "Share of workflow runs that failed" },
+  runMinutes: { slug: "github-workflow-median-minutes", name: "Median minutes of a workflow run" },
+  deployments: { slug: "github-deployments", name: "Deployments" },
+  // Health (week): as of now, no history.
+  communityHealth: { slug: "github-community-health", name: "Community health score" },
+  codeLanguages: { slug: "github-code-languages", name: "Code by language" },
+  // Security (week, off unless switched on): as of now, no history.
+  dependencyAlerts: { slug: "github-open-dependency-alerts", name: "Open dependency alerts" },
 } as const;
 
 /** Where the Feed reads and where it sends. */
@@ -55,6 +65,9 @@ export type GithubSettings = {
   /** The developer's own read-only token (ZIFFR_GITHUB_TRAFFIC_TOKEN) for traffic, which the built-in token cannot read.
    * Used for the traffic calls only, sent to api.github.com alone, never logged, never sent to Ziffr. */
   trafficToken: string;
+  /** Whether to send the open dependency alerts (ZIFFR_GITHUB_SECURITY=1). Off by default: a shared dashboard would show
+   * them. Read with the same own token as traffic, which then also needs read access to Dependabot alerts. */
+  securityAlerts: boolean;
 };
 
 const REPO_SHAPE = /^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}$/;
@@ -69,7 +82,7 @@ export function settingsFrom(vars: Record<string, string | undefined>): GithubSe
   const repo = given("GITHUB_REPOSITORY") || given("ZIFFR_GITHUB_REPO");
   if (!repo) throw new Error("No repository: run this in a GitHub Action (GITHUB_REPOSITORY is set there) or set ZIFFR_GITHUB_REPO to owner/name.");
   if (!REPO_SHAPE.test(repo)) throw new Error("The repository must look like owner/name.");
-  return { repo, feedUrl, feedKey, githubToken: given("GITHUB_TOKEN"), trafficToken: given("ZIFFR_GITHUB_TRAFFIC_TOKEN") };
+  return { repo, feedUrl, feedKey, githubToken: given("GITHUB_TOKEN"), trafficToken: given("ZIFFR_GITHUB_TRAFFIC_TOKEN"), securityAlerts: ["1", "true"].includes(given("ZIFFR_GITHUB_SECURITY").toLowerCase()) };
 }
 
 /** One release file's download count. */

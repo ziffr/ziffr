@@ -1,6 +1,6 @@
 # @ziffr/feed-github
 
-The GitHub Feed for [Ziffr](https://github.com/ziffr/ziffr): reads a repository's release downloads (by release and file), releases published, stars, forks and watchers, and with a token of your own the traffic (views, visitors, clones, top sites and pages), plus code, issues and pull requests per week, from GitHub's API and sends them with a Feed Key into a Workspace, as Metrics. It runs as a GitHub Action in the repository it counts. Built on [`@ziffr/feed-kit`](../feed-kit/README.md). MIT licensed, Node 20 or later.
+The GitHub Feed for [Ziffr](https://github.com/ziffr/ziffr): reads a repository's release downloads (by release and file), releases published, stars, forks and watchers, and with a token of your own the traffic (views, visitors, clones, top sites and pages), plus code, issues, pull requests, builds (workflow runs, failures, deployments) and health (community score, code by language) per week, and open dependency alerts only when you switch them on (`ZIFFR_GITHUB_SECURITY=1`, with that token also allowed to read Dependabot alerts), from GitHub's API and sends them with a Feed Key into a Workspace, as Metrics. It runs as a GitHub Action in the repository it counts. Built on [`@ziffr/feed-kit`](../feed-kit/README.md). MIT licensed, Node 20 or later.
 
 The download counts are requests GitHub served for release assets, bots and retries included. They are not running Installations. Setup, the Metrics and what GitHub does not offer: [GitHub Feed guide](../../docs/guides/github-feed.md).
 

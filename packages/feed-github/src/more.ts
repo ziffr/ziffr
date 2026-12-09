@@ -3,7 +3,7 @@
 // a figure or a label. Absent is absent: what GitHub will not give, has not computed yet, or no longer lists for a
 // period is sent as nothing, never as zero. Every GitHub answer is untrusted: shapes, sizes and label lengths are
 // checked, and one malformed row makes the whole figure absent rather than wrong. The traffic token is used for the
-// traffic calls only, sent to api.github.com alone and never put into a message.
+// traffic calls (and the opt-in dependency alerts) only, sent to api.github.com alone and never put into a message.
 import type { BreakdownRow, FetchResult, MetricSource } from "@ziffr/feed-kit";
 import { METRICS, type GithubCaller, type GithubSettings } from "./index.js";
 
@@ -98,6 +98,11 @@ type Activity = {
   resolveFirst: () => Promise<void>;
 };
 
+/** One finished workflow run, with only what the figures need. */
+type Run = { created: number; conclusion: string | null; minutes: number | null };
+/** Runs or deployments (their creation times, newest first) with how far back GitHub's list reaches. */
+type Listed<T> = { items: T[]; oldest: number };
+
 /** What the Feed can be given beyond the repository itself: each loader returns null (after saying why) when it could not read. */
 export type Extras = {
   traffic?: () => Promise<Traffic | null>;
@@ -107,6 +112,16 @@ export type Extras = {
   pulls?: () => Promise<Activity | null>;
   /** How many issues or pull requests are open now. */
   openNow?: (kind: "issue" | "pr") => Promise<number | null>;
+  /** Finished workflow runs GitHub still lists. */
+  runs?: () => Promise<Listed<Run> | null>;
+  /** When each deployment was created. */
+  deployments?: () => Promise<Listed<number> | null>;
+  /** The community profile score (0-100), as of now. */
+  health?: () => Promise<number | null>;
+  /** Bytes of code per language, as of now. */
+  languages?: () => Promise<BreakdownRow[] | null>;
+  /** Open dependency alerts, as of now; only given when the developer switched it on. */
+  alerts?: () => Promise<number | null>;
   /** The clock, for tests. */
   now?: () => number;
 };
@@ -122,6 +137,8 @@ export function extraMetrics(extras: Extras): Record<string, MetricSource> {
   const code = lazy(extras.code);
   const issues = lazy(extras.issues);
   const pulls = lazy(extras.pulls);
+  const runs = lazy(extras.runs);
+  const deployments = lazy(extras.deployments);
   const floor = () => now() - HISTORY_DAYS * DAY_MS;
 
   const daily = (pick: (t: Traffic) => Map<string, TrafficDay> | null, field: "count" | "uniques"): MetricSource => ({
@@ -187,7 +204,51 @@ export function extraMetrics(extras: Extras): Record<string, MetricSource> {
     },
   });
 
+  // A week is known only when it starts after the oldest entry GitHub lists: older weeks may have expired, not been empty.
+  const listedWeek = <T>(l: Listed<T> | null, s: number): l is Listed<T> => l !== null && s > l.oldest && s >= floor();
+  const runsIn = async (period: string, periodEnd: string) => {
+    const l = await runs();
+    const s = startOf(period);
+    return listedWeek(l, s) ? l.items.filter((r) => inRange(r.created, s, startOf(periodEnd))) : null;
+  };
+  const runFigure = (pick: (rs: Run[]) => number | null): MetricSource => ({
+    fetch: async ({ period, periodEnd }) => {
+      const rs = await runsIn(period, periodEnd);
+      return rs && pick(rs);
+    },
+  });
+  const FAILED = ["failure", "timed_out", "startup_failure"];
+  // Cancelled, skipped and neutral runs are neither a pass nor a failure: the share is of the runs that were one or the other.
+  const failedShare = (rs: Run[]) => {
+    const failed = rs.filter((r) => r.conclusion !== null && FAILED.includes(r.conclusion)).length;
+    const decided = failed + rs.filter((r) => r.conclusion === "success").length;
+    return decided ? Math.round((failed / decided) * 1000) / 10 : null;
+  };
+  const deployed: MetricSource = {
+    fetch: async ({ period, periodEnd }) => {
+      const l = await deployments();
+      const s = startOf(period);
+      return listedWeek(l, s) ? l.items.filter((t) => inRange(t, s, startOf(periodEnd))).length : null;
+    },
+  };
+  // Health, languages and alerts are GitHub's state now and have no history: only today's period gets them.
+  const nowOnly = (get: () => Promise<number | null>): MetricSource => ({ fetch: async ({ current }) => (current ? get().catch(() => null) : null) });
+  const languages: MetricSource = {
+    fetch: async ({ current }): Promise<FetchResult> => {
+      const rows = current && extras.languages ? await extras.languages().catch(() => null) : null;
+      return rows ? { value: rows.reduce((t, r) => t + r.value, 0), breakdown: rows } : null;
+    },
+  };
+
   return {
+    [METRICS.workflowRuns.slug]: runFigure((rs) => rs.length),
+    [METRICS.failedRunShare.slug]: runFigure(failedShare),
+    [METRICS.runMinutes.slug]: runFigure((rs) => median(rs.flatMap((r) => (r.minutes === null ? [] : [r.minutes])))),
+    [METRICS.deployments.slug]: deployed,
+    [METRICS.communityHealth.slug]: nowOnly(async () => (extras.health ? extras.health() : null)),
+    [METRICS.codeLanguages.slug]: languages,
+    // Absent unless the developer switched alerts on: then there is no loader and nothing is sent.
+    ...(extras.alerts ? { [METRICS.dependencyAlerts.slug]: nowOnly(extras.alerts) } : {}),
     [METRICS.views.slug]: daily((t) => t.views, "count"),
     [METRICS.uniqueVisitors.slug]: daily((t) => t.views, "uniques"),
     [METRICS.clones.slug]: daily((t) => t.clones, "count"),
@@ -260,9 +321,53 @@ export function parseCode(body: unknown): Map<string, { commits: number; added: 
   return out;
 }
 
+/** Maps a workflow runs answer to runs; null when any row is not as expected. Minutes are from the run's start to its last
+ * update (re-runs and waiting for approval make that longer than the work itself). */
+export function parseRuns(body: unknown): Run[] | null {
+  const rows = rec(body).workflow_runs;
+  if (!Array.isArray(rows) || rows.length > 100) return null;
+  const out: Run[] = [];
+  for (const raw of rows) {
+    const r = rec(raw);
+    const created = time(r.created_at);
+    const updated = time(r.updated_at);
+    const started = r.run_started_at == null ? null : time(r.run_started_at);
+    if (created === null || updated === null || (r.run_started_at != null && started === null)) return null;
+    if (r.conclusion != null && typeof r.conclusion !== "string") return null;
+    out.push({ created, conclusion: (r.conclusion as string | null | undefined) ?? null, minutes: started === null || updated < started ? null : (updated - started) / 60_000 });
+  }
+  return out;
+}
+
+/** Maps a deployments answer to creation times; null when any row is not as expected. */
+export function parseDeployments(body: unknown): number[] | null {
+  if (!Array.isArray(body) || body.length > 100) return null;
+  const out: number[] = [];
+  for (const r of body) {
+    const t = time(rec(r).created_at);
+    if (t === null) return null;
+    out.push(t);
+  }
+  return out;
+}
+
+/** Maps the languages answer (bytes per language) to Breakdown rows, the biggest first, label cut to 200 characters; null
+ * when it is not as expected or empty. */
+export function parseLanguages(body: unknown): BreakdownRow[] | null {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+  const rows: BreakdownRow[] = [];
+  for (const [name, bytes] of Object.entries(body)) {
+    const n = count(bytes);
+    if (!name.trim() || n === null) return null;
+    rows.push({ label: name.slice(0, 200), value: n });
+  }
+  rows.sort((a, b) => b.value - a.value);
+  return rows.length && rows.length <= 1000 ? rows.slice(0, MAX_ROWS) : null;
+}
+
 /** Reads traffic, code, issues and pull requests from GitHub. Each loader says in one line why it gave nothing, through
  * `log`, and returns null; the Feed's other figures are not affected. */
-export function githubExtras(caller: GithubCaller, settings: Pick<GithubSettings, "repo" | "trafficToken">, options: { log?: (line: string) => void; wait?: (ms: number) => Promise<void>; now?: () => number } = {}): Extras {
+export function githubExtras(caller: GithubCaller, settings: Pick<GithubSettings, "repo" | "trafficToken" | "securityAlerts">, options: { log?: (line: string) => void; wait?: (ms: number) => Promise<void>; now?: () => number } = {}): Extras {
   const log = options.log ?? (() => {});
   const wait = options.wait ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
   const now = options.now ?? Date.now;
@@ -372,5 +477,77 @@ export function githubExtras(caller: GithubCaller, settings: Pick<GithubSettings
     }
   }
 
-  return { traffic, code, issues: () => activity("issue"), pulls: () => activity("pr"), openNow, now };
+  /** Pages of newest-first entries with a creation time, back to a year or the page cap; null when GitHub would not say. */
+  async function listed<T>(what: string, path: string, parse: (b: unknown) => T[] | null, created: (x: T) => number): Promise<Listed<T> | null> {
+    const since = now() - HISTORY_DAYS * DAY_MS;
+    const items: T[] = [];
+    try {
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        const { body } = await caller.get(`${path}${path.includes("?") ? "&" : "?"}per_page=100&page=${page}`);
+        const parsed = parse(body);
+        if (!parsed) throw new Error("GitHub's answer is not as expected.");
+        items.push(...parsed);
+        if (parsed.length < 100 || (parsed.length && created(parsed[parsed.length - 1]) < since)) break;
+      }
+    } catch (e) {
+      log(`GitHub ${what}: ${why(e)} Nothing is sent for them.`);
+      return null;
+    }
+    // None listed: GitHub may have expired them or there never were any; either way no week can be said to have had none.
+    if (!items.length) {
+      log(`GitHub lists no ${what} for this repository. Nothing is sent for them.`);
+      return null;
+    }
+    return { items, oldest: Math.min(...items.map(created)) };
+  }
+
+  const runs = () => listed("workflow runs", `/actions/runs?status=completed&created=${encodeURIComponent(`>=${day(now() - HISTORY_DAYS * DAY_MS)}`)}`, parseRuns, (r: Run) => r.created);
+  const deployments = () => listed("deployments", "/deployments", parseDeployments, (t: number) => t);
+
+  async function health(): Promise<number | null> {
+    try {
+      const score = count(rec((await caller.get("/community/profile")).body).health_percentage);
+      if (score === null || score > 100) throw new Error("GitHub's answer is not as expected.");
+      return score;
+    } catch (e) {
+      log(`GitHub community profile: ${why(e)} Nothing is sent for it.`);
+      return null;
+    }
+  }
+
+  async function languages(): Promise<BreakdownRow[] | null> {
+    try {
+      const rows = parseLanguages((await caller.get("/languages")).body);
+      if (!rows) log("GitHub gave no usable languages for this repository. Nothing is sent for them.");
+      return rows;
+    } catch (e) {
+      log(`GitHub languages: ${why(e)} Nothing is sent for them.`);
+      return null;
+    }
+  }
+
+  // Dependabot alerts: the built-in token cannot read them (it has no Dependabot permission). Only asked when switched on.
+  async function alerts(): Promise<number | null> {
+    if (!settings.trafficToken) {
+      log("Dependency alerts need your own token with read access to Dependabot alerts: set ZIFFR_GITHUB_TRAFFIC_TOKEN (the Action's built-in token cannot read them). Nothing is sent for them.");
+      return null;
+    }
+    try {
+      let total = 0;
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        const { body } = await caller.get(`/dependabot/alerts?state=open&per_page=100&page=${page}`, { token: settings.trafficToken });
+        if (!Array.isArray(body) || body.length > 100 || body.some((r) => !r || typeof r !== "object")) throw new Error("GitHub's answer is not as expected.");
+        total += body.length;
+        if (body.length < 100) return total;
+      }
+      // More than the pages we read: the count would be wrong, so it is not sent.
+      throw new Error("There are more open alerts than the Feed counts.");
+    } catch (e) {
+      const status = (e as { status?: number }).status;
+      log(`GitHub dependency alerts: ${status === 403 || status === 404 ? "GitHub would not give them: the token needs read access to Dependabot alerts (fine-grained) or the security_events scope (classic), and Dependabot alerts must be on for the repository." : why(e)} Nothing is sent for them.`);
+      return null;
+    }
+  }
+
+  return { traffic, code, issues: () => activity("issue"), pulls: () => activity("pr"), openNow, runs, deployments, health, languages, alerts: settings.securityAlerts ? alerts : undefined, now };
 }
