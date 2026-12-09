@@ -38,7 +38,7 @@ export function median(xs: number[]): number | null {
 export type TrafficDay = { count: number; uniques: number };
 /** The traffic GitHub still has: the last 14 days per day, and the top referring sites and pages of those 14 days. Each
  * part is null when it could not be read. */
-export type Traffic = {
+type Traffic = {
   views: Map<string, TrafficDay> | null;
   clones: Map<string, TrafficDay> | null;
   referrers: BreakdownRow[] | null;
@@ -90,7 +90,7 @@ export type Item = {
   first: number | null | undefined;
 };
 /** Issues or pull requests with how far back the list is complete. */
-export type Activity = {
+type Activity = {
   items: Item[];
   /** Everything touched at or after this time (ms) is in the list; -Infinity when the list is all there is. */
   coveredFrom: number;
