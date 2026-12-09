@@ -3,7 +3,7 @@ import { filterMessage, normalise, originAllowed, parseConversation, MAX_MESSAGE
 import { ipGroup, ipHash } from "../src/ip.ts";
 import { issueToken, verifyToken, SESSION_TTL_S } from "../src/session.ts";
 import { verifyTurnstile } from "../src/turnstile.ts";
-import { costUsd } from "../src/pricing.ts";
+import { cappedTokens, costUsd } from "../src/pricing.ts";
 
 describe("origin", () => {
   it("allows only listed origins", () => {
@@ -107,5 +107,15 @@ describe("cost", () => {
     expect(costUsd({ input_tokens: 0, output_tokens: 90_000 })).toBeCloseTo(0.045);
     expect(costUsd({ input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 60_000, cache_creation_input_tokens: 0 })).toBeCloseTo(0.0006);
     expect(costUsd({ input_tokens: 10, output_tokens: 0, cache_creation_input_tokens: 100_000 })).toBeCloseTo((10 * 0.5 + 100_000 * 0.5 * 1.25) / 1e6);
+  });
+});
+
+describe("per-chat token cap", () => {
+  it("does not charge a visitor for a cold cache: writing the shared 69k digest counts a tenth, like reading it", () => {
+    const cold = { input_tokens: 200, output_tokens: 300, cache_creation_input_tokens: 69_000, cache_read_input_tokens: 0 };
+    const warm = { input_tokens: 200, output_tokens: 300, cache_creation_input_tokens: 0, cache_read_input_tokens: 69_000 };
+    expect(cappedTokens(cold)).toBe(cappedTokens(warm));
+    // Two tool rounds on a cold cache stay far below the default cap of 60,000.
+    expect(cappedTokens(cold) + cappedTokens(warm)).toBeLessThan(20_000);
   });
 });

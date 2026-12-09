@@ -24,8 +24,9 @@ export function costUsd(u: Usage): number {
   return (u.input_tokens * inRate + write * inRate * PER_MTOK.cacheWrite + read * inRate * PER_MTOK.cacheRead + u.output_tokens * PER_MTOK.output * f) / 1e6;
 }
 
-/** Tokens that count against a session's cap: cache reads weigh a tenth, as they cost a tenth, so a long digest read again on
- * every tool round does not use up a visitor's allowance. */
+/** Tokens that count against a session's cap. The digest (about 69k tokens) is shared by all visitors: whether a visitor's turn reads it
+ * from the cache or has to write it because the cache went cold (5 minutes idle, a restart) is luck, not the visitor's doing, so both
+ * weigh a tenth. Real money is limited by the global daily cap, which uses the true prices. */
 export function cappedTokens(u: Usage): number {
-  return u.input_tokens + u.output_tokens + (u.cache_creation_input_tokens ?? 0) + Math.ceil((u.cache_read_input_tokens ?? 0) / 10);
+  return u.input_tokens + u.output_tokens + Math.ceil(((u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0)) / 10);
 }
