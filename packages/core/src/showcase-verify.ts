@@ -6,7 +6,7 @@
 import type { ExpandedShowcase } from "@ziffr/showcase";
 import { getGroups, visibleDashboards, visibleMetricIds } from "./access";
 import { db } from "./db";
-import { compareShowcase, type NotCompared, type SideDashboard, type SideMetric, type SideOffer, type SideShare, type SideShowcase, type SideWorkspace, type VerifyReport } from "./showcase-verify-compare";
+import { compareShowcase, type NotCompared, type SideDashboard, type SideMetric, type SideOffer, type SideShare, type SideShowcase, type SideWorking, type SideWorkspace, type VerifyReport } from "./showcase-verify-compare";
 import { compileWorkspace, type CompileContext, type CompiledWorkspace } from "./showcase-compile";
 import { otherNamesFrom } from "./other-names";
 import { openRows } from "./sealed-columns";
@@ -24,6 +24,40 @@ async function read<T>(p: PromiseLike<{ data: T | null; error: { message: string
 
 /** The address a made-up person is stored under in this Showcase (the Runner puts the Showcase's id in front of `.invalid`). */
 const storedEmail = (showcase: string, email: string): string => (/\.invalid$/i.test(email) ? email.replace(/\.invalid$/i, `.${showcase}.invalid`) : email).toLowerCase();
+
+/** A Workflow step as the comparison reads it: what the file states, people by address. */
+function stepWords(s: Record<string, unknown>, addr: (id: string) => string): Record<string, unknown> {
+  switch (s.type) {
+    case "remind": return { type: "remind", daysBefore: s.daysBefore };
+    case "escalate": return { type: "escalate", to: s.to, daysAfter: s.daysAfter };
+    case "check": return { type: "check", changePct: s.changePct, outsideTarget: s.outsideTarget === true };
+    case "approve": return { type: "approve", approvers: ((s.approvers as string[]) ?? []).map(addr), values: s.values ?? "unusual" };
+    case "publish": return { type: "publish", lock: s.lock === true };
+    default: return { type: String(s.type) };
+  }
+}
+const asMoment = (v: unknown): string | null => (v === null || v === undefined ? null : new Date(String(v)).toISOString());
+const alertWords = (metric: string, by: string, kind: string, level: string | null, delivery: string) => `${metric} by ${by}: ${kind} ${level ?? ""} via ${delivery}`;
+
+/** What the file says a Workspace holds besides its numbers (widening B). */
+function expectedWorking(c: CompiledWorkspace, email: Map<string, string>, nameOf: Map<string, string>): SideWorking {
+  const addr = (id: string) => email.get(id) ?? id;
+  const metricName = (id: string) => nameOf.get(id) ?? id;
+  const away = new Set<string>();
+  const standIns = c.standIns.map((s) => {
+    if (s.away) away.add(`${addr(s.submitter)} ${s.away.starts}..${s.away.ends}`);
+    return `${metricName(s.metric)}: ${addr(s.submitter)} -> ${addr(s.standIn)}`;
+  });
+  return {
+    workflows: c.workflows.map((w) => ({ name: w.name, dueWorkingDays: w.dueWorkingDays, steps: w.steps.map((s) => stepWords(s, addr)), asking: w.asking })),
+    standIns, away: [...away],
+    alerts: c.alerts.map((a) => alertWords(metricName(a.metric), a.by ? addr(a.by) : "workspace owner", a.condition.kind, a.condition.value ?? a.condition.share ?? null, a.delivery)),
+    prompts: c.history.prompts.map((p) => ({ key: `${metricName(p.metric)}|${p.period}|${addr(p.person)}`, askedAt: asMoment(p.askedAt)!, answeredAt: asMoment(p.answeredAt), source: p.source, reminders: p.reminders.map((r) => `${r.state} ${asMoment(r.at)}`) })),
+    approvals: c.history.approvals.map((a) => ({ key: `${metricName(a.metric)}|${a.period}`, approver: addr(a.approver), outcome: a.outcome, askedAt: asMoment(a.askedAt)!, decidedAt: asMoment(a.decidedAt) })),
+    threads: c.history.threads.map((t) => ({ key: `${metricName(t.metric)}|${t.period}|${t.text}`, kind: t.kind, by: addr(t.by), to: addr(t.to), madeAt: asMoment(t.madeAt)!, dueOn: t.dueOn, replies: t.replies.map((r) => `${addr(r.by)}: ${r.text}`), done: t.done })),
+    sentOut: 0,
+  };
+}
 
 /** The file's side of one Workspace, from what the Runner compiles. */
 function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedShowcase["workspaces"][number]): SideWorkspace {
@@ -45,6 +79,7 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
       ...(m.tags.length ? { tags: m.tags } : {}),
       ...(m.otherNames.length ? { otherNames: m.otherNames } : {}),
       ...(m.submitters.length ? { submitters: m.submitters.map((p) => email.get(p)!).filter(Boolean) } : {}),
+      workflow: c.workflows.find((x) => x.id === c.metricWorkflows.find((y) => y.metric === m.id)?.workflow)?.name ?? null,
     };
   });
 
@@ -95,6 +130,7 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
     groups: c.groups.map((g) => ({ name: g.name, members: g.members.map((m) => email.get(m)!) })),
     metrics, dashboards, shares, seen,
     theme: { name: c.theme.name, tokens: c.theme.tokens as Record<string, unknown>, logo: (c.theme.slides.logo as string | null) ?? null },
+    working: expectedWorking(c, email, nameOf),
   };
 }
 
@@ -119,6 +155,37 @@ function expectedOffers(file: ExpandedShowcase, compiled: CompiledWorkspace[], s
     }
   });
   return { offers, notMade };
+}
+
+/** The live side of Workflows, Stand-ins, Away, Alerts and history, read the way the core stores them (sealed columns opened). */
+async function liveWorking(id: string, emailOf: Map<string, string>, metrics: { id: number; name: string }[]): Promise<SideWorking> {
+  const addr = (p: unknown) => emailOf.get(String(p)) ?? "workspace owner";
+  const name = (m: unknown) => metrics.find((x) => x.id === m)?.name ?? `#${m}`;
+  const [flows, tokens, awayRows, alertRows, promptRows, deliveryRows, actionRows, messageRows] = await Promise.all([
+    read<Row[]>(db().from("workflows").select("id, name, config").eq("workspace_id", id), "The Workflows"),
+    read<Row[]>(db().from("tokens").select("metric_id, submitter_id, stand_in_id").eq("workspace_id", id).not("stand_in_id", "is", null).is("stands_in_for", null).range(0, 49999), "The Stand-ins"),
+    read<Row[]>(db().from("away").select("user_id, starts, ends").in("user_id", [...emailOf.keys()]), "The Away dates"),
+    read<Row[]>(db().from("alerts").select("*").eq("workspace_id", id), "The Alerts").then((r) => openRows("alerts", id, r)),
+    read<Row[]>(db().from("prompts").select("*").eq("workspace_id", id).range(0, 49999), "The Prompts").then((r) => openRows("prompts", id, r)),
+    read<Row[]>(db().from("deliveries").select("id, kind, prompt_id, status, mail_state, created_at").eq("workspace_id", id).range(0, 49999), "The Deliveries"),
+    read<Row[]>(db().from("actions").select("*").eq("workspace_id", id).range(0, 49999), "The Actions").then((r) => openRows("actions", id, r)),
+    read<Row[]>(db().from("thread_messages").select("*").eq("workspace_id", id).order("id").range(0, 49999), "The thread messages").then((r) => openRows("thread_messages", id, r)),
+  ]);
+  const config = (f: Row) => (f.config ?? {}) as { dueWorkingDays?: number; steps?: Record<string, unknown>[]; asking?: { hour?: number | null; days?: unknown } };
+  const messagesOf = (actionId: unknown) => messageRows.filter((m) => m.action_id === actionId);
+  return {
+    workflows: flows.map((f) => ({ name: String(f.name), dueWorkingDays: Number(config(f).dueWorkingDays), steps: (config(f).steps ?? []).map((s) => stepWords(s, addr)), asking: config(f).asking ? { hour: config(f).asking!.hour ?? null, days: config(f).asking!.days } : null })),
+    standIns: tokens.map((t) => `${name(t.metric_id)}: ${addr(t.submitter_id)} -> ${addr(t.stand_in_id)}`),
+    away: awayRows.map((a) => `${addr(a.user_id)} ${String(a.starts).slice(0, 10)}..${String(a.ends).slice(0, 10)}`),
+    alerts: alertRows.map((a) => alertWords(name(a.metric_id), addr(a.person_id), String(a.kind), (a.level as string | null) ?? null, String(a.delivery))),
+    prompts: promptRows.map((p) => ({
+      key: `${name(p.metric_id)}|${String(p.period_start).slice(0, 10)}|${addr(p.submitter_id)}`, askedAt: asMoment(p.sent_at)!, answeredAt: asMoment(p.answered_at), source: (p.answered_source as string | null) ?? null,
+      reminders: deliveryRows.filter((d) => d.prompt_id === p.id && d.kind === "reminder").sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).map((d) => `${d.status === "sent" ? "sent" : "skipped"} ${asMoment(d.created_at)}`),
+    })),
+    approvals: actionRows.filter((a) => a.purpose === "approval").map((a) => ({ key: `${name(a.metric_id)}|${String(a.period_start).slice(0, 10)}`, approver: addr(a.assignee_id), outcome: a.status === "open" ? "waiting" : String(messagesOf(a.id).at(-1)?.body ?? "").startsWith("Approved") ? "approved" : "sent-back", askedAt: asMoment(a.created_at)!, decidedAt: a.status === "open" ? null : asMoment(a.updated_at) })),
+    threads: actionRows.filter((a) => a.purpose === null || a.purpose === undefined).map((a) => ({ key: `${name(a.metric_id)}|${String(a.period_start).slice(0, 10)}|${a.question}`, kind: a.kind === "task" ? "todo" : "question", by: addr(a.asker_id), to: addr(a.assignee_id), madeAt: asMoment(a.created_at)!, dueOn: a.due_date ? String(a.due_date).slice(0, 10) : null, replies: messagesOf(a.id).map((m) => `${addr(m.author_id)}: ${m.body}`), done: a.status === "closed" })),
+    sentOut: deliveryRows.filter((d) => d.mail_state !== "outbox").length,
+  };
 }
 
 /** The live side of one stored Workspace. */
@@ -150,6 +217,9 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
 
   // The file's Metric ids in a stored formula: `{slug}` was written for `{id}`; the other way round is what the file says.
   const slugToName = new Map(metrics.map((m) => [m.slug, m.name] as const));
+  const workflowNames = new Map((await read<Row[]>(db().from("workflows").select("id, name").eq("workspace_id", id), "The Workflows")).map((f) => [f.id as number, String(f.name)]));
+  const working = await liveWorking(id, emailOf, metrics);
+  const workflowOf = new Map((await read<Row[]>(db().from("metrics").select("id, workflow_id").eq("workspace_id", id), "The Metrics' Workflows")).map((r) => [r.id as number, r.workflow_id as number | null]));
   const sideMetrics: SideMetric[] = metrics.map((m) => ({
     name: m.name, unit: m.unit, format: m.format, decimals: m.decimals, unitPosition: m.unit_position, period: m.period, polarity: m.polarity, aggregation: m.aggregation,
     // A Total's formula is the add-up of its parts, which the file does not write as one.
@@ -164,6 +234,7 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     tags: tagLinks.filter((l) => l.metric_id === m.id).map((l) => tagRows.find((t) => t.id === l.tag_id)?.name ?? ""),
     otherNames: otherNamesFrom(otherNamesOf.get(m.id)),
     submitters: tokenRows.filter((t) => t.metric_id === m.id).map((t) => emailOf.get(t.submitter_id as string) ?? ""),
+    workflow: workflowOf.get(m.id) ? workflowNames.get(workflowOf.get(m.id)!) ?? null : null,
   }));
 
   // What each of the file's made-up people sees, as the core answers for that person.
@@ -190,6 +261,7 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     }),
     seen,
     theme: { name: theme.name, tokens: theme.tokens, logo: theme.slides?.logo ?? null },
+    working,
   };
 }
 
