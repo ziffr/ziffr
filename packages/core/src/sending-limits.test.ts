@@ -9,7 +9,7 @@ import { FEED_VALUES_PER_DAY } from "./feeds";
 import { WEBHOOKS_PER_WORKSPACE, WEBHOOK_SENDS_PER_WORKSPACE_PER_DAY } from "./webhook-limits";
 import { ALERTS_PER_WORKSPACE, ALERT_MESSAGES_PER_WORKSPACE_PER_DAY } from "./alert-limits";
 
-/** The 17 sending limits: [key, name, min, max, default]. */
+/** The 18 sending limits: [key, name, min, max, default]. */
 const REVIEW: [string, string, number, number, number][] = [
   ["mailPerWorkspace", "ZIFFR_LIMIT_EMAILS_PER_WORKSPACE_PER_DAY", 50, 100_000, 500],
   ["chatPerWorkspace", "ZIFFR_LIMIT_CHAT_MESSAGES_PER_WORKSPACE_PER_DAY", 50, 50_000, 500],
@@ -34,6 +34,7 @@ const REVIEW: [string, string, number, number, number][] = [
   ["valuesPerWorkspace", "ZIFFR_LIMIT_VALUES_PER_WORKSPACE_PER_DAY", 1_000, 1_000_000, 10_000],
   ["valuesPerWorkspaceBulk", "ZIFFR_LIMIT_VALUES_PER_WORKSPACE_BULK_PER_DAY", 10_000, 1_000_000, 100_000],
   ["valuesPerFormLink", "ZIFFR_LIMIT_VALUES_PER_FORM_LINK_PER_DAY", 20, 100_000, 300],
+  ["formValuesPerPerson", "ZIFFR_LIMIT_FORM_VALUES_PER_PERSON_PER_MINUTE", 10, 600, 30],
 ];
 
 describe("the sending limits", () => {

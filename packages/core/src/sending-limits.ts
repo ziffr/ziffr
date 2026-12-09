@@ -11,7 +11,7 @@ export type SendingLimitKey =
   | "mailPerWorkspace" | "chatPerWorkspace" | "mailPerPerson" | "sendAttempts" | "alertsPerWorkspace" | "alertMessagesPerWorkspace"
   | "invitationsPerWorkspace" | "valuesPerKey" | "valuesPerFeed" | "callsPerKey" | "webhooksPerWorkspace" | "webhookSendsPerWorkspace"
   | "signInLinksPerNetwork" | "contactsPerWorkspace" | "snapshotsPerDashboard" | "alertsPerPerson" | "alertMessagesPerPerson"
-  | "valuesPerPerson" | "valuesPerWorkspace" | "valuesPerWorkspaceBulk" | "valuesPerFormLink";
+  | "valuesPerPerson" | "valuesPerWorkspace" | "valuesPerWorkspaceBulk" | "valuesPerFormLink" | "formValuesPerPerson";
 
 /** One sending limit: its environment variable, its words on the page, its range and its default (today's value). */
 export type SendingLimit = { key: SendingLimitKey; name: string; label: string; help: string; min: number; max: number; default: number };
@@ -60,6 +60,8 @@ export const SENDING_LIMITS: SendingLimit[] = [
     help: "The values one Workspace may take in 24 hours from all its Feeds and pastes together. Each Feed and each person pasting keep their own limit as well." },
   { key: "valuesPerFormLink", name: "ZIFFR_LIMIT_VALUES_PER_FORM_LINK_PER_DAY", label: "Values per form link per day", min: 20, max: 100_000, default: 300,
     help: "The values one form link may take in 24 hours. A link is for one person, so a few values per Metric a day is normal; a person who fills in many Metrics at once may need more." },
+  { key: "formValuesPerPerson", name: "ZIFFR_LIMIT_FORM_VALUES_PER_PERSON_PER_MINUTE", label: "Values sent from the web form per person per minute", min: 10, max: 600, default: 30,
+    help: "The values one person may send from a Metric's page in any 60 seconds. A person typing never reaches the default; it stops a script, which would load the server." },
 ];
 
 /** The limit with this key. */
