@@ -19,9 +19,16 @@ services:
       - TRUSTED_PROXIES=172.30.0.1
       - DB_PATH=/data/agent.sqlite
       - KILL_FILE=/data/KILL
+      # Daily lead summary mail (leads:digest, see the README). SMTP login that may only send, sender must be @ziffr.net.
+      - AGENT_SMTP_URL
+      - AGENT_MAIL_FROM
+      - AGENT_DIGEST_TO
     volumes:
       - agent-data:/data
     labels:
       - com.centurylinklabs.watchtower.enable=false
 volumes:
   agent-data:
+# Run the summary once a day from the host's cron (one scheduler only; no output means no new leads). Example, 07:00 UTC:
+#   0 7 * * * flock -n /tmp/agent-digest.lock docker compose -f /srv/ziffr/compose.yml exec -T agent node --experimental-strip-types scripts/leads-digest.ts
+# A non-zero exit means the mail was not sent and nothing was marked; the next day's run retries.

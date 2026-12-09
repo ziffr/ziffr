@@ -5,7 +5,7 @@ A small Node 22 service behind the website's chat widget (spec `docs/specs/0099-
 ## Leaving an address (`POST /lead`)
 
 - **Purposes:** `followup` (default, optional note) and `stay_in_touch` (needs `consent: true` and the current `consentTextId`).
-- **Consent:** the sentence lives in `content/consent.json`. The row stores its id, the exact text and the time. The service sends no mail.
+- **Consent:** the sentence lives in `content/consent.json`. The row stores its id, the exact text and the time. The service sends no mail to visitors; the owner gets one summary mail a day (below).
 - **Address checks** (`src/email-check.ts`): format, disposable domains (`content/disposable-domains.txt`), suspicious and gibberish shapes, then MX (else A/AAAA) with a 2 s timeout. Disposable and suspicious addresses answer the generic `invalid_email`; a domain that takes no mail, and any internal or reserved name (never looked up), answer the same `invalid_email`; the lookup uses public DNS servers only (`DNS_SERVERS`, default 1.1.1.1 and 8.8.8.8); a DNS timeout accepts the address with `mx_checked = 0`.
 - Refresh the disposable list rarely, by hand: `pnpm --filter @ziffr/agent build:disposable` (downloads once, commit the result).
 
@@ -16,3 +16,6 @@ All read `DB_PATH` (default `data/agent.sqlite`).
 - `pnpm --filter @ziffr/agent leads:export [--all]` prints CSV to stdout: consented `stay_in_touch` rows by default, `--all` adds follow-up rows.
 - `pnpm --filter @ziffr/agent leads:forget <email>` deletes every row of that address and prints how many.
 - `pnpm --filter @ziffr/agent videos:refresh` reads each film's length from YouTube into `content/videos.json` (keeps the old value and warns on failure; fails only if no film could be read).
+- `pnpm --filter @ziffr/agent leads:digest` sends the owner ONE plain-text mail about leads not yet reported (column `notified_at`, NULL for old rows), then marks exactly the listed rows. No new lead means no mail. If sending fails nothing is marked and the exit code is 1, so the next run retries (no duplicates, no loss). At most 50 leads are listed; the rest come the next day. Settings (environment, never in the repository): `AGENT_SMTP_URL` (e.g. `smtps://user:pass@host`), `AGENT_MAIL_FROM` (must be an `@ziffr.net` address, else it refuses to start), `AGENT_DIGEST_TO` (one address). Visitor text appears only in the body, as plain single-line text. Run it once a day from one scheduler; see the cron line in `compose.snippet.yml`.
+
+**Deploy step for the owner:** an SES login that may only send, from an `@ziffr.net` address, put into the server's environment file as `AGENT_SMTP_URL`. Nothing is deployed from here.

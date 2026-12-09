@@ -12,6 +12,7 @@
     "build:disposable": "node --experimental-strip-types scripts/build-disposable-domains.ts",
     "leads:export": "node --experimental-strip-types scripts/leads-export.ts",
     "leads:forget": "node --experimental-strip-types scripts/leads-forget.ts",
+    "leads:digest": "node --experimental-strip-types scripts/leads-digest.ts",
     "build:answers": "node --experimental-strip-types scripts/build-answers.ts",
     "start": "node --experimental-strip-types src/server.ts",
     "typecheck": "tsc --noEmit",
@@ -20,10 +21,12 @@
     "eval": "node --experimental-strip-types scripts/run-eval.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.19.0"
+    "@anthropic-ai/sdk": "^1.19.0",
+    "nodemailer": "^10.5.0"
   },
   "devDependencies": {
     "@types/node": "^22",
+    "@types/nodemailer": "^8.0.2",
     "eslint": "^9.39.5",
     "eslint-plugin-jsdoc": "^65.4.5",
     "typescript": "^5",

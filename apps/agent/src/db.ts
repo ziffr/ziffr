@@ -28,6 +28,8 @@ export function openDb(path: string): DatabaseSync {
   for (const [name, def] of [
     ["purpose", "TEXT NOT NULL DEFAULT 'followup'"], ["email_kind", "TEXT"], ["mx_checked", "INTEGER"],
     ["consent_id", "TEXT"], ["consent_text", "TEXT"], ["consent_ts", "INTEGER"], ["language", "TEXT"],
+    // When the daily summary mail listed the lead; NULL (also for rows from before) means not yet reported.
+    ["notified_at", "INTEGER"],
   ]) if (!have.has(name)) db.exec(`ALTER TABLE leads ADD COLUMN ${name} ${def}`);
   const hasStay = (db.prepare("PRAGMA table_info(sessions)").all() as Array<{ name: string }>).some((c) => c.name === "stay_offered");
   if (!hasStay) db.exec("ALTER TABLE sessions ADD COLUMN stay_offered INTEGER NOT NULL DEFAULT 0");
