@@ -5,6 +5,7 @@
 import { z } from "zod";
 import {
   AGGREGATIONS, CATALOG_KEYS, CONNECTOR_KINDS, COUNTRY_CODES, CURRENCIES, DASHBOARD_TEMPLATES, DECK_TEMPLATES, FONTS, FONT_SETS, INDUSTRY_KEYS,
+  ALERT_DELIVERIES, ALERT_KINDS, ANSWER_SOURCES, APPROVAL_OUTCOMES, ASKING_DAYS, WORKFLOW_TEMPLATES,
   LIMITS, NUMBER_STYLES, SOURCES, PACK_IDS, PERIODS, POLARITIES, ROLES, SCHEDULES, SHARE_ROLES, SHAPES, SHOWCASE_FORMAT, STANDARD_THEMES, UNITS, WIDGET_VIEWS,
 } from "./vocabulary.js";
 
@@ -69,6 +70,7 @@ export const MetricSchema = z.strictObject({
   otherNames: z.array(z.string().min(1).max(LIMITS.otherNameLength)).max(LIMITS.otherNames).optional().describe("Other Names the Metric is known by."),
   totalOf: z.array(slug).min(1).max(LIMITS.totalParts).optional().describe("Makes this a Total of those Metrics (ids of plain Metrics of one period, unit and aggregation). It has no values of its own."),
   submitters: z.array(slug).max(LIMITS.submitters).optional().describe("People who fill this Metric in, by id. Nothing is sent to them: no Prompt is started."),
+  workflow: slug.optional().describe("The id of one of the Workspace's `workflows` the Metric goes through. Values already in count as through it: no Approval is started."),
 });
 
 /** One widget of a declared Dashboard or Deck. */
@@ -126,6 +128,90 @@ export const ShareSchema = z.strictObject({
   role: oneOf(SHARE_ROLES).optional().describe("Default viewer."),
 });
 
+const days = z.number().int().min(0).max(LIMITS.historyDays);
+
+/** One step of a declared Workflow. People are named by id; made-up people only. */
+export const WorkflowStepSchema = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("remind"), daysBefore: z.number().int().min(0).max(30) }),
+  z.strictObject({ type: z.literal("escalate"), to: oneOf(["stand-in", "owner"]), daysAfter: z.number().int().min(0).max(30) }),
+  z.strictObject({ type: z.literal("check"), changePct: z.number().int().min(1).max(1000), outsideTarget: z.boolean().optional() }),
+  z.strictObject({ type: z.literal("approve"), approvers: z.array(slug).min(1).max(LIMITS.approvers).describe("People ids, in the order they are asked."), values: oneOf(["unusual", "every"]).optional() }),
+  z.strictObject({ type: z.literal("publish"), lock: z.boolean().optional() }),
+]);
+
+/** A Workflow: a ready-made `template` or declared `steps`, with the Approvers a template's approve step asks. */
+export const WorkflowSchema = z.strictObject({
+  id: slug.describe("Your own short name for the Workflow; Metrics refer to it."),
+  name,
+  template: oneOf(WORKFLOW_TEMPLATES).optional().describe("A ready-made set of steps. Either this or `steps`."),
+  approvers: z.array(slug).min(1).max(LIMITS.approvers).optional().describe("With a template that approves: the people who approve, by id. Default: the first Owner or Admin."),
+  steps: z.array(WorkflowStepSchema).min(1).max(LIMITS.workflowSteps).optional(),
+  dueWorkingDays: z.number().int().min(0).max(30).optional().describe("Working days after a period ends that values are due. Default 3."),
+  asking: z.strictObject({ days: oneOf(ASKING_DAYS), hour: z.number().int().min(0).max(23).optional() }).optional().describe("When it would ask on its own. Intent only: stored, never started in a Showcase."),
+});
+
+/** One person covering another on one Metric. The covered person is away for the days given. */
+export const StandInSchema = z.strictObject({
+  metric: slug.describe("A Metric id of this Workspace."),
+  submitter: slug.describe("The person who fills the Metric in (one of its `submitters`)."),
+  standIn: slug.describe("The person who covers for them."),
+  awayFromDay: z.number().int().min(-LIMITS.historyDays).max(LIMITS.historyDays).optional().describe("The first day the submitter is away, as days from today (negative is in the past)."),
+  awayToDay: z.number().int().min(-LIMITS.historyDays).max(LIMITS.historyDays).optional().describe("The last day away, as days from today."),
+});
+
+/** An Alert on a Metric, made by one person. Anything it would send stays in the Outbox. */
+export const AlertSchema = z.strictObject({
+  metric: slug.describe("A Metric id of this Workspace."),
+  by: slug.optional().describe("The person who made it and is told. Default: the Metric's owner."),
+  kind: oneOf(ALERT_KINDS),
+  value: z.number().optional().describe("The level, for at_or_above and below."),
+  share: z.number().min(1).max(1000).optional().describe("The share in percent, for share_of_target and changed_more."),
+  delivery: oneOf(ALERT_DELIVERIES).optional().describe("Default usual."),
+});
+
+/** A Prompt that was asked and, mostly, answered, as a record. Nothing was sent. */
+export const HistoryPromptSchema = z.strictObject({
+  metric: slug,
+  person: slug.describe("Who was asked."),
+  periodsAgo: z.number().int().min(0).max(LIMITS.periods - 1).describe("Which period: 0 is the newest, 1 the one before."),
+  askedDaysAfterEnd: days.optional().describe("Days after the period ended that it was asked. Default 1."),
+  answeredAfterDays: days.optional().describe("Days after it was asked that it was answered. Leave it out for a Prompt still waiting."),
+  source: oneOf(ANSWER_SOURCES).optional().describe("The channel it was answered by. Default web_form."),
+  reminders: z.array(z.strictObject({ afterDays: days, state: oneOf(["sent", "skipped"]).optional() })).max(LIMITS.historyReminders).optional().describe("Reminders as past entries: how many days after the Prompt they would have gone, and whether they were sent or skipped. Nothing is sent."),
+});
+
+/** An Approval that was asked in a period, with how it went. */
+export const HistoryApprovalSchema = z.strictObject({
+  metric: slug,
+  periodsAgo: z.number().int().min(0).max(LIMITS.periods - 1),
+  approver: slug,
+  outcome: oneOf(APPROVAL_OUTCOMES).describe("approved or sent-back are closed; waiting is an Approval that is still stuck."),
+  askedDaysAfterEnd: days.optional(),
+  decidedAfterDays: days.optional().describe("Days after it was asked. Ignored for waiting."),
+  comment: z.string().min(1).max(LIMITS.note).optional().describe("Why it was sent back, or a word on the approval."),
+});
+
+/** A thread of comments on a value, or a To-do. */
+export const HistoryThreadSchema = z.strictObject({
+  metric: slug,
+  periodsAgo: z.number().int().min(0).max(LIMITS.periods - 1),
+  kind: oneOf(["question", "todo"]).optional().describe("A question about the value (default) or a To-do."),
+  by: slug.describe("Who asked or made it."),
+  to: slug.describe("Who it is for."),
+  text: z.string().min(1).max(LIMITS.text),
+  daysAfterEnd: days.optional().describe("Days after the period ended that it was made. Default 2."),
+  dueInDays: days.optional().describe("A To-do's Due Date, in days after it was made."),
+  replies: z.array(z.strictObject({ by: slug, text: z.string().min(1).max(LIMITS.text), afterDays: days.optional() })).max(LIMITS.historyReplies).optional(),
+  done: z.boolean().optional().describe("Closed (a To-do done, a question settled). Default false: still open."),
+});
+
+/** What happened here before, as records only: nothing in it is sent, and the same file gives the same history. */
+export const HistorySchema = z.strictObject({
+  prompts: z.array(HistoryPromptSchema).max(LIMITS.historyItems).optional(),
+  approvals: z.array(HistoryApprovalSchema).max(LIMITS.historyItems).optional(),
+  threads: z.array(HistoryThreadSchema).max(LIMITS.historyItems).optional(),
+});
+
 /** One Workspace of the Organisation. */
 export const WorkspaceSchema = z.strictObject({
   slug: slug.min(2),
@@ -146,6 +232,10 @@ export const WorkspaceSchema = z.strictObject({
   offers: z.array(OfferSchema).max(LIMITS.offersPerWorkspace).optional(),
   acceptsOffers: z.boolean().optional().describe("Whether this Workspace takes Offers from the others. Default false."),
   connectors: z.array(ConnectorSchema).max(LIMITS.connectorsPerWorkspace).optional(),
+  workflows: z.array(WorkflowSchema).max(LIMITS.workflowsPerWorkspace).optional().describe("Workflows made-up people follow. Nothing is started: no Approval, no message."),
+  standIns: z.array(StandInSchema).max(LIMITS.standInsPerWorkspace).optional(),
+  alerts: z.array(AlertSchema).max(LIMITS.alertsPerWorkspace).optional(),
+  history: HistorySchema.optional(),
 });
 
 /** One entry of a loop's list: a slug, a name and any traits the template may use as `{company.trait}`. */
@@ -178,6 +268,14 @@ export type ShowcaseFile = z.infer<typeof ShowcaseFileSchema>;
 export type ShowcaseWorkspace = z.infer<typeof WorkspaceSchema>;
 /** One Metric of a Workspace. */
 export type ShowcaseMetric = z.infer<typeof MetricSchema>;
+/** One Workflow of a Workspace. */
+export type ShowcaseWorkflow = z.infer<typeof WorkflowSchema>;
+/** One Stand-in of a Workspace. */
+export type ShowcaseStandIn = z.infer<typeof StandInSchema>;
+/** One Alert of a Workspace. */
+export type ShowcaseAlert = z.infer<typeof AlertSchema>;
+/** The history of a Workspace. */
+export type ShowcaseHistory = z.infer<typeof HistorySchema>;
 /** One Share of a Workspace. */
 export type ShowcaseShare = z.infer<typeof ShareSchema>;
 /** One Theme of a file. */

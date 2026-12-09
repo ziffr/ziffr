@@ -36,6 +36,24 @@ export const UNITS = ["number", "currency", "percent", "days", "months", "hours"
 export const ROLES = ["owner", "admin", "member", "guest"] as const;
 /** The channels a value may arrive by (the app's `source` of a value; a spreadsheet is `import`; WhatsApp is not here, the app stores no such value yet). */
 export const SOURCES = ["slack", "mail", "web_form", "api", "telegram", "teams", "import"] as const;
+/** The channels a Prompt may have been answered by in the history (the app's `prompts.answered_source`, no `import`). */
+export const ANSWER_SOURCES = ["slack", "mail", "web_form", "api", "telegram", "teams"] as const;
+/** Ready-made Workflows a file may choose (widening B). */
+export const WORKFLOW_TEMPLATES = ["reminders", "approval", "monthly-close"] as const;
+/** What each Workflow template is, for the vocabulary and the guide. */
+export const WORKFLOW_TEMPLATE_MEANING: Record<(typeof WORKFLOW_TEMPLATES)[number], string> = {
+  reminders: "a reminder two days before the Due Date, then the Stand-in and the Owner are asked, and the value is published",
+  approval: "the value waits for the Approvers, then is published",
+  "monthly-close": "a reminder, escalations, a check of unusual values, Approval, then publishing and locking the period",
+};
+/** The kinds of Alert condition a file may name (the app's own kinds). */
+export const ALERT_KINDS = ["at_or_above", "below", "share_of_target", "changed_more", "missing_after_due"] as const;
+/** How an Alert reaches the person it tells. Nothing is sent from a Showcase: the message waits in the Outbox. */
+export const ALERT_DELIVERIES = ["usual", "email", "slack", "teams", "telegram"] as const;
+/** When a Workflow would ask on its own, as intent only: stored, never started in a Showcase. */
+export const ASKING_DAYS = ["every-day", "weekdays", "monday", "friday", "month-end"] as const;
+/** How an Approval of the history went. */
+export const APPROVAL_OUTCOMES = ["approved", "sent-back", "waiting"] as const;
 /** The role a Share gives: see, or see and fill in. */
 export const SHARE_ROLES = ["viewer", "editor"] as const;
 /** How a Workspace writes numbers. */
@@ -99,6 +117,15 @@ export const LIMITS = {
   submitters: 100,
   mix: 7,
   note: 280,
+  workflowsPerWorkspace: 20,
+  workflowSteps: 12,
+  standInsPerWorkspace: 50,
+  alertsPerWorkspace: 100,
+  historyItems: 200,
+  historyReplies: 20,
+  historyReminders: 5,
+  historyDays: 400,
+  approvers: 3,
 } as const;
 
 /** Every closed list, by name, as `showcase vocabulary` prints it. */
@@ -126,5 +153,11 @@ export function vocabulary(): Record<string, readonly string[]> {
     "metric catalog keys": CATALOG_KEYS,
     "dashboard templates": DASHBOARD_TEMPLATES,
     "deck templates": DECK_TEMPLATES,
+    "workflow templates": WORKFLOW_TEMPLATES,
+    "alert kinds": ALERT_KINDS,
+    "alert deliveries": ALERT_DELIVERIES,
+    "asking days": ASKING_DAYS,
+    "answer channels": ANSWER_SOURCES,
+    "approval outcomes": APPROVAL_OUTCOMES,
   };
 }
