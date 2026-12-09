@@ -28,6 +28,9 @@ export function openDb(path: string): DatabaseSync {
     CREATE TABLE IF NOT EXISTS alerts (kind TEXT NOT NULL, day TEXT NOT NULL, ts INTEGER NOT NULL, reported_at INTEGER, PRIMARY KEY (kind, day));
     -- When the notifier last mailed each burn-alert reason (at most one mail per reason per 6 hours; survives restarts).
     CREATE TABLE IF NOT EXISTS owner_alerts (reason TEXT PRIMARY KEY, last_sent INTEGER NOT NULL);
+    -- Calendly bookings already handled by the notifier (spec 0099, "Booking mail"): only Calendly addresses (URIs) and times, never a name or an email.
+    CREATE TABLE IF NOT EXISTS bookings (event_uri TEXT NOT NULL, invitee_uri TEXT NOT NULL, mailed_at INTEGER NOT NULL, state TEXT NOT NULL, PRIMARY KEY (event_uri, invitee_uri));
+    CREATE TABLE IF NOT EXISTS notifier_state (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS unanswered (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, question TEXT NOT NULL);
   `);
   // Columns added after the first release (a file made by an older version gets them here; SQLite has no ADD COLUMN IF NOT EXISTS).

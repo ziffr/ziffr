@@ -81,12 +81,20 @@ services:
     mem_limit: 96m
     healthcheck:
       disable: true          # the image's health check asks the web service; this one has none
+    # The owner creates calendly.settings (mode 600) with one line CALENDLY_TOKEN=<Calendly personal access token>; it turns the booking mail on.
+    # Optional: `required: false` needs Docker Compose 2.24 or newer (on an older one, create the file empty or drop that entry). Without the token the
+    # feature stays off. Only this container reads it: it has the mail login, the chat container must not.
     env_file:
-      - /home/admin/docker/ziffr-app/smtp.settings
+      - path: /home/admin/docker/ziffr-app/smtp.settings
+      - path: /home/admin/docker/ziffr-agent/calendly.settings
+        required: false
     environment:
       - DB_PATH=/data/agent.sqlite
       - AGENT_MAIL_FROM=hello@ziffr.net
       - AGENT_DIGEST_TO
+      - CALENDLY_POLL_SECONDS=60
+      - CALENDLY_MAX_MAIL_PER_HOUR=20
+      - CALENDLY_EVENT_TYPE_NAME=Ziffr intro call
       - NOTIFY_INTERVAL_SECONDS=20
       - NOTIFY_MAX_PER_HOUR=20
       - DAILY_CAP_USD=5

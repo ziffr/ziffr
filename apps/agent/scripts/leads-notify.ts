@@ -6,6 +6,7 @@ import nodemailer from "nodemailer";
 import { openDb } from "../src/db.ts";
 import { DigestConfigError, loadDigestConfig } from "../src/lead-digest.ts";
 import { createNotifier, nextDelayMs } from "../src/lead-notify.ts";
+import { createCalendlyPoller, loadCalendlySettings } from "../src/calendly-notify.ts";
 import { loadConfigDbPath } from "./db-path.ts";
 
 let cfg;
@@ -15,12 +16,16 @@ try { cfg = loadDigestConfig(process.env); } catch (e) {
 const num = (v: string | undefined, d: number, min: number): number => { const n = Number(v); return Number.isFinite(n) && n >= min ? n : d; };
 const intervalMs = num(process.env.NOTIFY_INTERVAL_SECONDS, 20, 5) * 1000;
 const maxPerHour = Math.floor(num(process.env.NOTIFY_MAX_PER_HOUR, 20, 1));
-const notifier = createNotifier(openDb(loadConfigDbPath()), nodemailer.createTransport(cfg.smtpUrl), { from: cfg.from, to: cfg.to, maxPerHour, spend: cfg.spend });
+const db = openDb(loadConfigDbPath()), transport = nodemailer.createTransport(cfg.smtpUrl);
+const notifier = createNotifier(db, transport, { from: cfg.from, to: cfg.to, maxPerHour, spend: cfg.spend });
+// Booking mail for the intro call: on only with CALENDLY_TOKEN (spec 0099, "Booking mail"); never crashes the loop.
+const calSettings = loadCalendlySettings(process.env, cfg.from);
+const calendly = calSettings ? createCalendlyPoller(db, transport, calSettings) : null;
 
 let stop = false, wake: (() => void) | undefined;
 process.on("SIGTERM", () => { stop = true; wake?.(); });
 process.on("SIGINT", () => { stop = true; wake?.(); });
-console.log("notify service started");
+console.log(calendly ? "notify service started (booking mail on)" : "notify service started (booking mail off: no CALENDLY_TOKEN)");
 let failures = 0;
 while (!stop) {
   try {
@@ -28,6 +33,7 @@ while (!stop) {
     if (r.sent || r.skipped) console.log(`mailed ${r.sent}, left ${r.skipped} to the daily summary`);
     if (r.failed) { failures++; console.error(`could not send (attempt ${failures}); retrying with backoff`); } else failures = 0;
   } catch { failures++; console.error("unexpected error; retrying with backoff"); }
+  try { const c = await calendly?.tick(Date.now()); if (c?.sent || c?.skipped) console.log(`booking mails sent ${c.sent}, skipped ${c.skipped}`); } catch { console.error("booking mail: unexpected error"); }
   await new Promise<void>((res) => { wake = res; setTimeout(res, nextDelayMs(intervalMs, failures)); }); // not unref'd: this timer is what keeps the service alive between passes
 }
 console.log("notify service stopped");
