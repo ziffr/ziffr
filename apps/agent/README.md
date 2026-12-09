@@ -6,7 +6,7 @@ A small Node 22 service behind the website's chat widget (spec `docs/specs/0099-
 
 - **Purposes:** `followup` (default, optional note) and `stay_in_touch` (needs `consent: true` and the current `consentTextId`).
 - **Consent:** the sentence lives in `content/consent.json`. The row stores its id, the exact text and the time. The service sends no mail.
-- **Address checks** (`src/email-check.ts`): format, disposable domains (`content/disposable-domains.txt`), suspicious and gibberish shapes, then MX (else A/AAAA) with a 2 s timeout. Disposable and suspicious addresses answer the generic `invalid_email`; a domain that takes no mail answers `mx_missing`; a DNS timeout accepts the address with `mx_checked = 0`.
+- **Address checks** (`src/email-check.ts`): format, disposable domains (`content/disposable-domains.txt`), suspicious and gibberish shapes, then MX (else A/AAAA) with a 2 s timeout. Disposable and suspicious addresses answer the generic `invalid_email`; a domain that takes no mail, and any internal or reserved name (never looked up), answer the same `invalid_email`; the lookup uses public DNS servers only (`DNS_SERVERS`, default 1.1.1.1 and 8.8.8.8); a DNS timeout accepts the address with `mx_checked = 0`.
 - Refresh the disposable list rarely, by hand: `pnpm --filter @ziffr/agent build:disposable` (downloads once, commit the result).
 
 ## Scripts

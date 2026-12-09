@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  checkEmail, disposableDomains, FREE_MAIL_DOMAINS, hasSuspiciousDotPattern, isDisposableEmail, isGibberishEmail, isNameNumbersSpamPattern, isSuspiciousEmailPattern, mailDomainState, type MxResolver,
+  checkEmail, disposableDomains, dnsServers, isPublicMailDomain, FREE_MAIL_DOMAINS, hasSuspiciousDotPattern, isDisposableEmail, isGibberishEmail, isNameNumbersSpamPattern, isSuspiciousEmailPattern, mailDomainState, type MxResolver,
 } from "../src/email-check.ts";
 
 // No real DNS here: every lookup goes through a stub resolver.
@@ -75,9 +75,9 @@ describe("the mail-domain check", () => {
     expect(await mailDomainState("d.example", resolver({ mx: dnsErr("ENODATA"), a: ["192.0.2.1"] }))).toBe("ok");
     expect(await mailDomainState("d.example", resolver({ mx: [], a: dnsErr("ENODATA"), aaaa: ["2001:db8::1"] }))).toBe("ok");
   });
-  it("refuses NXDOMAIN and a domain with no records at all, with mx_missing", async () => {
-    expect(await check("a.person@nowhere.example", resolver({ mx: dnsErr("ENOTFOUND"), a: dnsErr("ENOTFOUND"), aaaa: dnsErr("ENOTFOUND") }))).toEqual({ ok: false, error: "mx_missing", rule: "dns" });
-    expect(await check("a.person@empty.example", resolver({ mx: [], a: [], aaaa: [] }))).toMatchObject({ error: "mx_missing" });
+  it("refuses NXDOMAIN and a domain with no records at all, with the same generic invalid_email", async () => {
+    expect(await check("a.person@nowhere-company.com", resolver({ mx: dnsErr("ENOTFOUND"), a: dnsErr("ENOTFOUND"), aaaa: dnsErr("ENOTFOUND") }))).toEqual({ ok: false, error: "invalid_email", rule: "dns" });
+    expect(await check("a.person@empty-company.com", resolver({ mx: [], a: [], aaaa: [] }))).toMatchObject({ error: "invalid_email", rule: "dns" });
   });
   it("a null MX (RFC 7505) means the domain takes no mail", async () => {
     expect(await mailDomainState("d.example", resolver({ mx: [{ exchange: "", priority: 0 }] }))).toBe("none");
@@ -90,5 +90,31 @@ describe("the mail-domain check", () => {
   it("gives up after the timeout when the resolver never answers", async () => {
     const slow: MxResolver = { resolveMx: () => new Promise(() => {}), resolve4: () => new Promise(() => {}), resolve6: () => new Promise(() => {}) };
     expect(await mailDomainState("d.example", slow, 30)).toBe("unknown");
+  });
+});
+
+describe("internal and reserved names are never looked up", () => {
+  const spy = () => { const calls: string[] = []; const r: MxResolver = { resolveMx: async (d) => { calls.push(d); return [{ exchange: "mx.x.com", priority: 1 }]; }, resolve4: async (d) => { calls.push(d); return ["1.1.1.1"]; }, resolve6: async () => [] }; return { r, calls }; };
+  it("refuses with the same invalid_email as a missing domain, and makes no lookup", async () => {
+    for (const d of ["foo.internal", "host.ts.net", "a.b.ts.net", "localhost", "intranet", "printer.lan", "db.svc", "x.default.svc.cluster.local", "box.home.arpa", "a.corp", "[127.0.0.1]", "127.0.0.1", "10.0.0.5", "::1", "x.local", "nodots"]) {
+      const { r, calls } = spy();
+      const out = await checkEmail(`anna.maria@${d}`, { resolver: r, disposable: list });
+      expect(out, d).toMatchObject({ ok: false, error: "invalid_email" });
+      expect(calls, d).toEqual([]);
+    }
+  });
+  it("a refused internal name and a domain with no mail look the same to the visitor", async () => {
+    const none = await check("anna.maria@nowhere-company.com", resolver({ mx: dnsErr("ENOTFOUND"), a: dnsErr("ENOTFOUND"), aaaa: dnsErr("ENOTFOUND") }));
+    const internal = await check("anna.maria@foo.internal");
+    expect({ ok: none.ok, error: (none as { error: string }).error }).toEqual({ ok: internal.ok, error: (internal as { error: string }).error });
+  });
+  it("a normal domain still passes, and isPublicMailDomain agrees", async () => {
+    expect(await check("anna.maria@example-company.de")).toMatchObject({ ok: true });
+    expect(["example-company.de", "mail.firma.co.uk", "gmail.com"].every(isPublicMailDomain)).toBe(true);
+  });
+  it("DNS_SERVERS: public defaults, a valid override, a bad value falls back", () => {
+    expect(dnsServers({})).toEqual(["1.1.1.1", "8.8.8.8"]);
+    expect(dnsServers({ DNS_SERVERS: "9.9.9.9, 1.0.0.1" })).toEqual(["9.9.9.9", "1.0.0.1"]);
+    expect(dnsServers({ DNS_SERVERS: "evil.example" })).toEqual(["1.1.1.1", "8.8.8.8"]);
   });
 });

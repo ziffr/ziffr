@@ -10,7 +10,7 @@ import { MAX_NOTE_CHARS, storeLead, type LeadPurpose } from "./leads.ts";
 import { ipRequestAllowed, sessionState } from "./limits.ts";
 
 /** The error codes the widget can show in plain words. */
-export type LeadError = "bad_body" | "invalid_email" | "mx_missing" | "note_too_long" | "bad_note" | "unknown_session" | "ip_rate" | "rate_limited" | "consent_required" | "consent_outdated";
+export type LeadError = "bad_body" | "invalid_email" | "note_too_long" | "bad_note" | "unknown_session" | "ip_rate" | "rate_limited" | "consent_required" | "consent_outdated";
 /** The HTTP answer: `{ ok: true }` or `{ ok: false, error }`; `consent_outdated` also carries the current consent so the form can refresh. */
 export type LeadReply = { status: 200; body: { ok: true } } | { status: number; body: { ok: false; error: LeadError; consent?: Consent } };
 
@@ -35,7 +35,11 @@ export async function handleLead(db: DatabaseSync, who: { session: string; ipGro
   }
   const email = typeof b.email === "string" ? b.email.trim() : b.email;
   const checked = await checkEmail(email, { resolver: deps.resolver, disposable: deps.disposable });
-  if (!checked.ok) return fail(400, checked.error);
+  if (!checked.ok) {
+    // The reason stays in our log (rule and domain only, never the address); the visitor always gets the same invalid_email.
+    if (checked.rule === "dns" || checked.rule === "internal_name") console.log(`lead refused: rule=${checked.rule} domain=${String(email).slice(String(email).lastIndexOf("@") + 1).toLowerCase().slice(0, 100)}`);
+    return fail(400, checked.error);
+  }
   const note = purpose === "followup" ? b.note ?? "" : "";
   if (note.trim() !== "") {
     if (note.length > MAX_NOTE_CHARS) return fail(400, "note_too_long");

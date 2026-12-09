@@ -5,6 +5,7 @@
 // classified "business" or "free_mail". Gmail and the like are accepted. The visitor is never told which rule fired.
 import { readFileSync } from "node:fs";
 import { Resolver } from "node:dns/promises";
+import { isIP } from "node:net";
 
 /** Free-mail providers: anyone can open a mailbox there in a minute, so the name.digits shape is a spam sign there, and the lead is classified "free_mail". */
 export const FREE_MAIL_DOMAINS: ReadonlySet<string> = new Set(`
@@ -115,9 +116,30 @@ export interface MxResolver {
 /** The DNS timeout of the mail-domain check, in milliseconds. */
 export const MX_TIMEOUT_MS = 2000;
 
-/** The real resolver: one try, two seconds. */
-export function systemResolver(): MxResolver {
+/** Public name servers the check asks, never the container's own resolver: an internal name (Docker, Tailscale, a corporate zone) must not be answerable from here. */
+export const DEFAULT_DNS_SERVERS = ["1.1.1.1", "8.8.8.8"];
+
+/** The servers to use: `DNS_SERVERS` (comma-separated IPs) when set and valid, else the public defaults. */
+export function dnsServers(env: Record<string, string | undefined> = process.env): string[] {
+  const list = (env.DNS_SERVERS ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  return list.length && list.every((x) => isIP(x) !== 0) ? list : DEFAULT_DNS_SERVERS;
+}
+
+const INTERNAL_SUFFIXES = ["localhost", "local", "internal", "lan", "corp", "home", "home.arpa", "arpa", "svc", "cluster.local", "intranet", "private", "ts.net", "test", "invalid", "example"];
+
+/** True only for a name that can be a public mail domain: dotted, not an IP literal, valid labels, no internal or reserved suffix. Checked before any lookup. */
+export function isPublicMailDomain(domain: string): boolean {
+  const d = domain.toLowerCase().replace(/\.$/, "");
+  if (!d.includes(".") || isIP(d) !== 0 || /^[\d.]+$/.test(d) || /[[\]:]/.test(d)) return false;
+  if (!d.split(".").every((l) => /^[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?$/.test(l))) return false;
+  if (/^\d+$/.test(d.slice(d.lastIndexOf(".") + 1))) return false;
+  return !INTERNAL_SUFFIXES.some((s) => d === s || d.endsWith(`.${s}`));
+}
+
+/** The real resolver: public servers only, one try, two seconds. */
+export function publicResolver(servers: string[] = dnsServers()): MxResolver {
   const r = new Resolver({ timeout: MX_TIMEOUT_MS, tries: 1 });
+  r.setServers(servers);
   return { resolveMx: (d) => r.resolveMx(d), resolve4: (d) => r.resolve4(d), resolve6: (d) => r.resolve6(d) };
 }
 
@@ -147,14 +169,16 @@ export async function mailDomainState(domain: string, resolver: MxResolver, time
 /** The result of checking one address. `rule` names what fired, for tests and the owner's logs; it is never sent to the visitor. */
 export type EmailCheck =
   | { ok: true; kind: "business" | "free_mail"; mxChecked: 0 | 1 }
-  | { ok: false; error: "invalid_email" | "mx_missing"; rule: string };
+  | { ok: false; error: "invalid_email"; rule: string };
 
 /** Checks an address (already trimmed): format, disposable, suspicious patterns, then DNS. A DNS timeout or error accepts the address with `mxChecked` 0. */
 export async function checkEmail(email: unknown, opts: { resolver?: MxResolver; disposable?: ReadonlySet<string> } = {}): Promise<EmailCheck> {
   if (!isValidEmailFormat(email)) return { ok: false, error: "invalid_email", rule: "format" };
   if (isDisposableEmail(email, opts.disposable)) return { ok: false, error: "invalid_email", rule: "disposable" };
   if (!isAppleRelayEmail(email) && isSuspiciousEmailPattern(email)) return { ok: false, error: "invalid_email", rule: "suspicious" };
-  const state = await mailDomainState(domainOf(email), opts.resolver ?? systemResolver());
-  if (state === "none") return { ok: false, error: "mx_missing", rule: "dns" };
+  // The same public answer for an internal name and for a domain with no mail: the visitor cannot tell what exists inside our network.
+  if (!isPublicMailDomain(domainOf(email))) return { ok: false, error: "invalid_email", rule: "internal_name" };
+  const state = await mailDomainState(domainOf(email), opts.resolver ?? publicResolver());
+  if (state === "none") return { ok: false, error: "invalid_email", rule: "dns" };
   return { ok: true, kind: FREE_MAIL_DOMAINS.has(domainOf(email)) ? "free_mail" : "business", mxChecked: state === "ok" ? 1 : 0 };
 }
