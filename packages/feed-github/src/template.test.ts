@@ -38,7 +38,8 @@ describe("the workflow file", () => {
   });
 
   it("pins the Feed to a version, never prints the key", () => {
-    expect(text).toMatch(/@ziffr\/feed-github@\d+\.\d+\.\d+ run/);
+    expect(text).toMatch(/^\s*VERSION=\d+\.\d+\.\d+$/m);
+    expect(text).toContain('"@ziffr/feed-github@$VERSION" run');
     expect(text).not.toMatch(/echo[^\n]*(KEY|TOKEN)/);
   });
 });

@@ -10,10 +10,10 @@ const all = (because: Record<string, Reason[]> = {}): RecommendedPack[] => [...b
   id, name: pack.name, summary: pack.summary, logo: null, brings: bringsOf(pack), because: because[id] ?? [], suggested: false, installed: false, installId: null, needsOwner: false,
 }));
 const ids = (list: { id: string }[]) => list.map((s) => s.id);
-const LEFT_OUT = ["ziffr/board-meeting", "ziffr/workspace-usage", "ziffr/ziffr-operations"];
+const LEFT_OUT = ["ziffr/board-meeting", "ziffr/workspace-usage", "ziffr/ziffr-operations", "ziffr/github-repository"];
 
 describe("offeredSets", () => {
-  it("offers every one of Ziffr's own Packs but the three that are no start, in the order given", () => {
+  it("offers every one of Ziffr's own Packs but the four that are no start, in the order given", () => {
     const given = all().reverse();
     expect(ids(offeredSets(given))).toEqual(ids(given).filter((id) => !LEFT_OUT.includes(id)));
     expect(offeredSets(given)).toHaveLength(bundledPacks().size - LEFT_OUT.length);

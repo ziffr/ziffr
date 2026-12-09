@@ -8,8 +8,8 @@ import { bundledPacks, readIncludedPack, recommendedPacks, type RecommendedPack 
 import type { Reason } from "./pack-ranking";
 import type { PackPreview } from "./packs";
 
-// Not a start for a new Workspace: a deck for a board, the numbers about this Workspace, and the operator's.
-const NOT_OFFERED: readonly string[] = ["ziffr/board-meeting", "ziffr/workspace-usage", "ziffr/ziffr-operations"];
+// Not a start for a new Workspace: a deck for a board, the numbers about this Workspace, the operator's, and a code repository's.
+const NOT_OFFERED: readonly string[] = ["ziffr/board-meeting", "ziffr/workspace-usage", "ziffr/ziffr-operations", "ziffr/github-repository"];
 
 // Each reason in the words of the pick or Profile answer it comes from.
 const ANSWER_WORDS: Record<Reason, string> = { industry: "industry", function: "area", segment: "customers", employeeBand: "size", revenueBand: "revenue", country: "country" };

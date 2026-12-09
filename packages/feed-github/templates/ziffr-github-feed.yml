@@ -34,4 +34,5 @@ jobs:
         run: |
           case "$BACKFILL" in *[!0-9]*) echo "backfill must be a number"; exit 1;; esac
           # Replace 0.34.0 with the Ziffr version you use.
-          npx -y @ziffr/feed-github@0.34.0 run --backfill "$BACKFILL"
+          VERSION=0.34.0
+          npx -y "@ziffr/feed-github@$VERSION" run --backfill "$BACKFILL"
