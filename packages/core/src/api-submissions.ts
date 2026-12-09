@@ -236,8 +236,9 @@ export async function admitValues(actor: KeyActor, count = 1): Promise<{ ok: tru
 }
 
 /** Whether the daily limits on values (per person and per Workspace, value-admission.ts) have room for `count` more, asked
- * before a call with several takes any, so a call that would cross a limit is refused whole (ValuesLimited, 429) and
- * records nothing. Each value is admitted again as it is taken. */
+ * before a call with several takes any, so a call that finds no room is refused whole (ValuesLimited, 429). The room is
+ * only checked here: each value is admitted again as it is taken, so a request arriving in between can still refuse later
+ * items, and each answer names which. */
 export async function assertRoomForValues(actor: KeyActor, count: number): Promise<void> {
   assertScope(actor, "values:submit");
   const room = await admitSubmitted({ workspaceId: actor.workspaceId, personId: actor.personId, link: null }, count, true);

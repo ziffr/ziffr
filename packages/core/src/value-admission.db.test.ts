@@ -33,7 +33,7 @@ describe("the daily limits on submitted values", () => {
     await fill(w.id, 100, { person: ann });
     const r = await recordOwnValue(w.actor(ann, "member"), m.id, { value: "5" }, quiet());
     expect(r).toMatchObject({ ok: false, outcome: "rejected_rate_limited" });
-    expect(r.detail).toMatch(/Too many values were sent today.*Nothing was recorded.*hour.*ask an Owner to raise the limit/);
+    expect(r.detail).toMatch(/Too many values were sent today.*not recorded.*hour.*ask an Owner to raise the limit/);
     expect(r.detail).not.toMatch(/\d{3}/);
     expect(await valuesOf(m.id)).toEqual([]);
     // Another person's day is their own.
@@ -108,13 +108,33 @@ describe("the daily limits on submitted values", () => {
     expect(count).toBe(100);
   });
 
-  it("holds the demo to smaller numbers of its own", async () => {
+  it("never counts the demo, whose visits have their own budget", async () => {
     const { DEMO_WORKSPACE_ID } = await import("./team");
     await fill(DEMO_WORKSPACE_ID, 1_000);
     try {
-      expect(await admitSubmitted({ workspaceId: DEMO_WORKSPACE_ID, personId: null, link: null }, 1, true)).toMatchObject({ ok: false });
+      // Everyone in the demo acts as the same people: no shared count, so no visitor can lock the others out.
+      expect(await admitSubmitted({ workspaceId: DEMO_WORKSPACE_ID, personId: "someone", link: null }, 1, true)).toMatchObject({ ok: true });
+      expect(await admitSubmitted({ workspaceId: DEMO_WORKSPACE_ID, personId: "someone", link: null }, 1)).toMatchObject({ ok: true });
     } finally {
       await db().from("value_admissions").delete().eq("workspace_id", DEMO_WORKSPACE_ID);
     }
+  });
+
+  it("counts Feed and pasted values apart: a full bulk count never refuses a person's answer", async () => {
+    vi.stubEnv("ZIFFR_LIMIT_VALUES_PER_WORKSPACE_BULK_PER_DAY", "10000");
+    const w = await ws(); const ann = await w.person("member");
+    const m = await w.metric(ann, { period: "month" }); await w.token(m.id, ann);
+    for (let i = 0; i < 10; i++) await db().rpc("admit_values", { p_ws: w.id, p_person: null, p_link: null, p_n: 1000, p_ws_limit: 10_000, p_person_limit: 100, p_link_limit: 100, p_dry: false, p_bulk: true });
+    expect(await admitSubmitted({ workspaceId: w.id, personId: null, link: null, bulk: true }, 1, true)).toMatchObject({ ok: false });
+    expect(await recordOwnValue(w.actor(ann, "member"), m.id, { value: "5" }, quiet())).toMatchObject({ ok: true });
+    // And people's values do not use up the bulk room.
+    expect((await db().from("value_admissions").select("id", { count: "exact", head: true }).eq("workspace_id", w.id).eq("bulk", false)).count).toBe(1);
+  });
+
+  it("counts a value only when it is written: one refused for another reason uses no count", async () => {
+    const w = await ws(); const ann = await w.person("member");
+    const m = await w.metric(ann, { period: "month", submission_rule: "keep_both" }); await w.token(m.id, ann);
+    expect(await recordOwnValue(w.actor(ann, "member"), m.id, { value: "no number here" }, quiet())).toMatchObject({ ok: false });
+    expect((await db().from("value_admissions").select("id", { count: "exact", head: true }).eq("workspace_id", w.id)).count).toBe(0);
   });
 });

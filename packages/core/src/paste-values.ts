@@ -399,9 +399,9 @@ export async function recordPastedValues(actor: Actor, input: PasteInput, effect
     if (!hooks.chargeValues) throw new Forbidden(DEMO_VALUE_WORDS.paste);
     await hooks.chargeValues(go.length);
   }
-  // The daily limit on a Workspace's values: asked for the whole paste first, so a paste that would cross it records nothing.
+  // The daily limit on a Workspace's values: asked for the whole paste first, so a paste that would cross it records nothing (the room is checked first; each value is counted again as it is taken).
   if (go.length) {
-    const room = await admitSubmitted({ workspaceId: s.ws, personId: null, link: null }, go.length, true);
+    const room = await admitSubmitted({ workspaceId: s.ws, personId: null, link: null, bulk: true }, go.length, true);
     if (!room.ok) return { ok: false, reason: "daily_limit", detail: room.detail };
   }
   const claimed = go.length && !visitHeaders() ? await claimPasted(actor, go.length) : s.leftToday;

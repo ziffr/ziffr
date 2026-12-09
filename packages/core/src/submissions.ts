@@ -274,9 +274,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
     value = answer.value;
     period = answer.period;
   }
-  // The daily limits on values come with it (value-admission.ts): a Feed's and a paste's values keep their own limits
-  // and count only against the Workspace's; a form link has its own as well. Nothing is recorded when refused.
-  const may = await periodThenAdmit({ byLink, preview, ws: workspaceId, metric, token, period, current, yearStart: ys }, { feed, pasted, senderId });
+  const may = await periodStage({ byLink, preview, ws: workspaceId, metric, token, period, current, yearStart: ys });
   if ("refused" in may) return log({ ...base, ok: false, ...may.refused });
   // The reply writes values the way the workspace does, so a misreading shows at once.
   const fv = (v: number) => formatValue(metric, v, style);
@@ -316,7 +314,12 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   // Admin of the Workspace (spec 0026).
   const historyAllowed = pasted?.import ? await mayRecordHistory(workspaceId, senderId, metric) : false;
   // A Filled-in Value is never an Import, so it never skips the Unusual Value check (spec 0046).
-  const mayImport = !filled && importable(Boolean((input.import && feed) || historyAllowed), period, current, metric.period);
+  const mayImport = !filled && importable(wantsImport(input.import, feed, historyAllowed), period, current, metric.period);
+  // The daily limits on values (value-admission.ts), counted last, after the Lock, Stand-in, fill-in and Submission Rule
+  // checks, so a value refused for another reason uses up no count. A Feed's and a paste's values keep their own limits
+  // and count apart (bulk); a form link has its own limit as well. A preview records nothing and is not counted.
+  const limited = await admitStage(preview, { ws: workspaceId, bulk: [feed, pasted], senderId, link: [byLink, token.code] });
+  if (limited) return log({ ...base, ok: false, ...limited });
   // The core applies the rule and seals what it writes; the database only checks and stores (record-value.ts, spec 0028).
   const { data, error } = await record(workspaceId, may.rules, period, value, row, mayImport, breakdown?.rows ?? []);
   // Archived between the check above and the write: the database refuses it the same way.
@@ -448,12 +451,17 @@ function unread(byLink: boolean, ...args: Parameters<typeof askBack>): { outcome
  * that is still due (asked-periods.ts). Such an earlier period is asked for as a first value, so it is written under
  * "reject". A visitor of the demo (spec 0051) enters values for the last two years up to the current period only, whichever way the value came in
  * (the form, a paste, a filled-in value, an answer in a simulated channel). The seed is never a visit. */
-/** The period's rules, then the day's count of values; a refusal of either records nothing. A preview records nothing and is not counted. */
-async function periodThenAdmit(i: Parameters<typeof periodStage>[0], by: { feed: unknown; pasted: unknown; senderId: string | null }): Promise<Awaited<ReturnType<typeof periodStage>> | { refused: { outcome: string; detail: string; retryAfter: number } }> {
-  const may = await periodStage(i);
-  if ("refused" in may || i.preview) return may;
-  const admitted = await admitSubmitted({ workspaceId: i.ws, personId: by.feed || by.pasted ? null : by.senderId, link: i.byLink ? i.token.code : null });
-  return admitted.ok ? may : { refused: { outcome: "rejected_rate_limited", detail: admitted.detail, retryAfter: admitted.retryAfter } };
+/** Whether a value asks to be an Import: a Feed's that says so, or a paste recorded as history by someone allowed to. */
+function wantsImport(asked: unknown, feed: unknown, history: boolean): boolean {
+  return Boolean((asked && feed) || history);
+}
+
+/** The day's count of values for one about to be written (value-admission.ts); null when there is room or it is a preview. */
+async function admitStage(preview: boolean, i: { ws: string; bulk: unknown[]; senderId: string | null; link: [boolean, string] }): Promise<{ outcome: string; detail: string; retryAfter: number } | null> {
+  if (preview) return null;
+  const bulk = i.bulk.some(Boolean);
+  const admitted = await admitSubmitted({ workspaceId: i.ws, personId: bulk ? null : i.senderId, link: i.link[0] ? i.link[1] : null, bulk });
+  return admitted.ok ? null : { outcome: "rejected_rate_limited", detail: admitted.detail, retryAfter: admitted.retryAfter };
 }
 
 async function periodStage(i: { byLink: boolean; preview: boolean; ws: string; metric: Metric; token: Token; period: string; current: string; yearStart: YearStart }): Promise<{ refused: { outcome: string; detail: string } } | { earlierByLink: boolean; rules: Metric }> {
