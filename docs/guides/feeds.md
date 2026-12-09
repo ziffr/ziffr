@@ -58,7 +58,7 @@ Each run fetches the current period of every Metric, plus any of the `--backfill
 
 ## With the GitHub Feed
 
-[`@ziffr/feed-github`](../../packages/feed-github/README.md) is a Feed that brings the download counts, stars and forks of a GitHub repository into a Workspace. See [GitHub Feed](github-feed.md).
+[`@ziffr/feed-github`](../../packages/feed-github/README.md) is a Feed that brings the release downloads, stars, forks and watchers of a GitHub repository into a Workspace. See [GitHub Feed](github-feed.md).
 
 ## With the SQL Feed (no code)
 
