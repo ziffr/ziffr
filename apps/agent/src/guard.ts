@@ -16,14 +16,18 @@ export function originAllowed(origin: string | undefined, allowed: readonly stri
   return !!origin && allowed.includes(origin);
 }
 
-/** Why a message is refused without a model call, or null when it may go on. */
-export function filterMessage(text: string): "empty" | "too_long" | "gibberish" | null {
+/** Removes format characters (zero-width, bidi marks, tags): invisible, never part of a question. Applied once when the conversation is
+ * read, so the filter, the answer cache key and the model all see the same text. */
+export const stripInvisible = (text: string): string => text.replace(/\p{Cf}/gu, "");
+
+/** Why a message is refused without a model call, or null when it may go on. Invisible format characters are ignored here, not refused. */
+export function filterMessage(raw: string): "empty" | "too_long" | "gibberish" | null {
+  const text = stripInvisible(raw);
   const t = text.trim();
   if (t.length === 0) return "empty";
   if (text.length > MAX_MESSAGE_CHARS) return "too_long";
-  // Control characters (except tab and newline), format characters (zero-width, bidi, tags) and combining marks are never needed for
-  // a question; refusing them means the model and the cache key see the same text.
-  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\p{Cf}\p{M}]/u.test(text)) return "gibberish";
+  // Control characters (except tab and newline) and combining marks are never needed for a question and are refused.
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\p{M}]/u.test(text)) return "gibberish";
   const letters = (t.match(/\p{L}/gu) ?? []).length;
   if (letters < 2 || letters / t.length < 0.3) return "gibberish";
   // One character or one word repeated over and over.
@@ -47,7 +51,8 @@ export function parseConversation(body: unknown): { ok: true; turns: Turn[] } | 
     // Earlier assistant text is bounded too, so a visitor cannot smuggle a long forged answer into the history.
     if (content.length > (role === "user" ? MAX_MESSAGE_CHARS : 4000)) return { ok: false, reason: "too_long" };
     // NFC first, so an accent typed as two code points is one letter and is not mistaken for a stray combining mark.
-    turns.push({ role, content: content.normalize("NFC") });
+    // Users' invisible format characters go silently, so what is filtered, cached and sent to the model is one and the same text.
+    turns.push({ role, content: role === "user" ? stripInvisible(content.normalize("NFC")) : content.normalize("NFC") });
   }
   if (turns[turns.length - 1].role !== "user") return { ok: false, reason: "bad_shape" };
   const users = turns.filter((t) => t.role === "user").length;

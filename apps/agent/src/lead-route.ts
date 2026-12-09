@@ -5,7 +5,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { currentConsent, type Consent } from "./consent.ts";
 import { checkEmail, type MxResolver } from "./email-check.ts";
-import { filterMessage } from "./guard.ts";
+import { filterMessage, stripInvisible } from "./guard.ts";
 import { MAX_NOTE_CHARS, storeLead, type LeadPurpose } from "./leads.ts";
 import { ipRequestAllowed, sessionState } from "./limits.ts";
 
@@ -40,7 +40,7 @@ export async function handleLead(db: DatabaseSync, who: { session: string; ipGro
     if (checked.rule === "dns" || checked.rule === "internal_name") console.log(`lead refused: rule=${checked.rule} domain=${String(email).slice(String(email).lastIndexOf("@") + 1).toLowerCase().slice(0, 100)}`);
     return fail(400, checked.error);
   }
-  const note = purpose === "followup" ? b.note ?? "" : "";
+  const note = purpose === "followup" ? stripInvisible(b.note ?? "") : "";
   if (note.trim() !== "") {
     if (note.length > MAX_NOTE_CHARS) return fail(400, "note_too_long");
     // A form note may be short ("call me"), so only the character rules of the chat filter apply, plus the size.

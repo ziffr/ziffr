@@ -24,9 +24,15 @@ describe("input caps and filter", () => {
     expect(filterMessage("bad\u0000byte question")).toBe("gibberish");
     expect(filterMessage("x".repeat(80))).toBe("gibberish");
     expect(filterMessage("What does Ziffr cost?")).toBeNull();
-    // Invisible format characters, combining marks and C1 controls are refused; an accent in one piece is fine.
-    for (const bad of ["What\u200B does Ziffr cost?", "What does Ziffr cost?\u202E", "What does Zif\u0338fr cost?", "What\u0085 does Ziffr cost?", "What does Ziffr cost?\u{E0041}"]) expect(filterMessage(bad), bad).toBe("gibberish");
+    // Combining marks and C1 controls are refused; an accent in one piece is fine; invisible format characters are not a reason to refuse.
+    for (const bad of ["What does Zif\u0338fr cost?", "What\u0085 does Ziffr cost?"]) expect(filterMessage(bad), bad).toBe("gibberish");
+    for (const ok of ["What\u200B does Ziffr cost?", "What does Ziffr cost?\u202E", "What does Ziffr cost?\u{E0041}"]) expect(filterMessage(ok), ok).toBeNull();
+    expect(filterMessage("\u200B\u200D")).toBe("empty");
     expect(filterMessage("Was kostet Ziffr für ein Café?")).toBeNull();
+  });
+  it("strips invisible characters from user turns, so the model and the cache key see the same text", () => {
+    const r = parseConversation({ messages: [{ role: "user", content: "What\u200B is\u202E Ziffr?" }] });
+    expect(r.ok && r.turns[0].content).toBe("What is Ziffr?");
   });
   it("accepts a conversation within the caps and refuses the rest", () => {
     expect(parseConversation({ messages: [{ role: "user", content: "hi there" }] }).ok).toBe(true);

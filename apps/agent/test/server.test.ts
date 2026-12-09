@@ -16,7 +16,7 @@ beforeAll(async () => {
     let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { res.end(JSON.stringify({ success: new URLSearchParams(b).get("secret") === "1x0000000000000000000000000000000AA" })); });
   });
   await new Promise<void>((r) => turnstile.listen(0, r));
-  const cfg = loadConfig({ SESSION_SECRET: "s", IP_SALT: "i", KILL_FILE: "/nonexistent/KILL", TURNSTILE_SECRET: "1x0000000000000000000000000000000AA", TURNSTILE_VERIFY_URL: `http://127.0.0.1:${(turnstile.address() as AddressInfo).port}/` });
+  const cfg = loadConfig({ SESSION_SECRET: "s", IP_SALT: "i", KILL_FILE: "/nonexistent/KILL", ZIFFR_TURNSTILE_SECRET: "1x0000000000000000000000000000000AA", TURNSTILE_VERIFY_URL: `http://127.0.0.1:${(turnstile.address() as AddressInfo).port}/` });
   const client: ModelClient = { messages: { create: async () => { calls++; throw new Error("the model must not be called in this test"); } } };
   const cx = { cfg, db: openDb(":memory:"), index: buildIndex([]), client, digest: "d", hash: "h", env: {}, resolver: { resolveMx: async () => [{ exchange: "mx.example.com", priority: 10 }], resolve4: async () => [], resolve6: async () => [] } };
   const handler = makeHandler(cx, ["What is Ziffr?"]);
@@ -33,7 +33,7 @@ describe("client address", () => {
   // A second service whose proxy list trusts this machine's loopback: a header counts, but only the right-most untrusted entry.
   let trusting: Server, tbase = "";
   beforeAll(async () => {
-    const cfg = loadConfig({ SESSION_SECRET: "s", IP_SALT: "i", KILL_FILE: "/nonexistent/KILL", TURNSTILE_SECRET: "x", TRUSTED_PROXIES: "127.0.0.1, ::1" });
+    const cfg = loadConfig({ SESSION_SECRET: "s", IP_SALT: "i", KILL_FILE: "/nonexistent/KILL", ZIFFR_TURNSTILE_SECRET: "x", TRUSTED_PROXIES: "127.0.0.1, ::1" });
     const client: ModelClient = { messages: { create: async () => { throw new Error("no model"); } } };
     const handler = makeHandler({ cfg, db: openDb(":memory:"), index: buildIndex([]), client, digest: "d", hash: "h", env: {} }, []);
     trusting = createServer((q, s) => void handler(q, s));
@@ -90,7 +90,7 @@ describe("POST /lead", () => {
     expect(await (await lead({ email: "not an address" }, t)).json()).toEqual({ ok: false, error: "invalid_email" });
     const long = await lead({ email: "a@example.com", note: "x y ".repeat(200) }, t);
     expect([long.status, await long.json()]).toEqual([400, { ok: false, error: "note_too_long" }]);
-    expect(await (await lead({ email: "a@example.com", note: "hi​there friend" }, t)).json()).toEqual({ ok: false, error: "bad_note" });
+    expect(await (await lead({ email: "a@example.com", note: "hi̸there friend" }, t)).json()).toEqual({ ok: false, error: "bad_note" });
     expect(await (await lead({ email: "a@example.com", note: 5 }, t)).json()).toEqual({ ok: false, error: "bad_body" });
     expect((await lead("text", t)).status).toBe(400);
   });
