@@ -1,6 +1,6 @@
 // "To finish, do this" (spec 0068, amendment 2026-12-09; GLOSSARY: Pack, Feed, Feed Key, Submitter): the steps a Pack lists to
-// finish outside Ziffr, with their Placeholders filled for the person who just set it up. A step that uses {feedKey} makes
-// the Feed Key at the person's press, here, and the key is returned once.
+// finish outside Ziffr, with their Placeholders filled for the person who just set it up. The Feed Key, where the
+// Pack declares a Feed, is made at the person's press and returned once; no step can hold it.
 // Security: the Pack's words are untrusted and are read again from what the install kept (pack-next-read.ts). The browser names
 // nothing but the install: the Feed, its Submitters and the key come from here, through the same operations and permission as
 // any Feed Key (Owners and Admins, never a key, never the demo). The key is part of the answer only, never stored in the Pack
@@ -9,14 +9,14 @@
 import type { Actor } from "./actor";
 import { Refused } from "./actor";
 import { db } from "./db";
-import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey, listFeeds } from "./feeds";
+import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey } from "./feeds";
 import { packAfter } from "./pack-after";
 import { filledSteps } from "./pack-next-read";
-import { usesFeedKey } from "@ziffr/pack/pack-next";
 import type { PackNextStep } from "@ziffr/pack/set-up";
 
-/** What the last screen holds of a Pack's steps before anything is made: how many, and whether they need a Feed Key. */
-export type PackNextState = { count: number; needsKey: boolean; steps: PackNextStep[] | null };
+/** What the last screen holds of a Pack's steps: them, filled; and whether the Pack declares a Feed, for which the screen
+ * offers to make a Feed Key. Nothing is made by reading this. */
+export type PackNextState = { count: number; canKey: boolean; steps: PackNextStep[] };
 
 /** The address a Feed sends its values to (the Feed API of this Ziffr). */
 export const feedAddress = (siteUrl: string): string => `${siteUrl.replace(/\/+$/, "")}/api/v1/feed/observations`;
@@ -31,30 +31,27 @@ function fedKeys(d: { metrics: { key: string; comesFrom?: string }[]; feeds?: { 
   return new Set([...d.metrics.filter((m) => m.comesFrom === "system").map((m) => m.key), ...(d.feeds ?? []).flatMap((f) => f.fills)]);
 }
 
-/** The steps of a set-up Pack as the last screen first shows them: filled, unless one needs a Feed Key, which waits for
- * the person's press. Nothing is made. */
+/** The steps of a set-up Pack as the last screen shows them, filled. Nothing is made. */
 export async function packNextState(actor: Actor, installId: number, siteUrl: string): Promise<PackNextState | null> {
   const a = await packAfter(actor, installId);
   const next = a.declarations.setUp?.next;
   if (!next?.length) return null;
-  const needsKey = usesFeedKey(next);
-  return { count: next.length, needsKey, steps: needsKey ? null : filledSteps(next, { feedUrl: feedAddress(siteUrl), workspaceName: await workspaceName(actor.workspaceId) }) };
+  const canKey = fedKeys(a.declarations).size > 0;
+  return { count: next.length, canKey, steps: filledSteps(next, { feedUrl: feedAddress(siteUrl), workspaceName: await workspaceName(actor.workspaceId) }) };
 }
 
-/** Makes the Feed Key a Pack's steps use and returns the steps with it filled in, once. The Feed is named after the Pack and
- * becomes a Submitter of the Metrics the Pack feeds that the person may edit. Only those who may create Feeds. */
-export async function finishPackSteps(actor: Actor, installId: number, siteUrl: string): Promise<PackNextStep[]> {
+/** Makes a new Feed and a Feed Key for it, at the person's press, and returns the key once. The Feed is named by Ziffr, never
+ * looked up by any name a Pack wrote (so no other Feed can be reused or its key shown), and becomes a Submitter only of the
+ * Metrics this install made and the person may edit. Only those who may create Feeds. The key is in the answer only. */
+export async function makePackFeedKey(actor: Actor, installId: number): Promise<{ secret: string; expiresOn: string }> {
   assertManagesFeeds(actor);
   const a = await packAfter(actor, installId);
-  const next = a.declarations.setUp?.next;
-  if (!next?.length) throw new Refused("This Pack lists no steps to finish.");
-  if (!usesFeedKey(next)) return filledSteps(next, { feedUrl: feedAddress(siteUrl), workspaceName: await workspaceName(actor.workspaceId) });
-  const name = a.name;
-  const feed = (await listFeeds(actor)).find((f) => f.name === name) ?? (await createFeed(actor, name));
   const fed = fedKeys(a.declarations);
+  if (!a.declarations.setUp?.next?.length || fed.size === 0) throw new Refused("This Pack has no Feed to make a key for.");
+  const feed = await createFeed(actor, `${a.name} (set-up)`);
   for (const m of a.metrics) if (m.edits && fed.has(m.key)) await addFeedToMetric(actor, m.id, feed.id);
   // A key ends within a year, the rule for every Feed Key: 364 days leaves no room for a clock that is a day out.
   const expiresOn = new Date(Date.now() + 364 * 86_400_000).toISOString().slice(0, 10);
-  const { secret } = await createFeedKey(actor, feed.id, { name: `${name}: steps`, expiresOn });
-  return filledSteps(next, { feedKey: secret, feedUrl: feedAddress(siteUrl), workspaceName: await workspaceName(actor.workspaceId) });
+  const { secret } = await createFeedKey(actor, feed.id, { name: `${a.name}: set-up`, expiresOn });
+  return { secret, expiresOn };
 }

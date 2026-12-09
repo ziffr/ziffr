@@ -14,6 +14,7 @@ import type { PackStartResult } from "@ziffr/core/pack-start";
 import type { StartDeclarations } from "@ziffr/core/pack-start-steps";
 import { isActionError, type ActionError } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
+import { NextSteps, type StepActions } from "./next-steps";
 import { InvitePanel, type InviteActions } from "./invite";
 import { Lines, NOTE } from "./parts";
 import { namesWords } from "./providers";
@@ -28,6 +29,8 @@ type Props = {
   addedPeople: boolean;
   /** The first number and the invitations; without them (as in "Try it") the screen only says what waits. */
   invites?: InviteActions;
+  /** The Pack author's steps to finish outside Ziffr; without them (as in "Try it") none show. */
+  steps?: StepActions;
   /** What became of "Set up and ask": waiting for the server, its answer or its refusal; null when nobody was to be asked. */
   asked?: PackAskResult | ActionError | "pending" | null;
   /** Whether the set-up began in First Steps, which then goes on. */
@@ -65,7 +68,7 @@ function askedNow(r: PackAskResult): string[] {
 }
 
 /** What was made, who is asked, what is missing. */
-export function DoneScreen({ result, declarations, feeds, addedPeople, invites, asked = null, firstSteps = false, later }: Props) {
+export function DoneScreen({ result, declarations, feeds, addedPeople, invites, steps, asked = null, firstSteps = false, later }: Props) {
   const [recorded, setRecorded] = useState(false);
   const system = new Set(declarations.metrics.filter((m) => m.comesFrom === "system").map((m) => m.key));
   const fromSystem = result.metrics.filter((m) => system.has(m.key));
@@ -102,6 +105,7 @@ export function DoneScreen({ result, declarations, feeds, addedPeople, invites, 
           {!board && !deck && <FullLoadLink href="/metrics" className={main}>Open your Metrics</FullLoadLink>}
         </div>}
         {!first && panel}
+        {steps && <NextSteps actions={steps} />}
         <Lines title="Who is asked" items={askedLines(result)} />
         {waits && <p className={NOTE}>{firstSteps ? "Where nothing asks by itself, you can ask for the number from that metric\u2019s page." : <>Where nothing asks by itself, ask from the Metric&rsquo;s page, or give it a Workflow.</>}</p>}
         {alsoTyped.length > 0 && <p className={NOTE}>{namesWords(alsoTyped.map((m) => m.name))} can come from a system. Because you chose someone to provide {alsoTyped.length === 1 ? "it" : "them"}, the web form, email, Slack and Telegram are open for {alsoTyped.length === 1 ? "it" : "them"} too.</p>}
