@@ -86,14 +86,18 @@ describe("the daily lead digest", () => {
 });
 
 describe("digest settings", () => {
-  const ok = { AGENT_SMTP_URL: "smtps://u:p@smtp.example", AGENT_MAIL_FROM: "chat@ziffr.net", AGENT_DIGEST_TO: "owner@example.org" };
+  const ok = { ZIFFR_SMTP_URL: "smtps://u:p@smtp.example", AGENT_MAIL_FROM: "chat@ziffr.net", AGENT_DIGEST_TO: "owner@example.org" };
   it("accepts good settings", () => expect(loadDigestConfig(ok).from).toBe("chat@ziffr.net"));
+  it("sender defaults to hello@ziffr.net; the address comes from the app's own ZIFFR_SMTP_URL", () => {
+    expect(loadDigestConfig({ ZIFFR_SMTP_URL: ok.ZIFFR_SMTP_URL, AGENT_DIGEST_TO: ok.AGENT_DIGEST_TO }).from).toBe("hello@ziffr.net");
+    expect(() => loadDigestConfig({ AGENT_SMTP_URL: "smtps://u:p@h", AGENT_DIGEST_TO: "a@b.example" })).toThrow(/ZIFFR_SMTP_URL/);
+  });
   it("refuses a sender outside ziffr.net", () => {
     expect(() => loadDigestConfig({ ...ok, AGENT_MAIL_FROM: "chat@example.org" })).toThrow(DigestConfigError);
     expect(() => loadDigestConfig({ ...ok, AGENT_MAIL_FROM: "chat@ziffr.net.evil.example" })).toThrow(/ziffr\.net/);
   });
   it("names what is missing, without echoing secrets", () => {
-    expect(() => loadDigestConfig({})).toThrow(/AGENT_SMTP_URL, AGENT_MAIL_FROM, AGENT_DIGEST_TO/);
+    expect(() => loadDigestConfig({})).toThrow(/ZIFFR_SMTP_URL, AGENT_DIGEST_TO/);
     try { loadDigestConfig({ ...ok, AGENT_DIGEST_TO: "a@b.example, c@d.example" }); } catch (e) { expect(String(e)).not.toContain("u:p"); }
     expect(() => loadDigestConfig({ ...ok, AGENT_DIGEST_TO: "a@b.example, c@d.example" })).toThrow(/one valid address/);
   });

@@ -16,12 +16,12 @@ export interface MailTransport { sendMail(mail: { from: string; to: string; subj
 /** A setting is missing or wrong; the message says which, without echoing any secret. */
 export class DigestConfigError extends Error {}
 
-/** Reads and checks AGENT_SMTP_URL, AGENT_MAIL_FROM (an @ziffr.net address) and AGENT_DIGEST_TO (one address). Throws DigestConfigError. */
+/** Reads and checks ZIFFR_SMTP_URL (the app's own setting), AGENT_MAIL_FROM (an @ziffr.net address, default hello@ziffr.net) and AGENT_DIGEST_TO (one address). Throws DigestConfigError. */
 export function loadDigestConfig(env: Record<string, string | undefined>): DigestConfig {
-  const smtpUrl = env.AGENT_SMTP_URL?.trim(), from = env.AGENT_MAIL_FROM?.trim().toLowerCase(), to = env.AGENT_DIGEST_TO?.trim();
-  const missing = [["AGENT_SMTP_URL", smtpUrl], ["AGENT_MAIL_FROM", from], ["AGENT_DIGEST_TO", to]].filter(([, v]) => !v).map(([k]) => k);
+  const smtpUrl = env.ZIFFR_SMTP_URL?.trim(), from = (env.AGENT_MAIL_FROM?.trim() || "hello@ziffr.net").toLowerCase(), to = env.AGENT_DIGEST_TO?.trim();
+  const missing = [["ZIFFR_SMTP_URL", smtpUrl], ["AGENT_DIGEST_TO", to]].filter(([, v]) => !v).map(([k]) => k);
   if (missing.length) throw new DigestConfigError(`Missing setting(s): ${missing.join(", ")}.`);
-  if (!/^smtps?:\/\//.test(smtpUrl!)) throw new DigestConfigError("AGENT_SMTP_URL must start with smtp:// or smtps://.");
+  if (!/^smtps?:\/\//.test(smtpUrl!)) throw new DigestConfigError("ZIFFR_SMTP_URL must start with smtp:// or smtps://.");
   if (!validEmail(from!) || !from!.endsWith("@ziffr.net")) throw new DigestConfigError("AGENT_MAIL_FROM must be one @ziffr.net address.");
   if (!validEmail(to!)) throw new DigestConfigError("AGENT_DIGEST_TO must be one valid address.");
   return { smtpUrl: smtpUrl!, from: from!, to: to! };

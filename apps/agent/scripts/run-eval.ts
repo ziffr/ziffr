@@ -25,7 +25,7 @@ const mode = process.argv[2] ?? "counts";
 
 const digest = readFileSync(join(build, "digest.md"), "utf8");
 const chunks = JSON.parse(readFileSync(join(build, "chunks.json"), "utf8")) as Chunk[];
-const cfg = loadConfig({ SESSION_SECRET: "eval", IP_SALT: "eval", TURNSTILE_SECRET: "eval", KILL_FILE: "/nonexistent/KILL", DAILY_CAP_USD: "2.5", DB_PATH: ":memory:", ...(process.env.BOOKING_URL ? { BOOKING_URL: process.env.BOOKING_URL } : {}) });
+const cfg = loadConfig({ SESSION_SECRET: "eval", IP_SALT: "eval", ZIFFR_TURNSTILE_SECRET: "eval", KILL_FILE: "/nonexistent/KILL", DAILY_CAP_USD: "2.5", DB_PATH: ":memory:", ...(process.env.BOOKING_URL ? { BOOKING_URL: process.env.BOOKING_URL } : {}) });
 
 if (mode === "counts") {
   const bad = questions.flatMap((q) => q.sources.filter((s) => !isAllowed(s) || !chunks.some((c) => c.path === s)).map((s) => `${q.id}: ${s}`));

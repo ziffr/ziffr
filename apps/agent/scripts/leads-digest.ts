@@ -1,5 +1,5 @@
 // The daily lead summary mail. Run once a day by the server's scheduler: `pnpm --filter @ziffr/agent leads:digest`.
-// Needs DB_PATH like the service, plus AGENT_SMTP_URL, AGENT_MAIL_FROM (@ziffr.net) and AGENT_DIGEST_TO. Exit code 1 when the mail could not be sent (nothing is marked, the next run retries), 2 for a wrong setting.
+// Needs DB_PATH like the service, plus ZIFFR_SMTP_URL (the app's own setting), AGENT_DIGEST_TO and optionally AGENT_MAIL_FROM (@ziffr.net, default hello@ziffr.net). Exit code 1 when the mail could not be sent (nothing is marked, the next run retries), 2 for a wrong setting.
 import { DatabaseSync } from "node:sqlite";
 import nodemailer from "nodemailer";
 import { openDb } from "../src/db.ts";

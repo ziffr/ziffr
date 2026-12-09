@@ -4,13 +4,14 @@ import { MAX_CALLS, MAX_TOKENS, type ModelClient } from "../src/agent.ts";
 import { handleChat, type ChatContext } from "../src/chat.ts";
 import { cachePrefill } from "../src/cache.ts";
 import { loadVideos } from "../src/ctas.ts";
-import { loadConfig } from "../src/config.ts";
+import { loadConfig, DEFAULT_VIDEOS_FILE } from "../src/config.ts";
+import { readFileSync } from "node:fs";
 import { openDb } from "../src/db.ts";
 import { startSession } from "../src/limits.ts";
 import { buildIndex } from "../src/search.ts";
 
 const T = 1_800_000_000_000;
-const cfg = loadConfig({ SESSION_SECRET: "s", IP_SALT: "i", TURNSTILE_SECRET: "t", KILL_FILE: "/nonexistent/KILL", DAILY_CAP_USD: "1", SESSION_TOKEN_CAP: "50000" });
+const cfg = loadConfig({ SESSION_SECRET: "s", IP_SALT: "i", ZIFFR_TURNSTILE_SECRET: "t", KILL_FILE: "/nonexistent/KILL", DAILY_CAP_USD: "1", SESSION_TOKEN_CAP: "50000" });
 const usage = { input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 20_000, cache_creation_input_tokens: 0 };
 const msg = (content: unknown[], stop: string): Anthropic.Message => ({ id: "m", type: "message", role: "assistant", model: "claude-haiku-5-5", content, stop_reason: stop, usage } as unknown as Anthropic.Message);
 
@@ -73,15 +74,17 @@ describe("answering", () => {
     expect(miss.cached).toBeUndefined();
     expect(c.calls.length).toBe(1);
   });
-  it("invisible-character variants of a known question never hit the cache, never reach the model, and never write it", async () => {
+  it("invisible-character variants of a known question hit the cache as the stripped text; combining marks are refused; nothing is written", async () => {
     const c = stub([]);
     const cx = setup(c);
     cachePrefill(cx.db, { digestHash: "h1", answers: { "What is Ziffr?": "A record of numbers." } }, ["What is Ziffr?"], "h1", T);
-    for (const q of ["What is Zif\u200Bfr?", "What is Ziffr?\u202E", "What is Zif\u0338fr?", "What is\u00ADZiffr?", "\uFEFFWhat is Ziffr?", "What is Ziffr?\u{E0041}"]) {
+    for (const q of ["What is Zif\u200Bfr?", "What is Ziffr?\u202E", "\uFEFFWhat is Ziffr?", "What is Ziffr?\u{E0041}"]) {
       const r = await ask(cx, q);
-      expect(r.refused, q).toBe(true);
-      expect(r.cached).toBeUndefined();
+      expect(r.cached, q).toBe(true);
+      expect(r.text).toBe("A record of numbers.");
     }
+    const bad = await ask(cx, "What is Zif\u0338fr?");
+    expect(bad.refused).toBe(true);
     expect(c.calls.length).toBe(0);
     expect((cx.db.prepare("SELECT COUNT(*) AS n FROM answer_cache").get() as { n: number }).n).toBe(1);
   });
@@ -303,15 +306,39 @@ describe("next steps (calls to action)", () => {
     cachePrefill(cx.db, { digestHash: "h1", answers: { "What is Ziffr?": "A record." } }, ["What is Ziffr?"], "h1", T);
     expect((await ask(cx, "What is Ziffr?")).ctas).toEqual([]);
   });
-  it("filterMessage is unaffected: an empty or invisible-character message is still refused before the model", async () => {
+  it("an invisible-only message is still refused before the model", async () => {
     const c = stub([]);
-    const r = await ask(withCfg(c, { videos: vids }), "trial\u200B please");
+    const r = await ask(withCfg(c, { videos: vids }), "\u200B\u200D");
     expect(r.refused).toBe(true);
     expect(c.calls.length).toBe(0);
+  });
+  it("an invisible character is stripped silently: the cache key and the model see the stripped text", async () => {
+    const cx = withCfg(stub([]));
+    cachePrefill(cx.db, { digestHash: "h1", answers: { "What is Ziffr?": "A record." } }, ["What is Ziffr?"], "h1", T);
+    expect((await ask(cx, "What\u200B is Ziffr?\u202E")).cached).toBe(true);
+    const c = stub([msg([text("Hi.")], "end_turn")]);
+    await ask(withCfg(c), "Wh\u200Bat is\u2060 up?");
+    expect(JSON.stringify(c.calls[0].messages)).toContain("What is up?");
+  });
+});
+
+describe("the pricing source", () => {
+  it("an answer that uses the plans block cites Pricing with the fixed address, not a docs page", async () => {
+    const c = stub([msg([text("The Team plan costs 49 EUR per month, including VAT.\nSource: docs/user-guide/01-what-ziffr-is.md")], "end_turn")]);
+    const r = await ask(setup(c), "How much is Team?");
+    expect(r.sources).toEqual([{ title: "Pricing", url: "https://ziffr.net/pricing" }]);
   });
 });
 
 describe("the video list file", () => {
+  it("the default path is content/videos.json and every entry there has a length", () => {
+    expect(DEFAULT_VIDEOS_FILE.endsWith("/apps/agent/content/videos.json")).toBe(true);
+    expect(cfg.videosFile).toBe(DEFAULT_VIDEOS_FILE);
+    const raw = readFileSync(cfg.videosFile, "utf8").split("\n").filter((l) => !l.trim().startsWith("//")).join("\n");
+    const list = JSON.parse(raw) as Array<{ id: string; durationSeconds?: number }>;
+    expect(list.length).toBeGreaterThan(0);
+    for (const v of list) expect(Number.isInteger(v.durationSeconds), v.id).toBe(true);
+  });
   it("the committed list is valid and every entry loads", () => {
     const v = loadVideos(new URL("../content/videos.json", import.meta.url).pathname);
     expect(v.length).toBeGreaterThan(0);

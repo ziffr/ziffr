@@ -21,7 +21,7 @@ const digest = readFileSync(join(build, "digest.md"), "utf8");
 const index = buildIndex(JSON.parse(readFileSync(join(build, "chunks.json"), "utf8")) as Chunk[]);
 const suggested = JSON.parse(readFileSync(join(here, "../content/suggested.json"), "utf8")) as string[];
 const more = JSON.parse(readFileSync(join(here, "../content/cache-questions.json"), "utf8")) as string[];
-const cfg = loadConfig({ SESSION_SECRET: "x", IP_SALT: "x", TURNSTILE_SECRET: "x" });
+const cfg = loadConfig({ SESSION_SECRET: "x", IP_SALT: "x", ZIFFR_TURNSTILE_SECRET: "x" });
 const client = new Anthropic({ maxRetries: 1, timeout: 30_000 });
 
 const answers: Record<string, string> = {};
