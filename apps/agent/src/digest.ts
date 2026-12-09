@@ -14,6 +14,10 @@ export interface DigestSection {
   files: ReadonlyArray<readonly [path: string, budgetChars: number]>;
 }
 
+/** Scales every file budget below. Measured 2026-12-09: the digest tokenises at about 2.8 characters a token, so the budgets
+ * as written gave 89k tokens; 0.72 lands it near 65k (inside the 30-70k aim, far below the 100k line). */
+export const BUDGET_SCALE = 0.72;
+
 /** The digest's structure. Every path must pass the allow-list (checked at build time and in a test). */
 export const SECTIONS: readonly DigestSection[] = [
   { title: "What Ziffr is", lead: "Ziffr keeps the record of your numbers. Start here for any what-is-it question.", files: [
@@ -105,7 +109,7 @@ export function buildDigest(read: (path: string) => string, plans: PlansBlock, f
     if (sec.title.startsWith("Plans")) parts.push("### Plans (structured, the only source of prices)", "```json", JSON.stringify(plans, null, 1), "```");
     for (const [path, budget] of sec.files) {
       if (!isAllowed(path)) throw new Error(`Digest source not allowed: ${path}`);
-      parts.push(`### Source: ${path}`, condense(stripComments(read(path)), budget));
+      parts.push(`### Source: ${path}`, condense(stripComments(read(path)), Math.round(budget * BUDGET_SCALE)));
     }
   }
   parts.push("## Frequently asked", faq.trim());
