@@ -20,7 +20,9 @@ function client(answers: Array<Response | Error>, options: { maxRetries?: number
 }
 const gaps = (t: number[]) => t.slice(1).map((x, i) => x - t[i]!);
 // `request` is private; the public calls all go through it.
-const call = (z: Ziffr) => (z as any).request("GET", "/metrics") as Promise<unknown>;
+/** The client's private request method, which the tests call to reach every verb with or without a key. */
+type Raw = { request(method: string, path: string, query?: unknown, body?: unknown, idempotencyKey?: string): Promise<unknown> };
+const call = (z: Ziffr) => (z as unknown as Raw).request("GET", "/metrics") as Promise<unknown>;
 
 describe("retry when Ziffr cannot be reached", () => {
   it("retries a GET after a network error with waits of 1, 2, 4 seconds", async () => {
@@ -85,7 +87,7 @@ describe("retry when Ziffr cannot be reached", () => {
       return a;
     };
     const ziffr = new Ziffr({ url: "http://ziffr.test", accessKey: "zk_test", fetch });
-    const p = (ziffr as any).request("POST", "/x", undefined, { a: 1 }, "k1");
+    const p = (ziffr as unknown as Raw).request("POST", "/x", undefined, { a: 1 }, "k1");
     await vi.runAllTimersAsync();
     await p;
     expect(keys).toEqual(["k1", "k1"]);
@@ -94,9 +96,9 @@ describe("retry when Ziffr cannot be reached", () => {
   it("does not retry a POST without a key", async () => {
     const calls: string[] = [];
     const http: typeof globalThis.fetch = async () => { calls.push("http"); return json(503, {}); };
-    await expect((new Ziffr({ url: "http://ziffr.test", accessKey: "zk_test", fetch: http }) as any).request("POST", "/x", undefined, { a: 1 })).rejects.toMatchObject({ status: 503 });
+    await expect((new Ziffr({ url: "http://ziffr.test", accessKey: "zk_test", fetch: http }) as unknown as Raw).request("POST", "/x", undefined, { a: 1 })).rejects.toMatchObject({ status: 503 });
     const net: typeof globalThis.fetch = async () => { calls.push("net"); throw new Error("down"); };
-    await expect((new Ziffr({ url: "http://ziffr.test", accessKey: "zk_test", fetch: net }) as any).request("POST", "/x", undefined, { a: 1 })).rejects.toMatchObject({ code: "network" });
+    await expect((new Ziffr({ url: "http://ziffr.test", accessKey: "zk_test", fetch: net }) as unknown as Raw).request("POST", "/x", undefined, { a: 1 })).rejects.toMatchObject({ code: "network" });
     expect(calls).toEqual(["http", "net"]);
   });
 
