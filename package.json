@@ -18,7 +18,7 @@
     "health": "knip && node scripts/code-health.mjs",
     "health:worst": "node scripts/code-health.mjs --worst",
     "changeset": "changeset",
-    "showcase": "pnpm --filter @ziffr/showcase -s build && node packages/showcase/dist/cli.js",
+    "showcase": "node scripts/showcase.mjs",
     "release": "node scripts/release.mjs",
     "precheck": "bash scripts/precheck.sh",
     "ci:local": "bash scripts/ci-local.sh",
