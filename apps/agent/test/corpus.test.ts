@@ -51,7 +51,7 @@ describe("digest size", () => {
     expect(out).toContain("## B");
     expect(out.length).toBeLessThanOrEqual(1100);
   });
-  it("carries no invented price: the plans block has null prices unless a source states them", () => {
-    expect(plans.plans.every((p) => p.pricePerMonth === null)).toBe(true);
+  it("quotes the published prices", () => {
+    expect(plans.plans.map((p) => [p.name, p.pricePerMonth, p.pricePerYear])).toEqual([["Free", 0, 0], ["Founder", 9, 90], ["Team", 19, 190], ["Business", 79, 790]]);
   });
 });

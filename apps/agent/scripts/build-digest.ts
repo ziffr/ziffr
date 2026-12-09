@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import Anthropic from "@anthropic-ai/sdk";
 import { listCorpus } from "../src/corpus.ts";
 import { chunkMarkdown, type Chunk } from "../src/chunks.ts";
+import { syncPlans } from "../src/plans-page.ts";
 import { buildDigest, type PlansBlock } from "../src/digest.ts";
 import { DIGEST_MAX_TOKENS, DIGEST_TARGET_TOKENS, estimateTokens } from "../src/tokens.ts";
 import { MODEL } from "../src/pricing.ts";
@@ -15,7 +16,13 @@ const root = resolve(here, "../../..");
 const out = resolve(here, "../build");
 mkdirSync(out, { recursive: true });
 
-const plans = JSON.parse(readFileSync(join(here, "../content/plans.json"), "utf8")) as PlansBlock;
+// Plans come from the website's pricing page when it is next to this repo (path: --pricing-page or PRICING_PAGE); otherwise the
+// committed plans.json stays. A page that no longer parses fails the build.
+const flag = process.argv.indexOf("--pricing-page");
+const pricingPage = resolve((flag >= 0 ? process.argv[flag + 1] : undefined) ?? process.env.PRICING_PAGE ?? join(root, "../ziffr-website/src/pages/pricing.astro"));
+const plansFile = join(here, "../content/plans.json");
+console.log(syncPlans(pricingPage, plansFile) ? `plans: refreshed from ${pricingPage}` : `plans: ${pricingPage} not found, keeping the committed plans.json`);
+const plans = JSON.parse(readFileSync(plansFile, "utf8")) as PlansBlock;
 const faq = readFileSync(join(here, "../content/faq.md"), "utf8");
 const digest = buildDigest((p) => readFileSync(join(root, p), "utf8"), plans, faq);
 writeFileSync(join(out, "digest.md"), digest);

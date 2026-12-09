@@ -89,13 +89,17 @@ export function condense(markdown: string, budget: number): string {
   return (left ? `${text}\n\n(${left} further sections left out: use search_docs)` : text).slice(0, budget + 400);
 }
 
-/** The structured plans block: plan names and allowances only where a published source states them. Prices come from here and
- * nowhere else; a null price means the agent must send the visitor to the pricing page (never a guess). */
+/** The structured plans block, parsed from the pricing page (src/plans-page.ts). Prices come from here and nowhere else; a null
+ * price means the agent must send the visitor to the pricing page (never a guess). */
 export interface PlansBlock {
   /** Where the visitor sees the current prices. */
   pricingUrl: string;
-  /** Plans, in order. Price fields are null when no structured source exists. */
-  plans: Array<{ name: string; pricePerMonth: number | null; currency: string | null; note: string }>;
+  /** Terms that hold for every plan: trial, yearly discount, VAT, cancelling. */
+  terms: string[];
+  /** Plans, in order. Prices are per month or per year, in the currency; null when unknown. */
+  plans: Array<{ name: string; pricePerMonth: number | null; pricePerYear: number | null; currency: string | null; limits: string[]; note: string }>;
+  /** The pricing page's own questions and answers. */
+  faq: Array<{ question: string; answer: string }>;
 }
 
 /** Writes the whole digest from a file reader (so tests can feed it fixtures). Throws if a source path is not allowed. */
