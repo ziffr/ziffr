@@ -88,8 +88,8 @@ async function ensureOrganisation(showcase: string, name: string): Promise<strin
 }
 
 /** Hash of everything a Workspace is built from, so an unchanged Workspace is left as it is. */
-function digestOf(c: CompiledWorkspace, acceptsOffers: boolean): string {
-  return createHash("sha256").update(JSON.stringify({ v: RUNNER_VERSION, h: c.header, r: c.records, t: c.theme, p: c.people, s: c.shares, a: acceptsOffers })).digest("hex");
+function digestOf(c: CompiledWorkspace, acceptsOffers: boolean, offers: unknown): string {
+  return createHash("sha256").update(JSON.stringify({ v: RUNNER_VERSION, h: c.header, r: c.records, t: c.theme, p: c.people, s: c.shares, a: acceptsOffers, o: offers ?? [] })).digest("hex");
 }
 
 /** The Showcase's Workspaces as stored: slug to id and digest. */
@@ -192,12 +192,15 @@ async function metricByName(workspaceId: string, name: string): Promise<{ id: nu
   return found ? { id: found.id, ownerId: found.owner_id } : null;
 }
 
-/** The Actor for a Metric's owner: the core lets only the owner of a Metric (or an Owner who sees it) offer it, and the Runner
- * no longer owns a Metric handed to a made-up person. */
-async function actorOwning(runner: InstallationActor, workspaceId: string, ownerId: string): Promise<Actor> {
-  if (ownerId === runner.personId) return { personId: runner.personId, workspaceId, role: "owner" };
-  const { data, error } = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", ownerId).maybeSingle();
-  if (error || !data) throw new Error("The owner of a Metric could not be read.");
+/** The Actor for a Metric's owner, only when that owner is a made-up person of this very Workspace (a profile with
+ * `made_up_in` set to it and no sign-in). Anyone else (the Runner's admin, a real member a Metric was handed to) is never
+ * acted as: the Offer is not made, so a Showcase run cannot offer a real person's Metric. Null then. */
+async function actorOwning(workspaceId: string, ownerId: string): Promise<Actor | null> {
+  const { data: p, error } = await db().from("profiles").select("made_up_in, auth_user_id").eq("id", ownerId).maybeSingle();
+  if (error) throw new Error("The owner of a Metric could not be read.");
+  if (!p || p.made_up_in !== workspaceId || p.auth_user_id !== null) return null;
+  const { data, error: e2 } = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", ownerId).maybeSingle();
+  if (e2 || !data) throw new Error("The owner of a Metric could not be read.");
   return { personId: ownerId, workspaceId, role: data.role as Actor["role"] };
 }
 
@@ -213,7 +216,7 @@ export async function applyShowcase(actor: InstallationActor, showcase: string, 
   const ids = new Map<string, string>();
 
   for (const { w, c } of compiled) {
-    const digest = digestOf(c, w.acceptsOffers === true);
+    const digest = digestOf(c, w.acceptsOffers === true, w.offers);
     const had = stored.get(c.slug);
     if (had && had.ready && had.digest === digest) {
       ids.set(c.slug, had.id);
@@ -250,7 +253,11 @@ export async function applyShowcase(actor: InstallationActor, showcase: string, 
       for (const metric of offer.metrics) {
         const found = await metricByName(ids.get(c.slug)!, metricName.get(c.slug)!.get(metric)!);
         if (found === null) continue;
-        const by = await actorOwning(actor, ids.get(c.slug)!, found.ownerId);
+        const by = await actorOwning(ids.get(c.slug)!, found.ownerId);
+        if (by === null) {
+          report.todo.push(`${c.slug}: Offer from “${metricName.get(c.slug)!.get(metric)!.slice(0, 80)}” not made: its owner is not a made-up person of this Showcase.`);
+          continue;
+        }
         for (const to of offer.to) {
           const target = ids.get(to);
           if (!target) continue;

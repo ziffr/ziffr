@@ -179,6 +179,21 @@ describe("the Showcase Runner", () => {
     await teardownShowcase(admin, ID);
   });
 
+  it("makes no Offer from a Metric owned by a real person, and says so", async () => {
+    const alder = file.workspaces.find((w) => w.slug === "alder-software")!;
+    const fund = file.workspaces.find((w) => w.slug === "fund")!;
+    // No made-up people: the Runner's own admin owns every Metric, and the admin is a real profile.
+    const bare = { ...alder, people: [], groups: [], shares: [], dashboards: [], decks: [], metrics: alder.metrics.map((m) => ({ ...m, owner: undefined })), offers: [{ metrics: alder.metrics.slice(0, 1).map((m) => m.id), to: ["fund"] }] };
+    const target = { ...fund, offers: [], acceptsOffers: true };
+    const report = await applyShowcase(admin, ID, { ...file, workspaces: [bare, target] } as typeof file, ctx);
+    expect(report.offers).toBe(0);
+    expect(report.todo.join("\n")).toContain("not made: its owner is not a made-up person of this Showcase");
+    const rows = await ids(ID);
+    const offers = (await must(db().from("offers").select("id").eq("target_workspace_id", rows.find((r) => r.showcase_slug === "fund")!.id))) as { id: number }[];
+    expect(offers.length).toBe(0);
+    await teardownShowcase(admin, ID);
+  });
+
   it("the command finds the person by the exact address: % and _ are no wildcards", async () => {
     const out = await runRunner(["teardown", folder, "--as", "%", "--id", ID]);
     expect(out.code).toBe(1);

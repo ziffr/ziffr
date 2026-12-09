@@ -73,3 +73,27 @@ describe("the defaults", () => {
     expect(resolveShares(ws({ shares: [{ dashboard: "Main", group: "All", role: "editor" }] }))).toEqual([{ of: { kind: "dashboard", index: 0 }, with: { kind: "group", id: "All" }, role: "editor" }]);
   });
 });
+
+describe("bounds", () => {
+  it("refuses a file whose default sharing would write more Shares than the limit, and says how to cut it", () => {
+    const many = Array.from({ length: 200 }, (_, i) => ({ id: `p${i}`, name: `P${i}`, email: `p${i}@x.invalid`, role: i === 0 ? "owner" : "member" }));
+    const f = file({ people: many, metrics: Array.from({ length: 30 }, (_, i) => ({ id: `m${i}`, name: `M${i}` })), dashboards: [], groups: [] });
+    const m = checkShowcase(f).mistakes.find((x) => x.path === "workspaces[0]");
+    expect(m?.message).toContain("Shares");
+    expect(m?.fix).toContain("write `shares` yourself");
+    f.workspaces[0].shares = [];
+    expect(checkShowcase(f).mistakes).toEqual([]);
+  });
+  it("shortens a long name in a message, and does not walk a list past its limit when the schema failed", () => {
+    const f = file();
+    f.workspaces[0].people = [{ id: "boss", name: "B", email: "b@x.invalid", role: "owner" }];
+    f.workspaces[0].metrics[0].owner = "x".repeat(500);
+    const r = checkShowcase(f);
+    expect(r.mistakes.every((x) => x.message.length < 600)).toBe(true);
+    const g = file();
+    g.workspaces[0].groups = Array.from({ length: 5000 }, (_, i) => ({ name: `g${i}`, members: ["nobody"] }));
+    const t = checkShowcase(g).mistakes;
+    // the schema's own "too many" plus at most the first 50 Groups' members, not 5000
+    expect(t.filter((x) => x.path.includes(".members[")).length).toBeLessThanOrEqual(50);
+  });
+});
