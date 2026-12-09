@@ -255,10 +255,18 @@ export async function assertRoomForValues(actor: KeyActor, count: number): Promi
  * (claim_key_values; scope values:submit), so calls that run at the same time share one count. The claim counts whole
  * until `settleValues` says what became of it. When the limit would be crossed nothing is claimed, and the answer is
  * `admitValues`'. */
-export async function claimValues(actor: KeyActor, count: number): Promise<{ ok: true; claim: number } | { ok: false; retryAfter: number; limit: number }> {
+export async function claimValues(actor: KeyActor, count: number): Promise<ClaimResult> {
   assertScope(actor, "values:submit");
   const perDay = await sendingLimit("valuesPerKey");
   const { data, error } = await db().rpc("claim_key_values", { p_key: Number(actor.key.id), p_items: Math.trunc(count), p_limit: perDay });
+  return claimOutcome(actor, count, perDay, error, data);
+}
+
+/** The result of a claim: its id, or the refusal with the seconds until there is room. */
+export type ClaimResult = { ok: true; claim: number } | { ok: false; retryAfter: number; limit: number };
+
+/** Turns what the claim function answered into a ClaimResult. */
+async function claimOutcome(actor: KeyActor, count: number, perDay: number, error: unknown, data: unknown): Promise<ClaimResult> {
   // A claim that cannot be made refuses the call, never lets it through.
   if (error) throw new Error("The day's values could not be counted. Try again in a moment.");
   const claim = Number(data);
@@ -266,6 +274,16 @@ export async function claimValues(actor: KeyActor, count: number): Promise<{ ok:
   const now = await admitValues(actor, count);
   // Room that freed up since the claim was refused: the next try gets it.
   return now.ok ? { ok: false, retryAfter: 1, limit: perDay } : now;
+}
+
+/** The claim of a batch call: claim_batch_values claims and sets the key row's `claimed` in one transaction, only for the
+ * row's owner and only once. A call that lost its row claims nothing (LostBatch). */
+async function claimForBatch(actor: KeyActor, idem: string, owner: string, count: number): Promise<ClaimResult> {
+  assertScope(actor, "values:submit");
+  const perDay = await sendingLimit("valuesPerKey");
+  const { data, error } = await db().rpc("claim_batch_values", { p_key: Number(actor.key.id), p_idem: idem, p_owner: owner, p_items: Math.trunc(count), p_limit: perDay });
+  if (!error && Number(data) === -2) throw new LostBatch();
+  return claimOutcome(actor, count, perDay, error, data);
 }
 
 /** Sets this key's claim to the number of its values that count towards the day. It never throws, as the values are
@@ -289,7 +307,7 @@ export type BatchProgress<R> = { done: R[]; record: (result: R) => Promise<void>
 
 /** What `once` hands to a call: the earlier call's `done` results (empty for a first call), whether this call took over,
  * and the ways to record an item or the Feed batch it claimed. */
-export type BatchRun = { done: unknown[]; resumed: boolean; /** Whether the key's day already holds a claim for this batch (made by this call or by the one it took over). */ claimed: boolean; markClaimed: () => Promise<void>; record: (result: unknown) => Promise<void>; alive: () => Promise<void>; attachBatch: (batchId: number) => Promise<void> };
+export type BatchRun = { done: unknown[]; resumed: boolean; /** Whether the key's day already holds a claim for this batch, made by the call this one took over (read under the takeover lock). */ claimed: boolean; /** Claims `count` values of the key's day and marks the key row claimed in one step; throws LostBatch when the row is no longer this call's or is claimed already. */ claimValues: (count: number) => Promise<ClaimResult>; record: (result: unknown) => Promise<void>; alive: () => Promise<void>; attachBatch: (batchId: number) => Promise<void> };
 
 /** Thrown by `record` when another call took the key over: this one must stop and write nothing more. */
 export class LostBatch extends Error {}
@@ -317,22 +335,23 @@ export async function once(actor: KeyActor | FeedActor, idempotencyKey: string, 
   let claimed = false;
   if (error) {
     if (error.code !== "23505") throw new Error("The idempotency key could not be stored.");
-    const { data: first } = await db().from("api_idempotency").select("body_hash, status, response, claimed").eq("key_id", keyId).eq("idempotency_key", idem).maybeSingle();
+    const { data: first } = await db().from("api_idempotency").select("body_hash, status, response").eq("key_id", keyId).eq("idempotency_key", idem).maybeSingle();
     if (!first || first.body_hash !== hash) return { conflict: "different_body" };
     if (first.status !== null) return { status: first.status, body: first.response, replayed: true };
     if (!options.resumable) return { conflict: "in_progress" };
     const { data: taken, error: takeError } = await db().rpc("take_over_idempotency", { p_key: keyId, p_idem: idem, p_hash: hash, p_owner: owner, p_stale: BATCH_STALE_SECONDS });
     if (takeError) throw new Error("The idempotency key could not be taken over.");
-    if (!Array.isArray(taken)) return { conflict: "in_progress" };
-    done = taken;
+    // The takeover answers under its lock with the progress and whether the dead call claimed.
+    const answered = taken as unknown;
+    if (!answered || typeof answered !== "object" || !Array.isArray((answered as { progress?: unknown }).progress)) return { conflict: "in_progress" };
+    done = (answered as { progress: unknown[] }).progress;
+    claimed = (answered as { claimed?: unknown }).claimed === true;
     resumed = true;
-    claimed = first.claimed === true;
   }
   let recorded = done.length;
   const run: BatchRun = {
     done, resumed, claimed,
-    // Kept with the key row, so a taker knows whether the dead call ever claimed its values for the key's day.
-    markClaimed: async () => { await db().from("api_idempotency").update({ claimed: true }).eq("key_id", keyId).eq("idempotency_key", idem).eq("owner", owner); },
+    claimValues: (count) => claimForBatch(actor as KeyActor, idem, owner, count),
     record: async (result) => {
       const { data: ok, error: e } = await db().rpc("append_idempotency_progress", { p_key: keyId, p_idem: idem, p_owner: owner, p_index: recorded, p_result: result });
       if (e) throw new Error("The progress of the batch could not be stored.");

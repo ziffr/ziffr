@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FeedActor, KeyActor } from "./actor";
 import { actorForKey, actorForSecret, createAccessKey } from "./access-keys";
-import { BATCH_STALE_SECONDS, canonical, claimValues, once, submitObservations, type ApiItemResult, type BatchRun } from "./api-submissions";
+import { BATCH_STALE_SECONDS, canonical, once, submitObservations, type ApiItemResult, type BatchRun } from "./api-submissions";
 import { db } from "./db";
 import { addFeedToMetric, claimFeedBatch, createFeed, createFeedKey, finishFeedBatch, submitFeedObservations, type FeedItemResult } from "./feeds";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
@@ -163,7 +163,7 @@ describe("the key row belongs to the call that owns it", () => {
     const seen: boolean[] = [];
     await once(actor, "no-claim", body, async (run) => {
       seen.push(run.resumed, run.claimed);
-      if (!run.claimed) { expect((await claimValues(actor, 7)).ok).toBe(true); await run.markClaimed(); }
+      if (!run.claimed) expect((await run.claimValues(7)).ok).toBe(true);
       return { status: 200, body: {} };
     }, { resumable: true });
     expect(seen).toEqual([true, false]);
@@ -173,6 +173,52 @@ describe("the key row belongs to the call that owns it", () => {
     const again: boolean[] = [];
     await once(actor, "claimed", body, async (run) => { again.push(run.claimed); return { status: 200, body: {} }; }, { resumable: true });
     expect(again).toEqual([true]);
+  });
+});
+
+describe("the day's claim of a batch is counted once", () => {
+  const hashOf = (body: unknown) => createHash("sha256").update(canonical(body)).digest("hex");
+  const counted = async (keyId: number) => Number((await db().rpc("key_values_total", { p_key: keyId, p_since: new Date(Date.now() - 86_400_000).toISOString() })).data);
+  const stale = (idem: string) => db().from("api_idempotency").update({ progress_at: new Date(Date.now() - 120_000).toISOString() }).eq("idempotency_key", idem);
+
+  it("(a) the first call claimed and died: the taker sees the claim and claims nothing", async () => {
+    const { actor } = await setup();
+    const keyId = Number(actor.key.id);
+    const before = await counted(keyId);
+    await expect(once(actor, "claim-a", { x: 1 }, async (run) => { await run.claimValues(5); throw new Error("the process died"); }, { resumable: true })).rejects.toThrow("died");
+    expect((await stored(keyId, "claim-a")).claimed).toBe(true);
+    await stale("claim-a");
+    const seen: boolean[] = [];
+    await once(actor, "claim-a", { x: 1 }, async (run) => { seen.push(run.claimed); if (!run.claimed) await run.claimValues(5); return { status: 200, body: {} }; }, { resumable: true });
+    expect(seen).toEqual([true]);
+    expect(await counted(keyId)).toBe(before + 5);
+  });
+
+  it("(b) a stalled call that wakes after its taker claimed claims nothing and is told it lost", async () => {
+    const { actor } = await setup();
+    const keyId = Number(actor.key.id);
+    const before = await counted(keyId);
+    let wake!: () => void;
+    const gate = new Promise<void>((r) => { wake = r; });
+    const a = once(actor, "claim-b", { x: 1 }, async (run) => { await gate; await run.claimValues(5); return { status: 200, body: { a: true } }; }, { resumable: true });
+    for (let i = 0; i < 100 && !(await db().from("api_idempotency").select("owner").eq("idempotency_key", "claim-b").maybeSingle()).data; i++) await new Promise((r) => setTimeout(r, 50));
+    await stale("claim-b");
+    const b = await once(actor, "claim-b", { x: 1 }, async (run) => { if (!run.claimed) await run.claimValues(5); return { status: 200, body: { b: true } }; }, { resumable: true });
+    expect(b).toMatchObject({ status: 200, body: { b: true } });
+    wake();
+    expect(await a).toEqual({ conflict: "in_progress" });
+    expect(await counted(keyId)).toBe(before + 5);
+  });
+
+  it("two parallel takers claim once", async () => {
+    const { actor } = await setup();
+    const keyId = Number(actor.key.id);
+    const before = await counted(keyId);
+    await db().from("api_idempotency").insert({ key_id: keyId, idempotency_key: "claim-c", body_hash: hashOf({ x: 1 }), owner: crypto.randomUUID(), progress_at: new Date(0).toISOString() });
+    const take = () => once(actor, "claim-c", { x: 1 }, async (run) => { if (!run.claimed) await run.claimValues(5); return { status: 200, body: {} }; }, { resumable: true });
+    const results = await Promise.all([take(), take()]);
+    expect(results.filter((r) => "status" in r)).toHaveLength(1);
+    expect(await counted(keyId)).toBe(before + 5);
   });
 });
 

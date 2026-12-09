@@ -32,11 +32,10 @@ export const POST = keyRoute("values:submit", async (actor, req) => {
     const resumed = Boolean(run?.resumed);
     const ownsClaim = !resumed || !run?.claimed;
     if (ownsClaim) await assertRoomForValues(actor, filled);
-    const claimed = ownsClaim ? await claimValues(actor, filled) : { ok: true as const, claim: 0 };
-    if (claimed.ok) await run?.markClaimed();
+    const claimed = ownsClaim ? await (run ? run.claimValues(filled) : claimValues(actor, filled)) : { ok: true as const, claim: 0 };
     if (!claimed.ok) {
       retryAfter = claimed.retryAfter;
-      return { ...errorBody("rate_limited", `This key may submit ${claimed.limit} values in 24 hours, and this call would cross that; nothing was recorded. Try again in ${claimed.retryAfter} seconds.`), keep: false, pause: resumed };
+      return { ...errorBody("rate_limited", `This key may submit ${claimed.limit} values in 24 hours, and this call would cross that; ${resumed ? "nothing more was recorded" : "nothing was recorded"}. Try again in ${claimed.retryAfter} seconds.`), keep: false, pause: resumed };
     }
     let table: Awaited<ReturnType<typeof submitValueTable>>;
     try {
