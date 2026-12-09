@@ -85,7 +85,7 @@ describe("metricSetupFor", () => {
     await db().from("profiles").update({ name: evil }).eq("id", ana);
     await db().from("profiles").update({ name: evil }).eq("id", sara);
     const { data: wf } = await db().from("workflows").insert({ workspace_id: w.id, owner_id: sara, name: evil, config: { dueWorkingDays: 0, steps: [{ type: "publish", lock: false }], asking: { hour: 13, days: { kind: "every_day" } } } }).select("id").single();
-    const m = await w.metric(sara, { name: evil, period: "day", unit: evil, workflow_id: wf!.id });
+    const m = await w.metric(sara, { name: evil, period: "day", unit: evil, target_min: 100, workflow_id: wf!.id });
     await w.token(m.id, sara); await w.token(m.id, ana);
     await share(w.actor(sara), "metric", m.id, ana, "viewer");
     const s = await metricSetupFor(w.actor(sara), m.id);
@@ -96,6 +96,7 @@ describe("metricSetupFor", () => {
     expect(s.text).toContain(`${clean} and ${clean} are asked every day`);
     expect(s.text).toContain(`Workflow ${clean}.`);
     expect(s.text).toContain(`in ${clean}`);
+    expect(s.text).toContain(`The target is at least 100 ${clean}`);
     expect(s.text).not.toContain("You ");
     // Nothing of the injected words stands outside quotes.
     const outside = s.text.replace(/\u201c[^\u201d]*\u201d/g, "");
