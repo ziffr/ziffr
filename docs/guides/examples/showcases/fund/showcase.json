@@ -1,0 +1,89 @@
+{
+  "format": "ziffr.showcase/1",
+  "organisation": { "name": "Example Fund" },
+  "themes": [
+    {
+      "name": "Example Fund",
+      "base": "ziffr-light",
+      "colors": { "accent": "#1F4E79" },
+      "fontSet": "inter",
+      "logo": "logo/fund.png"
+    }
+  ],
+  "workspaces": [
+    {
+      "slug": "fund",
+      "name": "Example Fund",
+      "industry": "financial_services",
+      "country": "DE",
+      "currency": "EUR",
+      "timeZone": "Europe/Berlin",
+      "theme": "Example Fund",
+      "acceptsOffers": true,
+      "people": [
+        { "id": "partner", "name": "Managing Partner", "email": "partner@example-fund.invalid", "role": "owner" },
+        { "id": "analyst", "name": "Portfolio Analyst", "email": "analyst@example-fund.invalid", "role": "admin" }
+      ],
+      "groups": [{ "name": "Investment team", "members": ["partner", "analyst"] }],
+      "metrics": [
+        { "id": "portfolio-arr", "name": "Portfolio ARR", "unit": "currency", "aggregation": "last", "shape": "steady-growth", "from": 9000000, "to": 16000000 },
+        { "id": "portfolio-headcount", "name": "Portfolio headcount", "unit": "people", "aggregation": "last", "shape": "steady-growth", "from": 310, "to": 420 }
+      ],
+      "dashboards": [
+        { "name": "Portfolio overview", "widgets": [{ "metric": "portfolio-arr", "view": "line" }, { "metric": "portfolio-headcount", "view": "number" }] }
+      ],
+      "decks": [{ "name": "Quarterly board pack", "template": "quarterly-board" }],
+      "connectors": [
+        { "kind": "slack", "note": "Weekly portfolio digest to the investment team.", "schedule": "weekly" },
+        { "kind": "email", "note": "Quarterly board pack to the partners.", "schedule": "quarterly" }
+      ]
+    },
+    {
+      "forEach": {
+        "as": "company",
+        "in": [
+          { "slug": "alder-software", "name": "Alder Software", "trend": "fast-growth", "health": "steady-growth", "arrFrom": 1500000, "arrTo": 4200000, "nrrLevel": 124, "churnLevel": 1.1, "cacLevel": 9, "burnLevel": 1.2, "headcount": 95 },
+          { "slug": "birch-analytics", "name": "Birch Analytics", "trend": "steady-growth", "health": "flat", "arrFrom": 2200000, "arrTo": 3300000, "nrrLevel": 108, "churnLevel": 1.8, "cacLevel": 14, "burnLevel": 1.8, "headcount": 80 },
+          { "slug": "cedar-ledger", "name": "Cedar Ledger", "trend": "declining", "health": "declining", "arrFrom": 3600000, "arrTo": 3000000, "nrrLevel": 91, "churnLevel": 3.4, "cacLevel": 27, "burnLevel": 4.1, "headcount": 70 },
+          { "slug": "dune-payments", "name": "Dune Payments", "trend": "volatile", "health": "volatile", "arrFrom": 1200000, "arrTo": 2000000, "nrrLevel": 102, "churnLevel": 2.2, "cacLevel": 18, "burnLevel": 2.6, "headcount": 60 },
+          { "slug": "elm-care", "name": "Elm Care", "trend": "recovering", "health": "recovering", "arrFrom": 1800000, "arrTo": 2300000, "nrrLevel": 97, "churnLevel": 2.6, "cacLevel": 20, "burnLevel": 2.9, "headcount": 55 }
+        ]
+      },
+      "workspace": {
+        "slug": "{company.slug}",
+        "name": "{company.name}",
+        "industry": "saas",
+        "country": "US",
+        "currency": "USD",
+        "people": [
+          { "id": "ceo", "name": "Chief Executive", "email": "ceo@{company.slug}.example.invalid", "role": "admin" },
+          { "id": "cfo", "name": "Finance Lead", "email": "cfo@{company.slug}.example.invalid", "role": "owner" }
+        ],
+        "metrics": [
+          { "id": "arr", "pack": "ziffr/saas-metrics", "key": "arr", "shape": "{company.trend}", "from": "{company.arrFrom}", "to": "{company.arrTo}" },
+          { "id": "revenue-growth", "name": "Revenue growth", "unit": "percent", "aggregation": "last", "shape": "{company.trend}", "level": 30 },
+          { "id": "nrr", "pack": "ziffr/saas-metrics", "key": "nrr", "shape": "{company.health}", "level": "{company.nrrLevel}" },
+          { "id": "grr", "name": "Gross revenue retention", "unit": "percent", "aggregation": "last", "shape": "{company.health}", "level": 90 },
+          { "id": "logo-churn", "pack": "ziffr/saas-metrics", "key": "logo-churn", "shape": "flat", "level": "{company.churnLevel}" },
+          { "id": "cac-payback", "pack": "ziffr/saas-metrics", "key": "cac-payback", "shape": "flat", "level": "{company.cacLevel}" },
+          { "id": "ltv-cac", "name": "LTV to CAC", "unit": "multiple", "aggregation": "last", "shape": "{company.health}", "level": 3.2 },
+          { "id": "burn-multiple", "name": "Burn multiple", "unit": "multiple", "polarity": "lower", "aggregation": "last", "shape": "flat", "level": "{company.burnLevel}" },
+          { "id": "rule-of-40", "name": "Rule of 40", "unit": "percent", "aggregation": "last", "shape": "{company.trend}", "level": 40 },
+          { "id": "gross-margin", "pack": "ziffr/finance", "key": "gross-margin", "shape": "flat", "level": 74 },
+          { "id": "ebitda-margin", "name": "EBITDA margin", "unit": "percent", "aggregation": "last", "shape": "{company.health}", "level": -5 },
+          { "id": "headcount", "pack": "ziffr/people", "key": "headcount", "shape": "steady-growth", "from": 30, "to": "{company.headcount}" },
+          { "id": "revenue-per-employee", "name": "Revenue per employee", "unit": "currency", "aggregation": "last", "shape": "{company.trend}", "level": 150000 }
+        ],
+        "dashboards": [{ "name": "SaaS monthly", "template": "saas-monthly" }],
+        "decks": [{ "name": "Monthly report", "template": "monthly-report" }],
+        "offers": [
+          { "metrics": ["arr", "revenue-growth", "nrr", "grr", "logo-churn", "cac-payback", "ltv-cac", "burn-multiple", "rule-of-40", "gross-margin", "ebitda-margin", "headcount", "revenue-per-employee"], "to": ["fund"] }
+        ],
+        "connectors": [
+          { "kind": "spreadsheet-link", "note": "The finance lead's monthly KPI sheet.", "schedule": "monthly" },
+          { "kind": "crm-feed", "note": "Customers and revenue from the CRM.", "program": "CRM to Ziffr flow", "schedule": "daily", "metrics": ["arr", "nrr"] }
+        ]
+      }
+    }
+  ]
+}

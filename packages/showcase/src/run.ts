@@ -1,0 +1,70 @@
+// The Showcase kit's command (GLOSSARY: Showcase File): `showcase check <folder> [--json]`, `showcase vocabulary` and
+// `showcase explain <folder>`. Reads a folder (showcase.json and the logo files it names), never anything else, and
+// never runs anything in it. Returns its output and exit code so tests need no process.
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join, resolve, sep } from "node:path";
+import { checkShowcaseText, type CheckResult } from "./check.js";
+import { explain } from "./explain.js";
+import { vocabulary } from "./vocabulary.js";
+
+/** What a command printed and how it ended: 0 when all is well, 1 when the file has mistakes, 2 when it was misused. */
+export type RunResult = { out: string[]; code: number };
+
+const USAGE = ["Usage:", "  showcase check <folder> [--json]   every mistake in the folder's showcase.json, at once", "  showcase vocabulary [--json]       every closed list a file may use", "  showcase explain <folder>          what the file will build, in plain words"];
+
+/** Reads the folder's showcase.json; logo files are read only from the folder, never from outside it. */
+function readFolder(folder: string): { text: string; readFile: (p: string) => Uint8Array | undefined } | string {
+  const root = resolve(folder);
+  const file = join(root, "showcase.json");
+  if (!existsSync(file) || !statSync(file).isFile()) return `${folder} has no showcase.json.`;
+  return {
+    text: readFileSync(file, "utf8"),
+    readFile: (p) => {
+      const at = resolve(root, p);
+      if (!at.startsWith(root + sep) || !existsSync(at) || !statSync(at).isFile()) return undefined;
+      return new Uint8Array(readFileSync(at));
+    },
+  };
+}
+
+function checkFolder(folder: string): CheckResult | string {
+  const read = readFolder(folder);
+  if (typeof read === "string") return read;
+  return checkShowcaseText(read.text, { readFile: read.readFile });
+}
+
+/** The text form of the mistakes: one block each, with the line. */
+function mistakeLines(folder: string, result: CheckResult): string[] {
+  const out: string[] = [];
+  for (const m of result.mistakes) {
+    out.push(`${folder}/showcase.json${m.line ? `:${m.line}` : ""}  ${m.path || "(file)"}`);
+    out.push(`  ${m.message}`);
+    if (m.allowed?.length) out.push(`  Allowed: ${m.allowed.slice(0, 20).join(", ")}${m.allowed.length > 20 ? `, ... (${m.allowed.length} in all; run showcase vocabulary)` : ""}`);
+    if (m.limit) out.push(`  Limit: ${m.limit}`);
+    if (m.didYouMean) out.push(`  Did you mean “${m.didYouMean}”?`);
+    out.push(`  Fix: ${m.fix}`);
+  }
+  out.push(`${result.mistakes.length} mistake${result.mistakes.length === 1 ? "" : "s"}.`);
+  return out;
+}
+
+/** Runs the command with its arguments (without `node` and the script). */
+export function run(args: string[]): RunResult {
+  const json = args.includes("--json");
+  const [command, folder, ...rest] = args.filter((a) => a !== "--json");
+  if (command === "vocabulary" && folder === undefined) {
+    const v = vocabulary();
+    return { out: json ? [JSON.stringify(v, null, 2)] : Object.entries(v).map(([k, words]) => `${k}: ${words.join(", ")}`), code: 0 };
+  }
+  if ((command === "check" || command === "explain") && folder && rest.length === 0) {
+    const result = checkFolder(folder);
+    if (typeof result === "string") return { out: [result], code: 2 };
+    if (command === "check") {
+      if (json) return { out: [JSON.stringify({ ok: result.ok, mistakes: result.mistakes }, null, 2)], code: result.ok ? 0 : 1 };
+      return result.ok ? { out: [`${folder}/showcase.json is a valid Showcase File.`], code: 0 } : { out: mistakeLines(folder, result), code: 1 };
+    }
+    if (!result.ok || !result.expanded) return { out: ["The file has mistakes, so it cannot be explained yet. Run showcase check first.", ...mistakeLines(folder, result)], code: 1 };
+    return { out: explain(result.expanded), code: 0 };
+  }
+  return { out: USAGE, code: 2 };
+}

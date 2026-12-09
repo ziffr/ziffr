@@ -1,0 +1,1270 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "format": {
+      "type": "string",
+      "const": "ziffr.showcase/1"
+    },
+    "mode": {
+      "description": "Only showcase (made-up people and numbers) exists for now.",
+      "type": "string",
+      "const": "showcase"
+    },
+    "organisation": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "themes": {
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "base": {
+            "description": "A Theme Ziffr delivers to start from. Default ziffr-light.",
+            "type": "string",
+            "enum": [
+              "ziffr-light",
+              "ziffr-dark",
+              "tokyo",
+              "paris",
+              "oslo",
+              "print",
+              "survey"
+            ]
+          },
+          "colors": {
+            "type": "object",
+            "properties": {
+              "accent": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "canvas": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "surface": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "ink": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "muted": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "good": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "bad": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              }
+            },
+            "additionalProperties": false
+          },
+          "fontSet": {
+            "description": "Three fonts at once. Not with `fonts`.",
+            "type": "string",
+            "enum": [
+              "plex",
+              "franklin",
+              "inter",
+              "editorial",
+              "office",
+              "classic",
+              "survey",
+              "front-page"
+            ]
+          },
+          "fonts": {
+            "type": "object",
+            "properties": {
+              "heading": {
+                "type": "string",
+                "enum": [
+                  "general-sans",
+                  "inter",
+                  "ibm-plex-sans",
+                  "libre-franklin",
+                  "source-serif",
+                  "playfair",
+                  "georgia",
+                  "arial",
+                  "geist-mono",
+                  "ibm-plex-mono",
+                  "geologica",
+                  "geologica-sharp",
+                  "bricolage-grotesque",
+                  "bricolage-condensed",
+                  "newsreader"
+                ]
+              },
+              "body": {
+                "type": "string",
+                "enum": [
+                  "general-sans",
+                  "inter",
+                  "ibm-plex-sans",
+                  "libre-franklin",
+                  "source-serif",
+                  "playfair",
+                  "georgia",
+                  "arial",
+                  "geist-mono",
+                  "ibm-plex-mono",
+                  "geologica",
+                  "geologica-sharp",
+                  "bricolage-grotesque",
+                  "bricolage-condensed",
+                  "newsreader"
+                ]
+              },
+              "figures": {
+                "type": "string",
+                "enum": [
+                  "general-sans",
+                  "inter",
+                  "ibm-plex-sans",
+                  "libre-franklin",
+                  "source-serif",
+                  "playfair",
+                  "georgia",
+                  "arial",
+                  "geist-mono",
+                  "ibm-plex-mono",
+                  "geologica",
+                  "geologica-sharp",
+                  "bricolage-grotesque",
+                  "bricolage-condensed",
+                  "newsreader"
+                ]
+              }
+            },
+            "required": [
+              "heading",
+              "body",
+              "figures"
+            ],
+            "additionalProperties": false
+          },
+          "logo": {
+            "description": "A PNG or JPEG of at most 150 KB.",
+            "type": "string",
+            "pattern": "^logo\\/[a-z0-9][a-z0-9._-]{0,60}\\.(png|jpe?g)$"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "workspaces": {
+      "minItems": 1,
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string",
+                "minLength": 2,
+                "pattern": "^[a-z][a-z0-9-]{0,39}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "industry": {
+                "description": "Default other.",
+                "type": "string",
+                "enum": [
+                  "saas",
+                  "ecommerce",
+                  "retail",
+                  "wholesale",
+                  "manufacturing",
+                  "construction",
+                  "real_estate",
+                  "professional_services",
+                  "agency",
+                  "financial_services",
+                  "healthcare",
+                  "education",
+                  "hospitality",
+                  "logistics",
+                  "energy",
+                  "media",
+                  "agriculture",
+                  "other"
+                ]
+              },
+              "country": {
+                "description": "Default US.",
+                "type": "string",
+                "enum": [
+                  "AD",
+                  "AE",
+                  "AF",
+                  "AG",
+                  "AI",
+                  "AL",
+                  "AM",
+                  "AO",
+                  "AQ",
+                  "AR",
+                  "AS",
+                  "AT",
+                  "AU",
+                  "AW",
+                  "AX",
+                  "AZ",
+                  "BA",
+                  "BB",
+                  "BD",
+                  "BE",
+                  "BF",
+                  "BG",
+                  "BH",
+                  "BI",
+                  "BJ",
+                  "BL",
+                  "BM",
+                  "BN",
+                  "BO",
+                  "BQ",
+                  "BR",
+                  "BS",
+                  "BT",
+                  "BV",
+                  "BW",
+                  "BY",
+                  "BZ",
+                  "CA",
+                  "CC",
+                  "CD",
+                  "CF",
+                  "CG",
+                  "CH",
+                  "CI",
+                  "CK",
+                  "CL",
+                  "CM",
+                  "CN",
+                  "CO",
+                  "CR",
+                  "CU",
+                  "CV",
+                  "CW",
+                  "CX",
+                  "CY",
+                  "CZ",
+                  "DE",
+                  "DJ",
+                  "DK",
+                  "DM",
+                  "DO",
+                  "DZ",
+                  "EC",
+                  "EE",
+                  "EG",
+                  "EH",
+                  "ER",
+                  "ES",
+                  "ET",
+                  "FI",
+                  "FJ",
+                  "FK",
+                  "FM",
+                  "FO",
+                  "FR",
+                  "GA",
+                  "GB",
+                  "GD",
+                  "GE",
+                  "GF",
+                  "GG",
+                  "GH",
+                  "GI",
+                  "GL",
+                  "GM",
+                  "GN",
+                  "GP",
+                  "GQ",
+                  "GR",
+                  "GS",
+                  "GT",
+                  "GU",
+                  "GW",
+                  "GY",
+                  "HK",
+                  "HM",
+                  "HN",
+                  "HR",
+                  "HT",
+                  "HU",
+                  "ID",
+                  "IE",
+                  "IL",
+                  "IM",
+                  "IN",
+                  "IO",
+                  "IQ",
+                  "IR",
+                  "IS",
+                  "IT",
+                  "JE",
+                  "JM",
+                  "JO",
+                  "JP",
+                  "KE",
+                  "KG",
+                  "KH",
+                  "KI",
+                  "KM",
+                  "KN",
+                  "KP",
+                  "KR",
+                  "KW",
+                  "KY",
+                  "KZ",
+                  "LA",
+                  "LB",
+                  "LC",
+                  "LI",
+                  "LK",
+                  "LR",
+                  "LS",
+                  "LT",
+                  "LU",
+                  "LV",
+                  "LY",
+                  "MA",
+                  "MC",
+                  "MD",
+                  "ME",
+                  "MF",
+                  "MG",
+                  "MH",
+                  "MK",
+                  "ML",
+                  "MM",
+                  "MN",
+                  "MO",
+                  "MP",
+                  "MQ",
+                  "MR",
+                  "MS",
+                  "MT",
+                  "MU",
+                  "MV",
+                  "MW",
+                  "MX",
+                  "MY",
+                  "MZ",
+                  "NA",
+                  "NC",
+                  "NE",
+                  "NF",
+                  "NG",
+                  "NI",
+                  "NL",
+                  "NO",
+                  "NP",
+                  "NR",
+                  "NU",
+                  "NZ",
+                  "OM",
+                  "PA",
+                  "PE",
+                  "PF",
+                  "PG",
+                  "PH",
+                  "PK",
+                  "PL",
+                  "PM",
+                  "PN",
+                  "PR",
+                  "PS",
+                  "PT",
+                  "PW",
+                  "PY",
+                  "QA",
+                  "RE",
+                  "RO",
+                  "RS",
+                  "RU",
+                  "RW",
+                  "SA",
+                  "SB",
+                  "SC",
+                  "SD",
+                  "SE",
+                  "SG",
+                  "SH",
+                  "SI",
+                  "SJ",
+                  "SK",
+                  "SL",
+                  "SM",
+                  "SN",
+                  "SO",
+                  "SR",
+                  "SS",
+                  "ST",
+                  "SV",
+                  "SX",
+                  "SY",
+                  "SZ",
+                  "TC",
+                  "TD",
+                  "TF",
+                  "TG",
+                  "TH",
+                  "TJ",
+                  "TK",
+                  "TL",
+                  "TM",
+                  "TN",
+                  "TO",
+                  "TR",
+                  "TT",
+                  "TV",
+                  "TW",
+                  "TZ",
+                  "UA",
+                  "UG",
+                  "UM",
+                  "US",
+                  "UY",
+                  "UZ",
+                  "VA",
+                  "VC",
+                  "VE",
+                  "VG",
+                  "VI",
+                  "VN",
+                  "VU",
+                  "WF",
+                  "WS",
+                  "YE",
+                  "YT",
+                  "ZA",
+                  "ZM",
+                  "ZW"
+                ]
+              },
+              "currency": {
+                "description": "Default USD.",
+                "type": "string",
+                "enum": [
+                  "EUR",
+                  "USD",
+                  "GBP",
+                  "CHF",
+                  "SEK",
+                  "NOK",
+                  "DKK",
+                  "PLN",
+                  "CZK",
+                  "CAD",
+                  "AUD",
+                  "NZD",
+                  "JPY",
+                  "SGD",
+                  "HKD",
+                  "AED",
+                  "ZAR",
+                  "BRL",
+                  "MXN",
+                  "INR"
+                ]
+              },
+              "numberStyle": {
+                "description": "Default 1,234.5.",
+                "type": "string",
+                "enum": [
+                  "1,234.5",
+                  "1.234,5",
+                  "1 234,5",
+                  "1'234.5"
+                ]
+              },
+              "timeZone": {
+                "description": "An IANA time zone such as Europe/Berlin. Default UTC.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "yearStart": {
+                "description": "The month the year starts in. Default 1.",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              "theme": {
+                "description": "The name of one of this file's Themes, or a standard Theme. Default ziffr-light.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "people": {
+                "description": "Default: a generated cast with plain role names.",
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                      "description": "Your own short name for the person, used by Groups."
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "email": {
+                      "type": "string",
+                      "maxLength": 120,
+                      "pattern": "^[a-z0-9._+-]+@[a-z0-9.-]+\\.invalid$"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "owner",
+                        "admin",
+                        "member",
+                        "guest"
+                      ],
+                      "description": "The Workspace Role in this Workspace."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "email",
+                    "role"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "groups": {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "members": {
+                      "minItems": 1,
+                      "maxItems": 200,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                      },
+                      "description": "People ids."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "members"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "metrics": {
+                "minItems": 1,
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                      "description": "Your own short name for the Metric in this Workspace; offers, dashboards and connectors refer to it."
+                    },
+                    "key": {
+                      "description": "A Metric Catalog key. Leave it out to declare the Metric yourself with a name.",
+                      "type": "string",
+                      "enum": [
+                        "absence-rate",
+                        "active-contributors",
+                        "aov",
+                        "api-calls",
+                        "arpa",
+                        "arr",
+                        "attendance",
+                        "attrition-rate",
+                        "average-deal",
+                        "backlog",
+                        "best-case",
+                        "billable-hours",
+                        "cac",
+                        "cac-payback",
+                        "cash",
+                        "churned-mrr",
+                        "clones",
+                        "closed-quarter",
+                        "code-languages",
+                        "cogs",
+                        "commit",
+                        "commit-gap",
+                        "commit-share",
+                        "commits",
+                        "community-health",
+                        "conversion",
+                        "coverage",
+                        "csat",
+                        "customers",
+                        "dashboards",
+                        "deals-lost",
+                        "deals-won",
+                        "decks",
+                        "defect-rate",
+                        "deployments",
+                        "downloads",
+                        "downtime",
+                        "emails-sent",
+                        "engagement",
+                        "expansion-mrr",
+                        "failed-run-share",
+                        "feed-calls",
+                        "feeds",
+                        "fees",
+                        "first-response",
+                        "forks",
+                        "gross-margin",
+                        "headcount",
+                        "hires",
+                        "hourly-rate",
+                        "issues-close-hours",
+                        "issues-closed",
+                        "issues-first-answer-hours",
+                        "issues-open",
+                        "issues-opened",
+                        "joiners",
+                        "leavers",
+                        "lines-added",
+                        "lines-removed",
+                        "logo-churn",
+                        "mcp-calls",
+                        "members",
+                        "metrics",
+                        "metrics-archived",
+                        "mrr",
+                        "net-result",
+                        "new-leads",
+                        "new-mrr",
+                        "nrr",
+                        "old-tickets",
+                        "on-time",
+                        "open-invoices",
+                        "open-roles",
+                        "open-tickets",
+                        "operating-costs",
+                        "orders",
+                        "orders-shipped",
+                        "output",
+                        "overdue-invoices",
+                        "packs-installed",
+                        "people",
+                        "people-active-7d",
+                        "pipeline",
+                        "pipeline-value",
+                        "prs-first-review-hours",
+                        "prs-merge-hours",
+                        "prs-merged",
+                        "prs-open",
+                        "prs-opened",
+                        "qualified-leads",
+                        "quota",
+                        "releases-published",
+                        "reopen-rate",
+                        "resolution-time",
+                        "return-rate",
+                        "revenue",
+                        "runway",
+                        "sales-cycle",
+                        "sessions",
+                        "signups",
+                        "sizes-booked",
+                        "stars",
+                        "stock-outs",
+                        "stock-value",
+                        "team-best-case",
+                        "team-closed",
+                        "team-commit",
+                        "team-pipeline",
+                        "tickets-closed",
+                        "tickets-opened",
+                        "time-to-hire",
+                        "top-pages",
+                        "top-referrers",
+                        "trials-closed",
+                        "trials-kept",
+                        "trials-started",
+                        "unique-cloners",
+                        "unique-visitors",
+                        "utilisation",
+                        "values-api",
+                        "values-email",
+                        "values-feed",
+                        "values-mcp",
+                        "values-slack",
+                        "values-telegram",
+                        "values-web",
+                        "views",
+                        "views-dashboards",
+                        "views-decks",
+                        "views-metrics",
+                        "volunteer-hours",
+                        "watchers",
+                        "widgets",
+                        "win-rate",
+                        "won-value",
+                        "workflow-median-minutes",
+                        "workflow-runs",
+                        "workflows",
+                        "workspace-archive-suggestions",
+                        "workspace-dashboards-not-opened",
+                        "workspace-decks-not-opened",
+                        "workspace-metrics",
+                        "workspace-metrics-not-opened",
+                        "workspace-metrics-without-values",
+                        "workspace-submitters-without-values",
+                        "workspace-values",
+                        "workspace-values-api",
+                        "workspace-values-email",
+                        "workspace-values-feed",
+                        "workspace-values-mcp",
+                        "workspace-values-slack",
+                        "workspace-values-telegram",
+                        "workspace-values-web",
+                        "workspace-views-dashboards",
+                        "workspace-views-decks",
+                        "workspace-views-metrics",
+                        "workspaces",
+                        "workspaces-active-7d",
+                        "workspaces-created",
+                        "workspaces-deleted",
+                        "workspaces-free",
+                        "workspaces-paid",
+                        "workspaces-trial"
+                      ]
+                    },
+                    "pack": {
+                      "description": "The Pack whose Catalog entry `key` names, when several Packs have that key.",
+                      "type": "string",
+                      "enum": [
+                        "ziffr/agency",
+                        "ziffr/board-meeting",
+                        "ziffr/customer-support",
+                        "ziffr/finance",
+                        "ziffr/fulfilment",
+                        "ziffr/github-repository",
+                        "ziffr/online-shop",
+                        "ziffr/people",
+                        "ziffr/saas-metrics",
+                        "ziffr/sales-forecast",
+                        "ziffr/sales",
+                        "ziffr/sports-club",
+                        "ziffr/workspace-usage",
+                        "ziffr/ziffr-operations"
+                      ]
+                    },
+                    "name": {
+                      "description": "Required for a declared Metric; for a Catalog Metric it replaces the Catalog's name.",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "unit": {
+                      "description": "Declared Metrics only. Default number.",
+                      "type": "string",
+                      "enum": [
+                        "number",
+                        "currency",
+                        "percent",
+                        "days",
+                        "months",
+                        "hours",
+                        "multiple",
+                        "people"
+                      ]
+                    },
+                    "period": {
+                      "description": "Declared Metrics only. Default month.",
+                      "type": "string",
+                      "enum": [
+                        "day",
+                        "week",
+                        "month",
+                        "quarter",
+                        "year"
+                      ]
+                    },
+                    "polarity": {
+                      "description": "Declared Metrics only. Default higher.",
+                      "type": "string",
+                      "enum": [
+                        "higher",
+                        "lower",
+                        "target"
+                      ]
+                    },
+                    "aggregation": {
+                      "description": "Declared Metrics only. Default last.",
+                      "type": "string",
+                      "enum": [
+                        "sum",
+                        "average",
+                        "last",
+                        "none"
+                      ]
+                    },
+                    "formula": {
+                      "description": "Declared Metrics only: a Derived formula, read whole by Ziffr's own parser when the Showcase is built. The only formula a file may hold.",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400
+                    },
+                    "shape": {
+                      "description": "How the made-up numbers move. Default steady-growth. Not with `values`.",
+                      "type": "string",
+                      "enum": [
+                        "steady-growth",
+                        "fast-growth",
+                        "seasonal",
+                        "volatile",
+                        "flat",
+                        "declining",
+                        "recovering"
+                      ]
+                    },
+                    "level": {
+                      "description": "About where the numbers sit. Not with `from` and `to`.",
+                      "type": "number",
+                      "minimum": -1000000000000,
+                      "maximum": 1000000000000
+                    },
+                    "from": {
+                      "description": "Where the numbers start. With `to`.",
+                      "type": "number",
+                      "minimum": -1000000000000,
+                      "maximum": 1000000000000
+                    },
+                    "to": {
+                      "description": "Where the numbers end up. With `from`.",
+                      "type": "number",
+                      "minimum": -1000000000000,
+                      "maximum": 1000000000000
+                    },
+                    "periods": {
+                      "description": "How many periods of numbers, the newest being today's. Default 24.",
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 120
+                    },
+                    "seed": {
+                      "description": "Changes the made-up numbers; the same file with the same seed gives the same numbers every time.",
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2147483647
+                    },
+                    "values": {
+                      "description": "Literal values, oldest first, the last being the newest period. Instead of `shape`.",
+                      "minItems": 1,
+                      "maxItems": 120,
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "minimum": -1000000000000,
+                        "maximum": 1000000000000
+                      }
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "dashboards": {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "template": {
+                      "description": "A Dashboard Template name. Either this or `widgets`.",
+                      "type": "string",
+                      "enum": [
+                        "agency-monthly",
+                        "finance-monthly",
+                        "forecast-weekly",
+                        "github-builds-health",
+                        "github-code-issues-pull-requests",
+                        "github-overview",
+                        "github-popularity-traffic-releases",
+                        "operations-weekly",
+                        "people-monthly",
+                        "saas-monthly",
+                        "sales-monthly",
+                        "season-overview",
+                        "shop-weekly",
+                        "support-weekly",
+                        "workspace-usage",
+                        "ziffr-operations"
+                      ]
+                    },
+                    "widgets": {
+                      "minItems": 1,
+                      "maxItems": 24,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "metric": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                            "description": "A Metric id of this Workspace."
+                          },
+                          "view": {
+                            "description": "Default number.",
+                            "type": "string",
+                            "enum": [
+                              "number",
+                              "line",
+                              "bars",
+                              "gauge",
+                              "table",
+                              "forecast",
+                              "correlation",
+                              "matrix",
+                              "drivers",
+                              "scoreboard",
+                              "progress",
+                              "stacked",
+                              "pareto",
+                              "slope",
+                              "running-total",
+                              "bump",
+                              "heatmap",
+                              "ranked",
+                              "share",
+                              "pictogram",
+                              "story",
+                              "story-line"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "metric"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "decks": {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "template": {
+                      "description": "A Deck Template name. Either this or `widgets`.",
+                      "type": "string",
+                      "enum": [
+                        "board-meeting-slides",
+                        "forecast-meeting-deck",
+                        "forecast-meeting-slides",
+                        "month-end-report",
+                        "monthly-business-review",
+                        "monthly-people-report",
+                        "monthly-report",
+                        "monthly-sales-review",
+                        "quarterly-board",
+                        "repository-review",
+                        "season-report",
+                        "weekly-operations-review",
+                        "weekly-service-review",
+                        "weekly-trading-review"
+                      ]
+                    },
+                    "widgets": {
+                      "minItems": 1,
+                      "maxItems": 24,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "metric": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                            "description": "A Metric id of this Workspace."
+                          },
+                          "view": {
+                            "description": "Default number.",
+                            "type": "string",
+                            "enum": [
+                              "number",
+                              "line",
+                              "bars",
+                              "gauge",
+                              "table",
+                              "forecast",
+                              "correlation",
+                              "matrix",
+                              "drivers",
+                              "scoreboard",
+                              "progress",
+                              "stacked",
+                              "pareto",
+                              "slope",
+                              "running-total",
+                              "bump",
+                              "heatmap",
+                              "ranked",
+                              "share",
+                              "pictogram",
+                              "story",
+                              "story-line"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "metric"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "offers": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "metrics": {
+                      "minItems": 1,
+                      "maxItems": 200,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                      },
+                      "description": "Metric ids of this Workspace."
+                    },
+                    "to": {
+                      "minItems": 1,
+                      "maxItems": 50,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                      },
+                      "description": "Workspace slugs; each must accept Offers."
+                    }
+                  },
+                  "required": [
+                    "metrics",
+                    "to"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "acceptsOffers": {
+                "description": "Whether this Workspace takes Offers from the others. Default false.",
+                "type": "boolean"
+              },
+              "connectors": {
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "email",
+                        "slack",
+                        "teams",
+                        "spreadsheet-link",
+                        "crm-feed"
+                      ]
+                    },
+                    "note": {
+                      "description": "What it is for, in a sentence.",
+                      "type": "string",
+                      "maxLength": 280
+                    },
+                    "schedule": {
+                      "type": "string",
+                      "enum": [
+                        "daily",
+                        "weekly",
+                        "monthly",
+                        "quarterly"
+                      ]
+                    },
+                    "metrics": {
+                      "description": "Metric ids it carries.",
+                      "maxItems": 200,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                      }
+                    },
+                    "program": {
+                      "description": "For a crm-feed: the name of the program on the other side, such as an n8n flow.",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "guide": {
+                      "description": "A link to the program's set-up guide.",
+                      "type": "string",
+                      "pattern": "^https:\\/\\/[^\\s]{1,200}$"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "slug",
+              "name",
+              "metrics"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "forEach": {
+                "type": "object",
+                "properties": {
+                  "as": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                    "description": "The word the template uses for one entry, as in {company.name}."
+                  },
+                  "in": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "slug": {
+                          "type": "string",
+                          "minLength": 2,
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        }
+                      },
+                      "required": [
+                        "slug",
+                        "name"
+                      ],
+                      "additionalProperties": {}
+                    },
+                    "description": "One entry per Workspace. Traits (text, numbers, true or false, or objects of those) are free."
+                  }
+                },
+                "required": [
+                  "as",
+                  "in"
+                ],
+                "additionalProperties": false
+              },
+              "workspace": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {},
+                "description": "A Workspace (see Workspace) whose text may hold {as.trait} placeholders; checked after the list is applied."
+              }
+            },
+            "required": [
+              "forEach",
+              "workspace"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "format",
+    "organisation",
+    "workspaces"
+  ],
+  "additionalProperties": false,
+  "$id": "https://ziffr.net/schema/showcase-1.json",
+  "title": "Ziffr Showcase File (ziffr.showcase/1)"
+}
