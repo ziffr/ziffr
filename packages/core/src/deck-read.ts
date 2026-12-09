@@ -6,11 +6,12 @@ import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { describedDeck, describedMetricIds } from "./deck-form";
 import { readKeptSlides, type KeptDrawn } from "./deck-kept-slides";
-import { inFontSet } from "./font-sets";
+import { fontSet, inFontSet, withFontSet } from "./font-sets";
+import { themeFor } from "./themes";
 import { oldDeckWords, oldSlidesFor, type OldDeckSlide } from "./old-deck";
 import { withoutUnseenInputs } from "./formula";
 import { seenList } from "./total-lists";
-import type { CanvasData } from "./types";
+import type { CanvasData, Theme } from "./types";
 import { offeredForDeck } from "./offered-copies";
 import { deckMetricIds } from "./visibility";
 import { getMetrics } from "./workspace-data";
@@ -151,4 +152,37 @@ export async function readOldDeck(actor: Actor, id: number): Promise<OldDeck> {
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId));
   const { document, left } = oldSlidesFor(row.document as unknown, (m) => seen.has(m), role !== "viewer");
   return { name: String(row.name), role, slides: oldDeckWords(document), left };
+}
+
+/** What a deck's card on the Decks page draws its small picture from: the deck's name and footer, a description that holds
+ * the cover slide alone, and the Theme it is drawn in, in the deck's Font Set. */
+export type DeckCover = { name: string; footer: string | null; description: DeckDescription; theme: Pick<Theme, "tokens" | "slides"> };
+
+/** The cover of every made deck the actor may open, by deck id, for the small pictures on the Decks page: three queries
+ * for all of them, never a deck at a time. Visibility: only a deck the actor has a role on, and only its first slide
+ * that is shown, and only when that is a cover that lists no Metric, so no number, Metric name or other slide's headline
+ * (the cover's agenda is made from those) goes with it. A deck without such a cover, or an old deck, has no entry. */
+export async function deckCovers(actor: Actor): Promise<Record<number, DeckCover>> {
+  const ids = (await visibleDecks(actor.workspaceId, actor.personId)).map((d) => d.id);
+  if (!ids.length) return {};
+  const [{ data: rows }, { data: themes }, { data: space }] = await Promise.all([
+    db().from("decks").select("id, name, theme_id, font_set, footer, document, made").eq("workspace_id", actor.workspaceId).in("id", ids),
+    db().from("themes").select("id, owner_id, name, tokens, slides, is_default, updated_at").eq("workspace_id", actor.workspaceId).order("id"),
+    db().from("workspaces").select("font_set").eq("id", actor.workspaceId).maybeSingle(),
+  ]);
+  const all = (themes ?? []) as Theme[];
+  const covers: Record<number, DeckCover> = {};
+  for (const row of rows ?? []) {
+    const description = describedDeck(row.document, row.made);
+    const first = description?.slides.find((s) => !s.hidden);
+    const theme = themeFor(all, (row.theme_id as number | null) ?? null);
+    if (!description || !first || first.type !== "cover" || first.metrics.length || !theme) continue;
+    covers[row.id as number] = {
+      name: String(row.name),
+      footer: (row.footer as string | null) ?? null,
+      description: { ...description, slides: [first] },
+      theme: { tokens: withFontSet(theme.tokens, row.font_set as string | null, fontSet(space?.font_set)?.key), slides: theme.slides },
+    };
+  }
+  return covers;
 }

@@ -5,9 +5,14 @@ import { can } from "@ziffr/core/actor";
 import { visibleDashboards, visibleDecks } from "@/lib/access";
 import { MADE_DECKS_ON } from "@ziffr/core/made-decks-on";
 import { makeDeckFromDashboardForm } from "@/app/made-deck-actions";
-import { getProfileMap } from "@/lib/data";
 import { currentActor, viewerId } from "@/lib/viewer";
 import { deckDocuments } from "@ziffr/core/page-data";
+import { deckCovers } from "@ziffr/core/deck-read";
+import { drawDeckCover } from "@/decks/slides/made-drawing";
+import { CoverBoundary } from "./cover-boundary";
+import { SlideView } from "@/decks/slides/slide-view";
+import { slideFontsHrefs } from "@/decks/slides/fonts";
+import { getProfileMap, getToday } from "@/lib/data";
 import { AnsweredForm } from "@/components/answered-form";
 import { deckTemplateChoices } from "@ziffr/core/deck-templates";
 import { NewDeckFromTemplate } from "@/components/new-deck-dialog";
@@ -22,6 +27,9 @@ export default async function DecksPage() {
   const access = await visibleDecks(viewer);
   const actor = await currentActor();
   const rows = await deckDocuments(actor);
+  // One small picture per deck from the first slide, drawn on the server: a deck without one keeps its quiet box.
+  const covers = MADE_DECKS_ON ? await deckCovers(actor) : {};
+  const today = await getToday();
   // The team's Deck Templates and the Metrics this person may fill them with; nothing for a Guest. Only the names of
   // their creators go to the browser, never the rest of a profile.
   const choices = await deckTemplateChoices(actor);
@@ -63,7 +71,7 @@ export default async function DecksPage() {
           {decks.map((d) => (
               <li key={d.id}>
                 <Link href={d.role === "viewer" ? `/decks/${d.id}/present` : `/decks/${d.id}`} className="stock block rounded-[var(--radius-card)] p-4 no-underline transition-[transform,box-shadow] hover:-translate-y-px hover:shadow-md">
-                  <div className="desk mb-3 aspect-video rounded-[var(--radius-control)]" aria-hidden />
+                  <DeckPicture drawing={covers[d.id] ? drawDeckCover(covers[d.id], today) : null} />
                   <div className="font-medium">{d.name}</div>
                   <div className="text-xs text-muted-foreground">
                     {d.made ? "Slides made by Ziffr" : "Made with the old editor"}, edited {formatDistanceToNow(new Date(d.updated_at), { addSuffix: true })}
@@ -75,5 +83,18 @@ export default async function DecksPage() {
         </ul>
       )}
     </>
+  );
+}
+
+/** The first slide of a deck as a small picture, or the quiet box when there is none. Not a control, not read out: the
+ * card's name says what it is. The slide scales to the box, which keeps its 16:9 shape, so nothing moves when it loads. */
+function DeckPicture({ drawing }: { drawing: ReturnType<typeof drawDeckCover> }) {
+  const slide = drawing?.slides[0];
+  if (!drawing || !slide) return <div className="desk mb-3 aspect-video rounded-[var(--radius-control)]" aria-hidden />;
+  return (
+    <div className="pointer-events-none mb-3 aspect-video select-none overflow-hidden rounded-[var(--radius-control)] border border-[var(--border)]" aria-hidden inert>
+      {slideFontsHrefs(drawing.look.fonts).map((href) => <link key={href} rel="stylesheet" href={href} />)}
+      <CoverBoundary><SlideView slide={slide} look={drawing.look} /></CoverBoundary>
+    </div>
   );
 }
