@@ -80,6 +80,13 @@ export async function isPracticeWorkspace(workspaceId: string): Promise<boolean>
   return (await practiceFor(workspaceId)) !== null;
 }
 
+/** Whether a Workspace is a Practice or a Showcase Workspace (or gone): the places that give no allowance, no banner and no
+ * outside address to either ask this. What differs between the two is asked of `heldBack` and `wayOpen`. */
+export async function isPracticeOrShowcase(workspaceId: string): Promise<boolean> {
+  const m = await marks(workspaceId);
+  return !m || m.madeFor !== null || m.showcase;
+}
+
 /** An address or account as it is recorded and compared. */
 export const asDestination = (value: string): string => value.trim().toLowerCase();
 

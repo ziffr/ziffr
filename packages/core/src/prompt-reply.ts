@@ -29,7 +29,7 @@ import { openNames, openRows } from "./sealed-columns";
 import { isLocked, previewValue, submitValue, type SubmissionEffects, type SubmissionInput, type SubmissionResult } from "./submissions";
 import { tokenValid, type TokenRow } from "./tokens";
 import { addReplyNote, replaceProposedNote, retireNote, type NumberOnly, type ReplyNoteSaved } from "./value-note-store";
-import { isPracticeWorkspace } from "./practice";
+import { isPracticeOrShowcase } from "./practice";
 import { isAfterApprovalOrLock } from "./value-notes";
 import { answerReadingOf, numberStyleOf } from "./workspace-settings";
 import { answerSourceOf } from "./prompt-ways";
@@ -238,7 +238,7 @@ async function recordValue(r: Run, f: Figure, v: Pick<ReplyValue, "answer" | "no
 async function question(r: Run, without: WithoutNote[]): Promise<{ text: string; asked: number[] } | null> {
   if (r.mode.dry || !r.mode.ask || !without.length) return null;
   const ws = r.d.workspace_id;
-  if (r.from.source === "mail" && !((await mailOn()) && (await inboundOn()) && !(await isPracticeWorkspace(ws)))) return null;
+  if (r.from.source === "mail" && !((await mailOn()) && (await inboundOn()) && !(await isPracticeOrShowcase(ws)))) return null;
   const asked = await askOnReply(ws, r.d.id, r.d.recipient_id, without);
   if (!asked.length) return null;
   return { text: noteQuestion(r.combined, r.figures.filter((f) => f.prompt && asked.includes(f.prompt.id)).map((f) => f.position)), asked };

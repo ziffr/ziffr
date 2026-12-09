@@ -12,6 +12,11 @@ import { makeOffer } from "./offers";
 import { startSlackInstall } from "./slack-connection";
 import { addContact } from "./team";
 import { setTelegramEnabled } from "./telegram-connection";
+import { createAccessKey } from "./access-keys";
+import { addWorkspaceToConnection } from "./assistant-connections";
+import { createCaptureAddress } from "./capture-address";
+import { createFeedKey } from "./feeds";
+import { organisationBoughtPlan } from "./plan-status";
 import { createViewLink } from "./view-links";
 import { createWebhook } from "./webhooks";
 import { runRunner } from "./showcase-cli";
@@ -227,8 +232,9 @@ describe("the Showcase Runner", () => {
       ];
       for (const [what, attempt] of attempts) await expect(attempt(), what).rejects.toThrow(/Showcase Workspace/);
       // The same in the database, for every table a Practice Workspace refuses.
-      const refused = ((await db().rpc("practice_refused_tables")).data ?? []) as string[];
+      const refused = ((await db().rpc("showcase_refused_tables")).data ?? []) as string[];
       expect(refused.length).toBeGreaterThan(20);
+      for (const t of ["access_keys", "capture_addresses", "whatsapp_connections", "whatsapp_sends", "whatsapp_templates"]) expect(refused).toContain(t);
       for (const table of refused) {
         expect([table, code(await db().from(table).insert({ workspace_id: ws, ...(table === "share_proposals" ? { kind: "view_link" } : {}) }))]).toEqual([table, "ZF4P2"]);
       }
@@ -246,6 +252,25 @@ describe("the Showcase Runner", () => {
         await expect(addContact(plainOwner, { name: "Real Person", email: "real@example.org" })).resolves.toBeTruthy();
         await expect(createWebhook(plainOwner, { name: "Hook", url: "https://example.org/hook" })).resolves.toBeTruthy();
       } finally { await plain.cleanup(); }
+      await teardownShowcase(admin, ID);
+    });
+
+    it("makes no key, assistant, Feed Key or capture address, and shows no plan", async () => {
+      await applyShowcase(admin, ID, file, ctx);
+      const ws = (await ids(ID))[0]!.id;
+      const owner = { personId: admin.personId, workspaceId: ws, role: "owner" as const };
+      const end = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+      await expect(createAccessKey(owner, { name: "k", scopes: ["metrics:read"], expiresOn: end })).rejects.toThrow(/Showcase Workspace/);
+      await expect(createFeedKey(owner, randomUUID(), { name: "k", expiresOn: end })).rejects.toThrow(/Showcase Workspace/);
+      await expect(addWorkspaceToConnection(owner, { connectionId: randomUUID() }, ws, ["metrics:read"])).rejects.toThrow(/Showcase Workspace/);
+      await expect(createCaptureAddress(owner)).rejects.toThrow(/not available/);
+      // The database refuses the same, with nothing before it.
+      expect(code(await db().from("access_keys").insert({ workspace_id: ws, created_by: admin.personId, name: "k", prefix: randomUUID().slice(0, 12), secret_hash: "x", scopes: ["metrics:read"], expires_on: end }))).toBe("ZF4P2");
+      expect(code(await db().from("capture_addresses").insert({ workspace_id: ws, person_id: admin.personId, secret_hash: "x" }))).toBe("ZF4P2");
+      // A Showcase Workspace behaves as a Practice one does for the plan: none is shown.
+      const before = process.env.ZIFFR_CLOUD_KEY;
+      process.env.ZIFFR_CLOUD_KEY = "k".repeat(40);
+      try { expect(await organisationBoughtPlan(owner)).toBeNull(); } finally { if (before === undefined) delete process.env.ZIFFR_CLOUD_KEY; else process.env.ZIFFR_CLOUD_KEY = before; }
       await teardownShowcase(admin, ID);
     });
 

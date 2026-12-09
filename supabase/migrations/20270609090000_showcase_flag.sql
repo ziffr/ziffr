@@ -12,6 +12,10 @@ create or replace function practice_refuses() returns trigger language plpgsql s
 declare
   was jsonb;
   becomes jsonb;
+  made_for text;
+  showcase text;
+  was_made_for text;
+  was_showcase text;
 begin
   if tg_op = 'UPDATE' then
     was := to_jsonb(old);
@@ -20,12 +24,16 @@ begin
       and becomes - 'revoked_at' = was - 'revoked_at' then return new; end if;
     if tg_table_name = 'telegram_workspaces' and was->>'enabled' = 'true' and becomes->>'enabled' = 'false'
       and becomes - array['enabled', 'changed_by', 'changed_at'] = was - array['enabled', 'changed_by', 'changed_at'] then return new; end if;
-    if (was->>'workspace_id') is distinct from (becomes->>'workspace_id')
-      and (is_practice_workspace((was->>'workspace_id')::uuid) or is_showcase_workspace((was->>'workspace_id')::uuid)) then
-      raise exception using errcode = 'ZF4P2', message = 'practice_refused:' || tg_table_name;
+    if (was->>'workspace_id') is distinct from (becomes->>'workspace_id') then
+      select practice_for, showcase_id into was_made_for, was_showcase from workspaces where id = (was->>'workspace_id')::uuid;
+      if was_made_for is not null or was_showcase is not null then
+        raise exception using errcode = 'ZF4P2', message = 'practice_refused:' || tg_table_name;
+      end if;
     end if;
   end if;
-  if (is_practice_workspace(new.workspace_id) or is_showcase_workspace(new.workspace_id)) and not practice_allows(tg_table_name, to_jsonb(new)) then
+  -- One read of both marks: this runs on every row of the send ledgers.
+  select practice_for, showcase_id into made_for, showcase from workspaces where id = new.workspace_id;
+  if (made_for is not null or showcase is not null) and not practice_allows(tg_table_name, to_jsonb(new)) then
     raise exception using errcode = 'ZF4P2', message = 'practice_refused:' || tg_table_name;
   end if;
   return new;
@@ -40,6 +48,9 @@ declare
   made_up uuid;
 begin
   if not is_showcase_workspace(new.workspace_id) then return new; end if;
+  -- An update that moves nobody (a changed note, say) is not asked again.
+  if tg_op = 'UPDATE' and new.user_id is not distinct from old.user_id and new.workspace_id is not distinct from old.workspace_id
+    and new.role is not distinct from old.role then return new; end if;
   select made_up_in into made_up from profiles where id = new.user_id;
   if made_up is not null then
     if made_up is distinct from new.workspace_id or new.role = 'owner' then
@@ -105,4 +116,24 @@ begin
 end $$;
 create trigger showcase_workspace_org before insert or update of organisation_id on workspaces for each row execute function showcase_workspace_org();
 
-revoke execute on function showcase_members(), showcase_workspace_org() from public, anon, authenticated;
+
+
+-- 5. WhatsApp connections, their sends and templates are refused for a Showcase as the other connections are (a Practice
+-- Workspace cannot hold one either: no way of it is a way to oneself).
+create trigger practice_refuses before insert or update on whatsapp_connections for each row execute function practice_refuses();
+create trigger practice_refuses before insert or update on whatsapp_sends for each row execute function practice_refuses();
+create trigger practice_refuses before insert or update on whatsapp_templates for each row execute function practice_refuses();
+
+-- 6. No Access Key, connected assistant or Feed Key and no capture address for a Showcase Workspace (a Practice Workspace may
+-- hold keys, so this is its own trigger and not practice_refuses). The core refuses first, in plain words.
+create function showcase_refuses() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if is_showcase_workspace(new.workspace_id) then
+    raise exception using errcode = 'ZF4P2', message = 'practice_refused:' || tg_table_name;
+  end if;
+  return new;
+end $$;
+create trigger showcase_refuses before insert or update of workspace_id on access_keys for each row execute function showcase_refuses();
+create trigger showcase_refuses before insert or update of workspace_id on capture_addresses for each row execute function showcase_refuses();
+
+revoke execute on function showcase_members(), showcase_workspace_org(), showcase_refuses() from public, anon, authenticated;

@@ -20,7 +20,7 @@ import { newText, replyHtmlText } from "./reply-cleaning";
 import { replyFacts, replyFactsLine, type ReplyFacts } from "./reply-facts";
 import { insertSealed } from "./sealed-columns";
 import { repliesAllowed } from "./prompt-reply";
-import { isPracticeWorkspace } from "./practice";
+import { isPracticeOrShowcase } from "./practice";
 import { takeUnaskedEmail } from "./mail-capture";
 import { CAPTURE_PARSE, readUnaskedMail, type UnaskedMail } from "./mail-capture-read";
 import { oneSender, unquoted } from "./mail-sender";
@@ -257,7 +257,7 @@ async function log(d: DeliveryRow, outcome: InboundOutcome): Promise<InboundOutc
 async function answer(workspaceId: string, to: string, subject: string, text: string, how: { link?: string; replyToken?: string }, transport?: MailTransport) {
   if (!(await mailOn())) return;
   const action = how.link ? { label: "Open your form", url: how.link } : undefined;
-  const replyTo = how.replyToken && (await inboundOn()) && !(await isPracticeWorkspace(workspaceId)) ? replyAddress(how.replyToken, await settingsInEffect()) : undefined;
+  const replyTo = how.replyToken && (await inboundOn()) && !(await isPracticeOrShowcase(workspaceId)) ? replyAddress(how.replyToken, await settingsInEffect()) : undefined;
   try {
     await sendMail({ to, subject, text, action, replyTo, ...(await brandedParts(workspaceId, { text, action })) }, workspaceId, transport);
   } catch {

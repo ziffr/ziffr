@@ -12,6 +12,7 @@ import { trialEnded } from "./trials";
 import { personBlocked } from "./user-block";
 import { assertSeesMetrics } from "./sharing";
 import { audit } from "./audit-log";
+import { isShowcaseWorkspace, PracticeRefused, SHOWCASE_REFUSED } from "./practice";
 
 const DAY = 86_400_000;
 /** The stored form of a secret: its SHA-256, never the secret (kept with the key store). */
@@ -53,10 +54,17 @@ export function checkKeyRequest(actor: Actor, wanted: unknown, expiresOn: unknow
   return { scopes, expires };
 }
 
+/** Refuses a key, a connected assistant or a Feed Key for a Showcase Workspace: a secret that works from outside is a way
+ * out of it (the database refuses them too). A Practice Workspace may hold keys. */
+export async function assertKeysAllowed(workspaceId: string): Promise<void> {
+  if (await isShowcaseWorkspace(workspaceId)) throw new PracticeRefused(SHOWCASE_REFUSED);
+}
+
 /** Creates a key for the actor (a signed-in person, never another key), working through the end of a day (UTC)
  * within a year. Returns the secret, which is shown this once. */
 export async function createAccessKey(actor: Actor, input: { name: string; scopes: Scope[]; expiresOn: string }): Promise<{ id: number; secret: string }> {
   const { scopes, expires } = checkKeyRequest(actor, input.scopes, input.expiresOn);
+  await assertKeysAllowed(actor.workspaceId);
   const name = String(input.name ?? "").trim().slice(0, 80) || "Unnamed key";
   const key = await insertKey({ workspace_id: actor.workspaceId, created_by: actor.personId, name, scopes, expires_on: expires });
   // The name, scopes and end only: never the secret, its hash or its prefix.
