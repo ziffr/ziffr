@@ -26,12 +26,13 @@ import { getMetrics } from "./workspace-data";
 import { createPlace, writeInto, type Written, type WrittenPerson } from "./workspace-import";
 import { applyImportPlan } from "./workspace-import-people";
 import { forgetWorkspaceKey } from "./workspace-keys";
+import { writeValueNote } from "./value-notes";
 import { addStandardTheme, saveTheme, setDefaultTheme } from "./workspace-themes";
 
 /** The Showcase's id: letters, digits and hyphens, as the database mark allows. */
 const SHOWCASE_ID = /^[a-z][a-z0-9-]{0,39}$/;
 /** Bumped when the way the Runner builds changes, so an older Workspace is built again. */
-const RUNNER_VERSION = 2;
+const RUNNER_VERSION = 3;
 
 /** A refusal of the Runner, in words for the person. */
 export class ShowcaseRefused extends Forbidden {
@@ -91,7 +92,7 @@ async function ensureOrganisation(showcase: string, name: string): Promise<strin
 
 /** Hash of everything a Workspace is built from, so an unchanged Workspace is left as it is. */
 function digestOf(c: CompiledWorkspace, acceptsOffers: boolean, offers: unknown): string {
-  return createHash("sha256").update(JSON.stringify({ v: RUNNER_VERSION, h: c.header, r: c.records, t: c.theme, p: c.people, s: c.shares, a: acceptsOffers, o: offers ?? [] })).digest("hex");
+  return createHash("sha256").update(JSON.stringify({ v: RUNNER_VERSION, h: c.header, r: c.records, t: c.theme, p: c.people, s: c.shares, n: c.metrics.map((m) => m.notes), a: acceptsOffers, o: offers ?? [] })).digest("hex");
 }
 
 /** The Showcase's Workspaces as stored: slug to id and digest. */
@@ -165,11 +166,24 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
   const profileOf = new Map<string, string>();
   const written = await writeInto(actor.personId, workspaceId, c.header, {
     records: numbered(c.records),
-    totals: new Set<string>(),
+    totals: new Set(c.totals),
+    keepSource: true,
     isSelf: () => false,
     keepPeople: (a, list, groupOf) => keepMadeUp(a, showcase, list, groupOf, byLabel, profileOf),
   });
   await makeShares(owner, c, written, profileOf);
+  const ownerLabelOf = new Map(c.records.flatMap((r) => (r.kind === "metric" && r.owner !== undefined ? [[r.id, r.owner] as const] : [])));
+  const roleOfLabel = new Map(c.people.map((p) => [p.id, p.role === "owner" ? "admin" : p.role] as const));
+  // Notes on values go through the note store, which seals them like any note; the values are in by now.
+  for (const m of c.metrics) {
+    const id = written.metrics.get(m.id);
+    if (id === undefined) continue;
+    // As the Metric's Owner, a made-up person once the import has handed it over: the Runner's own Actor cannot see it.
+    const label = ownerLabelOf.get(m.id);
+    const pid = label === undefined ? undefined : profileOf.get(label);
+    const by: Actor = pid === undefined ? owner : { personId: pid, workspaceId, role: roleOfLabel.get(label!) ?? "member" };
+    for (const n of m.notes) await writeValueNote(by, { metricId: id, period: n.period, words: n.words });
+  }
   // The Theme with its colours, fonts and logo, which a Workspace Export carries only as a file of its own.
   const themeId = await addStandardTheme(owner, "ziffr-light");
   await saveTheme(owner, themeId, c.theme.name, c.theme.tokens, c.theme.slides);

@@ -5,7 +5,7 @@
 import { z } from "zod";
 import {
   AGGREGATIONS, CATALOG_KEYS, CONNECTOR_KINDS, COUNTRY_CODES, CURRENCIES, DASHBOARD_TEMPLATES, DECK_TEMPLATES, FONTS, FONT_SETS, INDUSTRY_KEYS,
-  LIMITS, NUMBER_STYLES, PACK_IDS, PERIODS, POLARITIES, ROLES, SCHEDULES, SHARE_ROLES, SHAPES, SHOWCASE_FORMAT, STANDARD_THEMES, UNITS, WIDGET_VIEWS,
+  LIMITS, NUMBER_STYLES, SOURCES, PACK_IDS, PERIODS, POLARITIES, ROLES, SCHEDULES, SHARE_ROLES, SHAPES, SHOWCASE_FORMAT, STANDARD_THEMES, UNITS, WIDGET_VIEWS,
 } from "./vocabulary.js";
 
 const oneOf = <T extends string>(list: readonly T[]) => z.enum(list as unknown as [T, ...T[]]);
@@ -21,10 +21,23 @@ export const PersonSchema = z.strictObject({
   name,
   email: z.string().max(120).regex(/^[a-z0-9._+-]+@[a-z0-9.-]+\.invalid$/i, "an address that ends in .invalid, such as sara@example.invalid"),
   role: oneOf(ROLES).describe("The Workspace Role in this Workspace."),
+  source: oneOf(SOURCES).optional().describe("The channel this person's values arrive by. Default: the Metric's `source`, else web_form."),
+  mix: z.array(z.strictObject({ source: oneOf(SOURCES), percent: z.number().int().min(1).max(100) })).min(1).max(LIMITS.mix).optional().describe("A mix of channels for this person's generated values, such as 70% mail and 30% slack; the percents add up to 100. Drawn from the seed, so the same file gives the same mix."),
 });
 
 /** A Group of made-up people. */
 export const GroupSchema = z.strictObject({ name, members: z.array(slug).min(1).max(LIMITS.peoplePerWorkspace).describe("People ids.") });
+
+/** A change to one value of a Metric, by its position in the series (0 is the oldest). */
+export const PointSchema = z.strictObject({
+  at: z.number().int().min(0).max(LIMITS.periods - 1),
+  value: number.optional().describe("A corrected number for this period."),
+  source: oneOf(SOURCES).optional(),
+  submittedBy: name.optional(),
+  enteredBy: slug.optional(),
+  recordedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "a day as YYYY-MM-DD").optional().describe("The day it was recorded."),
+  note: z.string().min(1).max(LIMITS.note).optional().describe("A note on this value."),
+});
 
 /** One Metric: from the Metric Catalog (key, optionally a Pack) or declared (name, unit, period, polarity, aggregation, formula). */
 export const MetricSchema = z.strictObject({
@@ -45,6 +58,17 @@ export const MetricSchema = z.strictObject({
   seed: z.number().int().min(0).max(2147483647).optional().describe("Changes the made-up numbers; the same file with the same seed gives the same numbers every time."),
   values: z.array(number).min(1).max(LIMITS.periods).optional().describe("Literal values, oldest first, the last being the newest period. Instead of `shape`."),
   owner: slug.optional().describe("The id of the person who owns it. Default: the first Owner or Admin of `people`."),
+  source: oneOf(SOURCES).optional().describe("The channel this Metric's values arrive by. Default web_form."),
+  submittedBy: name.optional().describe("Who sent the values: a person's id, or a name from outside the Workspace."),
+  enteredBy: slug.optional().describe("The id of a person who entered the values for the submitter. Must differ from the submitter."),
+  late: z.number().int().min(0).max(100).optional().describe("The percent of values recorded late, a week or two after the period ended. Default 0."),
+  points: z.array(PointSchema).max(LIMITS.points).optional().describe("Changes to single values: a corrected number, another channel, another submitter, a recording date or a note."),
+  targets: z.array(z.strictObject({ at: z.number().int().min(0).max(LIMITS.periods - 1), value: number })).max(LIMITS.points).optional().describe("A target for the period at that position (0 is the oldest period)."),
+  projections: z.array(z.strictObject({ at: z.number().int().min(0).max(LIMITS.periods + 24), value: number })).max(LIMITS.points).optional().describe("A projection for the period at that position; may lie after the newest value."),
+  tags: z.array(z.string().min(1).max(LIMITS.tagLength)).max(LIMITS.tags).optional().describe("Tags, such as Region or Stage."),
+  otherNames: z.array(z.string().min(1).max(LIMITS.otherNameLength)).max(LIMITS.otherNames).optional().describe("Other Names the Metric is known by."),
+  totalOf: z.array(slug).min(1).max(LIMITS.totalParts).optional().describe("Makes this a Total of those Metrics (ids of plain Metrics of one period, unit and aggregation). It has no values of its own."),
+  submitters: z.array(slug).max(LIMITS.submitters).optional().describe("People who fill this Metric in, by id. Nothing is sent to them: no Prompt is started."),
 });
 
 /** One widget of a declared Dashboard or Deck. */

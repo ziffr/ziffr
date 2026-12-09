@@ -1,7 +1,11 @@
 // The made-up numbers of a Showcase (GLOSSARY: Showcase File): a seeded generator, so the same file with the same seed
 // gives the same numbers every time, on any machine. Pure: no clock, no random, no database. The Runner decides which
 // periods the numbers are for (the newest being today's); this only decides how they move.
-import type { Shape } from "./vocabulary.js";
+import type { ShowcaseMetric, ShowcaseWorkspace } from "./format.js";
+import type { Shape, SOURCES } from "./vocabulary.js";
+
+type Source = (typeof SOURCES)[number];
+type ShowcasePerson = NonNullable<ShowcaseWorkspace["people"]>[number];
 
 /** What decides the numbers of one Metric: how they move, where they sit, how many, and what makes them differ. */
 export type SeriesSpec = { shape: Shape; level?: number; from?: number; to?: number; periods: number; seed: string };
@@ -60,4 +64,56 @@ export function generate(spec: SeriesSpec): number[] {
     out.push(Math.round(v * 100) / 100);
   }
   return out;
+}
+
+/** What a value carries besides its number: the channel, who submitted and entered it, the day it was recorded and a note. */
+export type ValueFacts = { value?: number; source?: Source; submittedBy?: string; enteredBy?: string; recordedAt: string; note?: string };
+
+const dayMs = 86_400_000;
+const addDays = (iso: string, n: number): string => new Date(Date.parse(`${iso}T00:00:00Z`) + n * dayMs).toISOString().slice(0, 10);
+
+/**
+ * The facts of every value of one Metric, from the file and the seed alone (spec 0098, widening A). The channel is the
+ * point's own, else a draw from the submitter's mix, else the submitter's `source`, else the Metric's. The recording day
+ * is a few days after the period's end, a week or two after for the `late` percent of values. `ends` are the periods' last
+ * days (YYYY-MM-DD), oldest first. Pure: the same file and seed give the same facts.
+ */
+export function valueFacts(spec: {
+  seed: string;
+  ends: string[];
+  metric: Pick<ShowcaseMetric, "source" | "submittedBy" | "enteredBy" | "late" | "points">;
+  people: Pick<ShowcasePerson, "id" | "source" | "mix">[];
+}): ValueFacts[] {
+  const rnd = random(hashSeed(`${spec.seed}|facts`));
+  const m = spec.metric;
+  return spec.ends.map((end, i) => {
+    // Three draws for every value, used or not, so changing one value's point never moves another's.
+    const mixDraw = rnd() * 100;
+    const lateDraw = rnd() * 100;
+    const daysDraw = rnd();
+    const point = (m.points ?? []).find((p) => p.at === i);
+    const submittedBy = point?.submittedBy ?? m.submittedBy;
+    const person = spec.people.find((p) => p.id === submittedBy);
+    let mixed: Source | undefined;
+    if (person?.mix?.length) {
+      let edge = 0;
+      for (const x of person.mix) {
+        edge += x.percent;
+        if (mixDraw < edge) { mixed = x.source; break; }
+      }
+      mixed ??= person.mix[person.mix.length - 1].source;
+    }
+    const late = lateDraw < (m.late ?? 0);
+    const after = late ? 8 + Math.floor(daysDraw * 14) : 1 + Math.floor(daysDraw * 4);
+    const source = point?.source ?? mixed ?? person?.source ?? m.source;
+    const enteredBy = point?.enteredBy ?? m.enteredBy;
+    return {
+      ...(point?.value !== undefined ? { value: point.value } : {}),
+      ...(source ? { source } : {}),
+      ...(submittedBy ? { submittedBy } : {}),
+      ...(enteredBy ? { enteredBy } : {}),
+      recordedAt: point?.recordedAt ?? addDays(end, after),
+      ...(point?.note ? { note: point.note } : {}),
+    };
+  });
 }
