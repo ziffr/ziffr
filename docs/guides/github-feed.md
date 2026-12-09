@@ -1,6 +1,36 @@
-# GitHub Feed: counting downloads of Ziffr itself
+# GitHub Feed: your repository's numbers in Ziffr
 
-Ziffr counts its own downloads in a Workspace on app.ziffr.net (ticket #436, part of the dogfood in [spec 0031](../specs/0031-usage-and-dogfood.md)). The **GitHub Feed** (`packages/feed-github`, MIT like the other packages for programs) is a [Feed](feeds.md) that reads this repository's numbers from GitHub and sends them once a day. It collects nothing about people and needs no secret for GitHub.
+The **GitHub Feed** (`packages/feed-github`, MIT like the other packages for programs) is a [Feed](feeds.md) that reads the numbers of a GitHub repository (downloads, stars, forks, visitors, commits, issues, pull requests, builds) and sends them to your Workspace once a day. It runs in your own repository, as a GitHub Action, and collects nothing about people. A Workspace holds one repository.
+
+## Set it up in four steps
+
+1. **Add the GitHub Pack** in Ziffr. Create a Feed in it and a Feed Key for that Feed (Connectors, Coming in, Feeds). Copy the key; it is shown once. Make that Feed the **Submitter** of the Metrics, so nobody is asked for them.
+2. **Copy the workflow file into your repository.** It is one file, [`ziffr-github-feed.yml`](../../packages/feed-github/templates/ziffr-github-feed.yml); save it as `.github/workflows/ziffr-github-feed.yml`. Then, in the repository under Settings, Secrets and variables, Actions: add the secret `ZIFFR_FEED_KEY` (the key you copied) and the variable `ZIFFR_URL` (the address of your Ziffr, such as `https://app.ziffr.net`; an address is not a secret). The file asks for the version `0.34.0` of the Feed, the first release that has it; change that number when you want a newer one.
+3. **Only for visitors, clones and security: a token of your own.** GitHub shows visits and clones only to people who can push, and the token every Action gets cannot read them. Make a fine-grained token (GitHub, Settings, Developer settings) for this one repository only, with read access to Administration and nothing else, and store it as the secret `ZIFFR_TRAFFIC_TOKEN`. Without it everything else still arrives.
+4. **Run it once with history.** In the repository open Actions, choose "Ziffr GitHub Feed", Run workflow and enter 52 as the history. Your dashboard fills the same day. After that it runs by itself every day and when you publish a release.
+
+## What each group needs
+
+| Figures | What they need |
+| --- | --- |
+| Downloads, stars, forks, watchers, releases | nothing more |
+| Commits, lines, contributors, issues, pull requests | nothing more; the history reaches back about a year |
+| Builds (workflow runs, deployments), community health, code by language | nothing more; builds reach back as far as GitHub keeps them (90 days normally) |
+| Views, visitors, clones, top sites, top pages | the token of step 3 |
+| Open dependency alerts | the token of step 3 with read access to Dependabot alerts added, and the variable `ZIFFR_SECURITY` set to `1` |
+
+## What is absent, and why
+
+A figure GitHub does not give you is **left empty, never recorded as zero**: no token, history that does not reach back far enough, or a number GitHub is still computing. GitHub keeps no history of downloads or watchers, so a day the workflow did not run stays empty for them. The text under "What the numbers are" gives each case.
+
+## Privacy
+
+- Nothing is kept per person: no names, no logins. "Active contributors" is a count.
+- The labels under some figures (release file names, referring sites, page paths, languages) are visible to everyone who can see that Metric. A page path or a referrer can name something private, so leave those Metrics out of a shared dashboard when that matters, mainly on a private repository.
+- **Security alerts are off by default.** An open alert is a list of weak spots; they are sent only when you set `ZIFFR_SECURITY` to `1`.
+- The Feed Key and the token are never written to a log. The key goes only to your Ziffr; the token only to GitHub.
+
+The rest of this page is the detail behind it.
 
 ## What the numbers are
 

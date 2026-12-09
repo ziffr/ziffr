@@ -26,6 +26,7 @@
   },
   "files": [
     "dist",
+    "templates",
     "README.md",
     "LICENSE"
   ],
@@ -49,6 +50,7 @@
     "eslint-plugin-jsdoc": "^65.4.5",
     "typescript": "^5",
     "typescript-eslint": "^8.72.2",
-    "vitest": "^4.1.12"
+    "vitest": "^4.1.12",
+    "yaml": "2.9.1"
   }
 }
