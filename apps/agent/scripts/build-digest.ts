@@ -24,12 +24,14 @@ const plansFile = join(here, "../content/plans.json");
 console.log(syncPlans(pricingPage, plansFile) ? `plans: refreshed from ${pricingPage}` : `plans: ${pricingPage} not found, keeping the committed plans.json`);
 const plans = JSON.parse(readFileSync(plansFile, "utf8")) as PlansBlock;
 const faq = readFileSync(join(here, "../content/faq.md"), "utf8");
-const digest = buildDigest((p) => readFileSync(join(root, p), "utf8"), plans, faq);
+const positioning = readFileSync(join(here, "../content/positioning.md"), "utf8");
+const digest = buildDigest((p) => readFileSync(join(root, p), "utf8"), plans, faq, positioning);
 writeFileSync(join(out, "digest.md"), digest);
 
 const chunks: Chunk[] = listCorpus(root).flatMap((p) => chunkMarkdown(p, readFileSync(join(root, p), "utf8")));
 writeFileSync(join(out, "chunks.json"), JSON.stringify(chunks));
 copyFileSync(join(here, "../content/suggested.json"), join(out, "suggested.json"));
+copyFileSync(join(here, "../content/videos.json"), join(out, "videos.json"));
 copyFileSync(join(here, "../content/cache-questions.json"), join(out, "cache-questions.json"));
 
 const est = estimateTokens(digest);

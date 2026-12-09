@@ -103,7 +103,7 @@ export interface PlansBlock {
 }
 
 /** Writes the whole digest from a file reader (so tests can feed it fixtures). Throws if a source path is not allowed. */
-export function buildDigest(read: (path: string) => string, plans: PlansBlock, faq: string): string {
+export function buildDigest(read: (path: string) => string, plans: PlansBlock, faq: string, positioning = ""): string {
   const parts: string[] = [
     "# Ziffr knowledge digest",
     "This is everything you know about Ziffr. It comes only from Ziffr's published docs. Anything not here: use search_docs, or offer a person.",
@@ -115,6 +115,8 @@ export function buildDigest(read: (path: string) => string, plans: PlansBlock, f
       if (!isAllowed(path)) throw new Error(`Digest source not allowed: ${path}`);
       parts.push(`### Source: ${path}`, condense(stripComments(read(path)), Math.round(budget * BUDGET_SCALE)));
     }
+    // Hand-curated positioning (content/positioning.md) comes right after the first section, which holds "How Ziffr is different".
+    if (sec === SECTIONS[0] && positioning.trim()) parts.push("## More on how Ziffr is different (curated)", positioning.trim());
   }
   parts.push("## Frequently asked", faq.trim());
   return `${parts.join("\n\n")}\n`;

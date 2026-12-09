@@ -1,6 +1,8 @@
 // The service's settings, read from environment variables once (never from files in the repository). Secrets stay in the
 // environment: the Anthropic key, the session secret, the Turnstile secret and the IP salt.
 
+import { join } from "node:path";
+
 /** Everything the service needs to run. */
 export interface Config {
   port: number;
@@ -24,8 +26,10 @@ export interface Config {
   sessionTokenCap: number;
   /** File whose existence is the kill switch (the env KILL_SWITCH=1 works too). */
   killFile: string;
-  /** Link to book a call, shown in hand-offs. */
-  bookingUrl: string;
+  /** Link to book a call, shown in hand-offs and as a next step; unset means no call is offered. Must be https. */
+  bookingUrl: string | undefined;
+  /** JSON file of videos the agent may offer (empty list: none). */
+  videosFile: string;
 }
 
 /** Reads the config from an environment object; throws naming a missing required variable. */
@@ -49,6 +53,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     dailyCapUsd: Number(env.DAILY_CAP_USD ?? 5),
     sessionTokenCap: Number(env.SESSION_TOKEN_CAP ?? 60_000),
     killFile: env.KILL_FILE ?? "data/KILL",
-    bookingUrl: env.BOOKING_URL ?? "https://ziffr.net/book",
+    bookingUrl: /^https:\/\/\S+$/.test(env.BOOKING_URL ?? "") ? env.BOOKING_URL : undefined,
+    videosFile: env.VIDEOS_FILE ?? join(env.BUILD_DIR ?? "build", "videos.json"),
   };
 }

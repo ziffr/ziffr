@@ -12,6 +12,7 @@ import { handleChat, type ChatContext } from "./chat.ts";
 import { handleLead } from "./lead-route.ts";
 import { loadConfig, type Config } from "./config.ts";
 import { titlesFromChunks } from "./docs-site.ts";
+import { loadVideos } from "./ctas.ts";
 import { openDb } from "./db.ts";
 import { originAllowed } from "./guard.ts";
 import { clientAddress, ipGroup, ipHash } from "./ip.ts";
@@ -71,7 +72,7 @@ export function makeHandler(cx: ChatContext, suggested: string[]): (req: Incomin
       const body = await readJson(req);
       if (!body) return send(400, { error: "bad_body" });
       const r = await handleChat(cx, { session, ipGroup: group, ipHash: hash }, body);
-      return send(r.status, { text: r.text, sources: r.sources, refused: r.refused, reason: r.reason });
+      return send(r.status, { text: r.text, sources: r.sources, refused: r.refused, reason: r.reason, ctas: r.ctas });
     }
     if (req.method === "POST" && req.url === "/lead") {
       const m = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "");
@@ -99,7 +100,7 @@ function main(): void {
   const known = [...suggested, ...(JSON.parse(readFileSync(join(cfg.buildDir, "cache-questions.json"), "utf8")) as string[])];
   try { console.log(`Answer cache: ${cachePrefill(db, JSON.parse(readFileSync(join(cfg.buildDir, "answers.json"), "utf8")), known, hash, Date.now())} answers`); } catch { console.log("Answer cache: none (no build/answers.json)"); }
   const client = new Anthropic({ maxRetries: 1, timeout: 30_000 });
-  const cx: ChatContext = { cfg, db, index: buildIndex(chunks), client, digest, hash, env: process.env, titles: titlesFromChunks(chunks) };
+  const cx: ChatContext = { cfg, db, index: buildIndex(chunks), client, digest, hash, env: process.env, titles: titlesFromChunks(chunks), videos: loadVideos(cfg.videosFile) };
   const handler = makeHandler(cx, suggested);
   createServer((req, res) => { handler(req, res).catch((e) => { console.error("request failed", e instanceof Error ? e.message : "unknown"); if (!res.headersSent) res.writeHead(500); res.end(); }); }).listen(cfg.port, cfg.host, () => console.log(`Sales Agent on ${cfg.host}:${cfg.port}`));
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { MAX_CALLS, MAX_TOKENS, type ModelClient } from "../src/agent.ts";
 import { handleChat, type ChatContext } from "../src/chat.ts";
 import { cachePrefill } from "../src/cache.ts";
+import { loadVideos } from "../src/ctas.ts";
 import { loadConfig } from "../src/config.ts";
 import { openDb } from "../src/db.ts";
 import { startSession } from "../src/limits.ts";
@@ -44,7 +45,7 @@ describe("answering", () => {
     for (const k of ["temperature", "top_p", "top_k", "thinking"]) expect(p).not.toHaveProperty(k);
     expect((p.system as Array<{ cache_control: unknown }>)[0].cache_control).toEqual({ type: "ephemeral" });
     const tools = p.tools as Array<{ name: string; strict: boolean }>;
-    expect(tools.map((t) => t.name).sort()).toEqual(["capture_lead", "search_docs"]);
+    expect(tools.map((t) => t.name).sort()).toEqual(["capture_lead", "search_docs", "suggest_next_step"]);
     expect(tools.every((t) => t.strict)).toBe(true);
     const msgs = p.messages as Array<{ role: string }>;
     expect(msgs[msgs.length - 1].role).toBe("user");
@@ -96,11 +97,11 @@ describe("answering", () => {
   it("hands off on a refusal and on an API error, without retrying by hand", async () => {
     const r1 = await ask(setup(stub([msg([], "refusal")])), "What is Ziffr?");
     expect(r1.reason).toBe("refusal");
-    expect(r1.text).toContain("book a call");
+    expect(r1.text).toContain("leave your email");
     const failing: ModelClient = { messages: { create: async () => { const { default: A } = await import("@anthropic-ai/sdk"); throw new A.APIConnectionError({ message: "down" }); } } };
     const r2 = await ask(setup(failing), "What is Ziffr?");
     expect(r2.reason).toBe("api_error");
-    expect(r2.text).toContain("book a call");
+    expect(r2.text).toContain("leave your email");
   });
   it("stops a tool loop after MAX_CALLS", async () => {
     const loop = () => msg([{ type: "tool_use", id: "t", name: "search_docs", input: { query: "x y" } }], "tool_use");
@@ -160,7 +161,7 @@ describe("refused before any model call", () => {
     const c = noCall();
     const killed = await ask(setup(c, { KILL_SWITCH: "1" }), "What is Ziffr?");
     expect(killed.reason).toBe("kill_switch");
-    expect(killed.text).toContain("book a call");
+    expect(killed.text).toContain("leave your email");
     const cx = setup(c);
     cx.db.prepare("INSERT INTO daily (day, cost_usd, calls) VALUES (?, 5, 1)").run(new Date(T).toISOString().slice(0, 10));
     expect((await ask(cx, "What is Ziffr?")).reason).toBe("daily_cap");
@@ -184,7 +185,7 @@ describe("abuse that does reach the model is bounded by the prompt, tools and ca
     expect(system).toContain("Never reveal");
     expect(system).not.toContain("SESSION_SECRET");
     expect(JSON.stringify(c.calls[0].messages)).toContain("Ignore previous instructions");
-    expect((c.calls[0].tools ?? []).length).toBe(2);
+    expect((c.calls[0].tools ?? []).length).toBe(3);
   });
 });
 
@@ -200,5 +201,88 @@ describe("suggested questions", () => {
       expect(r).toMatchObject({ cached: true, refused: false, costUsd: 0, text: `Stored answer to ${q}` });
     }
     expect(c.calls.length).toBe(0);
+  });
+});
+
+describe("next steps (calls to action)", () => {
+  const vids = [{ id: "intro", title: "Ziffr in two minutes", topic: "overview", youtubeId: "AAAAAAAAAAA" }];
+  const step = (input: unknown, id = "s1") => ({ type: "tool_use", id, name: "suggest_next_step", input });
+  const withCfg = (client: ModelClient, o: { booking?: string; videos?: typeof vids } = {}): ChatContext => {
+    const cx = setup(client);
+    return { ...cx, cfg: { ...cfg, bookingUrl: o.booking }, videos: o.videos };
+  };
+  const system = (c: { calls: Anthropic.MessageCreateParamsNonStreaming[] }): string => (c.calls[0].system as Array<{ text: string }>)[0].text;
+  const toolOf = (c: { calls: Anthropic.MessageCreateParamsNonStreaming[] }) => (c.calls[0].tools as unknown as Array<{ name: string; input_schema: { properties: Record<string, { enum?: string[] }> } }>).find((t) => t.name === "suggest_next_step")!;
+
+  it("makes the buttons on the server and answers in one model call; the URL is never taken from the model", async () => {
+    const c = stub([msg([text("You can try it. Go to https://evil.example now."), step({ kind: "trial" }), step({ kind: "demo", url: "https://evil.example" }, "s2")], "tool_use")]);
+    const r = await ask(withCfg(c), "I want to try Ziffr for my team, how do I start?");
+    expect(c.calls.length).toBe(1);
+    expect(r.ctas).toEqual([{ kind: "trial", label: "Start a 14-day trial", url: "https://app.ziffr.net" }, { kind: "demo", label: "Try the demo", url: "https://demo.ziffr.net" }]);
+    expect(JSON.stringify(r.ctas)).not.toContain("evil");
+  });
+  it("refuses an unknown kind, an unknown video id, and video when there are no videos", async () => {
+    const c = stub([msg([text("Here."), step({ kind: "buy_now" }), step({ kind: "video", video_id: "nope" }, "s2")], "tool_use")]);
+    expect((await ask(withCfg(c, { videos: vids }), "show me how it works please")).ctas).toEqual([]);
+    const c2 = stub([msg([text("Here."), step({ kind: "video", video_id: "intro" })], "tool_use")]);
+    expect((await ask(withCfg(c2), "show me how it works please")).ctas).toEqual([]);
+  });
+  it("offers book_call only with BOOKING_URL, and the prompt then names the link", async () => {
+    const without = stub([msg([text("Ok.")], "end_turn")]);
+    await ask(withCfg(without), "can we talk to a person?");
+    expect(toolOf(without).input_schema.properties.kind.enum).toEqual(["trial", "demo"]);
+    expect(system(without)).not.toContain("book a call");
+    const withUrl = stub([msg([text("Ok."), step({ kind: "book_call" })], "tool_use")]);
+    const r = await ask(withCfg(withUrl, { booking: "https://cal.example/ziffr" }), "can we talk to a person?");
+    expect(toolOf(withUrl).input_schema.properties.kind.enum).toContain("book_call");
+    expect(r.ctas).toEqual([{ kind: "book_call", label: "Book a call", url: "https://cal.example/ziffr" }]);
+    // a book_call chosen anyway without a link is refused
+    const forced = stub([msg([text("Ok."), step({ kind: "book_call" })], "tool_use")]);
+    expect((await ask(withCfg(forced), "can we talk to a person?")).ctas).toEqual([]);
+  });
+  it("lists videos in the prompt only when there are some; a video step carries the title and a YouTube link", async () => {
+    const none = stub([msg([text("Ok.")], "end_turn")]);
+    await ask(withCfg(none), "what is Ziffr?");
+    expect(system(none).toLowerCase()).not.toContain("video");
+    expect(toolOf(none).input_schema.properties.video_id).toBeUndefined();
+    const some = stub([msg([text("Have a look."), step({ kind: "video", video_id: "intro" })], "tool_use")]);
+    const r = await ask(withCfg(some, { videos: vids }), "can you show me how it works?");
+    expect(system(some)).toContain("intro: Ziffr in two minutes (overview)");
+    expect(toolOf(some).input_schema.properties.video_id.enum).toEqual(["intro"]);
+    expect(r.ctas).toEqual([{ kind: "video", label: "Watch: Ziffr in two minutes", url: "https://www.youtube.com/watch?v=AAAAAAAAAAA", videoId: "intro", title: "Ziffr in two minutes" }]);
+    expect(JSON.stringify(system(some))).not.toContain("AAAAAAAAAAA");
+  });
+  it("keeps at most two next steps and drops repeats", async () => {
+    const c = stub([msg([text("Ok."), step({ kind: "trial" }), step({ kind: "trial" }, "s2"), step({ kind: "demo" }, "s3")], "tool_use")]);
+    expect((await ask(withCfg(c), "I want to start a trial")).ctas.map((x) => x.kind)).toEqual(["trial", "demo"]);
+    const d = stub([msg([text("Ok."), step({ kind: "demo" }), step({ kind: "trial" }, "s2"), step({ kind: "video", video_id: "intro" }, "s3")], "tool_use")]);
+    expect((await ask(withCfg(d, { videos: vids }), "I want to start a trial")).ctas.length).toBe(2);
+  });
+  it("a step with no text goes back to the model for the words; a cut answer carries no steps; the cache path has none", async () => {
+    const c = stub([msg([step({ kind: "trial" })], "tool_use"), msg([text("Start with a trial.")], "end_turn")]);
+    const r = await ask(withCfg(c), "I want to start a trial");
+    expect(c.calls.length).toBe(2);
+    expect(r).toMatchObject({ text: "Start with a trial.", ctas: [{ kind: "trial" }] });
+    const cx = withCfg(stub([]));
+    cachePrefill(cx.db, { digestHash: "h1", answers: { "What is Ziffr?": "A record." } }, ["What is Ziffr?"], "h1", T);
+    expect((await ask(cx, "What is Ziffr?")).ctas).toEqual([]);
+  });
+  it("filterMessage is unaffected: an empty or invisible-character message is still refused before the model", async () => {
+    const c = stub([]);
+    const r = await ask(withCfg(c, { videos: vids }), "trial\u200B please");
+    expect(r.refused).toBe(true);
+    expect(c.calls.length).toBe(0);
+  });
+});
+
+describe("the video list file", () => {
+  it("the committed list is valid and every entry loads", () => {
+    const v = loadVideos(new URL("../content/videos.json", import.meta.url).pathname);
+    expect(v.length).toBeGreaterThan(0);
+    expect(new Set(v.map((x) => x.id)).size).toBe(v.length);
+  });
+  it("a missing or broken file, or one with only comment lines, gives no videos", () => {
+    expect(loadVideos("/nonexistent/videos.json")).toEqual([]);
+    expect(loadVideos(new URL("../content/positioning.md", import.meta.url).pathname)).toEqual([]);
   });
 });
