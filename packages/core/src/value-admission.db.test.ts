@@ -87,6 +87,30 @@ describe("the daily limits on submitted values", () => {
     expect(await submitFormLink(codeC, { value: "1" }, quiet())).toMatchObject({ ok: false, outcome: "rejected_rate_limited" });
   });
 
+  it("counts a person's values per Workspace: a full count in one Workspace does not block another", async () => {
+    const a = await ws(); const b = await ws(); const who = `person-${a.id}`;
+    await fill(a.id, 100, { person: who });
+    const ask = (w: string) => db().rpc("admit_values", { p_ws: w, p_person: who, p_link: null, p_n: 1, p_ws_limit: 10_000, p_person_limit: 100, p_link_limit: 300, p_dry: true });
+    expect((await ask(a.id)).data?.[0]).toMatchObject({ ok: false, which: "person" });
+    expect((await ask(b.id)).data?.[0]).toMatchObject({ ok: true });
+  });
+
+  it("counts form link values in a pool of their own: many links cannot use up the room of signed-in people", async () => {
+    vi.stubEnv("ZIFFR_LIMIT_VALUES_PER_WORKSPACE_LINKS_PER_DAY", "300");
+    const w = await ws(); const ann = await w.person("member");
+    const m = await w.metric(ann, { period: "month", submission_rule: "keep_both" }); const code = await w.token(m.id, ann);
+    for (let i = 0; i < 3; i++) await fill(w.id, 100, { link: `other-link-${i}-${w.id}` });
+    // The link pool is full: a form link is refused in plain words, and records nothing.
+    const refused = await submitFormLink(code, { value: "4" }, quiet());
+    expect(refused).toMatchObject({ ok: false, outcome: "rejected_rate_limited" });
+    expect(JSON.stringify(refused)).toMatch(/Too many values were sent today/);
+    expect(await valuesOf(m.id)).toEqual([]);
+    // The room of signed-in people is untouched.
+    expect(await recordOwnValue(w.actor(ann, "member"), m.id, { value: "5" }, quiet())).toMatchObject({ ok: true });
+    expect(await admitSubmitted({ workspaceId: w.id, personId: ann, link: null }, 1, true)).toMatchObject({ ok: true });
+    expect(await admitSubmitted({ workspaceId: w.id, personId: ann, link: "another-link" }, 1, true)).toMatchObject({ ok: false });
+  });
+
   it("limits a Workspace over all people, and a key's call is refused with the seconds to wait, nothing recorded", async () => {
     vi.stubEnv("ZIFFR_LIMIT_VALUES_PER_WORKSPACE_PER_DAY", "1000");
     const w = await ws(); const ben = await w.person("member");

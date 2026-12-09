@@ -33,6 +33,7 @@ const REVIEW: [string, string, number, number, number][] = [
   ["valuesPerPerson", "ZIFFR_LIMIT_VALUES_PER_PERSON_PER_DAY", 100, 1_000_000, 2_000],
   ["valuesPerWorkspace", "ZIFFR_LIMIT_VALUES_PER_WORKSPACE_PER_DAY", 1_000, 1_000_000, 10_000],
   ["valuesPerWorkspaceBulk", "ZIFFR_LIMIT_VALUES_PER_WORKSPACE_BULK_PER_DAY", 10_000, 1_000_000, 100_000],
+  ["valuesPerWorkspaceLinks", "ZIFFR_LIMIT_VALUES_PER_WORKSPACE_LINKS_PER_DAY", 300, 300_000, 3_000],
   ["valuesPerFormLink", "ZIFFR_LIMIT_VALUES_PER_FORM_LINK_PER_DAY", 20, 100_000, 300],
   ["formValuesPerPerson", "ZIFFR_LIMIT_FORM_VALUES_PER_PERSON_PER_MINUTE", 10, 600, 30],
 ];
