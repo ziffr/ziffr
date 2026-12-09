@@ -1,4 +1,4 @@
-# Dogfood (ticket #436): once a day, the download counts, stars and forks of this repository go as values into the
+# Dogfood (ticket #436): once a day, the release downloads, stars, forks, watchers and releases published of this repository go as values into the
 # Workspace on app.ziffr.net, through the GitHub Feed (packages/feed-github, docs/guides/github-feed.md). Without the
 # repository secret ZIFFR_DOGFOOD_FEED_KEY the job says so and succeeds. Reads only public GitHub data; the Feed Key
 # is the one secret and goes only to app.ziffr.net.
@@ -22,11 +22,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --filter @ziffr/feed-github...
       - run: pnpm --filter @ziffr/feed-github bundle
-      - name: Send today's counts
+      - name: Send today's counts and what history GitHub still offers
         env:
           ZIFFR_GITHUB_FEED_KEY: ${{ secrets.ZIFFR_DOGFOOD_FEED_KEY }}
           ZIFFR_GITHUB_FEED_URL: https://app.ziffr.net
-          ZIFFR_GITHUB_REPO: ${{ github.repository }}
+          # The repository is the one this job runs in (GITHUB_REPOSITORY, set by GitHub).
           # Only lifts GitHub's rate limit for the runner; the job's token has read access to this repository.
           GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -34,4 +34,5 @@ jobs:
             echo "The secret ZIFFR_DOGFOOD_FEED_KEY is not set, so nothing is sent. See docs/guides/github-feed.md."
             exit 0
           fi
-          node packages/feed-github/dist/github-feed.mjs run
+          # --backfill fills days that have no value yet from the history GitHub keeps (stars, forks, releases).
+          node packages/feed-github/dist/github-feed.mjs run --backfill 30
