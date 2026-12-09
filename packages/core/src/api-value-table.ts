@@ -5,7 +5,7 @@
 // Outside data: shapes, sizes and periods are checked whole and first, so a table that is refused wrote nothing; after
 // that one cell is refused on its own and never stops or changes the others.
 import { assertScope, type Actor, type KeyActor } from "./actor";
-import { submitObservations, type ApiItemResult } from "./api-submissions";
+import { resumedResults, submitObservations, type ApiItemResult, type BatchProgress } from "./api-submissions";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 
 /** The most Metrics (columns) one table may name. */
@@ -63,29 +63,34 @@ export function cellsOf(table: ValueTable): { row: number; column: number; slug:
  * it stands by then. Results come back in table order (by row, then column). `untouched`: nothing at all was written.
  * Visibility: no total or comparison is made across cells, and a Metric the creator does not see answers as one that
  * does not exist. The caller claims the cells against the key's daily limit first (`claimValues`). */
-export async function submitValueTable(actor: Actor | KeyActor, table: ValueTable, effects: SubmissionEffects = submissionEffects): Promise<{ results: TableCellResult[]; untouched: boolean }> {
+export async function submitValueTable(actor: Actor | KeyActor, table: ValueTable, effects: SubmissionEffects = submissionEffects, progress?: BatchProgress<TableCellResult>): Promise<{ results: TableCellResult[]; untouched: boolean }> {
   assertScope(actor, "values:submit");
   const cells = cellsOf(table).sort((a, b) => a.column - b.column || a.period.localeCompare(b.period));
-  const results: TableCellResult[] = [];
-  let untouched = true;
+  // Cells an earlier call of the same Idempotency-Key took (in this same order) keep their stored results.
+  const results: TableCellResult[] = resumedResults(progress, cells.length);
+  const already = results.length;
+  let untouched = results.every((r) => r.status === "which_period");
+  const add = async (r: TableCellResult) => { results.push(r); await progress?.record(r); };
   // A Metric that answers not_found or forbidden for one cell answers the same for all its cells, without another lookup:
   // a hidden Metric and a missing one then cost the same one lookup per column, whatever the table holds (no timing oracle).
   const unreachable = new Map<number, ApiItemResult>();
-  for (const c of cells) {
+  for (const [at, c] of cells.entries()) {
+    if (at < already) continue;
+    await progress?.alive?.();
     const place = { row: c.row, column: c.column, period_sent: c.period };
     // A value that is no finite number is refused here, as the one-value route's schema refuses it.
     if (typeof c.value !== "number" || !Number.isFinite(c.value)) {
-      results.push({ metric: c.slug, status: "refused", code: "unprocessable", detail: "The value is not a number.", ...place });
+      await add({ metric: c.slug, status: "refused", code: "unprocessable", detail: "The value is not a number.", ...place });
       continue;
     }
     const known = unreachable.get(c.column);
-    if (known) { results.push({ ...known, ...place }); continue; }
+    if (known) { await add({ ...known, ...place }); continue; }
     // One value per call: the cells are taken one after the other either way.
     const done = await submitObservations(actor, [{ metric: c.slug, value: c.value, period: c.period }], effects);
     if (!done.untouched) untouched = false;
     const result = done.results[0]!;
     if (result.status === "refused" && (result.code === "not_found" || result.code === "forbidden")) unreachable.set(c.column, result);
-    results.push({ ...result, ...place });
+    await add({ ...result, ...place });
   }
   return { results: results.sort((a, b) => a.row - b.row || a.column - b.column), untouched };
 }
