@@ -59,13 +59,15 @@ export function OpenQuestions({ metric, open, people, yearStart, className }: {
 }
 
 /** The cards beside the Overview, each only where it has something to show. */
-export function OverviewAside({ metric, open, people, breakdown, latest, yearStart, numberStyle }: {
+export function OverviewAside({ metric, open, people, breakdown, setup, latest, yearStart, numberStyle }: {
   metric: Metric;
   /** The open Actions, newest period first. */
   open: Action[];
   people: Record<string, { name: string }>;
   /** The Breakdown card, null for a Metric that has none; it comes as an element so the page can stream it after the headline. */
   breakdown: React.ReactNode;
+  /** The "How this Metric works" card, last in the aside; it hides itself on a phone, where the page shows it under the figures. */
+  setup?: React.ReactNode;
   /** The values, oldest first, with the periods not approved yet. Null where there is nothing to list. */
   latest: { values: { period: string; value: number }[]; pending: string[]; mark: (period: string) => React.ReactNode } | null;
   yearStart: YearStart;
@@ -90,6 +92,7 @@ export function OverviewAside({ metric, open, people, breakdown, latest, yearSta
           <CardMore href="?tab=history">All history</CardMore>
         </PageCard>
       )}
+      {setup}
     </>
   );
 }
