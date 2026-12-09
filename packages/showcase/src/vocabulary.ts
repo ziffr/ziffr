@@ -34,6 +34,8 @@ export const POLARITIES = ["higher", "lower", "target"] as const;
 export const UNITS = ["number", "currency", "percent", "days", "months", "hours", "multiple", "people"] as const;
 /** The Workspace Roles a made-up person may have. */
 export const ROLES = ["owner", "admin", "member", "guest"] as const;
+/** The channels a value may arrive by (the app's `source` of a value; a spreadsheet is `import`; WhatsApp is not here, the app stores no such value yet). */
+export const SOURCES = ["slack", "mail", "web_form", "api", "telegram", "teams", "import"] as const;
 /** The role a Share gives: see, or see and fill in. */
 export const SHARE_ROLES = ["viewer", "editor"] as const;
 /** How a Workspace writes numbers. */
@@ -88,6 +90,15 @@ export const LIMITS = {
   periods: 120,
   magnitude: 1e12,
   totalMetrics: 5000,
+  points: 120,
+  tags: 12,
+  tagLength: 30,
+  otherNames: 10,
+  otherNameLength: 60,
+  totalParts: 50,
+  submitters: 100,
+  mix: 7,
+  note: 280,
 } as const;
 
 /** Every closed list, by name, as `showcase vocabulary` prints it. */

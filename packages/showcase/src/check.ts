@@ -258,6 +258,54 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
       if (typeof m.owner === "string" && rolesOf.get(m.owner) === "guest") add(k, `.metrics[${i}].owner`, { message: `“${s80(m.owner)}” is a Guest, and a Guest owns nothing.`, fix: "Name an Owner, Admin or Member." });
       if (typeof m.id === "string") ownerOfMetric.set(m.id, typeof m.owner === "string" ? m.owner : typeof firstAdmin?.id === "string" ? firstAdmin.id : undefined);
     });
+    // Channels, submitters, targets, tags, names and Totals (spec 0098, widening A).
+    list(w.people, LIMITS.peoplePerWorkspace).forEach((p, i) => {
+      const at = `.people[${i}]`;
+      const mix = list(p.mix, LIMITS.mix);
+      const total = mix.reduce((n, x) => n + (typeof x.percent === "number" ? x.percent : 0), 0);
+      if (mix.length && total !== 100) add(k, `${at}.mix`, { message: `The mix adds up to ${total} percent, not 100.`, fix: "Change the percents so they add up to 100." });
+    });
+    metrics.forEach((m, i) => {
+      const at = `.metrics[${i}]`;
+      list(m.points, LIMITS.points).forEach((pt, j) => {
+        personRef(pt.enteredBy, `${at}.points[${j}].enteredBy`, "");
+        if (typeof pt.enteredBy === "string" && pt.enteredBy === (typeof pt.submittedBy === "string" ? pt.submittedBy : m.submittedBy)) add(k, `${at}.points[${j}].enteredBy`, { message: "A value was entered by the person who submitted it.", fix: "Name someone else as `enteredBy`, or remove it." });
+        if (typeof pt.at === "number" && typeof m.values !== "undefined" && Array.isArray(m.values) && pt.at >= m.values.length) add(k, `${at}.points[${j}].at`, { message: `Position ${pt.at} is past the last of the Metric's ${m.values.length} values.`, fix: `Use a position from 0 to ${m.values.length - 1}.` });
+        if (typeof pt.at === "number" && typeof m.periods === "number" && pt.at >= m.periods) add(k, `${at}.points[${j}].at`, { message: `Position ${pt.at} is past the last of the Metric's ${m.periods} periods.`, fix: `Use a position from 0 to ${m.periods - 1}.` });
+      });
+      personRef(m.enteredBy, `${at}.enteredBy`, "");
+      if (typeof m.enteredBy === "string" && m.enteredBy === m.submittedBy) add(k, `${at}.enteredBy`, { message: "The values are entered by the person who submitted them.", fix: "Name someone else as `enteredBy`, or remove it." });
+      const rows = (field: "targets" | "projections") => {
+        const seen = new Set<number>();
+        list(m[field], LIMITS.points).forEach((r, j) => {
+          if (typeof r.at !== "number") return;
+          if (seen.has(r.at)) add(k, `${at}.${field}[${j}].at`, { message: `Two ${field} are for the position ${r.at}.`, fix: "Give each period one row." });
+          seen.add(r.at);
+        });
+      };
+      rows("targets");
+      rows("projections");
+      for (const [field, max, length] of [["tags", LIMITS.tags, LIMITS.tagLength], ["otherNames", LIMITS.otherNames, LIMITS.otherNameLength]] as const) {
+        const seen = new Set<string>();
+        strings(m[field]).slice(0, max).forEach((t, j) => {
+          const low = t.trim().toLowerCase();
+          if (!low || t.length > length) add(k, `${at}.${field}[${j}]`, { message: `A ${field === "tags" ? "tag" : "name"} is empty or longer than ${length} characters.`, fix: "Use a short word or phrase." });
+          else if (seen.has(low)) add(k, `${at}.${field}[${j}]`, { message: `“${s80(t)}” is listed twice.`, fix: "List each once." });
+          seen.add(low);
+        });
+      }
+      strings(m.submitters).slice(0, LIMITS.submitters).forEach((id, j) => {
+        personRef(id, `${at}.submitters[${j}]`, "");
+        if (rolesOf.get(id) === "guest") add(k, `${at}.submitters[${j}]`, { message: `“${s80(id)}” is a Guest, and cannot be a submitter.`, fix: "Name an Owner, Admin or Member." });
+      });
+      if (Array.isArray(m.totalOf)) {
+        if (m.values !== undefined || m.shape !== undefined || m.level !== undefined || m.from !== undefined || m.to !== undefined || m.formula !== undefined) add(k, `${at}.totalOf`, { message: "A Total has no values of its own, and also has `values`, `shape`, `level`, `from`, `to` or a `formula`.", fix: "Remove them, or remove `totalOf`." });
+        strings(m.totalOf).slice(0, LIMITS.totalParts).forEach((id, j) => {
+          if (id === m.id) add(k, `${at}.totalOf[${j}]`, { message: "A Total cannot be a part of itself.", fix: "Remove it." });
+          else metricRef(id, `${at}.totalOf[${j}]`);
+        });
+      }
+    });
     const ownerOfList = new Map<string, string | undefined>();
     for (const [field, label] of [["dashboards", "Dashboard"], ["decks", "Deck"]] as const) {
       list(w[field], field === "dashboards" ? LIMITS.dashboardsPerWorkspace : LIMITS.decksPerWorkspace).forEach((d, i) => {

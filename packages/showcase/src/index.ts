@@ -2,8 +2,8 @@
 export { checkShowcase, checkShowcaseText, type CheckOptions, type CheckResult, type Mistake } from "./check.js";
 export { expandLoops, type Origin } from "./expand.js";
 export { explain } from "./explain.js";
-export { generate, hashSeed, random, type SeriesSpec } from "./generate.js";
+export { generate, hashSeed, random, valueFacts, type SeriesSpec, type ValueFacts } from "./generate.js";
 export { ShowcaseFileSchema, showcaseJsonSchema, type ExpandedShowcase, type ShowcaseFile, type ShowcaseMetric, type ShowcaseTheme, type ShowcaseWorkspace } from "./format.js";
 export { defaultOwner, metricOwner, resolveShares, type ResolvedShare } from "./owners.js";
 export { run,type RunResult } from "./run.js";
-export { LIMITS, SHAPES, SHAPE_MEANING, SHOWCASE_FORMAT, vocabulary, WORKSPACE_LIMIT, type Shape } from "./vocabulary.js";
+export { LIMITS, SHAPES, SOURCES, SHAPE_MEANING, SHOWCASE_FORMAT, vocabulary, WORKSPACE_LIMIT, type Shape } from "./vocabulary.js";
