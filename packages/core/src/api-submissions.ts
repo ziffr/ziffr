@@ -2,7 +2,7 @@
 // submits through its creator's own Token and the same submitValue as a form or Slack, so a program meets every rule a
 // person meets; the value names the key, and the key may undo it (GLOSSARY: Undo). Idempotency keys and the daily limit
 // on values live here too, in Postgres.
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { assertScope, Forbidden, Refused, type Actor, type KeyActor, type FeedActor } from "./actor";
 import { missingAskedPeriod } from "./asked-periods";
 import { visibleMetricIds } from "./access";
@@ -173,13 +173,17 @@ const CODE = { locked: "locked", period_condensed: "period_condensed", not_submi
  * stop the rest. `untouched`: every one only asks which period is meant, so nothing at all was written or sent.
  * Visibility: nothing is added up or compared across the values, and a Metric the creator does not see answers as one
  * that does not exist. */
-export async function submitObservations(actor: Actor | KeyActor, items: ApiValueItem[], effects: SubmissionEffects = submissionEffects): Promise<{ results: ApiItemResult[]; untouched: boolean }> {
+export async function submitObservations(actor: Actor | KeyActor, items: ApiValueItem[], effects: SubmissionEffects = submissionEffects, progress?: BatchProgress<ApiItemResult>): Promise<{ results: ApiItemResult[]; untouched: boolean }> {
   assertScope(actor, "values:submit");
   if (!Array.isArray(items) || !items.length || items.length > VALUES_PER_CALL) throw new Refused(`Send 1 to ${VALUES_PER_CALL} values in one call.`);
-  const results: ApiItemResult[] = [];
-  let untouched = true;
+  // Items an earlier call of the same Idempotency-Key took keep their stored results and are not run again.
+  const results: ApiItemResult[] = resumedResults(progress, items.length);
+  let untouched = results.every((r) => r.status === "which_period");
+  const already = results.length;
   // One after the other: two values for the same period meet the Submission Rule in the order sent.
-  for (const { metric: named, ...input } of items) {
+  for (const [at, { metric: named, ...input }] of items.entries()) {
+    if (at < already) continue;
+    await progress?.alive?.();
     const metric = String(named);
     try {
       const r = await submitObservation(actor, metric, input, effects);
@@ -199,6 +203,8 @@ export async function submitObservations(actor: Actor | KeyActor, items: ApiValu
         results.push({ metric, status: "refused", code: "failed", detail: "Something went wrong with this value, and it may or may not have been recorded. Look at the Metric before sending it again." });
       }
     }
+    // After each item, so a call that dies here leaves every item it took on record (LostBatch if another call took over).
+    await progress?.record(results[results.length - 1]!);
   }
   return { results, untouched };
 }
@@ -270,32 +276,87 @@ export async function settleValues(actor: KeyActor, claim: number, counted: numb
 }
 
 /** A stored answer: its HTTP status and body. `keep: false` answers once without storing (a refusal for the limit,
- * which a retry should get past). */
-export type StoredAnswer = { status: number; body: unknown; keep?: boolean };
+ * which a retry should get past). `pause`, with it, keeps the progress of a call that carried on, so a retry carries on
+ * again instead of starting over. */
+export type StoredAnswer = { status: number; body: unknown; keep?: boolean; pause?: boolean };
+
+/** How long a batch may make no progress before a retry with the same Idempotency-Key and body takes it over. */
+export const BATCH_STALE_SECONDS = 60;
+
+/** Progress of a batch: the results of the items an earlier call of the same Idempotency-Key took, in order, and the
+ * way to add each next one. The stored results are only ever written by the server. */
+export type BatchProgress<R> = { done: R[]; record: (result: R) => Promise<void>; alive?: () => Promise<void> };
+
+/** What `once` hands to a call: the earlier call's `done` results (empty for a first call), whether this call took over,
+ * and the ways to record an item or the Feed batch it claimed. */
+export type BatchRun = { done: unknown[]; resumed: boolean; record: (result: unknown) => Promise<void>; alive: () => Promise<void>; attachBatch: (batchId: number) => Promise<void> };
+
+/** Thrown by `record` when another call took the key over: this one must stop and write nothing more. */
+export class LostBatch extends Error {}
+
+/** The first `max` stored results of an earlier call (a stored list longer than the batch is cut). Used by the batch
+ * operations that resume: submitObservations, submitValueTable and submitFeedObservations. */
+export function resumedResults<R>(progress: BatchProgress<R> | undefined, max: number): R[] {
+  return Array.isArray(progress?.done) ? progress.done.slice(0, max) : [];
+}
 
 /** Runs `answer` once per idempotency key of this key: a repeat with the same body within 24 hours gets the first
- * answer back (`replayed`), a repeat with another body, or while the first is still running, is a conflict. */
-export async function once(actor: KeyActor | FeedActor, idempotencyKey: string, body: unknown, answer: () => Promise<StoredAnswer>): Promise<StoredAnswer & { replayed?: boolean } | { conflict: "different_body" | "in_progress" }> {
+ * answer back (`replayed`), a repeat with another body, or while the first is still running, is a conflict. For a call
+ * with several items (`resumable`), a repeat with the same body when the first has made no progress for
+ * BATCH_STALE_SECONDS takes it over (take_over_idempotency decides, locked, so two takers cannot both) and `answer`
+ * gets the results already taken in `run.done`. */
+export async function once(actor: KeyActor | FeedActor, idempotencyKey: string, body: unknown, answer: (run: BatchRun) => Promise<StoredAnswer>, options: { resumable?: boolean } = {}): Promise<StoredAnswer & { replayed?: boolean } | { conflict: "different_body" | "in_progress" }> {
   const keyId = Number(actor.key.id);
   const idem = String(idempotencyKey).slice(0, 200);
   const hash = createHash("sha256").update(canonical(body)).digest("hex");
+  const owner = randomUUID();
   await db().from("api_idempotency").delete().lt("created_at", new Date(Date.now() - IDEMPOTENCY_HOURS * 3_600_000).toISOString());
-  const { error } = await db().from("api_idempotency").insert({ key_id: keyId, idempotency_key: idem, body_hash: hash });
+  const { error } = await db().from("api_idempotency").insert({ key_id: keyId, idempotency_key: idem, body_hash: hash, owner });
+  let done: unknown[] = [];
+  let resumed = false;
   if (error) {
     if (error.code !== "23505") throw new Error("The idempotency key could not be stored.");
     const { data: first } = await db().from("api_idempotency").select("body_hash, status, response").eq("key_id", keyId).eq("idempotency_key", idem).maybeSingle();
     if (!first || first.body_hash !== hash) return { conflict: "different_body" };
-    if (first.status === null) return { conflict: "in_progress" };
-    return { status: first.status, body: first.response, replayed: true };
+    if (first.status !== null) return { status: first.status, body: first.response, replayed: true };
+    if (!options.resumable) return { conflict: "in_progress" };
+    const { data: taken, error: takeError } = await db().rpc("take_over_idempotency", { p_key: keyId, p_idem: idem, p_hash: hash, p_owner: owner, p_stale: BATCH_STALE_SECONDS });
+    if (takeError) throw new Error("The idempotency key could not be taken over.");
+    if (!Array.isArray(taken)) return { conflict: "in_progress" };
+    done = taken;
+    resumed = true;
   }
+  let recorded = done.length;
+  const run: BatchRun = {
+    done, resumed,
+    record: async (result) => {
+      const { data: ok, error: e } = await db().rpc("append_idempotency_progress", { p_key: keyId, p_idem: idem, p_owner: owner, p_index: recorded, p_result: result });
+      if (e) throw new Error("The progress of the batch could not be stored.");
+      // Not ours any more (taken over, or out of order): stop before taking another item.
+      if (!ok) throw new LostBatch();
+      recorded += 1;
+    },
+    // Asked before each item: a call another has taken over stops here, so at most the item in hand can be written twice.
+    alive: async () => {
+      const { data: row } = await db().from("api_idempotency").select("owner").eq("key_id", keyId).eq("idempotency_key", idem).is("status", null).maybeSingle();
+      if (!row || row.owner !== owner) throw new LostBatch();
+    },
+    attachBatch: async (batchId) => { await db().from("api_idempotency").update({ feed_batch_id: batchId }).eq("key_id", keyId).eq("idempotency_key", idem).eq("owner", owner); },
+  };
+  // Lets a retry carry on at once: no delete (the progress is the record of what was taken), only an old heartbeat.
+  const handOver = async () => { await db().from("api_idempotency").update({ progress_at: new Date(0).toISOString() }).eq("key_id", keyId).eq("idempotency_key", idem).eq("owner", owner).is("status", null); };
   try {
-    const result = await answer();
-    if (result.keep === false) await db().from("api_idempotency").delete().eq("key_id", keyId).eq("idempotency_key", idem);
-    else await db().from("api_idempotency").update({ status: result.status, response: result.body }).eq("key_id", keyId).eq("idempotency_key", idem);
+    const result = await answer(run);
+    if (result.keep === false) {
+      if (result.pause && recorded > 0) await handOver();
+      else await db().from("api_idempotency").delete().eq("key_id", keyId).eq("idempotency_key", idem);
+    } else await db().from("api_idempotency").update({ status: result.status, response: result.body }).eq("key_id", keyId).eq("idempotency_key", idem);
     return result;
   } catch (e) {
-    // Nothing was answered, so a retry may try again.
-    await db().from("api_idempotency").delete().eq("key_id", keyId).eq("idempotency_key", idem);
+    if (e instanceof LostBatch) return { conflict: "in_progress" };
+    // Items already taken stay on record for a retry to carry on from; with none taken, nothing was answered and a retry may try again.
+    if (recorded > 0) await handOver();
+    else await db().from("api_idempotency").delete().eq("key_id", keyId).eq("idempotency_key", idem);
     throw e;
   }
 }

@@ -2,8 +2,8 @@
 // Metrics across, in one call (scope values:submit; the same scope as one value). Each filled cell goes through the same core path
 // as one value, with one result per cell. The cells are claimed against the key's day in one locked step before any is taken, a
 // call that would cross the limit is refused whole, and an Idempotency-Key covers the call.
-import { assertRoomForValues, claimValues, once, settleValues, type StoredAnswer } from "@ziffr/core/api-submissions";
-import { cellsOf, submitValueTable, TableRefused } from "@ziffr/core/api-value-table";
+import { assertRoomForValues, claimValues, once, settleValues, type BatchRun, type StoredAnswer } from "@ziffr/core/api-submissions";
+import { cellsOf, submitValueTable, TableRefused, type TableCellResult } from "@ziffr/core/api-value-table";
 import { ApiError, errorBody, jsonBody, keyRoute } from "@/lib/api";
 import { idempotencyKey, idempotentAnswer } from "@/lib/api-idempotency";
 import { SubmitValueTable, ValueTableAnswer } from "../../schemas";
@@ -26,31 +26,33 @@ export const POST = keyRoute("values:submit", async (actor, req) => {
     throw e;
   }
   let retryAfter: number | null = null;
-  const answer = async (): Promise<StoredAnswer> => {
-    await assertRoomForValues(actor, filled);
-    const claimed = await claimValues(actor, filled);
+  const answer = async (run?: BatchRun): Promise<StoredAnswer> => {
+    // A call that took over carries on under the first call's claim, which counted every cell whole and stays counted.
+    const resumed = Boolean(run?.resumed);
+    if (!resumed) await assertRoomForValues(actor, filled);
+    const claimed = resumed ? { ok: true as const, claim: 0 } : await claimValues(actor, filled);
     if (!claimed.ok) {
       retryAfter = claimed.retryAfter;
       return { ...errorBody("rate_limited", `This key may submit ${claimed.limit} values in 24 hours, and this call would cross that; nothing was recorded. Try again in ${claimed.retryAfter} seconds.`), keep: false };
     }
     let table: Awaited<ReturnType<typeof submitValueTable>>;
     try {
-      table = await submitValueTable(actor, input);
+      table = await submitValueTable(actor, input, undefined, run && { done: run.done as TableCellResult[], record: run.record, alive: run.alive });
     } catch (e) {
       // Refused whole before any cell was taken (a shape the core will not read): the claim is given back, and the answer is not stored.
-      await settleValues(actor, claimed.claim, 0);
+      if (!resumed) await settleValues(actor, claimed.claim, 0);
       if (e instanceof TableRefused) throw new ApiError("unprocessable", e.message);
       throw e;
     }
     const { results, untouched } = table;
     // From here on values may be written, so nothing may throw: `once` would free the Idempotency-Key and a retry would
     // record them again. A locked value counts too, as it sends a proposed Correction, and so does one that may have been written.
-    await settleValues(actor, claimed.claim, results.filter((r) => r.status === "recorded" || r.status === "awaiting_approval" || (r.status === "refused" && (r.code === "locked" || r.code === "failed"))).length);
+    if (!resumed) await settleValues(actor, claimed.claim, results.filter((r) => r.status === "recorded" || r.status === "awaiting_approval" || (r.status === "refused" && (r.code === "locked" || r.code === "failed"))).length);
     const body = ValueTableAnswer.safeParse({ results });
     if (body.success) return { status: 200, body: body.data, keep: !untouched };
     console.error("The answer to a table of values could not be built.", body.error);
     return { ...errorBody("internal", "Something went wrong with the answer, and values of this call may have been recorded. Look at the Metrics before sending any of them again."), keep: !untouched };
   };
-  const result = idem === null ? await answer() : await once(actor, idem, { endpoint: "observations_table", ...input }, answer);
+  const result = idem === null ? await answer() : await once(actor, idem, { endpoint: "observations_table", ...input }, answer, { resumable: true });
   return idempotentAnswer(result, "batch", retryAfter);
 });

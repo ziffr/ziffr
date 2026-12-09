@@ -12,7 +12,7 @@ import { sendingLimitDefault } from "./sending-limits";
 import { openRows } from "./sealed-columns";
 import { FEED_SCOPE, Forbidden, type Actor, type FeedActor } from "./actor";
 import { insertKey } from "./internal/key-store";
-import { REFUSED } from "./api-submissions";
+import { REFUSED, resumedResults, type BatchProgress } from "./api-submissions";
 import { audit } from "./audit-log";
 import { normalizeMetric } from "./metric-row";
 import { editableMetric } from "./metrics";
@@ -303,17 +303,22 @@ export async function finishFeedBatch(feed: FeedActor, batchId: number, taken: n
 /** Records a Feed's batch, item by item, each through the same path as any value (Submission Rule, Locks, Approvals),
  * so one bad item does not stop the rest. A value for a past period that has none yet is an Import and skips the
  * Unusual Value check (spec 0012); the current period and anything that replaces a value are checked as usual. */
-export async function submitFeedObservations(feed: FeedActor, items: FeedItem[], effects: SubmissionEffects = submissionEffects): Promise<FeedItemResult[]> {
+export async function submitFeedObservations(feed: FeedActor, items: FeedItem[], effects: SubmissionEffects = submissionEffects, progress?: BatchProgress<FeedItemResult>): Promise<FeedItemResult[]> {
   if (!Array.isArray(items) || items.length > FEED_BATCH_MAX) throw new Error(`A batch holds 1 to ${FEED_BATCH_MAX} items.`);
   const mine = new Map((await feedMetricRows(feed)).map((x) => [x.metric.slug, x]));
-  const results: FeedItemResult[] = [];
+  // Items an earlier call of the same Idempotency-Key took keep their stored results and are not run again.
+  const results: FeedItemResult[] = resumedResults(progress, items.length);
+  const already = results.length;
+  const add = async (r: FeedItemResult) => { results.push(r); await progress?.record(r); };
   const day = await workspaceToday(feed.workspaceId);
-  for (const raw of items) {
+  for (const [at, raw] of items.entries()) {
+    if (at < already) continue;
+    await progress?.alive?.();
     const slug = String(raw?.metric ?? "");
     const named = raw?.period ? String(raw.period) : null;
     const target = mine.get(slug);
     // A Metric of another workspace, one the Feed does not feed and one whose API is off all read the same.
-    if (!target) { results.push({ metric: slug, period: named, status: "refused", code: "not_found", detail: "This Feed does not submit values to that Metric." }); continue; }
+    if (!target) { await add({ metric: slug, period: named, status: "refused", code: "not_found", detail: "This Feed does not submit values to that Metric." }); continue; }
     const value = Number(raw.value);
     const breakdown = (Array.isArray(raw.breakdown) ? raw.breakdown : []).slice(0, 500).map((r) => ({ label: Array.from(String(r?.label ?? "")).slice(0, 200).join(""), value: Number(r?.value), ...(typeof r?.parent === "string" ? { parent: Array.from(r.parent).slice(0, 200).join("") } : {}) }));
     const period = named ?? periodStart(day, target.metric.period, await yearStartFor(feed.workspaceId, target.metric.period));
@@ -322,11 +327,11 @@ export async function submitFeedObservations(feed: FeedActor, items: FeedItem[],
       text: JSON.stringify({ value, period, breakdown: breakdown.length ? breakdown : undefined }).slice(0, 4000),
       value: { value, breakdown }, period: named ?? undefined,
     }, effects);
-    if (r.outcome === "proposed_locked") { results.push({ metric: slug, period, status: "locked", detail: "The period is locked; the value went to the Metric's owner as a proposed correction." }); continue; }
-    if (!r.ok) { results.push({ metric: slug, period, status: "refused", code: r.outcome.replace(/^rejected_/, ""), detail: r.outcome === "rejected_breakdown" || r.outcome === "rejected_rate_limited" ? r.detail : REFUSED[r.outcome] ?? "The Metric's rules refused the value." }); continue; }
+    if (r.outcome === "proposed_locked") { await add({ metric: slug, period, status: "locked", detail: "The period is locked; the value went to the Metric's owner as a proposed correction." }); continue; }
+    if (!r.ok) { await add({ metric: slug, period, status: "refused", code: r.outcome.replace(/^rejected_/, ""), detail: r.outcome === "rejected_breakdown" || r.outcome === "rejected_rate_limited" ? r.detail : REFUSED[r.outcome] ?? "The Metric's rules refused the value." }); continue; }
     const { data: state } = await db().from("period_states").select("state").eq("metric_id", target.metric.id).eq("period_start", period).maybeSingle();
     const waiting = state?.state === "approval";
-    results.push({ metric: slug, period, status: waiting ? "awaiting_approval" : "recorded", imported: Boolean(r.imported), detail: r.imported ? "Imported." : waiting ? `${DONE[r.outcome] ?? "Recorded."} It waits for Approval.` : DONE[r.outcome] ?? "Recorded." });
+    await add({ metric: slug, period, status: waiting ? "awaiting_approval" : "recorded", imported: Boolean(r.imported), detail: r.imported ? "Imported." : waiting ? `${DONE[r.outcome] ?? "Recorded."} It waits for Approval.` : DONE[r.outcome] ?? "Recorded." });
   }
   return results;
 }

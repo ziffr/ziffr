@@ -142,7 +142,7 @@ The webhook takes one value, `{ "metric": "sign-ups", "value": 1 }`, with an opt
 ## Limits
 
 - About 60 calls a minute and 10,000 values a day per Feed, counted over all its keys. Every value sent counts, refused ones too. A batch that would go over the day's limit is refused as a whole with 429 and `Retry-After`.
-- One batch at a time per Feed: a second one sent while the first runs gets 429 with `Retry-After`.
+- One batch at a time per Feed: a second one sent while the first runs gets 429 with `Retry-After`. If a batch dies half way, send it again with the same `Idempotency-Key`: after 60 seconds without progress Ziffr releases the dead batch, keeps the results of the items it took, records only the rest, and answers with all items in order. A batch sent with a new key records the first items again.
 - A batch holds at most 500 values, and its body at most 1 MB.
 - A Feed Key gets 403 on every endpoint other than `/feed`, and a person's Access Key gets 403 on `/feed`.
 
@@ -165,7 +165,7 @@ There are two kinds of answer, and a program should look at both.
 | **400**, a field Ziffr does not know | Only `metric`, `period`, `value` and `breakdown` are taken, and only `items` in the body. | Remove the extra field. |
 | **400**, `Idempotency-Key` | Not 1 to 200 visible ASCII characters. | Use a plain string such as `crm-2026-10-01`. |
 | **400**, "larger than 1 MB" | The body is too big. | Send fewer items, or fewer Breakdown rows. |
-| **409** `conflict` | The same `Idempotency-Key` with another body, or its first call is still running. | Use a new key for new values; wait for the first call. |
+| **409** `conflict` | The same `Idempotency-Key` with another body, or its first call is still running. | Use a new key for new values; wait for the first call (a call quiet for 60 seconds is carried on by sending it again). |
 | **429** `rate_limited` | The Feed's 10,000 values a day, its 60 calls a minute, or another batch is still running. `Retry-After` says when. | Wait that many seconds; send fewer values. |
 | **500** `internal` | A fault in Ziffr. Nothing is promised about the batch. | Try again with the same `Idempotency-Key`, so nothing is recorded twice. |
 

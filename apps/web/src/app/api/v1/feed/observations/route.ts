@@ -2,8 +2,8 @@
 // same core path as any value, with one result per item. Only for Feed Keys; at most ZIFFR_LIMIT_VALUES_PER_FEED_PER_DAY values a day per Feed (10,000 unless set),
 // counted over all its keys, and a batch that would cross that is refused whole, so a run never half-succeeds silently.
 // One batch runs at a time per Feed; the claim is one locked database step, so parallel requests cannot pass it.
-import { once, type StoredAnswer } from "@ziffr/core/api-submissions";
-import { claimFeedBatch, finishFeedBatch, submitFeedObservations } from "@ziffr/core/feeds";
+import { once, type BatchRun, type StoredAnswer } from "@ziffr/core/api-submissions";
+import { claimFeedBatch, finishFeedBatch, submitFeedObservations, type FeedItemResult } from "@ziffr/core/feeds";
 import { errorBody, feedRoute, jsonBody } from "@/lib/api";
 import { idempotencyKey, idempotentAnswer } from "@/lib/api-idempotency";
 import { FeedBatch, FeedBatchAnswer } from "../../schemas";
@@ -18,26 +18,31 @@ export const POST = feedRoute(async (feed, req) => {
   const { items } = FeedBatch.parse(await jsonBody(req, MAX_BATCH_BODY));
   let retryAfter: number | null = null;
   let taken = 0;
-  const answer = async (): Promise<StoredAnswer> => {
-    const claim = await claimFeedBatch(feed, items.length);
+  const answer = async (run?: BatchRun): Promise<StoredAnswer> => {
+    // A call that took over has the items the first took on record: it claims the rest (the first batch was released, with
+    // its taken items counted) and runs only those.
+    const already = Math.min(run?.done.length ?? 0, items.length);
+    const left = items.length - already;
+    const claim = left > 0 ? await claimFeedBatch(feed, left) : { ok: true as const, batchId: 0 };
     if (!claim.ok) {
       retryAfter = claim.retryAfter;
       const message = claim.reason === "busy"
         ? "Another batch of this Feed is still running; send the next when it is done."
         : `This Feed may record ${claim.limit} values in 24 hours, and this batch would cross that; try again in ${claim.retryAfter} seconds.`;
-      return { ...errorBody("rate_limited", message), keep: false };
+      return { ...errorBody("rate_limited", message), keep: false, pause: Boolean(run?.resumed) };
     }
+    if (claim.batchId) await run?.attachBatch(claim.batchId);
     try {
-      const results = await submitFeedObservations(feed, items);
-      taken = results.filter((r) => r.status === "recorded" || r.status === "awaiting_approval").length;
+      const results = await submitFeedObservations(feed, items, undefined, run && { done: run.done as FeedItemResult[], record: run.record, alive: run.alive });
+      taken = results.slice(already).filter((r) => r.status === "recorded" || r.status === "awaiting_approval").length;
       return { status: 200, body: FeedBatchAnswer.parse({ results }) };
     } finally {
       // Every claimed item counts towards the day, whatever became of it: a locked item still writes a proposed
       // Correction, and a batch that fails part way may have written some. Refunds would let a Feed write more.
-      await finishFeedBatch(feed, claim.batchId, items.length);
+      if (claim.batchId) await finishFeedBatch(feed, claim.batchId, left);
     }
   };
-  const result = idem === null ? await answer() : await once(feed, idem, { endpoint: "feed_batch", items }, answer);
+  const result = idem === null ? await answer() : await once(feed, idem, { endpoint: "feed_batch", items }, answer, { resumable: true });
   // Counted towards the day's limit only for values taken now, not when a stored answer is replayed.
   return idempotentAnswer(result, "batch", retryAfter, taken ? { "x-ziffr-submitted": String(taken) } : {});
 });
