@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { openDb } from "../src/db.ts";
 import { bookingIcs, foldLine, renderBookingMail, type Booking } from "../src/booking-mail.ts";
@@ -121,5 +122,15 @@ describe("the mail text and calendar file", () => {
     expect(ics.endsWith("\r\n")).toBe(true);
     expect(foldLine("é".repeat(60)).split("\r\n ").join("")).toBe("é".repeat(60));
     expect(bookingIcs(B, T)).toContain("A short call about the numbers you want to keep track of.");
+  });
+});
+
+describe("what the container runs", () => {
+  it("loads the notifier's modules under Node's strip-only TypeScript mode (no parameter properties, enums or namespaces)", () => {
+    for (const f of ["calendly-notify", "booking-mail", "lead-notify", "spend", "lead-digest"]) {
+      const r = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", `await import(${JSON.stringify(new URL(`../src/${f}.ts`, import.meta.url).href)})`], { encoding: "utf8" });
+      expect(r.stderr, f).not.toContain("ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX");
+      expect(r.status, `${f}: ${r.stderr}`).toBe(0);
+    }
   });
 });

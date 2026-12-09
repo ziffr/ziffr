@@ -25,7 +25,11 @@ export function loadCalendlySettings(env: Record<string, string | undefined>, fr
 }
 
 /** The API answered with a status other than 2xx. */
-class ApiError extends Error { constructor(readonly status: number) { super(`calendly ${status}`); } }
+class ApiError extends Error {
+  readonly status: number;
+  // Not a parameter property: Node's strip-only TypeScript mode (what the container runs) does not support them.
+  constructor(status: number) { super(`calendly ${status}`); this.status = status; }
+}
 
 type Json = Record<string, unknown>;
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
