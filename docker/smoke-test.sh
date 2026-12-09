@@ -57,6 +57,15 @@ if [ -n "$link" ]; then
   check "the link leads back to the app (${to%%[#?]*})" "true" "$back"
 fi
 
+# While the app is down (an update), the API answers 503 with Retry-After and Ziffr's error shape, then recovers.
+$COMPOSE stop app > /dev/null 2>&1 || failures=$((failures + 1))
+check "API answers 503 while the app is stopped" "503" "$(status "$SITE/api/v1/")"
+check "503 carries Retry-After" "10" "$(curl -s -D - -o /dev/null "$SITE/api/v1/" | tr -d '\r' | sed -n 's/^[Rr]etry-[Aa]fter: //p')"
+check "503 body has Ziffr's error code" "true" "$(curl -s "$SITE/api/v1/" | grep -q '"code":"unavailable"' && echo true || echo false)"
+$COMPOSE start app > /dev/null 2>&1 || failures=$((failures + 1))
+for _ in $(seq 1 90); do [ "$(curl -fsS "$SITE/api/health" 2> /dev/null || true)" = "ok" ] && break; sleep 2; done
+check "app answers again after it starts" "ok" "$(curl -fsS "$SITE/api/health" || true)"
+
 if [ "$failures" -ne 0 ]; then
   echo "$failures checks failed."
   exit 1

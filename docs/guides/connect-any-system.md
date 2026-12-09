@@ -108,6 +108,17 @@ Networks fail, and tools retry. Send an `Idempotency-Key` header (1 to 200 visib
 
 The stored answer includes refused items. After you fix what refused them, use a new key. Without a key, or after 24 hours, a repeat is a new value, and the Submission Rule applies again: under "add up" it counts twice.
 
+## When Ziffr cannot be reached
+
+Ziffr can be down for a few minutes, for instance while an update restarts it. A refused connection, a timeout and the answers 502, 503 and 504 all mean "not now". Nothing was recorded, and the number is still yours to send.
+
+- **Keep the push until Ziffr has answered with a success.** Do not drop it after the first failure.
+- **Try again after a network error and after 500, 502, 503 and 504.** Wait longer each time (10 seconds, then 20, 40 and so on, up to about 10 minutes). If the answer has a `Retry-After` header, wait at least that long. Give up after 24 hours and tell a person.
+- **Use the same `Idempotency-Key` for every try of one delivery.** Then a try whose answer got lost never records twice: Ziffr answers as the first time. Make a new key only for new numbers.
+- **Without a key, or after 24 hours, a repeat is a new value.** Under the Submission Rule "add up" it counts twice. This is why the 24 hours of retrying and of the key's memory match.
+
+Our own tools do this already, or will. The SDK retries these answers once [ticket #2362](https://github.com/ziffr/ziffr/issues/2362) is in. A Feed from [`@ziffr/feed-kit`](../../packages/feed-kit/README.md) or the SQL Feed sends again on its next run. The n8n templates retry twice. Your own script or workflow needs the steps above.
+
 ## Errors
 
 A refused call is `{ "error": { "code": "…", "message": "…" } }`; nothing in it was recorded.
@@ -120,6 +131,7 @@ A refused call is `{ "error": { "code": "…", "message": "…" } }`; nothing in
 | 409 | An `Idempotency-Key` used again with other items, or still running. |
 | 429 | Too many calls or values, or another batch still runs. Wait for the seconds in `Retry-After`. |
 | 500 | A fault in Ziffr. Send again with the same `Idempotency-Key`. |
+| 502, 503, 504 | Ziffr is not up, for instance during an update. A self-hosted Ziffr answers `unavailable` (503) with `Retry-After`. Send again with the same `Idempotency-Key`, as [described above](#when-ziffr-cannot-be-reached). |
 
 Every code, also for refused items, is in the Feeds guide under [When something goes wrong](feeds.md#when-something-goes-wrong).
 

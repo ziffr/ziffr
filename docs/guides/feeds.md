@@ -6,6 +6,8 @@ A Feed belongs to the workspace, not to a person. Its values show up under its n
 
 To connect a system step by step, with n8n, Zapier, Make, Power Automate, a scheduled script or a system that only sends webhooks, start with [Connect any system to Ziffr](connect-any-system.md).
 
+What a sender does when Ziffr cannot be reached is in [When Ziffr cannot be reached](connect-any-system.md#when-ziffr-cannot-be-reached).
+
 ## Setting one up
 
 1. **Create the Feed.** In Connectors → Coming in → Feeds (Owners and Admins only), create a Feed named after the system it reads, such as "HubSpot".
