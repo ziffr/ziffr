@@ -59,7 +59,7 @@ describe("the instant lead mail", () => {
     const d = fake(); expect(await runDigest(db, d, cfg, T + 2 * H)).toEqual({ sent: 9 });
   });
   it("keeps a newline in the address out of the subject", () => {
-    expect(subjectDomain("x@evil.example\r\nBcc: a@b.c")).toBe("evil.examplebcc:ab.c".replace(":", ""));
+    expect(subjectDomain("x@evil.example\r\nBcc: a@b.c")).toBe("b.c");
     const r = renderInstant({ id: 1, ts: T, purpose: "followup", email: "x@evil.example\nBcc: z@z.z", email_kind: null, consent_id: null, consent_ts: null, note: "", language: null });
     expect(r.subject).not.toMatch(/[\r\n]/);
     expect(r.text.split("\n").some((l) => l.startsWith("Bcc:"))).toBe(false);
