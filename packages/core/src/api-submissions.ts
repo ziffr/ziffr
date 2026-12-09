@@ -17,6 +17,7 @@ import type { ChangeSource } from "./webhook-events";
 import { getMetrics } from "./workspace-data";
 import { periodLabel, periodStart } from "./periods";
 import { isPeriodWord } from "./period-words";
+import { admitSubmitted, ValuesLimited } from "./value-admission";
 import { wordedPeriod } from "./worded-period";
 import { SOURCE_LABEL } from "./format";
 import { yearStartFor } from "./fiscal-year";
@@ -33,6 +34,7 @@ export const REFUSED: Record<string, string> = {
   rejected_source: "This Metric does not take values from the API.",
   rejected_period: "That is not the first day of one of this Metric's periods, or it is in the future.",
   rejected_no_value: "The value is not a number.",
+  rejected_rate_limited: "Too many values were sent today to take another. Try again later.",
   rejected_breakdown: "The breakdown's rows cannot stand as they were given (a parent that is no row, a row that is a part of itself, or too many rows or levels).",
 };
 
@@ -121,6 +123,8 @@ export async function submitObservation(actor: Actor | KeyActor, slug: string, i
   // words give no reason.
   const kept = result.valueNote && !result.valueNote.saved && !reads ? { saved: false as const, reason: ownNoteProblem(input.note) } : result.valueNote;
   const noted = kept ? { note: kept } : {};
+  // The daily limit on values (value-admission.ts): thrown, so the API answers 429 and no Idempotency-Key keeps the refusal.
+  if (result.outcome === "rejected_rate_limited") throw new ValuesLimited(result.detail, result.retryAfter ?? 60);
   if (result.outcome === "proposed_locked") return { ok: false, reason: "locked", detail: reads ? result.detail : "The period is locked; the value went to the Metric's owner as a proposed correction.", ...noted };
   // Before the other refusals, so a program can tell a condensed period (409) from a rule that refused its value (422).
   if (result.outcome === "rejected_period_condensed") return { ok: false, reason: "period_condensed", detail: reads ? result.detail : REFUSED.rejected_period_condensed };
@@ -188,6 +192,8 @@ export async function submitObservations(actor: Actor | KeyActor, items: ApiValu
       // already written would be written twice.
       untouched = false;
       if (e instanceof Forbidden) results.push({ metric, status: "refused", code: "not_found", detail: "Not found." });
+      // Nothing of it was recorded; the call asked for room first, so this is a value that crossed the limit in a race.
+      else if (e instanceof ValuesLimited) results.push({ metric, status: "refused", code: "unprocessable", detail: e.message });
       else {
         console.error("A value of a call with several could not be handled.", e);
         results.push({ metric, status: "refused", code: "failed", detail: "Something went wrong with this value, and it may or may not have been recorded. Look at the Metric before sending it again." });
@@ -227,6 +233,16 @@ export async function admitValues(actor: KeyActor, count = 1): Promise<{ ok: tru
   const { data: freeAt } = await db().rpc("key_values_free_at", { p_key: key, p_since: since, p_need: Number(total) + count - perDay });
   const at = freeAt ? new Date(String(freeAt)).getTime() : Date.now();
   return { ok: false, retryAfter: Math.max(1, Math.ceil((at + 86_400_000 - Date.now()) / 1000)), limit: perDay };
+}
+
+/** Whether the daily limits on values (per person and per Workspace, value-admission.ts) have room for `count` more, asked
+ * before a call with several takes any, so a call that finds no room is refused whole (ValuesLimited, 429). The room is
+ * only checked here: each value is admitted again as it is taken, so a request arriving in between can still refuse later
+ * items, and each answer names which. */
+export async function assertRoomForValues(actor: KeyActor, count: number): Promise<void> {
+  assertScope(actor, "values:submit");
+  const room = await admitSubmitted({ workspaceId: actor.workspaceId, personId: actor.personId, link: null }, count, true);
+  if (!room.ok) throw new ValuesLimited(room.detail, room.retryAfter);
 }
 
 /** Claims `count` values of the key's day for a call with several, before it takes any, in one locked database step

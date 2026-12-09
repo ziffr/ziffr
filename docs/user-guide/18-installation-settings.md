@@ -281,7 +281,13 @@ Generated from the code, with the range each may be set to and its normal value 
 | `ZIFFR_LIMIT_SNAPSHOTS_PER_DASHBOARD` | Snapshots per dashboard | 100 to 50,000 | 500 | The Snapshots one dashboard keeps at most. |
 | `ZIFFR_LIMIT_ALERTS_PER_PERSON` | Alerts per person | 1 to 200 | 20 | The most Alerts one person may hold in one Workspace. This is the ceiling: a Workspace's Owners may lower it for their Workspace, never raise it. Alerts held above a lowered number stay. |
 | `ZIFFR_LIMIT_ALERT_MESSAGES_PER_PERSON_PER_DAY` | Alert messages per person per day | 1 to 200 | 20 | The Alert messages one person is sent in a day; after it Alerts still fire into the list. This is the ceiling: a Workspace's Owners may lower it, and each person may lower it for themselves, never raise it. |
+| `ZIFFR_LIMIT_VALUES_PER_PERSON_PER_DAY` | Values per person per day | 100 to 1,000,000 | 2,000 | The values one person may submit in 24 hours, by every way: the web form, a form link, a reply to a question, an API key or an assistant. Values sent by a Feed or pasted are held to their own limit. |
+| `ZIFFR_LIMIT_VALUES_PER_WORKSPACE_PER_DAY` | Values per Workspace per day | 1,000 to 1,000,000 | 10,000 | The values one Workspace may take in 24 hours from people and their tools: the web form, form links, replies to questions, API keys and assistants. Values sent by Feeds and pastes are counted apart (see below), so they never use up this room. |
+| `ZIFFR_LIMIT_VALUES_PER_WORKSPACE_BULK_PER_DAY` | Feed and pasted values per Workspace per day | 10,000 to 1,000,000 | 100,000 | The values one Workspace may take in 24 hours from all its Feeds and pastes together. Each Feed and each person pasting keep their own limit as well. |
+| `ZIFFR_LIMIT_VALUES_PER_FORM_LINK_PER_DAY` | Values per form link per day | 20 to 100,000 | 300 | The values one form link may take in 24 hours. A link is for one person, so a few values per Metric a day is normal; a person who fills in many Metrics at once may need more. |
 <!-- /generated:sending-limits -->
+
+An Installation whose API keys together send more than 10,000 values a day should raise the Workspace limit.
 
 Alerts per person and Alert messages per person per day are ceilings: a Workspace's Owners may lower them for their Workspace and each person for themselves, never raise them (see [Workspace settings](16-workspace-settings.md#limits)). If you lower a ceiling below what a Workspace set, the lower one applies.
 

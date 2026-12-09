@@ -2,7 +2,7 @@
 // Metrics across, in one call (scope values:submit; the same scope as one value). Each filled cell goes through the same core path
 // as one value, with one result per cell. The cells are claimed against the key's day in one locked step before any is taken, a
 // call that would cross the limit is refused whole, and an Idempotency-Key covers the call.
-import { claimValues, once, settleValues, type StoredAnswer } from "@ziffr/core/api-submissions";
+import { assertRoomForValues, claimValues, once, settleValues, type StoredAnswer } from "@ziffr/core/api-submissions";
 import { cellsOf, submitValueTable, TableRefused } from "@ziffr/core/api-value-table";
 import { ApiError, errorBody, jsonBody, keyRoute } from "@/lib/api";
 import { idempotencyKey, idempotentAnswer } from "@/lib/api-idempotency";
@@ -27,6 +27,7 @@ export const POST = keyRoute("values:submit", async (actor, req) => {
   }
   let retryAfter: number | null = null;
   const answer = async (): Promise<StoredAnswer> => {
+    await assertRoomForValues(actor, filled);
     const claimed = await claimValues(actor, filled);
     if (!claimed.ok) {
       retryAfter = claimed.retryAfter;

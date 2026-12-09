@@ -56,7 +56,7 @@ The Metrics the key's creator sees, oldest first, a page at a time: those in use
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Create a Metric
@@ -148,7 +148,7 @@ Creates a Metric owned by the key's creator, checked like one made in the web fo
 - 404: `not_found`: nothing here the key's creator may see.
 - 409: The Idempotency-Key was used with another body, or its first creation is still running.
 - 422: A Source or Submitter that is not one of the workspace's, or a Workflow that is not one of yours or that this key may not use, or a Tag word that is not allowed; checked first, so no Metric was created.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## List Tags
@@ -172,7 +172,7 @@ The Tags the key's creator sees (GLOSSARY: Tag), by name, each with how many Met
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Rename a Tag
@@ -201,7 +201,7 @@ Renames a Tag for the whole Workspace (also the spelling of its capitals), as on
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is not an Owner or Admin.
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: The new words are not allowed, or another Tag the creator sees already has them (merge the two instead).
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Merge two Tags
@@ -232,7 +232,7 @@ Moves every Metric of one Tag to another and removes the first, for the whole Wo
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is not an Owner or Admin.
 - 404: `not_found`: nothing here the key's creator may see. Either Tag is not one the key's creator sees.
 - 422: Both words name the same Tag.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Describe a Metric
@@ -295,7 +295,7 @@ One Metric's description: period, format, unit, Polarity and target, with its Wo
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Delete a Metric
@@ -325,7 +325,7 @@ Deletes a Metric the key's creator owns, with its values, targets, questions and
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator sees the Metric but does not own it, or the sign-in is an assistant's.
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: The name does not match, or something still uses the Metric; nothing was deleted.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Change a Metric
@@ -410,7 +410,7 @@ Changes a Metric's name, description, unit, format, period (only while it has no
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator sees the Metric but may not change it, or their role may not create (Guests).
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: The lower target is above the upper one, Sources or a Workflow for a Derived Metric, a period that already has values, a Workflow that is not one of yours or that this key may not use, a Tag word that is not allowed or a Workspace already at its 200 Tags; nothing was changed.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## What deleting a Metric would do
@@ -442,7 +442,7 @@ Deletes nothing. Says what deleting this Metric would remove, what stands in the
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Archive a Metric
@@ -490,7 +490,7 @@ Archives a Metric as the key's creator, when they are an Owner or Admin of the w
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator sees the Metric but may not archive it.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Bring back an Archived Metric
@@ -539,7 +539,7 @@ Brings an Archived Metric back as the key's creator, when they are an Owner or A
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator sees the Metric but may not bring it back. `workspace_limit`: bringing it back would go past the Workspace Limit, with the count and limit.
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: It could not be brought back; nothing was changed.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## List a Metric's values
@@ -588,14 +588,14 @@ The Metric's values for the periods from `from` to `to` (first days, both includ
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Submit a value
 
 `POST /metrics/{slug}/observations` · scope `values:submit`
 
-Records a value for the current period, or the one named, through the Metric's Submission Rule, Locks and Approvals, as the key's creator. A period is named by its first day or by a word such as `last` or `this_week`, which Ziffr works out from the Workspace's day and year start; what a word means is settled when the call is first answered, so a repeat with the same Idempotency-Key gets that answer again, even after a new period began. When no period is named and the period that ended last has no value although the Metric's Workflow asks for it, the value still goes to the current period, and the answer to a key that may read metrics names the other one (`missing_period`); an assistant sends `ask_which_period` to be asked instead. Each key may submit 1,000 values in any 24 hours.
+Records a value for the current period, or the one named, through the Metric's Submission Rule, Locks and Approvals, as the key's creator. A period is named by its first day or by a word such as `last` or `this_week`, which Ziffr works out from the Workspace's day and year start; what a word means is settled when the call is first answered, so a repeat with the same Idempotency-Key gets that answer again, even after a new period began. When no period is named and the period that ended last has no value although the Metric's Workflow asks for it, the value still goes to the current period, and the answer to a key that may read metrics names the other one (`missing_period`); an assistant sends `ask_which_period` to be asked instead. Each key may submit 1,000 values in any 24 hours, and a person and a Workspace have a daily limit on submitted values too; over a limit the answer is `rate_limited` (429) with `Retry-After`, and nothing is recorded.
 
 **Parameters**
 
@@ -637,7 +637,7 @@ Records a value for the current period, or the one named, through the Metric's S
 - 404: `not_found`: nothing here the key's creator may see.
 - 409: `period_condensed`: the period was condensed by a Retention and takes no more values. Or the Idempotency-Key was used with another body, or its first submission is still running.
 - 422: `locked`: the period is locked, and the value went to the Metric's owner as a proposed Correction. `unprocessable`: the Submission Rule, a Derived Metric, an Archived Metric or the period refused it. `which_period`: only with `ask_which_period`; nothing was recorded, the message names the two periods the value could be for, and the answer is not stored under the Idempotency-Key. A period word of another unit than the Metric's period is `unprocessable` too: nothing was recorded, the message names the Metric's period, and the answer is not stored either.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Read the Thread on a value
@@ -681,7 +681,7 @@ The Threads on one period of the Metric: who asked what, and the replies with th
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: `unprocessable`: the period word names another unit than the Metric's period; the message names the Metric's period.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Read what Ziffr knows about a Metric
@@ -735,7 +735,7 @@ The analyses Ziffr already works out for one Metric, as its page shows them: its
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## List the analysis Methods for some Metrics
@@ -791,7 +791,7 @@ The Methods of Analyze that fit the Metrics named by `metric` (a slug, repeated,
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see. A Metric the key's creator does not see; the answer is the same whether it exists or not.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Run an analysis Method
@@ -843,7 +843,7 @@ Runs one Method of GET /analyses on the Metrics named for its Slots, with its se
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see. A Metric the key's creator does not see; the answer is the same whether it exists or not.
 - 422: Ziffr does not know that Method, a Slot is empty or has too many Metrics, or the Metrics cannot be analysed (too few values); the message says which.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## List the Heads-ups
@@ -893,7 +893,7 @@ What Ziffr noticed that the key's creator may want to know: two Metrics that sta
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Undo a value
@@ -932,7 +932,7 @@ Takes back the latest value this key sent for one period, within 24 hours: what 
 - 404: `not_found`: nothing here the key's creator may see.
 - 409: The Idempotency-Key was used with another body, or its first call is still running.
 - 422: `unprocessable`: it cannot be undone, and nothing was changed; the message says why. A key that may not read metrics gets one general message where the reason would tell what others did with the period.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Submit a table of values
@@ -987,7 +987,7 @@ Takes a table, periods down and Metrics across, of up to 500 filled cells (at mo
 - 404: `not_found`: nothing here the key's creator may see.
 - 409: The Idempotency-Key was used with another body, or its first call is still running.
 - 422: `unprocessable`: the table cannot be read (shape, size, a period that is no day); the message says where. Nothing was recorded.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds. Rate limited, or the call would cross the daily limit of submitted values; nothing was recorded.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds. Rate limited, or the call would cross the daily limit of submitted values; nothing was recorded.
 - 500: `internal`: something went wrong on the server.
 
 ## Submit several values
@@ -1044,7 +1044,7 @@ Takes 1 to 50 values of one or several Metrics in one call, each with an optiona
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
 - 409: The Idempotency-Key was used with another body, or its first call is still running.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds. Rate limited, or the call would cross the daily limit of submitted values; nothing was recorded.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds. Rate limited, or the call would cross the daily limit of submitted values; nothing was recorded.
 - 500: `internal`: something went wrong on the server.
 
 ## List a Metric's Target Series
@@ -1073,7 +1073,7 @@ Target values for single periods, such as a monthly budget; where a period has n
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Set a Metric's Target Series
@@ -1111,7 +1111,7 @@ Sets or removes 1 to 500 periods: a number sets the period's value, null removes
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator sees the Metric but may not change it, or their role may not create (Guests).
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: A period that is not one of the Metric's period starts; nothing was written.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## List a Metric's Projections
@@ -1140,7 +1140,7 @@ Values for periods not over yet, from an outside forecast, always shown as proje
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Set a Metric's Projections
@@ -1178,7 +1178,7 @@ Sets or removes 1 to 500 periods of the current period or later: a number sets t
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator sees the Metric but may not change it, or their role may not create (Guests).
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: A period that is not one of the Metric's period starts, or one that is over; nothing was written.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## List a Metric's Submitters
@@ -1208,7 +1208,7 @@ Who sends in the Metric's values: people, Contacts and Feeds, by id, name and ki
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Change a Metric's Submitters
@@ -1248,7 +1248,7 @@ Adds and removes up to 20 Submitters each, as the key's creator, only when they 
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator sees the Metric but may not change it, or their role may not create (Guests), or they are its Editor and named someone who does not see it yet; nothing was changed.
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: An id that is not one of the workspace's people, Contacts or Feeds, or a Derived Metric; nothing was changed.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## List Feeds
@@ -1271,7 +1271,7 @@ The workspace's live Feeds by id and name, to name one as a Submitter. Not /feed
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Create a Feed
@@ -1301,7 +1301,7 @@ Makes a Feed (an intake point that sends values with its own Feed Key), owned by
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is not an Owner or Admin, or this is the demo.
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: No name, or a limit of the plan (a Trial) is reached.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Rename a Feed
@@ -1336,7 +1336,7 @@ Renames a Feed; its values show the new name. Only for a program's key whose cre
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is not an Owner or Admin.
 - 404: `not_found`: nothing here the key's creator may see. No such Feed.
 - 422: No name.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Delete a Feed
@@ -1363,7 +1363,7 @@ Deletes a Feed, as in Settings: its keys stop at once, it is no longer a Submitt
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is not an Owner or Admin.
 - 404: `not_found`: nothing here the key's creator may see. No such Feed.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Describe a Metric's Unusual Value check
@@ -1391,7 +1391,7 @@ What makes a value unusual in the Metric's Workflow: a change beyond a per cent 
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Change a Metric's Unusual Value check
@@ -1427,7 +1427,7 @@ Changes the check step of the Metric's Workflow. It changes the Workflow, so eve
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator does not own the Workflow, or their role may not create (Guests).
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: The Metric has no Workflow, or its Workflow has no check step.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Describe the Feed
@@ -1468,7 +1468,7 @@ For a Feed Key only (spec 0012): the Feed's name and the Metrics it submits to t
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key is a person's Access Key, not a Feed Key.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Submit a Feed's values
@@ -1515,7 +1515,7 @@ For a Feed Key only: 1 to 500 values, each through its Metric's Submission Rule,
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key is a person's Access Key, not a Feed Key.
 - 404: `not_found`: nothing here the key's creator may see.
 - 409: The Idempotency-Key was used with another body, or its first batch is still running.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Read the Installation's Usage
@@ -1582,7 +1582,7 @@ For a Usage Key only (spec 0031), made by an Installation Admin on the Installat
 
 - 400: `invalid_request`: the query, path or body does not match.
 - 404: No key, a wrong or revoked one, an Access Key, a Feed Key or the job secret: all get 404 with an empty body, so the endpoint is not known to be there.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Read the workspace's own Usage
@@ -1650,7 +1650,7 @@ The key's own Workspace's Usage figures as counts (spec 0031), for a program's k
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key lacks the scope usage:read, or its creator is no longer an Owner or Admin.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds. More than 30 calls in the hour by the Workspace's keys, or the key's own per-minute limit; see `Retry-After`.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds. More than 30 calls in the hour by the Workspace's keys, or the key's own per-minute limit; see `Retry-After`.
 - 500: `internal`: something went wrong on the server.
 
 ## Describe the workspace
@@ -1676,7 +1676,7 @@ The month the workspace's fiscal year starts in, which every quarterly and yearl
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## What the key's creator has to do
@@ -1759,7 +1759,7 @@ The key's creator's Schedule in the workspace: values to submit by their Due Dat
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or `person_id` names someone else and the key's creator is not an Owner or Admin.
 - 404: `not_found`: nothing here the key's creator may see. Or `person_id` is not a member of the workspace.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Find a Metric and period by name
@@ -1791,7 +1791,7 @@ Finds Metrics by name, and "Metric + period" when the words include a period ("c
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Find the Metric to send a value to, by a person's words
@@ -1833,7 +1833,7 @@ For a program that sends a value for a Metric its user names in their own words,
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key lacks values:submit or metrics:read.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## List Workflows
@@ -1864,7 +1864,7 @@ The workspace's Workflows by id and name, to name the one to ask about with GET 
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Make a Workflow
@@ -1906,7 +1906,7 @@ Makes a Workflow owned by the key's creator, through the same function as the Wo
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: A step that cannot be (a Tell step without a level, a person who is not a member), or an Approve or Tell step without the scope workflows:people.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Read a Workflow's steps
@@ -1943,7 +1943,7 @@ A Workflow the key's creator owns, with its Due Date and steps, to change it wit
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Change a Workflow
@@ -1991,7 +1991,7 @@ Changes the name, Due Date or steps of a Workflow the creator owns; parts left o
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: A step that cannot be, or an Approve or Tell step changed without the scope workflows:people.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Delete a Workflow
@@ -2019,7 +2019,7 @@ Deletes a Workflow the creator owns; the Metrics that used it have none then. A 
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: It has an Approve or Tell step and the key lacks the scope workflows:people.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## List Workflow Templates
@@ -2045,7 +2045,7 @@ The team's Workflow Templates by id and name, with how many Approvers each asks 
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Make a Workflow from a template
@@ -2085,7 +2085,7 @@ Makes a Workflow owned by the key's creator from a Workflow Template, through th
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see. The template is not one of the Workspace's.
 - 422: The number of Approvers is not the number the template asks for, an Approver is not a member, or the key may not name Approvers.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Run a Workflow now
@@ -2116,7 +2116,7 @@ Runs a Workflow now instead of at its next scheduled time: it sends today's Prom
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key's creator is not an Owner or Admin, or the key is an assistant's.
 - 404: `not_found`: nothing here the key's creator may see. The Workflow is not one of the creator's.
 - 422: The Workflow has no Asking Schedule of its own: it runs with the Workspace's daily run.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## How a Workflow's period is going
@@ -2167,7 +2167,7 @@ A Workflow's period as the key's creator may see it (GLOSSARY: Period Timeline):
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see. Or the Workflow is missing or in another workspace, or it has no period yet.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## List the Questions and Tasks of the key's creator
@@ -2215,7 +2215,7 @@ The Actions (Questions and Tasks, including the Approvals and Self-checks a Work
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Close or reopen an Action
@@ -2265,7 +2265,7 @@ Closes or reopens an Action the key's creator asked. Never a Self-check (confirm
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see. An Action the creator may not read, one of another workspace, or none.
 - 422: It is not the creator's to close, or it is a Self-check.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Reply in an Action's Thread
@@ -2316,7 +2316,7 @@ Replies as the key's creator, who must be on the Action (asker, assignee or the 
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see. An Action the creator may not read, one of another workspace, or none.
 - 422: The creator is not on this Thread.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Mark a Task done
@@ -2366,7 +2366,7 @@ Marks the key's creator's own open Task done, with an optional `note` kept as th
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see. An Action the creator may not read, one of another workspace, or none.
 - 422: It is not an open Task of the creator's.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Confirm or correct your own value in a Self-check
@@ -2415,7 +2415,7 @@ The key's creator confirms the value they submitted, or corrects it (the correct
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see. An Action the creator may not read, one of another workspace, or none.
 - 422: It is not an open Self-check of the creator's, or a newer value came in.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Approve a value or send it back
@@ -2464,7 +2464,7 @@ The key's creator approves a value that waits for them, or sends it back with wh
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see. An Action the creator may not read, one of another workspace, or none.
 - 422: It is not an open Approval of the creator's, it is their own value, or the value no longer waits for it.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## List the key's creator's Alerts
@@ -2503,7 +2503,7 @@ The creator's own Alerts (a person's standing request to be told when a Metric's
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Make an Alert
@@ -2545,7 +2545,7 @@ Makes an Alert for the key's creator, never for anyone else, on a Metric they se
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see. A Metric the key's creator does not see; the answer is the same whether it exists or not.
 - 422: A limit, an archived Metric, or a condition the Metric cannot give (a share of target without a target; not in by its Due Date without a Workflow); the message says which.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Change an Alert
@@ -2593,7 +2593,7 @@ Changes the condition, way of delivery, option or pause of one of the creator's 
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: A condition the Metric cannot give, or a way of delivery that is not one.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Remove an Alert
@@ -2620,7 +2620,7 @@ Removes one of the creator's own Alerts. Another person's Alert is not found.
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Propose a share for the person to confirm
@@ -2691,7 +2691,7 @@ Prepares a View Link (to an email address, ending within 90 days, with an option
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see. A dashboard the creator does not own, or a person or Group that is not in the Workspace; the answer is the same whether it exists or not.
 - 422: A bad address, an end date beyond 90 days, a message that is too long, nothing to show, or the limit of open proposals; the message says which.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## List people
@@ -2723,7 +2723,7 @@ The workspace's people and Contacts: id and name only, never contact details.
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Add a Contact
@@ -2756,7 +2756,7 @@ Adds a Contact: a person without a sign-in who only submits values, known by the
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not do this (see the description).
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: A detail is not valid or is taken, or the workspace holds as many Contacts as it may.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## List Groups
@@ -2788,7 +2788,7 @@ The workspace's Groups: id and name.
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Create a Group
@@ -2818,7 +2818,7 @@ Makes a Group in the workspace; Owners and Admins only, as in the app. Up to 40 
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not do this (see the description).
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: The name is empty or taken.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Who can see a Metric, dashboard or deck
@@ -2856,7 +2856,7 @@ Who can see a Metric (by slug), dashboard or deck (by number id) the key's creat
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see. Or the Metric, dashboard or deck is not one the key's creator sees; the answer is the same whether it exists or not.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Share, or take a Share away
@@ -2892,7 +2892,7 @@ Shares a Metric, dashboard or deck the key's creator owns with one member of the
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not do this (see the description).
 - 404: `not_found`: nothing here the key's creator may see. Or the thing is not one the key's creator sees or owns, the person is not a member of this workspace, or the Group is not one of this workspace's.
 - 422: Neither or both of `person` and `group` were given.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Answer a request for access
@@ -2926,7 +2926,7 @@ The owner of a Metric, dashboard or deck grants Viewer access to an open request
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see. Or the request is not open, or the thing is not the key's creator's.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Rename a Group
@@ -2962,7 +2962,7 @@ Renames a Group; Owners and Admins only. Everyone cannot be renamed. Only a prog
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not do this (see the description).
 - 404: `not_found`: nothing here the key's creator may see. Or the Group is missing, in another workspace, or Everyone.
 - 422: The name is empty or taken.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Delete a Group
@@ -2989,7 +2989,7 @@ Deletes a Group; what was shared with it stops being shared, and Threads limited
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not do this (see the description).
 - 404: `not_found`: nothing here the key's creator may see. Or the Group is missing, in another workspace, or Everyone.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Add a member to a Group
@@ -3024,7 +3024,7 @@ Puts a member of the workspace into a Group (everything shared with the Group be
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not do this (see the description).
 - 404: `not_found`: nothing here the key's creator may see. Or the Group or the person is not one of this workspace's.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Take a member out of a Group
@@ -3054,7 +3054,7 @@ Takes a member out of a Group. Owners and Admins only. Only a program's own Acce
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not do this (see the description).
 - 404: `not_found`: nothing here the key's creator may see. Or the Group or the person is not one of this workspace's.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Change a member's role
@@ -3089,7 +3089,7 @@ Changes a member's Workspace Role. Owners and Admins; only Owners make or change
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not do this (see the description).
 - 404: `not_found`: nothing here the key's creator may see. Or the person is not a member of this workspace.
 - 422: The workspace would be left without an Owner.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Remove a Contact or a member
@@ -3118,7 +3118,7 @@ Removes a Contact (their values stay, their form links stop), or a member, whose
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not do this (see the description).
 - 404: `not_found`: nothing here the key's creator may see. Or the person is not in this workspace.
 - 422: `successor` is missing, a Guest, or not another member; or the last Owner would go. Nothing was changed.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## List open invitations
@@ -3146,7 +3146,7 @@ The workspace's invitations that still work, by address, role and end date, neve
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not do this (see the description).
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Invite an address
@@ -3182,7 +3182,7 @@ Invites an address with a Workspace Role for 14 days and emails the link, as the
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not do this (see the description).
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: The address is not valid, or the demo or a trial forbids it.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Make an invite link
@@ -3210,7 +3210,7 @@ Makes a link anyone can join the workspace by, as Member or Guest, for 7 days. T
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not do this (see the description).
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Revoke an invitation
@@ -3237,7 +3237,7 @@ Revokes an invitation or invite link of the workspace. Only a program's own Acce
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not do this (see the description).
 - 404: `not_found`: nothing here the key's creator may see. Or the invitation is in another workspace.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Email an invitation again
@@ -3265,7 +3265,7 @@ Emails an open invitation again: at most three sends, a minute apart. Only a pro
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not do this (see the description).
 - 404: `not_found`: nothing here the key's creator may see. Or the invitation is not open.
 - 422: Email is not set up, it was sent a moment ago or three times already.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## List requests to join
@@ -3292,7 +3292,7 @@ The open requests to join the workspace by its domain, each with the address the
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not do this (see the description).
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Approve or decline a request to join
@@ -3326,7 +3326,7 @@ Lets the person in as a Member, or declines. Owners and Admins only. Only a prog
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not do this (see the description).
 - 404: `not_found`: nothing here the key's creator may see. Or the request is not open.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## List dashboards
@@ -3359,7 +3359,7 @@ The dashboards the key's creator sees, by id, with their role on each and the li
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Create a dashboard
@@ -3417,7 +3417,7 @@ Creates an empty dashboard owned by the key's creator, with an introduction if g
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not create (Guests).
 - 404: `not_found`: nothing here the key's creator may see.
 - 409: The Idempotency-Key was used with another body, or its first creation is still running.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Make a dashboard from a Dashboard Template
@@ -3477,7 +3477,7 @@ Makes a whole dashboard owned by the key's creator from a Dashboard Template, wi
 - 404: `not_found`: nothing here the key's creator may see.
 - 409: The Idempotency-Key was used with another body, or its first creation is still running.
 - 422: No such template, a Slot not filled, or a Metric the key's creator does not see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Describe a dashboard
@@ -3527,7 +3527,7 @@ One dashboard with its introduction and its widgets (Findings with their words, 
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Change a dashboard's name or introduction
@@ -3584,7 +3584,7 @@ Changes the words above a dashboard: its name, and the introduction shown above 
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Add a widget
@@ -3645,7 +3645,7 @@ Adds a widget to a dashboard the key's creator may change, in the first free pla
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: A view a key may not place (add a Finding with POST /dashboards/{id}/findings), or a Metric the key's creator does not see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Change a widget
@@ -3705,7 +3705,7 @@ Changes a widget's view, Metrics, title or settings. A Free Layout is changed on
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: A view a key may not use, a widget only Ziffr changes, or a Metric the key's creator does not see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Remove a widget or Finding
@@ -3733,7 +3733,7 @@ Removes a widget or a Finding from a dashboard. The history keeps it, so it can 
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Add a Finding
@@ -3789,7 +3789,7 @@ Adds a Finding about one Metric below everything on a dashboard, full width, wit
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: A Metric the key's creator does not see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Change a Finding's words
@@ -3845,7 +3845,7 @@ Changes a Finding's kicker, headline, subline, footnote or source. An empty text
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: A widget that is not a Finding: only a Finding has words.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## List a dashboard's Snapshots
@@ -3882,7 +3882,7 @@ The Snapshots of one dashboard the key's creator may open, newest period first, 
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Take a Snapshot
@@ -3926,7 +3926,7 @@ Takes a Snapshot of the dashboard for a week, month, quarter, half-year or year 
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not create (Guests).
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: The period is not over yet, is more than ten years back, a Snapshot of it exists already, or the dashboard holds too much to keep.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Read a Snapshot
@@ -3986,7 +3986,7 @@ One Snapshot with its words and the values it kept, only for the Metrics the key
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## List a dashboard's View Links
@@ -4021,7 +4021,7 @@ The View Links to a dashboard the key's creator owns, newest first: id, label, e
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Make a View Link
@@ -4067,7 +4067,7 @@ Makes a View Link to a dashboard the key's creator owns, as they would in the ap
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not share (Guests).
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: The end date is past or more than 90 days away, the Snapshot is not shown yet or not of this dashboard, or the creator does not see every Metric on it.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds. 20 View Links made by the key's creator in the last 24 hours.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds. 20 View Links made by the key's creator in the last 24 hours.
 - 500: `internal`: something went wrong on the server.
 
 ## Revoke a View Link
@@ -4094,7 +4094,7 @@ Revokes one of the key's creator's View Links to a dashboard, at once and for go
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## List templates
@@ -4129,7 +4129,7 @@ What a key can build with: the built-in views, the team's Widget Templates and t
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Errors

@@ -54,6 +54,10 @@ Keep in mind:
 | [Delete a Metric](10-metrics.md#deleting-a-metric) | No: values and history are gone. In the app you download its record first. Earlier Snapshots keep its numbers for those who could see it. | Only the Metric Owner |
 | [**Retention**](10-metrics.md#retention) deletes older values, or condenses them into one **Condensed Value** per longer period | Only before it starts: a change that removes more waits 7 days, and you can cancel it. Afterwards, no. A Lock does not protect a period. Snapshots keep their numbers. | The Metric Owner, Owners and Admins |
 
+## A daily limit on values
+
+However a value arrives (the web form, a form link, a reply to a question, an API key or an assistant), Ziffr counts it against a daily limit for the person who sends it, for the form link it came through and for the whole Workspace. Normal use never gets near the limits. Past one, nothing of that send is recorded, and the message says how long to wait or to ask an Owner to raise the limit; it never says what anyone else has sent. An Installation's operator can change the numbers, see [Installation settings](18-installation-settings.md).
+
 ## Locking the books
 
 1. **Lock the period.** The Metric Owner locks one Metric's period. A Workflow's owner can lock the last period of all its Metrics with **Close the period**, except where a value is missing, waits for Approval or was sent back. A Publish step can lock each value as it is published.

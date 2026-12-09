@@ -135,7 +135,7 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: "post", path: "/metrics/{slug}/observations", scope: "values:submit", body: S.SubmitObservation, idempotent: true, ok: { status: 201, name: "Submission", schema: S.SubmissionAnswer },
     summary: "Submit a value",
-    description: "Records a value for the current period, or the one named, through the Metric's Submission Rule, Locks and Approvals, as the key's creator. A period is named by its first day or by a word such as `last` or `this_week`, which Ziffr works out from the Workspace's day and year start; what a word means is settled when the call is first answered, so a repeat with the same Idempotency-Key gets that answer again, even after a new period began. When no period is named and the period that ended last has no value although the Metric's Workflow asks for it, the value still goes to the current period, and the answer to a key that may read metrics names the other one (`missing_period`); an assistant sends `ask_which_period` to be asked instead. Each key may submit 1,000 values in any 24 hours.",
+    description: "Records a value for the current period, or the one named, through the Metric's Submission Rule, Locks and Approvals, as the key's creator. A period is named by its first day or by a word such as `last` or `this_week`, which Ziffr works out from the Workspace's day and year start; what a word means is settled when the call is first answered, so a repeat with the same Idempotency-Key gets that answer again, even after a new period began. When no period is named and the period that ended last has no value although the Metric's Workflow asks for it, the value still goes to the current period, and the answer to a key that may read metrics names the other one (`missing_period`); an assistant sends `ask_which_period` to be asked instead. Each key may submit 1,000 values in any 24 hours, and a person and a Workspace have a daily limit on submitted values too; over a limit the answer is `rate_limited` (429) with `Retry-After`, and nothing is recorded.",
     errors: [
       { status: 403, description: "Or the key's creator does not submit values for this Metric." },
       { status: 409, description: "`period_condensed`: the period was condensed by a Retention and takes no more values. Or the Idempotency-Key was used with another body, or its first submission is still running." },
@@ -710,7 +710,7 @@ const COMMON_ERRORS = [
   { status: 401, description: "`unauthorized`: no key, or one that ended, was revoked, or whose creator left." },
   { status: 403, description: "`forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys." },
   { status: 404, description: "`not_found`: nothing here the key's creator may see." },
-  { status: 429, description: "`rate_limited`: too many calls; wait for `Retry-After` seconds." },
+  { status: 429, description: "`rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds." },
   { status: 500, description: "`internal`: something went wrong on the server." },
 ];
 

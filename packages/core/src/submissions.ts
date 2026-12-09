@@ -18,6 +18,7 @@ import { readAnswer, type AnswerReading } from "./numbers";
 import { NUMBER_STYLE_MARKS, type NumberStyle } from "./number-style";
 import { answerReadingOf, numberStyleOf } from "./workspace-settings";
 import { readParents } from "@ziffr/pack/breakdown-parents";
+import { admitSubmitted } from "./value-admission";
 import { BREAKDOWN_REFUSED, BREAKDOWN_REFUSED_EXISTING, recordObservation, type BreakdownInput, type Recorded, type Recording } from "./record-value";
 import { addUp } from "./adding-up";
 import { keptRows, LATE_BEFORE_ADDING, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, readKeptRows, type LateApply } from "./late-values";
@@ -98,6 +99,8 @@ export type SubmissionResult = {
   /** Set when a person's value came in an interactive way with no note, so a question may follow (note-question.ts):
    * never for a program, a Feed, an Import or a paste. It holds ids and a number: no browser and no program gets it. */
   numberOnly?: NumberOnly;
+  /** Set when the daily limit on values refused it (value-admission.ts): the seconds until there is room. */
+  retryAfter?: number;
 };
 
 /** What the intake log marks a value with: `paste` for a cell of a paste, and `import` beside it when it was recorded
@@ -186,7 +189,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
       observation_id: r.observationId ?? null,
       marks,
     }]);
-    return { outcome: r.outcome, detail: r.detail, ok: r.ok, metricSlug: r.metricSlug, ...(r.imported ? { imported: true } : {}), ...(r.valueNote ? { valueNote: r.valueNote } : {}), ...(r.numberOnly ? { numberOnly: r.numberOnly } : {}) };
+    return { outcome: r.outcome, detail: r.detail, ok: r.ok, metricSlug: r.metricSlug, ...(r.imported ? { imported: true } : {}), ...(r.valueNote ? { valueNote: r.valueNote } : {}), ...(r.numberOnly ? { numberOnly: r.numberOnly } : {}), ...(r.retryAfter ? { retryAfter: r.retryAfter } : {}) };
   };
 
   // 1. Who sent it? The Token is implied by the sender's identity on this Source.
@@ -291,7 +294,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if (condensedDay) return log({ ...base, ok: false, outcome: "rejected_period_condensed", detail: condensedRefusal(condensedDay) });
 
   // A locked period takes no more values: a late one becomes a proposal for the metric owner (GLOSSARY: Lock).
-  if (await isLocked(metric.id, period)) return log({ ...base, ...(await lateValue({ ws: workspaceId, metric, period, value, rows: breakdown?.rows, note: noteOf(input, senderId), mayAsk: mayAskNote(input, workspaceId, pasted !== null), senderName: sender?.name, senderId, preview, fv, when, notify: effects.notifyCorrection }, { filled: Boolean(filled || ownerFill), source: input.source, token, prompt })) });
+  if (await isLocked(metric.id, period)) return log({ ...base, ...(await lateValue({ ws: workspaceId, metric, period, value, rows: breakdown?.rows, note: noteOf(input, senderId), mayAsk: mayAskNote(input, workspaceId, pasted !== null), senderName: sender?.name, senderId, preview, fv, when, notify: effects.notifyCorrection }, { filled: Boolean(filled || ownerFill), source: input.source, token, prompt, admit: { bulk: [feed, pasted], link: [byLink, token.code] } })) });
 
   // A Stand-in's answer to a Prompt sent in someone's place is the submitter's value, entered by the Stand-in; asked after
   // the Lock, so a late one is still proposed as a Correction, as any late value is.
@@ -311,7 +314,12 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   // Admin of the Workspace (spec 0026).
   const historyAllowed = pasted?.import ? await mayRecordHistory(workspaceId, senderId, metric) : false;
   // A Filled-in Value is never an Import, so it never skips the Unusual Value check (spec 0046).
-  const mayImport = !filled && importable(Boolean((input.import && feed) || historyAllowed), period, current, metric.period);
+  const mayImport = !filled && importable(wantsImport(input.import, feed, historyAllowed), period, current, metric.period);
+  // The daily limits on values (value-admission.ts), counted last, after the Lock, Stand-in, fill-in and Submission Rule
+  // checks, so a value refused for another reason uses up no count. A Feed's and a paste's values keep their own limits
+  // and count apart (bulk); a form link has its own limit as well. A preview records nothing and is not counted.
+  const limited = await admitStage(preview, { ws: workspaceId, bulk: [feed, pasted], senderId, link: [byLink, token.code] });
+  if (limited) return log({ ...base, ok: false, ...limited });
   // The core applies the rule and seals what it writes; the database only checks and stores (record-value.ts, spec 0028).
   const { data, error } = await record(workspaceId, may.rules, period, value, row, mayImport, breakdown?.rows ?? []);
   // Archived between the check above and the write: the database refuses it the same way.
@@ -443,6 +451,19 @@ function unread(byLink: boolean, ...args: Parameters<typeof askBack>): { outcome
  * that is still due (asked-periods.ts). Such an earlier period is asked for as a first value, so it is written under
  * "reject". A visitor of the demo (spec 0051) enters values for the last two years up to the current period only, whichever way the value came in
  * (the form, a paste, a filled-in value, an answer in a simulated channel). The seed is never a visit. */
+/** Whether a value asks to be an Import: a Feed's that says so, or a paste recorded as history by someone allowed to. */
+function wantsImport(asked: unknown, feed: unknown, history: boolean): boolean {
+  return Boolean((asked && feed) || history);
+}
+
+/** The day's count of values for one about to be written (value-admission.ts); null when there is room or it is a preview. */
+async function admitStage(preview: boolean, i: { ws: string; bulk: unknown[]; senderId: string | null; link: [boolean, string] }): Promise<{ outcome: string; detail: string; retryAfter: number } | null> {
+  if (preview) return null;
+  const bulk = i.bulk.some(Boolean);
+  const admitted = await admitSubmitted({ workspaceId: i.ws, personId: bulk ? null : i.senderId, link: i.link[0] ? i.link[1] : null, bulk });
+  return admitted.ok ? null : { outcome: "rejected_rate_limited", detail: admitted.detail, retryAfter: admitted.retryAfter };
+}
+
 async function periodStage(i: { byLink: boolean; preview: boolean; ws: string; metric: Metric; token: Token; period: string; current: string; yearStart: YearStart }): Promise<{ refused: { outcome: string; detail: string } } | { earlierByLink: boolean; rules: Metric }> {
   const earlierByLink = i.byLink && i.period !== i.current;
   if (earlierByLink && !(await askedPeriods(i.ws, i.metric, i.token, i.current, i.yearStart)).includes(i.period)) return { refused: LINK_PERIOD_REFUSED };
@@ -465,10 +486,14 @@ function breakdownWords(breakdown: { rows: BreakdownInput[]; total: number | nul
 /** A value for a locked period: refused for a Stand-in outside what their Token is narrowed to (spec 0046: no Access Key,
  * only the periods they were asked about), otherwise proposed as a Correction as any late value is. A Filled-in Value
  * already decided on (by the Metric's or the Workflow's owner) is not a Stand-in's answer and goes straight to the proposal. */
-async function lateValue(i: Parameters<typeof proposeLate>[0], by: { filled: boolean; source: SourceId; token: Token; prompt: AnsweredPrompt | null }): ReturnType<typeof proposeLate> {
+async function lateValue(i: Parameters<typeof proposeLate>[0], by: { filled: boolean; source: SourceId; token: Token; prompt: AnsweredPrompt | null; admit: { bulk: unknown[]; link: [boolean, string] } }): ReturnType<typeof proposeLate> {
   const standsFor = by.token.stands_in_for ?? by.prompt?.stands_in_for ?? null;
   const refused = by.filled ? null : await standInLateRefusal(i.ws, i.metric, i.period, { source: by.source }, i.senderId, standsFor);
   if (refused) return { ok: false, outcome: "rejected_fill_in", detail: refused };
+  // A proposal is a submitted value: it counts against the same daily limits as one that is recorded, and is refused the
+  // same way, before anything is written or the owner is told (value-admission.ts). A preview is not counted.
+  const limited = await admitStage(i.preview, { ws: i.ws, bulk: by.admit.bulk, senderId: i.senderId, link: by.admit.link });
+  if (limited) return { ok: false, ...limited };
   return proposeLate(i);
 }
 
