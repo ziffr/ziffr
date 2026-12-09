@@ -129,8 +129,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const demo = await isDemo();
   const user = demo ? null : await sessionUser();
   // A Showcase visit (spec 0098) is no sign-in: its person is the made-up one, and myWorkspaces gives only that Showcase's Workspaces.
-  const visit = demo ? null : await showcaseVisit();
-  const person = visit ? visit.personId : user ? await personFor(user) : null;
+  const { visit, person } = await whoIsAsking(demo, user);
   const workspaces = person ? await myWorkspaces(person) : [];
   const asks = await headers();
   const atFirstSteps = asks.get("x-ziffr-first-steps");
@@ -356,4 +355,10 @@ async function showcaseShell(visit: { showcase: string; personId: string } | nul
   if (!visit) return undefined;
   const people = await showcasePeople((await cookies()).get(SHOWCASE_COOKIE)?.value);
   return { name: await showcaseName(visit.showcase), people: people.map((p) => ({ id: p.id, name: p.name, role: p.role, workspace: p.workspaceName })), current: visit.personId };
+}
+
+/** The Showcase visit of this request, if any, and the person asking: the visit's made-up person, else the signed-in one. */
+async function whoIsAsking(demo: boolean, user: Awaited<ReturnType<typeof sessionUser>>) {
+  const visit = demo ? null : await showcaseVisit();
+  return { visit, person: visit ? visit.personId : user ? await personFor(user) : null };
 }
