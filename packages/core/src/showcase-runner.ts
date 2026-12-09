@@ -20,6 +20,8 @@ import { makeOffer } from "./offers";
 import { madeUpAddress } from "./practice-copy";
 import { PRACTICE_STALE_MS } from "./practice-workspace";
 import { compileWorkspace, type CompileContext, type CompiledWorkspace } from "./showcase-compile";
+import { verifyLive } from "./showcase-verify";
+import { verifyLines, type VerifyReport } from "./showcase-verify-compare";
 import { getMetrics } from "./workspace-data";
 import { createPlace, writeInto, type Written, type WrittenPerson } from "./workspace-import";
 import { applyImportPlan } from "./workspace-import-people";
@@ -42,7 +44,7 @@ export class ShowcaseRefused extends Forbidden {
 /** What one run did to one Workspace of the file. */
 export type ShowcaseWorkspaceReport = { slug: string; id: string; action: "built" | "rebuilt" | "unchanged" };
 /** What `apply` did, and what the file asks for that is not built yet. */
-export type ApplyReport = { showcase: string; organisationId: string; workspaces: ShowcaseWorkspaceReport[]; offers: number; todo: string[] };
+export type ApplyReport = { showcase: string; organisationId: string; workspaces: ShowcaseWorkspaceReport[]; offers: number; todo: string[]; verified?: VerifyReport };
 
 /** Whether Showcases are switched on for this Installation (installation_settings ZIFFR_SHOWCASES, off unless "true", "1" or
  * "yes"): read as ZIFFR_OFFERS is. A read that fails is an error, never "yes". */
@@ -59,11 +61,11 @@ async function allowed(actor: InstallationActor, showcase: string): Promise<void
   if (typeof showcase !== "string" || !SHOWCASE_ID.test(showcase)) throw new ShowcaseRefused("A Showcase's id is lower-case letters, digits and hyphens, starting with a letter, at most 40 long.");
 }
 
-/** What a later ticket (#2392, Showcase verify) runs after `apply` and `reset`: it reads the built Workspaces back and
- * compares them with the file. Nothing yet; the name is the hook, so `apply` and `reset` need no change when it comes. */
-export async function verifyAfterRun(report: ApplyReport, file: ExpandedShowcase): Promise<void> {
-  // Deliberately empty: the verify step is ticket #2392.
-  void report; void file;
+/** Reads the live Showcase back and compares it with the file, item by item (spec 0098, Showcase verify); changes nothing.
+ * `ctx.now` is the day it was built. Installation Admins only, and only where Showcases are on, as `apply` is. */
+export async function verifyShowcase(actor: InstallationActor, showcase: string, file: ExpandedShowcase, ctx: CompileContext): Promise<VerifyReport> {
+  await allowed(actor, showcase);
+  return verifyLive(showcase, file, ctx);
 }
 
 /** The Showcase's Organisation id, or null. */
@@ -272,7 +274,9 @@ export async function applyShowcase(actor: InstallationActor, showcase: string, 
   }
   report.organisationId = organisationId;
   await recordInstallationEvent(actor.personId, "showcase.applied", showcase);
-  await verifyAfterRun(report, file);
+  // The end of every run: what was built is read back and must equal the file; a difference fails the run.
+  report.verified = await verifyLive(showcase, file, ctx);
+  if (!report.verified.ok) throw new ShowcaseRefused(["The built Showcase does not equal its file:", ...verifyLines(report.verified)].join("\n"));
   return report;
 }
 

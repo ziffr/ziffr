@@ -11,6 +11,7 @@ pnpm showcase vocabulary                                      # every closed lis
 pnpm showcase explain <folder>                                # what it builds, and the connections only a person can make
 pnpm showcase apply <folder> --as <admin email> [--id <id>]   # build or update it (Installation Admin; needs ZIFFR_SHOWCASES on)
 pnpm showcase reset <folder> --as <admin email> [--id <id>]   # teardown, then apply
+pnpm showcase verify <folder> --as <admin email> [--id <id>] [--json] [--today <YYYY-MM-DD>]   # read the live Showcase back and compare it with the file, item by item; changes nothing, exit 1 on any difference (apply and reset end with it)
 pnpm showcase teardown <folder> --as <admin email> [--id <id>] # delete only what carries this Showcase mark
 ```
 

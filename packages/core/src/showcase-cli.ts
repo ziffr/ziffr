@@ -6,9 +6,10 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, join, resolve, sep } from "node:path";
 import { checkShowcaseText } from "@ziffr/showcase";
 import { db } from "./db";
-import { applyShowcase, resetShowcase, teardownShowcase, type ApplyReport } from "./showcase-runner";
+import { verifyLines } from "./showcase-verify-compare";
+import { applyShowcase, resetShowcase, teardownShowcase, verifyShowcase, type ApplyReport } from "./showcase-runner";
 
-const USAGE = ["Usage:", "  showcase apply <folder> --as <admin email> [--id <id>]      build or update the Showcase", "  showcase reset <folder> --as <admin email> [--id <id>]      delete it, then build it again", "  showcase teardown <folder> --as <admin email> [--id <id>]   delete its Workspaces and Organisation, nothing else"];
+const USAGE = ["Usage:", "  showcase apply <folder> --as <admin email> [--id <id>]      build or update the Showcase", "  showcase reset <folder> --as <admin email> [--id <id>]      delete it, then build it again", "  showcase verify <folder> --as <admin email> [--id <id>] [--json] [--today <YYYY-MM-DD>]   read the live Showcase back and compare it with the file (changes nothing; exit 1 on any difference)", "  showcase teardown <folder> --as <admin email> [--id <id>]   delete its Workspaces and Organisation, nothing else"];
 
 /** The words after a flag, or undefined. */
 function flag(args: string[], name: string): string | undefined {
@@ -29,7 +30,7 @@ export function reportLines(r: ApplyReport): string[] {
 export async function runRunner(argv: string[]): Promise<{ out: string[]; code: number }> {
   const [command, folder] = argv;
   const email = flag(argv, "--as");
-  if (!["apply", "reset", "teardown"].includes(command ?? "") || !folder || !email) return { out: USAGE, code: 2 };
+  if (!["apply", "reset", "teardown", "verify"].includes(command ?? "") || !folder || !email) return { out: USAGE, code: 2 };
   const root = resolve(folder);
   const text = existsSync(join(root, "showcase.json")) ? readFileSync(join(root, "showcase.json"), "utf8") : null;
   if (text === null) return { out: [`${folder} has no showcase.json.`], code: 2 };
@@ -48,9 +49,16 @@ export async function runRunner(argv: string[]): Promise<{ out: string[]; code: 
     }
     const checked = checkShowcaseText(text, { readFile });
     if (!checked.ok || !checked.expanded) return { out: [`${folder}/showcase.json has mistakes: run showcase check ${folder}.`], code: 1 };
-    const ctx = { now: new Date(), readFile };
+    // `verify --today` is the day the Showcase was built, when that was not today (a Metric's newest period is the build day's).
+    const today = flag(argv, "--today");
+    if (today !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(today)) return { out: ["--today is a day written 2026-12-09."], code: 2 };
+    const ctx = { now: today ? new Date(`${today}T12:00:00Z`) : new Date(), readFile };
+    if (command === "verify") {
+      const report = await verifyShowcase(actor, showcase, checked.expanded, ctx);
+      return { out: argv.includes("--json") ? [JSON.stringify(report, null, 2)] : verifyLines(report), code: report.ok ? 0 : 1 };
+    }
     const report = command === "apply" ? await applyShowcase(actor, showcase, checked.expanded, ctx) : await resetShowcase(actor, showcase, checked.expanded, ctx);
-    return { out: reportLines(report), code: 0 };
+    return { out: [...reportLines(report), ...(report.verified ? verifyLines(report.verified) : [])], code: 0 };
   } catch (e) {
     return { out: [(e as Error).message], code: 1 };
   }
