@@ -1,8 +1,9 @@
 // The Sales Agent's corpus: the one list of files the digest and the search index may be built from (GLOSSARY: none; this
 // service has no Ziffr concepts). Published docs only: specs, ADRs, security notes, reviews and brand files must never reach a
-// public model prompt, so everything here is an allow-list and `isAllowed` is checked again on every path (spec 0099).
+// public model prompt, so everything here is an allow-list, narrowed to the pages docs.ziffr.net publishes (published-pages.ts) and `isAllowed` is checked again on every path (spec 0099).
 import { readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import { pagePath } from "./published-pages.ts";
 
 /** Patterns, relative to the repository root, of the files a visitor may be answered from. `*` is one path segment, `**` any depth. */
 export const ALLOW_LIST: readonly string[] = [
@@ -31,7 +32,8 @@ export function isAllowed(path: string): boolean {
   if (p.startsWith("/") || p.split("/").includes("..")) return false;
   const lower = p.toLowerCase();
   if (FORBIDDEN_PARTS.some((w) => lower.includes(w))) return false;
-  return COMPILED.some((re) => re.test(p));
+  // Published means a page on docs.ziffr.net: a file the site does not show (some reference pages, internal guides) stays out of the digest and the index.
+  return COMPILED.some((re) => re.test(p)) && pagePath(p) !== null;
 }
 
 /** Every allowed markdown file under the repository root, as sorted repository-relative paths. */

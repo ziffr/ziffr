@@ -20,7 +20,7 @@ describe("docs.ziffr.net addresses", () => {
     expect(docsUrl("GLOSSARY.md")).toBe("https://docs.ziffr.net/contributing/glossary/");
     expect(docsUrl("docs/reference/api.md")).toBe("https://docs.ziffr.net/api/reference/");
   });
-  it("gives no address to allowed files the site does not show, and none to anything outside the allow-list", () => {
+  it("gives no address to files the site does not show, and none to anything outside the allow-list", () => {
     expect(docsUrl("docs/reference/workspace-export.md")).toBeNull();
     expect(docsUrl("packages/figures/README.md")).toBeNull();
     expect(docsUrl("docs/guides/not-a-page.md")).toBeNull();
@@ -28,11 +28,10 @@ describe("docs.ziffr.net addresses", () => {
     expect(docsUrl("../etc/passwd")).toBeNull();
     expect(docsUrl("docs/user-guide/README.md")).toBeNull();
   });
-  it("keeps title only for a file without a page and drops paths outside the allow-list", () => {
+  it("drops files without a page and paths outside the allow-list", () => {
     const titles = titlesFromChunks([{ path: "docs/reference/workspace-export.md", heading: "Workspace export" }, { path: "docs/guides/slack.md", heading: "Slack" }]);
     expect(sourceLinks(["docs/guides/slack.md", "docs/reference/workspace-export.md", "docs/specs/0099-sales-agent.md", "docs/guides/slack.md", "/etc/passwd"], titles)).toEqual([
       { title: "Slack", url: "https://docs.ziffr.net/connect/slack/" },
-      { title: "Workspace export" },
     ]);
   });
   it("uses the same tables as apps/docs/scripts/sync.mjs", () => {
