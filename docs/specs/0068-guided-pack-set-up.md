@@ -176,6 +176,26 @@ Built at `/use-pack/[ref]`, which answers "not found" while one constant is off 
 
 1 and 2 run at the same time; then 3; then 4 and 5 together; then 6. Ticket 3 may start on the contract above while 2 is in review.
 
+## Amendment (2026-12-09): `setUp.next`, steps to finish outside Ziffr
+
+**Problem.** Some Packs are fed from outside Ziffr (a GitHub Action, a Spreadsheet Link, a webhook in another system). After "Start" the person holds a dashboard of empty Metrics and nothing says what to do next. `setUp.needs` is a checklist of what to have before starting, not instructions.
+
+**What a Pack declares.** An optional `setUp.next`, 1 to 5 steps, shown on the last screen under "To finish, do this". Each step:
+
+| Field | Limit | What it is |
+| --- | --- | --- |
+| `text` | required, 140 | One plain sentence |
+| `link` | optional, `https` only, 200 | A page that helps; shown in full |
+| `copy` | optional, 2,000 | Text to copy (a file or a command), shown as text |
+
+- It is a new field, so a new format version (the next one after the newest in `packages/pack`); older files keep their meaning.
+- **Placeholders** in `text` and `copy`: `{feedKey}`, `{feedUrl}` and `{workspaceName}`, filled by Ziffr and by nothing else. `{feedKey}` is allowed only when the Pack declares a Feed; the key is created at that moment, shown once on this screen, and is never part of the Pack, an export or a log. An unknown `{...}` is refused by the check.
+- **Untrusted text:** a Marketplace Pack is written by someone else. Plain text only (no HTML or formatting), the length limits above, the check for words aimed at assistants, links shown in full and never opened for the person, `copy` shown as text and never run or sent anywhere. The screen says "These steps come from the Pack's author."
+- **Waiting state:** a Metric the Pack feeds from outside (its Submitter is the Pack's Feed) shows "Waiting for the first run" on the dashboard until its first value arrives, then nothing.
+- Export as Pack keeps `setUp.next` when present. Nothing changes who may create a Feed Key: the person must already be allowed to.
+
+**Tickets** (after the tickets above): the format and its check; the last screen with the placeholders, the one-time key and the waiting state, with a security review. The GitHub Pack (spec 0096) is the first user.
+
 ## Out of scope
 
 Screens made by Pack authors, conditional questions, a quarter reminder, several dashboards in one flow, any change to who may invite, share or approve, or to a limit.
