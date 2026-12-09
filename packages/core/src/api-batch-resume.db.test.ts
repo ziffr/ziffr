@@ -185,7 +185,8 @@ describe("the day's claim of a batch is counted once", () => {
     const { actor } = await setup();
     const keyId = Number(actor.key.id);
     const before = await counted(keyId);
-    await expect(once(actor, "claim-a", { x: 1 }, async (run) => { await run.claimValues(5); throw new Error("the process died"); }, { resumable: true })).rejects.toThrow("died");
+    await expect(once(actor, "claim-a", { x: 1 }, async (run) => { await run.claimValues(5); await run.record({ status: "recorded" }); throw new Error("the process died"); }, { resumable: true })).rejects.toThrow("died");
+    // A call that took an item leaves its row (with no item taken the row is deleted and a retry starts afresh, which is not this case).
     expect((await stored(keyId, "claim-a")).claimed).toBe(true);
     await stale("claim-a");
     const seen: boolean[] = [];
