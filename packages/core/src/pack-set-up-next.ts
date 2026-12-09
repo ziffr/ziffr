@@ -9,7 +9,7 @@
 import type { Actor } from "./actor";
 import { Refused } from "./actor";
 import { db } from "./db";
-import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey } from "./feeds";
+import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey, deleteFeed } from "./feeds";
 import { packAfter } from "./pack-after";
 import { filledSteps } from "./pack-next-read";
 import type { PackNextStep } from "@ziffr/pack/set-up";
@@ -49,9 +49,15 @@ export async function makePackFeedKey(actor: Actor, installId: number): Promise<
   const fed = fedKeys(a.declarations);
   if (!a.declarations.setUp?.next?.length || fed.size === 0) throw new Refused("This Pack has no Feed to make a key for.");
   const feed = await createFeed(actor, `${a.name} (set-up)`);
-  for (const m of a.metrics) if (m.edits && fed.has(m.key)) await addFeedToMetric(actor, m.id, feed.id);
-  // A key ends within a year, the rule for every Feed Key: 364 days leaves no room for a clock that is a day out.
-  const expiresOn = new Date(Date.now() + 364 * 86_400_000).toISOString().slice(0, 10);
-  const { secret } = await createFeedKey(actor, feed.id, { name: `${a.name}: set-up`, expiresOn });
-  return { secret, expiresOn };
+  try {
+    for (const m of a.metrics) if (m.edits && fed.has(m.key)) await addFeedToMetric(actor, m.id, feed.id);
+    // A key ends within a year, the rule for every Feed Key: 364 days leaves no room for a clock that is a day out.
+    const expiresOn = new Date(Date.now() + 364 * 86_400_000).toISOString().slice(0, 10);
+    const { secret } = await createFeedKey(actor, feed.id, { name: `${a.name}: set-up`, expiresOn });
+    return { secret, expiresOn };
+  } catch (e) {
+    // No half-made Feed is left behind; the first error is the one the person hears.
+    await deleteFeed(actor, feed.id).catch(() => {});
+    throw e;
+  }
 }

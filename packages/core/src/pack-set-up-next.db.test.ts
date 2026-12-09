@@ -72,6 +72,13 @@ describe("the steps of a set-up Pack", () => {
     expect(await listFeeds(w.actor(owner))).toHaveLength(0);
   });
 
+  it("deletes the Feed again when linking it fails, and says the first error", async () => {
+    const { w, owner } = await installed(STEPS);
+    (declared.value as { metrics: { id: number }[] }).metrics[0].id = 2_000_000_000;
+    await expect(makePackFeedKey(w.actor(owner), 1)).rejects.toThrow();
+    expect(await listFeeds(w.actor(owner))).toHaveLength(0);
+  });
+
   it("refuses an install that lists no steps", async () => {
     const { w, owner } = await installed(STEPS);
     (declared.value as { declarations: { setUp: object } }).declarations.setUp = { line: "x", happens: ["y"] };
