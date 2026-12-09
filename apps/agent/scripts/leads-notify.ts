@@ -27,6 +27,6 @@ while (!stop) {
     if (r.sent || r.skipped) console.log(`mailed ${r.sent}, left ${r.skipped} to the daily summary`);
     if (r.failed) { failures++; console.error(`could not send (attempt ${failures}); retrying with backoff`); } else failures = 0;
   } catch { failures++; console.error("unexpected error; retrying with backoff"); }
-  await new Promise<void>((res) => { wake = res; setTimeout(res, nextDelayMs(intervalMs, failures)).unref(); });
+  await new Promise<void>((res) => { wake = res; setTimeout(res, nextDelayMs(intervalMs, failures)); }); // not unref'd: this timer is what keeps the service alive between passes
 }
 console.log("notify service stopped");
