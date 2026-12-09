@@ -10,7 +10,7 @@ import { checkShowcaseText } from "@ziffr/showcase";
 import { db } from "./db";
 import { runRunner } from "./showcase-cli";
 import { applyShowcase, teardownShowcase, verifyShowcase } from "./showcase-runner";
-import { sealedPatch } from "./sealed-columns";
+import { openRows, sealedPatch } from "./sealed-columns";
 import { getObservations } from "./workspace-data";
 
 const folder = resolve(dirname(fileURLToPath(import.meta.url)), "../../../docs/guides/examples/showcases/fund");
@@ -72,7 +72,8 @@ describe("Showcase verify", () => {
     const fund = all.find((w) => w.showcase_slug === "fund")!;
     const alder = all.find((w) => w.showcase_slug === "alder-software")!;
     // One value of the fund's first Metric (values are sealed: the change is sealed the way the core seals).
-    const metric = ((await must(db().from("metrics").select("id, name").eq("workspace_id", fund.id).order("id"))) as { id: number; name: string }[])[0]!;
+    // Names are sealed in the database where the Installation has a key (as on CI), so open the row to read the plain name.
+    const metric = (await openRows("metrics", fund.id, (await must(db().from("metrics").select("id, name").eq("workspace_id", fund.id).order("id"))) as { id: number; name: string }[]))[0]!;
     const obs = (await getObservations(fund.id, [metric.id]))[0]!;
     await must(db().from("observations").update(await sealedPatch("observations", fund.id, obs.id, { value: obs.value + 1 })).eq("id", obs.id));
     // One Share of Alder.
