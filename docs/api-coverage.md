@@ -220,6 +220,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `recordingOffer` (record-own-value.ts): the Metric page's Record a value form; a program submits through the API's own path
 - `recordingOffers` (record-own-value.ts): the Metrics list's Record a value forms; a program submits through the API's own path
 - `recordOwnValue` (record-own-value.ts): a person's Record a value form on the Metric page; a program submits through the API's own path (values with its Access Key)
+- `admitFormSend` (form-pace.ts): the pace of a person's sends from the web form; a program has its own limits per Access Key (calls and values)
 - `fillInValue` (fill-in.ts): the Metric's or Workflow's owner filling in for a Submitter, on the Period Record in the app; the API and the MCP Server do not fill in for anyone (spec 0046, owner's decision), and a program submits its own values with its Access Key
 - `fillInOffer` (fill-in-offer.ts): reads whom the viewer may be offered to fill in for, to draw the button in the app; changes nothing, and the API and the MCP Server do not fill in for anyone
 - `undoOffers` (undo-offer.ts): reads what the viewer may still undo, to draw the Undo button in the app; changes nothing, and a program learns it from the refusal of an Undo

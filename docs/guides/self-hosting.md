@@ -325,6 +325,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_LIMIT_VALUES_PER_WORKSPACE_PER_DAY` | Values per Workspace per day | `10000` | The values one Workspace may take in 24 hours from people and their tools: the web form, form links, replies to questions, API keys and assistants. Values sent by Feeds and pastes are counted apart (see below), so they never use up this room. 1,000 to 1,000,000; empty: 10,000. |
 | `ZIFFR_LIMIT_VALUES_PER_WORKSPACE_BULK_PER_DAY` | Feed and pasted values per Workspace per day | `100000` | The values one Workspace may take in 24 hours from all its Feeds and pastes together. Each Feed and each person pasting keep their own limit as well. 10,000 to 1,000,000; empty: 100,000. |
 | `ZIFFR_LIMIT_VALUES_PER_FORM_LINK_PER_DAY` | Values per form link per day | `300` | The values one form link may take in 24 hours. A link is for one person, so a few values per Metric a day is normal; a person who fills in many Metrics at once may need more. 20 to 100,000; empty: 300. |
+| `ZIFFR_LIMIT_FORM_VALUES_PER_PERSON_PER_MINUTE` | Values sent from the web form per person per minute | `30` | The values one person may send from a Metric's page in any 60 seconds. A person typing never reaches the default; it stops a script, which would load the server. 10 to 600; empty: 30. |
 
 **How long logs are kept**
 

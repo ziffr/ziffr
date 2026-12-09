@@ -10,6 +10,7 @@ import { attemptAsVisitor } from "@/lib/demo-write";
 import { demoTextForVisit } from "@ziffr/core/demo-text";
 import { askMeNow as coreAskMeNow, type AskNowResult } from "@ziffr/core/ask-now";
 import { recordOwnValue } from "@ziffr/core/record-own-value";
+import { admitFormSend } from "@ziffr/core/form-pace";
 import { undoOffers, type UndoOffer } from "@ziffr/core/undo-offer";
 import { undoValue } from "@ziffr/core/undo-value";
 import { Refused } from "@ziffr/core/actor";
@@ -106,15 +107,20 @@ export async function recordValue(metricId: number, input: { value: string; brea
   // A visitor's texts (the total, the Breakdown's labels) go through the text rules first (spec 0051).
   return attempt(() => inDemoVisit("series-actions:recordValue", async (visiting) => {
     const actor = await currentActor();
-    const r = await recordOwnValue(actor, Number(metricId), {
-      value: demoTextForVisit(visiting, String(input?.value ?? ""), "name"), breakdown: demoTextForVisit(visiting, String(input?.breakdown ?? ""), "message"), period: input?.period ? String(input.period) : undefined,
-      // The demo keeps no notes.
-      note: !visiting && typeof input?.note === "string" ? input.note : undefined,
-    });
-    revalidatePath("/", "layout");
-    // The value is recorded whatever happens here: without an offer the Metric's page still has the button.
-    const [undo] = r.ok && input?.period ? await undoOffers(actor, Number(metricId), String(input.period)).catch((e) => { console.error("What may be undone could not be read:", e); return []; }) : [];
-    return { ok: r.ok, detail: r.detail, ...(r.valueNote?.saved === false ? { noteKept: true } : {}), ...(r.ask ? { ask: r.ask } : {}), ...(undo ? { undo } : {}) };
+    // Each send re-renders the page on the server, the costly part: a person's pace is held before any of it (core/form-pace.ts).
+    const pace = await admitFormSend(actor);
+    if (!pace.ok) return { error: pace.message };
+    try {
+      const r = await recordOwnValue(actor, Number(metricId), {
+        value: demoTextForVisit(visiting, String(input?.value ?? ""), "name"), breakdown: demoTextForVisit(visiting, String(input?.breakdown ?? ""), "message"), period: input?.period ? String(input.period) : undefined,
+        // The demo keeps no notes.
+        note: !visiting && typeof input?.note === "string" ? input.note : undefined,
+      });
+      revalidatePath("/", "layout");
+      // The value is recorded whatever happens here: without an offer the Metric's page still has the button.
+      const [undo] = r.ok && input?.period ? await undoOffers(actor, Number(metricId), String(input.period)).catch((e) => { console.error("What may be undone could not be read:", e); return []; }) : [];
+      return { ok: r.ok, detail: r.detail, ...(r.valueNote?.saved === false ? { noteKept: true } : {}), ...(r.ask ? { ask: r.ask } : {}), ...(undo ? { undo } : {}) };
+    } finally { pace.done(); }
   }));
 }
 

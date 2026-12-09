@@ -285,11 +285,14 @@ Generated from the code, with the range each may be set to and its normal value 
 | `ZIFFR_LIMIT_VALUES_PER_WORKSPACE_PER_DAY` | Values per Workspace per day | 1,000 to 1,000,000 | 10,000 | The values one Workspace may take in 24 hours from people and their tools: the web form, form links, replies to questions, API keys and assistants. Values sent by Feeds and pastes are counted apart (see below), so they never use up this room. |
 | `ZIFFR_LIMIT_VALUES_PER_WORKSPACE_BULK_PER_DAY` | Feed and pasted values per Workspace per day | 10,000 to 1,000,000 | 100,000 | The values one Workspace may take in 24 hours from all its Feeds and pastes together. Each Feed and each person pasting keep their own limit as well. |
 | `ZIFFR_LIMIT_VALUES_PER_FORM_LINK_PER_DAY` | Values per form link per day | 20 to 100,000 | 300 | The values one form link may take in 24 hours. A link is for one person, so a few values per Metric a day is normal; a person who fills in many Metrics at once may need more. |
+| `ZIFFR_LIMIT_FORM_VALUES_PER_PERSON_PER_MINUTE` | Values sent from the web form per person per minute | 10 to 600 | 30 | The values one person may send from a Metric's page in any 60 seconds. A person typing never reaches the default; it stops a script, which would load the server. |
 <!-- /generated:sending-limits -->
 
 An Installation whose API keys together send more than 10,000 values a day should raise the Workspace limit.
 
 Alerts per person and Alert messages per person per day are ceilings: a Workspace's Owners may lower them for their Workspace and each person for themselves, never raise them (see [Workspace settings](16-workspace-settings.md#limits)). If you lower a ceiling below what a Workspace set, the lower one applies.
+
+A person can also have only two sends from a Metric's page under way at once; a third is refused with "Slow down a little: try again in 2 seconds" and nothing is recorded.
 
 None of them can be switched off: a number outside the range is refused with its range, and a wrong value on the server is ignored in favour of the normal one. They are the same for every Workspace, whatever its Metrics limit, and Ziffr Cloud never changes them. Lowering one never deletes or stops what already exists: a Workspace with more Webhooks than you now allow keeps them and only cannot add new ones; messages already waiting are sent as the new limit allows. A change takes effect within seconds, without a restart. Limits the database itself enforces, such as how many values a Metric takes in a day, are not set here.
 
