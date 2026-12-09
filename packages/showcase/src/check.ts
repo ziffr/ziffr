@@ -418,6 +418,7 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
       const sharey = a.kind === "share_of_target" || a.kind === "changed_more";
       if (level && typeof a.value !== "number") add(k, `${at}.value`, { message: `The Alert “${s80(String(a.kind))}” needs a \`value\`.`, fix: "Give the level." });
       if (sharey && typeof a.share !== "number") add(k, `${at}.share`, { message: `The Alert “${s80(String(a.kind))}” needs a \`share\` in percent.`, fix: "Give the share." });
+      if (a.kind === "missing_after_due" && typeof a.metric === "string" && !metrics.some((m) => m.id === a.metric && typeof m.workflow === "string")) add(k, `${at}.metric`, { message: "A missing_after_due Alert needs a Metric that runs through a Workflow (it has the Due Date).", fix: "Give the Metric a `workflow`." });
       if (!level && a.value !== undefined) add(k, `${at}.value`, { message: "`value` belongs to at_or_above and below.", fix: "Remove it." });
       if (!sharey && a.share !== undefined) add(k, `${at}.share`, { message: "`share` belongs to share_of_target and changed_more.", fix: "Remove it." });
     });

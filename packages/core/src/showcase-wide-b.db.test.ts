@@ -31,7 +31,7 @@ const checked = checkShowcase({
     ],
     workflows: [{ id: "close", name: "Monthly close", template: "monthly-close", approvers: ["di"], asking: { days: "weekdays", hour: 9 } }],
     standIns: [{ metric: "sales", submitter: "bo", standIn: "cy", awayFromDay: -3, awayToDay: 3 }],
-    alerts: [{ metric: "sales", by: "ana", kind: "below", value: 12 }, { metric: "north", kind: "missing_after_due" }],
+    alerts: [{ metric: "sales", by: "ana", kind: "below", value: 12 }, { metric: "sales", kind: "missing_after_due" }],
     history: {
       prompts: [
         { metric: "sales", person: "bo", periodsAgo: 2, answeredAfterDays: 2, source: "mail", reminders: [{ afterDays: 1 }, { afterDays: 2, state: "skipped" }] },
@@ -101,14 +101,14 @@ describe("Showcase File widening B", () => {
     await must(db().from("workflows").update({ config: { ...flow.config, dueWorkingDays: flow.config.dueWorkingDays + 1 } }).eq("id", flow.id));
     await must(db().from("alerts").update({ delivery: "email" }).eq("workspace_id", id).eq("kind", "below"));
     await must(db().from("prompts").update({ answered_at: null }).eq("workspace_id", id).eq("metric_id", sales.id).not("answered_at", "is", null));
-    await must(db().from("actions").update({ status: "closed" }).eq("workspace_id", id).eq("purpose", "approval").eq("status", "open"));
-    await must(db().from("actions").update({ status: "closed" }).eq("workspace_id", id).eq("kind", "task").is("purpose", null));
+    await must(db().from("actions").update({ created_at: "2026-01-01T09:00:00Z" }).eq("workspace_id", id).eq("purpose", "approval").eq("status", "open"));
+    await must(db().from("actions").update({ due_date: "2030-01-01" }).eq("workspace_id", id).eq("kind", "task").is("purpose", null));
     await must(db().from("tokens").update({ stand_in_id: null }).eq("workspace_id", id).eq("metric_id", sales.id).not("stand_in_id", "is", null));
     const r = await verifyShowcase(admin, ID, file, ctx);
     expect(r.ok).toBe(false);
     const paths = r.differences.map((d) => d.path);
     for (const part of [".workflows[Monthly close].dueWorkingDays", ".alerts[", ".history.prompts[", ".history.approvals[", ".history.threads[", ".standIns["]) expect(paths.some((p) => p.includes(part)), part).toBe(true);
     // Nothing else is named: no Metric, value, Share or person differs.
-    expect(paths.every((p) => /\.(workflows|alerts|history|standIns)\[/.test(p))).toBe(true);
+    expect(paths.filter((p) => !/\.(workflows|alerts|history\.\w+|standIns)\[/.test(p))).toEqual([]);
   });
 });
