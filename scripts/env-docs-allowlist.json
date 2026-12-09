@@ -29,8 +29,9 @@
   "ZIFFR_PPTX_OUT": "CI only: a folder the deck file test writes its sample files to, which scripts/pptx-validate.sh then checks.",
   "ZIFFR_RELEASE_PUBLISHED_TAGS": "Test only: stands in for GitHub's list of published tags in the release script's tests.",
   "ZIFFR_SLIDES_PART": "CI only: runs one part (such as 2/3) of the slide design checks.",
-  "ZIFFR_SLIDE_PICTURES": "Dev only: a folder the slide design check saves pictures of the slides to.",
   "ZIFFR_SLIDE_FAULTS": "Dev only: a file the slide check appends every fault found with hard numbers to.",
+  "ZIFFR_SLIDE_PICTURES": "Dev only: a folder the slide design check saves pictures of the slides to.",
+  "ZIFFR_STATS_URL": "Hosted Ziffr only: the /api/event address of its own Plausible, where a started trial is counted (packages/core/src/trial-count.ts). Unset on self-hosted Installations, which send nothing.",
   "ZIFFR_STRESS_SHEET": "Dev only: a picture file the slide check puts the hardest cases into, side by side.",
   "ZIFFR_TEST_SECRET": "Test only: a made-up secret the Extension checks' test uses to see that a secret never shows in a report.",
   "ZIFFR_TRIAL_LIMIT_OTHER": "Test only: an example of a name that is not a Trial Limit."

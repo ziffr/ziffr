@@ -30,6 +30,7 @@ import { STARTER_THEME } from "./standard-themes";
 import { workspaceLook } from "./workspace-look";
 import { publicLook } from "./brand-logo";
 import { assertMayStart, createTrialWorkspace, trialSettingsInEffect } from "./trials";
+import { countTrialStarted } from "./trial-count";
 import { organisationHasPaidPlan, settlePaidPlanOfWorkspace } from "./paid-plan";
 import { assertMayOwnDefault } from "./workspace-limits";
 import { stripOutsideContent, widgetWithoutOutside } from "./deck-content";
@@ -487,6 +488,8 @@ export async function createWorkspace(personId: string, name: string, organisati
   const ws = trial ? { id: await createTrialWorkspace(personId, title, trial, chosen) } : await plainWorkspace(personId, title, chosen ?? joins ?? undefined, paid);
   // The plan may have become paid while the trial was being made.
   if (trial) await settlePaidPlanOfWorkspace(ws.id);
+  // Hosted Ziffr counts started trials in its own statistics (never awaited: it must not slow or fail making a Workspace).
+  if (trial) void countTrialStarted();
   // Its Workspace Key before anything is written to it (spec 0028). A key that cannot be made now is made when first
   // needed, so the workspace is not refused for it.
   try {
