@@ -1,5 +1,6 @@
 // The file a Pack Draft is handed over as (spec 0073, ticket 9; GLOSSARY: Pack Draft): Ziffr sets the id, the version,
 // the lowest format and the Ziffr it needs.
+import { NEXT_SINCE } from "@ziffr/pack";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TAGS_SINCE } from "@ziffr/pack/pack-tag";
@@ -29,6 +30,7 @@ describe("what a Pack's content asks of its file", () => {
     ["Pack Tags raise the Ziffr and keep the format", { tags: ["Sales"] }, "ziffr.pack/1", ">=0.22"],
     ["a later minimum stays", { tags: ["Sales"], ziffr: ">=1.0" }, "ziffr.pack/1", ">=1.0"],
     ["a widget and Pack Tags", { tags: ["Sales"], contents: { widgets: [{}] } }, "ziffr.pack/4", ">=0.22"],
+    ["steps to finish outside Ziffr need the newest format", { setUp: { next: [{ text: "Do it." }] }, contents: { widgets: [{}] } }, "ziffr.pack/5", ">=0.34"],
   ])("%s", (_name, change, format, ziffr) => {
     const held = pack(change);
     holdToContent(held);
@@ -55,6 +57,12 @@ describe("the prepared file", () => {
     const { file } = preparedPackFile({ ...doc("finance"), ziffr: ">=0.12", contents: { ...doc("finance").contents, themes: [{ key: "light", theme }] } } as Doc);
     expect(theme.format).toBe("ziffr.theme/3");
     expect(JSON.parse(file).ziffr).toBe(`>=${THEME_3_SINCE}`);
+    expect(checkPack(file).ok).toBe(true);
+  });
+  it("writes ziffr.pack/5 only for a Pack with steps to finish outside Ziffr, and keeps them", () => {
+    const steps = [{ text: "Add the file to your repository.", link: "https://example.com/help", copy: "name: send" }];
+    const { file } = preparedPackFile({ ...doc("workspace-usage"), ziffr: ">=0.12", setUp: { line: "Sets it up.", happens: ["It runs."], next: steps } } as Doc);
+    expect(JSON.parse(file)).toMatchObject({ format: "ziffr.pack/5", ziffr: `>=${NEXT_SINCE}`, setUp: { next: steps } });
     expect(checkPack(file).ok).toBe(true);
   });
   it("asks for the first Ziffr that reads Pack Tags when it has some", () => {

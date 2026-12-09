@@ -248,6 +248,8 @@ export async function savePackDraftSetUp(actor: Actor, id: string, input: unknow
   const doc = parsed(draft, "its set-up questions cannot be written");
   const picked = new Map(metricsOf(doc).filter(isSent).map((m) => [m.key, m.key]));
   const made = withSetUp(unasked(doc), picked, x.setUp);
+  // The steps to finish outside Ziffr (`setUp.next`) are not a field of this form: they stay as the file has them.
+  if (made.pack.setUp && doc.setUp?.next) made.pack.setUp = { ...made.pack.setUp, next: doc.setUp.next };
   const next = written(made.pack);
   const checked = checkPack(next);
   if (!checked.ok) {
