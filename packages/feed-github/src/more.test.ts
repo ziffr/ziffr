@@ -16,7 +16,7 @@ const answers = (routes: Record<string, { status?: number; body?: unknown; heade
   const h = (r as { headers?: Record<string, string> }).headers ?? {};
   return { ok: status < 400, status, json: async () => r.body, headers: { get: (n: string) => h[n] ?? null } };
 };
-const settings = (trafficToken = "") => ({ repo: "a/b", githubToken: "gh", trafficToken });
+const settings = (trafficToken = "", securityAlerts = false) => ({ repo: "a/b", githubToken: "gh", trafficToken, securityAlerts });
 const feedWith = (fetcher: Fetcher, trafficToken = "tt", lines: string[] = []) => {
   const extras = githubExtras(githubCaller(settings(trafficToken), { fetcher }), settings(trafficToken), { log: (l) => lines.push(l), wait: async () => {}, now: () => NOW });
   return githubFeed(async () => figuresFrom({}, []), undefined, extras);
