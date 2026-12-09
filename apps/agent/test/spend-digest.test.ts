@@ -30,11 +30,12 @@ describe("spend lines and alerts in the daily mail", () => {
     expect(String(t.sent[0].text)).toContain("Chat agent spend yesterday: $0.12 of $5.00 (2%)");
     expect(String(t.sent[0].subject)).toBe("Ziffr chat: 1 new lead");
   });
-  it("sends no mail for zero leads and no event, even with spend", async () => {
+  it("still sends the cost report for zero leads and no event (the daily mail always goes out)", async () => {
     const db = openDb(":memory:"), t = recorder();
     db.prepare("INSERT INTO daily (day, cost_usd, calls) VALUES (?,?,1)").run(new Date(T - DAY).toISOString().slice(0, 10), 3);
     expect(await runDigest(db, t, cfg, T)).toEqual({ sent: 0 });
-    expect(t.sent).toEqual([]);
+    expect(t.sent).toHaveLength(1);
+    expect(String(t.sent[0].text)).toContain("$3.00");
   });
   it("sends a spend-only mail when a 50% or 80% alert is waiting, once", async () => {
     const db = openDb(":memory:"), t = recorder();
@@ -48,7 +49,8 @@ describe("spend lines and alerts in the daily mail", () => {
     expect(body).toContain("passed 50%");
     expect(body).toContain("passed 80%");
     await runDigest(db, t, cfg, T + 1);
-    expect(t.sent.length).toBe(1);
+    expect(t.sent.length).toBe(2); // the daily mail always goes out, but the alert is reported once
+    expect(String(t.sent[1].text)).not.toContain("passed 50%");
   });
   it("says clearly, with the time, that the daily cap or the kill switch tripped", async () => {
     const db = openDb(":memory:"), t = recorder();
