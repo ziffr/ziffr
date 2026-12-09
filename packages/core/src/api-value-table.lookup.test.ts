@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 const submit = vi.hoisted(() => vi.fn());
-vi.mock("./api-submissions", () => ({ submitObservations: submit }));
+vi.mock("./api-submissions", () => ({ submitObservations: submit, resumedResults: (progress: { done?: unknown[] } | undefined, max: number) => (Array.isArray(progress?.done) ? progress.done.slice(0, max) : []) }));
 import { submitValueTable } from "./api-value-table";
 
 const actor = { workspaceId: "w", personId: "p", key: { id: "1", scopes: ["values:submit"] } } as never;
