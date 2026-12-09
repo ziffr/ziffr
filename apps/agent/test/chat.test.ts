@@ -153,6 +153,17 @@ describe("the friendly stay-in-touch offer", () => {
     expect((await twoTurns(cx)).ctas.length).toBe(1);
     expect((await twoTurns(cx)).ctas).toEqual([]);
   });
+  it("tells the model when the offer was NOT shown, and when it was", async () => {
+    const search = { type: "tool_use", id: "q", name: "search_docs", input: { query: "docker" } };
+    const results = (c: ReturnType<typeof stub>) => JSON.stringify(c.calls[1].messages.at(-1));
+    const dropped = stub([msg([search, stay()], "tool_use"), msg([text("ok")], "end_turn")]);
+    await ask(setup(dropped), "hello what is this"); // first turn: the code rules drop it
+    expect(results(dropped)).toContain("NOT shown");
+    const shown = stub([msg([search, stay()], "tool_use"), msg([text("ok")], "end_turn")]);
+    await twoTurns(setup(shown));
+    expect(results(shown)).not.toContain("NOT shown");
+    expect(results(shown)).toContain("Shown to the visitor");
+  });
   it("is dropped when another next step comes with it, which stays", async () => {
     const c = stub([msg([text("Try it."), { type: "tool_use", id: "t", name: "suggest_next_step", input: { kind: "trial" } }, stay()], "tool_use")]);
     expect((await twoTurns(setup(c))).ctas.map((x) => x.kind)).toEqual(["trial"]);

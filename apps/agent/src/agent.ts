@@ -130,11 +130,12 @@ async function answerInner(deps: AgentDeps, turns: readonly Turn[]): Promise<Age
     const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n").trim();
     const uses = res.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
     // Next steps are chosen only through the strict tool and made here; a duplicate or a choice beyond the limit is dropped.
+    const shown = new Set<string>();
     const takeCtas = (): void => {
       for (const u2 of uses.filter((x) => x.name === "suggest_next_step")) {
         const c = resolveCta(u2.input, kinds, deps.bookingUrl, videos, deps.consent);
         if (c?.kind === "stay_in_touch" && !deps.stayInTouchAllowed) continue;
-        if (c && r.ctas.length < MAX_CTAS && !r.ctas.some((x) => x.kind === c.kind && x.videoId === c.videoId)) r.ctas.push(c);
+        if (c && r.ctas.length < MAX_CTAS && !r.ctas.some((x) => x.kind === c.kind && x.videoId === c.videoId)) { r.ctas.push(c); shown.add(u2.id); }
       }
     };
     // Text with only next-step calls needs no second model call: the answer is complete.
@@ -160,7 +161,7 @@ async function answerInner(deps: AgentDeps, turns: readonly Turn[]): Promise<Age
         r.sources.push(...hits.map((h) => h.path));
         return { type: "tool_result", tool_use_id: u2.id, content: hits.length ? hits.map((h) => `Source: ${h.path}\n## ${h.heading}\n${h.text}`).join("\n\n---\n\n") : "No results." };
       }
-      if (u2.name === "suggest_next_step") return { type: "tool_result", tool_use_id: u2.id, content: "Shown to the visitor. Now answer in words, without mentioning it." };
+      if (u2.name === "suggest_next_step") return { type: "tool_result", tool_use_id: u2.id, content: shown.has(u2.id) ? "Shown to the visitor. Now answer in words, without mentioning it." : "NOT shown to the visitor (not allowed now, or already shown). Answer in words and do not mention it." };
       return { type: "tool_result", tool_use_id: u2.id, content: "Unknown tool.", is_error: true };
     });
     messages.push({ role: "user", content: results });
