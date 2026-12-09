@@ -166,6 +166,8 @@ On hosted Ziffr, the Billing Owner has **Change plan** on the card (**Upgrade** 
 
 On hosted Ziffr, the Billing Owner also sees **Billing and invoices** on the card (not on a trial); other Owners do not, and Admins see the card without it. It and the plans are Ziffr Cloud's, where you book, change or cancel the Plan and see invoices; Ziffr hands you over with a token that works for five minutes and knows only the Workspace, its name and your address. Ziffr never holds payment details. While the Workspace is a trial or on the default limit, the Billing Owner also reaches the plans with **Upgrade** in the menu (see [the Upgrade box](07-getting-started.md#the-upgrade-box)).
 
+After billing moved to you while a paid plan runs, open **Billing and invoices** once: from then on invoices and emails about the plan come to you. The card stays until you change it there.
+
 **To cancel a paid plan**, the Billing Owner presses **Cancel plan** on the card and confirms on the cancel page that opens. The card then says **Ends on** the day, and the button reads **Keep my plan**: it opens the billing page, where you can take the plan up again before that day.
 
 A plan that covers several Workspaces is managed in the one that bought it: only that Workspace's Billing Owner changes or cancels it or opens its billing. In the others the card says **This plan is managed in** that Workspace (or in another Workspace of your Organisation, if you are not in it) and has no buttons for it. If that Workspace is deleted, each Workspace's Billing Owner has the buttons again.

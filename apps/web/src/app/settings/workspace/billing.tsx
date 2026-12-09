@@ -30,6 +30,7 @@ export function BillingSection({ me, billingOwner, pending, owners }: { me: stri
         </p>
         {mayOffer && <Button variant="link" className="min-h-11 px-0 text-foreground underline md:min-h-8" aria-expanded={handing} onClick={() => setHanding(!handing)}>Hand over billing</Button>}
       </div>
+      {mine && <p className="text-sm text-muted-foreground">If you took billing over with a paid plan running, open <span className="font-medium">Billing and invoices</span> on Plan and billing once: invoices then come to you, and you can change the card there.</p>}
       {pending && (
         <p className="text-sm">{offeredToMe ? "Billing is offered to you." : <>Billing is offered to <span className="font-medium">{pending.name}</span>, who has not answered yet.</>}</p>
       )}
