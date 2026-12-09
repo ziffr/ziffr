@@ -71,7 +71,7 @@ export function ctaRules(videos: readonly Video[]): string {
   const lines = [
     "- Next steps: you may call suggest_next_step, at most twice per answer, only when the visitor shows buying, trying or learning intent. Never on the first message of a plain factual question. The button is made for you: never mention the tool or buttons, never write a link for it, and still answer in words.",
   ];
-  if (videos.length) lines.push("- Videos you may offer with suggest_next_step (kind video, by id):", ...videos.map((v) => `  - ${v.id}: ${v.title} (${v.topic})`));
+  if (videos.length) lines.push("- When the visitor asks to see, watch or learn how something works and one of these videos matches the topic, call suggest_next_step with kind video and that id (pick the best match, at most one). Videos, by id:", ...videos.map((v) => `  - ${v.id}: ${v.title} (${v.topic})`));
   return lines.join("\n");
 }
 

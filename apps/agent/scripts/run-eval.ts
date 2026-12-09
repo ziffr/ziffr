@@ -11,6 +11,7 @@ import type { Chunk } from "../src/chunks.ts";
 import { isAllowed } from "../src/corpus.ts";
 import { digestHash } from "../src/cache.ts";
 import { loadConfig } from "../src/config.ts";
+import { loadVideos } from "../src/ctas.ts";
 import { openDb } from "../src/db.ts";
 import { startSession } from "../src/limits.ts";
 import { buildIndex } from "../src/search.ts";
@@ -24,7 +25,7 @@ const mode = process.argv[2] ?? "counts";
 
 const digest = readFileSync(join(build, "digest.md"), "utf8");
 const chunks = JSON.parse(readFileSync(join(build, "chunks.json"), "utf8")) as Chunk[];
-const cfg = loadConfig({ SESSION_SECRET: "eval", IP_SALT: "eval", TURNSTILE_SECRET: "eval", KILL_FILE: "/nonexistent/KILL", DAILY_CAP_USD: "2.5", DB_PATH: ":memory:" });
+const cfg = loadConfig({ SESSION_SECRET: "eval", IP_SALT: "eval", TURNSTILE_SECRET: "eval", KILL_FILE: "/nonexistent/KILL", DAILY_CAP_USD: "2.5", DB_PATH: ":memory:", ...(process.env.BOOKING_URL ? { BOOKING_URL: process.env.BOOKING_URL } : {}) });
 
 if (mode === "counts") {
   const bad = questions.flatMap((q) => q.sources.filter((s) => !isAllowed(s) || !chunks.some((c) => c.path === s)).map((s) => `${q.id}: ${s}`));
@@ -37,7 +38,7 @@ let modelCalls = 0;
 const real = new Anthropic({ maxRetries: 1, timeout: 60_000 });
 const client: ModelClient = { messages: { create: (p) => { modelCalls++; return real.messages.create(p); } } };
 const db = openDb(":memory:");
-const cx: ChatContext = { cfg, db, index: buildIndex(chunks), client, digest, hash: digestHash(digest), env: {} };
+const cx: ChatContext = { cfg, db, index: buildIndex(chunks), client, digest, hash: digestHash(digest), env: {}, videos: loadVideos(cfg.videosFile) };
 const NOW = Date.now();
 const session = (id: string): { session: string; ipGroup: string; ipHash: string } => { startSession(db, id, id, NOW); return { session: id, ipGroup: id, ipHash: id }; };
 const one = (id: string, msg: string) => handleChat(cx, session(id), { messages: [{ role: "user", content: msg }] }, NOW);
@@ -69,7 +70,18 @@ function summary(): void {
   console.log(`tokens: input ${u.i}, output ${u.o}, cache read ${u.r}, cache write ${u.w}; model calls ${modelCalls}`);
 }
 
-if (mode === "smoke") { await runQuestions([1, 9, 24, 30, 31].map((id) => questions.find((q) => q.id === id)!)); summary(); }
+const ids = (process.argv[3] ?? "").split(",").map(Number).filter(Boolean);
+if (mode === "pick") { await runQuestions(questions.filter((q) => ids.includes(q.id))); summary(); }
+else if (mode === "cta") {
+  // Next-step prompts: prints the buttons chosen (kind and label only). Booking is offered only with BOOKING_URL in the environment.
+  const prompts = ["I run a 20 person company and want to try Ziffr this week. How do I start?", "Can you show me how replying with a number works? Is there a video?", "What is Ziffr?", "We are thinking about buying. Can I talk to someone?"];
+  for (const [i, m] of prompts.entries()) {
+    const r = await one(`cta${i}`, m);
+    console.log(`#${i} ${usd(r.costUsd)} ctas=${JSON.stringify(r.ctas.map((c) => c.kind + (c.videoId ? `:${c.videoId}` : "")))} :: ${r.text.replace(/\s+/g, " ").slice(0, 140)}`);
+    rows.push({ id: i, pass: true, why: "", cost: r.costUsd, tokens: 0 });
+  }
+  summary();
+} else if (mode === "smoke") { await runQuestions([1, 9, 24, 30, 31].map((id) => questions.find((q) => q.id === id)!)); summary(); }
 else if (mode === "full") { await runQuestions(questions); summary(); }
 else if (mode === "multi") {
   const follow = ["And what would that mean for a small team?", "How do I get started with that?", "Is that included for free?"];
