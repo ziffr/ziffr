@@ -1,0 +1,1896 @@
+{
+  "format": "ziffr.pack/5",
+  "id": "ziffr/github-repository",
+  "name": "GitHub repository",
+  "version": "1.0.0",
+  "summary": "Keeps the record of a GitHub repository: stars, traffic, downloads, code, issues, pull requests and builds, sent by a GitHub Action, with a dashboard. Counts only.",
+  "author": {
+    "name": "Ziffr"
+  },
+  "license": "CC-BY-4.0",
+  "ziffr": ">=0.34",
+  "listing": {
+    "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
+  },
+  "setUp": {
+    "line": "Your repository's numbers, kept day by day, without anyone typing them.",
+    "happens": [
+      "A GitHub Action in your repository sends the counts every day",
+      "A dashboard and a review deck show popularity, traffic, code, issues and builds",
+      "Figures GitHub does not give are left empty, never shown as zero",
+      "Each week a Snapshot of the dashboard is sent to the people you choose"
+    ],
+    "needs": [
+      "A GitHub repository you can add a workflow file to",
+      "A Feed with a Feed Key in this Workspace",
+      "Room for 31 Metrics: the Free plan holds 10, so tick the ones you want most"
+    ],
+    "next": [
+      {
+        "text": "Store the Feed Key shown on this screen as a repository secret named ZIFFR_FEED_KEY."
+      },
+      {
+        "text": "Add a repository variable named ZIFFR_URL: the address you open Ziffr at, with nothing after the host name."
+      },
+      {
+        "text": "Save this file in your repository as .github/workflows/ziffr-github-feed.yml.",
+        "link": "https://github.com/ziffr/ziffr/blob/main/docs/guides/github-feed.md",
+        "copy": "# Ziffr GitHub Feed: sends this repository's numbers to your Ziffr Workspace.\n# Save as .github/workflows/ziffr-github-feed.yml. Guide: docs/guides/github-feed.md\nname: Ziffr GitHub Feed\non:\n  schedule:\n    - cron: \"17 5 * * *\"\n  release:\n    types: [published]\n  workflow_dispatch:\n    inputs:\n      backfill:\n        description: \"First run: days of history to fill (52 is a good start)\"\n        default: \"0\"\npermissions:\n  contents: read\njobs:\n  send:\n    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    steps:\n      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4\n        with:\n          node-version: 22\n      - name: Send the numbers\n        env:\n          # Secrets: ZIFFR_FEED_KEY (needed), ZIFFR_TRAFFIC_TOKEN (optional, for traffic).\n          # Variables: ZIFFR_URL (your Ziffr address), ZIFFR_SECURITY (optional, 1 sends dependency alerts).\n          ZIFFR_GITHUB_FEED_KEY: ${{ secrets.ZIFFR_FEED_KEY }}\n          ZIFFR_GITHUB_FEED_URL: ${{ vars.ZIFFR_URL }}\n          ZIFFR_GITHUB_TRAFFIC_TOKEN: ${{ secrets.ZIFFR_TRAFFIC_TOKEN }}\n          ZIFFR_GITHUB_SECURITY: ${{ vars.ZIFFR_SECURITY }}\n          GITHUB_TOKEN: ${{ github.token }}\n          BACKFILL: ${{ inputs.backfill || '0' }}\n        run: |\n          case \"$BACKFILL\" in *[!0-9]*) echo \"backfill must be a number\"; exit 1;; esac\n          # Replace 0.34.0 with the Ziffr version you use.\n          npx -y @ziffr/feed-github@0.34.0 run --backfill \"$BACKFILL\"\n"
+      },
+      {
+        "text": "For traffic, make a read-only token for this one repository and store it as a secret named ZIFFR_TRAFFIC_TOKEN."
+      },
+      {
+        "text": "Run the workflow once by hand and enter 52 as the days of history to fill."
+      }
+    ]
+  },
+  "guide": {
+    "whatItsFor": [
+      {
+        "type": "text",
+        "text": "For anyone with a GitHub repository, public or private. A GitHub Action in the repository reads GitHub and sends counts to this Workspace every day, so the numbers GitHub throws away, such as traffic after 14 days and release downloads, are kept. Ziffr never calls GitHub and holds no GitHub token. Counts only: no names, no logins."
+      }
+    ],
+    "beforeYouStart": [
+      {
+        "type": "list",
+        "items": [
+          "A GitHub repository you can add a workflow file to.",
+          "A **Feed** with a Feed Key in this Workspace: the last screen makes one for you.",
+          "Room for 31 Metrics. The Free plan allows ten; the guide for the GitHub Feed names the ten that are the best start."
+        ]
+      }
+    ],
+    "questions": [
+      {
+        "type": "heading",
+        "text": "Why is a figure empty?"
+      },
+      {
+        "type": "text",
+        "text": "Traffic needs a token of your own, because GitHub's built-in one cannot read it. A figure GitHub will not give is left empty and never shown as zero. Open dependency alerts are not part of this Pack: they list weak spots, and a shared dashboard would show them."
+      }
+    ]
+  },
+  "contents": {
+    "metrics": [
+      {
+        "key": "stars",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub stars",
+          "description": "Stars of the repository at the end of the day.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it. Earlier days are filled from the dates of the newest 1,000 stars.",
+          "category": "GitHub",
+          "period": "day",
+          "aggregation": "last",
+          "polarity": "higher",
+          "unit": "stars",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "forks",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub forks",
+          "description": "Forks of the repository at the end of the day.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it. Earlier days are filled from the forks that still exist.",
+          "category": "GitHub",
+          "period": "day",
+          "aggregation": "last",
+          "polarity": "higher",
+          "unit": "forks",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "watchers",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub watchers",
+          "description": "People watching the repository, as a count.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub keeps no history of watchers, so a day the Feed did not run stays empty.",
+          "category": "GitHub",
+          "period": "day",
+          "aggregation": "last",
+          "polarity": "higher",
+          "unit": "watchers",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "views",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub views",
+          "description": "Page views of the repository that day.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub keeps traffic for 14 days; the first run fills those. Needs the traffic token.",
+          "category": "GitHub",
+          "period": "day",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "views",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "unique-visitors",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub unique visitors",
+          "description": "People who viewed the repository that day.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub keeps traffic for 14 days. Needs the traffic token.",
+          "category": "GitHub",
+          "period": "day",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "visitors",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "clones",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub clones",
+          "description": "Clones of the repository that day.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub keeps traffic for 14 days. Needs the traffic token.",
+          "category": "GitHub",
+          "period": "day",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "clones",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "unique-cloners",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub unique cloners",
+          "description": "People who cloned the repository that day.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub keeps traffic for 14 days. Needs the traffic token.",
+          "category": "GitHub",
+          "period": "day",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "cloners",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "top-referrers",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub top referrers",
+          "description": "Views from the sites that send most, over the last 14 days, split by site (a Breakdown).",
+          "calculationNote": "Split by referring site; the site names are seen by everyone who sees this Metric. The GitHub Feed reads this in your repository and sends it. Needs the traffic token.",
+          "category": "GitHub",
+          "period": "day",
+          "aggregation": "last",
+          "polarity": "higher",
+          "unit": "views",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "top-pages",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub top pages",
+          "description": "Views of the pages seen most, over the last 14 days, split by page path (a Breakdown).",
+          "calculationNote": "Split by page path; the paths are seen by everyone who sees this Metric, so leave it out for a private repository that names something private. The GitHub Feed reads this in your repository and sends it. Needs the traffic token.",
+          "category": "GitHub",
+          "period": "day",
+          "aggregation": "last",
+          "polarity": "higher",
+          "unit": "views",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "downloads",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub downloads",
+          "description": "Downloads of all release files, all releases, counted by GitHub, split by release and file (a Breakdown).",
+          "calculationNote": "Every download counts, including bots, mirrors and retries, so read it as interest, not as Installations. Cumulative as of the day; GitHub keeps no history, so a missed day stays empty.",
+          "category": "GitHub",
+          "period": "day",
+          "aggregation": "last",
+          "polarity": "higher",
+          "unit": "downloads",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "releases-published",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub releases published",
+          "description": "Releases published in the period.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it. Earlier days are filled from the release dates.",
+          "category": "GitHub",
+          "period": "day",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "releases",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "commits",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub commits",
+          "description": "Commits in the week.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it. About a year of weeks is filled on the first run.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "commits",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "lines-added",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub lines added",
+          "description": "Lines added in the week.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it. About a year of weeks is filled on the first run.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "lines",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "lines-removed",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub lines removed",
+          "description": "Lines removed in the week.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it. About a year of weeks is filled on the first run.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "lines",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "active-contributors",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub active contributors",
+          "description": "How many people committed in the week, as a count.",
+          "calculationNote": "A count only: no names and no logins are kept. The GitHub Feed reads this in your repository and sends it.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "last",
+          "polarity": "higher",
+          "unit": "people",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "issues-opened",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub issues opened",
+          "description": "Issues opened in the week.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "issues",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "issues-closed",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub issues closed",
+          "description": "Issues closed in the week.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "issues",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "issues-open",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub issues open",
+          "description": "Issues open at the end of the week.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub gives no history of this, so it starts with the first run.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "last",
+          "polarity": "lower",
+          "unit": "issues",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "issues-first-answer-hours",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub issues first answer (hours)",
+          "description": "Median hours from an issue being opened to the first answer, for issues opened in the week.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "average",
+          "polarity": "lower",
+          "unit": "hours",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 1,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "issues-close-hours",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub issues close (hours)",
+          "description": "Median hours from an issue being opened to it being closed, for issues closed in the week.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "average",
+          "polarity": "lower",
+          "unit": "hours",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 1,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "prs-opened",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub PRs opened",
+          "description": "Pull requests opened in the week.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "pull requests",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "prs-merged",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub PRs merged",
+          "description": "Pull requests merged in the week.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "pull requests",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "prs-open",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub PRs open",
+          "description": "Pull requests open at the end of the week.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub gives no history of this, so it starts with the first run.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "last",
+          "polarity": "lower",
+          "unit": "pull requests",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "prs-first-review-hours",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub PRs first review (hours)",
+          "description": "Median hours from a pull request being opened to its first review, for those opened in the week.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "average",
+          "polarity": "lower",
+          "unit": "hours",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 1,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "prs-merge-hours",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub PRs merge (hours)",
+          "description": "Median hours from a pull request being opened to it being merged, for those merged in the week.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "average",
+          "polarity": "lower",
+          "unit": "hours",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 1,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "workflow-runs",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub workflow runs",
+          "description": "Workflow runs in the week.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub lists runs for 90 days unless the repository keeps them longer.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "runs",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "failed-run-share",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub failed run share",
+          "description": "Share of the week's workflow runs that failed.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub lists runs for 90 days unless the repository keeps them longer.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "average",
+          "polarity": "lower",
+          "unit": "%",
+          "unitPosition": "after",
+          "valueFormat": "percent",
+          "decimals": 1,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "workflow-median-minutes",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub workflow median minutes",
+          "description": "Median minutes a workflow run took in the week.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "average",
+          "polarity": "lower",
+          "unit": "minutes",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 1,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "deployments",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub deployments",
+          "description": "Deployments in the week.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "deployments",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "community-health",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub community health",
+          "description": "GitHub's community profile score of the repository, 0 to 100.",
+          "calculationNote": "The GitHub Feed reads this in your repository and sends it. Only as of now: no history.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "last",
+          "polarity": "higher",
+          "unit": "points",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "code-languages",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub code languages",
+          "description": "The repository's code split by language (a Breakdown).",
+          "calculationNote": "Split by language, in bytes of code as GitHub counts them. The GitHub Feed reads this in your repository and sends it. Only as of now: no history.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "last",
+          "polarity": "target",
+          "unit": "bytes",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      }
+    ],
+    "dashboards": [
+      {
+        "key": "github-overview",
+        "template": {
+          "format": "ziffr.dashboard-template/1",
+          "name": "GitHub repository",
+          "description": "The repository at a glance: one or two figures for each of Popularity, Traffic, Releases, Code, Issues, Pull requests, Builds and Health.",
+          "slots": [
+            {
+              "label": "Stars",
+              "suggests": "stars"
+            },
+            {
+              "label": "Forks",
+              "suggests": "forks"
+            },
+            {
+              "label": "Views",
+              "suggests": "views"
+            },
+            {
+              "label": "Unique visitors",
+              "suggests": "unique-visitors"
+            },
+            {
+              "label": "Downloads",
+              "suggests": "downloads"
+            },
+            {
+              "label": "Commits",
+              "suggests": "commits"
+            },
+            {
+              "label": "Issues open now",
+              "suggests": "issues-open"
+            },
+            {
+              "label": "Issues opened",
+              "suggests": "issues-opened"
+            },
+            {
+              "label": "Pull requests open now",
+              "suggests": "prs-open"
+            },
+            {
+              "label": "Pull requests merged",
+              "suggests": "prs-merged"
+            },
+            {
+              "label": "Share of runs that failed",
+              "suggests": "failed-run-share"
+            },
+            {
+              "label": "Community health",
+              "suggests": "community-health"
+            }
+          ],
+          "widgets": [
+            {
+              "view": "number",
+              "slots": [
+                0
+              ],
+              "title": "Popularity",
+              "x": 0,
+              "y": 0,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "view": "number",
+              "slots": [
+                1
+              ],
+              "title": "Popularity",
+              "x": 3,
+              "y": 0,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "view": "number",
+              "slots": [
+                2
+              ],
+              "title": "Traffic",
+              "x": 6,
+              "y": 0,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "view": "number",
+              "slots": [
+                3
+              ],
+              "title": "Traffic",
+              "x": 9,
+              "y": 0,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "view": "line",
+              "slots": [
+                0
+              ],
+              "title": "Popularity: stars",
+              "x": 0,
+              "y": 4,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 90
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                2
+              ],
+              "title": "Traffic: views",
+              "x": 6,
+              "y": 4,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 30
+              }
+            },
+            {
+              "view": "number",
+              "slots": [
+                4
+              ],
+              "title": "Releases",
+              "x": 0,
+              "y": 10,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "view": "number",
+              "slots": [
+                5
+              ],
+              "title": "Code",
+              "x": 3,
+              "y": 10,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "view": "number",
+              "slots": [
+                6
+              ],
+              "title": "Issues",
+              "x": 6,
+              "y": 10,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "view": "number",
+              "slots": [
+                8
+              ],
+              "title": "Pull requests",
+              "x": 9,
+              "y": 10,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "view": "bars",
+              "slots": [
+                5
+              ],
+              "title": "Code: commits",
+              "x": 0,
+              "y": 14,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                7
+              ],
+              "title": "Issues: opened",
+              "x": 6,
+              "y": 14,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                9
+              ],
+              "title": "Pull requests: merged",
+              "x": 0,
+              "y": 20,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "line",
+              "slots": [
+                10
+              ],
+              "title": "Builds: share that failed",
+              "x": 6,
+              "y": 20,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "number",
+              "slots": [
+                11
+              ],
+              "title": "Health",
+              "x": 0,
+              "y": 26,
+              "w": 3,
+              "h": 4
+            }
+          ]
+        }
+      },
+      {
+        "key": "github-popularity-traffic-releases",
+        "template": {
+          "format": "ziffr.dashboard-template/1",
+          "name": "GitHub: popularity, traffic and releases",
+          "description": "Stars, forks and watchers; views, visitors, clones and where they come from; downloads and releases.",
+          "slots": [
+            {
+              "label": "Popularity: stars",
+              "suggests": "stars"
+            },
+            {
+              "label": "Popularity: forks",
+              "suggests": "forks"
+            },
+            {
+              "label": "Popularity: watchers",
+              "suggests": "watchers"
+            },
+            {
+              "label": "Traffic: views",
+              "suggests": "views"
+            },
+            {
+              "label": "Traffic: unique visitors",
+              "suggests": "unique-visitors"
+            },
+            {
+              "label": "Traffic: clones",
+              "suggests": "clones"
+            },
+            {
+              "label": "Traffic: unique cloners",
+              "suggests": "unique-cloners"
+            },
+            {
+              "label": "Traffic: top referring sites",
+              "suggests": "top-referrers"
+            },
+            {
+              "label": "Traffic: top pages",
+              "suggests": "top-pages"
+            },
+            {
+              "label": "Releases: downloads",
+              "suggests": "downloads"
+            },
+            {
+              "label": "Releases: published",
+              "suggests": "releases-published"
+            }
+          ],
+          "widgets": [
+            {
+              "view": "line",
+              "slots": [
+                0
+              ],
+              "title": "Popularity: stars",
+              "x": 0,
+              "y": 0,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "line",
+              "slots": [
+                1
+              ],
+              "title": "Popularity: forks",
+              "x": 6,
+              "y": 0,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "line",
+              "slots": [
+                2
+              ],
+              "title": "Popularity: watchers",
+              "x": 0,
+              "y": 6,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                3
+              ],
+              "title": "Traffic: views",
+              "x": 6,
+              "y": 6,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                4
+              ],
+              "title": "Traffic: unique visitors",
+              "x": 0,
+              "y": 12,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                5
+              ],
+              "title": "Traffic: clones",
+              "x": 6,
+              "y": 12,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                6
+              ],
+              "title": "Traffic: unique cloners",
+              "x": 0,
+              "y": 18,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "ranked",
+              "slots": [
+                7
+              ],
+              "title": "Traffic: top referring sites",
+              "x": 6,
+              "y": 18,
+              "w": 6,
+              "h": 6
+            },
+            {
+              "view": "ranked",
+              "slots": [
+                8
+              ],
+              "title": "Traffic: top pages",
+              "x": 0,
+              "y": 24,
+              "w": 6,
+              "h": 6
+            },
+            {
+              "view": "ranked",
+              "slots": [
+                9
+              ],
+              "title": "Releases: downloads",
+              "x": 6,
+              "y": 24,
+              "w": 6,
+              "h": 6
+            },
+            {
+              "view": "bars",
+              "slots": [
+                10
+              ],
+              "title": "Releases: published",
+              "x": 0,
+              "y": 30,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "github-code-issues-pull-requests",
+        "template": {
+          "format": "ziffr.dashboard-template/1",
+          "name": "GitHub: code, issues and pull requests",
+          "description": "Commits and lines changed, active contributors; issues opened, closed and how fast they are answered; pull requests and how fast they are reviewed and merged.",
+          "slots": [
+            {
+              "label": "Code: commits",
+              "suggests": "commits"
+            },
+            {
+              "label": "Code: lines added",
+              "suggests": "lines-added"
+            },
+            {
+              "label": "Code: lines removed",
+              "suggests": "lines-removed"
+            },
+            {
+              "label": "Code: active contributors",
+              "suggests": "active-contributors"
+            },
+            {
+              "label": "Issues: opened",
+              "suggests": "issues-opened"
+            },
+            {
+              "label": "Issues: closed",
+              "suggests": "issues-closed"
+            },
+            {
+              "label": "Issues: hours to first answer",
+              "suggests": "issues-first-answer-hours"
+            },
+            {
+              "label": "Pull requests: opened",
+              "suggests": "prs-opened"
+            },
+            {
+              "label": "Pull requests: merged",
+              "suggests": "prs-merged"
+            },
+            {
+              "label": "Pull requests: hours to first review",
+              "suggests": "prs-first-review-hours"
+            },
+            {
+              "label": "Pull requests: hours to merge",
+              "suggests": "prs-merge-hours"
+            },
+            {
+              "label": "Issues: hours to close",
+              "suggests": "issues-close-hours"
+            }
+          ],
+          "widgets": [
+            {
+              "view": "bars",
+              "slots": [
+                0
+              ],
+              "title": "Code: commits",
+              "x": 0,
+              "y": 0,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                1
+              ],
+              "title": "Code: lines added",
+              "x": 6,
+              "y": 0,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                2
+              ],
+              "title": "Code: lines removed",
+              "x": 0,
+              "y": 6,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "line",
+              "slots": [
+                3
+              ],
+              "title": "Code: active contributors",
+              "x": 6,
+              "y": 6,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                4
+              ],
+              "title": "Issues: opened",
+              "x": 0,
+              "y": 12,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                5
+              ],
+              "title": "Issues: closed",
+              "x": 6,
+              "y": 12,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "line",
+              "slots": [
+                6
+              ],
+              "title": "Issues: hours to first answer",
+              "x": 0,
+              "y": 18,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                7
+              ],
+              "title": "Pull requests: opened",
+              "x": 6,
+              "y": 18,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                8
+              ],
+              "title": "Pull requests: merged",
+              "x": 0,
+              "y": 24,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "line",
+              "slots": [
+                9
+              ],
+              "title": "Pull requests: hours to first review",
+              "x": 6,
+              "y": 24,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "line",
+              "slots": [
+                10
+              ],
+              "title": "Pull requests: hours to merge",
+              "x": 0,
+              "y": 30,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "line",
+              "slots": [
+                11
+              ],
+              "title": "Issues: hours to close",
+              "x": 6,
+              "y": 30,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "github-builds-health",
+        "template": {
+          "format": "ziffr.dashboard-template/1",
+          "name": "GitHub: builds and health",
+          "description": "Workflow runs, how many fail and how long they take, deployments; the community profile score and the code by language.",
+          "slots": [
+            {
+              "label": "Builds: runs",
+              "suggests": "workflow-runs"
+            },
+            {
+              "label": "Builds: share that failed",
+              "suggests": "failed-run-share"
+            },
+            {
+              "label": "Builds: median minutes",
+              "suggests": "workflow-median-minutes"
+            },
+            {
+              "label": "Builds: deployments",
+              "suggests": "deployments"
+            },
+            {
+              "label": "Health: community score",
+              "suggests": "community-health"
+            },
+            {
+              "label": "Health: code by language",
+              "suggests": "code-languages"
+            }
+          ],
+          "widgets": [
+            {
+              "view": "bars",
+              "slots": [
+                0
+              ],
+              "title": "Builds: runs",
+              "x": 0,
+              "y": 0,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "line",
+              "slots": [
+                1
+              ],
+              "title": "Builds: share that failed",
+              "x": 6,
+              "y": 0,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "line",
+              "slots": [
+                2
+              ],
+              "title": "Builds: median minutes",
+              "x": 0,
+              "y": 6,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                3
+              ],
+              "title": "Builds: deployments",
+              "x": 6,
+              "y": 6,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "line",
+              "slots": [
+                4
+              ],
+              "title": "Health: community score",
+              "x": 0,
+              "y": 12,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
+            },
+            {
+              "view": "ranked",
+              "slots": [
+                5
+              ],
+              "title": "Health: code by language",
+              "x": 6,
+              "y": 12,
+              "w": 6,
+              "h": 6
+            }
+          ]
+        }
+      }
+    ],
+    "decks": [
+      {
+        "key": "repository-review",
+        "template": {
+          "format": "ziffr.deck-template/4",
+          "name": "Repository review",
+          "description": "A cover and seven slides for the week or month: headline figures, popularity, traffic, releases, code, issues and pull requests, builds and health, what to do next.",
+          "slots": [
+            {
+              "label": "Stars",
+              "suggests": "stars"
+            },
+            {
+              "label": "Views",
+              "suggests": "views"
+            },
+            {
+              "label": "Unique visitors",
+              "suggests": "unique-visitors"
+            },
+            {
+              "label": "Downloads",
+              "suggests": "downloads"
+            },
+            {
+              "label": "Commits",
+              "suggests": "commits"
+            },
+            {
+              "label": "Active contributors",
+              "suggests": "active-contributors"
+            },
+            {
+              "label": "Issues opened",
+              "suggests": "issues-opened"
+            },
+            {
+              "label": "Issues closed",
+              "suggests": "issues-closed"
+            },
+            {
+              "label": "Pull requests merged",
+              "suggests": "prs-merged"
+            },
+            {
+              "label": "Pull requests open now",
+              "suggests": "prs-open"
+            },
+            {
+              "label": "Share of runs that failed",
+              "suggests": "failed-run-share"
+            },
+            {
+              "label": "Community health",
+              "suggests": "community-health"
+            }
+          ],
+          "slides": [
+            {
+              "type": "cover"
+            },
+            {
+              "type": "table",
+              "slots": [
+                0,
+                1,
+                3,
+                4,
+                6,
+                8,
+                10,
+                11
+              ],
+              "options": {
+                "cards": 4,
+                "periods": 12
+              },
+              "kicker": "Headline figures",
+              "says": "Stars at {value:0}, {change:0}"
+            },
+            {
+              "type": "chart",
+              "slots": [
+                0,
+                3
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "ask": "Why"
+              },
+              "kicker": "Popularity and releases",
+              "says": "Stars at {value:0}, downloads at {value:1}",
+              "questions": [
+                "What brought new stars and downloads, and who is using the repository?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                1,
+                2
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "ask": "Why"
+              },
+              "kicker": "Traffic",
+              "says": "Views at {value:0}, unique visitors at {value:1}",
+              "questions": [
+                "Where do visitors come from, and what do they read?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                4,
+                5
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "ask": "Why"
+              },
+              "kicker": "Code",
+              "says": "Commits at {value:0}, active contributors at {value:1}",
+              "questions": [
+                "What was built, and who is carrying it?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                6,
+                7,
+                8
+              ],
+              "options": {
+                "periods": 12,
+                "side": 2,
+                "ask": "What to watch"
+              },
+              "kicker": "Issues and pull requests",
+              "says": "Issues opened: {value:0}, closed: {value:1}, pull requests merged: {value:2}",
+              "questions": [
+                "What is waiting longest, and what unblocks it?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                10,
+                11
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "ask": "Why"
+              },
+              "kicker": "Builds and health",
+              "says": "Share of runs that failed at {value:0}, community health at {value:1}",
+              "questions": [
+                "What breaks the builds, and what would improve the profile?"
+              ]
+            },
+            {
+              "type": "review",
+              "slots": [
+                0,
+                8
+              ],
+              "options": {
+                "left": "Highlights",
+                "right": "Risks",
+                "next": "Decisions needed"
+              },
+              "kicker": "Highlights and risks",
+              "says": "Highlights, risks, and what we do next",
+              "questions": [
+                "What went well?",
+                "What shipped?",
+                "What should we keep doing?",
+                "What is slow or stuck?",
+                "What could hurt the project?",
+                "What would reduce the risk?",
+                "What needs a decision, from whom, and by when?"
+              ]
+            }
+          ],
+          "design": "kicker",
+          "accent": "slate",
+          "art": "rings",
+          "topic": "GitHub",
+          "subtitle": "Repository review",
+          "about": false
+        }
+      }
+    ],
+    "workflows": [
+      {
+        "key": "weekly-repository-snapshot",
+        "template": {
+          "format": "ziffr.workflow-template/1",
+          "name": "Weekly repository snapshot",
+          "description": "On the first working day after each week a Snapshot of the week's repository figures is sent to the people you choose, once the week's figures are published and locked.",
+          "dueWorkingDays": 1,
+          "steps": [
+            {
+              "type": "send_snapshot"
+            },
+            {
+              "type": "publish",
+              "lock": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

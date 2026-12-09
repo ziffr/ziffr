@@ -79,7 +79,7 @@ An item you removed after installing is left out, and so are the Positions of a 
 
 ## Ziffr's own Packs
 
-While the [Marketplace connection](#from-the-marketplace) is off, **Ziffr's own Packs**, under **Find a Pack**, lists the thirteen Packs that come with this version of Ziffr, for Owners and Admins. With the connection on, Packs come from the Marketplace instead, Ziffr's own among them. Each shows its name, version and summary and what it brings as counts (for example "13 Metrics, 2 dashboards, 2 Workflows"). It works on any Installation, also a self-hosted one with no Marketplace: nothing is downloaded and nothing leaves your server.
+While the [Marketplace connection](#from-the-marketplace) is off, **Ziffr's own Packs**, under **Find a Pack**, lists the fourteen Packs that come with this version of Ziffr, for Owners and Admins. With the connection on, Packs come from the Marketplace instead, Ziffr's own among them. Each shows its name, version and summary and what it brings as counts (for example "13 Metrics, 2 dashboards, 2 Workflows"). It works on any Installation, also a self-hosted one with no Marketplace: nothing is downloaded and nothing leaves your server.
 
 Choose **Use this pack** to see the Pack and [set it up](#use-this-pack); **Finish later** leads back and installs nothing. A Pack you have not added yet that has nothing to set up offers **Preview with Sample Data** instead: a view of its own beside the list (on a phone it covers the whole screen), which **Back to the list**, the close button or Escape close without adding anything. A Pack's Preview shows, from the top:
 
@@ -115,7 +115,7 @@ Each of Ziffr's own Packs says whom it is for: the industries, the kinds of cust
 
 On a phone the Packs page says at the top that it is easier on a larger screen; see [Screens made for a larger screen](07-getting-started.md#screens-made-for-a-larger-screen).
 
-Ziffr makes thirteen starting Packs: SaaS metrics, Online shop, Agency or freelancer, Sports club and a Board meeting deck; five for the functions of a business that any company can use (Sales, Finance, People and HR, Customer support, and Operations and fulfilment); [Sales forecast](#the-sales-forecast-pack), for the weekly forecast meeting; and two for Ziffr's own figures (Workspace usage and Ziffr operations). Each brings its Metrics, a dashboard and a Workflow, and names the ready n8n templates that can fill them. They come with Ziffr: while the Marketplace connection is off, install one from **Ziffr's own Packs**, above, with no download. Their files are also in the `packs` folder of Ziffr's repository, to read or to install as a file.
+Ziffr makes fourteen starting Packs: SaaS metrics, Online shop, Agency or freelancer, Sports club and a Board meeting deck; five for the functions of a business that any company can use (Sales, Finance, People and HR, Customer support, and Operations and fulfilment); [Sales forecast](#the-sales-forecast-pack), for the weekly forecast meeting; two for Ziffr's own figures (Workspace usage and Ziffr operations); and [GitHub repository](#the-github-repository-pack), which keeps the record of a repository's numbers. Each brings its Metrics, a dashboard and a Workflow, and names the ready n8n templates that can fill them. They come with Ziffr: while the Marketplace connection is off, install one from **Ziffr's own Packs**, above, with no download. Their files are also in the `packs` folder of Ziffr's repository, to read or to install as a file.
 
 **SaaS metrics** is the fullest: 13 Metrics with Tags, a monthly management report (a dashboard and a deck), a quarterly board deck, Workflows for the monthly and the quarterly close, an Analysis Recipe with its View Design, and a Theme that shows the Pack's logo. It holds a Theme, so an Owner installs it. **Choose parts yourself** makes its Metrics, the monthly dashboard and a close Workflow in one go; its decks start from **From a Deck Template** on the Decks page, with the Pack's Theme already chosen.
 
@@ -130,6 +130,14 @@ Ziffr makes thirteen starting Packs: SaaS metrics, Online shop, Agency or freela
 Installing by itself makes no Metric, Workflow, dashboard or deck, sends nothing and changes nothing already in the Workspace. Its Metric Catalog entries appear under **New metric** (a Derived Metric's entry only through setting the Pack up), its templates where you start a dashboard, deck or Workflow, its View Designs under **Workspace → Library** (an Analysis Recipe as a View Design that draws it), and its Themes on the Themes page. Two Packs may describe the same Metric, such as Revenue: the Metric Catalog then lists both, each under its Pack. A Pack that is installed already is not installed again: update it instead.
 
 [First Steps](07-getting-started.md#a-ready-made-set-or-a-single-number) offers Ziffr's own Packs to someone who makes a Workspace, ranked by what the Workspace says about its business.
+
+## The GitHub repository Pack
+
+For anyone with a GitHub repository. A GitHub Action in the repository reads GitHub once a day and sends counts to your Workspace, so the figures GitHub throws away, such as traffic after 14 days and release downloads, are kept. Ziffr never calls GitHub and holds no GitHub token. It brings 31 Metrics in Popularity, Traffic, Releases, Code, Issues, Pull requests, Builds and Health, four dashboards (an overview with one or two figures for each group, and three with the rest), a deck, Repository review, and a Workflow, Weekly repository snapshot, that sends a Snapshot of the dashboard to the people you choose. Open dependency alerts are not part of it, because a shared dashboard would show them.
+
+The Free plan holds ten Metrics: stars, forks, views, unique visitors, clones, downloads, commits, issues open now, pull requests open now and pull requests merged are a good start. Under **Choose parts yourself**, tick those. The Pack cannot tick them for you yet.
+
+When the set-up is done, the last screen shows **To finish, do this**: make a Feed Key, store it as a repository secret, add the address of your Ziffr as a variable, save the workflow file, and run it once with 52 days of history. [Send a repository's numbers to Ziffr](../guides/github-feed.md) has the file, the optional traffic token and every Metric.
 
 ## The Sales forecast Pack
 

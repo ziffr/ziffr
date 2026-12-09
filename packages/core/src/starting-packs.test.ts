@@ -26,7 +26,7 @@ const drawn = (t: AnyDeckTemplateFile) => {
 
 describe("the starting Packs", () => {
   it("are the seven the specs name, the five for business functions and the sales forecast", () => {
-    expect(STARTING_PACKS).toEqual(["agency.pack.json", "board-meeting.pack.json", "customer-support.pack.json", "finance.pack.json", "fulfilment.pack.json", "online-shop.pack.json", "people.pack.json", "saas-metrics.pack.json", "sales-forecast.pack.json", "sales.pack.json", "sports-club.pack.json", "workspace-usage.pack.json", "ziffr-operations.pack.json"]);
+    expect(STARTING_PACKS).toEqual(["agency.pack.json", "board-meeting.pack.json", "customer-support.pack.json", "finance.pack.json", "fulfilment.pack.json", "github-repository.pack.json", "online-shop.pack.json", "people.pack.json", "saas-metrics.pack.json", "sales-forecast.pack.json", "sales.pack.json", "sports-club.pack.json", "workspace-usage.pack.json", "ziffr-operations.pack.json"]);
   });
 
   it.each(STARTING_PACKS)("%s passes every check, is Ziffr's under CC BY 4.0, and aims no text at an assistant", (file) => {
@@ -43,7 +43,7 @@ describe("the starting Packs", () => {
     const res = checkPack(startingPack(file));
     if (!res.ok) throw new Error("does not pass");
     const { format, guide = {} } = res.pack;
-    expect(format).toBe("ziffr.pack/3");
+    expect(format).toBe(file === "github-repository.pack.json" ? "ziffr.pack/5" : "ziffr.pack/3");
     expect(Object.keys(guide).filter((k) => k !== "questions")).toEqual(["whatItsFor", "beforeYouStart"]);
     const questions = guide.questions ?? [];
     expect(questions.filter((b) => b.type === "heading").length).toBeLessThanOrEqual(3);
@@ -86,10 +86,11 @@ describe("the starting Packs", () => {
   it.each(STARTING_PACKS)("%s says where every number that takes values comes from, and needs the release that reads it", (file) => {
     const res = checkPack(startingPack(file));
     if (!res.ok) throw new Error("does not pass");
-    const since = LIST_SLIDE_TYPES.includes(file) ? "0.23" : "0.21";
+    // The GitHub repository Pack is ziffr.pack/5, which 0.34 is the first release to read.
+    const since = file === "github-repository.pack.json" ? "0.34" : LIST_SLIDE_TYPES.includes(file) ? "0.23" : "0.21";
     expect(res.pack.ziffr).toBe(`>=${since}`);
     expect((res.pack.contents.metrics ?? []).filter((e) => e.metric.formula === undefined && !e.total && !e.comesFrom).map((e) => e.key)).toEqual([]);
-    expect(checkPack(startingPack(file), since === "0.23" ? "0.22.0" : "0.20.0").ok).toBe(false);
+    expect(checkPack(startingPack(file), since === "0.34" ? "0.33.0" : since === "0.23" ? "0.22.0" : "0.20.0").ok).toBe(false);
   });
 
   it("Sales forecast takes what is closed and in the pipeline from a CRM, whose templates leave the calls to people", () => {
