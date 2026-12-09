@@ -122,7 +122,7 @@ export type Pack = {
 };
 
 /** An https address: a host of letters, digits, dots and dashes (no user name, so nothing before an @), an optional
-// port, and a path and query without spaces, quotes or angle brackets.
+ * port, and a path and query without spaces, quotes or angle brackets. */
 export const ADDRESS: Schema = {
   type: "string",
   maxLength: PACK_LIMITS.address,
