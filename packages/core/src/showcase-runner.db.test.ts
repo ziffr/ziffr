@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { checkShowcaseText } from "@ziffr/showcase";
 import { db } from "./db";
 import { makeOffer } from "./offers";
+import { runRunner } from "./showcase-cli";
 import { applyShowcase, resetShowcase, showcasesAreOn, teardownShowcase } from "./showcase-runner";
 import { getMetrics } from "./workspace-data";
 import { forgetWorkspaceKey } from "./workspace-keys";
@@ -138,6 +139,50 @@ describe("the Showcase Runner", () => {
     }
     const { count } = await db().from("profiles").select("*", { count: "exact", head: true }).in("made_up_in", before);
     expect(count ?? 0).toBe(0);
+  });
+
+  it("holds every Delivery of a Showcase Workspace in the Outbox, and refuses sending or sent", async () => {
+    await applyShowcase(admin, ID, file, ctx);
+    const w = (await ids(ID))[0]!;
+    const person = ((await must(db().from("profiles").select("id").eq("made_up_in", w.id).limit(1))) as { id: string }[])[0]!;
+    const made = await db().from("deliveries").insert({ workspace_id: w.id, connector: "email", recipient_id: person.id, kind: "notice", subject: "Hello", body: "Hello", mail_state: "queued" }).select("id, mail_state, last_error").single();
+    expect(made.data).toMatchObject({ mail_state: "outbox", last_error: "Showcase Workspace: nothing is sent." });
+    for (const mail_state of ["sending", "sent"]) expect((await db().from("deliveries").update({ mail_state }).eq("id", made.data!.id)).error?.code).toBe("ZF4P1");
+    await teardownShowcase(admin, ID);
+  });
+
+  it("refuses to build over a Workspace another run is still building, and takes a long-stale one as abandoned", async () => {
+    await applyShowcase(admin, ID, file, ctx);
+    const target = (await ids(ID)).find((r) => r.showcase_slug === "alder-software")!;
+    await must(db().from("workspaces").update({ importing_at: new Date().toISOString() }).eq("id", target.id));
+    await expect(applyShowcase(admin, ID, file, ctx)).rejects.toThrow(/still building/);
+    expect((await ids(ID)).some((r) => r.id === target.id)).toBe(true);
+    await must(db().from("workspaces").update({ importing_at: new Date(Date.now() - 20 * 60_000).toISOString() }).eq("id", target.id));
+    const report = await applyShowcase(admin, ID, file, ctx);
+    expect(report.workspaces.find((x) => x.slug === "alder-software")?.action).toBe("rebuilt");
+    await teardownShowcase(admin, ID);
+  });
+
+  it("rebuilding a Showcase of one Workspace keeps the Organisation, and the new Workspace points at it", async () => {
+    const alder = file.workspaces.find((w) => w.slug === "alder-software")!;
+    const one = { ...file, workspaces: [{ ...alder, offers: [], acceptsOffers: false }] };
+    await applyShowcase(admin, ID, one, ctx);
+    const org = (await must(db().from("organisations").select("id").eq("showcase_id", ID))) as { id: string }[];
+    expect(org.length).toBe(1);
+    const changed = { ...one, workspaces: [{ ...one.workspaces[0]!, acceptsOffers: true }] };
+    const report = await applyShowcase(admin, ID, changed, ctx);
+    expect(report.workspaces[0]!.action).toBe("rebuilt");
+    const after = (await must(db().from("organisations").select("id").eq("showcase_id", ID))) as { id: string }[];
+    expect(after.length).toBe(1);
+    const w = (await must(db().from("workspaces").select("organisation_id").eq("showcase_id", ID))) as { organisation_id: string }[];
+    expect(w).toEqual([{ organisation_id: after[0]!.id }]);
+    await teardownShowcase(admin, ID);
+  });
+
+  it("the command finds the person by the exact address: % and _ are no wildcards", async () => {
+    const out = await runRunner(["teardown", folder, "--as", "%", "--id", ID]);
+    expect(out.code).toBe(1);
+    expect(out.out[0]).toMatch(/No person has the address/);
   });
 
   // The refusals of the other tables a Practice Workspace has (webhooks, channels) for a Showcase Workspace belong to the Showcase flag ticket.

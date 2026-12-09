@@ -17,6 +17,7 @@ import { db } from "./db";
 import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { makeOffer } from "./offers";
 import { madeUpAddress } from "./practice-copy";
+import { PRACTICE_STALE_MS } from "./practice-workspace";
 import { compileWorkspace, type CompileContext, type CompiledWorkspace } from "./showcase-compile";
 import { getMetrics } from "./workspace-data";
 import { createPlace, writeInto, type WrittenPerson } from "./workspace-import";
@@ -91,10 +92,10 @@ function digestOf(c: CompiledWorkspace, acceptsOffers: boolean): string {
 }
 
 /** The Showcase's Workspaces as stored: slug to id and digest. */
-async function storedWorkspaces(showcase: string): Promise<Map<string, { id: string; digest: string | null; ready: boolean }>> {
+async function storedWorkspaces(showcase: string): Promise<Map<string, { id: string; digest: string | null; ready: boolean; importingAt: string | null }>> {
   const { data, error } = await db().from("workspaces").select("id, showcase_slug, showcase_digest, importing_at").eq("showcase_id", showcase);
   if (error) throw new Error("The Showcase's Workspaces could not be read.");
-  return new Map((data ?? []).map((w) => [w.showcase_slug as string, { id: w.id as string, digest: (w.showcase_digest as string | null) ?? null, ready: w.importing_at === null }]));
+  return new Map((data ?? []).map((w) => [w.showcase_slug as string, { id: w.id as string, digest: (w.showcase_digest as string | null) ?? null, ready: w.importing_at === null, importingAt: (w.importing_at as string | null) ?? null }]));
 }
 
 /** The records, numbered as the import counts lines. */
@@ -176,6 +177,10 @@ export async function applyShowcase(actor: InstallationActor, showcase: string, 
       ids.set(c.slug, had.id);
       report.workspaces.push({ slug: c.slug, id: had.id, action: "unchanged" });
       continue;
+    }
+    // A Workspace still being built belongs to another run, unless that run stopped long ago (as for a Practice Workspace).
+    if (had && !had.ready && had.importingAt && Date.now() - Date.parse(had.importingAt) < PRACTICE_STALE_MS) {
+      throw new ShowcaseRefused("Another run is still building this Showcase.");
     }
     if (had && !(await removeWorkspace(had.id, showcase))) throw new ShowcaseRefused(`The Workspace “${c.slug}” could not be replaced.`);
     // The Organisation goes with its last Workspace: a rebuild of the only one needs it made again.

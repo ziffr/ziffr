@@ -38,7 +38,7 @@ export async function runRunner(argv: string[]): Promise<{ out: string[]; code: 
     return at.startsWith(root + sep) && existsSync(at) && statSync(at).isFile() ? new Uint8Array(readFileSync(at)) : undefined;
   };
   const showcase = flag(argv, "--id") ?? basename(root).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^[^a-z]+/, "").slice(0, 40);
-  const { data: me } = await db().from("profiles").select("id").ilike("email", email.trim()).limit(1).maybeSingle();
+  const { data: me } = await db().from("profiles").select("id").eq("email", email.trim().toLowerCase()).limit(1).maybeSingle();
   if (!me) return { out: [`No person has the address ${email}.`], code: 1 };
   const actor = { personId: me.id as string };
   try {

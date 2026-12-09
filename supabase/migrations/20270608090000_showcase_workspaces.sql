@@ -17,7 +17,8 @@ create unique index workspaces_one_showcase_slug on workspaces (showcase_id, sho
 
 create function showcase_mark_fixed() returns trigger language plpgsql set search_path = public as $$
 begin
-  if new.showcase_id is distinct from old.showcase_id or new.showcase_slug is distinct from old.showcase_slug then
+  if new.showcase_id is distinct from old.showcase_id or new.showcase_slug is distinct from old.showcase_slug
+    or (old.showcase_id is not null and new.id is distinct from old.id) then
     raise exception using errcode = 'ZF4S0', message = 'showcase_mark_is_fixed';
   end if;
   return new;
@@ -56,17 +57,22 @@ begin
   return new;
 end $$;
 
--- 3b. Nothing is sent from a Showcase Workspace: its Deliveries stay in the Outbox, as a Practice Workspace's do (the same
--- trigger function, with the one extra test). The refusals of the other tables a Practice Workspace has (webhooks, channels)
--- are for the Showcase flag ticket.
+-- 3b. Nothing is sent from a Showcase Workspace: its Deliveries stay in the Outbox, as a Practice Workspace's do. This is the
+-- CURRENT body of the function (20270208110000_practice_allowances: a Delivery already `sending` may still be marked `sent`
+-- with the same recipient, Connector and Workspace), with one change: the first test also holds every Showcase Delivery, and
+-- no allowance can open it. The refusals of the other tables a Practice Workspace has (webhooks, channels) are for the
+-- Showcase flag ticket.
 create or replace function practice_holds_delivery() returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  if not (is_practice_workspace(new.workspace_id) or is_showcase_workspace(new.workspace_id)) or practice_allows(tg_table_name, to_jsonb(new)) then return new; end if;
+  if not (is_practice_workspace(new.workspace_id) or is_showcase_workspace(new.workspace_id)) then return new; end if;
+  if tg_op = 'UPDATE' and old.mail_state = 'sending' and new.mail_state = 'sent' and old.recipient_id = new.recipient_id and old.connector = new.connector
+    and old.workspace_id = new.workspace_id then return new; end if;
+  if practice_allows(tg_table_name, to_jsonb(new)) then return new; end if;
   if new.mail_state in ('sending', 'sent') then
     raise exception using errcode = 'ZF4P1', message = 'practice_sends_nothing';
   end if;
   if new.mail_state = 'queued' then new.mail_state := 'outbox'; end if;
-  if new.mail_state = 'outbox' and new.last_error is null then new.last_error := 'Showcase or Practice Workspace: nothing is sent.'; end if;
+  if new.mail_state = 'outbox' and new.last_error is null then new.last_error := case when is_showcase_workspace(new.workspace_id) then 'Showcase Workspace: nothing is sent.' else 'Practice Workspace: nothing is sent.' end; end if;
   return new;
 end $$;
 
