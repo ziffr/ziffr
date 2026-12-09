@@ -146,7 +146,7 @@ Creates a Metric owned by the key's creator, checked like one made in the web fo
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not create Metrics (Guests), or `submitters` without the scope metrics:edit. `workspace_limit`: the workspace holds as many Metrics as its Workspace Limit allows (after 14 days over it, or beyond 10 % more); the answer says how many it holds and its limit, and nothing was created.
 - 404: `not_found`: nothing here the key's creator may see.
-- 409: The Idempotency-Key was used with another body, or its first creation is still running.
+- 409: `idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first creation is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got.
 - 422: A Source or Submitter that is not one of the workspace's, or a Workflow that is not one of yours or that this key may not use, or a Tag word that is not allowed; checked first, so no Metric was created.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
@@ -668,7 +668,7 @@ Records a value for the current period, or the one named, through the Metric's S
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator does not submit values for this Metric.
 - 404: `not_found`: nothing here the key's creator may see.
-- 409: `period_condensed`: the period was condensed by a Retention and takes no more values. Or the Idempotency-Key was used with another body, or its first submission is still running.
+- 409: `period_condensed`: the period was condensed by a Retention and takes no more values. `idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first submission is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got.
 - 422: `locked`: the period is locked, and the value went to the Metric's owner as a proposed Correction. `unprocessable`: the Submission Rule, a Derived Metric, an Archived Metric or the period refused it. `which_period`: only with `ask_which_period`; nothing was recorded, the message names the two periods the value could be for, and the answer is not stored under the Idempotency-Key. A period word of another unit than the Metric's period is `unprocessable` too: nothing was recorded, the message names the Metric's period, and the answer is not stored either.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
@@ -963,7 +963,7 @@ Takes back the latest value this key sent for one period, within 24 hours: what 
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 409: The Idempotency-Key was used with another body, or its first call is still running.
+- 409: `idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first call is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got.
 - 422: `unprocessable`: it cannot be undone, and nothing was changed; the message says why. A key that may not read metrics gets one general message where the reason would tell what others did with the period.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
@@ -1018,7 +1018,7 @@ Takes a table, periods down and Metrics across, of up to 500 filled cells (at mo
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 409: The Idempotency-Key was used with another body, or its first call is still running.
+- 409: `idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first call is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got.
 - 422: `unprocessable`: the table cannot be read (shape, size, a period that is no day); the message says where. Nothing was recorded.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds. Rate limited, or the call would cross the daily limit of submitted values; nothing was recorded.
 - 500: `internal`: something went wrong on the server.
@@ -1076,7 +1076,7 @@ Takes 1 to 50 values of one or several Metrics in one call, each with an optiona
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 409: The Idempotency-Key was used with another body, or its first call is still running.
+- 409: `idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first call is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds. Rate limited, or the call would cross the daily limit of submitted values; nothing was recorded.
 - 500: `internal`: something went wrong on the server.
 
@@ -1547,7 +1547,38 @@ For a Feed Key only: 1 to 500 values, each through its Metric's Submission Rule,
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key is a person's Access Key, not a Feed Key.
 - 404: `not_found`: nothing here the key's creator may see.
-- 409: The Idempotency-Key was used with another body, or its first batch is still running.
+- 409: `idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first batch is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Ask what an Idempotency-Key recorded
+
+`GET /idempotency/{key}` · scope `none`
+
+For a program that lost its connection after sending values: asks whether the call it sent with this `Idempotency-Key` is `running` or `done`, how many of its items have a result (`items_done` of `items_total`), and the stored `results` so far (a batch's items in order; for a single value, its answer; empty when the answer was an error). Needs no scope: any Access Key or Feed Key may ask about its own keys. A key answers only for calls that key sent: an unknown key, one that is older than 24 hours and another key's answer the same 404. Reading this changes nothing, and counts as a read against the key's call limit. Write a key with characters such as `/` or `#` percent-encoded in the path. If `done`, there is nothing to send again; if `running`, wait, or send the same call with the same key (a call quiet for 60 seconds is carried on). Never make a new key for the same numbers.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `key` | path | string | yes | The Idempotency-Key the call was sent with, percent-encoded. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `state` | `"running"`, `"done"` | yes | `running`: the call has not answered yet. `done`: it answered, and `results` is its answer. |
+| `items_total` | integer | yes | How many items the call holds (1 for a single value). |
+| `items_done` | integer | yes | How many of them have a result. |
+| `results` | array of any | yes | One result per item taken so far, in order: for a batch, the items of its answer; for a single value, its answer. Empty when the answer was an error. |
+| `updated_at` | string | yes | When the call last made progress (running) or answered (done), ISO 8601. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see. The key's own calls hold no such Idempotency-Key, or it is older than 24 hours.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
@@ -3449,7 +3480,7 @@ Creates an empty dashboard owned by the key's creator, with an introduction if g
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not create (Guests).
 - 404: `not_found`: nothing here the key's creator may see.
-- 409: The Idempotency-Key was used with another body, or its first creation is still running.
+- 409: `idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first creation is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
@@ -3508,7 +3539,7 @@ Makes a whole dashboard owned by the key's creator from a Dashboard Template, wi
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator's role may not create (Guests).
 - 404: `not_found`: nothing here the key's creator may see.
-- 409: The Idempotency-Key was used with another body, or its first creation is still running.
+- 409: `idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first creation is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got.
 - 422: No such template, a Slot not filled, or a Metric the key's creator does not see.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.

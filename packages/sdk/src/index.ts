@@ -302,6 +302,9 @@ export type FeedOverview = { name: string; year_start_month: number; metrics: Pa
 /** The days a Usage call covers: YYYY-MM-DD, `to` at most yesterday (UTC), at most 400 days after `from`; defaults are the last 30 days. */
 export type UsageRange = { from?: string; to?: string };
 
+/** What GET /idempotency/{key} answers. `results` are the items taken so far (running) or the stored answer's items (done; a single value's answer is its one item; empty when the answer was an error). */
+export type IdempotencyStatus = { state: "running" | "done"; items_total: number; items_done: number; results: unknown[]; updated_at: string };
+
 /** One day of a Workspace's own Usage figures (GET /usage): counts only; a figure left out is named in `withheld`. */
 export type WorkspaceUsageDay = { day: string } & Partial<Record<
   | "workspace_values" | "workspace_views_dashboards" | "workspace_views_decks" | "workspace_views_metrics"
@@ -662,13 +665,16 @@ export type ZiffrOptions = {
   fetch?: typeof fetch;
 };
 
+/** The stable error codes of the API, and `network` for a failure to reach it (status 0). A newer Ziffr may add codes, so any string may come. `in_progress` (409: the first call with this Idempotency-Key still runs; wait `retryAfter` seconds) and `idempotency_conflict` (409: the same key with another body; use a new key for new numbers) are the two kinds of 409. */
+export type ZiffrErrorCode = "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "in_progress" | "idempotency_conflict" | "unprocessable" | "locked" | "which_period" | "period_condensed" | "rate_limited" | "workspace_limit" | "internal" | "network" | (string & {});
+
 /** An error answer of the API, or a failure to reach it (status 0). `code` is stable; handle errors by it. */
 export class ZiffrError extends Error {
   /** The HTTP status; 0 when Ziffr could not be reached. */
   readonly status: number;
   /** The API's stable error code. */
-  readonly code: string;
-  /** Seconds the server asked to wait, for `rate_limited`. */
+  readonly code: ZiffrErrorCode;
+  /** Seconds the server asked to wait, for `rate_limited` and `in_progress`. */
   readonly retryAfter: number | null;
 
   // Plain fields, not parameter properties, so Node can run this file with its built-in type stripping.
@@ -884,6 +890,11 @@ export class Ziffr {
     list: async (): Promise<JoinRequest[]> => (await this.get<{ items: JoinRequest[] }>("/join-requests")).items,
     /** Lets the person in as a Member (true) or declines (false). */
     decide: async (id: number, approve: boolean): Promise<{ id: number; approved: boolean }> => (await this.request<{ id: number; approved: boolean }>("POST", `/join-requests/${id}`, undefined, { approve })).body,
+  };
+
+  /** What an Idempotency-Key recorded, for the key that sent it (no scope; GET /idempotency/{key}): `state` `running` or `done`, how many items have a result, and the results so far. Throws a `not_found` ZiffrError for an unknown key, one older than 24 hours, or another key's. After a lost connection, send the same call again with the same key instead of making a new one. */
+  idempotency = {
+    status: (key: string): Promise<IdempotencyStatus> => this.get<IdempotencyStatus>(`/idempotency/${encodeURIComponent(key)}`),
   };
 
   /** The Workspace's own Usage figures (scope usage:read; a program's key whose creator is an Owner or Admin). */

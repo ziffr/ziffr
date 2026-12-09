@@ -323,27 +323,28 @@ export function resumedResults<R>(progress: BatchProgress<R> | undefined, max: n
  * with several items (`resumable`), a repeat with the same body when the first has made no progress for
  * BATCH_STALE_SECONDS takes it over (take_over_idempotency decides, locked, so two takers cannot both) and `answer`
  * gets the results already taken in `run.done`. */
-export async function once(actor: KeyActor | FeedActor, idempotencyKey: string, body: unknown, answer: (run: BatchRun) => Promise<StoredAnswer>, options: { resumable?: boolean } = {}): Promise<StoredAnswer & { replayed?: boolean } | { conflict: "different_body" | "in_progress" }> {
+export async function once(actor: KeyActor | FeedActor, idempotencyKey: string, body: unknown, answer: (run: BatchRun) => Promise<StoredAnswer>, options: { resumable?: boolean; /** How many items the call holds, kept so the key's status can say how far it got. */ items?: number } = {}): Promise<StoredAnswer & { replayed?: boolean } | { conflict: "different_body" } | { conflict: "in_progress"; /** Items the call has taken so far. */ items_done: number }> {
   const keyId = Number(actor.key.id);
   const idem = String(idempotencyKey).slice(0, 200);
   const hash = createHash("sha256").update(canonical(body)).digest("hex");
   const owner = randomUUID();
   await db().from("api_idempotency").delete().lt("created_at", new Date(Date.now() - IDEMPOTENCY_HOURS * 3_600_000).toISOString());
-  const { error } = await db().from("api_idempotency").insert({ key_id: keyId, idempotency_key: idem, body_hash: hash, owner });
+  const { error } = await db().from("api_idempotency").insert({ key_id: keyId, idempotency_key: idem, body_hash: hash, owner, items_total: options.items ?? null });
   let done: unknown[] = [];
   let resumed = false;
   let claimed = false;
   if (error) {
     if (error.code !== "23505") throw new Error("The idempotency key could not be stored.");
-    const { data: first } = await db().from("api_idempotency").select("body_hash, status, response").eq("key_id", keyId).eq("idempotency_key", idem).maybeSingle();
+    const { data: first } = await db().from("api_idempotency").select("body_hash, status, response, progress").eq("key_id", keyId).eq("idempotency_key", idem).maybeSingle();
     if (!first || first.body_hash !== hash) return { conflict: "different_body" };
     if (first.status !== null) return { status: first.status, body: first.response, replayed: true };
-    if (!options.resumable) return { conflict: "in_progress" };
+    const itemsDone = Array.isArray(first.progress) ? first.progress.length : 0;
+    if (!options.resumable) return { conflict: "in_progress", items_done: itemsDone };
     const { data: taken, error: takeError } = await db().rpc("take_over_idempotency", { p_key: keyId, p_idem: idem, p_hash: hash, p_owner: owner, p_stale: BATCH_STALE_SECONDS });
     if (takeError) throw new Error("The idempotency key could not be taken over.");
     // The takeover answers under its lock with the progress and whether the dead call claimed.
     const answered = taken as unknown;
-    if (!answered || typeof answered !== "object" || !Array.isArray((answered as { progress?: unknown }).progress)) return { conflict: "in_progress" };
+    if (!answered || typeof answered !== "object" || !Array.isArray((answered as { progress?: unknown }).progress)) return { conflict: "in_progress", items_done: itemsDone };
     done = (answered as { progress: unknown[] }).progress;
     claimed = (answered as { claimed?: unknown }).claimed === true;
     resumed = true;
@@ -373,15 +374,37 @@ export async function once(actor: KeyActor | FeedActor, idempotencyKey: string, 
     if (result.keep === false) {
       if (result.pause && recorded > 0) await handOver();
       else await db().from("api_idempotency").delete().eq("key_id", keyId).eq("idempotency_key", idem).eq("owner", owner);
-    } else await db().from("api_idempotency").update({ status: result.status, response: result.body }).eq("key_id", keyId).eq("idempotency_key", idem).eq("owner", owner);
+    } else await db().from("api_idempotency").update({ status: result.status, response: result.body, answered_at: new Date().toISOString() }).eq("key_id", keyId).eq("idempotency_key", idem).eq("owner", owner);
     return result;
   } catch (e) {
-    if (e instanceof LostBatch) return { conflict: "in_progress" };
+    if (e instanceof LostBatch) return { conflict: "in_progress", items_done: recorded };
     // Items already taken stay on record for a retry to carry on from; with none taken, nothing was answered and a retry may try again.
     if (recorded > 0) await handOver();
     else await db().from("api_idempotency").delete().eq("key_id", keyId).eq("idempotency_key", idem).eq("owner", owner);
     throw e;
   }
+}
+
+/** What an Idempotency-Key recorded, for the key that sent it: `running` (the call has not answered; `results` are the
+ * items taken so far) or `done` (`results` are the stored answer's items; a single value's answer is its one item). */
+export type IdempotencyStatus = { state: "running" | "done"; items_total: number; items_done: number; results: unknown[]; updated_at: string };
+
+/** Asks what the Idempotency-Key `key` recorded (any Access Key or Feed Key may ask; no scope: a key that never sent
+ * anything finds nothing). Visibility: only this key's own rows are read (`key_id`), and what is returned is what the key
+ * was or will be answered for that call; an unknown key, an expired one (24 hours) and another key's answer the same,
+ * null. */
+export async function idempotencyStatus(actor: KeyActor | FeedActor, key: string): Promise<IdempotencyStatus | null> {
+  const since = new Date(Date.now() - IDEMPOTENCY_HOURS * 3_600_000).toISOString();
+  const { data: row } = await db().from("api_idempotency").select("status, response, progress, progress_at, created_at, answered_at, items_total")
+    .eq("key_id", Number(actor.key.id)).eq("idempotency_key", String(key).slice(0, 200)).gte("created_at", since).maybeSingle();
+  if (!row) return null;
+  if (row.status === null) {
+    const results = Array.isArray(row.progress) ? row.progress : [];
+    return { state: "running", items_total: Math.max(row.items_total ?? 0, results.length), items_done: results.length, results, updated_at: String(row.progress_at ?? row.created_at) };
+  }
+  const body = row.response as { results?: unknown } | null;
+  const results = Array.isArray(body?.results) ? body.results : row.status < 300 && body && typeof body === "object" ? [body] : [];
+  return { state: "done", items_total: Math.max(row.items_total ?? 0, results.length), items_done: results.length, results, updated_at: String(row.answered_at ?? row.created_at) };
 }
 
 /** JSON with sorted keys, so the same body hashes the same whatever order its fields came in. */

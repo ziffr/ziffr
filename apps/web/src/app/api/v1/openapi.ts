@@ -10,7 +10,7 @@ type Endpoint = {
   summary: string;
   description: string;
   /** The scope an Access Key needs, or `usage` for the Usage Key, which is not an Access Key. */
-  scope: Scope | typeof FEED_SCOPE | "usage";
+  scope: Scope | typeof FEED_SCOPE | "usage" | "none";
   query?: z.ZodObject;
   body?: z.ZodType;
   /** The body may be left out altogether. */
@@ -51,7 +51,7 @@ const ENDPOINTS: Endpoint[] = [
     errors: [
       { status: 403, description: "Or the key's creator's role may not create Metrics (Guests), or `submitters` without the scope metrics:edit. `workspace_limit`: the workspace holds as many Metrics as its Workspace Limit allows (after 14 days over it, or beyond 10 % more); the answer says how many it holds and its limit, and nothing was created." },
       { status: 422, description: "A Source or Submitter that is not one of the workspace's, or a Workflow that is not one of yours or that this key may not use, or a Tag word that is not allowed; checked first, so no Metric was created." },
-      { status: 409, description: "The Idempotency-Key was used with another body, or its first creation is still running." },
+      { status: 409, description: "`idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first creation is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got." },
     ],
   },
   {
@@ -143,7 +143,7 @@ const ENDPOINTS: Endpoint[] = [
     description: "Records a value for the current period, or the one named, through the Metric's Submission Rule, Locks and Approvals, as the key's creator. A period is named by its first day or by a word such as `last` or `this_week`, which Ziffr works out from the Workspace's day and year start; what a word means is settled when the call is first answered, so a repeat with the same Idempotency-Key gets that answer again, even after a new period began. When no period is named and the period that ended last has no value although the Metric's Workflow asks for it, the value still goes to the current period, and the answer to a key that may read metrics names the other one (`missing_period`); an assistant sends `ask_which_period` to be asked instead. Each key may submit 1,000 values in any 24 hours, and a person and a Workspace have a daily limit on submitted values too; over a limit the answer is `rate_limited` (429) with `Retry-After`, and nothing is recorded.",
     errors: [
       { status: 403, description: "Or the key's creator does not submit values for this Metric." },
-      { status: 409, description: "`period_condensed`: the period was condensed by a Retention and takes no more values. Or the Idempotency-Key was used with another body, or its first submission is still running." },
+      { status: 409, description: "`period_condensed`: the period was condensed by a Retention and takes no more values. `idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first submission is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got." },
       { status: 422, description: "`locked`: the period is locked, and the value went to the Metric's owner as a proposed Correction. `unprocessable`: the Submission Rule, a Derived Metric, an Archived Metric or the period refused it. `which_period`: only with `ask_which_period`; nothing was recorded, the message names the two periods the value could be for, and the answer is not stored under the Idempotency-Key. A period word of another unit than the Metric's period is `unprocessable` too: nothing was recorded, the message names the Metric's period, and the answer is not stored either." },
     ],
   },
@@ -152,7 +152,7 @@ const ENDPOINTS: Endpoint[] = [
     summary: "Undo a value",
     description: "Takes back the latest value this key sent for one period, within 24 hours: what was there before is restored, the undone value stays in the Metric's history, and an Approval or Self-check still open for it is closed. Only that one: not a value a person or another key sent, not one with a Breakdown, not once someone else has approved it, the period is locked or it was corrected. The key's creator still submits the Metric.",
     errors: [
-      { status: 409, description: "The Idempotency-Key was used with another body, or its first call is still running." },
+      { status: 409, description: "`idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first call is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got." },
       { status: 422, description: "`unprocessable`: it cannot be undone, and nothing was changed; the message says why. A key that may not read metrics gets one general message where the reason would tell what others did with the period." },
     ],
   },
@@ -161,7 +161,7 @@ const ENDPOINTS: Endpoint[] = [
     summary: "Submit a table of values",
     description: "Takes a table, periods down and Metrics across, of up to 500 filled cells (at most 50 Metrics and 500 periods; null leaves a cell alone). Each cell goes the same way as a single value (see Submit a value): who submits for the Metric, its Sources, Submission Rule, Locks and Approvals all apply, and each is answered on its own in `results`, with its `row` and `column`: one that is refused, locked or not found does not stop or change the others. A Metric the key's creator does not see is answered not_found, as one that does not exist. Periods are first days, YYYY-MM-DD. A table with a wrong shape, a repeated Metric or period, or too many cells is refused whole with 422, nothing recorded. Each filled cell counts against the key's daily limit, and a call that would cross it is refused whole. One Idempotency-Key covers the call: a retry replays the same answers and records nothing again. The body may be 1 MB.",
     errors: [
-      { status: 409, description: "The Idempotency-Key was used with another body, or its first call is still running." },
+      { status: 409, description: "`idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first call is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got." },
       { status: 422, description: "`unprocessable`: the table cannot be read (shape, size, a period that is no day); the message says where. Nothing was recorded." },
       { status: 429, description: "Rate limited, or the call would cross the daily limit of submitted values; nothing was recorded." },
     ],
@@ -171,7 +171,7 @@ const ENDPOINTS: Endpoint[] = [
     summary: "Submit several values",
     description: "Takes 1 to 50 values of one or several Metrics in one call, each with an optional Value Note. Each goes the same way as a single value (see Submit a value), in the order sent, and is answered on its own: one that is refused does not stop the rest, so read `results`. Nothing is added up across them. Each value counts against the key's daily limit, and a call that would cross it is refused whole. One Idempotency-Key covers the call: a retry replays the same answers and records nothing again. A call in which nothing at all happened (every item `which_period` or a period word of another unit) is not stored, so it may be sent again with periods under the same key. Each recorded value can be undone by its Metric and period.",
     errors: [
-      { status: 409, description: "The Idempotency-Key was used with another body, or its first call is still running." },
+      { status: 409, description: "`idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first call is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got." },
       { status: 429, description: "Rate limited, or the call would cross the daily limit of submitted values; nothing was recorded." },
     ],
   },
@@ -262,8 +262,14 @@ const ENDPOINTS: Endpoint[] = [
     description: "For a Feed Key only: 1 to 500 values, each through its Metric's Submission Rule, Locks and Approvals, with one result per item in order, so one refused item does not stop the rest. A value for a past period that has none yet is an Import: it is recorded without the Unusual Value check and marked as imported. The body may be 1 MB. Each Feed may record 10,000 values in any 24 hours over all its keys; a batch that would cross that is refused whole.",
     errors: [
       { status: 403, description: "Or the key is a person's Access Key, not a Feed Key." },
-      { status: 409, description: "The Idempotency-Key was used with another body, or its first batch is still running." },
+      { status: 409, description: "`idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first batch is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got." },
     ],
+  },
+  {
+    method: "get", path: "/idempotency/{key}", scope: "none", ok: { status: 200, name: "IdempotencyStatus", schema: S.IdempotencyStatusAnswer },
+    summary: "Ask what an Idempotency-Key recorded",
+    description: "For a program that lost its connection after sending values: asks whether the call it sent with this `Idempotency-Key` is `running` or `done`, how many of its items have a result (`items_done` of `items_total`), and the stored `results` so far (a batch's items in order; for a single value, its answer; empty when the answer was an error). Needs no scope: any Access Key or Feed Key may ask about its own keys. A key answers only for calls that key sent: an unknown key, one that is older than 24 hours and another key's answer the same 404. Reading this changes nothing, and counts as a read against the key's call limit. Write a key with characters such as `/` or `#` percent-encoded in the path. If `done`, there is nothing to send again; if `running`, wait, or send the same call with the same key (a call quiet for 60 seconds is carried on). Never make a new key for the same numbers.",
+    errors: [{ status: 404, description: "The key's own calls hold no such Idempotency-Key, or it is older than 24 hours." }],
   },
   {
     method: "get", path: "/installation/usage", scope: "usage", query: S.usageQuery, ok: { status: 200, name: "InstallationUsage", schema: S.UsageResponse },
@@ -606,7 +612,7 @@ const ENDPOINTS: Endpoint[] = [
     description: "Creates an empty dashboard owned by the key's creator, with an introduction if given. The Audit Log names the key. Each key may create 50 dashboards in any 24 hours.",
     errors: [
       { status: 403, description: "Or the key's creator's role may not create (Guests)." },
-      { status: 409, description: "The Idempotency-Key was used with another body, or its first creation is still running." },
+      { status: 409, description: "`idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first creation is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got." },
     ],
   },
   {
@@ -615,7 +621,7 @@ const ENDPOINTS: Endpoint[] = [
     description: "Makes a whole dashboard owned by the key's creator from a Dashboard Template, with Metrics for each Slot. It is an independent copy. Counts towards the 50 new dashboards a day.",
     errors: [
       { status: 403, description: "Or the key's creator's role may not create (Guests)." },
-      { status: 409, description: "The Idempotency-Key was used with another body, or its first creation is still running." },
+      { status: 409, description: "`idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first creation is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got." },
       { status: 422, description: "No such template, a Slot not filled, or a Metric the key's creator does not see." },
     ],
   },
@@ -703,6 +709,7 @@ const PATH_PARAMS: Record<string, { description: string; schema: z.ZodType }> = 
   id: { description: "The dashboard's id.", schema: S.idParam },
   widgetId: { description: "The widget's or Finding's id.", schema: S.idParam },
   findingId: { description: "The Finding's id.", schema: S.idParam },
+  key: { description: "The Idempotency-Key the call was sent with, percent-encoded.", schema: S.IdempotencyKey },
   personId: { description: "The person's id, as GET /people lists them.", schema: S.personIdParam },
 };
 

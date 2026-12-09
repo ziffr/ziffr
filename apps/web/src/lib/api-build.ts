@@ -40,6 +40,6 @@ export async function build(actor: KeyActor, req: Request, what: "create" | "cha
       throw e;
     }
   };
-  const result = idem === null ? await answer() : await once(actor, idem, { endpoint, ...(input as object) }, answer);
+  const result = idem === null ? await answer() : await once(actor, idem, { endpoint, ...(input as object) }, answer, { items: 1 });
   return idempotentAnswer(result, "creation", retryAfter);
 }

@@ -38,7 +38,7 @@ export const POST = metricRoute("values:submit", async (actor, req, slug) => {
     if (r.reason === "not_submitter") return errorBody("forbidden", r.detail);
     return errorBody("unprocessable", r.detail);
   };
-  const result = idem === null ? await answer() : await once(actor, idem, { slug, ...input }, answer);
+  const result = idem === null ? await answer() : await once(actor, idem, { slug, ...input }, answer, { items: 1 });
   // Counted towards the daily limit only when a value was taken now, not when a stored answer is replayed.
   return idempotentAnswer(result, "submission", retryAfter, "status" in result && result.status === 201 ? { "x-ziffr-submitted": "1" } : {});
 });

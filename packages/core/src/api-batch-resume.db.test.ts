@@ -73,7 +73,7 @@ describe("a batch of values that crashed half way", () => {
     await expect(once(actor, "run-2", { items }, batch(actor, items, 2), { resumable: true })).rejects.toThrow();
     await db().from("api_idempotency").update({ progress_at: new Date().toISOString() }).eq("idempotency_key", "run-2");
     // Still fresh: another call is told it is running.
-    expect(await once(actor, "run-2", { items }, batch(actor, items), { resumable: true })).toEqual({ conflict: "in_progress" });
+    expect(await once(actor, "run-2", { items }, batch(actor, items), { resumable: true })).toMatchObject({ conflict: "in_progress" });
     await db().from("api_idempotency").update({ progress_at: new Date(Date.now() - (BATCH_STALE_SECONDS + 1) * 1000).toISOString() }).eq("idempotency_key", "run-2");
     expect(okResults(await once(actor, "run-2", { items }, batch(actor, items), { resumable: true }))).toHaveLength(5);
     expect(await total(m.id)).toBe(150);
@@ -86,12 +86,12 @@ describe("a batch of values that crashed half way", () => {
     const slow = once(actor, "run-3", { items }, batch(actor, items, undefined, gate), { resumable: true });
     // Wait until the first item is on record, then ask again: the call is alive.
     for (let i = 0; i < 100 && (((await stored(Number(actor.key.id), "run-3")) ?? { progress: [] }).progress ?? []).length < 1; i++) await new Promise((r) => setTimeout(r, 50));
-    expect(await once(actor, "run-3", { items }, batch(actor, items), { resumable: true })).toEqual({ conflict: "in_progress" });
+    expect(await once(actor, "run-3", { items }, batch(actor, items), { resumable: true })).toMatchObject({ conflict: "in_progress" });
     // It stalls for a minute: a taker takes over, the slow call finds the key no longer its own and stops.
     await db().from("api_idempotency").update({ progress_at: new Date(Date.now() - 120_000).toISOString() }).eq("idempotency_key", "run-3");
     const taker = await once(actor, "run-3", { items }, batch(actor, items), { resumable: true });
     release();
-    expect(await slow).toEqual({ conflict: "in_progress" });
+    expect(await slow).toMatchObject({ conflict: "in_progress" });
     expect(okResults(taker)).toHaveLength(5);
     expect(await total(m.id)).toBe(150);
   });
@@ -102,7 +102,7 @@ describe("a batch of values that crashed half way", () => {
     const [a, b] = await Promise.all([1, 2].map(() => once(actor, "run-4", { items }, batch(actor, items), { resumable: true })));
     const ran = [a, b].filter((r) => "status" in r);
     expect(ran).toHaveLength(1);
-    expect([a, b].filter((r) => "conflict" in r)).toEqual([{ conflict: "in_progress" }]);
+    expect([a, b].filter((r) => "conflict" in r)).toMatchObject([{ conflict: "in_progress" }]);
     expect(await total(m.id)).toBe(150);
   });
 
@@ -119,7 +119,7 @@ describe("a batch of values that crashed half way", () => {
     const { actor } = await setup();
     const hash = createHash("sha256").update(canonical({ x: 1 })).digest("hex");
     await db().from("api_idempotency").insert({ key_id: Number(actor.key.id), idempotency_key: "single", body_hash: hash, progress_at: new Date(0).toISOString() });
-    expect(await once(actor, "single", { x: 1 }, async () => ({ status: 200, body: {} }))).toEqual({ conflict: "in_progress" });
+    expect(await once(actor, "single", { x: 1 }, async () => ({ status: 200, body: {} }))).toMatchObject({ conflict: "in_progress" });
   });
 });
 
@@ -145,7 +145,7 @@ describe("the key row belongs to the call that owns it", () => {
     failA();
     await aRejected;
     expect(await ownerRow(keyId, "run-lost")).toMatchObject({ status: null });
-    expect(await once(actor, "run-lost", { x: 1 }, async () => ({ status: 200, body: { ranAgain: true } }), { resumable: true })).toEqual({ conflict: "in_progress" });
+    expect(await once(actor, "run-lost", { x: 1 }, async () => ({ status: 200, body: { ranAgain: true } }), { resumable: true })).toMatchObject({ conflict: "in_progress" });
     finishB();
     expect(await b).toMatchObject({ status: 200, body: { done: true } });
     expect(await ownerRow(keyId, "run-lost")).toMatchObject({ status: 200 });
@@ -207,7 +207,7 @@ describe("the day's claim of a batch is counted once", () => {
     const b = await once(actor, "claim-b", { x: 1 }, async (run) => { if (!run.claimed) await run.claimValues(5); return { status: 200, body: { b: true } }; }, { resumable: true });
     expect(b).toMatchObject({ status: 200, body: { b: true } });
     wake();
-    expect(await a).toEqual({ conflict: "in_progress" });
+    expect(await a).toMatchObject({ conflict: "in_progress" });
     expect(await counted(keyId)).toBe(before + 5);
   });
 

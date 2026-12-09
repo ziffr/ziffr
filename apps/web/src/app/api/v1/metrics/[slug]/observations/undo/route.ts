@@ -23,6 +23,6 @@ export const POST = metricRoute("values:submit", async (actor, req, slug) => {
     }
   };
   // A refusal is kept too: a late repeat must not undo a value sent after the first call.
-  const result = idem === null ? await answer() : await once(actor, idem, { undo: slug, ...input }, answer);
+  const result = idem === null ? await answer() : await once(actor, idem, { undo: slug, ...input }, answer, { items: 1 });
   return idempotentAnswer(result, "Undo", null);
 });

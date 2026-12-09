@@ -35,7 +35,7 @@ describe("POST /api/v1/metrics/{slug}/observations", () => {
     expect((await again.json()).value).toBe(5);
     const conflict = await post({ value: 6 }, { "idempotency-key": "run-1" });
     expect(conflict.status).toBe(409);
-    expect((await conflict.json()).error.code).toBe("conflict");
+    expect((await conflict.json()).error.code).toBe("idempotency_conflict");
     // Without the key the rule adds: 5 + 7.
     expect((await (await post({ value: 7 })).json()).value).toBe(12);
     expect((await accessLogOf(id)).map(({ status, submitted }) => ({ status, submitted }))).toEqual([{ status: 201, submitted: 1 }, { status: 201, submitted: 0 }, { status: 409, submitted: 0 }, { status: 201, submitted: 1 }]);
