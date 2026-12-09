@@ -5,6 +5,7 @@
 // everyone who sees the Metric sees. Absent is absent: what GitHub will not give is sent as nothing, never as zero.
 // GitHub's answers are untrusted: shapes, sizes and label lengths are checked. No state; the only outgoing request goes
 // to api.github.com.
+import { extraMetrics, type Extras } from "./more.js";
 import { defineFeed, type FeedDefinition, type MetricSource } from "@ziffr/feed-kit";
 
 /** The Metrics this Feed fills: the slug each Metric must have in the Workspace, and its name. Fixed; the Pack and its
@@ -15,6 +16,30 @@ export const METRICS = {
   watchers: { slug: "github-watchers", name: "Watchers" },
   downloads: { slug: "github-downloads", name: "Downloads" },
   releases: { slug: "github-releases-published", name: "Releases published" },
+  // Traffic (day; needs the traffic token): the last 14 days.
+  views: { slug: "github-views", name: "Views" },
+  uniqueVisitors: { slug: "github-unique-visitors", name: "Unique visitors" },
+  clones: { slug: "github-clones", name: "Clones" },
+  uniqueCloners: { slug: "github-unique-cloners", name: "Unique cloners" },
+  topReferrers: { slug: "github-top-referrers", name: "Top referring sites" },
+  topPages: { slug: "github-top-pages", name: "Top pages" },
+  // Code (week): about a year.
+  commits: { slug: "github-commits", name: "Commits" },
+  linesAdded: { slug: "github-lines-added", name: "Lines added" },
+  linesRemoved: { slug: "github-lines-removed", name: "Lines removed" },
+  activeContributors: { slug: "github-active-contributors", name: "Active contributors" },
+  // Issues (week).
+  issuesOpened: { slug: "github-issues-opened", name: "Issues opened" },
+  issuesClosed: { slug: "github-issues-closed", name: "Issues closed" },
+  issuesOpen: { slug: "github-issues-open", name: "Issues open now" },
+  issueFirstAnswerHours: { slug: "github-issues-first-answer-hours", name: "Median hours to first answer" },
+  issueCloseHours: { slug: "github-issues-close-hours", name: "Median hours to close an issue" },
+  // Pull requests (week).
+  prsOpened: { slug: "github-prs-opened", name: "Pull requests opened" },
+  prsMerged: { slug: "github-prs-merged", name: "Pull requests merged" },
+  prsOpen: { slug: "github-prs-open", name: "Pull requests open now" },
+  prFirstReviewHours: { slug: "github-prs-first-review-hours", name: "Median hours to first review" },
+  prMergeHours: { slug: "github-prs-merge-hours", name: "Median hours to merge" },
 } as const;
 
 /** Where the Feed reads and where it sends. */
@@ -27,6 +52,9 @@ export type GithubSettings = {
   feedKey: string;
   /** An optional GitHub token (GITHUB_TOKEN) that lifts the rate limit; it is sent to api.github.com alone. */
   githubToken: string;
+  /** The developer's own read-only token (ZIFFR_GITHUB_TRAFFIC_TOKEN) for traffic, which the built-in token cannot read.
+   * Used for the traffic calls only, sent to api.github.com alone, never logged, never sent to Ziffr. */
+  trafficToken: string;
 };
 
 const REPO_SHAPE = /^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}$/;
@@ -41,7 +69,7 @@ export function settingsFrom(vars: Record<string, string | undefined>): GithubSe
   const repo = given("GITHUB_REPOSITORY") || given("ZIFFR_GITHUB_REPO");
   if (!repo) throw new Error("No repository: run this in a GitHub Action (GITHUB_REPOSITORY is set there) or set ZIFFR_GITHUB_REPO to owner/name.");
   if (!REPO_SHAPE.test(repo)) throw new Error("The repository must look like owner/name.");
-  return { repo, feedUrl, feedKey, githubToken: given("GITHUB_TOKEN") };
+  return { repo, feedUrl, feedKey, githubToken: given("GITHUB_TOKEN"), trafficToken: given("ZIFFR_GITHUB_TRAFFIC_TOKEN") };
 }
 
 /** One release file's download count. */
@@ -59,7 +87,48 @@ export type RepoFigures = {
 };
 
 /** How GitHub is called: a fetch, so tests can stand in for it. */
-export type Fetcher = (url: string, init: { headers: Record<string, string>; signal: AbortSignal; redirect: "error" }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+export type Fetcher = (url: string, init: { headers: Record<string, string>; signal: AbortSignal; redirect: "error" }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown>; headers?: { get(name: string): string | null } }>;
+
+/** A GitHub answer that is not a usable one; `status` is the HTTP status (429 for a polite stop). */
+export class GithubError extends Error {
+  /** Builds the error with the status GitHub gave. */
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+/** Calls api.github.com for one repository. It reads the rate-limit headers and stops politely, with one clear message
+ * and no further calls, once few calls are left. The token goes only to the address named, and never into a message. */
+export type GithubCaller = {
+  /** GET one path (under the repository, or `root` for GitHub's own root); a 202 or 204 gives a null body. */
+  get(path: string, o?: { token?: string; accept?: string; root?: boolean }): Promise<{ status: number; body: unknown }>;
+};
+
+/** Calls left at which the Feed stops: enough for the next person using the same token. */
+const RATE_RESERVE = 5;
+
+/** The caller for a repository; `fetcher` stands in for fetch in tests. */
+export function githubCaller(settings: Pick<GithubSettings, "repo" | "githubToken">, options: { fetcher?: Fetcher } = {}): GithubCaller {
+  const call = options.fetcher ?? ((u, init) => fetch(u, init));
+  let paused: string | null = null;
+  return {
+    async get(path, o = {}) {
+      if (paused) throw new GithubError(paused, 429);
+      const headers: Record<string, string> = { accept: o.accept ?? "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "ziffr-feed-github" };
+      const token = o.token ?? settings.githubToken;
+      if (token) headers.authorization = `Bearer ${token}`;
+      // No redirects: the token goes only to the address that was named.
+      const res = await call(`https://api.github.com${o.root ? "" : `/repos/${settings.repo}`}${path}`, { headers, signal: AbortSignal.timeout(30_000), redirect: "error" });
+      const left = Number(res.headers?.get("x-ratelimit-remaining") ?? NaN);
+      if (Number.isFinite(left) && left <= RATE_RESERVE) paused = "GitHub's rate limit is nearly used up, so the Feed stops asking; the next run continues.";
+      if (res.status === 404) throw new GithubError(`GitHub does not know the repository ${settings.repo}, or the token may not read it (404).`, 404);
+      if (res.status === 403 || res.status === 429) throw new GithubError("GitHub's rate limit is reached, or it refuses this; the next run tries again.", res.status);
+      if (!res.ok) throw new GithubError(`GitHub answered ${res.status}.`, res.status);
+      if (res.status === 202 || res.status === 204) return { status: res.status, body: null };
+      return { status: res.status, body: await res.json() };
+    },
+  };
+}
 
 const count = (x: unknown): number | null => (typeof x === "number" && Number.isInteger(x) && x >= 0 ? x : null);
 const time = (x: unknown): number | null => {
@@ -114,17 +183,8 @@ export type History = {
 
 /** Reads one repository from api.github.com: a few calls per run, well under the 60 an hour that need no token. */
 export function githubReader(settings: Pick<GithubSettings, "repo" | "githubToken">, options: { fetcher?: Fetcher } = {}) {
-  const call = options.fetcher ?? ((u, init) => fetch(u, init));
-  const get = async (path: string, accept = "application/vnd.github+json"): Promise<unknown> => {
-    const headers: Record<string, string> = { accept, "x-github-api-version": "2022-11-28", "user-agent": "ziffr-feed-github" };
-    if (settings.githubToken) headers.authorization = `Bearer ${settings.githubToken}`;
-    // No redirects: the token goes only to the address that was named.
-    const res = await call(`https://api.github.com/repos/${settings.repo}${path}`, { headers, signal: AbortSignal.timeout(30_000), redirect: "error" });
-    if (res.status === 404) throw new Error(`GitHub does not know the repository ${settings.repo}, or the token may not read it (404).`);
-    if (res.status === 403 || res.status === 429) throw new Error("GitHub's rate limit is reached, or it refuses this; the next run tries again.");
-    if (!res.ok) throw new Error(`GitHub answered ${res.status}.`);
-    return res.json();
-  };
+  const caller = githubCaller(settings, options);
+  const get = async (path: string, accept = "application/vnd.github+json"): Promise<unknown> => (await caller.get(path, { accept })).body;
   const list = async (path: string): Promise<unknown[]> => {
     const got = await get(path);
     if (!Array.isArray(got)) throw new Error("GitHub's answer is not a list.");
@@ -171,7 +231,7 @@ export function githubReader(settings: Pick<GithubSettings, "repo" | "githubToke
     }
     return { times, complete: complete || times.length >= total };
   }
-  return { read, starTimes, forkTimes };
+  return { read, starTimes, forkTimes, caller };
 }
 
 /** Reads the repository and its releases once, for the dry run and the tests. */
@@ -182,7 +242,7 @@ export async function readRepo(settings: Pick<GithubSettings, "repo" | "githubTo
 /** The Feed. Today's period gets the counts as of now. A past period gets what GitHub's history can still say: stars
  * and forks from their dates, releases published from release dates; downloads and watchers have no history and give
  * nothing. `read` is called at most once per run. */
-export function githubFeed(read: () => Promise<RepoFigures>, history: History = { stars: async () => null, forks: async () => null }): FeedDefinition {
+export function githubFeed(read: () => Promise<RepoFigures>, history: History = { stars: async () => null, forks: async () => null }, extras: Extras = {}): FeedDefinition {
   let figures: Promise<RepoFigures> | null = null;
   const once = () => (figures ??= read());
   const lazy = <T>(f: () => Promise<T>) => {
@@ -231,5 +291,5 @@ export function githubFeed(read: () => Promise<RepoFigures>, history: History = 
       },
     },
   };
-  return defineFeed({ name: "GitHub", metrics });
+  return defineFeed({ name: "GitHub", metrics: { ...metrics, ...extraMetrics(extras) } });
 }

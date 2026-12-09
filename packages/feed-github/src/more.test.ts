@@ -1,0 +1,175 @@
+import { describe, expect, it } from "vitest";
+import { githubCaller, githubFeed, figuresFrom, METRICS, type Fetcher } from "./index.js";
+import { githubExtras, median, parseCode, parseDaily, parseItems, parseTop } from "./more.js";
+
+const NOW = Date.parse("2026-12-09T12:00:00Z");
+const ctx = (period: string, periodEnd: string, current: boolean) => ({ slug: "x", period, periodEnd, current, metric: {} as never });
+const week = ctx("2026-12-07", "2026-12-14", true);
+const lastWeek = ctx("2026-11-30", "2026-12-07", false);
+const answers = (routes: Record<string, { status?: number; body?: unknown; headers?: Record<string, string> } | (() => { status?: number; body?: unknown })>, urls: string[] = [], tokens: (string | undefined)[] = []): Fetcher => async (url, init) => {
+  urls.push(url);
+  tokens.push(init.headers.authorization);
+  const key = Object.keys(routes).find((k) => url.includes(k));
+  if (!key) return { ok: false, status: 404, json: async () => ({}) };
+  const r = typeof routes[key] === "function" ? (routes[key] as () => { status?: number; body?: unknown })() : (routes[key] as { status?: number; body?: unknown; headers?: Record<string, string> });
+  const status = r.status ?? 200;
+  const h = (r as { headers?: Record<string, string> }).headers ?? {};
+  return { ok: status < 400, status, json: async () => r.body, headers: { get: (n: string) => h[n] ?? null } };
+};
+const settings = (trafficToken = "") => ({ repo: "a/b", githubToken: "gh", trafficToken });
+const feedWith = (fetcher: Fetcher, trafficToken = "tt", lines: string[] = []) => {
+  const extras = githubExtras(githubCaller(settings(trafficToken), { fetcher }), settings(trafficToken), { log: (l) => lines.push(l), wait: async () => {}, now: () => NOW });
+  return githubFeed(async () => figuresFrom({}, []), undefined, extras);
+};
+
+describe("traffic", () => {
+  const routes = {
+    "/traffic/views": { body: { count: 9, uniques: 4, views: [{ timestamp: "2026-12-08T00:00:00Z", count: 5, uniques: 3 }, { timestamp: "2026-12-09T00:00:00Z", count: 4, uniques: 2 }] } },
+    "/traffic/clones": { body: { clones: [{ timestamp: "2026-12-08T00:00:00Z", count: 7, uniques: 6 }] } },
+    "/popular/referrers": { body: [{ referrer: "news.ycombinator.com", count: 30, uniques: 20 }, { referrer: "x".repeat(500), count: 2, uniques: 1 }] },
+    "/popular/paths": { body: [{ path: "/a/b", title: "secret title", count: 12, uniques: 5 }] },
+  };
+  it("sends days, and the top lists as Breakdowns for today only, using the traffic token for traffic only", async () => {
+    const tokens: (string | undefined)[] = [];
+    const f = feedWith(answers(routes, [], tokens));
+    expect(await f.metrics[METRICS.views.slug].fetch(ctx("2026-12-08", "2026-12-09", false))).toBe(5);
+    expect(await f.metrics[METRICS.uniqueVisitors.slug].fetch(ctx("2026-12-09", "2026-12-10", true))).toBe(2);
+    expect(await f.metrics[METRICS.clones.slug].fetch(ctx("2026-12-08", "2026-12-09", false))).toBe(7);
+    expect(await f.metrics[METRICS.uniqueCloners.slug].fetch(ctx("2026-12-07", "2026-12-08", false))).toBe(0);
+    expect(await f.metrics[METRICS.views.slug].fetch(ctx("2026-11-20", "2026-11-21", false))).toBeNull();
+    const refs = (await f.metrics[METRICS.topReferrers.slug].fetch(ctx("2026-12-09", "2026-12-10", true))) as { value: number; breakdown: { label: string }[] };
+    expect(refs.value).toBe(32);
+    expect(refs.breakdown[1].label).toHaveLength(200);
+    const pages = await f.metrics[METRICS.topPages.slug].fetch(ctx("2026-12-09", "2026-12-10", true));
+    expect(JSON.stringify(pages)).not.toContain("secret title");
+    expect(await f.metrics[METRICS.topPages.slug].fetch(ctx("2026-12-08", "2026-12-09", false))).toBeNull();
+    expect(tokens.every((t) => t === "Bearer tt")).toBe(true);
+  });
+  it("sends nothing without the token, with one clear line, and makes no traffic call", async () => {
+    const urls: string[] = [];
+    const lines: string[] = [];
+    const f = feedWith(answers(routes, urls), "", lines);
+    expect(await f.metrics[METRICS.views.slug].fetch(ctx("2026-12-08", "2026-12-09", false))).toBeNull();
+    expect(await f.metrics[METRICS.topPages.slug].fetch(ctx("2026-12-09", "2026-12-10", true))).toBeNull();
+    expect(urls).toEqual([]);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("ZIFFR_GITHUB_TRAFFIC_TOKEN");
+  });
+  it("explains a token that may not read traffic, without printing it", async () => {
+    const lines: string[] = [];
+    const f = feedWith(answers({ "/traffic": { status: 403, body: {} } }), "secret-token-value", lines);
+    expect(await f.metrics[METRICS.views.slug].fetch(ctx("2026-12-08", "2026-12-09", false))).toBeNull();
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/Administration/);
+    expect(lines[0]).not.toContain("secret-token-value");
+  });
+  it("treats odd shapes as absent", () => {
+    expect(parseDaily({ views: [{ timestamp: "x", count: 1, uniques: 1 }] }, "views")).toBeNull();
+    expect(parseDaily({ views: "no" }, "views")).toBeNull();
+    expect(parseDaily({ views: [{ timestamp: "2026-12-08T00:00:00Z", count: -1, uniques: 1 }] }, "views")).toBeNull();
+    expect(parseTop([{ referrer: "", count: 1 }], "referrer")).toBeNull();
+    expect(parseTop({}, "path")).toBeNull();
+  });
+});
+
+describe("code", () => {
+  const sunday = Date.parse("2026-12-06T00:00:00Z") / 1000;
+  const body = [
+    { total: 5, author: { login: "alice" }, weeks: [{ w: sunday - 604800, a: 1, d: 1, c: 1 }, { w: sunday, a: 10, d: 4, c: 3 }] },
+    { total: 2, author: { login: "bob" }, weeks: [{ w: sunday - 604800, a: 0, d: 0, c: 0 }, { w: sunday, a: 5, d: 1, c: 2 }] },
+  ];
+  it("sums per week, counts contributors only, and keeps no names", async () => {
+    const f = feedWith(answers({ "/stats/contributors": { body } }));
+    expect(await f.metrics[METRICS.commits.slug].fetch(week)).toBe(5);
+    expect(await f.metrics[METRICS.linesAdded.slug].fetch(week)).toBe(15);
+    expect(await f.metrics[METRICS.linesRemoved.slug].fetch(week)).toBe(5);
+    expect(await f.metrics[METRICS.activeContributors.slug].fetch(week)).toBe(2);
+    expect(await f.metrics[METRICS.activeContributors.slug].fetch(lastWeek)).toBe(1);
+    expect(await f.metrics[METRICS.commits.slug].fetch(ctx("2020-01-06", "2020-01-13", false))).toBeNull();
+    expect(JSON.stringify([...parseCode(body)!])).not.toMatch(/alice|bob/);
+  });
+  it("sends nothing, not zero, while GitHub is still computing (202), after retrying", async () => {
+    let calls = 0;
+    const lines: string[] = [];
+    const f = feedWith(answers({ "/stats/contributors": () => (calls++, { status: 202, body: {} }) }), "tt", lines);
+    expect(await f.metrics[METRICS.commits.slug].fetch(week)).toBeNull();
+    expect(await f.metrics[METRICS.linesAdded.slug].fetch(week)).toBeNull();
+    expect(calls).toBe(3);
+    expect(lines.filter((l) => l.includes("still computing"))).toHaveLength(1);
+  });
+  it("uses the answer when it is ready on the second try", async () => {
+    let calls = 0;
+    const f = feedWith(answers({ "/stats/contributors": () => (++calls === 1 ? { status: 202, body: {} } : { body }) }));
+    expect(await f.metrics[METRICS.commits.slug].fetch(week)).toBe(5);
+  });
+  it("treats odd shapes as absent", () => {
+    expect(parseCode([{ weeks: [{ w: "x", a: 1, d: 1, c: 1 }] }])).toBeNull();
+    expect(parseCode({})).toBeNull();
+  });
+});
+
+describe("issues and pull requests", () => {
+  const iso = (d: string) => `${d}T10:00:00Z`;
+  const issue = (number: number, created: string, closed: string | null, comments: number, extra: object = {}) => ({ number, created_at: iso(created), updated_at: iso(closed ?? created), closed_at: closed && iso(closed), comments, user: { login: "opener" }, ...extra });
+  const issueRows = [
+    issue(4, "2026-12-08", null, 1),
+    issue(3, "2026-12-07", "2026-12-08", 0),
+    issue(2, "2026-12-01", "2026-12-08", 2),
+    issue(9, "2026-12-08", null, 0, { pull_request: {} }),
+  ];
+  const pullRows = [
+    { number: 7, created_at: iso("2026-12-08"), updated_at: iso("2026-12-09"), closed_at: null, merged_at: null, user: { login: "dev" } },
+    { number: 6, created_at: iso("2026-12-01"), updated_at: iso("2026-12-08"), closed_at: iso("2026-12-08"), merged_at: iso("2026-12-08"), user: { login: "dev" } },
+  ];
+  const routes = {
+    "/repos/a/b/issues?": { body: issueRows },
+    "/issues/4/comments": { body: [{ created_at: "2026-12-08T12:00:00Z", user: { login: "opener" } }, { created_at: "2026-12-08T22:00:00Z", user: { login: "helper", type: "User" } }] },
+    "/issues/2/comments": { body: [{ created_at: "2026-12-02T10:00:00Z", user: { login: "bot", type: "Bot" } }, { created_at: "2026-12-01T16:00:00Z", user: { login: "helper" } }] },
+    "/repos/a/b/pulls?": { body: pullRows },
+    "/pulls/7/reviews": { body: [{ submitted_at: "2026-12-08T11:00:00Z", state: "COMMENTED", user: { login: "rev" } }] },
+    "/pulls/6/reviews": { body: [{ submitted_at: "2026-12-02T10:00:00Z", state: "PENDING", user: { login: "rev" } }, { submitted_at: "2026-12-04T10:00:00Z", state: "APPROVED", user: { login: "rev" } }] },
+    "/search/issues": () => ({ body: { total_count: 12 } }),
+  };
+  it("counts issues without pull requests, medians, and keeps no login", async () => {
+    const f = feedWith(answers(routes));
+    expect(await f.metrics[METRICS.issuesOpened.slug].fetch(week)).toBe(2);
+    expect(await f.metrics[METRICS.issuesClosed.slug].fetch(week)).toBe(2);
+    expect(await f.metrics[METRICS.issueCloseHours.slug].fetch(week)).toBe(median([24 * 7 - 0, 24]));
+    expect(await f.metrics[METRICS.issuesOpen.slug].fetch(week)).toBe(12);
+    expect(await f.metrics[METRICS.issuesOpen.slug].fetch(lastWeek)).toBeNull();
+    // Issue 4: first answer by someone else after 12 hours; issue 3 has no comments; the median is of those that have one.
+    expect(await f.metrics[METRICS.issueFirstAnswerHours.slug].fetch(week)).toBe(12);
+  });
+  it("counts pull requests, reviews (ignoring pending ones) and merge time", async () => {
+    const f = feedWith(answers(routes));
+    expect(await f.metrics[METRICS.prsOpened.slug].fetch(week)).toBe(1);
+    expect(await f.metrics[METRICS.prsMerged.slug].fetch(week)).toBe(1);
+    expect(await f.metrics[METRICS.prMergeHours.slug].fetch(week)).toBe(168);
+    expect(await f.metrics[METRICS.prFirstReviewHours.slug].fetch(week)).toBe(1);
+    expect(await f.metrics[METRICS.prsOpen.slug].fetch(week)).toBe(12);
+    expect(await f.metrics[METRICS.prMergeHours.slug].fetch(ctx("2025-01-06", "2025-01-13", false))).toBeNull();
+  });
+  it("sends nothing for odd shapes", async () => {
+    const lines: string[] = [];
+    const f = feedWith(answers({ "/repos/a/b/issues?": { body: [{ number: "x" }] } }), "tt", lines);
+    expect(await f.metrics[METRICS.issuesOpened.slug].fetch(week)).toBeNull();
+    expect(lines).toHaveLength(1);
+    expect(parseItems([{ number: 1, created_at: "bad", updated_at: "bad", user: { login: "a" } }], "pr")).toBeNull();
+  });
+  it("stops politely at a rate limit and sends nothing for what was not read", async () => {
+    const lines: string[] = [];
+    const urls: string[] = [];
+    const f = feedWith(answers({ "/repos/a/b/issues?": { body: issueRows, headers: { "x-ratelimit-remaining": "3" } }, "/issues/": { body: [] } }, urls), "tt", lines);
+    expect(await f.metrics[METRICS.issuesOpened.slug].fetch(week)).toBe(2);
+    // The first lookup is refused by the stop: no further call reached GitHub, and the median is empty, not zero.
+    expect(await f.metrics[METRICS.issueFirstAnswerHours.slug].fetch(week)).toBeNull();
+    expect(urls).toHaveLength(1);
+    expect(lines.some((l) => l.includes("nearly used up"))).toBe(true);
+  });
+  it("reports a 403 rate limit as one line and nothing sent", async () => {
+    const lines: string[] = [];
+    const f = feedWith(answers({ "/repos/a/b/pulls?": { status: 403, body: {} } }), "tt", lines);
+    expect(await f.metrics[METRICS.prsOpened.slug].fetch(week)).toBeNull();
+    expect(lines[0]).toMatch(/rate limit/);
+  });
+});

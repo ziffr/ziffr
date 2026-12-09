@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // The `ziffr-feed-github` command (spec 0031, GLOSSARY: Feed): `ziffr-feed-github run [--dry-run]` reads a repository's
-// release downloads, stars, forks, watchers and releases published and sends them with a Feed Key. Off while the Feed Key is missing: it says
+// release downloads, stars, forks, watchers, releases, traffic (with a token of the developer's own), code, issues and pull requests and sends them with a Feed Key. Off while the Feed Key is missing: it says
 // so, sends nothing and exits 0, so a scheduled job stays green. Exits 1 when GitHub could not be read or Ziffr
 // refused a value, so the scheduler notices.
 import { parseArgs, printReport, runAsCommand, runFeed, summary } from "@ziffr/feed-kit";
 import { githubFeed, githubReader, settingsFrom } from "./index.js";
+import { githubExtras } from "./more.js";
 
 const HELP = `Usage: ziffr-feed-github run [--backfill N] [--dry-run] [--json]
 
@@ -14,7 +15,8 @@ const HELP = `Usage: ziffr-feed-github run [--backfill N] [--dry-run] [--json]
 
 Settings: ZIFFR_GITHUB_FEED_KEY (without it nothing runs), ZIFFR_GITHUB_FEED_URL (where the Workspace runs),
 GITHUB_REPOSITORY (set by GitHub Actions; the repository the Action runs in) or ZIFFR_GITHUB_REPO (owner/name)
-and GITHUB_TOKEN (optional, lifts GitHub's rate limit).`;
+GITHUB_TOKEN (optional, lifts GitHub's rate limit) and ZIFFR_GITHUB_TRAFFIC_TOKEN (optional: your own read-only token;
+without it the traffic figures send nothing and everything else still arrives).`;
 
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
@@ -33,7 +35,9 @@ async function main() {
     stars: async () => (figures.stars === null ? null : reader.starTimes(figures.stars)),
     forks: async () => (figures.forks === null ? null : reader.forkTimes(figures.forks)),
   };
-  const report = await runFeed(githubFeed(async () => figures, history), { url: settings.feedUrl, feedKey: settings.feedKey, dryRun: args.dryRun, backfill: args.backfill, log: (line) => console.error(line) });
+  // Traffic, code, issues and pull requests: each is read only when a Metric asks, and says in one line why it gave nothing.
+  const extras = githubExtras(reader.caller, settings, { log: (line) => console.error(line) });
+  const report = await runFeed(githubFeed(async () => figures, history, extras), { url: settings.feedUrl, feedKey: settings.feedKey, dryRun: args.dryRun, backfill: args.backfill, log: (line) => console.error(line) });
   printReport(report, args, summary);
 }
 
