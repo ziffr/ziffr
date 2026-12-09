@@ -318,6 +318,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF4P2` | practice_refused:; practice_refused:memberships; practice_refused:practice_ways; practice_refused:profiles |
 | `ZF4Q1` | This person has the most Pack Drafts one may have |
 | `ZF4Q2` | This person may have no Pack Draft in this Workspace |
+| `ZF4S0` | showcase_mark_is_fixed |
 | `ZF538` | Too many open Share Proposals. |
 | `ZF539` | Too many Share Proposals today. |
 <!-- /generated:refusal-codes -->

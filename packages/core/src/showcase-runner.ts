@@ -115,7 +115,7 @@ async function keepMadeUp(actor: Actor, showcase: string, people: WrittenPerson[
     // made-up people. Stable for the same Showcase, so a run again makes the same address.
     const email = was && /\.invalid$/i.test(was.email) ? was.email.replace(/\.invalid$/i, `.${showcase}.invalid`) : madeUpAddress(p.plan.name, id);
     const { error } = await db().from("profiles").insert({ id, name: p.plan.name, role: "", color: "#6B7280", email, made_up_in: actor.workspaceId });
-    if (error) throw new Error(`A made-up person could not be added (${error.message}).`);
+    if (error) throw new Error("A made-up person could not be added.");
     const { error: joined } = await db().from("memberships").insert({ workspace_id: actor.workspaceId, user_id: id, role: p.role });
     if (joined) throw new Error("A made-up person could not be added.");
     await applyImportPlan(actor.workspaceId, id, p.role, { ...p.plan, groups: p.groups.map(groupOf) });
