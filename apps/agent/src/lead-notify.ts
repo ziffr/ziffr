@@ -41,22 +41,36 @@ export function renderInstant(r: Row): { subject: string; text: string } {
 /** Result of one pass: mails sent, leads left to the digest by the flood guard, and whether a send failed. */
 export interface NotifyResult { sent: number; skipped: number; failed: boolean }
 
-/** A notifier with its small memory (when the last "more waiting" mail went out). */
+const STALE_CLAIM = 10 * 60_000;
+
+/** Frees claims stuck in 'sending' for over 10 minutes (the process died between claim and send); one duplicate mail is possible in that rare case, a lost lead is not. */
+export function releaseStaleClaims(db: DatabaseSync, nowMs: number): number {
+  return Number(db.prepare("UPDATE leads SET instant_state = 'retry' WHERE instant_state = 'sending' AND instant_at < ?").run(nowMs - STALE_CLAIM).changes);
+}
+
+/** A notifier with its small memory (when the last "more waiting" mail went out). Each lead is claimed in its own write BEFORE the send
+ * (instant_state 'sending', counted in the hourly limit); 'sent' follows a good send, 'retry' a failed one. If marking 'sent' fails after a
+ * good send the claim stays: one missed mark is better than a duplicate mail. */
 export function createNotifier(db: DatabaseSync, transport: MailTransport, cfg: NotifyConfig): { tick(nowMs: number): Promise<NotifyResult> } {
-  let lastMore: number | null = null;
+  let lastMore: number | null = null, started = false;
   return {
     async tick(nowMs) {
       const res: NotifyResult = { sent: 0, skipped: 0, failed: false };
-      const rows = db.prepare("SELECT id, ts, purpose, email, email_kind, consent_id, consent_ts, note, language FROM leads WHERE instant_at IS NULL ORDER BY id LIMIT 500").all() as unknown as Row[];
+      if (!started) { started = true; try { releaseStaleClaims(db, nowMs); } catch { /* retried by the next start */ } }
+      const rows = db.prepare("SELECT id, ts, purpose, email, email_kind, consent_id, consent_ts, note, language FROM leads WHERE instant_at IS NULL OR instant_state = 'retry' ORDER BY id LIMIT 500").all() as unknown as Row[];
       if (!rows.length) return res;
-      const used = Number((db.prepare("SELECT COUNT(*) AS n FROM leads WHERE instant_state = 'sent' AND instant_at > ?").get(nowMs - HOUR) as { n: number }).n);
-      const mark = db.prepare("UPDATE leads SET instant_at = ?, instant_state = ? WHERE id = ? AND instant_at IS NULL");
+      const used = Number((db.prepare("SELECT COUNT(*) AS n FROM leads WHERE instant_state IN ('sending','sent','retry') AND instant_at > ?").get(nowMs - HOUR) as { n: number }).n);
+      const claim = db.prepare("UPDATE leads SET instant_at = ?, instant_state = 'sending' WHERE id = ? AND (instant_at IS NULL OR instant_state = 'retry')");
+      const mark = db.prepare("UPDATE leads SET instant_at = ?, instant_state = ? WHERE id = ? AND (instant_at IS NULL OR instant_state IN ('retry','sending'))");
       const room = Math.max(0, cfg.maxPerHour - used);
       try {
         for (const r of rows.slice(0, room)) {
+          if (Number(claim.run(nowMs, r.id).changes) !== 1) continue;
           const { subject, text } = renderInstant(r);
-          await transport.sendMail({ from: cfg.from, to: cfg.to, subject, text });
-          mark.run(nowMs, "sent", r.id); res.sent++;
+          try { await transport.sendMail({ from: cfg.from, to: cfg.to, subject, text }); }
+          catch (e) { try { db.prepare("UPDATE leads SET instant_state = 'retry' WHERE id = ? AND instant_state = 'sending'").run(r.id); } catch { /* stale release frees it */ } throw e; }
+          res.sent++;
+          try { mark.run(nowMs, "sent", r.id); } catch { console.warn("lead-notify: mail sent but could not be marked; the claim stays to avoid a duplicate"); }
         }
         const over = rows.slice(room);
         if (over.length) {

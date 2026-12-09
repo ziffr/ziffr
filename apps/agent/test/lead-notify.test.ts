@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { openDb } from "../src/db.ts";
 import { runDigest, type MailTransport } from "../src/lead-digest.ts";
-import { createNotifier, nextDelayMs, renderInstant, subjectDomain } from "../src/lead-notify.ts";
+import { createNotifier, releaseStaleClaims, nextDelayMs, renderInstant, subjectDomain } from "../src/lead-notify.ts";
 
 const T = 1_800_000_000_000, H = 3_600_000;
 const cfg = { from: "hello@ziffr.net", to: "sales@ziffr.net", maxPerHour: 3 };
@@ -37,6 +37,39 @@ describe("the instant lead mail", () => {
     expect((await n.tick(T)).failed).toBe(true);
     expect(t.sent).toHaveLength(0);
     expect(await n.tick(T + 20_000)).toMatchObject({ sent: 1, failed: false });
+  });
+  it("claims before sending: a claimed lead is not picked up again, and a crash before the send leaves it for the startup release", async () => {
+    const db = openDb(":memory:"), t = fake(); add(db);
+    db.prepare("UPDATE leads SET instant_at = ?, instant_state = 'sending'").run(T); // claimed, then the process died
+    expect(await createNotifier(db, t, cfg).tick(T + 60_000)).toMatchObject({ sent: 0 });
+    expect(releaseStaleClaims(db, T + 11 * 60_000)).toBe(1);
+    expect(await createNotifier(db, t, cfg).tick(T + 11 * 60_000)).toMatchObject({ sent: 1 });
+  });
+  it("releases stale claims at the first pass, not fresh ones", async () => {
+    const db = openDb(":memory:"), t = fake(); add(db);
+    db.prepare("UPDATE leads SET instant_at = ?, instant_state = 'sending'").run(T);
+    expect(await createNotifier(db, t, cfg).tick(T + 5 * 60_000)).toMatchObject({ sent: 0 });
+    expect(await createNotifier(db, t, cfg).tick(T + 11 * 60_000)).toMatchObject({ sent: 1 });
+  });
+  it("does not resend when marking 'sent' fails after a good send", async () => {
+    const db = openDb(":memory:"), t = fake(); add(db);
+    const real = db.prepare.bind(db);
+    (db as unknown as { prepare: (q: string) => unknown }).prepare = (q: string) =>
+      q.includes("instant_state = ?") ? { run() { throw new Error("database is locked"); } } : real(q);
+    expect(await createNotifier(db, t, cfg).tick(T)).toMatchObject({ sent: 1, failed: false });
+    expect(await createNotifier(db, t, cfg).tick(T + 20_000)).toMatchObject({ sent: 0 });
+    expect(t.sent).toHaveLength(1);
+  });
+  it("a failed send is released for retry", async () => {
+    const db = openDb(":memory:"), t = fake(1), n = createNotifier(db, t, cfg); add(db);
+    expect((await n.tick(T)).failed).toBe(true);
+    expect((db.prepare("SELECT instant_state s FROM leads").get() as { s: string }).s).toBe("retry");
+    expect(await n.tick(T + 20_000)).toMatchObject({ sent: 1 });
+  });
+  it("counts claims toward the hourly limit", async () => {
+    const db = openDb(":memory:"), t = fake(); for (let i = 0; i < 4; i++) add(db, `c${i}@acme.example`);
+    db.prepare("UPDATE leads SET instant_at = ?, instant_state = 'sending' WHERE id <= 3").run(T);
+    expect(await createNotifier(db, t, cfg).tick(T + 1000)).toMatchObject({ sent: 0, skipped: 1 });
   });
   it("backs off exponentially up to 15 minutes", () => {
     expect(nextDelayMs(20_000, 0)).toBe(20_000);
