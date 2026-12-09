@@ -21,6 +21,8 @@ export function openDb(path: string): DatabaseSync {
     CREATE TABLE IF NOT EXISTS leads (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, session TEXT NOT NULL, ip_hash TEXT NOT NULL,
       email TEXT NOT NULL, note TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS answer_cache (key TEXT PRIMARY KEY, answer TEXT NOT NULL, digest_hash TEXT NOT NULL, ts INTEGER NOT NULL);
+    -- Spend and kill-switch events for the owner's daily mail: one row per kind and day (first time it happened), reported_at set when mailed.
+    CREATE TABLE IF NOT EXISTS alerts (kind TEXT NOT NULL, day TEXT NOT NULL, ts INTEGER NOT NULL, reported_at INTEGER, PRIMARY KEY (kind, day));
     CREATE TABLE IF NOT EXISTS unanswered (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, question TEXT NOT NULL);
   `);
   // Columns added after the first release (a file made by an older version gets them here; SQLite has no ADD COLUMN IF NOT EXISTS).

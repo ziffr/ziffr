@@ -3,12 +3,14 @@
 // never in a header or the subject, and there is no HTML part. The service itself still sends nothing to visitors.
 import type { DatabaseSync } from "node:sqlite";
 import { MAX_NOTE_CHARS, validEmail } from "./leads.ts";
+import { positiveNumber } from "./config.ts";
+import { dayOf, type AlertKind } from "./limits.ts";
 
 /** The most leads listed in one mail; the rest stay unreported for the next run. */
 export const DIGEST_MAX_LEADS = 50;
 
 /** Where the mail goes and how: read from the environment, never from the repository. */
-export interface DigestConfig { smtpUrl: string; from: string; to: string }
+export interface DigestConfig { smtpUrl: string; from: string; to: string; /** The chat service's daily spend cap in dollars (DAILY_CAP_USD, same default as the service), for the spend line. */ capUsd: number }
 
 /** Anything with nodemailer's `sendMail`, so tests can pass a stub or the JSON transport. */
 export interface MailTransport { sendMail(mail: { from: string; to: string; subject: string; text: string }): Promise<unknown> }
@@ -24,7 +26,9 @@ export function loadDigestConfig(env: Record<string, string | undefined>): Diges
   if (!/^smtps?:\/\//.test(smtpUrl!)) throw new DigestConfigError("ZIFFR_SMTP_URL must start with smtp:// or smtps://.");
   if (!validEmail(from!) || !from!.endsWith("@ziffr.net")) throw new DigestConfigError("AGENT_MAIL_FROM must be one @ziffr.net address.");
   if (!validEmail(to!)) throw new DigestConfigError("AGENT_DIGEST_TO must be one valid address.");
-  return { smtpUrl: smtpUrl!, from: from!, to: to! };
+  let capUsd: number;
+  try { capUsd = positiveNumber(env, "DAILY_CAP_USD", 5); } catch (e) { throw new DigestConfigError((e as Error).message); }
+  return { smtpUrl: smtpUrl!, from: from!, to: to!, capUsd };
 }
 
 interface Row { id: number; ts: number; purpose: string; email: string; email_kind: string | null; consent_id: string | null; note: string }
@@ -37,14 +41,35 @@ export function oneLine(v: unknown, max: number): string {
 const stamp = (ms: number, tz: string): string =>
   new Intl.DateTimeFormat("en-GB", { timeZone: tz, dateStyle: "medium", timeStyle: "short" }).format(new Date(ms));
 
-/** The subject and plain-text body for the listed leads; `total`, `business` and `free` count every unreported lead. */
-export function renderDigest(rows: Row[], total: number, kinds: { business: number; free: number }): { subject: string; text: string } {
-  const subject = `Ziffr chat: ${total} new ${total === 1 ? "lead" : "leads"}`;
-  const out = [
+/** What the mail says about spend: yesterday's figure against the cap, and the events not yet reported. */
+export interface SpendInfo { spentUsd: number; capUsd: number; alerts: Array<{ kind: AlertKind; ts: number }> }
+
+const money = (n: number): string => `$${n.toFixed(2)}`;
+const ALERT_TEXT: Record<AlertKind, string> = {
+  spend50: "Spend passed 50% of the daily cap",
+  spend80: "Spend passed 80% of the daily cap",
+  daily_cap: "The DAILY CAP was reached: the chat stopped answering and showed the hand-off",
+  kill_switch: "The KILL SWITCH was on: the chat stopped answering and showed the hand-off",
+};
+
+/** The spend lines: yesterday against the cap, then one line per pending event with its time (UTC and Berlin). */
+export function spendLines(s: SpendInfo): string[] {
+  const pct = s.capUsd > 0 ? Math.round((s.spentUsd / s.capUsd) * 100) : 0;
+  const out = [`Chat agent spend yesterday: ${money(s.spentUsd)} of ${money(s.capUsd)} (${pct}%)`];
+  for (const a of s.alerts) out.push(`${a.kind === "daily_cap" || a.kind === "kill_switch" ? "ATTENTION: " : ""}${ALERT_TEXT[a.kind]} at ${stamp(a.ts, "UTC")} UTC / ${stamp(a.ts, "Europe/Berlin")} Europe/Berlin.`);
+  return out;
+}
+
+/** The subject and plain-text body for the listed leads; `total`, `business` and `free` count every unreported lead (total 0: a spend-only mail). */
+export function renderDigest(rows: Row[], total: number, kinds: { business: number; free: number }, spend?: SpendInfo): { subject: string; text: string } {
+  const flagged = spend !== undefined && spend.alerts.length > 0;
+  const subject = (total > 0 ? `Ziffr chat: ${total} new ${total === 1 ? "lead" : "leads"}` : "Ziffr chat: spend alert") + (total > 0 && flagged ? " (spend alert)" : "");
+  const out = total === 0 ? ["Hello,", "", "no new leads since the last summary, but there is something about the chat's spend.", ""] : [
     "Hello,", "",
     total === 1 ? "one person left their address in the Ziffr chat since the last summary." : `${total} people left their address in the Ziffr chat since the last summary.`,
     `Business addresses: ${kinds.business}. Free mail addresses: ${kinds.free}.`, "",
   ];
+  if (spend) out.push(...spendLines(spend), "");
   rows.forEach((r, i) => {
     const kind = r.email_kind === "business" ? "business address" : r.email_kind === "free_mail" ? "free mail address" : "address type unknown";
     const why = r.purpose === "stay_in_touch" ? `agreed to stay in touch (consent sentence ${oneLine(r.consent_id, 60) || "unknown"})` : "asked for a follow-up";
@@ -68,16 +93,21 @@ export interface DigestResult { sent: number }
  * Mails the unreported leads in one message and, only after the send succeeded, marks exactly the listed rows.
  * A failed send throws and marks nothing, so the next run retries; no new leads sends no mail. Run it from one scheduler only.
  */
-export async function runDigest(db: DatabaseSync, transport: MailTransport, cfg: Pick<DigestConfig, "from" | "to">, nowMs: number): Promise<DigestResult> {
+export async function runDigest(db: DatabaseSync, transport: MailTransport, cfg: Pick<DigestConfig, "from" | "to"> & { capUsd?: number }, nowMs: number): Promise<DigestResult> {
   const total = Number((db.prepare("SELECT COUNT(*) AS n FROM leads WHERE notified_at IS NULL").get() as { n: number }).n);
-  if (total === 0) return { sent: 0 };
+  const pending = db.prepare("SELECT kind, day, ts FROM alerts WHERE reported_at IS NULL ORDER BY ts").all() as unknown as Array<{ kind: AlertKind; day: string; ts: number }>;
+  // A mail with no new lead goes out ONLY when a spend alert or a cap / kill-switch event is waiting.
+  if (total === 0 && pending.length === 0) return { sent: 0 };
+  const yesterday = (db.prepare("SELECT cost_usd FROM daily WHERE day = ?").get(dayOf(nowMs - 86_400_000)) as { cost_usd: number } | undefined)?.cost_usd ?? 0;
+  const spend: SpendInfo = { spentUsd: yesterday, capUsd: cfg.capUsd ?? 5, alerts: pending };
   const rows = db.prepare("SELECT id, ts, purpose, email, email_kind, consent_id, note FROM leads WHERE notified_at IS NULL ORDER BY id LIMIT ?").all(DIGEST_MAX_LEADS) as unknown as Row[];
   const count = (kind: string): number => Number((db.prepare("SELECT COUNT(*) AS n FROM leads WHERE notified_at IS NULL AND email_kind IS ?").get(kind) as { n: number }).n);
   const business = count("business"), free = count("free_mail");
-  const { subject, text } = renderDigest(rows, total, { business, free });
+  const { subject, text } = renderDigest(rows, total, { business, free }, spend);
   await transport.sendMail({ from: cfg.from, to: cfg.to, subject, text });
   const mark = db.prepare("UPDATE leads SET notified_at = ? WHERE id = ? AND notified_at IS NULL");
+  const markAlert = db.prepare("UPDATE alerts SET reported_at = ? WHERE kind = ? AND day = ? AND reported_at IS NULL");
   db.exec("BEGIN");
-  try { for (const r of rows) mark.run(nowMs, r.id); db.exec("COMMIT"); } catch (e) { db.exec("ROLLBACK"); throw e; }
+  try { for (const r of rows) mark.run(nowMs, r.id); for (const a of pending) markAlert.run(nowMs, a.kind, a.day); db.exec("COMMIT"); } catch (e) { db.exec("ROLLBACK"); throw e; }
   return { sent: rows.length };
 }

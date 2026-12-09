@@ -5,7 +5,7 @@ import { answer, handoff, type ModelClient } from "./agent.ts";
 import { cacheGet } from "./cache.ts";
 import type { Config } from "./config.ts";
 import { filterMessage, parseConversation } from "./guard.ts";
-import { dailyCapReached, ipRequestAllowed, killSwitchOn, recordUsage, sessionState } from "./limits.ts";
+import { dailyCapReached, ipRequestAllowed, killSwitchOn, recordAlert, recordUsage, sessionState } from "./limits.ts";
 import { isAllowed } from "./corpus.ts";
 import type { Consent } from "./consent.ts";
 import type { MxResolver } from "./email-check.ts";
@@ -45,7 +45,7 @@ const refuse = (status: number, reason: string, text: string): ChatReply => ({ s
 /** Handles one message of a verified session. `ipGroup` and `ipHash` come from the caller (the address is never stored). */
 export async function handleChat(cx: ChatContext, who: { session: string; ipGroup: string; ipHash: string }, body: unknown, nowMs = Date.now()): Promise<ChatReply> {
   const hand = (why: string): string => handoff(cx.cfg.bookingUrl, why);
-  if (killSwitchOn(cx.env, cx.cfg.killFile)) return refuse(503, "kill_switch", hand("The chat is paused."));
+  if (killSwitchOn(cx.env, cx.cfg.killFile)) { recordAlert(cx.db, "kill_switch", nowMs); return refuse(503, "kill_switch", hand("The chat is paused.")); }
   if (!ipRequestAllowed(cx.db, who.ipGroup, nowMs)) return refuse(429, "ip_rate", "Too many messages. Please wait a minute.");
   const state = sessionState(cx.db, who.session);
   if (!state) return refuse(401, "unknown_session", "Please reload the page.");
@@ -59,7 +59,7 @@ export async function handleChat(cx: ChatContext, who: { session: string; ipGrou
   // An address typed into the chat is never stored, logged or sent to the model: the form is the only way to leave one.
   const turns = conv.turns.map((t) => (t.role === "user" ? { ...t, content: redactEmails(t.content) } : t));
   const last = turns[turns.length - 1].content;
-  if (dailyCapReached(cx.db, cx.cfg.dailyCapUsd, nowMs)) return refuse(503, "daily_cap", hand("The chat is resting for today."));
+  if (dailyCapReached(cx.db, cx.cfg.dailyCapUsd, nowMs)) { recordAlert(cx.db, "daily_cap", nowMs); return refuse(503, "daily_cap", hand("The chat is resting for today.")); }
   if (state.tokens >= cx.cfg.sessionTokenCap) return refuse(429, "session_cap", hand("This chat has reached its length limit."));
 
   // The server counts the turns itself: the history the browser sends can carry made-up assistant turns, so it never decides how far along a chat is.

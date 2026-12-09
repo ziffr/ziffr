@@ -46,6 +46,14 @@ export function dailyCapReached(db: DatabaseSync, capUsd: number, nowMs: number)
   return spentToday(db, nowMs) >= capUsd;
 }
 
+/** The events the daily mail reports besides the spend figure. */
+export type AlertKind = "spend50" | "spend80" | "daily_cap" | "kill_switch";
+
+/** Notes an event for the next daily mail: once per kind and day (the first time), never mailed twice. */
+export function recordAlert(db: DatabaseSync, kind: AlertKind, nowMs: number): void {
+  db.prepare("INSERT OR IGNORE INTO alerts (kind, day, ts) VALUES (?,?,?)").run(kind, dayOf(nowMs), nowMs);
+}
+
 /** One call's numbers for the usage log. */
 export interface UsageRow {
   session: string; ipHash: string; inputTokens: number; outputTokens: number; cacheRead: number; cacheWrite: number; costUsd: number; turn: number; cut: string | null;
@@ -65,6 +73,8 @@ export function recordUsage(db: DatabaseSync, u: UsageRow, capUsd: number, nowMs
   if (!row.alerted80 && row.cost_usd >= capUsd * 0.8) crossed.push(80);
   if (crossed.includes(50)) db.prepare("UPDATE daily SET alerted50 = 1 WHERE day = ?").run(day);
   if (crossed.includes(80)) db.prepare("UPDATE daily SET alerted80 = 1 WHERE day = ?").run(day);
+  for (const level of crossed) recordAlert(db, level === 50 ? "spend50" : "spend80", nowMs);
+  if (row.cost_usd >= capUsd) recordAlert(db, "daily_cap", nowMs);
   return crossed;
 }
 

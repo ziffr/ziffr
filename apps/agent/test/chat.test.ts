@@ -212,12 +212,15 @@ describe("refused before any model call", () => {
   });
   it("kill switch and the daily cap stop everything with the hand-off", async () => {
     const c = noCall();
-    const killed = await ask(setup(c, { KILL_SWITCH: "1" }), "What is Ziffr?");
+    const kcx = setup(c, { KILL_SWITCH: "1" });
+    const killed = await ask(kcx, "What is Ziffr?");
     expect(killed.reason).toBe("kill_switch");
+    expect(kcx.db.prepare("SELECT kind FROM alerts").all()).toEqual([{ kind: "kill_switch" }]); // for the owner's daily mail
     expect(killed.text).toContain("leave your email");
     const cx = setup(c);
     cx.db.prepare("INSERT INTO daily (day, cost_usd, calls) VALUES (?, 5, 1)").run(new Date(T).toISOString().slice(0, 10));
     expect((await ask(cx, "What is Ziffr?")).reason).toBe("daily_cap");
+    expect(cx.db.prepare("SELECT kind FROM alerts").all()).toEqual([{ kind: "daily_cap" }]);
     expect(c.calls.length).toBe(0);
   });
   it("the per-session token cap stops further answers", async () => {
