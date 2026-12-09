@@ -9,7 +9,7 @@ test("paths that need no release note", () => {
 });
 
 test("paths that still need one", () => {
-  for (const f of ["packages/core/src/metrics.ts", "packages/sdk/README.md", "apps/web/src/app/page.tsx", "supabase/migrations/1.sql", "package.json"]) assert.ok(!ignoredByPath(f), f);
+  for (const f of ["packages/core/src/metrics.ts", "packages/sdk/README.md", "apps/web/src/app/page.tsx", "supabase/migrations/1.sql", "package.json", "pnpm-lock.yaml"]) assert.ok(!ignoredByPath(f), f);
 });
 
 test("comment-only diffs", () => {
@@ -22,4 +22,12 @@ test("comment-only diffs", () => {
 test("only real changes are listed", () => {
   const diffs = { "a.ts": "+// c", "b.ts": "+let x = 1;", "c.test.ts": "+let y" };
   assert.deepEqual(needingReleaseNote(Object.keys(diffs), (f) => diffs[f]), ["b.ts"]);
+});
+
+test("the lockfile needs no note only when every other changed file is exempt too", () => {
+  const diffs = { "pnpm-lock.yaml": "+x", "apps/agent/src/a.ts": "+let a = 1;", "packages/core/src/b.ts": "+let b = 1;", "docs/a.md": "+x" };
+  const need = (files) => needingReleaseNote(files, (f) => diffs[f]);
+  assert.deepEqual(need(["pnpm-lock.yaml", "apps/agent/src/a.ts", "docs/a.md"]), []);
+  assert.deepEqual(need(["pnpm-lock.yaml"]), []);
+  assert.deepEqual(need(["pnpm-lock.yaml", "apps/agent/src/a.ts", "packages/core/src/b.ts"]), ["pnpm-lock.yaml", "packages/core/src/b.ts"]);
 });
