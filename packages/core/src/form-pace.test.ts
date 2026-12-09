@@ -8,6 +8,12 @@ const { admitFormSend, FORM_SENDS_AT_ONCE, slowDown } = await import("./form-pac
 const person = (id: string): Actor => ({ personId: id, workspaceId: "w", role: "member" } as Actor);
 
 describe("the pace of the web form", () => {
+  it("does not pace the demo, whose visitors all act as the same people", async () => {
+    const { DEMO_WORKSPACE_ID } = await import("./team");
+    const visitor = { personId: "d", workspaceId: DEMO_WORKSPACE_ID, role: "member" } as Actor;
+    for (let i = 0; i < 100; i++) expect((await admitFormSend(visitor, () => 1_000_000)).ok).toBe(true);
+  });
+
   it("lets a person send 30 values a minute and refuses the next with the seconds to wait", async () => {
     let t = 1_000_000;
     for (let i = 0; i < 30; i++) { const r = await admitFormSend(person("a"), () => t); expect(r.ok).toBe(true); if (r.ok) r.done(); t += 1000; }

@@ -5,6 +5,7 @@
 // each get the limit. Nothing is stored and no value or Metric is kept here; only the person's id and the times.
 import { sendingLimit } from "./sending-limit";
 import type { Actor } from "./actor";
+import { DEMO_WORKSPACE_ID } from "./team";
 
 /** The sends of one person that may be under way at once. A person typing sends one at a time. */
 export const FORM_SENDS_AT_ONCE = 2;
@@ -22,6 +23,8 @@ export const slowDown = (seconds: number): string => `Slow down a little: try ag
  * send has ended (in a `finally`), so it stops counting as under way. A refused send counts for nothing, so a script
  * that waits is let in again. `now` is for tests. */
 export async function admitFormSend(actor: Actor, now: () => number = Date.now): Promise<{ ok: true; done: () => void } | { ok: false; retryAfter: number; message: string }> {
+  // The demo has its own charge per visit, and every visitor acts as the same made-up people: one shared pace would let one visitor hold the others back.
+  if (actor.workspaceId === DEMO_WORKSPACE_ID) return { ok: true, done: () => {} };
   const limit = await sendingLimit("formValuesPerPerson");
   const t = now();
   const pace = people.get(actor.personId) ?? { recent: [], underway: 0 };
