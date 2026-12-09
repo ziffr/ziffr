@@ -316,6 +316,18 @@ const RULES: Record<TipId, Rule> = {
   },
 };
 
+/** Which of these Tips the person has done now, by the same per-person rules that decide what to send. For the
+ * Installation Admin's counts (tips-results.ts), which acts for no person: reads only that person's own records and
+ * returns only ids of Tips, never a record. A person with no real Workspace has done none. */
+export async function tipsDoneBy(personId: string, ids: readonly TipId[], opts: { now?: Date; env?: Record<string, string | undefined> } = {}): Promise<Set<TipId>> {
+  const places = await tipWorkspaces(personId);
+  const done = new Set<TipId>();
+  if (!places.length) return done;
+  const context: Context = { personId, places, ids: places.map((a) => a.workspaceId), env: opts.env ?? process.env, now: opts.now ?? new Date() };
+  for (const id of ids) if (await RULES[id].used(context)) done.add(id);
+  return done;
+}
+
 /** The Tip to send this person now, or null: they get none, it is not time yet, or none fits. Takes a person id and no
  * Actor because it is for Ziffr's own scheduled job, which decides from what that person may see; never call it for a
  * request, and the answer is only ever for that person. Records nothing: the sender records what it sends. */

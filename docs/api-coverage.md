@@ -402,6 +402,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `addInstallationAdmin` (installation-admins.ts): Installation administration
 - `removeInstallationAdmin` (installation-admins.ts): Installation administration
 - `installLicense` (license.ts): the License page in the Installation admin area (spec 0087); an Installation Admin uploads the file, no program does
+- `tipsResults` (tips-results.ts): counts of Tips sent and done, on the Installation Admin's Usage page (spec 0091); Installation administration, never a key
 - `licenseStatus` (license.ts): the License page; it reads, and notes the end of a License once in the Installation's audit
 - `featureAccess` (feature-access.ts): the gate reads the License, which makes the Installation ID on first read; it changes nothing a person set
 - `assertFeature` (feature-access.ts): a guard over `featureAccess`; it changes nothing itself
