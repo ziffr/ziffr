@@ -8,6 +8,7 @@ import { deliverPrompt } from "./deliveries";
 import { claimInstallation, prepareSetupCode } from "./installation-admins";
 import { installationSettingsView, privateMailHost, saveInstallationSettings, sendTestEmail, TEST_EMAIL_ERRORS, TEST_EMAILS_PER_HOUR, TEST_EMAILS_PER_MINUTE, turnstileVerifier } from "./installation-settings";
 import { sendingLimit } from "./sending-limit";
+import { SENDING_LIMITS } from "./sending-limits";
 import { trialWebhooksOn } from "./webhook-trial";
 import { trialSettingsInEffect, trialsOffered, trialsOpen } from "./trials";
 import { demoReadOnlyWords } from "./demo";
@@ -668,7 +669,7 @@ describe("the check against bots, trials and the demo on the page (#201)", () =>
     const sending = async () => (await installationSettingsView(a)).sections.find((x) => x.id === "sending")!;
     expect(await sending()).toMatchObject({ working: true, detail: "All at their normal values." });
     await saveInstallationSettings(a, "sending", { [name]: "120" });
-    expect(await sending()).toMatchObject({ working: true, detail: "1 of 21 moved from their normal value." });
+    expect(await sending()).toMatchObject({ working: true, detail: `1 of ${SENDING_LIMITS.length} moved from their normal value.` });
     expect((await sending()).settings.find((x) => x.name === name)).toMatchObject({ value: "120", source: "page" });
     expect(await sendingLimit("callsPerKey")).toBe(120);
     expect((await settingSources())[name]).toBe("page");

@@ -126,14 +126,12 @@ describe("the daily limits on submitted values", () => {
 
   it("never counts the demo, whose visits have their own budget", async () => {
     const { DEMO_WORKSPACE_ID } = await import("./team");
-    await fill(DEMO_WORKSPACE_ID, 1_000);
-    try {
-      // Everyone in the demo acts as the same people: no shared count, so no visitor can lock the others out.
-      expect(await admitSubmitted({ workspaceId: DEMO_WORKSPACE_ID, personId: "someone", link: null }, 1, true)).toMatchObject({ ok: true });
-      expect(await admitSubmitted({ workspaceId: DEMO_WORKSPACE_ID, personId: "someone", link: null }, 1)).toMatchObject({ ok: true });
-    } finally {
-      await db().from("value_admissions").delete().eq("workspace_id", DEMO_WORKSPACE_ID);
-    }
+    // The demo guard refuses any write to value_admissions there, so nothing can be filled in first: asking for far
+    // more than every limit allows must still be admitted, and must leave no row (the guard would have refused one).
+    // Everyone in the demo acts as the same people: no shared count, so no visitor can lock the others out.
+    expect(await admitSubmitted({ workspaceId: DEMO_WORKSPACE_ID, personId: "someone", link: null }, 1_000_000, true)).toMatchObject({ ok: true });
+    expect(await admitSubmitted({ workspaceId: DEMO_WORKSPACE_ID, personId: "someone", link: null }, 1_000_000)).toMatchObject({ ok: true });
+    expect((await db().from("value_admissions").select("id", { count: "exact", head: true }).eq("workspace_id", DEMO_WORKSPACE_ID)).count).toBe(0);
   });
 
   it("counts Feed and pasted values apart: a full bulk count never refuses a person's answer", async () => {

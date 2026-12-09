@@ -287,6 +287,8 @@ Generated from the code, with the range each may be set to and its normal value 
 | `ZIFFR_LIMIT_VALUES_PER_FORM_LINK_PER_DAY` | Values per form link per day | 20 to 100,000 | 300 | The values one form link may take in 24 hours. A link is for one person, so a few values per Metric a day is normal; a person who fills in many Metrics at once may need more. |
 <!-- /generated:sending-limits -->
 
+An Installation whose API keys together send more than 10,000 values a day should raise the Workspace limit.
+
 Alerts per person and Alert messages per person per day are ceilings: a Workspace's Owners may lower them for their Workspace and each person for themselves, never raise them (see [Workspace settings](16-workspace-settings.md#limits)). If you lower a ceiling below what a Workspace set, the lower one applies.
 
 None of them can be switched off: a number outside the range is refused with its range, and a wrong value on the server is ignored in favour of the normal one. They are the same for every Workspace, whatever its Metrics limit, and Ziffr Cloud never changes them. Lowering one never deletes or stops what already exists: a Workspace with more Webhooks than you now allow keeps them and only cannot add new ones; messages already waiting are sent as the new limit allows. A change takes effect within seconds, without a restart. Limits the database itself enforces, such as how many values a Metric takes in a day, are not set here.
