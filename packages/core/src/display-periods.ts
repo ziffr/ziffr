@@ -5,7 +5,7 @@ import { exactTotal } from "./exact";
 import { inCondensed, partOfCondensed, partOfPoint, targetOfParts, valueOfParts, type CondensedPoint, type CondensedSpan, type Part } from "./condensed-parts";
 import { format } from "date-fns";
 import { evaluate, formulaInputs, inputsNotCombined, inputsProblem, rangeNumber, targetInputs, usesPrevious } from "./formula";
-import { isLonger, isPeriodStart, periodEnd, periodLabel, periodsBetween, periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
+import { countDay, isLonger, JANUARY, isPeriodStart, periodEnd, periodLabel, periodsBetween, periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
 import type { CanvasData, Metric, Point, TemplateId } from "./types";
 
 /** A period a widget shows a Metric by: its own, or a longer one (GLOSSARY: Display Period). */
@@ -27,7 +27,7 @@ export function targetOver(metric: Metric, aim: TargetFacts | undefined, start: 
   if (!aim || aim.condensed?.some((c) => c.period <= end && c.periodEnd >= start)) return undefined;
   const n = periodCount(metric.period, start, end, aim.yearStart);
   if (n === 0) return undefined;
-  const own = latestOfEach(aim.targets.filter((t) => t.period >= start && t.period <= end && isPeriodStart(t.period, metric.period, aim.yearStart)));
+  const own = latestOfEach(aim.targets.filter((t) => countsIn(t.period, metric.period, start, end) && isPeriodStart(t.period, metric.period, aim.yearStart)));
   if (own.length) {
     if (own.length !== n || !own.every((t) => Number.isFinite(t.value))) return undefined;
     return combined(metric.aggregation, own, n);
@@ -91,13 +91,25 @@ export function displayPeriodsFor(period: Span): DisplayPeriod[] {
 
 export { isLonger };
 
-/** How many periods of length `p` start between two days (inclusive): weeks belong to the month they start in. */
-export function periodCount(p: Span, from: string, to: string, yearStart: YearStart): number {
+/** How many periods of length `p` start between two days (inclusive). */
+export function periodsStartingIn(p: Span, from: string, to: string, yearStart: YearStart): number {
   let first = periodStart(from, p, yearStart);
   if (first < from) first = shiftPeriod(first, p, 1);
   // From the first period starting in the range to the one the range's last day falls in, counted, not walked: a
   // daily Metric's year would otherwise step through 365 days.
   return first > to ? 0 : periodsBetween(first, periodStart(to, p, yearStart), p) + 1;
+}
+
+/** How many periods of length `p` count in a span from `from` to `to` (inclusive): a week counts in the span holding most of
+ * its days (its fourth day, `countDay`), any other period in the span it starts in (spec 0108 rule 7). */
+export function periodCount(p: Span, from: string, to: string, yearStart: YearStart): number {
+  return p === "week" ? periodsStartingIn(p, shiftPeriod(from, "day", -3), shiftPeriod(to, "day", -3), yearStart) : periodsStartingIn(p, from, to, yearStart);
+}
+
+/** Whether a period of length `own` starting on `period` counts in the span from `start` to `end` (see `periodCount`). */
+export function countsIn(period: string, own: Span, start: string, end: string): boolean {
+  const day = countDay(period, own);
+  return day >= start && day <= end;
 }
 
 /** The value of a metric over [start, end] (inclusive period starts), or undefined when it cannot be combined.
@@ -106,36 +118,59 @@ export function valueOver(slug: string, start: string, end: string, resolve: Res
   const r = resolve(slug);
   if (!r) return undefined;
   const { metric, points } = r;
+  // One period asked for by its first day (start = end), as a formula that reaches back does: its own periods are the only ones it has.
+  const single = start === end;
   // A Derived Metric whose inputs cannot be combined (one is Derived itself, or another period) has no value, and no
   // formula is ever followed from one Derived Metric to another: nothing can recurse, whatever is stored.
   if (byFormula(metric) && inputsProblem(metric, formulaInputs(metric.formula).flatMap((s) => resolve(s)?.metric ?? []))) return undefined;
   if (byFormula(metric) && usesPrevious(metric.formula)) {
     // It reaches back one of its own periods, so it has a value for one period only, never for a longer span.
-    if (start !== end) return undefined;
+    if (!single) return undefined;
     const vars: Record<string, number> = {};
     const before: Record<string, number> = {};
     const earlier = shiftPeriod(start, metric.period, -1);
+    // A week is counted by its fourth day (spec 0108 rule 7), so the range that holds just it runs to there.
+    const upTo = (day: string) => countDay(day, metric.period);
     for (const input of formulaInputs(metric.formula)) {
-      const now = valueOver(input, start, end, resolve, expected);
-      const was = valueOver(input, earlier, earlier, resolve, expected);
+      const now = valueOver(input, start, upTo(start), resolve, expected);
+      const was = valueOver(input, earlier, upTo(earlier), resolve, expected);
       if (now !== undefined) vars[input] = now;
       if (was !== undefined) before[input] = was;
     }
-    return evaluate(metric.formula, vars, before, aimsOver(metric.formula, resolve, start, end)) ?? undefined;
+    return evaluate(metric.formula, vars, before, aimsOver(metric.formula, resolve, start, upTo(start))) ?? undefined;
   }
   if (byFormula(metric)) {
     // A Derived Metric is computed from its inputs' combined values (revenue minus cost per quarter), not by adding
     // up its own periods: a margin of sums, not a sum of margins.
+    // Over a longer period than its inputs (spec 0108) the inputs are combined over the days of the periods counted in the span:
+    // each by its own Aggregation, then the formula, as for the periods of the Derived Metric itself.
+    const first = resolve(formulaInputs(metric.formula)[0])?.metric;
+    const longer = first !== undefined && first.period !== metric.period;
+    const range = longer ? daysOfPeriods(metric.period, start, end) : [start, end];
+    if (!range) return undefined;
     const vars: Record<string, number> = {};
     for (const input of formulaInputs(metric.formula)) {
-      const v = valueOver(input, start, end, resolve, expected);
+      const inMetric = resolve(input)?.metric;
+      const count = longer && inMetric ? periodCount(inMetric.period, range[0], range[1], r.aim?.yearStart ?? JANUARY) : expected;
+      const v = valueOver(input, range[0], range[1], resolve, count);
       // Stryker disable next-line ConditionalExpression: `evaluate` gives none for a formula missing an input too; this only stops early.
       if (v === undefined) return undefined;
       vars[input] = v;
     }
-    return evaluate(metric.formula, vars, {}, aimsOver(metric.formula, resolve, start, end)) ?? undefined;
+    return evaluate(metric.formula, vars, {}, aimsOver(metric.formula, resolve, range[0], range[1])) ?? undefined;
   }
-  return combined(metric.aggregation, latestOfEach(points).filter((p) => p.period >= start && p.period <= end), expected);
+  return combined(metric.aggregation, latestOfEach(points).filter((p) => countsIn(p.period, metric.period, start, end)), expected);
+}
+
+// The days from the first day of the first period of length `own` counted in [start, end] to the last day of the last one, or
+// null when none is: a week counts by its fourth day, so a month's weeks may begin before it and end after it (rule 7).
+function daysOfPeriods(own: Span, start: string, end: string): [string, string] | null {
+  if (own !== "week") return [start, end];
+  const lo = shiftPeriod(start, "day", -3);
+  let first = periodStart(lo, "week", JANUARY);
+  if (first < lo) first = shiftPeriod(first, "week", 1);
+  const last = periodStart(shiftPeriod(end, "day", -3), "week", JANUARY);
+  return first > last ? null : [first, periodEnd(last, "week")];
 }
 
 /** A resolver over a canvas's data: each Metric with its series, nothing for a slug it does not hold. `data` (the
@@ -192,13 +227,15 @@ export function seriesBy(metric: Metric, resolve: Resolver, display: Span, opts:
   // So do inputs of another period, or Derived Metrics themselves: no span could be computed rightly from them.
   // Both checks find nothing for a Metric that is not derived.
   const inputs = byFormula(metric) ? formulaInputs(metric.formula).flatMap((s) => resolve(s) ?? []) : [];
+  // The period the Derived Metric's inputs are counted by (its own unless it is over a longer one, spec 0108).
+  const inputOwn = inputs[0]?.metric.period ?? own;
   const why = byFormula(metric) ? inputsProblem(metric, inputs.map((r) => r.metric)) ?? inputsNotCombined(metric, inputs.map((r) => r.metric)) : null;
   if (why) return { ok: false, reason: why, points: [] };
   const inputPoints = inputs.map((r) => latestOfEach(r.points));
   const ys = opts.yearStart;
   const today = opts.today ?? format(new Date(), "yyyy-MM-dd");
   const latest = points[points.length - 1]?.period;
-  const anchor = opts.alignTo ? periodStart(opts.alignTo, display, ys) : null;
+  const anchor = opts.alignTo ? periodStart(countDay(opts.alignTo, own), display, ys) : null;
 
   // The spans that hold a value, oldest first (sorted as text, which is time order for days written yyyy-mm-dd). A
   // Derived Metric's spans are also those its inputs have values in: each input counts once it holds half of a span,
@@ -206,7 +243,7 @@ export function seriesBy(metric: Metric, resolve: Resolver, display: Span, opts:
   // Condensed Values of a span no longer than the Display Period count in its spans (spec 0033); longer ones are drawn
   // as points of their own by shownSeries. A Derived Metric has none.
   const condensed = byFormula(metric) ? [] : (opts.condensed ?? []).filter((c) => !isLonger(c.into, display));
-  const starts = new Set([...points, ...inputPoints.flat(), ...condensed].map((p) => periodStart(p.period, display, ys)));
+  const starts = new Set([...points.map((p) => countDay(p.period, own)), ...inputPoints.flat().map((p) => countDay(p.period, inputOwn)), ...condensed.map((c) => c.period)].map((day) => periodStart(day, display, ys)));
   const out: DisplayPoint[] = [];
   for (const start of [...starts].sort()) {
     const last = periodEnd(start, display);
@@ -215,11 +252,11 @@ export function seriesBy(metric: Metric, resolve: Resolver, display: Span, opts:
     // Where the span is cut (a day, inclusive): at the same point as `alignTo`, or at the latest value while the span
     // is not over, so a quarter two months in is two months, not two thirds of a quarter.
     // Stryker disable next-line EqualityOperator: a latest value on the span's last day cuts it there either way.
-    const atLatest = toDate && latest <= last;
+    const atLatest = toDate && latest !== undefined && countDay(latest, own) <= last;
     let end = last;
-    if (anchor) end = shiftPeriod(opts.alignTo!, display, periodsBetween(anchor, start, display));
-    else if (atLatest) end = latest;
-    const inSpan = points.filter((p) => p.period >= start && p.period <= end);
+    if (anchor) end = shiftPeriod(countDay(opts.alignTo!, own), display, periodsBetween(anchor, start, display));
+    else if (atLatest) end = countDay(latest!, own);
+    const inSpan = points.filter((p) => countsIn(p.period, own, start, end));
     const expected = periodCount(own, start, end, ys);
     // A span with a Condensed Value in it combines parts, values and Condensed Values alike, so the number is the one
     // shown before they were condensed (spec 0033); a Condensed Value the cut falls inside has no part to give.
@@ -230,7 +267,7 @@ export function seriesBy(metric: Metric, resolve: Resolver, display: Span, opts:
     if (value === undefined) continue;
     // Every value in the span lies on or before its cut (a span to date is cut at the latest value), so `inSpan`
     // is what it holds; a Derived Metric holds what the input with the fewest values holds.
-    const held = byFormula(metric) ? Math.min(...inputPoints.map((ps) => ps.filter((p) => p.period >= start && p.period <= end).length)) : inSpan.length + inside.reduce((n, c) => n + c.held, 0);
+    const held = byFormula(metric) && inputOwn === own ? Math.min(...inputPoints.map((ps) => ps.filter((p) => countsIn(p.period, inputOwn, start, end)).length)) : inSpan.length + inside.reduce((n, c) => n + c.held, 0);
     out.push({ period: start, value, held, length, toDate, through: end });
   }
   return { ok: true, points: out };
@@ -326,7 +363,7 @@ export function targetsBy(metric: Metric, series: Point[], points: DisplayPoint[
   for (const p of points) {
     // The span's Metric periods through its cut all have a target when there are as many targets as periods. Condensed
     // Values inside it bring the targets of the periods they stand for, kept with them (spec 0033).
-    const v = targets.filter((t) => t.period >= p.period && t.period <= p.through);
+    const v = targets.filter((t) => countsIn(t.period, metric.period, p.period, p.through));
     const inside = condensed.filter((c) => c.target && (p.condensed ? c.period === p.period : c.period >= p.period && c.period <= p.through && !isLonger(c.into, by)));
     const expected = p.condensed ? p.length : periodCount(metric.period, p.period, p.through, yearStart);
     const combinedTarget = inside.length ? targetOfParts(agg, p.condensed ? [] : v, inside.map((c) => c.target!), expected) : v.length && agg !== "none" && v.length === expected ? (agg === "last" ? v[v.length - 1].value : total(v, agg === "sum" ? 1 : v.length)) : undefined;

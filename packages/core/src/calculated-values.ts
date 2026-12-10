@@ -62,6 +62,8 @@ export async function recomputeCalculatedMetric(metricId: number): Promise<Calcu
   const all = await getMetrics(ws);
   const own = formulaInputs(m.formula).filter((s) => !columns.has(s)).map((s) => all.find((x) => x.slug === s));
   if (own.some((x) => !x || x.formula || x.total)) return notReady();
+  // Values are stored period by period as the inputs have them: one over a longer period than its own inputs would be wrong (spec 0108), so nothing is written.
+  if (own.some((x) => x!.period !== m.period) || ids.some((id) => read[id]!.period !== m.period)) return notReady();
   const ownIds = own.map((x) => x!.id);
   if (ownIds.length) {
     // Own numbers count once they are final, as the offered ones are: a period waiting for approval is left out.

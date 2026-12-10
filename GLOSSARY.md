@@ -27,7 +27,7 @@ Words about one period's value of a Metric saying what is behind it, written by 
 _Avoid_: comment, annotation, remark, commentary
 
 **Period**:
-How often a Metric has a value: a day, week, month, quarter or year. Weeks run Monday to Sunday; quarters and years are those of the Fiscal Year. A period is named by its first day ("Week of 9 Nov 2026", "October 2026", "Q3 2026", "FY 2026/27"). Which one is running follows the day in the Workspace's time zone, never the server's. A program may name the period of a value by a **Period Word** instead (`current`, `last`, `today`, `last_week` and the like), which Ziffr resolves by that same day and Fiscal Year; a word of another unit than the Metric's Period is refused.
+How often a Metric has a value: a day, week, month, quarter or year. Weeks run Monday to Sunday, and a week counts in the month holding most of its days (its Thursday's); quarters and years are those of the Fiscal Year. A period is named by its first day ("Week of 9 Nov 2026", "October 2026", "Q3 2026", "FY 2026/27"). Which one is running follows the day in the Workspace's time zone, never the server's. A program may name the period of a value by a **Period Word** instead (`current`, `last`, `today`, `last_week` and the like), which Ziffr resolves by that same day and Fiscal Year; a word of another unit than the Metric's Period is refused.
 _Avoid_: Frequency, interval
 
 **Fiscal Year**:

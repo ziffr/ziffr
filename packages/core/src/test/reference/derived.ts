@@ -18,7 +18,7 @@
 //   number both are) for one period, an average or a last value.
 import type { Span, YearStart } from "../../periods";
 import type { Aggregation, Point } from "../../types";
-import { dayOf, monthsLater, samePoint, spanEnd, spanStart, startsSpan, textOf, type Day } from "./calendar";
+import { countedDay, dayOf, monthsLater, periodsCountedIn, samePoint, spanEnd, spanStart, startsSpan, textOf, type Day } from "./calendar";
 import { combine, latestOfEach, type ReferenceSpan } from "./combine";
 import { exactOf, nearestDoubleOf, type Exact } from "./exact";
 import { referenceEvaluate, referenceInputs, referenceTargetInputs } from "./formula";
@@ -96,17 +96,16 @@ export function referenceDerivedSeries(formula: string, given: readonly Referenc
   const today = dayOf(opts.today);
   const out: ReferenceSpan[] = [];
   // Walk every day from the span of the first input value to the end of the span of the last one.
-  const first = spanStart(Math.min(...all), display, ys);
-  const last = spanEnd(spanStart(Math.max(...all), display, ys), display, ys);
+  const first = spanStart(countedDay(Math.min(...all), own), display, ys);
+  const last = spanEnd(spanStart(countedDay(Math.max(...all), own), display, ys), display, ys);
   let start = first;
   while (start <= last) {
     const end = spanEnd(start, display, ys);
-    const periods: Day[] = [];
-    for (let d = start; d <= end; d++) if (startsSpan(d, own, ys)) periods.push(d);
+    const periods = periodsCountedIn(start, end, own, ys);
     const looked = each.some((m) => periods.some((d) => m.has(d)));
     const toDate = start <= today && today <= end;
-    const cut = opts.alignTo ? samePoint(dayOf(opts.alignTo), start, display, ys) : toDate && latest !== null ? Math.min(end, latest) : end;
-    const counted = periods.filter((d) => d <= cut);
+    const cut = opts.alignTo ? samePoint(countedDay(dayOf(opts.alignTo), own), start, display, ys) : toDate && latest !== null ? Math.min(end, countedDay(latest, own)) : end;
+    const counted = periods.filter((d) => countedDay(d, own) <= cut);
     const values = each.map((m) => counted.filter((d) => m.has(d)).map((d) => m.get(d)!));
     const counts = looked && values.every((v) => v.length > 0 && 2 * v.length >= counted.length);
     // Each input as Ziffr holds its combined value: the double nearest to it (an average of 1/3 is 0.333…3).

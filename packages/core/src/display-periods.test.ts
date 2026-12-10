@@ -68,16 +68,17 @@ describe("seriesBy", () => {
     expect(r.points).toEqual([{ period: "2025-01-01", value: 1, held: 1, length: 1, toDate: false, through: "2025-01-01" }, { period: "2025-02-01", value: 2, held: 1, length: 1, toDate: false, through: "2025-02-01" }]);
   });
 
-  it("puts weeks into the month they start in", () => {
+  it("puts weeks into the month most of their days are in", () => {
     const w = metric({ slug: "orders", period: "week" });
-    // Mondays 16 Feb to 30 Mar 2026: the week of 30 March runs into April and still belongs to March.
+    // Mondays 16 Feb to 30 Mar 2026: the week of 30 March has one day short of three in March, so it belongs to April; the week of 23 February is in February.
     const weeks: Point[] = ["2026-02-16", "2026-02-23", "2026-03-02", "2026-03-09", "2026-03-16", "2026-03-23", "2026-03-30"].map((period) => ({ period, value: 10 }));
-    const r = seriesBy(w, resolverFrom([w], { orders: weeks }), "month", { yearStart: ys, today: "2026-06-01" });
-    expect(r.points.map((p) => [p.period, p.value, p.held, p.length])).toEqual([["2026-02-01", 20, 2, 4], ["2026-03-01", 50, 5, 5]]);
-    // A month starting on a Monday counts that week: June 2026 holds five.
-    expect(periodCount("week", "2026-06-01", "2026-06-30", ys)).toBe(5);
+    const r = seriesBy(w, resolverFrom([w], { orders: weeks }), "month", { yearStart: ys, today: "2026-08-01" });
+    expect(r.points.map((p) => [p.period, p.value, p.held, p.length])).toEqual([["2026-02-01", 20, 2, 4], ["2026-03-01", 40, 4, 4]]);
+    // A month holds the weeks whose Thursday is in it: June 2026 has four.
+    expect(periodCount("week", "2026-06-01", "2026-06-30", ys)).toBe(4);
+    expect(periodCount("week", "2026-04-01", "2026-04-30", ys)).toBe(5);
     // One week of February's four is less than half.
-    expect(seriesBy(w, resolverFrom([w], { orders: weeks.slice(1) }), "month", { yearStart: ys, today: "2026-06-01" }).points.map((p) => p.period)).toEqual(["2026-03-01"]);
+    expect(seriesBy(w, resolverFrom([w], { orders: weeks.slice(1) }), "month", { yearStart: ys, today: "2026-08-01" }).points.map((p) => p.period)).toEqual(["2026-03-01"]);
   });
 
   it("gives a quarter the same value as the QoQ Comparison", () => {

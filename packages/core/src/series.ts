@@ -1,7 +1,7 @@
 // Plotted series (GLOSSARY: Metric, Derived Metric, Submission Rule): what a chart draws for each Metric, from the
 // observations the database holds. Pure, so the series and the Derived Metrics' values are checked against the
 // references (derived.test.ts) without a database. workspace-data.ts loads the observations and calls this.
-import { combined } from "./display-periods";
+import { combined, targetOver } from "./display-periods";
 import { evaluate, formulaInputs, inputsProblem, targetInputs, targetReader, usesPrevious } from "./formula";
 import { isLonger, JANUARY, ownedStarts, owningStart, periodEnd, shiftPeriod, type YearStart } from "./periods";
 import { totalSeries, type TotalsRead } from "./totals";
@@ -54,7 +54,12 @@ function derivedSeries(m: Metric, formula: string, metrics: Metric[], raw: Recor
   // What target() reads, by input: nothing where the Target Series were not given, never the range in their place.
   const goals = targetInputs(formula).flatMap((slug) => {
     const input = metrics.find((x) => x.slug === slug);
-    return input && targets ? [{ slug, read: targetReader(input, targets[input.id] ?? []) }] : [];
+    if (!input || !targets) return [];
+    // Over a longer period than the input's, target() is what a Display Period of that length gives (spec 0108, `targetOver`):
+    // the input's Target Series combined by its Aggregation where every period of it in the span has one, else its Target Range
+    // for an average or last value, and nothing for a sum.
+    if (from && isLonger(m.period, from)) return [{ slug, read: (period: string) => targetOver(input, { targets: targets[input.id] ?? [], yearStart }, period, periodEnd(period, m.period)) }];
+    return [{ slug, read: targetReader(input, targets[input.id] ?? []) }];
   });
   return periods.flatMap((period) => {
     // An input with no value in the period is NaN, which evaluate takes as missing: the period then has no value.

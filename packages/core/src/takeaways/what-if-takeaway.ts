@@ -320,8 +320,8 @@ function whatIfRecipeWithin(start: Metric, change: WhatIfChange, others: Metric[
   const worked = (t: Metric): Found | null => {
     const inputs = formulaInputs(t.formula!).map((s) => everyone.find((m) => m.slug === s));
     const have = inputs as Metric[];
-    // Its inputs are counted by its own period (`inputsProblem` says where they are not, or are Derived Metrics themselves).
-    const levels = inputs.some((m) => m === undefined) || t.total || usesPrevious(t.formula!) || usesTarget(t.formula!) || t.period !== span || inputsProblem(t, have) !== null ? null : levelsOf(have, series, last.period);
+    // Its inputs are counted by its own period (`inputsProblem` says where they are not, or are Derived Metrics themselves); one over a longer period than its inputs (spec 0108) has levels of its own, not of the inputs, so it is left to the fit.
+    const levels = inputs.some((m) => m === undefined) || t.total || usesPrevious(t.formula!) || usesTarget(t.formula!) || t.period !== span || have.some((m) => m.period !== t.period) || inputsProblem(t, have) !== null ? null : levelsOf(have, series, last.period);
     if (!levels) {
       left.add(t.name);
       return null;
