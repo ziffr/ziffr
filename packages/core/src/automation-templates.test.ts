@@ -84,7 +84,7 @@ describe("every template in docs/automations: shape", () => {
 
 // ---- Feed templates (spec 0043) ----
 
-const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-nodes-base.microsoftExcel", "n8n-nodes-base.airtable", "n8n-nodes-base.googleBigQuery", "n8n-nodes-base.snowflake", "n8n-nodes-base.switch", "n8n-nodes-base.wait"]);
+const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-nodes-base.microsoftExcel", "n8n-nodes-base.notion", "n8n-nodes-base.airtable", "n8n-nodes-base.googleBigQuery", "n8n-nodes-base.snowflake", "n8n-nodes-base.switch", "n8n-nodes-base.wait"]);
 /** The nodes of a Feed template's "When something changes" path (spec 0110), beside the scheduled read every template has. */
 const CHANGE_PATH: Record<string, string[]> = { "airtable-feed.json": ["Airtable pings", "Keep the webhook alive", "Webhook settings", "Check the ping", "Read what changed", "Keep the cursor", "Only on the daily visit", "Refresh the webhook"] };
 type FeedIndex = { templates: { id: string; label: string; file: string; guide: string; reads: string; needs: string }[] };
@@ -454,6 +454,30 @@ describe("airtable-feed.json: from the records of an Airtable table to plain row
       const names = (wf.nodes.find((n) => n.name === "Settings")!.parameters as { assignments: { assignments: { name: string; value: string }[] } }).assignments.assignments;
       for (const n of ["Metric field", "Value field", "Period field", "Period unit", "Metric map"]) expect(names.find((a) => a.name === n)?.value).toBe("");
     });
+  });
+});
+
+describe("notion-feed.json: from the pages of a Notion database to plain rows", () => {
+  const wf = load("notion-feed.json");
+  const figures = (pages: Param[]) => runNode(wf, "Figures", { items: pages.map((json) => ({ json })) }).then((x) => x[0].json as { rows: Param[] });
+  it("only reads: one database query, not simplified, at most 500 pages, the login in n8n's credential", () => {
+    const read = wf.nodes.filter((n) => n.type === "n8n-nodes-base.notion");
+    expect(read.map((n) => n.name)).toEqual(["Read the database"]);
+    expect(read[0].parameters).toMatchObject({ resource: "databasePage", operation: "getAll", returnAll: false, limit: 500, simple: false });
+    expect(JSON.stringify(read[0])).toContain("notionApi");
+    expect(JSON.stringify(wf)).not.toMatch(/secret_[A-Za-z0-9]{8,}|ntn_[A-Za-z0-9]{8,}/);
+  });
+  it("reads property names without regard to capitals, takes only the day of a date, and copies nothing else", async () => {
+    const out = await figures([
+      { properties: { " Metric ": { type: "title", title: [{ plain_text: "head" }, { plain_text: "count" }] }, VALUE: { type: "number", number: 42 }, Period: { type: "date", date: { start: "2025-10-01T09:00:00.000+02:00", end: "2025-10-31" } }, Notes: { type: "rich_text", rich_text: [{ plain_text: "left out" }] } } },
+      { properties: { metric: { type: "select", select: { name: "cost" } }, value: { type: "formula", formula: { type: "number", number: 7 } } } },
+    ]);
+    expect(out.rows).toEqual([{ row: 1, metric: "headcount", value: 42, period: "2025-10-01" }, { row: 2, metric: "cost", value: 7, period: undefined }]);
+    expect(JSON.stringify(out)).not.toMatch(/left out/);
+  });
+  it("leaves text and empty numbers empty, so Ziffr's checks refuse the row with its number", async () => {
+    const out = await figures([{ properties: { metric: { type: "title", title: [{ plain_text: "a" }] }, value: { type: "rich_text", rich_text: [{ plain_text: "5" }] } } }, { properties: { metric: { type: "title", title: [{ plain_text: "b" }] }, value: { type: "number", number: null } } }, {}]);
+    expect(out.rows.map((r) => r.value)).toEqual([undefined, undefined, undefined]);
   });
 });
 
