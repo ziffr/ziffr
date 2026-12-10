@@ -152,11 +152,11 @@ Ticket 2 puts the columns and the function in place, but the API, MCP, SDK, the 
 
 Setting or changing the range changes nothing recorded. The Metric page may show "3 recorded values are outside the allowed range" with the periods (optional, ticket 6). Nothing is hidden or marked on charts.
 
-### An approved outlier (owner, 2026-12-10)
+### An approved value outside the range (owner, 2026-12-10)
 
-When an Approver approves a value outside the allowed range, it becomes the official value of that period. It is published and counts in every number like any other value: totals, Derived Metrics, dashboards, Takeaways, forecasts, Snapshots and exports. An approved outlier does move the numbers worked out from the values (the average, the usual range, a forecast band); that is right, because a person decided it.
+When an Approver approves a value outside the allowed range, it becomes the official value of that period. It is published and counts in every number like any other value: totals, Derived Metrics, dashboards, Takeaways, forecasts, Snapshots and exports. An approved value outside the range does move the numbers worked out from the values (the average, the usual range, a forecast band); that is right, because a person decided it.
 
-The allowed range does **not** change when a value is approved. The value stays outside it and the range keeps guarding the next values. If the outlier is really a new normal, the Metric Owner widens the range, which is a separate, deliberate step.
+The allowed range does **not** change when a value is approved. The value stays outside it and the range keeps guarding the next values. If such a value is really the new normal, the Metric Owner widens the range, which is a separate, deliberate step.
 
 **The marker (owner decision, yes).** The record shows how the value got there: on the Metric page the period is marked "approved outside the allowed range (1 to 5) by Anna, 12 Dec", and the same words are in the audit trail and the Metric's history list. The marker stays with the value as long as the value lies outside the range as it is now; if the range is widened until the value fits, the marker goes away (the audit line stays). The marker names the Approver and the range, and it follows the same visibility as the value itself: whoever may not see the value or the Metric sees no marker and no range. The marker is part of the approval ticket (4a), with a test that a viewer who may not read the Metric gets neither the marker nor the range.
 
