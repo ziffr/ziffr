@@ -239,6 +239,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `resolveOfferedInputs` (derived-offered.ts): checks the offered inputs of a calculation inside making or changing a Derived Metric, for a signed-in member only; a key and a Guest are refused (spec 0104 ticket 2)
 - `offeredToKeep` (offered-copies.ts): offered numbers a copy keeps for people only; a program never takes a copy that holds them (spec 0088 D5)
 - `offeredForDeck` (offered-copies.ts): a Deck reads Offered Metrics live for a signed-in member; programs read no Decks that hold them (spec 0088 D5)
+- `offeredMetricPage` (offered-metric-page.ts): the read-only page of an Offered Metric, for a member of the Workspace it is offered to; changes nothing, and a key, its creator and a Guest get "not available" (spec 0100 ticket 12)
 - `writeOfferedCanvas` (offered-canvas.ts): puts an Offered Metric on a person's own Analysis Canvas; a canvas is for a person, a key and a Guest are refused (spec 0088 ticket 9)
 - `removeOfferedFromCanvas` (offered-canvas.ts): takes an Offered Metric off a person's own canvas; a canvas is for a person only (spec 0088 ticket 9)
 - `clearOfferedCanvas` (offered-canvas.ts): clears the offered rows of a person's own canvas when they set it; a canvas is for a person only (spec 0088 ticket 9)

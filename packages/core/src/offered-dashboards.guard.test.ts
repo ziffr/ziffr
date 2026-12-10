@@ -16,6 +16,7 @@ const ALLOWED = new Set([
   "packages/core/src/offered-dashboards.ts",
   "packages/core/src/offered-overlay.ts", // type of an Offered Metric only (spec 0100); the overlay has its own guard
   "packages/core/src/derived-offered.ts", // calculations over offered inputs (spec 0104 ticket 2): the acting person first, `member` only, only ids kept; no values yet
+  "packages/core/src/offered-metric-page.ts", // the page of one Offered Metric (spec 0100 ticket 12): acting person first, `member` only, one refusal
   "packages/core/src/offered-picker.ts", // the picker list (spec 0100 ticket 3): the acting person first, `member` only, a cut list of names and ids
   "packages/core/src/dashboards.ts", // placing a Widget (edit rights checked first)
   "packages/core/src/offered-beyond.ts", // beyond members (spec 0088 ticket 7): links and Deck shares read as `beyond` only, through the switch

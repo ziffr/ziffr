@@ -141,6 +141,8 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   const fromCatalogId = fromCatalog && (fromCatalog.workspace_id === null || fromCatalog.workspace_id === actor.workspaceId) ? catalogId : null;
   let slug = slugify(name) || "metric";
   if (inDemoVisit(actor)) slug = visitorSlug(slug, randomBytes(3).toString("hex"));
+  // `offered` and `new` are routes under /metrics (an offered Metric page, the new-Metric form): a Metric never takes them as its slug (a visitor's slug already carries a suffix).
+  if (slug === "offered" || slug === "new") slug = `${slug}-metric`;
   const { data: clash } = await db().from("metrics").select("id").eq("slug", slug).eq("workspace_id", actor.workspaceId);
   if (clash?.length) slug = `${slug}-${Date.now().toString(36)}`;
   const format = pick(input.format, FORMATS, "number");
