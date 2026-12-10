@@ -14,7 +14,7 @@ import { db } from "./db";
 import { endLostOffers, listOffersOfMetric } from "./offers";
 import { assertSeesForCopy, offeredKeptFor, offeredToKeep } from "./offered-copies";
 import { offeredTiles } from "./offered-dashboards";
-import { workspace } from "./test/db-fixtures";
+import { must, offeredSetup, SECRET_NAME, type OfferedSetup } from "./test/offered-fixtures";
 import { makeDeckFromDashboard } from "./deck-write";
 import { readDeck } from "./deck-read";
 import { getSnapshotWithKey } from "./api-snapshots";
@@ -34,39 +34,10 @@ afterEach(async () => {
   for (const c of cleanups.splice(0).reverse()) await c().catch(() => {});
   if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved;
 }, 120_000);
-const must = async <T,>(p: PromiseLike<{ data: T; error: { message: string } | null }>) => { const r = await p; if (r.error) throw new Error(r.error.message); return r.data; };
+const setup = () => offeredSetup(cleanups);
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
-const SECRET_NAME = "Zebra pipeline";
 
-/** A source Workspace with the Metric "Zebra pipeline" (values 10, 20) and a target of the same Organisation that accepts Offers,
- * with a member who owns a dashboard, an own Metric, and a live Offer. */
-async function setup() {
-  const src = await workspace("Source dept"); cleanups.push(async () => { forgetWorkspaceKey(src.id); await src.cleanup(); });
-  const owner = await src.person("owner"); await src.person("owner");
-  const metric = await src.metric(owner, { name: SECRET_NAME, unit: "EUR" });
-  await src.value(metric.id, "2026-01-01", 10); await src.value(metric.id, "2026-02-01", 20);
-  const orgId = (await must(db().from("workspaces").select("organisation_id").eq("id", src.id).single()))!.organisation_id;
-  const target = randomUUID();
-  await must(db().from("workspaces").insert({ id: target, name: "Company", organisation_id: orgId, accepts_offers: true }));
-  const people: string[] = [];
-  cleanups.push(async () => { forgetWorkspaceKey(target); await db().from("workspaces").delete().eq("id", target); if (people.length) await db().from("profiles").delete().in("id", people); });
-  const person = async (role: Actor["role"]) => {
-    const id = `t-${randomUUID()}`; people.push(id);
-    await must(db().from("profiles").insert({ id, name: `${role} ${id.slice(2, 6)}`, role: "", color: "#000" }));
-    await must(db().from("memberships").insert({ workspace_id: target, user_id: id, role }));
-    return id;
-  };
-  const actor = (id: string, role: Actor["role"] = "member"): Actor => ({ personId: id, workspaceId: target, role });
-  const maker = await person("owner");
-  const member = await person("member");
-  // The target's own Metric carries the SAME slug as the offered one, to prove the two never mix.
-  const own = await must(db().from("metrics").insert({ slug: metric.slug, name: "Own twin", owner_id: member, workspace_id: target, unit: "", format: "number", decimals: 0, period: "month", submission_rule: "overwrite", polarity: "higher", sources: ["web_form"] }).select("*").single()) as { id: number; slug: string };
-  await must(db().from("observations").insert({ metric_id: own.id, period_start: "2026-01-01", value: 777, source: "api", workspace_id: target }));
-  const offer = async (over: Record<string, unknown> = {}) => (await must(db().from("offers").insert({ source_workspace_id: src.id, target_workspace_id: target, metric_id: metric.id, created_by: owner, ...over }).select("*").single())) as { id: string };
-  const board = await createDashboard(actor(member), "Board");
-  return { src, owner, metric, target, person, actor, maker, member, own, offer, board, mine: actor(member) };
-}
-type S = Awaited<ReturnType<typeof setup>>;
+type S = OfferedSetup;
 const withOffer = async () => { const s = await setup(); await s.offer(); return s; };
 
 describe("placing an Offered Metric", () => {

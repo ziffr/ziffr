@@ -19,6 +19,7 @@ import { Forbidden, type Actor } from "./actor";
 import { offersAreOn } from "./accepts-offers";
 import { db } from "./db";
 import { MAX_OFFERED_METRICS, readOfferedMetrics, type OfferedMetric } from "./offered-metrics";
+import { overlayMetric } from "./offered-overlay";
 import type { BreakdownRow, Metric, Point } from "./types";
 
 /** The words for an offered Metric on the canvas that is no longer served. */
@@ -130,17 +131,9 @@ export async function offeredCanvasView(actor: Actor): Promise<OfferedCanvasView
   return { onCanvas, addable };
 }
 
-/** An Offered Metric as the picker's world holds it: a Metric with a slug no Metric of the target can have (`offered:<id>`; slugs
- * hold only letters, digits and dashes), no formula and nothing of the source but what an Offer carries. */
-function asMetric(o: OfferedMetric, ws: string): Metric {
-  return {
-    id: o.id, slug: `offered:${o.id}`, name: o.name, description: o.description, unit: o.unit, unit_position: o.unit_position, format: o.format, decimals: o.decimals,
-    period: o.period, polarity: o.polarity, target_min: o.target_min, target_max: o.target_max,
-    // The Offer does not carry how the source adds up finer values; the values arrive at the Metric's own period.
-    aggregation: "last", submission_rule: "overwrite", sources: [], attainment_method: null,
-    owner_id: "", formula: null, from_catalog_id: null, created_at: "", workspace_id: ws,
-  } as Metric;
-}
+/** An Offered Metric as the picker's world holds it: the overlay record (the reserved key, no formula, nothing of the source but what
+ * an Offer carries). The Offer does not carry how the source adds up finer values; the values arrive at the Metric's own period. */
+const asMetric = (o: OfferedMetric, ws: string): Metric => ({ ...overlayMetric(o), aggregation: "last", workspace_id: ws }) as Metric;
 
 /** The offered Metrics among `ids` that this actor may use in an Analysis, ready for the picker's world: the Metric, its values and
  * Breakdowns. Empty while Offers are off, for a Guest, a key or anyone but a person for themselves, and for a Metric the person never

@@ -1,0 +1,50 @@
+// Guard (spec 0100 ticket 1; GLOSSARY: Offered Metric): the overlay record `offered:<id>` exists only where an Offered Metric is drawn or
+// computed from, on a copy of the data scoped to that Widget, slide or Analysis. These are the ONLY files that may import it:
+//   - the Widget body (a Widget draws it on a copy of the data),
+//   - the Deck draw (offered-copies.ts, which deck-read.ts reaches through `offeredForDeck`),
+//   - the Analysis input (offered-canvas.ts).
+// Any other importer would put an offered Metric where the Metric list, search, pickers, links to /metrics/<slug>, Alerts and the
+// callers of `visibleMetricIds` read: add a file here only with a decision about its audience and a test of its own. Never widen
+// this list to make it pass.
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const root = join(__dirname, "../../..");
+const ALLOWED = new Set([
+  "packages/core/src/offered-overlay.ts",
+  "packages/core/src/offered-copies.ts", // the Deck draw
+  "packages/core/src/offered-canvas.ts", // the Analysis input adapter
+  "apps/web/src/views/widget-body.tsx", // the Widget body
+]);
+function walk(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    if (name === "node_modules" || name === ".next" || name.startsWith(".")) continue;
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) walk(p, out);
+    else if (/\.(ts|tsx|js|mjs)$/.test(name) && !/\.test\.(tsx?|m?js)$/.test(name)) out.push(p);
+  }
+  return out;
+}
+const files = () => [...walk(join(root, "packages")), ...walk(join(root, "apps"))].map((f) => ({ f: relative(root, f), text: readFileSync(f, "utf8") }));
+
+describe("where the overlay of an Offered Metric may be used", () => {
+  it("only the Widget body, the Deck draw and the Analysis input import it", () => {
+    const users = files().filter(({ text }) => /offered-overlay/.test(text)).map(({ f }) => f);
+    expect(users.filter((f) => !ALLOWED.has(f))).toEqual([]);
+  });
+
+  it("no other file builds the reserved key by hand", () => {
+    const users = files().filter(({ text }) => /["'`]offered:/.test(text)).map(({ f }) => f);
+    expect(users.filter((f) => f !== "packages/core/src/offered-overlay.ts")).toEqual([]);
+  });
+
+  it("the Workspace's own readers never import the overlay: the loaders and the Metric lists stay clean", () => {
+    const loaders = ["workspace-data.ts", "access.ts", "metrics.ts", "search.ts", "canvas-data.ts"].map((n) => join(root, "packages/core/src", n));
+    for (const f of loaders) {
+      let text = "";
+      try { text = readFileSync(f, "utf8"); } catch { continue; }
+      expect(text).not.toMatch(/offered-overlay/);
+    }
+  });
+});

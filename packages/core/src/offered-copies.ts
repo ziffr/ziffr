@@ -21,8 +21,10 @@ import { openRows } from "./sealed-columns";
 import { forOutsiders } from "./outsider-cut";
 import { assertSeesMetricsOrOffered, notOwn, offeredTiles, type OfferedTile } from "./offered-dashboards";
 import { readOfferedMetrics, type OfferAudience, type OfferedMetric } from "./offered-metrics";
+import { MAX_OFFERED_PER_DECK } from "./offered-limits";
+import { overlayMetric } from "./offered-overlay";
 import { dataAsOf } from "./snapshot-periods";
-import type { CanvasData, Metric, Period, Point } from "./types";
+import type { CanvasData, Metric, Point } from "./types";
 
 /** What a person is told when a copy of a dashboard cannot be made because it shows a Metric offered by another Workspace. */
 export const COPY_REFUSED = "This dashboard shows a Metric offered by another Workspace; copies of it are not available to you.";
@@ -56,7 +58,7 @@ export async function offeredToKeep(actor: Actor, ids: number[], end: string): P
   for (const [id, tile] of Object.entries(tiles ?? {})) {
     if (tile.state !== "available") continue;
     // As for the Workspace's own data (`dataAsOf`): only the periods complete by the Snapshot's end, never a later value.
-    const m = asMetric(tile.metric);
+    const m = overlayMetric(tile.metric);
     const cut = dataAsOf({ metrics: [m], series: { [m.slug]: tile.metric.series }, breakdowns: { [m.id]: tile.metric.breakdowns } } as unknown as CanvasData, end);
     // A copy that may go beyond members (switch on) stores nothing meant for people inside only (finding 3): no description.
     const beyondNow = Boolean(onNow[Number(id)]);
@@ -128,25 +130,15 @@ export async function offeredKeptFor(actor: Pick<Actor, "personId" | "workspaceI
   return Object.keys(out).length ? out : undefined;
 }
 
-/** A Metric as a deck slide draws it, from what an Offer carries: one id (the Metric's own in its source, so never one of this
- * Workspace's) and a slug no Workspace can have. */
-function asMetric(o: OfferedMetric): Metric {
-  return {
-    id: o.id, slug: `offered-${o.id}`, owner_id: "", formula: null, from_catalog_id: null, created_at: "",
-    name: o.name, description: o.description, aggregation: "none", unit: o.unit, unit_position: o.unit_position, format: o.format, decimals: o.decimals,
-    period: o.period as Period, submission_rule: "overwrite", polarity: o.polarity, target_min: o.target_min, target_max: o.target_max, sources: [], attainment_method: null,
-  };
-}
-
 /** What a made deck's slides read of the Offered Metrics they list, for a person as a member, live: Metrics and series to draw,
  * and the ids no longer available (the slide goes dark: a count, nothing of the Metric). Null when Offers are off or none is listed. */
 export async function offeredForDeck(actor: Actor, listed: ReadonlySet<number>, audience: OfferAudience = "member"): Promise<{ metrics: Metric[]; series: Record<string, Point[]>; breakdowns: Record<number, OfferedMetric["breakdowns"]>; tiles: Record<number, OfferedTile>; gone: Set<number> } | null> {
-  const tiles = await offeredTiles(actor, [...listed], audience);
+  const tiles = await offeredTiles(actor, [...listed], audience, MAX_OFFERED_PER_DECK);
   if (!tiles) return null;
   const metrics: Metric[] = []; const series: Record<string, Point[]> = {}; const breakdowns: Record<number, OfferedMetric["breakdowns"]> = {}; const gone = new Set<number>();
   for (const [key, tile] of Object.entries(tiles)) {
     const id = Number(key);
-    if (tile.state === "available") { const m = asMetric(tile.metric); metrics.push(m); series[m.slug] = tile.metric.series; breakdowns[id] = tile.metric.breakdowns; }
+    if (tile.state === "available") { const m = overlayMetric(tile.metric); metrics.push(m); series[m.slug] = tile.metric.series; breakdowns[id] = tile.metric.breakdowns; }
     else if (tile.state === "no_longer_available") gone.add(id);
   }
   return { metrics, series, breakdowns, tiles, gone };
