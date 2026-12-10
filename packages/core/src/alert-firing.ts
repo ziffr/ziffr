@@ -221,10 +221,12 @@ async function mayHaveEarly(ws: string, a: Row, m: Metric, period: string): Prom
 async function finishView(ctx: Ctx, m: Metric, latest: { period: string; value: string | null }, previous: string | null, aims: Record<number, Point[]>): Promise<View> {
   // What it is worked out from, a Total's parts too.
   const inputs = withInputs(ctx.metrics, [m.id]);
-  const [{ data: states }, { targets }] = await Promise.all([
+  const [{ data: states, error: statesError }, { targets }] = await Promise.all([
     db().from("period_states").select("state, so_far, rejected").in("metric_id", inputs).eq("period_start", latest.period),
     getSeriesValues(ctx.ws, [m.id]),
   ]);
+  // Fail closed: a state that cannot be read must not make a waiting value look approved.
+  if (statesError) throw new Error("The period states could not be read.", { cause: statesError });
   // Waiting for Approval, or sent back: the value is not approved yet. No state at all (a Metric without a Workflow) counts.
   const open = (states ?? []).filter((s) => !isFinalState(s.state));
   // A running total of the Metric itself is "so far"; what is worked out from one is not approved yet.
@@ -275,13 +277,16 @@ async function handle(ctx: Ctx, m: Metric, a: Row, view: View, imported: boolean
   // SECURITY (AGENTS.md rule 3, spec 0107): a value waiting for Approval or sent back is told only to who may peek at it
   // (the Metric's Owner, its Approvers, whoever submitted it), as a Personal Webhook is. For anyone else the Alert acts as
   // if the value were not there: the switch "include values not approved yet" alone is not enough.
-  if (view.value !== null && view.waiting && !(await mayPeekWaitingValue(ctx.ws, a.person_id, m, view.period))) return;
+  // A Derived Metric is never told a waiting value of what it is worked out from: its owner does not own the input (as for a Webhook).
+  if (view.value !== null && view.waiting && (m.formula || !(await mayPeekWaitingValue(ctx.ws, a.person_id, m, view.period)))) return;
   // The same for the period before: its number is not printed ("Changed from X") to someone who may not peek at it.
   if (view.previous !== null) {
     const before = shiftPeriod(view.period, m.period, -1);
-    const { data: prior, error } = await db().from("period_states").select("state, rejected").eq("workspace_id", ctx.ws).eq("metric_id", m.id).eq("period_start", before).maybeSingle();
+    // Every Metric it is worked out from counts, not only the Metric itself (a Derived Metric's previous rests on its inputs).
+    const { data: priors, error } = await db().from("period_states").select("state, rejected").eq("workspace_id", ctx.ws).in("metric_id", withInputs(ctx.metrics, [m.id])).eq("period_start", before);
     if (error) throw new Error("The period before could not be read.", { cause: error });
-    if ((prior?.state === "approval" || prior?.rejected === true) && !(await mayPeekWaitingValue(ctx.ws, a.person_id, m, before))) view = { ...view, previous: null };
+    const heldBefore = (priors ?? []).some((r) => r.state === "approval" || r.rejected === true);
+    if (heldBefore && (m.formula || !(await mayPeekWaitingValue(ctx.ws, a.person_id, m, before)))) view = { ...view, previous: null };
   }
   const c = alertConditionOf(a)!;
   const holds = alertHolds(c, { metric: m, workspaceMethod: ctx.method, value: view.value, previous: view.previous, target: view.target, today: view.today, dueDate: view.due });

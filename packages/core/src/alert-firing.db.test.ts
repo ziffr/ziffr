@@ -144,6 +144,40 @@ describe("approved values only, unless asked", () => {
     for (const person of [ann, gus]) for (const msg of await messages(w, person)) expect(msg.body).not.toContain("Not approved yet");
     expect((await listMyAlerts(who.ann)).map((x) => x.state)).toEqual(["fired", "fired"]);
   });
+  it("tells a value that was sent back only who may peek at it", async () => {
+    const { w, sara, ann, gus, m, who } = await held();
+    for (const a of [who.sara, who.ann, who.gus]) await createAlert(a, { metricId: m.id, condition: above("100"), includeUnapproved: true });
+    const period = periodStart(new Date(), "month", JANUARY);
+    await w.value(m.id, period, 7000500, sara);
+    await db().from("period_states").insert({ workspace_id: w.id, metric_id: m.id, period_start: period, state: "submitted", rejected: true });
+    await checkAlerts(m.id);
+    for (const person of [ann, gus]) expect(await messages(w, person)).toHaveLength(0);
+    expect(await messages(w, sara)).toHaveLength(1);
+  });
+  it("never tells the owner of a Derived Metric the waiting value it is worked out from", async () => {
+    const { w, sara, ann, m, who } = await held();
+    const d = await w.metric(ann, { name: "Times one", formula: `{${m.slug}} * 1` });
+    const own = w.actor(ann, "member");
+    await createAlert(own, { metricId: d.id, condition: above("100"), includeUnapproved: true });
+    await createAlert(who.sara, { metricId: m.id, condition: above("100"), includeUnapproved: true });
+    const period = periodStart(new Date(), "month", JANUARY);
+    await w.value(m.id, period, 7000500, sara);
+    await db().from("period_states").insert({ workspace_id: w.id, metric_id: m.id, period_start: period, state: "approval" });
+    await checkAlerts(m.id); await checkAlerts(d.id);
+    expect(await messages(w, ann)).toHaveLength(0);
+    // Control: the plain Metric's Owner is still told.
+    expect(await messages(w, sara)).toHaveLength(1);
+  });
+  it("does not print a held period before a Derived Metric's value to a Guest", async () => {
+    const { w, sara, gus, m, who } = await held();
+    const d = await w.metric(sara, { name: "Times one", formula: `{${m.slug}} * 1` }); await share(w, d.id, gus);
+    await createAlert(who.gus, { metricId: d.id, condition: { kind: "changed_more", share: "10" }, includeUnapproved: true });
+    const p2 = periodStart(new Date(), "month", JANUARY); const p1 = shiftPeriod(p2, "month", -1);
+    await w.value(m.id, p1, 9000000, sara); await w.value(m.id, p2, 100, sara);
+    await db().from("period_states").insert([{ workspace_id: w.id, metric_id: m.id, period_start: p1, state: "approval" }, { workspace_id: w.id, metric_id: m.id, period_start: p2, state: "published" }]);
+    await checkAlerts(m.id); await checkAlerts(d.id);
+    expect(await messages(w, gus)).toHaveLength(0);
+  });
   it("tells no one the number of a waiting value before it, and a Guest's or Member's Alert acts as if it were not there", async () => {
     const { w, sara, ann, m, who } = await held();
     await createAlert(who.ann, { metricId: m.id, condition: { kind: "changed_more", share: "10" }, includeUnapproved: true });
