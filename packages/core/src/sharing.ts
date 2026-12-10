@@ -97,14 +97,16 @@ async function ownedForSharing(actor: Actor, type: ObjectType, id: number, role:
  * itself, or of a Dashboard or Deck that shows it. */
 async function assertNotOutsideForOffered(ws: string, type: ObjectType, id: number, obj: { document?: unknown; made?: unknown }, people: string[]) {
   if (!people.length) return;
-  const { data } = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("role", "guest").in("user_id", people);
-  if (!(data ?? []).length) return;
+  const guests = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("role", "guest").in("user_id", people);
+  if (guests.error) throw new Error("This could not be checked. Nothing was shared.");
+  if (!(guests.data ?? []).length) return;
   let ids: number[] = [id];
   if (type === "deck") ids = deckMetricIds(obj.document as never, obj.made as never);
   else if (type === "dashboard") {
-    const rows = (await db().from("widgets").select("id, metric_ids, settings").eq("workspace_id", ws).eq("dashboard_id", id)).data ?? [];
+    const found = await db().from("widgets").select("id, metric_ids, settings").eq("workspace_id", ws).eq("dashboard_id", id);
+    if (found.error) throw new Error("This could not be checked. Nothing was shared.");
     ids = [];
-    for (const r of rows) { const w = (await openOne("widgets", ws, r)) as { metric_ids?: number[]; settings?: never }; ids.push(...widgetMetricIds(w.metric_ids ?? [], w.settings)); }
+    for (const r of found.data ?? []) { const w = (await openOne("widgets", ws, r)) as { metric_ids?: number[]; settings?: never }; ids.push(...widgetMetricIds(w.metric_ids ?? [], w.settings)); }
   }
   await assertOutsidersMayReceive(ws, ids);
 }

@@ -9,6 +9,9 @@ import { Refused, type Actor } from "./actor";
 import { offersAreOn } from "./accepts-offers";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
+import { openOne } from "./sealed-columns";
+import { deckMetricIds } from "./visibility";
+import { widgetMetricIds } from "./widget-metrics";
 import { offeredInputIds, type FormulaInput } from "./formula";
 import { isOrdinaryWorkspace, readOfferedMetrics, workspaceRows } from "./offered-metrics";
 import type { Metric } from "./types";
@@ -77,8 +80,7 @@ export const asFormulaInput = (i: OfferedInput): FormulaInput => ({ slug: `offer
 export const offeredColumns = (inputs: readonly OfferedInput[]) => ({ uses_offered_inputs: inputs.length > 0, offered_inputs: inputs.map((i) => ({ metric: i.id, offer: i.offerId })) });
 
 /** Refuses what would hand a calculated Metric to people outside the target's members, while any offered input lacks Beyond members: a Share
- * to a Guest, a View Link, and the like (spec 0104 decision 4). Judged live from the Offers, not from the Share. Reasons name the source
- * Workspace ("Offered by Alder: not for outside use"). Metrics without offered inputs pass. */
+ * to a Guest, a View Link, and the like (spec 0104 decision 4). Judged live from the Offers, not from the Share. The reason names nothing. Metrics without offered inputs pass. */
 export async function assertOutsidersMayReceive(workspaceId: string, metricIds: readonly number[]): Promise<void> {
   const ids = [...new Set(metricIds)].filter((n) => Number.isSafeInteger(n));
   if (!ids.length) return;
@@ -92,15 +94,13 @@ export async function assertOutsidersMayReceive(workspaceId: string, metricIds: 
   // An Offer that is gone altogether counts as closed too, and is said without a name.
   const missing = offerIds.length > (offers.data ?? []).length;
   if (!closed.length && !missing) return;
-  throw await outsideRefusal(closed.map((o) => o.source_workspace_id as string));
+  throw outsideRefusal();
 }
 
-/** The one refusal for an outside path over offered numbers, naming the source Workspaces whose Offer lacks Beyond members (none when an Offer is gone). */
-async function outsideRefusal(sourceIds: readonly string[]): Promise<Refused> {
-  const names = sourceIds.length ? await db().from("workspaces").select("id, name").in("id", [...new Set(sourceIds)]) : { data: [] };
-  const list = [...new Set((names.data ?? []).map((w) => String(w.name)))].sort();
-  const tail = "This calculation reads numbers that are for the members of this Workspace only, so it cannot be shared with a Guest, a link or a program.";
-  return new Refused(list.length ? `Offered by ${list.join(" and ")}: not for outside use. ${tail}` : tail);
+/** The one refusal for an outside path over offered numbers. It names nothing: the person sharing a Dashboard or Deck may not see the Metric
+ * or its source Workspace, so the same plain words go out on every path. */
+function outsideRefusal(): Refused {
+  return new Refused("This calculated number is not released for outside use. It reads numbers that are for the members of this Workspace only, so it cannot be shared with a Guest, a link or a program.");
 }
 
 /** Changing a formula to read offered numbers (spec 0104 decision 4): refused while one lacks Beyond members and the Metric is already held by
@@ -110,7 +110,19 @@ export async function assertFormulaMayStayShared(workspaceId: string, metricId: 
   if (!closed.length) return;
   const guestRows = await db().from("memberships").select("user_id").eq("workspace_id", workspaceId).eq("role", "guest");
   const links = await db().from("view_links").select("id").eq("workspace_id", workspaceId).is("revoked_at", null).gt("expires_at", new Date().toISOString()).contains("metric_ids", [metricId]).limit(1);
-  const shares = await db().from("shares").select("user_id, group_id").eq("workspace_id", workspaceId).eq("object_type", "metric").eq("object_id", metricId);
+  // Whoever holds a Dashboard or Deck that shows the Metric sees it too, so their Shares count like the Metric's own.
+  const widgets = await db().from("widgets").select("id, dashboard_id, metric_ids, settings").eq("workspace_id", workspaceId);
+  const decks = await db().from("decks").select("id, document, made").eq("workspace_id", workspaceId);
+  if (widgets.error || decks.error) throw new Error("This could not be checked. Nothing was changed.");
+  const dashboardIds = new Set<number>();
+  for (const r of widgets.data ?? []) {
+    const w = (await openOne("widgets", workspaceId, r)) as { dashboard_id?: number; metric_ids?: number[]; settings?: never };
+    if (widgetMetricIds(w.metric_ids ?? [], w.settings).includes(metricId) && typeof w.dashboard_id === "number") dashboardIds.add(w.dashboard_id);
+  }
+  const deckIds = (decks.data ?? []).filter((d) => deckMetricIds(d.document, d.made).includes(metricId)).map((d) => d.id as number);
+  const shareRows = async (type: string, ids: number[]) => (ids.length ? db().from("shares").select("user_id, group_id").eq("workspace_id", workspaceId).eq("object_type", type).in("object_id", ids) : { data: [], error: null });
+  const [mShares, dShares, kShares] = await Promise.all([shareRows("metric", [metricId]), shareRows("dashboard", [...dashboardIds]), shareRows("deck", deckIds)]);
+  const shares = { data: [...(mShares.data ?? []), ...(dShares.data ?? []), ...(kShares.data ?? [])], error: mShares.error ?? dShares.error ?? kShares.error };
   if (guestRows.error || links.error || shares.error) throw new Error("This could not be checked. Nothing was changed.");
   const guests = new Set((guestRows.data ?? []).map((g) => g.user_id as string));
   let held = (links.data ?? []).length > 0 || (shares.data ?? []).some((r) => r.user_id && guests.has(r.user_id as string));
@@ -122,6 +134,5 @@ export async function assertFormulaMayStayShared(workspaceId: string, metricId: 
     held = (members.data ?? []).some((m) => guests.has(m.user_id as string)) || ((everyone.data ?? []).length > 0 && guests.size > 0);
   }
   if (!held) return;
-  const offers = await db().from("offers").select("source_workspace_id").in("id", closed.map((i) => i.offerId));
-  throw await outsideRefusal((offers.data ?? []).map((o) => o.source_workspace_id as string));
+  throw outsideRefusal();
 }

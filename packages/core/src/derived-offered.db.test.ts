@@ -109,7 +109,7 @@ describe("sharing beyond the members", () => {
     const made = await make(s.member, formulaOf(s.metric.id));
     const err = await share(s.member, "metric", made.id, s.guest.personId, "viewer").catch((e) => e);
     expect(err).toBeInstanceOf(Refused);
-    expect((err as Error).message).toContain("Offered by Alder dept: not for outside use");
+    expect((err as Error).message).toContain("not released for outside use");
     // A member of the Workspace may still be shared with.
     const other = await s.add("member");
     await share(s.member, "metric", made.id, other.personId, "viewer");
@@ -125,7 +125,7 @@ describe("sharing beyond the members", () => {
     await placeWidget(s.member, dash, { type: "spec", template: "number", metricIds: [made.id] });
     const err = await createViewLink(s.member, "dashboard", dash, { label: "L", expires: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10), frozen: false }).catch((e) => e);
     expect(err).toBeInstanceOf(Refused);
-    expect((err as Error).message).toContain("Offered by Alder dept: not for outside use");
+    expect((err as Error).message).toContain("not released for outside use");
   });
 
   it("is refused for a Dashboard that shows it, shared with a Guest", async () => {
@@ -135,7 +135,8 @@ describe("sharing beyond the members", () => {
     await placeWidget(s.member, dash, { type: "spec", template: "number", metricIds: [made.id] });
     const err = await share(s.member, "dashboard", dash, s.guest.personId, "viewer").catch((e) => e);
     expect(err).toBeInstanceOf(Refused);
-    expect((err as Error).message).toContain("not for outside use");
+    expect((err as Error).message).toContain("not released for outside use");
+    expect((err as Error).message).not.toContain("Alder");
   });
 
   it("is refused when a formula is changed to read it while the Metric is already shared with a Guest", async () => {
@@ -146,13 +147,38 @@ describe("sharing beyond the members", () => {
     await share(s.member, "metric", made.id, s.guest.personId, "viewer");
     const err = await setMetricFormula(s.member, made.id, formulaOf(s.metric.id)).catch((e) => e);
     expect(err).toBeInstanceOf(Refused);
-    expect((err as Error).message).toContain("Offered by Alder dept: not for outside use");
+    expect((err as Error).message).toContain("not released for outside use");
     expect((await flag(made.id)).uses_offered_inputs).toBe(false);
     // With Beyond members on it goes through.
     await must(db().from("offers").update({ beyond_members: true }).eq("id", s.offerRow.id));
     await setMetricFormula(s.member, made.id, formulaOf(s.metric.id));
     expect((await flag(made.id)).uses_offered_inputs).toBe(true);
   });
+
+  for (const kind of ["dashboard", "deck"] as const) {
+    it(`is refused when a formula is changed to read it while a ${kind} that shows the Metric is shared with a Guest`, async () => {
+      const s = await setup({ beyond: false });
+      const ownSlug = `own-${randomUUID().slice(0, 8)}`;
+      const own = (await must(db().from("metrics").insert({ slug: ownSlug, name: "Own", owner_id: s.member.personId, workspace_id: s.targetId, unit: "", format: "number", decimals: 0, period: "month", submission_rule: "overwrite", polarity: "higher", sources: ["api"] }).select("id").single())) as { id: number };
+      const made = await make(s.member, `{${ownSlug}} * 3`);
+      let objectId: number;
+      if (kind === "dashboard") {
+        objectId = await createDashboard(s.member, "Held");
+        await placeWidget(s.member, objectId, { type: "spec", template: "number", metricIds: [made.id] });
+      } else {
+        const document = { store: { "shape:1": { type: "ziffr-widget", props: { template: "number", metricIds: [made.id], settings: "{}" } } } };
+        objectId = ((await must(db().from("decks").insert({ name: "Held", owner_id: s.member.personId, workspace_id: s.targetId, document }).select("id").single())) as { id: number }).id;
+      }
+      await must(db().from("shares").insert({ workspace_id: s.targetId, object_type: kind, object_id: objectId, user_id: s.guest.personId, role: "viewer" }));
+      void own;
+      const err = await setMetricFormula(s.member, made.id, formulaOf(s.metric.id)).catch((e) => e);
+      expect(err).toBeInstanceOf(Refused);
+      expect((err as Error).message).toContain("not released for outside use");
+      expect((err as Error).message).not.toContain("Alder");
+      await must(db().from("offers").update({ beyond_members: true }).eq("id", s.offerRow.id));
+      await setMetricFormula(s.member, made.id, formulaOf(s.metric.id));
+    });
+  }
 });
 
 describe("an Access Key", () => {
