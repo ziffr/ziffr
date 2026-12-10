@@ -45,6 +45,7 @@ beforeAll(async () => {
   await must(db().from("profiles").insert({ id: admin.personId, name: "Runner admin", role: "", color: "#000" }));
   await must(db().from("installation_admins").insert({ person_id: admin.personId }));
   await setSwitch(true);
+  await must(db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" })); // the fund example places offered widgets, which the core allows only with Offers on
 });
 afterAll(async () => {
   for (const s of [ID, OTHER]) await teardownShowcase(admin, s).catch(() => undefined);
@@ -52,6 +53,7 @@ afterAll(async () => {
   await db().from("profiles").delete().eq("id", admin.personId);
   if (savedSetting === null) await db().from("installation_settings").delete().eq("name", "ZIFFR_SHOWCASES");
   else await db().from("installation_settings").upsert({ name: "ZIFFR_SHOWCASES", value: savedSetting });
+  await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS");
 });
 
 describe("the Showcase Runner", () => {
@@ -195,7 +197,7 @@ describe("the Showcase Runner", () => {
     const fund = file.workspaces.find((w) => w.slug === "fund")!;
     // No made-up people: the Runner's own admin owns every Metric, and the admin is a real profile.
     const bare = { ...alder, people: [], groups: [], shares: [], dashboards: [], decks: [], workflows: [], standIns: [], alerts: [], history: undefined, metrics: alder.metrics.map((m) => ({ ...m, owner: undefined, submitters: undefined, workflow: undefined })), offers: [{ metrics: alder.metrics.slice(0, 1).map((m) => m.id), to: ["fund"] }] };
-    const target = { ...fund, offers: [], acceptsOffers: true };
+    const target = { ...fund, offers: [], dashboards: [], acceptsOffers: true };
     const report = await applyShowcase(admin, ID, { ...file, workspaces: [bare, target] } as typeof file, ctx);
     expect(report.offers).toBe(0);
     expect(report.todo.join("\n")).toContain("not made: its owner is not a made-up person of this Showcase");

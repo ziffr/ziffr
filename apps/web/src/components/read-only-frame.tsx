@@ -39,7 +39,7 @@ export function frameTitle(widget: FrameWidget, ms: Metric[], data: CanvasData):
   if (kind === "analysis") return ANALYSIS_TITLE[widget.template]?.(ms) ?? `${templateOf(widget).label}: ${ms.map((m) => m.name).join(" vs. ")}`;
   if (ms[0]) return ms[0].name;
   // An Offered Metric is titled from the tiles served (core/offered-labels.ts): its name, the shared name with the number of companies, or "N Metrics". A tile that is not available carries no name, so a Guest's card has none.
-  // More than a Widget may hold reads none (core/offered-overlay.ts), so it has no title either.
+  // More than a Widget may hold reads none (see the overlay note in core/offered-labels.ts), so it has no title either.
   const served = servedOf(widgetMetricIds(widget.metric_ids, widget.settings), data.offered);
   return served.length > MAX_OFFERED_PER_WIDGET ? "" : offeredTitle(served);
 }

@@ -37,6 +37,7 @@ beforeAll(async () => {
   await must(db().from("profiles").insert({ id: admin.personId, name: "Runner admin", role: "", color: "#000" }));
   await must(db().from("installation_admins").insert({ person_id: admin.personId }));
   await must(db().from("installation_settings").upsert({ name: "ZIFFR_SHOWCASES", value: "true" }));
+  await must(db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" })); // the fund example places offered widgets, which the core allows only with Offers on
 });
 afterAll(async () => {
   await teardownShowcase(admin, ID).catch(() => undefined);
@@ -44,6 +45,7 @@ afterAll(async () => {
   await db().from("profiles").delete().eq("id", admin.personId);
   if (saved === null) await db().from("installation_settings").delete().eq("name", "ZIFFR_SHOWCASES");
   else await db().from("installation_settings").upsert({ name: "ZIFFR_SHOWCASES", value: saved });
+  await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS");
 });
 
 describe("Showcase owners and Shares", () => {
@@ -61,7 +63,7 @@ describe("Showcase owners and Shares", () => {
     expect((await seenMetrics(fund, partner)).sort()).toEqual([arr.id, heads.id].sort());
     expect((await seenMetrics(fund, analyst)).sort()).toEqual([arr.id, heads.id].sort());
     expect((await must(db().from("shares").select("role").eq("workspace_id", fund).eq("object_type", "metric").eq("object_id", arr.id).eq("user_id", analyst)))).toEqual([{ role: "editor" }]);
-    expect((await visibleDashboards(fund, analyst, await sharesRows(fund), true)).length).toBe(1);
+    expect((await visibleDashboards(fund, analyst, await sharesRows(fund), true)).length).toBe(2); // Portfolio overview and the Fund Portfolio of offered widgets
 
     // A company: nothing written about owners or Shares, so the first Admin (the chief executive) owns and the finance lead sees all.
     const metrics = await getMetrics(alder);
