@@ -4,7 +4,7 @@
 // looks like a token, key, password or webhook address is accepted anywhere; nothing in it is run. Pure: files such as
 // logos are read through a function the caller gives.
 import type { ZodType } from "zod";
-import { ExpandedFileSchema, isOfferedRef, widgetMetricNames, type ExpandedShowcase } from "./format.js";
+import { COVERAGE_PATH, ExpandedFileSchema, isOfferedRef, widgetMetricNames, type ExpandedShowcase } from "./format.js";
 import { expandLoops, type Mistake, type Origin } from "./expand.js";
 import { lineOfPath, readJsonText } from "./json-text.js";
 import { PACK_CATALOG } from "./catalog.generated.js";
@@ -23,7 +23,7 @@ export type CheckOptions = {
 };
 
 /** The outcome: whether the file passed, every mistake, and the file with loops applied when it could be read. */
-export type CheckResult = { ok: boolean; mistakes: Mistake[]; expanded?: ExpandedShowcase };
+export type CheckResult = { ok: boolean; mistakes: Mistake[]; /** Things worth a look that never fail the check: a Metric with no stated arrival, an open question without a guess. */ warnings: Mistake[]; expanded?: ExpandedShowcase };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const listOf = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isObject) : []);
@@ -585,20 +585,81 @@ function deckOwnersSeeTheirMetrics(file: ExpandedShowcase, origins: Origin[], ou
   });
 }
 
+/** Reads a place such as `workspaces[0].metrics[2]` from a value, along own keys only; undefined when there is nothing there. */
+function placeAt(root: unknown, place: string): unknown {
+  // Only the built parts of the file can cover a requirement: never the brief itself, `meta` or `format`.
+  if (!COVERAGE_PATH.test(place) || !/^(workspaces|themes|organisation)(\.|\[|$)/.test(place)) return undefined;
+  let at = root;
+  for (const m of place.matchAll(/\[(\d+)\]|([A-Za-z][A-Za-z0-9]*)/g)) {
+    if (m[1] !== undefined) { if (!Array.isArray(at)) return undefined; at = at[Number(m[1])]; }
+    else { if (!isObject(at) || !Object.hasOwn(at, m[2]!)) return undefined; at = at[m[2]!]; }
+    if (at === undefined) return undefined;
+  }
+  return at;
+}
+
+/** The coverage rule (owner, 2026-12-10): what the brief states must be built, or named as a gap; what it leaves open may be guessed.
+ * An uncovered requirement is a mistake; an open question never is (it only warns when it names no guess). Only a file with a `brief` is looked at. */
+function briefCoverage(file: ExpandedShowcase, out: Mistake[], warn: Mistake[]): void {
+  const brief = file.brief;
+  if (!brief) return;
+  const requirements = brief.requirements ?? [];
+  const questions = brief.openQuestions ?? [];
+  const lines = brief.coverage ?? [];
+  const ids = new Set<string>();
+  [...requirements.map((r, i) => [r.id, `brief.requirements[${i}]`] as const), ...questions.map((q, i) => [q.id, `brief.openQuestions[${i}]`] as const)].forEach(([id, path]) => {
+    if (ids.has(id)) out.push({ path, message: `The number ${id} is used twice in the brief.`, fix: "Give each requirement and each open question its own number." });
+    ids.add(id);
+  });
+  const byRef = new Map<string, number>();
+  lines.forEach((c, i) => {
+    if (!ids.has(c.ref)) out.push({ path: `brief.coverage[${i}].ref`, message: `The coverage map names ${c.ref}, which the brief does not have.`, fix: "Name a requirement (R1) or an open question (O1) of this brief, or remove the line." });
+    if (byRef.has(c.ref)) out.push({ path: `brief.coverage[${i}].ref`, message: `${c.ref} has two lines in the coverage map.`, fix: "Keep one line for it; list every result in `results`." });
+    byRef.set(c.ref, i);
+    if ((c.results === undefined) === (c.gap === undefined)) out.push({ path: `brief.coverage[${i}]`, message: `The line for ${c.ref} must have \`results\` or \`gap\`, and not both.`, fix: "Name where the file builds it (`results`), or say what the format cannot express (`gap`)." });
+    (c.results ?? []).forEach((place, k) => {
+      if (placeAt(file, place) === undefined) out.push({ path: `brief.coverage[${i}].results[${k}]`, message: `${c.ref} points at “${s80(place)}”, and the file has nothing there.`, fix: "Point at a place the file has, such as workspaces[0].metrics[2], or name a gap." });
+    });
+  });
+  requirements.forEach((r, i) => {
+    if (!byRef.has(r.id)) out.push({ path: `brief.requirements[${i}]`, message: `${r.id} (“${s80(r.text)}”) has no result in the coverage map.`, fix: `Build it and add a line for ${r.id} with its \`results\`, or add one with a \`gap\` naming what the format cannot express. If it is not settled, make it an open question.` });
+  });
+  questions.forEach((q, i) => {
+    if (!q.assumption) warn.push({ path: `brief.openQuestions[${i}]`, message: `${q.id} names no assumption, so the file's guess for it is not recorded.`, fix: "Add the guess the file uses meanwhile, marked as a guess." });
+    else if (!byRef.has(q.id)) warn.push({ path: `brief.openQuestions[${i}]`, message: `${q.id} has no line in the coverage map.`, fix: `Add a line for ${q.id} that points at where the file uses the guess.` });
+  });
+}
+
+/** A Metric that says nothing about how its numbers arrive (spec 0098 decisions 6 to 9): one warning per Workspace, never a mistake. */
+function arrivalWarnings(file: ExpandedShowcase, origins: Origin[], warn: Mistake[]): void {
+  file.workspaces.forEach((w, k) => {
+    const stated = new Set<string>();
+    for (const c of w.connectors ?? []) for (const id of c.metrics ?? []) stated.add(id);
+    for (const f of w.feeds ?? []) for (const id of f.metrics) stated.add(id);
+    const missing = w.metrics.filter((m) => m.source === undefined && m.formula === undefined && m.totalOf === undefined && m.submittedBy === undefined && !stated.has(m.id)).map((m) => m.id);
+    if (missing.length === 0) return;
+    const o = origins[k];
+    const path = o && o.item !== undefined ? `workspaces[${o.source}].workspace.metrics` : `workspaces[${o?.source ?? k}].metrics`;
+    const shown = missing.slice(0, 8).join(", ");
+    warn.push({ path, message: `${missing.length} Metric${missing.length === 1 ? "" : "s"} of “${s80(w.name)}” (${shown}${missing.length > 8 ? ", ..." : ""}) say${missing.length === 1 ? "s" : ""} nothing about how their numbers arrive, so a web form is assumed.`, fix: "Give each a `source` (the channel), or list it in a `connectors` entry with a `schedule` or in a `feeds` entry. Calculated Metrics need nothing." });
+  });
+}
+
 /** Checks the text of a `showcase.json`. Returns every mistake at once; ok when there is none. */
 export function checkShowcaseText(text: string, opts: CheckOptions = {}): CheckResult {
-  if (Buffer.byteLength(text) > LIMITS.fileBytes) return { ok: false, mistakes: [{ path: "", line: 1, message: `The file is larger than ${LIMITS.fileBytes.toLocaleString("en")} bytes.`, limit: `at most ${LIMITS.fileBytes.toLocaleString("en")} bytes`, fix: "Use a loop for repeated Workspaces and shapes instead of listing numbers." }] };
+  if (Buffer.byteLength(text) > LIMITS.fileBytes) return { ok: false, warnings: [], mistakes: [{ path: "", line: 1, message: `The file is larger than ${LIMITS.fileBytes.toLocaleString("en")} bytes.`, limit: `at most ${LIMITS.fileBytes.toLocaleString("en")} bytes`, fix: "Use a loop for repeated Workspaces and shapes instead of listing numbers." }] };
   const parsed = readJsonText(text);
-  if (!parsed.ok) return { ok: false, mistakes: [{ path: "", line: parsed.line, message: `The file is not valid JSON: ${parsed.message}.`, fix: "Fix the JSON at that line (quotes, commas, brackets) and check again." }] };
+  if (!parsed.ok) return { ok: false, warnings: [], mistakes: [{ path: "", line: parsed.line, message: `The file is not valid JSON: ${parsed.message}.`, fix: "Fix the JSON at that line (quotes, commas, brackets) and check again." }] };
   const result = checkShowcase(parsed.value, opts);
   const mistakes = result.mistakes.map((m) => ({ ...m, line: lineOfPath(parsed.lines, m.path) }));
-  return { ...result, mistakes };
+  const warnings = result.warnings.map((m) => ({ ...m, line: lineOfPath(parsed.lines, m.path) }));
+  return { ...result, mistakes, warnings };
 }
 
 /** Checks a Showcase File already read as a value (no lines are named). */
 export function checkShowcase(value: unknown, opts: CheckOptions = {}): CheckResult {
   const mistakes: Mistake[] = [];
-  if (!isObject(value)) return { ok: false, mistakes: [{ path: "", message: "The file must be one JSON object.", fix: 'Start it with {"format": "ziffr.showcase/1", ...}.' }] };
+  if (!isObject(value)) return { ok: false, warnings: [], mistakes: [{ path: "", message: "The file must be one JSON object.", fix: 'Start it with {"format": "ziffr.showcase/1", ...}.' }] };
   secrets(value, "", mistakes);
 
   const expansion = expandLoops(value.workspaces);
@@ -630,6 +691,8 @@ export function checkShowcase(value: unknown, opts: CheckOptions = {}): CheckRes
   semantic(doc, expansion.origins, opts, mistakes, !parsed.success);
   if (parsed.success) tooManyShares(parsed.data, expansion.origins, mistakes);
   if (parsed.success) deckOwnersSeeTheirMetrics(parsed.data, expansion.origins, mistakes);
+  const warnings: Mistake[] = [];
+  if (parsed.success) { briefCoverage(parsed.data, mistakes, warnings); if (parsed.data.brief) arrivalWarnings(parsed.data, expansion.origins, warnings); }
 
   // The same slip found twice (by the schema and by a cross-check) is told once.
   const unique = new Map<string, Mistake>();
@@ -638,5 +701,5 @@ export function checkShowcase(value: unknown, opts: CheckOptions = {}): CheckRes
   // What goes back is bounded: a hostile file may be wrong in a million places, and a list of allowed values may be long.
   const shown: Mistake[] = all.slice(0, MAX_MISTAKES_SHOWN).map((m) => (m.allowed && m.allowed.length > 60 ? { ...m, allowed: m.allowed.slice(0, 60) } : m));
   if (all.length > MAX_MISTAKES_SHOWN) shown.push({ path: "", message: `${all.length - MAX_MISTAKES_SHOWN} more mistakes are not listed.`, fix: "Fix the ones listed and check again." });
-  return { ok: all.length === 0, mistakes: shown, ...(parsed.success ? { expanded: parsed.data } : {}) };
+  return { ok: all.length === 0, mistakes: shown, warnings: warnings.slice(0, MAX_MISTAKES_SHOWN), ...(parsed.success ? { expanded: parsed.data } : {}) };
 }

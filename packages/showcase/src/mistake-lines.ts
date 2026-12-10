@@ -14,5 +14,15 @@ export function mistakeLines(file: string, result: CheckResult): string[] {
     out.push(`  Fix: ${m.fix}`);
   }
   out.push(`${result.mistakes.length} mistake${result.mistakes.length === 1 ? "" : "s"}.`);
+  out.push(...warningLines(file, result));
+  return out;
+}
+
+/** The warnings of a check, one block each, then a count. Empty when there are none: a warning never fails a check. */
+export function warningLines(file: string, result: CheckResult): string[] {
+  if (result.warnings.length === 0) return [];
+  const out = ["", "Worth a look (these do not fail the check):"];
+  for (const w of result.warnings) out.push(`${file}${w.line ? `:${w.line}` : ""}  ${w.path || "(file)"}`, `  ${w.message}`, `  Fix: ${w.fix}`);
+  out.push(`${result.warnings.length} warning${result.warnings.length === 1 ? "" : "s"}.`);
   return out;
 }

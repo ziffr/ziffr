@@ -135,7 +135,17 @@ export const LIMITS = {
   historyReminders: 5,
   historyDays: 400,
   approvers: 3,
+  requirements: 150,
+  openQuestions: 100,
+  coverage: 250,
+  coverageResults: 10,
+  coveragePath: 120,
 } as const;
+
+/** How much a requirement of the brief matters (spec 0098 coverage rule): must, should or nice. */
+export const REQUIREMENT_LEVELS = ["must", "should", "nice"] as const;
+/** Why a question of the brief is still open: it was unclear, postponed, waits on someone, or is decided later. */
+export const OPEN_REASONS = ["unclear", "postponed", "waiting-on-someone", "decided-later"] as const;
 
 /** Every closed list, by name, as `showcase vocabulary` prints it. */
 export function vocabulary(): Record<string, readonly string[]> {
@@ -169,5 +179,7 @@ export function vocabulary(): Record<string, readonly string[]> {
     "asking days": ASKING_DAYS,
     "answer channels": ANSWER_SOURCES,
     "approval outcomes": APPROVAL_OUTCOMES,
+    "requirement levels": REQUIREMENT_LEVELS,
+    "open question reasons": OPEN_REASONS,
   };
 }
