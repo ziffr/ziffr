@@ -9,7 +9,7 @@ import { seriesBy, targetsBy, type DisplayPoint } from "../../display-periods";
 import type { Span } from "../../periods";
 import type { Aggregation, Point, Polarity } from "../../types";
 import { metric } from "../fixtures";
-import { dayOf, monthsLater, spanEnd, spanStart, textOf } from "./calendar";
+import { countedDay, dayOf, monthsLater, spanEnd, spanStart, textOf } from "./calendar";
 import { latestOfEach, referenceSeries, referenceTargets, type ReferenceSpan } from "./combine";
 import { AGGREGATIONS, longer, PERIODS, runs, series, seriesMismatch, targetsMismatch, YEAR_STARTS } from "./check";
 import { exactText, same, sumOf } from "./exact";
@@ -49,7 +49,7 @@ export function generatedTests(period: (typeof PERIODS)[number]) {
                 expect(aggregation === "none" && display !== period, where).toBe(true);
                 continue;
               }
-              invariants(code.points, s.points, aggregation, where);
+              invariants(code.points, s.points, aggregation, where, display === period ? "day" : period);
               if (ref.ok && !s.alignTo) sums.set(display, ref.spans);
               const shown = targetsBy(m, targets.points, code.points, display, yearStart);
               const expected = referenceTargets(targets.points, ref.ok ? ref.spans : [], { ...m, target_min: t.min, target_max: t.max }, yearStart);
@@ -75,8 +75,8 @@ function forYear(s: Generated, period: Span, yearStart: (typeof YEAR_STARTS)[num
 }
 
 /** An average lies between the lowest and highest value it averages; the last value is that of the latest period;
- * every period counts in one span only, and a span holds exactly the periods from its start through its cut. */
-function invariants(points: DisplayPoint[], input: Point[], aggregation: Aggregation, where: string) {
+ * every period counts in one span only, and a span holds exactly the periods counted from its start through its cut. */
+function invariants(points: DisplayPoint[], input: Point[], aggregation: Aggregation, where: string, own: Span) {
   const values = latestOfEach(input);
   let after = -Infinity;
   for (const p of points) {
@@ -84,7 +84,8 @@ function invariants(points: DisplayPoint[], input: Point[], aggregation: Aggrega
     const through = dayOf(p.through);
     if (from <= after) throw new Error(`${where}: span ${p.period} overlaps the one before`);
     after = through;
-    const held = values.filter((v) => v.day >= from && v.day <= through);
+    // A week is counted by its Thursday (spec 0108 rule 7); shown by its own period it is not placed in a longer span (passed as "day").
+    const held = values.filter((v) => countedDay(v.day, own) >= from && countedDay(v.day, own) <= through);
     if (held.length !== p.held) throw new Error(`${where}: span ${p.period} holds ${held.length} periods, not ${p.held}`);
     const numbers = held.map((v) => v.number);
     if (aggregation === "average" && (p.value < Math.min(...numbers) || p.value > Math.max(...numbers))) throw new Error(`${where}: average ${p.value} outside its values`);

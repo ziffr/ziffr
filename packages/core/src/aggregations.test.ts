@@ -49,19 +49,20 @@ describe("every Aggregation into every longer Display Period, for every Fiscal Y
     }
   });
 
-  it("counts week 53 and weeks across a boundary in the span their Monday is in", () => {
+  it("counts week 53 and weeks across a boundary in the span most of their days are in", () => {
     const w = metric({ period: "week" });
     // Every week from the one of 29 December 2025 (ISO week 1 of 2026) to the one of 4 January 2027.
     const r = resolverFrom([w], { revenue: at(starts("2025-12-29", "week", 54, 1), () => 1) });
-    // With the calendar year, week 53 of 2026 (28 December to 3 January) belongs to December, Q4, H2 and 2026; ISO
-    // week 1 of 2026 belongs to 2025, where its Monday is. 2026 holds the 52 weeks whose Monday falls in it.
+    // With the calendar year, week 53 of 2026 (28 December to 3 January, its Thursday on 31 December) belongs to December, Q4, H2 and 2026;
+    // ISO week 1 of 2026 (from 29 December 2025, its Thursday on 1 January) belongs to 2026 too. 2026 holds the 53 weeks with a Thursday in it.
     const span = (display: "month" | "quarter" | "half" | "year") => seriesBy(w, r, display, { yearStart: 1, today: LATER }).points.find((p) => p.period <= "2026-12-28" && p.through >= "2026-12-28");
-    expect(span("month")).toMatchObject({ period: "2026-12-01", value: 4, held: 4, length: 4 });
-    expect(span("quarter")).toMatchObject({ period: "2026-10-01", value: 13, length: 13 });
-    expect(span("half")).toMatchObject({ period: "2026-07-01", value: 26, length: 26 });
-    expect(span("year")).toMatchObject({ period: "2026-01-01", value: 52, length: 52 });
+    // December: the weeks of 30 Nov, 7, 14, 21 and 28 Dec. Q4: from the week of 28 Sep to that of 28 Dec. H2: from the week of 29 Jun.
+    expect(span("month")).toMatchObject({ period: "2026-12-01", value: 5, held: 5, length: 5 });
+    expect(span("quarter")).toMatchObject({ period: "2026-10-01", value: 14, length: 14 });
+    expect(span("half")).toMatchObject({ period: "2026-07-01", value: 27, length: 27 });
+    expect(span("year")).toMatchObject({ period: "2026-01-01", value: 53, length: 53 });
     const across = resolverFrom([w], { revenue: at(["2025-09-08", "2025-09-15", "2025-09-22", "2025-09-29"], () => 1) });
-    expect(seriesBy(w, across, "month", { yearStart: 1, today: LATER }).points[0]).toMatchObject({ period: "2025-09-01", value: 4, held: 4, length: 5 });
+    expect(seriesBy(w, across, "month", { yearStart: 1, today: LATER }).points[0]).toMatchObject({ period: "2025-09-01", value: 3, held: 3, length: 4 });
   });
 
   it("cuts at 29 February where a later month's day does not exist in February", () => {

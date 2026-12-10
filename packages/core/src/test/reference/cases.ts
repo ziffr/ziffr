@@ -3,7 +3,7 @@
 // Aggregation, Target Series, Snapshot and Comparison. Built with the reference calendar, never the code under test.
 import type { Span, YearStart } from "../../periods";
 import type { Point } from "../../types";
-import { dayOf, spanEnd, spanStart, textOf } from "./calendar";
+import { dayOf, periodsCountedIn, spanEnd, spanStart, textOf } from "./calendar";
 import { longer, PERIODS, periodsFrom, shuffled, YEAR_STARTS } from "./check";
 
 /** A value per period: 1.25, 2.25, 3.25 and so on unless the case says otherwise. */
@@ -23,9 +23,8 @@ export const starts = (from: string, p: Span, n: number, ys: YearStart) => perio
 export function periodsOfSpan(day: string, own: Span, display: Span, ys: YearStart): string[] {
   const first = spanStart(dayOf(day), display, ys);
   const last = spanEnd(first, display, ys);
-  const out: string[] = [];
-  for (let d = spanStart(first, own, ys); d <= last; d = spanEnd(d, own, ys) + 1) if (d >= first) out.push(textOf(d));
-  return out;
+  // A week is counted in the span holding its Thursday (spec 0108 rule 7).
+  return periodsCountedIn(first, last, own, ys).map(textOf);
 }
 
 /** The hand-made cases for one source Period and Fiscal Year start. */

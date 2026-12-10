@@ -126,8 +126,10 @@ export function compare(metric: Metric, resolve: Resolver, opts: { keys?: Compar
   }
 
   function result(base: { key: CompareKey; label: string }, current: number | undefined, previous: number | undefined, cur: [string, string], prev: [string, string]): Comparison {
+    // A span with no Metric period counted in it up to the cut (the week of 30 Nov counts in December, so November has none by then) is named by its first period only.
+    const named = (r: [string, string]) => spanLabel(r[0], r[1] < r[0] ? r[0] : r[1], P, ys);
     if (current === undefined || previous === undefined) {
-      return { ...base, available: false, reason: previous === undefined ? "No values for the earlier span" : "Incomplete values for this span", currentSpan: spanLabel(cur[0], cur[1], P, ys), previousSpan: spanLabel(prev[0], prev[1], P, ys) };
+      return { ...base, available: false, reason: previous === undefined ? "No values for the earlier span" : "Incomplete values for this span", currentSpan: named(cur), previousSpan: named(prev) };
     }
     // Exact on the values' text, as the aggregations are (spec 0022): 0.3 against 0.1 is a change of 0.2 and +200 %.
     const abs = difference(current, previous);

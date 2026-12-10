@@ -22,7 +22,8 @@ describe("Comparisons against the reference", () => {
     if (key === "prev" || grain === own) return [one(last), one(spanStart(last - 1, own, ys))];
     if (key === "yoy") return [one(last), one(own === "week" ? last - 364 : monthsLater(last, 12 * -1))];
     if (aggregation === "none") return null;
-    const gStart = spanStart(last, grain, ys);
+    // A week is counted in the span holding its Thursday (spec 0108 rule 7).
+    const gStart = spanStart(own === "week" ? last + 3 : last, grain, ys);
     let s = gStart;
     let series;
     if (full) {
@@ -75,12 +76,17 @@ describe("Comparisons against the reference", () => {
 
   it("names a weekly Metric's month by the weeks it counts", () => {
     const w = metric({ period: "week" });
-    const r = resolverFrom([w], { revenue: at(starts("2026-09-07", "week", 13, 1)) });
-    // The latest week starts on 30 November 2026; November's weeks start on the 2nd and end with that one.
+    // The latest week starts on 23 November 2026, its Thursday is the 26th: November's weeks start on the 2nd and end with that one,
+    // October's are those with a Thursday in October (the week of 28 September to the one of 19 October, the same point).
+    const r = resolverFrom([w], { revenue: at(starts("2026-09-07", "week", 12, 1)) });
     const [toDate] = compare(w, r, { yearStart: 1, keys: ["mom"] });
-    expect(toDate).toMatchObject({ currentSpan: "Week of 2 Nov 2026 to Week of 30 Nov 2026", previousSpan: "Week of 5 Oct 2026 to Week of 26 Oct 2026" });
+    expect(toDate).toMatchObject({ currentSpan: "Week of 2 Nov 2026 to Week of 23 Nov 2026", previousSpan: "Week of 28 Sep 2026 to Week of 19 Oct 2026" });
     const [full] = compare(w, r, { yearStart: 1, keys: ["mom"], full: true });
-    expect(full).toMatchObject({ currentSpan: "Week of 2 Nov 2026 to Week of 30 Nov 2026", previousSpan: "Week of 5 Oct 2026 to Week of 26 Oct 2026" });
+    expect(full).toMatchObject({ currentSpan: "Week of 28 Sep 2026 to Week of 26 Oct 2026", previousSpan: "Week of 31 Aug 2026 to Week of 21 Sep 2026" });
     expect(exactText(exactOf(toDate.current!))).toBe(String(toDate.current));
+    // The week of 30 November counts in December, so December to date is that week alone and November has no week by then.
+    const late = resolverFrom([w], { revenue: at(starts("2026-09-07", "week", 13, 1)) });
+    const [dec] = compare(w, late, { yearStart: 1, keys: ["mom"] });
+    expect(dec).toMatchObject({ available: false, currentSpan: "Week of 30 Nov 2026", previousSpan: "Week of 2 Nov 2026" });
   });
 });
