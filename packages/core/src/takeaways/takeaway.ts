@@ -116,13 +116,24 @@ export function wideSeriesRefusal(method: string, series: { name: string; points
   return wideRefusal(method, series.map((s) => ({ name: s.name, values: readSeries(s.points).map((p) => p.value) })), ctx);
 }
 
+/** The yearly pattern and trend taken out of the series (season-adjust.ts, issue 2496), or a refusal in words where nothing is left of one of them
+ * (a line that is exactly its trend and pattern) or the values are too wide to work out: never the raw values in their place. `gone` is null where
+ * the series have no yearly pattern to take out. */
+export function seasonStep(method: string, series: Point[][], span: Span, ctx: TakeawayContext): { refusal: Takeaway } | { refusal: null; gone: { series: Point[][]; removed: number } | null } {
+  const gone = seasonTakenOut(series, span);
+  if (gone?.problem) return { refusal: refusalTakeaway(method, [sayIn(gone.problem === "nothing-left" ? "refuse-season-empty" : "refuse-season-wide", {}, ctx)]) };
+  return { refusal: null, gone };
+}
+
 /** Two series ready for a correlation-type Method: a refusal in words where a value is too wide to work out exactly (read as given, before
  * anything is taken out of it), else the series with their yearly pattern and trend taken out where both have one (season-adjust.ts,
  * issue 2496), and how many numbers that took. */
 export function seasonAdjusted(method: string, a: { name: string; points: Point[] }, b: { name: string; points: Point[] }, span: Span, ctx: TakeawayContext): { refusal: Takeaway } | { refusal: null; ua: Point[]; ub: Point[]; lost: number } {
   const refusal = wideSeriesRefusal(method, [a, b], ctx);
   if (refusal) return { refusal };
-  const gone = seasonTakenOut([a.points, b.points], span);
+  const step = seasonStep(method, [a.points, b.points], span, ctx);
+  if (step.refusal) return step;
+  const { gone } = step;
   return { refusal: null, ua: gone ? gone.series[0] : a.points, ub: gone ? gone.series[1] : b.points, lost: gone?.removed ?? 0 };
 }
 
@@ -160,10 +171,13 @@ export function correlationTakeaway(a: Metric, b: Metric, c: Correlation, ctx: T
   const point = (side: "x" | "y") => c.pairs.map((p) => ({ period: p.period, value: p[side] }));
   const [xs0, ys0] = [point("x"), point("y")];
   // Where both Metrics have a yearly pattern, what is left of each once it and the trend are taken out is compared (season-adjust.ts, issue 2496).
-  const gone = seasonTakenOut([xs0, ys0], c.period);
-  const adjR = gone ? pearson(gone.series[0], gone.series[1]) : null;
-  const [xs, ys] = gone && adjR && Number.isFinite(adjR.r) ? gone.series : [xs0, ys0];
-  const [r, lost] = xs === xs0 ? [c.r, 0] : [adjR!.r, gone!.removed];
+  const step = seasonStep(method, [xs0, ys0], c.period, ctx);
+  if (step.refusal) return step.refusal;
+  const { gone } = step;
+  // Something is left of both once the season is taken out (seasonStep refuses otherwise), so there is an r of what is left.
+  const adjR = gone ? pearson(gone.series[0], gone.series[1])! : null;
+  const [xs, ys] = gone ? gone.series : [xs0, ys0];
+  const [r, lost] = gone ? [adjR!.r, gone.removed] : [c.r, 0];
   const verdict = checkSuitability("correlation", {
     series: [{ name: a.name, points: xs }, { name: b.name, points: ys }],
     span: c.period,

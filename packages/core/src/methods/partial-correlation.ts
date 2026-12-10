@@ -10,14 +10,13 @@
 import { readSeries } from "../basis";
 import { fractionOf, lowestTerms, minus, nearest, over, plus, times, type Fraction } from "../exact";
 import { chanceCountOf } from "../effective-count";
-import { seasonTakenOut } from "../season-adjust";
 import { formatNumber, type ValueUnit } from "../format";
 import { chartUnit, pairCharts, pairsOn } from "../result-charts";
 import { MIN_PAIRS } from "../correlation";
 import type { Span } from "../periods";
 import { checkSuitability } from "../suitability";
 import { strengthOf, type StrengthWord } from "../takeaways/strength";
-import { listOf, pairsAnswer, refusalTakeaway, sayIn, strengthWordIn, verdictLines, wideSeriesRefusal, onLatest, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
+import { listOf, pairsAnswer, refusalTakeaway, seasonStep, sayIn, strengthWordIn, verdictLines, wideSeriesRefusal, onLatest, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import type { Point } from "../types";
 
 /** How many other Metrics can be held the same: at least 1, at most 4. */
@@ -112,7 +111,9 @@ function partialWithin(names: { a: string; b: string; held: string[] }, a: Point
   // Stryker disable next-line ConditionalExpression: without this return the check below refuses with the same words; this only saves the exact work before it.
   if (wide) return wide;
   // Where the two Metrics have a yearly pattern, each series is read after its own pattern and trend are taken out (season-adjust.ts, issue 2496); the picture keeps them as they are.
-  const gone = seasonTakenOut([a, b, ...controls], span);
+  const step = seasonStep(method, [a, b, ...controls], span, ctx);
+  if (step.refusal) return step.refusal;
+  const { gone } = step;
   const lost = gone?.removed ?? 0;
   const [ra, rb, ...rc] = gone ? gone.series : [a, b, ...controls];
   const result = partialCorrelation(ra, rb, rc);

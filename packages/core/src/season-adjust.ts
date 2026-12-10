@@ -37,12 +37,15 @@ function residualsOf(rows: number[][], y: number[]): number[] {
 
 const sumSquares = (v: number[]) => v.reduce((s, x) => s + x * x, 0);
 
+/** Why a pair that has a yearly pattern cannot be compared once it is taken out: nothing is left of one of them (a budget line that is exactly its trend and pattern), or the values are too wide to work out in doubles. */
+export type SeasonProblem = "nothing-left" | "too-wide";
+
 /** The series with their own straight-line trend and their own average for each place in the year taken out, on the periods they all have,
  * and how many numbers that took (`removed`: the trend and one for each place in the year but one); null where it does not apply: a period
  * that is not a month or a quarter, fewer than two years of periods in common, a place in the year with fewer than two values, or where
  * either of the FIRST TWO series (the pair compared; the others are held the same) has no clear yearly pattern (the share of its variance
  * the places in the year explain beyond the trend, as an F ratio, is below the 5 % point of the F curve; `SEASONS`). */
-export function seasonTakenOut(series: Point[][], span: Span): { series: Point[][]; removed: number } | null {
+export function seasonTakenOut(series: Point[][], span: Span): { series: Point[][]; removed: number; problem: SeasonProblem | null } | null {
   const season = SEASONS[span];
   if (!season) return null;
   const finite = series.map((s) => new Map(s.filter((p) => Number.isFinite(p.value)).map((p) => [p.period, p.value])));
@@ -58,17 +61,23 @@ export function seasonTakenOut(series: Point[][], span: Span): { series: Point[]
   const full = trend.map((r, k) => [...r, ...Array.from({ length: L - 1 }, (_, i) => (places[k] === i + 1 ? 1 : 0))]);
   const df = n - L - 1;
   const out: number[][] = [];
+  let problem: SeasonProblem | null = null;
   for (const [i, m] of finite.entries()) {
     const y = periods.map((p) => m.get(p)!);
     // Never singular: the trend column is centred and differs between the periods of one place in the year (at least two each), so neither design is.
     const [flat, left] = [residualsOf(trend, y), residualsOf(full, y)];
     if (i < 2) {
       const [sse0, sse1] = [sumSquares(flat), sumSquares(left)];
+      // Values around 1e300 overflow the sums: not a number to compare, and not a reason to compare the raw values instead.
+      if (!Number.isFinite(sse0) || !Number.isFinite(sse1)) return { series: [], removed: L, problem: "too-wide" };
       // A series that is exactly its trend and pattern has nothing left over: F is then Infinity (the pattern explained something) or NaN (nothing to explain), which `>=` reads as a pattern or none.
       const f = (sse0 - sse1) / (L - 1) / (sse1 / df);
       if (!(f >= season.at + season.slope / df)) return null;
+      // What is left is rounding noise (at most about 1e-9 of the size of the values): a series that is exactly its trend and pattern, such as a budget line.
+      if (sse1 <= 1e-18 * sumSquares(y)) problem = "nothing-left";
     }
     out.push(left);
   }
-  return { series: out.map((v) => periods.map((period, k) => ({ period, value: Number(v[k].toPrecision(12)) }))), removed: L };
+  // Said only once both have been found to have a pattern: a pair without one is compared as it is.
+  return { series: out.map((v) => periods.map((period, k) => ({ period, value: Number(v[k].toPrecision(12)) }))), removed: L, problem };
 }

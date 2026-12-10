@@ -17,7 +17,7 @@ describe("seasonTakenOut", () => {
   });
   it("takes the pattern out of a third series too, without asking it to have one", () => {
     const z = normalsOf(3);
-    const out = seasonTakenOut([season(36, wave), season(36, (k) => 2 * wave(k) + 1), season(36, () => 50 + z())], "month");
+    const out = seasonTakenOut([season(36, (k) => wave(k) + z()), season(36, (k) => 2 * wave(k) + 1 + z()), season(36, () => 50 + z())], "month");
     expect(out?.series).toHaveLength(3);
   });
   it("gives null for a constant pair and for a pair of exact patterns without a trend", () => {
@@ -61,5 +61,16 @@ describe("seasonTakenOut", () => {
     const q = (f: (k: number) => number) => Array.from({ length: 16 }, (_, k) => ({ period: `${2020 + Math.floor(k / 4)}-${String(1 + 3 * (k % 4)).padStart(2, "0")}-01`, value: f(k) }));
     const out = seasonTakenOut([q((k) => 10 * [1, 3, 2, 5][k % 4] + k), q((k) => 4 * [2, 1, 4, 3][k % 4] - k)], "quarter");
     expect(out?.removed).toBe(4);
+  });
+});
+
+describe("what the pair has left", () => {
+  it("is flagged where nothing is left (exact lines) and where the sums overflow, and not for noisy ones", () => {
+    const z = normalsOf(21);
+    expect(seasonTakenOut([season(36, (k) => 100 + 0.6 * k + wave(k)), season(36, (k) => 5 - 0.2 * k + 2 * wave(k + 3))], "month")?.problem).toBe("nothing-left");
+    expect(seasonTakenOut([season(36, (k) => 1e300 + 1e299 * wave(k)), season(36, (k) => 1e300 + 1e299 * wave(k + 1))], "month")?.problem).toBe("too-wide");
+    expect(seasonTakenOut([season(36, (k) => 100 + wave(k) + 0.5 * z()), season(36, (k) => 50 + 2 * wave(k) + 0.5 * z())], "month")?.problem).toBeNull();
+    // Size matters, not the level: a little noise on values near 1e6 is still something left.
+    expect(seasonTakenOut([season(36, (k) => 1e6 + 0.3 * k + wave(k) + 0.01 * z()), season(36, (k) => 1e6 + wave(k + 2) + 0.01 * z())], "month")?.problem).toBeNull();
   });
 });

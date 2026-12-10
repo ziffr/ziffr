@@ -271,6 +271,8 @@ describe("the wording", () => {
     "switch-first-pass": [SAMPLE, "8 Metrics are more than 9 months can weigh, so the 4 that matter most were chosen first and the others left out."],
     "refuse-controls": [{ ...SAMPLE, have: 5 }, "Visits and Cost need 1 to 4 other Metrics held the same: 5 were given."],
     "refuse-collinear": [{}, "The Metrics held the same move so closely together that they cannot be told apart, so nothing can be held the same."],
+    "refuse-season-empty": [{}, "Once the yearly pattern and the trend are taken out, nothing is left of one of these Metrics to compare: it is exactly its pattern and trend."],
+    "refuse-season-wide": [{}, "These values are too large to take their yearly pattern out of: use a smaller unit, or round them."],
     "refuse-explained": [SAMPLE, "Once the others are held the same, nothing of Visits or Cost is left to compare."],
     "refuse-season": [SAMPLE, "Visits has no values at that place in the season to go by."],
     "refuse-rows": [{ ...SAMPLE, have: 1, need: 2 }, "Visits: 1 of 2 rows needed."],

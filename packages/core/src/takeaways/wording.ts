@@ -119,6 +119,8 @@ const EN = {
   "switch-first-pass": "{drivers} Metrics are more than {have} {periods} can weigh, so the {allowed} that matter most were chosen first and the others left out.",
   "refuse-controls": "{name} and {other} need 1 to 4 other Metrics held the same: {have} were given.",
   "refuse-collinear": "The Metrics held the same move so closely together that they cannot be told apart, so nothing can be held the same.",
+  "refuse-season-empty": "Once the yearly pattern and the trend are taken out, nothing is left of one of these Metrics to compare: it is exactly its pattern and trend.",
+  "refuse-season-wide": "These values are too large to take their yearly pattern out of: use a smaller unit, or round them.",
   "refuse-explained": "Once the others are held the same, nothing of {name} or {other} is left to compare.",
   "refuse-season": "{name} has no values at that place in the season to go by.",
   "refuse-rows": "{name}: {have} of {need} rows needed.",
