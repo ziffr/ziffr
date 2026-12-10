@@ -113,10 +113,10 @@ describe("the secret", () => {
     expect(k.secret).toMatch(/^zsk_[0-9a-f]{12}_[A-Za-z0-9_-]{43}$/);
     expect(k.secret.startsWith(`zsk_${k.prefix}_`)).toBe(true);
     const { data: row } = await db().from("showcase_keys").select("*").eq("id", k.id).single();
-    expect(JSON.stringify(row)).not.toContain(k.secret.split("_")[2]);
+    expect(JSON.stringify(row)).not.toContain(k.secret.slice(`zsk_${k.prefix}_`.length));
     expect(row!.secret_hash).toMatch(/^[0-9a-f]{64}$/);
     const listed = JSON.stringify(await listShowcaseKeys(as(ben, A.id)));
-    expect(listed).not.toContain(k.secret.split("_")[2]);
+    expect(listed).not.toContain(k.secret.slice(`zsk_${k.prefix}_`.length));
     expect(listed).not.toContain(row!.secret_hash);
     expect(listed).toContain(k.prefix);
   });
@@ -201,7 +201,7 @@ describe("the secret", () => {
     await revokeShowcaseKey(as(ben, A.id), k.id);
     const { data } = await db().from("installation_audit_events").select("kind, subject").eq("actor_id", ben).like("subject", `${A.slug}/${k.prefix}`);
     expect((data ?? []).map((e) => e.kind).sort()).toEqual(["showcase.key_made", "showcase.key_revoked", "showcase.key_used_write"]);
-    expect(JSON.stringify(data)).not.toContain(k.secret.split("_")[2]);
+    expect(JSON.stringify(data)).not.toContain(k.secret.slice(`zsk_${k.prefix}_`.length));
   });
 });
 
