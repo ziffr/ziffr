@@ -261,7 +261,7 @@
           "unit": "percent",
           "polarity": "lower",
           "aggregation": "last",
-          "formula": "{Group cost of poor quality} / {Group revenue} * 100",
+          "formula": "{group-cpoq} / {revenue} * 100",
           "owner": "controller",
           "tags": [
             "Customer segment All"
@@ -1122,7 +1122,7 @@
             "name": "OEE",
             "unit": "percent",
             "aggregation": "last",
-            "formula": "{Availability} * {Performance} * {Quality rate} / 10000",
+            "formula": "{availability} * {performance} * {quality-rate} / 10000",
             "owner": "qe",
             "tags": [
               "{plant.plantTag}",
@@ -1573,7 +1573,7 @@
             "unit": "currency",
             "polarity": "lower",
             "aggregation": "sum",
-            "formula": "{Scrap cost} + {Rework cost}",
+            "formula": "{scrap-cost} + {rework-cost}",
             "owner": "qe",
             "tags": [
               "{plant.plantTag}",
