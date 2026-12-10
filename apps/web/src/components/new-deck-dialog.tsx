@@ -26,6 +26,8 @@ export function NewDeckFromTemplate({ templates, metrics, people }: { templates:
   const nameId = useId();
   const templateId = useId();
   const [open, setOpen] = useState(false);
+  // No Offered Metrics here yet: deck pickers come with ticket 4 of spec 0100 (Decks), which also refuses them for a slide that
+  // cannot take one (forecast, what-if, Findings). Until then a deck is filled with the Workspace's own Metrics only.
   const [pending, start] = useTransition();
   const [picked, setPicked] = useState<number | null>(null);
   const [name, setName] = useState("");

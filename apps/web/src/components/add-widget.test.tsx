@@ -9,7 +9,7 @@ import { sampleCanvasData } from "@ziffr/core/sample-data";
 import type { Widget, WidgetTemplate } from "@ziffr/core/types";
 
 const { deleteSavedWidget } = vi.hoisted(() => ({ deleteSavedWidget: vi.fn<(id: number) => Promise<undefined>>(async () => undefined) }));
-vi.mock("@/app/canvas-actions", () => ({ deleteSavedWidget }));
+vi.mock("@/app/canvas-actions", () => ({ deleteSavedWidget, offeredPick: async () => null }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), usePathname: () => "/dashboards/1" }));
 // The drawings are tested in preview.test.tsx; the template menu imports server actions.
 vi.mock("./preview", () => ({ Preview: () => <div data-testid="preview" />, TemplatePreview: () => <div data-testid="sample" /> }));

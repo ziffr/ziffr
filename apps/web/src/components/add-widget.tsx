@@ -28,6 +28,8 @@ import { cn } from "@/lib/utils";
 import { designTemplate, TEMPLATES, templateOf } from "@/views/templates";
 import { MetricPreview } from "./pool";
 import { Preview } from "./preview";
+import { OfferedBadge, useOfferedPick } from "./offered-pick";
+import { OFFERED_PICK_WORDS } from "@ziffr/core/offered-limits";
 import { SlideOverWindow } from "./slide-over-window";
 import { WhenVisible } from "./template-browser";
 import { TemplateMenu } from "./template-menu";
@@ -45,6 +47,8 @@ type Props = {
   /** The Metric the cards are drawn with, as last picked; without one, the first by name. */
   metricId: number | null;
   onPick: (id: number) => void;
+  /** The Dashboard being edited: the core lists the Offered Metrics this person may add to it. */
+  dashboardId?: number;
   /** Adds it in the next free place. `startWith` are the Metrics its Slots start from, where it asks for them. */
   onAdd: (source: DropSource, startWith: number[]) => void;
   /** Where cards can be dragged: called as one is picked up, and with null as it is let go. */
@@ -67,7 +71,7 @@ function Cards(props: Props) {
   return <SeriesProvider ensure={ensure}><Offered {...props} data={data} ensure={ensure} /></SeriesProvider>;
 }
 
-function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag }: Props & { ensure: (ids: number[]) => Promise<void> }) {
+function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboardId }: Props & { ensure: (ids: number[]) => Promise<void> }) {
   const phone = useMedia("(max-width: 639px)");
   const [q, setQ] = useState("");
   const [, start] = useTransition();
@@ -83,6 +87,8 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag }: Props
   // What was deleted from here goes at once, also in the Slide-over, which shows what it was opened with.
   const [gone, setGone] = useState<string[]>([]);
   const [about, setAbout] = useState<number | null>(null);
+  // Offered Metrics, as their own rows below the Workspace's: names only, drawn once added (the page holds no numbers of them).
+  const offer = useOfferedPick(dashboardId, dashboardId !== undefined);
 
   const match = (...words: string[]) => words.some((w) => w.toLowerCase().includes(q.trim().toLowerCase()));
   const note = match(TEMPLATES.note.label, TEMPLATES.note.blurb, "text", "words");
@@ -141,15 +147,15 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag }: Props
   };
 
   /** A line of the list: dragged or tapped like a card, with + for the next free place. */
-  const row = ({ name, source, onPointerEnter, children, more }: { name: string; source: DropSource; onPointerEnter?: () => void; children: React.ReactNode; more?: React.ReactNode }) => {
+  const row = ({ name, source, onPointerEnter, children, more, disabled }: { name: string; source: DropSource; onPointerEnter?: () => void; disabled?: boolean; children: React.ReactNode; more?: React.ReactNode }) => {
     const add = () => onAdd(source, startWith);
     return (
-      <div {...drag(source)} onPointerEnter={onPointerEnter} onClick={onDrag ? undefined : add} className={cn("flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] px-2 text-sm hover:bg-[var(--card)]", onDrag ? "cursor-grab active:cursor-grabbing" : "cursor-pointer")}>
+      <div {...(disabled ? {} : drag(source))} aria-disabled={disabled || undefined} onPointerEnter={onPointerEnter} onClick={onDrag || disabled ? undefined : add} className={cn(disabled && "opacity-60", "flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] px-2 text-sm hover:bg-[var(--card)]", disabled ? "cursor-not-allowed" : onDrag ? "cursor-grab active:cursor-grabbing" : "cursor-pointer")}>
         {onDrag && <GripVertical aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
         <span className="min-w-0 flex-1 py-1">{children}</span>
         <span className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
           {more}
-          <Button variant="outline" size="icon-sm" className="max-lg:size-11" title="Add" aria-label={`Add ${name}`} onClick={add}><Plus aria-hidden /></Button>
+          <Button variant="outline" size="icon-sm" className="max-lg:size-11" title="Add" aria-label={`Add ${name}`} disabled={disabled} onClick={add}><Plus aria-hidden /></Button>
         </span>
       </div>
     );
@@ -224,6 +230,31 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag }: Props
           </ul>
         </Section>
       )}
+      {offer && offer.groups.map((g) => {
+        const rows = g.metrics.filter((m) => match(m.name));
+        if (!rows.length) return null;
+        const full = offer.used >= offer.limit;
+        return (
+          <Section key={g.source} title={`From ${g.source}`} hint="Offered to this Workspace. On its own, as Number + sparkline.">
+            <ul className="space-y-0.5">
+              {rows.map((m) => (
+                <li key={m.id}>
+                  {row({
+                    name: m.name,
+                    source: { type: "metric", id: m.id },
+                    disabled: full,
+                    children: <>
+                      <span className="flex items-center gap-1.5"><span className="break-words">{m.name}</span><OfferedBadge /></span>
+                      <span className="block text-xs text-muted-foreground">{PERIOD_LABEL[m.period]}{m.unit ? `, ${m.unit}` : ""}</span>
+                    </>,
+                  })}
+                </li>
+              ))}
+            </ul>
+            {full && <p role="status" className="px-2 pt-1 text-xs text-muted-foreground">{OFFERED_PICK_WORDS.dashboardFull}</p>}
+          </Section>
+        );
+      })}
       {(widgets.length > 0 || !q) && (
         <Section title="My Widgets" hint={widgets.length ? undefined : "Open any widget’s ⋯ menu, then “Save as…”, “Widget”."}>
           <ul className={CARDS}>
