@@ -36,9 +36,9 @@ describe("series labels", () => {
 });
 
 describe("title", () => {
-  it("is the name for one, the shared name with the companies for several of one name, else N Metrics, empty for none", () => {
+  it("is the name for one, the shared name with the Workspaces for several of one name, else N Metrics, empty for none", () => {
     expect(offeredTitle([om(1, "ARR", "Birch")])).toBe("ARR");
-    expect(offeredTitle([om(1, "ARR", "Birch"), om(2, "ARR", "Alder"), om(3, "ARR", "Cedar")])).toBe("ARR, 3 companies");
+    expect(offeredTitle([om(1, "ARR", "Birch"), om(2, "ARR", "Alder"), om(3, "ARR", "Cedar")])).toBe("ARR, from 3 Workspaces");
     expect(offeredTitle([om(1, "ARR", "Birch"), om(2, "NRR", "Birch")])).toBe("2 Metrics");
     expect(offeredTitle([])).toBe("");
   });

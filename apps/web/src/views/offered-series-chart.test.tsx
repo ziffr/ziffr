@@ -29,7 +29,7 @@ describe("offered series", () => {
   it("titles the Widget from the served tiles, and a Guest's card has no title", () => {
     const w = { template: "line", metric_ids: [1, 2], settings: {}, title: "" } as never;
     const withTiles = { ...base, offered: { 1: { state: "available", metric: served[0] }, 2: { state: "available", metric: served[1] } } } as never;
-    expect(frameTitle(w, [], withTiles)).toBe("ARR, 2 companies");
+    expect(frameTitle(w, [], withTiles)).toBe("ARR, from 2 Workspaces");
     const guest = { ...base, offered: { 1: { state: "not_available" }, 2: { state: "not_available" } } } as never;
     expect(frameTitle(w, [], guest)).toBe("");
   });

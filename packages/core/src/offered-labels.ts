@@ -48,12 +48,12 @@ export function seriesLabels(served: readonly Served[]): SeriesLabel[] {
 }
 
 /** The title of a Widget that draws these served series: the Metric's name for one; the shared name and the number of sources when
- * every series has one name ("Annual recurring revenue, 5 companies"); else "N Metrics". Empty when none is served (a Guest's card has no title). */
+ * every series has one name ("Annual recurring revenue, from 5 Workspaces"); else "N Metrics". Empty when none is served (a Guest's card has no title). */
 export function offeredTitle(served: readonly Served[]): string {
   if (!served.length) return "";
   if (served.length === 1) return served[0].name;
   const names = new Set(served.map((o) => o.name));
-  if (names.size === 1) return `${served[0].name}, ${new Set(served.map((o) => o.source_workspace_name)).size} companies`;
+  if (names.size === 1) return `${served[0].name}, from ${new Set(served.map((o) => o.source_workspace_name)).size} Workspaces`;
   return `${served.length} Metrics`;
 }
 

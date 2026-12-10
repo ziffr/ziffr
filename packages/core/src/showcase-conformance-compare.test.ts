@@ -106,7 +106,7 @@ describe("compareConformance", () => {
       w[0]!.people[1]!.role = guest ? "guest" : "member";
       return w;
     };
-    const shown = ["NRR", "12 €", "Offered by Alder, owner Ann", "ARR, 2 companies", "Alder", "Birch", "Offered by Alder, Birch"];
+    const shown = ["NRR", "12 €", "Offered by Alder, owner Ann", "ARR, from 2 Workspaces", "Alder", "Birch", "Offered by Alder, Birch"];
     const check = (w: WantedWorkspace[], lines: string[], annLines: string[] = lines) => {
       const v = [visit("a@x"), visit("b@x")];
       for (const x of v) { x.people = [{ name: "Ann", role: "Admin" }, { name: "Bo", role: w[0]!.people[1]!.role === "guest" ? "Guest" : "Member" }]; x.dashboards = [{ name: "Overview", metrics: x.person === "a@x" ? annLines : lines }]; x.metrics = [{ name: "ARR", slug: "arr", latest: "12 €", target: null, unit: "€", period: "month", values: [{ period: "2026-01-01", value: 10, source: "x" }, { period: "2026-02-01", value: 12, source: "web_form" }] }]; }
@@ -127,6 +127,10 @@ describe("compareConformance", () => {
     it("names a Guest who is shown a number, a name or a source", () => {
       const p = check(tile(true), ["Not available", "NRR", "12 €", "Offered by Alder"], shown);
       expect(p).toEqual(expect.arrayContaining(["fund / Bo dashboard Overview: a Guest sees no source", "fund / Bo dashboard Overview: a Guest sees no name of NRR", "fund / Bo dashboard Overview: a Guest sees no number of NRR"]));
+    });
+    it("names a Guest who is shown the title or a company name", () => {
+      const p = check(tile(true), ["Not available", "Not available", "ARR, from 2 Workspaces", "Birch"], shown);
+      expect(p).toEqual(expect.arrayContaining(["fund / Bo dashboard Overview: a Guest sees no title ARR, from 2 Workspaces", "fund / Bo dashboard Overview: a Guest sees no company Birch"]));
     });
     it("names an offered line on a dashboard that holds no offered widget", () => {
       const v = [visit("a@x"), visit("b@x")];

@@ -139,7 +139,7 @@ const SERIES_VIEWS = new Set(["line", "bars", "number", "gauge", "table", "paret
 /** The title the app gives a widget of several Offered Metrics: see `offeredTitle` in offered-labels.ts. */
 function offeredTitleWanted(ms: readonly WantedMetric[]): string {
   const names = new Set(ms.map((m) => m.name));
-  return names.size === 1 ? `${ms[0]!.name}, ${new Set(ms.map((m) => m.offeredBy)).size} companies` : `${ms.length} Metrics`;
+  return names.size === 1 ? `${ms[0]!.name}, from ${new Set(ms.map((m) => m.offeredBy)).size} Workspaces` : `${ms.length} Metrics`;
 }
 
 /** The offered tiles of one dashboard page (spec 0100 ticket 11). `lines` is the page's text, one entry per line. Someone who may take in
@@ -158,8 +158,10 @@ function compareOfferedTiles(t: BrowserTally, at: string, d: WantedWorkspace["da
     for (const w of widgets) for (const m of w.metrics) {
       t.one("offered tiles", `${path}: a Guest sees no name of ${m.name}`, "not there", lines.includes(m.name) ? "there" : "not there");
       const latest = latestWords(m, words);
-      if (latest !== null && latest !== "No values yet" && latest.length >= 4) t.one("offered tiles", `${path}: a Guest sees no number of ${m.name}`, "not there", lines.includes(latest) ? "there" : "not there");
+      if (latest !== null && latest !== "No values yet" && latest.length >= 4) t.one("offered tiles", `${path}: a Guest sees no number of ${m.name}`, "not there", lines.includes(latest) ? "there" : "not there");      t.one("offered tiles", `${path}: a Guest sees no company ${m.offeredBy}`, "not there", lines.includes(String(m.offeredBy)) ? "there" : "not there");
     }
+    // The title and legend of a widget of several carry names too: a Guest's card has neither.
+    for (const w of widgets) if (w.metrics.length > 1) t.one("offered tiles", `${path}: a Guest sees no title ${offeredTitleWanted(w.metrics)}`, "not there", lines.includes(offeredTitleWanted(w.metrics)) ? "there" : "not there");
     return;
   }
   for (const w of widgets) {
