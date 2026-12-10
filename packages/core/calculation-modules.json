@@ -51,6 +51,7 @@
   "src/methods/p-value.ts",
   "src/methods/false-discovery.ts",
   "src/effective-count.ts",
+  "src/season-adjust.ts",
   "src/methods/pair-scan.ts",
   "src/methods/heads-up.ts",
   "src/methods/heads-up-single.ts",

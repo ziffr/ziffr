@@ -397,6 +397,10 @@ describe("the wording", () => {
     "numbers-third-holt": [{}, "Typical miss on the last third, plain trend"], "numbers-third-holt-winters": [{}, "Typical miss on the last third, with the pattern"], "numbers-third-n": [{}, "Periods compared"],
     "numbers-periods": [{}, "Periods"], "numbers-basis": [{}, "Compared on"], "numbers-strength": [{}, "Strength"],
     "numbers-effective": [{ span: "month" }, "Effective number of months"],
+    "basis-adjusted": [{}, "compared after taking out each Metric's yearly pattern and trend"],
+    "basis-rank-adjusted": [{}, "compared by rank after taking out each Metric's yearly pattern and trend"],
+    "basis-held-adjusted": [SAMPLE, "holding Price and Cost the same, after taking out each Metric's yearly pattern and trend"],
+    "note-season": [{ a: "Visits", b: "Revenue", n: 24, eff: "7.5", span: "month" }, "Visits and Revenue both rise and fall with the time of year, which makes two Metrics look alike whether or not they have anything to do with each other. So this compares what is left of each once its yearly pattern and its straight-line trend are taken out: 24 months, worth about 7.5 separate months. If they are alike only in their year, it says it cannot tell."],
     "note-effective": [{ a: "Visits", b: "Revenue", n: 24, eff: "7.5", span: "month" }, "Visits and Revenue each follow their own past, so these 24 months are worth about 7.5 separate months: how clearly they move together is judged on that, and it is weaker than 24 separate months would show."],
   };
   it.each(LANGUAGES)("%s: every case is in the table, and says what the table says", (language) => {

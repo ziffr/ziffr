@@ -36,6 +36,8 @@ export const FAMILIES: Record<string, Family> = {
   "ar0.8": ar(0.8),
   "ar0.95": ar(0.95),
   walk: (n, z) => { let v = 100; return Array.from({ length: n }, () => (v += z())); },
+  // A yearly season of a phase of its own and a straight trend, as the nightly wrong-model check draws it (issue 2496).
+  "season plus trend": (n, z, u) => { const phase = 2 * Math.PI * u(); return Array.from({ length: n }, (_, k) => 100 + 0.6 * k + 8 * Math.sin((2 * Math.PI * k) / 12 + phase) + 3 * z()); },
   seasonal: (n, z, u) => { const phase = 2 * Math.PI * u(); return Array.from({ length: n }, (_, k) => 100 + 5 * Math.sin((2 * Math.PI * k) / 12 + phase) + z()); },
 };
 

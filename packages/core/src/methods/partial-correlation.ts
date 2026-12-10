@@ -10,6 +10,7 @@
 import { readSeries } from "../basis";
 import { fractionOf, lowestTerms, minus, nearest, over, plus, times, type Fraction } from "../exact";
 import { chanceCount } from "../effective-count";
+import { seasonTakenOut } from "../season-adjust";
 import { formatNumber, type ValueUnit } from "../format";
 import { chartUnit, pairCharts, pairsOn } from "../result-charts";
 import { MIN_PAIRS } from "../correlation";
@@ -110,13 +111,18 @@ function partialWithin(names: { a: string; b: string; held: string[] }, a: Point
   const wide = wideRefusal(method, [{ name: names.a, points: a }, { name: names.b, points: b }, ...controls.map((c, i) => ({ name: names.held[i], points: c }))].map((s) => ({ name: s.name, values: readSeries(s.points).map((p) => p.value) })), ctx);
   // Stryker disable next-line ConditionalExpression: without this return the check below refuses with the same words; this only saves the exact work before it.
   if (wide) return wide;
-  const result = partialCorrelation(a, b, controls);
+  // Where the two Metrics have a yearly pattern, each series is read after its own pattern and trend are taken out (season-adjust.ts, issue 2496); the picture keeps them as they are.
+  const gone = seasonTakenOut([a, b, ...controls], span);
+  const lost = gone?.removed ?? 0;
+  const [ra, rb, ...rc] = gone ? gone.series : [a, b, ...controls];
+  const result = partialCorrelation(ra, rb, rc);
   const refuse = (key: "refuse-controls" | "refuse-collinear" | "refuse-explained") => refusalTakeaway(method, [sayIn(key, { name: names.a, other: names.b, have: controls.length, least: CONTROLS.least, most: CONTROLS.most }, ctx)]);
   if (!result.ok && result.why === "controls") return refuse("refuse-controls");
   // The periods every series has, for the checks; with too few the checks refuse in the Method's words.
   const common = readSeries(a).filter((p) => [b, ...controls].every((s) => readSeries(s).some((q) => q.period === p.period))).map((p) => p.period);
   const keep = (s: Point[]) => readSeries(s).filter((p) => common.includes(p.period));
-  const [xs, ys, cs] = [keep(a), keep(b), controls.map(keep)];
+  const [xs, ys, cs] = [keep(ra), keep(rb), rc.map(keep)];
+  const [chartX, chartY] = [keep(a), keep(b)];
   const verdict = checkSuitability("partial", {
     series: [{ name: names.a, points: xs }, { name: names.b, points: ys }, ...cs.map((c, i) => ({ name: names.held[i], points: c }))],
     span,
@@ -129,7 +135,7 @@ function partialWithin(names: { a: string; b: string; held: string[] }, a: Point
     },
   });
   // Months follow their own past, so the periods are worth fewer independent ones: the chance rule is read on that count (effective-count.ts), as for plain correlation, less the Metrics held.
-  const nEff = chanceCount(xs.map((p) => p.value), ys.map((p) => p.value));
+  const nEff = chanceCount(xs.map((p) => p.value), ys.map((p) => p.value), lost);
   const lines = verdictLines(verdict, ctx, common.length, (r, left) => partialStrength(r, left * (nEff / common.length), controls.length));
   if (lines.refusals.length > 0) return refusalTakeaway(method, lines.refusals);
   // Past the checks there are enough periods, so the only refusals left are the two the numbers themselves find.
@@ -137,12 +143,12 @@ function partialWithin(names: { a: string; b: string; held: string[] }, a: Point
   const { r, n, held } = result;
   const capped = lines.cautions.length > 0;
   const strength = partialStrength(r, nEff, held, capped);
-  const allowed = strength !== partialStrength(r, n, held, capped);
+  const allowed = strength !== partialStrength(r, n, held, capped) || lost > 0;
   const strengthText = strengthWordIn(strength, ctx);
   // Stryker disable next-line EqualityOperator: an r of 0 is "can't tell from chance" before this, so `<` and `<=` never differ.
   const key = strength === "cant-tell" ? "partial-cant-tell" : r < 0 ? "partial-opposite" : "partial-together";
   const listed = listOf(names.held, ctx);
-  const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: names.a, b: names.b, held: listed, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: sayIn("basis-held", { held: listed }, ctx), n, span }, ctx), lines, n, ...(allowed ? { allowed: { a: names.a, b: names.b, eff: nEff, span } } : {}) });
+  const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: names.a, b: names.b, held: listed, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: sayIn(lost > 0 ? "basis-held-adjusted" : "basis-held", { held: listed }, ctx), n, span }, ctx), lines, n, ...(allowed ? { allowed: { a: names.a, b: names.b, eff: nEff, span, season: lost > 0 } } : {}) });
   return {
     ...answer,
     numbers: [
@@ -153,6 +159,6 @@ function partialWithin(names: { a: string; b: string; held: string[] }, a: Point
       { label: sayIn("numbers-strength", {}, ctx), text: strengthText },
     ],
     // The two Metrics over time on the periods every one of the Metrics has. No scatter: the link with the others held the same is not the one a plain scatter shows.
-    ...(ctx.charts && units ? { chart: pairCharts(chartUnit(names.a, units[0]), chartUnit(names.b, units[1]), span, pairsOn(common, xs, ys), "values", false) } : {}),
+    ...(ctx.charts && units ? { chart: pairCharts(chartUnit(names.a, units[0]), chartUnit(names.b, units[1]), span, pairsOn(common, chartX, chartY), "values", false) } : {}),
   };
 }

@@ -22,7 +22,7 @@ const points = (v: number[]) => months("2020-01", cents(v));
 const word = (w: string | null | undefined) => (w === null || w === undefined || w === "cant-tell" ? null : w);
 
 // The word of one run for the series given: what the Method said, the way the app runs it (the basis the pair rule chooses).
-function wordOf(method: SimMethod, a: Point[], b: Point[], c: Point[]): string | null {
+export function wordOf(method: SimMethod, a: Point[], b: Point[], c: Point[]): string | null {
   const pair = () => {
     const basis = basisFor(a, b, "month");
     return { basis, a: basis === "changes" ? changes(a, "month") : a, b: basis === "changes" ? changes(b, "month") : b };

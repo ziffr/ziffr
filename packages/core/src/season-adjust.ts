@@ -1,0 +1,77 @@
+// Season and trend taken out (GLOSSARY: Takeaway, Method; issue 2496): two Metrics that each rise and fall with the time of year and
+// each trend would be read as moving together by whatever their pattern and growth have in common, however they come to be: a
+// yearly pattern does not fade the way a carry-over does, so no count of separate periods (effective-count.ts) allows for it. Where both
+// Metrics have a yearly pattern, the correlation-type Methods compare what is left of each once its own straight-line trend and its
+// own average for each month (or quarter) of the year are taken out, and judge chance on the periods left after the ones the fit used.
+// Pure; worked out in doubles (least squares by Gaussian elimination), the residuals rounded to 12 significant digits so the exact
+// arithmetic of the Methods that read them stays short.
+import { periodsBetween, type Span } from "./periods";
+import type { Point } from "./types";
+
+// The yearly pattern for each period: its length in periods, and the 5 % point of the F curve with `length − 1` and `df` degrees of
+// freedom as `at + slope ÷ df` (a close fit to the tables for 12 or more degrees).
+const SEASONS: Partial<Record<Span, { length: number; at: number; slope: number }>> = {
+  month: { length: 12, at: 2, slope: 8 },
+  quarter: { length: 4, at: 2.6, slope: 11 },
+};
+
+// The place in the year of a period given by its first day: the month 0 to 11, or the quarter 0 to 3.
+const placeOf = (period: string, length: number) => (length === 12 ? Number(period.slice(5, 7)) - 1 : Math.floor((Number(period.slice(5, 7)) - 1) / 3));
+
+// Least squares of y on the columns (the design is a list of rows): the residuals, or null where the columns are not independent.
+function residualsOf(rows: number[][], y: number[]): number[] | null {
+  const p = rows[0].length;
+  // The normal equations (X'X) b = X'y, with y appended as the last column of the augmented matrix.
+  const m = Array.from({ length: p }, (_, i) => Array.from({ length: p + 1 }, (_, j) => rows.reduce((s, r, k) => s + r[i] * (j < p ? r[j] : y[k]), 0)));
+  for (let c = 0; c < p; c++) {
+    let best = c;
+    for (let r = c + 1; r < p; r++) if (Math.abs(m[r][c]) > Math.abs(m[best][c])) best = r;
+    if (!(Math.abs(m[best][c]) > 1e-9)) return null;
+    [m[c], m[best]] = [m[best], m[c]];
+    for (let r = 0; r < p; r++) {
+      if (r === c) continue;
+      const f = m[r][c] / m[c][c];
+      for (let j = c; j <= p; j++) m[r][j] -= f * m[c][j];
+    }
+  }
+  const b = m.map((row, i) => row[p] / row[i]);
+  return y.map((v, k) => v - rows[k].reduce((s, x, i) => s + x * b[i], 0));
+}
+
+const sumSquares = (v: number[]) => v.reduce((s, x) => s + x * x, 0);
+
+/** The series with their own straight-line trend and their own average for each place in the year taken out, on the periods they all have,
+ * and how many numbers that took (`removed`: the trend and one for each place in the year but one); null where it does not apply: a period
+ * that is not a month or a quarter, fewer than two years of periods in common, a place in the year with fewer than two values, or where
+ * either of the FIRST TWO series (the pair compared; the others are held the same) has no clear yearly pattern (the share of its variance
+ * the places in the year explain beyond the trend, as an F ratio, is below the 5 % point of the F curve; `SEASONS`). */
+export function seasonTakenOut(series: Point[][], span: Span): { series: Point[][]; removed: number } | null {
+  const season = SEASONS[span];
+  if (!season) return null;
+  const finite = series.map((s) => new Map(s.filter((p) => Number.isFinite(p.value)).map((p) => [p.period, p.value])));
+  const periods = [...finite[0].keys()].filter((p) => finite.every((m) => m.has(p))).sort();
+  const n = periods.length;
+  const { length: L } = season;
+  if (n < 2 * L) return null;
+  const places = periods.map((p) => placeOf(p, L));
+  if (Array.from({ length: L }, (_, i) => places.filter((x) => x === i).length).some((c) => c < 2)) return null;
+  const t = periods.map((p) => periodsBetween(periods[0], p, span));
+  const tMean = t.reduce((s, x) => s + x, 0) / n;
+  const trend = t.map((x) => [1, x - tMean]);
+  const full = trend.map((r, k) => [...r, ...Array.from({ length: L - 1 }, (_, i) => (places[k] === i + 1 ? 1 : 0))]);
+  const df = n - L - 1;
+  const out: number[][] = [];
+  for (const [i, m] of finite.entries()) {
+    const y = periods.map((p) => m.get(p)!);
+    const [flat, left] = [residualsOf(trend, y), residualsOf(full, y)];
+    if (!flat || !left) return null;
+    if (i < 2) {
+      const [sse0, sse1] = [sumSquares(flat), sumSquares(left)];
+      // A series that is exactly its trend and pattern has nothing left over: its F is not finite, and it has a pattern when the pattern explained something.
+      const f = sse1 === 0 ? (sse0 > 0 ? Infinity : 0) : (sse0 - sse1) / (L - 1) / (sse1 / df);
+      if (!(f >= season.at + season.slope / df)) return null;
+    }
+    out.push(left);
+  }
+  return { series: out.map((v) => periods.map((period, k) => ({ period, value: Number(v[k].toPrecision(12)) }))), removed: L };
+}

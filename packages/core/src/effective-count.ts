@@ -40,12 +40,12 @@ export function effectiveCount(n: number, rx: readonly number[], ry: readonly nu
  * as Box and Jenkins use it for cross-correlations), so n pairs are worth n ÷ (1 + 2 Σ ρx(k)ρy(k)) independent ones, and Fisher's z
  * read on that count is right again. Measured (takeaways/chance-rule-simulation.test.ts, 400 pairs per cell): of
  * independent random walks and carry-over 0.8 series at 24 and 36 months, about 1.5 % to 6.5 % get a strength word, against 5 % wanted
- * for white noise and 20 % to 52 % before. It judges chance only: it is a little timid for two series that really share a slow driver. `xs` and `ys` are the paired values, oldest first. */
-export function chanceCount(xs: readonly number[], ys: readonly number[]): number {
+ * for white noise and 20 % to 52 % before. It judges chance only: it is a little timid for two series that really share a slow driver. `xs` and `ys` are the paired values, oldest first; `lost` is how many numbers were fitted and taken out of both (season-adjust.ts), which the periods left are worth less by. */
+export function chanceCount(xs: readonly number[], ys: readonly number[], lost = 0): number {
   const n = Math.min(xs.length, ys.length);
   // Stryker disable next-line ArithmeticOperator: effectiveCount reads only the first n / 3 of the delays given, so asking for more changes nothing but work.
   const delays = Math.floor(n / AUTO_LAGS.oneIn);
-  return effectiveCount(n, autocorrelations(xs, delays), autocorrelations(ys, delays));
+  return Math.max(0, effectiveCount(n, autocorrelations(xs, delays), autocorrelations(ys, delays)) - lost);
 }
 
 /** The ranks of a list, a tie taking the mean of the ranks it covers (what a rank correlation is a Pearson's r of). */
