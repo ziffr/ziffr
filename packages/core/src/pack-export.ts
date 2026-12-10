@@ -30,6 +30,7 @@ import { canonical } from "./api-submissions";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
 import { cleanLogo, logoProblem, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
 import { fontSet } from "./font-sets";
+import { packSafeTemplates } from "./template-offered";
 import { TAGS_SINCE, typedPackTags } from "@ziffr/pack/pack-tag";
 import { MADE_FOR_SINCE, NEXT_SINCE } from "@ziffr/pack";
 import { checkDescribedDeckTemplateFileValue, DECK_TEMPLATE_FORMAT_4, DESCRIBED_DECKS_SINCE } from "@ziffr/pack/described-deck-template";
@@ -102,12 +103,14 @@ export async function exportOptions(actor: Actor): Promise<ExportOptions> {
   const [metrics, cat, tpl, des, thm] = await Promise.all([
     seenMetrics(actor),
     db().from("catalog_metrics").select("id, name, category").eq("workspace_id", ws).order("name"),
-    db().from("team_templates").select("id, kind, name").eq("workspace_id", ws).in("kind", ["dashboard", "deck", "workflow"]).order("name"),
+    db().from("team_templates").select("id, kind, name, body").eq("workspace_id", ws).in("kind", ["dashboard", "deck", "workflow"]).order("name"),
     db().from("view_designs").select("id, name").eq("workspace_id", ws).order("name"),
     db().from("themes").select("id, name, slides").eq("workspace_id", ws).order("name"),
   ]);
   const opt = (rows: { id: unknown; name: unknown }[] | null, detail: (r: Record<string, unknown>) => string = () => "") => (rows ?? []).map((r) => ({ id: Number(r.id), name: String(r.name), detail: detail(r as Record<string, unknown>) }));
-  const of = (kind: string) => (tpl.data ?? []).filter((r) => r.kind === kind);
+  // A template made from an Offered Metric is listed only while its Offers still reach beyond the members.
+  const safeTpl = await packSafeTemplates(actor, tpl.data ?? []);
+  const of = (kind: string) => safeTpl.filter((r) => r.kind === kind);
   return {
     metrics: [...metrics.values()].sort((a, b) => a.name.localeCompare(b.name)).map((m) => ({ id: m.id, name: m.name, detail: m.total ? "Total" : m.formula ? "Derived Metric" : `by ${m.period}` })),
     catalog: opt(cat.data, (r) => String(r.category)),
@@ -296,7 +299,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   };
   const slotsOf = (slots: Slot[]) => slots.map((s, i) => { const sg = suggestFor(s); return { label: plain(s.label, 60) || `Metric ${i + 1}`, ...(s.multiple ? { multiple: true } : {}), ...(sg ? { suggests: sg } : {}) }; });
 
-  const tpl: Row[] = from.templates ?? (await rows("team_templates", [...ids("dashboards"), ...ids("decks"), ...ids("workflows")], "id, kind, name, description, slots, body, pack_key"));
+  const tpl: Row[] = from.templates ?? (await packSafeTemplates(actor, await rows("team_templates", [...ids("dashboards"), ...ids("decks"), ...ids("workflows")], "id, kind, name, description, slots, body, pack_key")));
   const dashboards: Pack["contents"]["dashboards"] = [];
   const decks: Pack["contents"]["decks"] = [];
   const workflows: Pack["contents"]["workflows"] = [];

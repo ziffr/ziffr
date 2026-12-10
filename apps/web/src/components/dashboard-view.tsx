@@ -56,7 +56,14 @@ export async function DashboardView({ id, view, period }: { id?: number; view?: 
   // Offered Metrics (spec 0088 ticket 5): a person looking at their own dashboard in the target is a `member`; the block is
   // its own, never merged into the Workspace's Metrics, and absent while Offers are off or no Widget names one.
   // A Guest of the target is beyond members (D1): they read it only while the Offer's beyond-members switch is on.
-  const offered = front ? undefined : await offeredTiles(actor, ws.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)), actor.role === "guest" ? "beyond" : "member");
+  const audience = actor.role === "guest" ? "beyond" : "member";
+  const offered = front ? undefined : await offeredTiles(actor, ws.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)), audience);
+  // The Front page draws a Widget that names an Offered Metric beside the Edition, like any other Metric of the person's own screen (spec 0100):
+  // the same block, read for the widgets that page draws, same audience.
+  if (front?.also) {
+    const frontOffered = await offeredTiles(actor, front.also.widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)), audience);
+    if (frontOffered) front.also = { ...front.also, data: { ...front.also.data, offered: frontOffered } };
+  }
   const withTags = tags ? { ...loaded, tags: tags.map((t) => ({ id: t.id, name: t.name })) } : loaded;
   const data = offered ? { ...withTags, offered } : withTags;
   // Where a Widget has nothing to draw yet, someone who submits its Metric may record the first value there. Not in the

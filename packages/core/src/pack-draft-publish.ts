@@ -20,6 +20,7 @@ import { parsed, slugOf, written, type Doc } from "./pack-draft-items";
 import { keepPublishing, readPublishing, type PackPublished } from "./pack-draft-record";
 import type { PackDraftStatus } from "./pack-draft-status";
 import { previewPackDraft } from "./pack-draft-steps";
+import { assertDraftOffersStay } from "./pack-draft-offered";
 import { assertMayHaveDrafts, mayHavePackDrafts, readPackDraft, replacePackDraft } from "./pack-drafts";
 import { assertMayLeave, heldBack } from "./practice";
 
@@ -107,6 +108,7 @@ export async function preparePackHandOver(actor: Actor, id: string): Promise<Pac
   // its own checks refuse a version it already holds.
   await askStatus(actor, id, "request").catch((e) => { if (!(e instanceof MarketplaceUnavailable)) throw e; });
   const draft = await readPackDraft(actor, id);
+  await assertDraftOffersStay(actor, draft);
   const previewed = await previewPackDraft(actor, id);
   if (previewed.problems.length) throw new Refused(`This draft cannot be published while it has problems. ${previewed.problems[0].message}`);
   // The file is made of the text the checks and the creator's tick were about: a save in between stops it.

@@ -60,6 +60,10 @@ An Alert set on an offered number works for as long as the Offer stands. When th
 
 A member can download a Deck as PDF or PowerPoint for themselves. A file leaves Ziffr, so it follows the same rule as a View Link: a slide that shows an offered number is in the file only where the Offer reaches people beyond the members, and then the number is there as at that moment, unmarked and without the name of the Workspace it comes from. Where it does not, the slide is left out of the file whoever downloads it; the deck on your screen is not changed. Where a Deck or Dashboard is turned into a View Link, the screen says how many offered numbers it holds, without naming them; the link shows them only where the Offer reaches people beyond the members.
 
+## Like any other number
+
+An offered Metric works where your own Metrics do, for the members of your Workspace. It is drawn when you present a Dashboard and on a Front page. A Deck that shows one can be shared with a colleague who is a member. A widget, Dashboard, Deck or slide layout that holds one can be saved as a template, and put in a Pack, only while the Offer has "Beyond members" on, as for a download or a View Link; otherwise Ziffr refuses without saying more. The template keeps no copy of the number and no id or name of the other Workspace (the Metric's name becomes a placeholder), and you pick the Metric again when you use it. A template saved earlier stays out of a Pack as soon as the switch is turned off or the Offer ends. Sharing with a Guest still needs the Offer to be switched on for people beyond the members. If the Offer ends, everything that used it goes dark and says "No longer available".
+
 ## What Offers do not stop
 
 A person who may see an offered number can still read it out, take a screenshot or copy it into another document, and its owner can send a Snapshot of it by hand. The card and the setting say so in one sentence. Offers also appear in a Workspace Export as names only, never as values.

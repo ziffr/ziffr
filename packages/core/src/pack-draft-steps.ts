@@ -23,6 +23,7 @@ import { PACK_GUIDE_SECTIONS } from "@ziffr/pack/pack-guide";
 import { cleanLogo, logoProblem, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
 import { privateDataIn } from "@ziffr/pack/private-data";
 import { typedPackTags } from "@ziffr/pack/pack-tag";
+import { itemsWithOffersGone } from "./pack-draft-offered";
 
 /** The two licenses step 2 offers, the first by default; a file that names another keeps it until one is chosen. */
 export const PACK_DRAFT_LICENSES = ["CC-BY-4.0", "MIT"] as const;
@@ -319,6 +320,8 @@ export async function previewPackDraft(actor: Actor, id: string): Promise<PackDr
     ...(pack.summary === PACK_DRAFT_SUMMARY ? [toDo("summary", "Say in one sentence what the Pack is for.")] : []),
     ...(pack.author.name === PACK_DRAFT_NO_AUTHOR ? [toDo("author", "Name the author of the Pack.")] : []),
     ...privateToDos(pack),
+    // An item made from an offered number whose Offer no longer has Beyond members on: the publish and download steps refuse it too.
+    ...((await itemsWithOffersGone(actor, draft)).length ? [toDo("contents", "An item of this draft is made from numbers that are for the members of this Workspace only. Take that item out.")] : []),
     // Last: it is about what the rest of the list leaves to look at.
     ...(madeFor.looked ? [] : [toDo("madeFor", madeFor.sizes.length ? "Look at the preview, then tick “I looked at these sizes” under Made for." : "Say under Made for whether the Pack is for desktop, phone or both, and that you looked.")]),
   ];
