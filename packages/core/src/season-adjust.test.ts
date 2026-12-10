@@ -27,12 +27,16 @@ describe("seasonTakenOut", () => {
     const a = season(36, wave).filter((_, i) => i !== 0 && i !== 12 && i !== 24);
     expect(seasonTakenOut([a, a], "month")).toBeNull();
   });
-  it("what is left is the correlation given a trend and the 11 month dummies, as the reference works it out", () => {
+  // The reference works in exact fractions, which grow with every control: four quarters (a trend and three dummies) keep it to a blink, where twelve months took minutes.
+  it("what is left is the correlation given a trend and the quarter dummies, as the reference works it out", () => {
     const z = normalsOf(11);
-    const mk = (extra: number) => Array.from({ length: 36 }, (_, k) => Math.round((100 + 0.5 * k + wave(k) + extra * Math.cos(k * 1.3) + 2 * z()) * 100) / 100);
+    const n = 20;
+    const mk = (extra: number) => Array.from({ length: n }, (_, k) => Math.round(100 + 0.5 * k + 6 * [1, 3, 2, 5][k % 4] + extra * Math.cos(k * 1.3) + 2 * z()));
     const [x, y] = [mk(1), mk(3)];
-    const out = seasonTakenOut([months("2020-01", x), months("2020-01", y)], "month")!;
-    const controls = [Array.from({ length: 36 }, (_, k) => k), ...Array.from({ length: 11 }, (_, i) => Array.from({ length: 36 }, (_, k) => (k % 12 === i + 1 ? 1 : 0)))];
+    const q = (v: number[]) => v.map((value, k) => ({ period: `${2020 + Math.floor(k / 4)}-${String(1 + 3 * (k % 4)).padStart(2, "0")}-01`, value }));
+    const out = seasonTakenOut([q(x), q(y)], "quarter")!;
+    expect(out).not.toBeNull();
+    const controls = [Array.from({ length: n }, (_, k) => k), ...Array.from({ length: 3 }, (_, i) => Array.from({ length: n }, (_, k) => (k % 4 === i + 1 ? 1 : 0)))];
     const ref = referencePartial(x.map(exactOf), y.map(exactOf), controls.map((c) => c.map(exactOf)));
     expect(ref.kind).toBe("ok");
     const r = pearson(out.series[0], out.series[1])!.r;
