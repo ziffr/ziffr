@@ -266,7 +266,7 @@ const EN = {
   "cp-step-none": "its level was just where the earlier trend would have put it",
   "cp-none": "Over {n} {periodsOf|n}, nothing in {name} stands out as a change in its level or in where it was heading.",
   "cp-basis": "from a straight line before the date and another after it, over {n} {periodsOf|n}, and with {tries} dates tried, a change must stand out more to count",
-  "cp-assumes": "This looks for one change only; the date is the one that fits best, nearby dates may fit almost as well, and the ups and downs of each period are taken as not carrying over from the one before.",
+  "cp-assumes": "This looks for one change only; the date is the one that fits best, nearby dates may fit almost as well, and the check allows for ups and downs that carry over from one period to the next.",
   "footer-change-point": "This shows when the numbers changed, not what made them change.",
   "caution-carry-over": "The ups and downs of {name} run in long swings from one {period} to the next, and a long swing can look like a change; read this with care, it may look more certain than it is.",
   "ba-note-first": "Only the first {n} {periodsOf|n} with a value since {since} are used.",

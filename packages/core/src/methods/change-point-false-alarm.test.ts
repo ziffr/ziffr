@@ -52,20 +52,20 @@ function rates(gen: Gen, n: number, count: number, seed: number) {
 }
 
 describe("series with no change in them", () => {
-  // Ceilings (in 100) are the measured rate plus room for the seed; the 12-period ones are measured on 1,000 series and sit at the figure the Methods guide
-  // prints as its upper end, so the page never says less than the test allows. The plain bar's own rate is the proof that it was the problem.
+  // Ceilings (in 100) are, for each cell, the upper end of its measured 95 % range on 2,000 series, rounded up to a whole percent: the numbers the Methods
+  // guide gives ("up to 7 % at 12 periods, up to 4 % at 24"). They are never raised to make a run pass; a run that exceeds one is a regression.
   const ceiling: Record<string, [number, number]> = {
-    "white noise with a gentle trend": [3, 3],
-    "random walk": [7, 5],
-    "carry-over 0.8": [7, 4],
-    "carry-over 0.5": [5, 4],
+    "white noise with a gentle trend": [3, 2],
+    "random walk": [7, 4],
+    "carry-over 0.8": [7, 3],
+    "carry-over 0.5": [5, 3],
     "season of 12 with a trend": [1, 1],
-    "carry-over held up by a floor at zero": [5, 4],
+    "carry-over held up by a floor at zero": [5, 3],
   };
   for (const [name, gen] of Object.entries(none)) {
     for (const [at, n] of [12, 24].entries()) {
       it(`${name}, ${n} periods: found in at most ${ceiling[name][at]} of 100`, () => {
-        const { after } = rates(gen, n, n === 12 ? 1000 : 300, 42 + n);
+        const { after } = rates(gen, n, 2000, 42 + n);
         expect(after).toBeLessThanOrEqual(ceiling[name][at]);
       });
     }

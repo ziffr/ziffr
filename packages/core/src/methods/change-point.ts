@@ -23,7 +23,7 @@
 // itself a long swing in those misses, which would take all of the Method's power) and from the two lines of the best date (a real change leaves
 // white misses there, but the date was chosen for leaving the least, which flatters them). The weight is a fitted heuristic, not derived: it was set
 // by simulation (change-point-false-alarm.test.ts) as the best of three tried, and it has a cost. With the weight at 0.5 a random walk of 12 periods was
-// called a change in 24 of 100, a step of 5 spreads at 24 periods was found in 88 and a turn of 0.8 spreads a period at 24 in 93; at 0.8 (used) in 6, 60
+// called a change in 25 of 100, a step of 5 spreads at 24 periods was found in 89 and a turn of 0.8 spreads a period at 24 in 93; at 0.8 (used) in 6, 60
 // and 43; at 1.0 in 1, 28 and 1. A real turn in trend is the weak spot: the misses of one line through a bend form one long swing that the estimate
 // of carry-over takes for the series' own past (issue: a better estimate is to be found). Never looser than the bar above: ρ below 0 is taken as 0.
 import { readSeries } from "../basis";
@@ -137,7 +137,7 @@ export function changePoint(points: Point[], span: Span): ChangePoint | NoChange
   const carry = Math.min(1, Math.max(0, ONE_LINE_WEIGHT * carryOf(misses) + (1 - ONE_LINE_WEIGHT) * carryOf(lineMisses)));
   const effective = 4 + ((n - 4) * (1 - carry)) / (1 + carry);
   // Where the misses carry over, the gain must also beat the bar on the fewer periods, in logs: -ln(SSE₁ ÷ SSE₀) · (effective − 4) > 2 · ln(20 · tries); with none the exact decision above stands as it is.
-  // Stryker disable next-line EqualityOperator: `>` and `>=` differ only for a gain exactly at the bar (equal in doubles), which no series is built to sit at; a Stryker run without this line leaves only that mutant, `<=` and the `carry === 0` mutants being killed by tests.
+  // Stryker disable next-line EqualityOperator: `>` and `>=` differ only for a gain exactly at the bar (equal in doubles), which no series is built to sit at. Stryker disables per kind of mutant, so this line also ignores the `<=` mutant of the same `>`; that is accepted because a run without the line killed it (24 of 25 killed, only `>=` survived), and the false-alarm tests would show a change there. The `carry === 0` mutants are on the next line and are not ignored.
   const worthMore = () => -Math.log(nearest(div(sse, one.sse))) * (effective - 4) > 2 * Math.log(ONE_IN * tries);
   const found = clears && (carry === 0 || worthMore());
   const result = {

@@ -343,7 +343,7 @@ describe("the Takeaway of a change point", () => {
     expect([t.strength, t.strengthText, t.range]).toEqual([null, null, null]);
     expect(t.footer).toBe("This shows when the numbers changed, not what made them change.");
     expect(t.basis).toBe("from a straight line before the date and another after it, over 20 months, and with 13 dates tried, a change must stand out more to count");
-    expect(t.assumptions).toEqual(["This looks for one change only; the date is the one that fits best, nearby dates may fit almost as well, and the ups and downs of each period are taken as not carrying over from the one before."]);
+    expect(t.assumptions).toEqual(["This looks for one change only; the date is the one that fits best, nearby dates may fit almost as well, and the check allows for ups and downs that carry over from one period to the next."]);
     expect(t.figures.map((f) => [f.label, f.value, f.text])).toEqual([["Trend before the date (per period)", 5, "5 €"], ["Trend after the date (per period)", 3, "3 €"], ["Step in level at the date", 0, "0 €"]]);
     expect(t.numbers.map((n) => [n.label, n.text])).toEqual([
       ["Method", "Change point"], ["Periods used", "20"], ["Dates tried", "13"], ["Best date", "2024-11-01"], ["Misses left, against one line", "0.0 %"],
@@ -366,7 +366,7 @@ describe("the Takeaway of a change point", () => {
     expect(t.basis).toContain("with 23 dates tried");
     expect(t.numbers.map((n) => n.label)).toEqual(["Method", "Periods used", "Dates tried", "Best date", "Misses left, against one line"]);
     expect(t.numbers.map((n) => n.text)).toEqual(["Change point", "30", "23", "2024-07-01".replace("07", "07"), `${((c.sse1 / c.sse0) * 100).toFixed(1)} %`].map((x, i) => (i === 3 ? new Date(Date.UTC(2024, c.index, 1)).toISOString().slice(0, 10) : x)));
-    expect(t.assumptions).toEqual(["This looks for one change only; the date is the one that fits best, nearby dates may fit almost as well, and the ups and downs of each period are taken as not carrying over from the one before."]);
+    expect(t.assumptions).toEqual(["This looks for one change only; the date is the one that fits best, nearby dates may fit almost as well, and the check allows for ups and downs that carry over from one period to the next."]);
     expect(t.footer).toBe("This shows when the numbers changed, not what made them change.");
     expect(t.figures.map((f) => f.value)).toEqual([30]);
   });
