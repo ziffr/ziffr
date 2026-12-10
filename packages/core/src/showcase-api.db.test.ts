@@ -205,7 +205,7 @@ describe("check and explain", () => {
 
   it("names a bundle with no showcase.json, text that is not JSON and a body that is not a bundle", async () => {
     const none = await checkShowcaseBundle(actorA, jsonBundle({ "readme.txt": "hi" }), "application/json");
-    expect(none.errors[0].code).toBe("no_file");
+    expect(none.errors[0].code).toBe("no_showcase_json");
     const notJson = await checkShowcaseBundle(actorA, jsonBundle({ "showcase.json": "{ nope" }), "application/json");
     expect(notJson.ok).toBe(false);
     expect(notJson.mistakes[0].message).toMatch(/not valid JSON/);
