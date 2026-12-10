@@ -392,6 +392,13 @@ describe("the Takeaway of a before-and-after look", () => {
     expect(none.range!.hi).toBeGreaterThan(0);
     expect(none.sentence).toContain("no sign that anything changed");
   });
+  it("writes a gap on values that lie exactly on a line with a few digits, not the last digits of the sums", () => {
+    // The range is not said there, and its ends differ from the gap only by rounding in the sums: they must not set how many digits are written.
+    const values = [...Array.from({ length: 16 }, (_, i) => 100 + 7 * i), ...Array.from({ length: 6 }, () => 230)];
+    const t = afterDateTakeaway("Debt", series(values), "month", monthStart(16), euro, ctx);
+    expect(t.sentence).toMatch(/ran about \d+(\.\d)? % (above|below) where its trend pointed/);
+  });
+
   it("says the gap in the Metric's unit when the trend points to 0 or below, and exactly where it is exactly on the trend", () => {
     const f = fixture.after["falling-trend-below-zero"];
     const t = afterDateTakeaway("Debt", series(f.values), "month", monthStart(f.start), euro, ctx);
@@ -724,7 +731,8 @@ describe("the bar of a claim: 95 %, not the 80 % range that is printed", () => {
   it("says a change only where the gap is further from 0 than the bar: just under says it cannot tell, just over says it, above and below the trend alike", () => {
     for (const sign of [1, -1]) {
       const shift = (target: number) => sign * target - plain.gap;
-      const [under, over] = [says(shift(plain.bar * 0.99)), says(shift(plain.bar * 1.01))];
+      const [under, over] = [says(shift(plain.bar * 0.99)), says(shift(plain.bar * 2.5))];
+      // Well over: a claim also needs the year-on-year reading to back it (`backed`), which a gap only just over the bar may not.
       expect(under).toContain("can't tell a change");
       expect(under).not.toContain("about 1 case in 20");
       expect(over).toContain("about 1 case in 20");

@@ -59,12 +59,13 @@ export type Links = { cur: number[]; prev: number[]; afterPrev: number[]; size: 
  * did not, and was too small by a factor of 1.26 to 1.44 at 36 months). SSE is a sum of squares with weights the eigenvalues of M C, so
  * Satterthwaite's degrees of freedom are tr(M C)² ÷ tr(M C M C) (for a plain line k − 2). The gap and SSE are not exactly independent
  * here (the plain line has them so), which is why the claim rate is measured in before-after-claim-rate.test.ts and not taken from this.
- * `divisor` is tr(M C), `factor` is 1/m + aᵀa, `df` the degrees of freedom (a double: the caller rounds it down). All NaN if a trace is 0. */
+ * `divisor` is tr(M C), `factor` is 1/m + aᵀa, `df` the degrees of freedom (a double: the caller rounds it down). Not defined where `tr(M C)` is 0, which 8 or more changes never give. */
 export function yearlyNoise(dx: number[], sxx: number, reach: number, m: number, links: Links): { divisor: number; factor: number; df: number } {
   const k = dx.length;
   const h = dx.map((d) => 1 / k + (reach * d) / sxx);
   const a = new Array<number>(links.size).fill(0);
   for (const j of links.afterPrev) a[j] -= 1 / m;
+  // Stryker disable next-line EqualityOperator: `i <= k` runs once more with nothing to read (undefined places), which writes a property no sum over the places reads.
   for (let i = 0; i < k; i++) {
     a[links.cur[i]] -= h[i];
     a[links.prev[i]] += h[i];
@@ -132,6 +133,8 @@ export type AfterDate = {
   short: boolean;
   /** The values before the date have a yearly pattern that is faint (`SEASON_MAYBE`) but not clear enough to read year on year: the plain reading stands. */
   maybe: boolean;
+  /** Where the Metric could be read year on year but is read plainly (a pattern too faint to tell), a claim also needs the year-on-year reading to clear its own bar: a faint pattern the plain line cannot follow made it claim 8 to 20 % of the time with no change. True where year on year is not possible or is the reading. */
+  backed: boolean;
 };
 
 /** Why there is no gap: the date is not a day, fewer than 3 values before it or none after it, or a number too large to work out. */
@@ -224,7 +227,7 @@ export function seasonTold(before: Row[], span: Span, bar: number): boolean {
  * since, or the straight line of the changes not clearly closer than the line of the values (`YEARLY_BAR`). `base` is the mean of the
  * values a year before the periods since the date. A yearly pattern that stays the same is gone from the changes; a level that moved
  * since the date is not, which is the point of it. */
-function yearOnYear(before: Row[], after: Row[], span: Span): { before: Row[]; after: Row[]; base: Fraction; unmatched: number; links: Links } | "short" | null {
+function yearOnYear(before: Row[], after: Row[], span: Span): { before: Row[]; after: Row[]; base: Fraction; unmatched: number; links: Links; chosen: boolean } | "short" | null {
   const length = SEASON_LENGTH[span];
   if (length < 2) return null;
   const past = new Map(before.map((r) => [r.period, r.y]));
@@ -240,7 +243,7 @@ function yearOnYear(before: Row[], after: Row[], span: Span): { before: Row[]; a
   const lhs = mul(mul(whole(YEARLY_BAR), lineMisses(changesBefore, span)), whole(before.length - 2));
   const rhs = mul(lineMisses(before, span), whole(changesBefore.length - 2));
   // Either the changes are clearly the closer line or the values before the date have a yearly pattern of their own (`SEASON_BAR`).
-  if (!(lhs.num * rhs.den < rhs.num * lhs.den) && !seasonTold(before, span, SEASON_BAR)) return null;
+  const chosen = lhs.num * rhs.den < rhs.num * lhs.den || seasonTold(before, span, SEASON_BAR);
   const years = after.flatMap((r) => yearBefore(r) ?? []);
   const at = new Map(before.map((r, i) => [r.period, i]));
   const links: Links = {
@@ -249,7 +252,7 @@ function yearOnYear(before: Row[], after: Row[], span: Span): { before: Row[]; a
     afterPrev: changesAfter.map((r) => at.get(shiftPeriod(r.period, span, -length))!),
     size: before.length,
   };
-  return { before: changesBefore, after: changesAfter, base: div(total(years), whole(years.length)), unmatched: after.length - changesAfter.length, links };
+  return { before: changesBefore, after: changesAfter, base: div(total(years), whole(years.length)), unmatched: after.length - changesAfter.length, links, chosen };
 }
 
 /** The gap of the values on or after `date` to the straight-line trend of the values before it, and the 80 % range it is likely
@@ -267,14 +270,21 @@ export function afterDate(points: Point[], span: Span, date: string): AfterDate 
     const fit = line(before, after, span, null, null);
     return fit.ok ? { ...fit, short: true } : fit;
   }
-  if (!year) {
-    const fit = line(before, after, span, null, null);
-    // A pattern too faint to read year on year but too plain to ignore: the plain reading stands, with no claim (`SEASON_MAYBE`).
-    // (A span of one period a year has one position in the year, which `seasonTold` never tells a pattern by.)
-    return fit.ok && seasonTold(before, span, SEASON_MAYBE) ? { ...fit, maybe: true } : fit;
+  if (!year) return line(before, after, span, null, null);
+  if (year.chosen) {
+    const yearly = line(year.before, year.after, span, year.base, year.links);
+    return yearly.ok ? { ...yearly, unmatched: year.unmatched } : yearly;
   }
-  const fit = line(year.before, year.after, span, year.base, year.links);
-  return fit.ok ? { ...fit, unmatched: year.unmatched } : fit;
+  const fit = line(before, after, span, null, null);
+  if (!fit.ok) return fit;
+  // A pattern too faint to read year on year can still be there: a plain line over a year and a bit of a faint wave points wrongly by about
+  // its height, which the noise does not cover. A claim then also needs the year-on-year reading to point the same way and clear half its range
+  // (`backed`), which is exact for any pattern; and a pattern that is plainer than `SEASON_MAYBE` is said, with no claim. That reading is only
+  // worked out within the periods a Takeaway looks at (`MAX_PERIODS`), as it costs the cube of the changes.
+  const asks = year.links.cur.length <= MAX_PERIODS;
+  const yearly = asks ? line(year.before, year.after, span, year.base, year.links) : fit;
+  const backed = asks && yearly.ok && !yearly.fits && !yearly.carries && Math.abs(yearly.gap) > yearly.half && Math.sign(yearly.gap) === Math.sign(fit.gap);
+  return { ...fit, backed, maybe: seasonTold(before, span, SEASON_MAYBE) };
 }
 
 // The line before the date and the gap of the values after it. With `base` (year on year) the rows are changes against a year before: the
@@ -333,7 +343,7 @@ function line(before: Row[], after: Row[], span: Span, base: Fraction | null, li
   }
   const misses = before.map((p, i) => ({ x: Number(xs[i].num), miss: sub(dy[i], mul(slope, dx[i])) }));
   const actual = nearest(base ? add(mya, base) : mya);
-  return { ok: true, before: n, after: after.length, slope: nearest(slope), expected: expectedNumber, actual, gap: gapNumber, half, bar, lo, hi, spread, share, fits: sse.num === ZERO, carries: carriesOver(misses), yearly: base !== null, unmatched: 0, short: false, maybe: false };
+  return { ok: true, before: n, after: after.length, slope: nearest(slope), expected: expectedNumber, actual, gap: gapNumber, half, bar, lo, hi, spread, share, fits: sse.num === ZERO, carries: carriesOver(misses), yearly: base !== null, unmatched: 0, short: false, maybe: false, backed: true };
 }
 
 /** One series said in words for `afterDateTakeaway`: the lines that refuse, or the sentence and the lines that go with it. */
@@ -370,12 +380,14 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   const style = ctx.style;
   // Where the trend pointed is above 0, the gap is said as a share of it; otherwise in the Metric's unit.
   const [unitUsed, values, base] = result.share ? [SHARE_UNIT, result.share, SHARE_UNIT.decimals] : [unit, { gap: result.gap, lo: result.lo, hi: result.hi }, unit.decimals];
-  const decimals = decimalsApart([values.gap, values.lo, values.hi], base, style);
+  // Where the values before lie exactly on a line the range is not said, and its ends differ from the gap only by the last digits of the sums: spelling
+  // them apart would print the gap with 15 decimals ("ran about 15.810276679841897 %"), so the gap alone sets the digits.
+  const decimals = decimalsApart(result.fits ? [values.gap] : [values.gap, values.lo, values.hi], base, style);
   if (decimals === null) return refuse(text("refuse-tiny", { name }));
   const [lo, hi] = [signedText(values.lo, unitUsed, decimals, style), signedText(values.hi, unitUsed, decimals, style)];
   // A claim is made on the 95 % bar, not on the 80 % range that is printed (`CLAIM`): the gap is further from 0 than the bar.
   // Stryker disable next-line EqualityOperator: `>` and `>=` differ only where the gap equals the bar to the last digit; a bar from a t quantile times a measured spread never does (0 of 36,000 seeded runs, issue 2504), and a bar of 0 is the `fits` case, which claims nothing.
-  const clear = Math.abs(result.gap) > result.bar;
+  const clear = Math.abs(result.gap) > result.bar && result.backed;
   const size = sizeText(values.gap, unitUsed, decimals, style);
   // Stryker disable next-line EqualityOperator: a gap of exactly 0 is said by "ba-level", which has no place for the gap's words.
   const gapText = text(values.gap > 0 ? "ba-gap-above" : "ba-gap-below", { size });
