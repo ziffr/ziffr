@@ -327,11 +327,14 @@ export async function periodTimelineAbout(actor: Actor | KeyActor, workflowId: n
     const seen = visible.has(p.metric_id as number);
     raw.push({ at: new Date(p.sent_at as string), kind: again ? "reminded" : "asked", metric: seen ? named(p.metric_id as number) : null, person: p.submitter_id as string, channel: channelOf.get(p.id as number), metricId: p.metric_id as number });
   }
+  // A viewer who may not review a value (a Guest, an Access Key) is not told one that waits for approval or was rejected (AGENTS.md rule 3, spec 0107).
+  const lessHeld = actor.role === "guest" || "key" in actor && !!actor.key;
+  const heldHere = new Set<number>(lessHeld ? ((await db().from("period_states").select("metric_id, state, rejected").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period)).data ?? []).filter((r) => r.state === "approval" || r.rejected).map((r) => r.metric_id as number) : []);
   // Values: the Metric's own formatting, for Metrics the viewer sees.
   for (const v of values) {
     const m = byId.get(v.metric_id as number)!;
     const seen = visible.has(m.id);
-    raw.push({ at: new Date(v.created_at as string), kind: "in", metric: seen ? m.name : null, person: seen && v.submitter_id ? (v.submitter_id as string) : undefined, enteredBy: seen && !c.guestSees && v.submitter_id && v.entered_by ? (v.entered_by as string) : undefined, detail: seen && typeof v.value === "number" ? formatValue(m, v.value, numberStyle) : undefined, metricId: m.id });
+    raw.push({ at: new Date(v.created_at as string), kind: "in", metric: seen ? m.name : null, person: seen && v.submitter_id ? (v.submitter_id as string) : undefined, enteredBy: seen && !c.guestSees && v.submitter_id && v.entered_by ? (v.entered_by as string) : undefined, detail: seen && !heldHere.has(m.id) && typeof v.value === "number" ? formatValue(m, v.value, numberStyle) : undefined, metricId: m.id });
   }
   const counted = new Set<number>();
   for (const r of raw) if (r.kind === "in") { r.again = counted.has(r.metricId!); counted.add(r.metricId!); }

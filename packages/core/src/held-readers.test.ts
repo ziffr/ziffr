@@ -13,7 +13,7 @@ const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
   const p = join(dir, f);
   return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(f) && !/\.test\.tsx?$/.test(f) ? [p] : [];
 });
-const files = ["packages/core/src", "packages/sdk/src", "packages/mcp/src", "apps/web/src", "ee"].flatMap((d) => { try { return walk(join(ROOT, d)); } catch { return []; } }).map((p) => [relative(ROOT, p), readFileSync(p, "utf8")] as const);
+const files = ["packages/core/src", "packages/sdk/src", "packages/mcp/src", "packages/feed-kit/src", "packages/feed-sql/src", "apps/web/src", "extensions", "ee"].flatMap((d) => { try { return walk(join(ROOT, d)); } catch { return []; } }).map((p) => [relative(ROOT, p), readFileSync(p, "utf8")] as const);
 const hits = (re: RegExp) => files.filter(([, s]) => re.test(s)).map(([f]) => f).sort();
 
 /** Files that ask the loaders for held values, and why they may. */
@@ -34,7 +34,7 @@ const ALL_VALUES: Record<string, string> = {
 /** Files that read the observations table directly. Each is the record itself (a write path that looks at the value there
  * is now, an export or a check that keeps every value with its state) or handles held periods itself; none feeds a chart,
  * Derived Metric, Total, Method or Snapshot, which all go through the loaders. */
-const RECORD = "the record of one period or Metric for a person who may record or review it, not a number shown elsewhere";
+const RECORD = "the record of one period or Metric, read for the write path or the Workflow; shows no number to a Guest or key (checked, not proven by a test of its own)";
 const TABLE: Record<string, string> = {
   "packages/core/src/workspace-data.ts": "the loaders",
   "packages/core/src/dashboards.ts": "metricHistory: the History of one Metric; a Guest gets held periods left out",
@@ -65,18 +65,31 @@ const TABLE: Record<string, string> = {
   "packages/core/src/practice-fill.ts": "writes practice values",
 };
 
+/** Other files that read observation_history or breakdown_rows (filled below from what the scan finds; each is the record). */
+const HISTORY: Record<string, string> = {
+  "packages/core/src/metrics.ts": "reads ids and deletes a Metric's history, no number shown",
+  "packages/core/src/workspace-import.ts": "writes a restored Workspace, no number shown",
+};
+const TABLES = ["observation_history", "breakdown_rows"];
 describe("who reads held values", () => {
-  it("only the listed files ask for them with withHeld", () => {
-    const found = hits(/(getLatestObservations|getRecentObservations)\([^\n]*withHeld:\s*true/).filter((f) => f !== "packages/core/src/workspace-data.ts");
+  it("only the listed files mention withHeld (any line, any form)", () => {
+    // heads-ups.ts passes a withHeld of its own to offeredNow (Offered Metrics), which is another thing.
+    const found = hits(/withHeld/).filter((f) => f !== "packages/core/src/workspace-data.ts" && f !== "packages/core/src/heads-ups.ts" && f !== "packages/core/src/heads-up-offered.ts");
     expect(found.filter((f) => !(f in WITH_HELD))).toEqual([]);
     expect(Object.keys(WITH_HELD).filter((f) => !found.includes(f))).toEqual([]);
   });
   it("only the listed files read every value with getObservations", () => {
     expect(hits(/\bgetObservations\(/).filter((f) => !(f in ALL_VALUES))).toEqual([]);
   });
-  it("only the listed files read the observations table for values", () => {
-    const direct = files.filter(([, s]) => /from\("observations"\)\s*\.select\(\s*("\*"|"[^"]*\bvalue\b[^"]*")/.test(s)).map(([f]) => f);
+  it("only the listed files read the observations table for values (value or value_sealed, or all columns)", () => {
+    const direct = files.filter(([, s]) => /from\("observations"\)\s*\.select\(\s*("\*"|"[^"]*\bvalue(_sealed)?\b[^"]*")/.test(s)).map(([f]) => f);
     expect(direct.filter((f) => !(f in TABLE) && !f.startsWith("packages/core/src/test/"))).toEqual([]);
+  });
+  it("only the listed files read the tables of earlier values and Breakdown rows", () => {
+    for (const t of TABLES) {
+      const found = hits(new RegExp(`from\\("${t}"\\)`)).filter((f) => !f.startsWith("packages/core/src/test/") && !(f in TABLE) && !(f in HISTORY));
+      expect(found, t).toEqual([]);
+    }
   });
   it("the latest and recent readers are only called through workspace-data", () => {
     expect(hits(/rpc\("(latest|recent)_observations"/)).toEqual(["packages/core/src/workspace-data.ts"]);
