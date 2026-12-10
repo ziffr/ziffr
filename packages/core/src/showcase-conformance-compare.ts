@@ -126,7 +126,8 @@ function compareMetric(t: Tally, path: string, want: WantedMetric, got: FoundMet
 function compareLook(t: Tally, path: string, want: ShowcaseLook, got: FoundVisit["look"]): void {
   if (!got) { t.unreadable("theme", `${path} theme`); return; }
   for (const [k, v] of Object.entries(want.vars)) t.one("theme", `${path} ${k}`, squash(v), got.vars[k] === undefined ? "nothing" : squash(got.vars[k]!));
-  t.one("theme", `${path} fonts`, [...want.fonts].sort(), [...got.fonts].sort());
+  // Other screens may load the fonts of a dashboard Theme as well, so every font the frame needs must be loaded; more is not a difference.
+  for (const f of want.fonts) t.one("theme", `${path} font ${f}`, "loaded", got.fonts.includes(f) ? "loaded" : "not loaded");
   t.one("theme", `${path} logo address`, want.logoAddress, got.logoSrc);
   t.one("theme", `${path} logo bytes (SHA-256)`, want.logoSha256, got.logoSha256);
 }

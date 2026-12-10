@@ -43,6 +43,10 @@ export async function wantedOf(showcase: string, file: ExpandedShowcase, ctx: Co
   const { data, error } = await db().from("workspaces").select("id, showcase_slug").eq("showcase_id", showcase);
   if (error) throw new Error("The Showcase's Workspaces could not be read.");
   const idOf = new Map((data ?? []).map((r) => [String(r.showcase_slug), String(r.id)]));
+  // The Runner's own person is the Workspace's real Owner: the People tab shows them though the file never made them.
+  const { data: owners } = await db().from("memberships").select("workspace_id, user_id").eq("role", "owner").in("workspace_id", [...idOf.values()]);
+  const { data: ownerProfiles } = await db().from("profiles").select("id, name").in("id", [...new Set((owners ?? []).map((o) => String(o.user_id)))]);
+  const ownerName = new Map((ownerProfiles ?? []).map((p) => [String(p.id), String(p.name)]));
   const styles = new Map(await Promise.all([...idOf].map(async ([slug, id]) => [slug, await numberStyleOf(id)] as const)));
   return sides.map((side, i) => {
     const c = compiled[i]!;
@@ -69,7 +73,7 @@ export async function wantedOf(showcase: string, file: ExpandedShowcase, ctx: Co
       };
     });
     return {
-      slug: side.slug, id, name: side.name, people, numberStyle: styles.get(side.slug), metrics: side.metrics.map((m) => toWanted(m, null)), dashboards: side.dashboards, groups: side.groups,
+      slug: side.slug, id, name: side.name, people, extraPeople: (owners ?? []).filter((o) => o.workspace_id === id).map((o) => ({ name: ownerName.get(String(o.user_id)) ?? "", role: "owner" })), numberStyle: styles.get(side.slug), metrics: side.metrics.map((m) => toWanted(m, null)), dashboards: side.dashboards, groups: side.groups,
       look: lookOf(id, side.name, { tokens: side.theme.tokens, logo: side.theme.logo, fontSet: c.theme.fontSet }),
     };
   });
@@ -90,10 +94,10 @@ export function readShowcaseFolder(folder: string, id?: string, today?: string):
   return { showcase, file: checked.expanded, ctx: { now: today ? new Date(`${today}T12:00:00Z`) : new Date(), readFile } };
 }
 
-/** A one-time sign-in link for one made-up person, made as the Installation Admin with this address (the same link `showcase signin` prints). */
+/** A one-time sign-in link for one made-up person, made as the Installation Admin with this address (the same link `showcase signin` prints); the address is the stored one, as  gives it. */
 export async function linkFor(adminEmail: string, showcase: string, workspaceSlug: string, email: string): Promise<string> {
   const { data: me } = await db().from("profiles").select("id").eq("email", adminEmail.trim().toLowerCase()).limit(1).maybeSingle();
   if (!me) throw new Error(`No person has the address ${adminEmail}.`);
-  const link = await makeShowcaseLink({ personId: me.id as string }, { showcase, workspaceSlug, email: email.replace(/\.invalid$/i, `.${showcase}.invalid`) });
+  const link = await makeShowcaseLink({ personId: me.id as string }, { showcase, workspaceSlug, email });
   return `${(process.env.ZIFFR_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "")}/showcase/enter?t=${link.token}`;
 }
