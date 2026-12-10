@@ -5,10 +5,11 @@
 // script (scripts/showcase-conformance.mjs) compares this with what Playwright reads in the app; showcase-conformance-compare.ts
 // does the comparing. Server only: it reads the Workspaces' ids and nothing else; it writes nothing.
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { basename, join, resolve, sep } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 import { checkShowcaseText, type ExpandedShowcase } from "@ziffr/showcase";
 import { db } from "./db";
+import { folderReader } from "./showcase-cli";
 import { hashOf } from "./brand-logo";
 import { withFontSet } from "./font-sets";
 import type { ShowcaseLook, WantedMetric, WantedPerson, WantedWorkspace } from "./showcase-conformance-compare";
@@ -84,17 +85,14 @@ export async function wantedOf(showcase: string, file: ExpandedShowcase, ctx: Co
 export function readShowcaseFolder(folder: string, id?: string, today?: string): { showcase: string; file: ExpandedShowcase; ctx: CompileContext } {
   const root = resolve(folder);
   if (!existsSync(join(root, "showcase.json"))) throw new Error(`${folder} has no showcase.json.`);
-  const readFile = (p: string): Uint8Array | undefined => {
-    const at = resolve(root, p);
-    return at.startsWith(root + sep) && existsSync(at) && statSync(at).isFile() ? new Uint8Array(readFileSync(at)) : undefined;
-  };
+  const readFile = folderReader(root);
   const checked = checkShowcaseText(readFileSync(join(root, "showcase.json"), "utf8"), { readFile });
   if (!checked.ok || !checked.expanded) throw new Error(`${folder}/showcase.json has mistakes: run showcase check ${folder}.`);
   const showcase = id ?? basename(root).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^[^a-z]+/, "").slice(0, 40);
   return { showcase, file: checked.expanded, ctx: { now: today ? new Date(`${today}T12:00:00Z`) : new Date(), readFile } };
 }
 
-/** A one-time sign-in link for one made-up person, made as the Installation Admin with this address (the same link `showcase signin` prints); the address is the stored one, as  gives it. */
+/** A one-time sign-in link for one made-up person, made as the Installation Admin with this address (the same link `showcase signin` prints); the address is the stored one, as `wantedOf` gives it. */
 export async function linkFor(adminEmail: string, showcase: string, workspaceSlug: string, email: string): Promise<string> {
   const { data: me } = await db().from("profiles").select("id").eq("email", adminEmail.trim().toLowerCase()).limit(1).maybeSingle();
   if (!me) throw new Error(`No person has the address ${adminEmail}.`);

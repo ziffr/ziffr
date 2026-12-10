@@ -27,6 +27,12 @@ export function reportLines(r: ApplyReport): string[] {
   ];
 }
 
+/** Reads a file of the folder, never one outside it. */
+export const folderReader = (root: string) => (p: string): Uint8Array | undefined => {
+  const at = resolve(root, p);
+  return at.startsWith(root + sep) && existsSync(at) && statSync(at).isFile() ? new Uint8Array(readFileSync(at)) : undefined;
+};
+
 /** Runs the command; returns what to print and the exit code (0 well, 1 a mistake or a refusal, 2 misused). */
 export async function runRunner(argv: string[]): Promise<{ out: string[]; code: number }> {
   const [command, folder] = argv;
@@ -35,10 +41,7 @@ export async function runRunner(argv: string[]): Promise<{ out: string[]; code: 
   const root = resolve(folder);
   const text = existsSync(join(root, "showcase.json")) ? readFileSync(join(root, "showcase.json"), "utf8") : null;
   if (text === null) return { out: [`${folder} has no showcase.json.`], code: 2 };
-  const readFile = (p: string): Uint8Array | undefined => {
-    const at = resolve(root, p);
-    return at.startsWith(root + sep) && existsSync(at) && statSync(at).isFile() ? new Uint8Array(readFileSync(at)) : undefined;
-  };
+  const readFile = folderReader(root);
   const showcase = flag(argv, "--id") ?? basename(root).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^[^a-z]+/, "").slice(0, 40);
   const { data: me } = await db().from("profiles").select("id").eq("email", email.trim().toLowerCase()).limit(1).maybeSingle();
   if (!me) return { out: [`No person has the address ${email}.`], code: 1 };

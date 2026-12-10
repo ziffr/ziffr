@@ -4,6 +4,8 @@
 // gives both here. This counts every item it compares and names every difference with where it is, what the file says and what the
 // browser showed. Nothing is skipped silently: a screen that could not be read is a difference, not a pass.
 
+import { Tally } from "./showcase-verify-compare";
+
 /** One value of a Metric: its period (first day, `YYYY-MM-DD`) and number. */
 export type WantedValue = { period: string; value: number };
 /** The look a Workspace's frame wears: what the app derives from the Theme of the file. */
@@ -72,18 +74,11 @@ const show = (v: unknown): string => {
   const t = v === undefined ? "nothing" : JSON.stringify(v) ?? String(v);
   return t.length > 160 ? `${t.slice(0, 157)}...` : t;
 };
-const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 const squash = (s: string): string => s.replace(/\s+/g, " ").trim();
 const day = (p: string): string => (/^\d{4}-\d{2}$/.test(p) ? `${p}-01` : p.slice(0, 10));
 
-/** Counts items and collects differences. */
-class Tally {
-  readonly compared: Record<string, number> = {};
-  readonly differences: Difference[] = [];
-  one(area: string, path: string, expected: unknown, found: unknown): void {
-    this.compared[area] = (this.compared[area] ?? 0) + 1;
-    if (!same(expected, found)) this.differences.push({ path, expected: show(expected), found: show(found) });
-  }
+/** The verify Tally, with the sets of names and the unreadable screen the browser comparison needs. */
+class BrowserTally extends Tally {
   /** Two sets of names: every missing and every extra name is its own difference. */
   names(area: string, path: string, expected: readonly string[], found: readonly string[]): void {
     const have = new Set(found), want = new Set(expected);
@@ -97,7 +92,7 @@ class Tally {
 }
 
 /** The Metric a found row stands for, matched by name (names are unique in a Workspace). */
-function compareMetric(t: Tally, path: string, want: WantedMetric, got: FoundMetric, words: Words): void {
+function compareMetric(t: BrowserTally, path: string, want: WantedMetric, got: FoundMetric, words: Words): void {
   const last = want.values.at(-1);
   t.one("latest value", `${path} latest`, last ? words.format(want, last.value) : "–", got.latest === null ? "nothing" : squash(got.latest));
   if (got.unit !== null) t.one("unit", `${path} unit`, want.unit, got.unit);
@@ -123,7 +118,7 @@ function compareMetric(t: Tally, path: string, want: WantedMetric, got: FoundMet
 }
 
 /** Compares the frame's colours, fonts and logo with what the Theme of the file makes of them. */
-function compareLook(t: Tally, path: string, want: ShowcaseLook, got: FoundVisit["look"]): void {
+function compareLook(t: BrowserTally, path: string, want: ShowcaseLook, got: FoundVisit["look"]): void {
   if (!got) { t.unreadable("theme", `${path} theme`); return; }
   for (const [k, v] of Object.entries(want.vars)) t.one("theme", `${path} ${k}`, squash(v), got.vars[k] === undefined ? "nothing" : squash(got.vars[k]!));
   // Other screens may load the fonts of a dashboard Theme as well, so every font the frame needs must be loaded; more is not a difference.
@@ -133,7 +128,7 @@ function compareLook(t: Tally, path: string, want: ShowcaseLook, got: FoundVisit
 }
 
 /** Everything one made-up person's browser showed against what the file implies for them. */
-function compareVisit(t: Tally, ws: WantedWorkspace, person: WantedPerson, got: FoundVisit, words: Words): void {
+function compareVisit(t: BrowserTally, ws: WantedWorkspace, person: WantedPerson, got: FoundVisit, words: Words): void {
   const at = `${ws.slug} / ${person.name}`;
   if (got.metrics === null) t.unreadable("metrics", `${at} Metrics`);
   else {
@@ -184,7 +179,7 @@ function compareVisit(t: Tally, ws: WantedWorkspace, person: WantedPerson, got: 
 
 /** Compares what each made-up person's browser showed with what the file implies. A person with no visit is a difference. */
 export function compareConformance(showcase: string, wanted: readonly WantedWorkspace[], visits: readonly FoundVisit[], words: Words): ConformanceReport {
-  const t = new Tally();
+  const t = new BrowserTally();
   const used = new Set<FoundVisit>();
   for (const ws of wanted) {
     for (const person of ws.people) {
