@@ -1,5 +1,12 @@
 {
   "format": "ziffr.showcase/1",
+  // File facts: the handover document prints the name, author and licence; everything is made up, every address ends in .invalid
+  "meta": {
+    "name": "Alpenflug Rescue (Showcase example)",
+    "version": "1.0",
+    "author": "Ziffr",
+    "licence": "MIT"
+  },
   "organisation": {
     "name": "Alpenflug Rescue"
   },
@@ -17,6 +24,7 @@
   ],
   "workspaces": [
     {
+      // brief: Workspaces: one Workspace on purpose, no Guests and no Offers: the smallest case
       "slug": "alpenflug-rescue",
       "name": "Alpenflug Rescue",
       "industry": "healthcare",
@@ -111,6 +119,7 @@
           "source": "telegram"
         },
         {
+          // workaround: WhatsApp is not a stored channel yet; Telegram stands in for pilots, paramedics and base managers
           "id": "p1",
           "name": "Katharina Moser",
           "email": "pilot-1@alpenflug-rescue.invalid",
@@ -836,6 +845,7 @@
           "submittedBy": "CAMO maintenance system"
         },
         {
+          // numbers: a Derived Metric from airframe days ready and required; Target 95; slips under it because Falke 3 is in the hangar
           "id": "aircraft-availability",
           "name": "Aircraft availability",
           "unit": "percent",
@@ -1022,6 +1032,7 @@
           ]
         },
         {
+          // brief story: Falke 3 reaches its 100 inspection hours in September and stays at the limit
           "id": "falke-3-hours",
           "name": "Falke 3: flight hours since inspection",
           "unit": "hours",
@@ -1107,6 +1118,7 @@
           "late": 10
         },
         {
+          // brief story: open safety reports rise to seven; the medical director has not approved the latest figure
           "id": "safety-reports-open",
           "name": "Safety reports open",
           "unit": "number",
@@ -1944,6 +1956,7 @@
           "dueWorkingDays": 3
         }
       ],
+      // structure: brief: the chief pilot has the senior pilot as Stand-in while away over the holiday month
       "standIns": [
         {
           "metric": "crew-duty-hours",

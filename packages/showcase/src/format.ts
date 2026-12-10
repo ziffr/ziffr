@@ -288,6 +288,7 @@ export const MetaSchema = z.strictObject({
   author: z.string().min(1).max(LIMITS.name).optional().describe("Who wrote it: a person or a firm."),
   licence: z.string().min(1).max(LIMITS.name).optional().describe("The licence of this file, such as Proprietary or CC-BY-4.0. The file is the author's own."),
   note: z.string().min(1).max(LIMITS.text).optional().describe("A word to whoever opens the file."),
+  tour: z.array(z.strictObject({ title: z.string().min(1).max(LIMITS.name).describe("The step's heading, such as Open the Group dashboard."), text: z.string().min(1).max(LIMITS.text).describe("What to do and what to notice, in plain words.") })).min(5).max(8).optional().describe("The guided tour of the handover document: 5 to 8 steps written for the customer. Printed by `showcase handover`; never put sales intent in it."),
 });
 
 /** The whole file: `showcase.json`. */

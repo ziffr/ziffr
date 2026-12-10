@@ -1,5 +1,12 @@
 {
   "format": "ziffr.showcase/1",
+  // File facts: the handover document prints the name, author and licence; everything is made up, every address ends in .invalid
+  "meta": {
+    "name": "Kestrel Precision (Showcase example)",
+    "version": "1.0",
+    "author": "Ziffr",
+    "licence": "MIT"
+  },
   "organisation": {
     "name": "Kestrel Precision Components"
   },
@@ -16,6 +23,7 @@
   ],
   "workspaces": [
     {
+      // brief: Workspaces: Group HQ sees every plant's key numbers through Offers and owns the Group dashboard and board pack
       "slug": "kp-hq",
       "name": "Kestrel Group HQ",
       "industry": "manufacturing",
@@ -62,6 +70,7 @@
           "source": "teams"
         },
         {
+          // structure: the customer's auditor is a Guest, so they see one dashboard and nothing else (brief: People)
           "id": "auditor",
           "name": "Customer Auditor (Northgate Motors)",
           "email": "auditor@northgate-motors.kestrel-precision.invalid",
@@ -522,6 +531,7 @@
           }
         }
       ],
+      // structure: brief: a person away over the holidays has a Stand-in (so a Prompt still gets answered)
       "standIns": [
         {
           "metric": "revenue",
@@ -752,6 +762,7 @@
                 "t": 12000
               }
             },
+            // brief story: the machining plant is the benchmark
             "slug": "kp-machining",
             "name": "Kestrel Machining Plant",
             "process": "Process Machining",
@@ -865,6 +876,7 @@
                 "t": 75000
               }
             },
+            // brief story: the moulding plant is the problem child
             "slug": "kp-moulding",
             "name": "Kestrel Moulding Plant",
             "process": "Process Injection moulding",
@@ -978,6 +990,7 @@
                 "t": 28000
               }
             },
+            // brief story: the assembly plant is recovering
             "slug": "kp-assembly",
             "name": "Kestrel Assembly and Finishing Plant",
             "process": "Process Assembly",
@@ -1166,6 +1179,7 @@
             ]
           },
           {
+            // numbers: lower is better; scrap rate is the number the moulding story is told with
             "id": "scrap-rate",
             "name": "Scrap rate",
             "unit": "percent",
@@ -1975,6 +1989,7 @@
       }
     },
     {
+      // brief: Workspaces: four supplier firms report their own figures and each sees only its own; one supplier is getting worse
       "slug": "kp-suppliers",
       "name": "Kestrel Supplier Quality",
       "industry": "manufacturing",

@@ -34,8 +34,11 @@ Rules of the interview: never invent a real person, company, address or figure (
 7. Run `pnpm showcase explain <folder>` and read it against the brief: counts, Owners and Shares, and the connections a person must make.
 8. Hand the folder to a person to run: `pnpm showcase run <folder> --as <admin email>`. Do not run it yourself; it needs an Installation Admin and a database. `pnpm showcase doctor` says why a run will not start, and whether the built app is stale. Tell the person to draft with `run` and to finish with `pnpm showcase gate <folder> --as <admin email>` (the browser check of the built app) before the Showcase is shared.
 
+9. After `explain` is clean, run `pnpm showcase handover <folder>`: it writes `handover.md`, the customer-facing document (what they are looking at, people and what each sees, where each number would come from, what setting up involves, next steps, author and licence). Add a `meta.tour` list (5 to 8 steps, written for the customer) for a guided tour. Read it once: it must hold no seed, comment, `meta.note`, workaround or sales intent. Never send `brief.md` or `showcase.json` as the handover.
+
 ## Rules
 
+- Comments rule: comments are allowed in `showcase.json` and every non-obvious choice carries a one-line "why" comment tied to the brief: workarounds for known format limits (`// WhatsApp is not a stored channel yet; Telegram stands in`), story hooks (`// brief: the moulding plant is the problem child: scrap rises from month 14`), number choices (seed, range, seasonality, the bad month and the question it came from), structure choices (why an Offer exists, why a person is a Guest, why an Approver has a Stand-in), and at the top of each Workspace a pointer to the brief section it implements. See the four examples. Comments never change meaning, and the handover never prints them.
 - Comments (`//`, `/* */`) are allowed; trailing commas are not. Fill the `meta` block (name, version, author, licence). The file belongs to its author: it stays in their own private git repository; only the format and tools are MIT.
 - Made-up everything: no real people, companies, figures or addresses. Every address ends in `.invalid`.
 - Never write a secret, key, token or password. Feeds and Connectors are intent only; the file holds no key.

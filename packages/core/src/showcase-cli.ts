@@ -12,6 +12,7 @@ import { verifyLines } from "./showcase-verify-compare";
 import { applyShowcase, resetShowcase, RUNNER_VERSION, teardownShowcase, verifyShowcase, type ApplyReport } from "./showcase-runner";
 import { isInstallationAdmin } from "./installation-admins";
 import { showcasesAreOn } from "./showcase-switch";
+import { offersAreOn } from "./accepts-offers";
 import { makeShowcaseLink } from "./showcase-visit";
 
 const USAGE = ["Usage:", "  showcase apply <folder> --as <admin email> [--id <id>]      build or update the Showcase", "  showcase reset <folder> --as <admin email> [--id <id>]      delete it, then build it again", "  showcase verify <folder> --as <admin email> [--id <id>] [--json] [--today <YYYY-MM-DD>]   read the live Showcase back and compare it with the file (changes nothing; exit 1 on any difference)", "  showcase run <folder> --as <admin email> [--id <id>] [--today <YYYY-MM-DD>] [--minutes 10]   check, build, verify, then print a visit link for every made-up person; stops at the first failure; no browser", "  showcase gate <folder> --as <admin email> [--id <id>] [--today <YYYY-MM-DD>]   run, then the browser check of the built app (scripts/showcase-conformance.mjs); the last step before a Showcase is shared; exit 1 on any difference", "  showcase doctor [--as <admin email>]   whether Showcases are on, the database is set, the admin is an Installation Admin, the versions", "  showcase teardown <folder> --as <admin email> [--id <id>]   delete its Workspaces and Organisation, nothing else", "  showcase signin <folder> <person> --as <admin email> [--workspace <slug>] [--minutes 10] [--id <id>]   print a one-time link that signs in as that made-up person (set ZIFFR_SITE_URL to the app's address)"];
@@ -58,9 +59,11 @@ async function doctor(email: string | undefined): Promise<{ out: string[]; code:
   const supabaseUrlSet = Boolean(process.env.SUPABASE_URL);
   const serviceKeySet = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
   let showcasesOn: boolean | null = null;
+  let offersOn: boolean | null = null;
   let adminIsInstallationAdmin: boolean | null = null;
   if (supabaseUrlSet && serviceKeySet) {
     try { showcasesOn = await showcasesAreOn(); } catch { showcasesOn = null; }
+    try { offersOn = await offersAreOn(); } catch { offersOn = null; }
     if (email) {
       try {
         const { data: me } = await db().from("profiles").select("id").eq("email", email.trim().toLowerCase()).limit(1).maybeSingle();
@@ -68,7 +71,7 @@ async function doctor(email: string | undefined): Promise<{ out: string[]; code:
       } catch { adminIsInstallationAdmin = null; }
     }
   }
-  const lines = doctorLines({ showcasesOn, supabaseUrlSet, serviceKeySet, adminEmail: email, adminIsInstallationAdmin, runnerVersion: RUNNER_VERSION, appBuild: buildState(process.cwd()), playwrightReady: playwrightReady(), port3000Free: await portIsFree(3000) });
+  const lines = doctorLines({ showcasesOn, offersOn, supabaseUrlSet, serviceKeySet, adminEmail: email, adminIsInstallationAdmin, runnerVersion: RUNNER_VERSION, appBuild: buildState(process.cwd()), playwrightReady: playwrightReady(), port3000Free: await portIsFree(3000) });
   return { out: lines, code: lines[lines.length - 1].startsWith("Something") ? 1 : 0 };
 }
 

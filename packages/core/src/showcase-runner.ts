@@ -9,9 +9,9 @@
 // without that mark cannot be reached by it, whatever its name, and the demo and Practice Workspaces never carry one.
 import { createHash, randomUUID } from "node:crypto";
 import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
-import type { ExpandedShowcase } from "@ziffr/showcase";
-import type { Actor } from "./actor";
-import { setAcceptsOffers } from "./accepts-offers";
+import { OFFERS_OFF_MESSAGE, type ExpandedShowcase } from "@ziffr/showcase";
+import { Forbidden, type Actor } from "./actor";
+import { offersAreOn, setAcceptsOffers } from "./accepts-offers";
 import { visibleMetricIds } from "./access";
 import { share, shareWithGroup } from "./sharing";
 import { placeWidget, removeWidget, saveLayout } from "./dashboards";
@@ -298,6 +298,13 @@ async function actorOwning(workspaceId: string, ownerId: string): Promise<Actor 
   return { personId: ownerId, workspaceId, role: data.role as Actor["role"] };
 }
 
+/** A refusal of the core in plain words: the core's bare "Forbidden" (what placing an offered widget answers while Offers are off)
+ * says the Installation needs Offers switched on, when they are off; any other message is kept as it is. */
+export function refusalWords(e: unknown, offersOn: boolean): string {
+  if (!offersOn && e instanceof Forbidden && e.message === "Forbidden") return OFFERS_OFF_MESSAGE;
+  return e instanceof Error ? e.message : "refused";
+}
+
 /** The dashboards that hold offered widgets (spec 0100 ticket 11), built after the Offers exist: every widget the import left on such a
  * dashboard is taken off and the declared ones are placed through the core's placing operation as the Workspace's Owner, so the core's
  * own rules and caps apply (never a raw insert). The source Metric of an offered reference is found by the name the file gave it in the
@@ -333,7 +340,7 @@ async function placeOfferedWidgets(owner: Actor, c: CompiledWorkspace, names: Ma
       try {
         made.push({ i: String(await placeWidget(owner, dashboardId, { type: "spec", template: w.view as never, metricIds })), ...d.placed![k]! });
       } catch (e) {
-        throw new ShowcaseRefused(`${c.slug}: the dashboard “${d.name}” could not place widget ${k + 1} (${w.metrics.join(", ")}): ${e instanceof Error ? e.message : "refused"}`);
+        throw new ShowcaseRefused(`${c.slug}: the dashboard “${d.name}” could not place widget ${k + 1} (${w.metrics.join(", ")}): ${refusalWords(e, await offersAreOn().catch(() => true))}`);
       }
       placed++;
     }

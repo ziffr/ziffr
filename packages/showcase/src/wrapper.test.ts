@@ -66,6 +66,10 @@ describe("doctorLines", () => {
     expect(text).toContain("Runner version: 5");
     expect(text).toContain("Status: ok");
   });
+  it("says plainly that offered widgets need Offers switched on", () => {
+    expect(doctorLines({ ...ready, offersOn: false }).join("\n")).toContain("needs Offers switched on (ZIFFR_OFFERS) to build offered widgets");
+    expect(doctorLines({ ...ready, offersOn: true }).join("\n")).toContain("Offers switched on (ZIFFR_OFFERS): yes");
+  });
   it("names what is not ready, and never prints a key", () => {
     const text = doctorLines({ ...ready, serviceKeySet: false, showcasesOn: false, adminIsInstallationAdmin: false }).join("\n");
     expect(text).toContain("NOT SET");

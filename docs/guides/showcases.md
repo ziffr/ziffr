@@ -40,6 +40,18 @@ The optional `meta` block names the file for people and is ignored by the Runner
 
 `pnpm showcase explain` and `pnpm showcase run` print its name, version and licence.
 
+Comments carry the reasons. Every choice that is not obvious has a one-line "why" comment tied to the brief: a workaround for a limit of the format (`// WhatsApp is not a stored channel yet; Telegram stands in`), a story hook (`// brief: the moulding plant is the problem child`), a number choice (seed, range, seasonality, the bad month and the question it came from), a structure choice (why an Offer exists, why a person is a Guest, why an Approver has a Stand-in), and, at the top of each Workspace, a pointer to the brief section it implements. Comments never change what the file means; the four examples carry them.
+
+### The handover document
+
+The file and its comments are internal. The customer gets a second document, rendered from the checked file:
+
+```
+pnpm showcase handover my-showcase
+```
+
+It writes `my-showcase/handover.md`: what the customer is looking at (a made-up company in their sector, with a note on every section that everything is invented), how to look around (each person with their role and what they see; a guided tour of 5 to 8 steps when the file has a `meta.tour` list, written for the customer), where each Metric's value would come from in their own company, what setting up the real Ziffr involves, next steps, and the author and licence from `meta`. It reads only the file, never `brief.md`; it never prints a seed, a comment, `meta.note` or the workarounds, so read it once before it goes out. The sign-in links are not in it: a person makes them with `pnpm showcase run` and sends them with the document.
+
 ## The order to write a file in
 
 Work from the outside in. Run `pnpm showcase check <folder>` after each step; it lists every mistake at once with its line and a way to fix it.
@@ -85,6 +97,14 @@ Who made the file, its version and licence. The Runner ignores it; `explain`, `r
 | `author` | text, 1 to 80 characters | Who wrote it: a person or a firm. |
 | `licence` | text, 1 to 80 characters | The licence of this file, such as Proprietary or CC-BY-4.0. The file is the author's own. |
 | `note` | text, 1 to 280 characters | A word to whoever opens the file. |
+| `tour` | list of objects, 5 to 8 items | The guided tour of the handover document: 5 to 8 steps written for the customer. Printed by `showcase handover`; never put sales intent in it. See `meta.tour[]`. |
+
+#### `meta.tour[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `title` | text, 1 to 80 characters; required | The step's heading, such as Open the Group dashboard. |
+| `text` | text, 1 to 280 characters; required | What to do and what to notice, in plain words. |
 
 #### `organisation`
 

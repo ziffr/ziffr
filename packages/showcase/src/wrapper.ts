@@ -93,6 +93,8 @@ export function peopleToVisit(file: Pick<ExpandedShowcase, "workspaces">): Visit
 /** What the doctor found out: only facts, never a key. `null` means it could not be found out. */
 export type DoctorFacts = {
   showcasesOn: boolean | null;
+  /** Whether Offers are switched on (ZIFFR_OFFERS); `null` or left out when it could not be found out. */
+  offersOn?: boolean | null;
   supabaseUrlSet: boolean;
   serviceKeySet: boolean;
   adminEmail: string | undefined;
@@ -106,6 +108,9 @@ export type DoctorFacts = {
   port3000Free: boolean | null;
 };
 
+/** What a person is told when offered widgets cannot be built because Offers are off (instead of a bare "Forbidden"). */
+export const OFFERS_OFF_MESSAGE = "this Installation needs Offers switched on (ZIFFR_OFFERS) to build offered widgets.";
+
 /** The doctor's report: one line each, with what to do when something is off. Never prints a key or an address other than the admin's. */
 export function doctorLines(f: DoctorFacts): string[] {
   const mark = (ok: boolean | null) => (ok === null ? "unknown" : ok ? "ok" : "NOT OK");
@@ -115,6 +120,7 @@ export function doctorLines(f: DoctorFacts): string[] {
     `Supabase URL (SUPABASE_URL): ${f.supabaseUrlSet ? "set" : "NOT SET"}`,
     `Supabase service key (SUPABASE_SERVICE_ROLE_KEY): ${f.serviceKeySet ? "set" : "NOT SET"}`,
     `Showcases switched on (ZIFFR_SHOWCASES): ${f.showcasesOn === null ? "unknown (the database was not reached)" : f.showcasesOn ? "yes" : "NO"}`,
+    `Offers switched on (ZIFFR_OFFERS): ${f.offersOn == null ? "unknown (the database was not reached)" : f.offersOn ? "yes" : `NO: ${OFFERS_OFF_MESSAGE}`}`,
     f.adminEmail === undefined
       ? "Admin: no --as <admin email> given, so it was not checked."
       : `Admin ${f.adminEmail} is an Installation Admin: ${f.adminIsInstallationAdmin === null ? "unknown (the database was not reached)" : f.adminIsInstallationAdmin ? "yes" : "NO"}`,
