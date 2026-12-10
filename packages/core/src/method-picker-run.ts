@@ -3,6 +3,7 @@
 // settings the person gave, so a picked Method and its Recipe give the same Takeaway and none can skip a rule (the minimums, the
 // basis, the range, the strength word, the footer). Pure: it works on the Metrics it is given, which the caller took from what the
 // person may see. Settings come from a browser, so they are read here with their limits and refused in words.
+import { rangeOf } from "./allowed-range";
 import { basisFor, changes, type Basis } from "./basis";
 import { commonPeriod, correlate } from "./correlation";
 import { latestOfEach, resolverFrom, seriesBy } from "./display-periods";
@@ -168,7 +169,7 @@ export const RUNNERS: Record<EntryId, Runner> = {
   usual: (w, p) => {
     const m = one(p, "metric");
     const value = p.settings.value;
-    return usualRangeTakeaway(m.name, ownPoints(w, m), m.period as Span, m, w.ctx, { value: value as number | undefined });
+    return usualRangeTakeaway(m.name, ownPoints(w, m), m.period as Span, m, w.ctx, { value: value as number | undefined, range: rangeOf(m) });
   },
   /** How much do the biggest rows make up?: the share of the top rows. */
   "top-share": (w, p) => shareOf("numbers-method-share", w, p, (name, rows) => topShareTakeaway(name, rows, p.settings.rows as number, w.ctx)),

@@ -6,6 +6,7 @@
 // What a forecast Takeaway does not say: a strength word (nothing here is a link between Metrics), and any promise: it says what it
 // assumes. The chance is the share of a normal curve around the forecast that lies within the Target's ends, with the spread the
 // Method showed on the past; the track record says how well such ranges held. The percentage shown is never 0 or 100: a forecast is not certain. "Likely between" is the 80 % range (1.2816 spreads).
+import { cutAtRange, rangeOf } from "../allowed-range";
 import { readSeries } from "../basis";
 import { formatNumber, formatValue, type ValueUnit } from "../format";
 import { HORIZON } from "../forecast";
@@ -50,7 +51,7 @@ export const maxAhead = (span: Span): number => Math.max(HORIZON[span], SEASON_L
 export type ForecastAsk = { ends?: TargetEnds; by?: string; /** The work allowance to run under instead of the usual (work-bound.ts), for tests of what happens when it is spent. */ allowance?: number };
 
 /** What a forecast reads of a Metric: its name, its period and its unit. */
-export type ForecastMetric = Pick<Metric, "name" | "period"> & Partial<Pick<Metric, "format">> & ValueUnit;
+export type ForecastMetric = Pick<Metric, "name" | "period"> & Partial<Pick<Metric, "format" | "allowed_min" | "allowed_max">> & ValueUnit;
 
 // The wording of a Metric's forecast: each case in the Metric's period, numbers in its unit and the Workspace's Number Style.
 const wordsFor = (metric: ForecastMetric, ctx: TakeawayContext) => (key: CaseKey, slots: Slots = {}) => say(key, { span: metric.period, ...slots }, { style: ctx.style, language: ctx.language, yearStart: ctx.yearStart, result: (v) => formatValue(metric, v, ctx.style) });
@@ -110,11 +111,24 @@ function fitForecastWithin(metric: ForecastMetric, points: Point[], ctx: Takeawa
     notes.push(text(why, { pattern }));
   }
   // Where the range goes past 0 (or 100 %) and no recorded value ever did, say so; the range itself is not cut, as "never was" is not "cannot".
-  const range = { lo: target.value - Z80 * target.sd, hi: target.value + Z80 * target.sd };
+  // With an Allowed range the range is cut at it (spec 0107), and the notes below are about the range as printed; with none it is as worked out.
+  const { range, cut } = forecastRange(metric, target, ctx);
   const crossings = rangeCrossings(points.map((p) => p.value), range, metric.format === "percent" || metric.unit === "%", metric.decimals);
+  if (cut.low) notes.push(text("fc-cut-low", { bound: { value: rangeOf(metric).min!, unit: metric } }));
+  if (cut.high) notes.push(text("fc-cut-high", { bound: { value: rangeOf(metric).max!, unit: metric } }));
   if (crossings.below) notes.push(text("fc-range-below", { name: metric.name, bound: { value: 0, unit: metric } }));
   if (crossings.above) notes.push(text("fc-range-above", { name: metric.name, bound: { value: 100, unit: metric } }));
   return { rows, season, ahead, best, method, target, cautions, notes };
+}
+
+/** The range a forecast is likely between for one period: 80 % either side (`Z80` spreads), cut at the Metric's Allowed range when it has one (and
+ * with none, as worked out). `cut` says which end was cut so that the printed range changed (an end cut to the very figure it prints is not said). */
+function forecastRange(metric: ForecastMetric, target: SeasonalPoint, ctx: TakeawayContext): { value: number; range: { lo: number; hi: number }; cut: { low: boolean; high: boolean } } {
+  const allowed = rangeOf(metric);
+  const [lo, hi] = [target.value - Z80 * target.sd, target.value + Z80 * target.sd];
+  const written = (v: number) => formatValue(metric, v, ctx.style);
+  const [cutLo, cutHi] = [cutAtRange(allowed, lo), cutAtRange(allowed, hi)];
+  return { value: cutAtRange(allowed, target.value), range: { lo: cutLo, hi: cutHi }, cut: { low: allowed.min !== null && lo < allowed.min && written(cutLo) !== written(lo), high: allowed.max !== null && hi > allowed.max && written(cutHi) !== written(hi) } };
 }
 
 /** How likely a Metric is to reach its Target `by` a period, as the forecast says it and with none of its words: the chance (0 to 1), the
@@ -137,7 +151,7 @@ export function forecastTakeaway(metric: Metric, points: Point[], ctx: TakeawayC
   if ("refuse" in fit) return refuse(...fit.refuse);
   const { rows, season, best, method, target, cautions, notes } = fit;
   const value = (v: number) => ({ value: v, unit: metric });
-  const [lo, hi] = [target.value - Z80 * target.sd, target.value + Z80 * target.sd];
+  const { value: expectedValue, range: { lo, hi } } = forecastRange(metric, target, ctx);
   const written = (v: number) => formatValue(metric, v, ctx.style);
   const figure = (label: string, v: number) => ({ label, value: v, text: written(v) });
   const [expected, range] = [text("numbers-expected"), text("numbers-range")];
@@ -162,8 +176,8 @@ export function forecastTakeaway(metric: Metric, points: Point[], ctx: TakeawayC
       ...(inTenths ? [{ label: text("numbers-in-ten"), value: tenths, text: formatNumber(tenths, 0, ctx.style) }] : []),
     ];
   } else {
-    sentence = text("fc-expected", { name: metric.name, value: value(target.value), lo: value(lo), hi: value(hi), from: target.period });
-    figures = [figure(expected, target.value), figure(`${range} (low)`, lo), figure(`${range} (high)`, hi)];
+    sentence = text("fc-expected", { name: metric.name, value: value(expectedValue), lo: value(lo), hi: value(hi), from: target.period });
+    figures = [figure(expected, expectedValue), figure(`${range} (low)`, lo), figure(`${range} (high)`, hi)];
   }
 
   const record = backtest(rows, span, season, method, TRACK_PERIODS);
@@ -172,7 +186,7 @@ export function forecastTakeaway(metric: Metric, points: Point[], ctx: TakeawayC
   const numbers = [
     { label: text("numbers-method"), text: text(method === "holt" ? "numbers-method-holt" : "numbers-method-holt-winters") },
     { label: text("numbers-smoothing"), text: [SMOOTHING.level, SMOOTHING.trend, SMOOTHING.season].slice(0, method === "holt" ? 2 : 3).map((f) => formatNumber(Number(f.num) / Number(f.den), 1, ctx.style)).join(", ") },
-    { label: expected, text: written(target.value) },
+    { label: expected, text: written(expectedValue) },
     { label: range, text: `${written(lo)} – ${written(hi)}` },
     ...(chance === null ? [] : [{ label: text("numbers-chance"), text: `${formatNumber(chanceCase(chance).percent, 0, ctx.style)} %` }]),
     ...(record ? [{ label: text("numbers-tested"), text: formatNumber(record.tested, 0, ctx.style) }, { label: text("numbers-inside"), text: formatNumber(record.inBand, 0, ctx.style) }, { label: text("numbers-miss"), text: written(record.typicalMiss) }] : []),
@@ -191,6 +205,6 @@ export function forecastTakeaway(metric: Metric, points: Point[], ctx: TakeawayC
     figures,
     numbers,
     // The picture is drawn from the points the sentence is written from: the same `best.points` and the same band (withTakeawayBand), so one range in the picture and in the words.
-    ...(ctx.charts ? { chart: [forecastChart({ name: metric.name, unit: metric, span, rows, ahead: best.points, ends: ask.ends, asked: target.period })] } : {}),
+    ...(ctx.charts ? { chart: [forecastChart({ name: metric.name, unit: metric, span, rows, ahead: best.points, ends: ask.ends, asked: target.period, range: rangeOf(metric) })] } : {}),
   };
 }
