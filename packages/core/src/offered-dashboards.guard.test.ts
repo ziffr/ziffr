@@ -37,6 +37,7 @@ const EXEMPT = new Set([
   "packages/core/src/offers.ts",
   "packages/core/src/workspace-export-offers.ts", // the Workspace Export lists received Offers by name only, gated, no values
   "packages/core/src/accepts-offers.ts",
+  "packages/core/src/calculated-stop.ts", // the stop of a calculated Metric: only the ordinary-Workspace helpers, no Offered Metric value is read
   "apps/web/src/app/offer-actions.ts",
   // The Sales Agent (spec 0099) is a separate service that imports nothing from the core; its digest builder only lists the user-guide page
   // docs/user-guide/21-offered-metrics.md by name, as text to read, so the file name matches the pattern without any reader involved.
