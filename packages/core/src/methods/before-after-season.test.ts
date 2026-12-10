@@ -153,3 +153,13 @@ describe("the words of a Takeaway read year on year, or short of history", () =>
     expect(t.sentence).toMatch(/but a yearly pattern may be the whole reason, so this is no sign that anything changed\.$/);
   });
 });
+
+describe("a yearly reading whose spread is too large to be a number", () => {
+  it("says so (huge) instead of a gap, where the squared misses of the changes pass what a number can hold", () => {
+    // Three years of one pattern of the order of 1e160, each year a step above the one before by a growing amount (year² · 1e160): the pattern
+    // is told, the changes from year to year step from 1e160 to 3e160 and miss their line by about 1e160, whose square is no number.
+    const pattern = [-5, -8, -4, 0, 2, 0, -6, -3, 2, 3, 10, 40];
+    const values = Array.from({ length: 36 }, (_, i) => (pattern[i % 12] + Math.floor(i / 12) ** 2) * 1e160);
+    expect(afterDate(series(values), "month", monthStart(34))).toEqual({ ok: false, why: "huge" });
+  });
+});
