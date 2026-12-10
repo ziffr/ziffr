@@ -17,8 +17,9 @@ export function formulaInputs(formula: string): string[] {
 export function offeredInputIds(formula: string): number[] {
   // formulaInputs has already fixed the shape; no slug has a colon, so only an offered input has something after it.
   return formulaInputs(formula).flatMap((s) => {
-    const id = s.split(":")[1];
-    return id !== undefined && Number.isSafeInteger(Number(id)) ? [Number(id)] : [];
+    // A slug has no colon, so nothing follows it: Number(undefined) is NaN, which is not a safe integer.
+    const id = Number(s.split(":")[1]);
+    return Number.isSafeInteger(id) ? [id] : [];
   });
 }
 
