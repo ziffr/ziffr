@@ -37,7 +37,7 @@ describe("the gate in ee/peer-standing", () => {
   });
   it("holds a gate that takes the Actor first and refuses, and has one function that calls the key", () => {
     const gate = read("gate.ts");
-    expect(gate).toContain("export async function gatePeerStanding(actor: Actor, peerCount: number)");
+    expect(gate).toContain("export async function gatePeerStanding(actor: Actor, peers: readonly string[])");
     expect(gate).toContain("throw new PeerStandingLimit(");
     expect(gate.match(/featureAccess\(/g)?.length).toBe(1);
   });

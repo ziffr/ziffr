@@ -22,13 +22,15 @@ export async function peerStandingAllowance(actor: Actor): Promise<number> {
   return peerAllowanceOf((await featureAccess(actor, "peer_standing_peers")).value);
 }
 
-/** The gate: refuses (PeerStandingLimit) a pick of more peers than the key allows, in words, and a count that is not a whole
- * number. Returns the allowance. Call it before working out any standing, from whatever route; a count below the Analysis's
- * own minimum is the Method's refusal, not this gate's. */
-export async function gatePeerStanding(actor: Actor, peerCount: number): Promise<number> {
+/** The gate: refuses (PeerStandingLimit) a standing of more peers than the key allows, in words. It takes the peers themselves,
+ * the very list the standing is then worked out from, and counts the distinct ones itself, so a caller cannot state a smaller
+ * number than the list it computes with. Returns the allowance and the distinct peers (use that array, not the input). Call it
+ * before working out any standing, from whatever route; a count below the Analysis's own minimum is the Method's refusal. */
+export async function gatePeerStanding(actor: Actor, peers: readonly string[]): Promise<{ allowed: number; peers: string[] }> {
   const allowed = await peerStandingAllowance(actor);
-  if (!Number.isInteger(peerCount) || peerCount < 0) throw new PeerStandingLimit("Pick the Metrics to compare.", allowed);
-  const words = peerLimitWords(allowed, peerCount);
+  if (!Array.isArray(peers) || peers.some((p) => typeof p !== "string" || p === "")) throw new PeerStandingLimit("Pick the Metrics to compare.", allowed);
+  const distinct = [...new Set(peers)];
+  const words = peerLimitWords(allowed, distinct.length);
   if (words !== null) throw new PeerStandingLimit(words, allowed);
-  return allowed;
+  return { allowed, peers: distinct };
 }

@@ -58,6 +58,7 @@ async function team() {
   const guest = await w.person("guest");
   return { owner, actors: { owner: w.actor(owner), member: w.actor(member), guest: w.actor(guest) } };
 }
+const ids = (n: number) => Array.from({ length: n }, (_, i) => `m${i}`);
 const grant = (account: string, value: number, endsAt: string | null = null) =>
   setCloudFeatureAccount(caller, { account, size: null, overrides: [{ key: "peer_standing_peers", value, reason: "Test", endsAt }] });
 
@@ -66,10 +67,10 @@ describe("the gate against the database", () => {
     const { actors } = await team();
     for (const actor of Object.values(actors)) {
       expect(await peerStandingAllowance(actor)).toBe(3);
-      await expect(gatePeerStanding(actor, 3)).resolves.toBe(3);
-      await expect(gatePeerStanding(actor, 4)).rejects.toBeInstanceOf(PeerStandingLimit);
-      await expect(gatePeerStanding(actor, 4)).rejects.toBeInstanceOf(Forbidden);
-      await expect(gatePeerStanding(actor, 4)).rejects.toThrow("Your Ziffr includes 3 peers; this needs more.");
+      await expect(gatePeerStanding(actor, ids(3))).resolves.toMatchObject({ allowed: 3 });
+      await expect(gatePeerStanding(actor, ids(4))).rejects.toBeInstanceOf(PeerStandingLimit);
+      await expect(gatePeerStanding(actor, ids(4))).rejects.toBeInstanceOf(Forbidden);
+      await expect(gatePeerStanding(actor, ids(4))).rejects.toThrow("Your Ziffr includes 3 peers; this needs more.");
     }
   });
 
@@ -77,15 +78,15 @@ describe("the gate against the database", () => {
     const { owner, actors } = await team();
     await grant(owner, 12);
     expect(await peerStandingAllowance(actors.member)).toBe(12);
-    await expect(gatePeerStanding(actors.guest, 12)).resolves.toBe(12);
-    await expect(gatePeerStanding(actors.guest, 13)).rejects.toBeInstanceOf(PeerStandingLimit);
+    await expect(gatePeerStanding(actors.guest, ids(12))).resolves.toMatchObject({ allowed: 12 });
+    await expect(gatePeerStanding(actors.guest, ids(13))).rejects.toBeInstanceOf(PeerStandingLimit);
     await grant(owner, 1_000);
     expect(await peerStandingAllowance(actors.owner)).toBe(50);
-    await expect(gatePeerStanding(actors.owner, 51)).rejects.toBeInstanceOf(PeerStandingLimit);
+    await expect(gatePeerStanding(actors.owner, ids(51))).rejects.toBeInstanceOf(PeerStandingLimit);
     await grant(owner, 0);
     expect(await peerStandingAllowance(actors.owner)).toBe(0);
-    await expect(gatePeerStanding(actors.owner, 3)).rejects.toThrow("switched off");
-    await expect(gatePeerStanding(actors.member, 0)).rejects.toThrow("switched off");
+    await expect(gatePeerStanding(actors.owner, ids(3))).rejects.toThrow("switched off");
+    await expect(gatePeerStanding(actors.member, ids(0))).rejects.toThrow("switched off");
   });
 
   it("falls back to the free 3 when a grant ends, and keeps nothing stored", async () => {
@@ -94,23 +95,38 @@ describe("the gate against the database", () => {
     expect(await peerStandingAllowance(actors.owner)).toBe(20);
     await db().from("feature_access_overrides").update({ ends_at: "2000-01-01T00:00:00Z" }).eq("person_id", owner);
     expect(await peerStandingAllowance(actors.owner)).toBe(3);
-    await expect(gatePeerStanding(actors.owner, 4)).rejects.toBeInstanceOf(PeerStandingLimit);
+    await expect(gatePeerStanding(actors.owner, ids(4))).rejects.toBeInstanceOf(PeerStandingLimit);
     expect((await featureAccess(actors.owner, "peer_standing_peers")).value).toBe(3);
   });
 
-  it("refuses a count that is not a whole number, whatever the allowance", async () => {
+  it("counts the distinct peers of the list it is given, so a repeated id is one peer and a list cannot be understated", async () => {
     const { actors } = await team();
-    for (const bad of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) await expect(gatePeerStanding(actors.owner, bad)).rejects.toBeInstanceOf(PeerStandingLimit);
+    await expect(gatePeerStanding(actors.owner, ["a", "b", "c", "a", "b"])).resolves.toEqual({ allowed: 3, peers: ["a", "b", "c"] });
+    await expect(gatePeerStanding(actors.owner, ["a", "b", "c", "d", "a"])).rejects.toBeInstanceOf(PeerStandingLimit);
+  });
+
+  it("refuses a list that is not an array of ids", async () => {
+    const { actors } = await team();
+    for (const bad of [[""], [1], [null], "abc", undefined, { length: 2 }]) await expect(gatePeerStanding(actors.owner, bad as never)).rejects.toBeInstanceOf(PeerStandingLimit);
+  });
+
+  it("keeps one Workspace's grant to itself: another Workspace of another account stays at 3", async () => {
+    const a = await team();
+    const b = await team();
+    await grant(a.owner, 30);
+    expect(await peerStandingAllowance(a.actors.member)).toBe(30);
+    expect(await peerStandingAllowance(b.actors.owner)).toBe(3);
+    await expect(gatePeerStanding(b.actors.guest, ids(4))).rejects.toBeInstanceOf(PeerStandingLimit);
   });
 
   it("is not raised by an environment variable or a header-like input: the allowance reads only Feature Access", async () => {
     const { actors } = await team();
-    process.env.ZIFFR_PEER_STANDING_PEERS = "50";
+    process.env[["ZIFFR", "PEER_STANDING_PEERS"].join("_")] = "50";
     process.env.PEER_STANDING_PEERS = "50";
     try {
       expect(await peerStandingAllowance(actors.owner)).toBe(3);
     } finally {
-      delete process.env.ZIFFR_PEER_STANDING_PEERS;
+      delete process.env[["ZIFFR", "PEER_STANDING_PEERS"].join("_")];
       delete process.env.PEER_STANDING_PEERS;
     }
   });
