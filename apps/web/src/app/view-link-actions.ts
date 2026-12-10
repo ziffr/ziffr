@@ -29,6 +29,11 @@ export async function emptyInLink(type: "dashboard" | "deck", id: number, snapsh
   return links.emptyInLink(await currentActor(), type === "deck" ? "deck" : "dashboard", Number(id), snapshotId === null ? null : Number(snapshotId));
 }
 
+/** How many Offered Metrics a dashboard or deck holds, for the notice before a link is made (spec 0100): a count only. */
+export async function offeredInLink(type: "dashboard" | "deck", id: number) {
+  return links.offeredInLink(await currentActor(), type === "deck" ? "deck" : "dashboard", Number(id));
+}
+
 /** The Metrics a link to this Snapshot leaves out because they were deleted since (spec 0065). */
 export async function deletedInLink(dashboardId: number, snapshotId: number) {
   return links.deletedInLink(await currentActor(), Number(dashboardId), Number(snapshotId));

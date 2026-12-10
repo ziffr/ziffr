@@ -18,7 +18,7 @@ import { getCanvasData } from "./access";
 import { DELETED_MARK, deletedAmong, stillExisting } from "./deleted-metrics";
 import { assertSeesMetrics } from "./sharing";
 import { deckMetricIds } from "./visibility";
-import { describedDeck, isDescribed } from "./deck-form";
+import { describedDeck, describedMetricIds, isDescribed } from "./deck-form";
 import type { DeckDescription } from "@ziffr/pack/deck-description";
 import { widgetMetricIds } from "./widget-metrics";
 import { audit } from "./audit-log";
@@ -45,7 +45,7 @@ import { restsOnTotal } from "./totals";
 import { withoutUnseenInputs } from "./formula";
 import { assertMayLeave } from "./practice";
 import { track } from "./analytics";
-import { frozenOffered, offeredDeckForLink, offeredForLink } from "./offered-beyond";
+import { frozenOffered, offeredDeckForLink, offeredForLink, offeredPlacedCount } from "./offered-beyond";
 import { keptBeyond } from "./offered-copies";
 import { forOutsiders, insideOnly } from "./outsider-cut";
 
@@ -450,6 +450,23 @@ export async function emptyInLink(actor: Actor, type: "dashboard" | "deck", id: 
   const own = view.data.metrics.filter((m) => !viaOffer.has(m.id));
   await assertSeesMetrics(actor, own.map((m) => m.id));
   return own.filter((m) => restsOnTotal(m) && !view.data.series[m.slug]?.length).map((m) => m.name);
+}
+
+/** How many Offered Metrics this dashboard or deck holds, for its owner before a link is made (spec 0100 decision 8): a count, so the
+ * screen can say the link shows them only where the Offer allows it. Owner only; no name, no value, nothing of the source. */
+export async function offeredInLink(actor: Actor, type: "dashboard" | "deck", id: number): Promise<number> {
+  if (!Number.isInteger(id)) throw new Forbidden();
+  await assertOwner(actor, type, id);
+  const ws = actor.workspaceId;
+  let ids: number[];
+  if (type === "dashboard") {
+    const { data } = await db().from("widgets").select("*").eq("dashboard_id", id).eq("workspace_id", ws);
+    ids = ((await openRows("widgets", ws, data)) as Widget[]).flatMap((w) => widgetMetricIds(w.metric_ids, w.settings));
+  } else {
+    const { data } = await db().from("decks").select("document").eq("id", id).eq("workspace_id", ws).maybeSingle();
+    ids = isDescribed(data?.document) ? describedMetricIds(data?.document as DeckDescription) : deckMetricIds(data?.document, false);
+  }
+  return offeredPlacedCount(actor, ids);
 }
 
 /** The Metrics of a Snapshot that a View Link to it leaves out because they have been deleted since (spec 0065), for

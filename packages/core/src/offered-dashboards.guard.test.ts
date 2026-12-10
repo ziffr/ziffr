@@ -66,6 +66,29 @@ describe("who may read Offered Metrics", () => {
       "packages/core/src/offered-beyond.ts", "packages/core/src/view-links.ts"].includes(f))).toEqual([]);
   });
 
+  // Spec 0100 ticket 5: a Deck read for a person carries live offered numbers (audience member, or beyond for a Guest). A file that sends or
+  // schedules a Deck on someone's behalf must not read one this way; there is none today, and a new reader needs a line here with its why.
+  it("only a person's own screens and saved files read or draw a made Deck", () => {
+    const users = [...walk(join(root, "packages")), ...walk(join(root, "apps"))]
+      .filter((f) => /\breadDeck\(|\bdrawMadeDeck\(/.test(readFileSync(f, "utf8")))
+      .map((f) => relative(root, f));
+    expect(users.filter((f) => ![
+      "packages/core/src/deck-read.ts", // the read itself
+      "packages/core/src/demo-role-packs.ts", // reads a demo Deck as the demo's own lead, to check it, never sent
+      "apps/web/src/decks/slides/made-drawing.ts", // the drawing and the link drawing (no offered block on a link)
+      "apps/web/src/app/deck-file-actions.ts", // the member's own PPTX download: marked offered, audited
+      "apps/web/src/app/decks/[id]/print/page.tsx", // the member's own PDF print page: marked offered
+      "apps/web/src/app/decks/[id]/present/made-present.tsx", // the member's own presentation, on screen
+      "apps/web/src/app/decks/[id]/slides/page.tsx", // the member's own deck page, on screen
+    ].includes(f))).toEqual([]);
+  });
+
+  it("every saved file of a Deck is drawn with the offered marker", () => {
+    for (const f of ["apps/web/src/app/deck-file-actions.ts", "apps/web/src/app/decks/[id]/print/page.tsx"]) {
+      expect(readFileSync(join(root, f), "utf8")).toMatch(/drawMadeDeck\(.*offeredExport: true/);
+    }
+  });
+
   it("only the link and share builders import the beyond-members readers", () => {
     const users = [...walk(join(root, "packages")), ...walk(join(root, "apps"))]
       .filter((f) => /offered-beyond/.test(readFileSync(f, "utf8")))

@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function DeckPrintPage({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
   const read = await readFor(id);
-  const drawing = read && drawMadeDeck(read, await getToday());
+  const drawing = read && drawMadeDeck(read, await getToday(), { offeredExport: true });
   if (!read || !drawing) notFound();
   // Someone who may only view has no deck page to go back to.
   return <PrintSlides id={id} name={read.deck.name} drawing={drawing} back={read.deck.role === "viewer" ? "/decks" : `/decks/${id}/slides`} />;

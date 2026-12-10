@@ -69,6 +69,7 @@ const READS: readonly string[] = [
   "version-actions:listVersions",
   "view-link-actions:deletedInLink",
   "view-link-actions:emptyInLink",
+  "view-link-actions:offeredInLink",
   "view-link-actions:listViewLinks",
   "view-link-actions:shownSnapshots",
   "view-link-actions:tagListsToFix",

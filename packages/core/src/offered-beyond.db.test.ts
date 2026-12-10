@@ -19,7 +19,7 @@ import { workspace } from "./test/db-fixtures";
 import { makeDeckFromDashboard } from "./deck-write";
 import { showSnapshot, snapshotForLink, takeSnapshot } from "./snapshots";
 import { readOfferedMetrics } from "./offered-metrics";
-import { createViewLink, openViewLink } from "./view-links";
+import { createViewLink, offeredInLink, openViewLink } from "./view-links";
 import { forgetWorkspaceKey } from "./workspace-keys";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -367,6 +367,25 @@ describe("a Deck owner with an offered slide makes a Deck link", () => {
     const after = await openViewLink(t2);
     expect(after).not.toBeNull();
     expect(JSON.stringify(after)).not.toContain(NAME);
+  });
+});
+
+describe("the notice before a link is made (spec 0100 ticket 5)", () => {
+  it("counts the offered numbers on a Dashboard and a Deck for their owner only, names nothing, and says nothing with Offers off", async () => {
+    const s = await setup();
+    expect(await offeredInLink(s.mine, "dashboard", s.board)).toBe(1);
+    const deck = await makeDeckFromDashboard(s.mine, s.board);
+    expect(await offeredInLink(s.mine, "deck", deck)).toBe(1);
+    // Whatever the switch says, the answer is a number.
+    expect((await s.flip(true)).changed).toBe(true);
+    expect(await offeredInLink(s.mine, "dashboard", s.board)).toBe(1);
+    // Not the owner: refused, in the one way.
+    const other = await s.person("member");
+    await expect(offeredInLink(s.actor(other), "dashboard", s.board)).rejects.toBeInstanceOf(Forbidden);
+    await expect(offeredInLink(s.actor(other), "deck", deck)).rejects.toBeInstanceOf(Forbidden);
+    // Offers off on the Installation: nothing to say.
+    await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS");
+    expect(await offeredInLink(s.mine, "dashboard", s.board)).toBe(0);
   });
 });
 
