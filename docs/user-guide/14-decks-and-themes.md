@@ -157,7 +157,7 @@ People you shared the deck with as Viewers always open it this way.
 
 ## Downloading and printing a made deck
 
-Whoever may open the deck, Viewers included, can download and print it. The file holds the slides and numbers you may see, without hidden slides, as they are at that moment. Each download and print is noted in the Workspace's Audit Log. A slide that shows numbers offered by another Workspace says "Offered numbers, may be withdrawn" first in its source line; see [Offered Metrics](21-offered-metrics.md).
+Whoever may open the deck, Viewers included, can download and print it. The file holds the slides and numbers you may see, without hidden slides, as they are at that moment. Each download and print is noted in the Workspace's Audit Log. A slide that shows numbers offered by another Workspace, one made from a pinned analysis included, says "Offered numbers, may be withdrawn" first in its source line; see [Offered Metrics](21-offered-metrics.md).
 
 **Download** offers:
 

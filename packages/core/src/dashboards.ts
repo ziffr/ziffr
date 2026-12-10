@@ -13,7 +13,6 @@ import { currentValueNotes } from "./value-notes";
 import { assertSeesMetrics } from "./sharing";
 import { assertOfferedFit, assertSeesMetricsOrOffered, notOwn } from "./offered-dashboards";
 import { offeredViewRefusal } from "./offered-limits";
-import { readOfferedMetrics } from "./offered-metrics";
 import { entryOf } from "./method-picker";
 import { readRecipe, recipeMetricIds } from "./pinned-analysis";
 import { assertOfferedForCanvas, clearOfferedCanvas, markOfferedExplained, offeredCanvasRows, removeOfferedFromCanvas, writeOfferedCanvas } from "./offered-canvas";
@@ -55,18 +54,23 @@ const MAX_SETTINGS = 200_000;
 const title = (t: unknown) => (t === null || t === undefined ? null : String(t).slice(0, 200));
 
 /** The title a pinned analysis may keep (spec 0100 ticket 7b). A title is stored apart from the recipe and is not looked at again on
- * read, so it must not carry what an Offer shows only to members: when it contains the name of an offered input, or of the source
- * Workspace, or an offered input cannot be read now to compare, it becomes the Method's generic question. Never names the Metric. */
+ * read, so it must not carry what an Offer shows only to members. Strict rule, no name matching to get wrong (accents, partial words,
+ * spacing): an analysis over any offered input keeps only the Method's generic question; one over the Workspace's own Metrics keeps
+ * what it was given. Never names the Metric. */
 async function analysisTitle(actor: Actor, template: string, metricIds: number[], settings: WidgetSettings | undefined, text: string | null): Promise<string | null> {
   if (template !== "analysis" || text === null) return text;
   const recipe = readRecipe(settings?.analysis);
-  const foreign = await notOwn(actor.workspaceId, metricIds);
-  if (!recipe || !foreign.length) return text;
-  const read = await readOfferedMetrics(actor, foreign, "member");
-  const names = foreign.flatMap((id) => (read[id] ? [read[id]!.name, read[id]!.source_workspace_name] : [null]));
-  const low = text.toLowerCase();
-  if (names.some((n) => n === null || (n.trim() !== "" && low.includes(n.toLowerCase())))) return title(entryOf(recipe.entry)?.name ?? "Analysis");
-  return text;
+  if (!recipe) return text;
+  if (!(await notOwn(actor.workspaceId, [...new Set([...metricIds, ...recipeMetricIds(recipe)])])).length) return text;
+  return title(entryOf(recipe.entry)?.name ?? "Analysis");
+}
+/** The settings a pinned analysis keeps: its recipe and the plain display flags, never text a browser could add (headline, footnote,
+ * kicker, subline, source, note, panels, callouts). A pinned analysis over Offered Metrics shows only what the Method computes. */
+const ANALYSIS_KEEPS = ["analysis", "asOf", "display", "window", "rows", "showTarget", "compareTarget", "fullPeriods"] as const;
+function analysisOnly(v: WidgetSettings): WidgetSettings {
+  const out: Record<string, unknown> = {};
+  for (const k of ANALYSIS_KEEPS) if (v[k] !== undefined) out[k] = v[k];
+  return out as WidgetSettings;
 }
 const ids = (v: unknown) => (Array.isArray(v) ? v.map(Number).filter(Number.isInteger).slice(0, 50) : []);
 function settings(s: unknown): WidgetSettings {
@@ -226,7 +230,7 @@ async function droppedSpec(actor: Actor, source: DropSource) {
     return { template: source.template, metric_ids: [] as number[], settings: noteSettings(actor, source.settings), title: noteHeading(actor, source.title), ...TEMPLATES.note.size };
   }
   let metricIds = ids(source.metricIds);
-  const s = visitorSettings(actor, fromBrowser(source.settings ?? TEMPLATES[source.template].settings));
+  let s = visitorSettings(actor, fromBrowser(source.settings ?? TEMPLATES[source.template].settings));
   // "All Metrics tagged X" (spec 0038) replaces the list: nothing is stored of the Metrics the person sees now.
   if (await checkTagSource(actor, source.template, s)) metricIds = [];
   // A widget of a Workspace's View Design draws the design as the Workspace keeps it, never one the browser made up.
@@ -239,6 +243,7 @@ async function droppedSpec(actor: Actor, source: DropSource) {
     if (!recipe) throw new Forbidden();
     s.analysis = recipe;
     metricIds = recipeMetricIds(recipe);
+    s = analysisOnly(s);
   } else delete s.analysis;
   await assertSeesMetricsOrOffered(actor, widgetMetricIds(metricIds, s));
   const t = templateOf({ template: source.template, settings: s });
@@ -325,8 +330,11 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   const template = patch.template ?? cur.template;
   // A pinned analysis stays one, and no other view becomes one: pin the result again instead (spec 0100 ticket 7b).
   if ((cur.template === "analysis") !== (template === "analysis")) throw new Refused("A pinned analysis stays one. Pin another result as a new widget instead.");
-  if (template === "analysis" && newSettings) newSettings.analysis ??= cur.settings?.analysis;
-  else if (newSettings) delete newSettings.analysis;
+  if (template === "analysis" && newSettings) {
+    newSettings.analysis ??= cur.settings?.analysis;
+    const keep = analysisOnly(newSettings);
+    for (const k of Object.keys(newSettings)) if (!(k in keep)) delete (newSettings as Record<string, unknown>)[k];
+  } else if (newSettings) delete newSettings.analysis;
   if (template === "analysis" && newSettings?.analysis && !metricIds) { const r = readRecipe(newSettings.analysis); if (!r) throw new Refused("That analysis can't be pinned."); metricIds = recipeMetricIds(r); }
   if (newSettings && template === "design") newSettings.design = await allowedDesign(actor, newSettings.design, cur.settings?.design);
   else if (newSettings) delete newSettings.design;
