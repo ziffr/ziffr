@@ -9,7 +9,7 @@
 // the Method says so, and gives no number.
 import { readSeries } from "../basis";
 import { fractionOf, lowestTerms, minus, nearest, over, plus, times, type Fraction } from "../exact";
-import { chanceCount } from "../effective-count";
+import { chanceCountOf } from "../effective-count";
 import { seasonTakenOut } from "../season-adjust";
 import { formatNumber, type ValueUnit } from "../format";
 import { chartUnit, pairCharts, pairsOn } from "../result-charts";
@@ -135,7 +135,7 @@ function partialWithin(names: { a: string; b: string; held: string[] }, a: Point
     },
   });
   // Months follow their own past, so the periods are worth fewer independent ones: the chance rule is read on that count (effective-count.ts), as for plain correlation, less the Metrics held.
-  const nEff = chanceCount(xs.map((p) => p.value), ys.map((p) => p.value), lost);
+  const nEff = chanceCountOf(xs, ys, lost);
   const lines = verdictLines(verdict, ctx, common.length, (r, left) => partialStrength(r, left * (nEff / common.length), controls.length));
   if (lines.refusals.length > 0) return refusalTakeaway(method, lines.refusals);
   // Past the checks there are enough periods, so the only refusals left are the two the numbers themselves find.

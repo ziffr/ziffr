@@ -9,7 +9,7 @@
 import { basisText } from "../basis";
 import type { ResultChart } from "../result-chart";
 import { chartUnit, pairCharts } from "../result-charts";
-import { chanceCount } from "../effective-count";
+import { chanceCountOf } from "../effective-count";
 import { seasonTakenOut } from "../season-adjust";
 import { pearson, type Correlation, type Ranked } from "../correlation";
 import { formatNumber } from "../format";
@@ -164,7 +164,7 @@ export function correlationTakeaway(a: Metric, b: Metric, c: Correlation, ctx: T
   // Monthly Metrics follow their own past, so n pairs are worth fewer independent ones (effective-count.ts): the chance rule is judged on
   // that count, over as many delays as the Heads-ups allow for and up to a third of the pairs (a year of months and more where there are
   // more months). The sentence and the basis still say the real number of periods.
-  const nEff = chanceCount(xs.map((p) => p.value), ys.map((p) => p.value), lost);
+  const nEff = chanceCountOf(xs, ys, lost);
   const lines = verdictLines(verdict, ctx, c.n, (r, left) => strengthOf(r, left * (nEff / c.n)));
   if (lines.refusals.length > 0) return refusalTakeaway(method, lines.refusals);
   const capped = lines.cautions.length > 0;

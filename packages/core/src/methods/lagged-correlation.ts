@@ -7,7 +7,7 @@
 // rule at the higher bar for the number of lags tried (takeaways/strength.ts) and never takes a lag with too few pairs.
 import { readSeries, type Basis } from "../basis";
 import { pearson } from "../correlation";
-import { chanceCount } from "../effective-count";
+import { chanceCountOf } from "../effective-count";
 import { formatNumber } from "../format";
 import { seasonTakenOut } from "../season-adjust";
 import { shiftPeriod, type Span } from "../periods";
@@ -87,7 +87,7 @@ function laggedWithin(aName: string, bName: string, a: Point[], b: Point[], span
     },
   });
   // Months follow their own past, so the pairs of the best delay are worth fewer independent ones: the chance rule is read on that count (effective-count.ts), as for plain correlation, and at the bar for the delays tried.
-  const nEff = chanceCount(paired.x.map((p) => p.value), paired.y.map((p) => p.value), lost);
+  const nEff = chanceCountOf(paired.x, paired.y, lost);
   const bestN = found.best?.n ?? 0;
   const lines = verdictLines(verdict, ctx, bestN, (r, left) => strengthOf(r, left * (nEff / bestN), false, tries));
   if (lines.refusals.length > 0) return refusalTakeaway(method, lines.refusals);

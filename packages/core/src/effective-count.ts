@@ -48,6 +48,11 @@ export function chanceCount(xs: readonly number[], ys: readonly number[], lost =
   return Math.max(0, effectiveCount(n, autocorrelations(xs, delays), autocorrelations(ys, delays)) - lost);
 }
 
+/** `chanceCount` of two lists of points (their values, oldest first), `lost` being the numbers fitted and taken out of both. */
+export function chanceCountOf(xs: readonly { value: number }[], ys: readonly { value: number }[], lost = 0): number {
+  return chanceCount(xs.map((p) => p.value), ys.map((p) => p.value), lost);
+}
+
 /** The ranks of a list, a tie taking the mean of the ranks it covers (what a rank correlation is a Pearson's r of). */
 export function ranksOf(values: readonly number[]): number[] {
   const order = values.map((v, i) => i).sort((p, q) => values[p] - values[q]);
