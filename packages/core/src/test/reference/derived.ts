@@ -18,7 +18,7 @@
 //   number both are) for one period, an average or a last value.
 import type { Span, YearStart } from "../../periods";
 import type { Aggregation, Point } from "../../types";
-import { countedDay, dayOf, monthsLater, periodsCountedIn, samePoint, spanEnd, spanStart, startsSpan, textOf, type Day } from "./calendar";
+import { countedDay, dayOf, monthsLater, periodsCountedIn, samePoint, spanEnd, spanStart, textOf, type Day } from "./calendar";
 import { combine, latestOfEach, type ReferenceSpan } from "./combine";
 import { exactOf, nearestDoubleOf, type Exact } from "./exact";
 import { referenceEvaluate, referenceInputs, referenceTargetInputs } from "./formula";
