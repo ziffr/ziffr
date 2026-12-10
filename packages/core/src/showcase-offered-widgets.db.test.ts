@@ -10,6 +10,7 @@ import { applyShowcase, teardownShowcase, verifyShowcase } from "./showcase-runn
 const ID = `o${randomUUID().slice(0, 8)}`;
 const admin = { personId: `t-${randomUUID()}` };
 let savedSetting: string | null = null;
+let savedOffers: string | null = null;
 const must = async <T,>(p: PromiseLike<{ data: T; error: { message: string } | null }>) => { const r = await p; if (r.error) throw new Error(r.error.message); return r.data; };
 const metric = (id: string) => ({ id, name: id.toUpperCase(), unit: "number", aggregation: "last", shape: "steady-growth", from: 10, to: 20 });
 const person = (slug: string) => ({ id: "boss", name: "Boss", email: `boss@${slug}.invalid`, role: "owner" });
@@ -37,6 +38,8 @@ const widgetsOf = async (slug: string) => {
 beforeAll(async () => {
   expect(parsed.mistakes).toEqual([]);
   savedSetting = ((await db().from("installation_settings").select("value").eq("name", "ZIFFR_SHOWCASES").maybeSingle()).data?.value as string | undefined) ?? null;
+  savedOffers = ((await db().from("installation_settings").select("value").eq("name", "ZIFFR_OFFERS").maybeSingle()).data?.value as string | undefined) ?? null;
+  await must(db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" })); // placing offered widgets is allowed only with Offers on
   await must(db().from("profiles").insert({ id: admin.personId, name: "Runner admin", role: "", color: "#000" }));
   await must(db().from("installation_admins").insert({ person_id: admin.personId }));
   await must(db().from("installation_settings").upsert({ name: "ZIFFR_SHOWCASES", value: "true" }));
@@ -45,6 +48,8 @@ afterAll(async () => {
   await teardownShowcase(admin, ID).catch(() => undefined);
   await db().from("installation_admins").delete().eq("person_id", admin.personId);
   await db().from("profiles").delete().eq("id", admin.personId);
+  if (savedOffers === null) await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS");
+  else await db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: savedOffers });
   if (savedSetting === null) await db().from("installation_settings").delete().eq("name", "ZIFFR_SHOWCASES");
   else await db().from("installation_settings").upsert({ name: "ZIFFR_SHOWCASES", value: savedSetting });
 });
