@@ -429,7 +429,7 @@ describe("the Takeaway of a before-and-after look", () => {
     const own = series(planted(48, 36, 400));
     const moved = series(Array.from({ length: 48 }, (_, i) => 500 + 5 * i + 6 * noise(i + 3) + (i >= 36 ? 300 : 0)));
     const t = afterDateTakeaway("Signups", own, "month", monthStart(36), euro, { ...ctx, charts: true }, { name: "Visits", points: moved, unit: euro });
-    expect(t.cautions.some((c) => c.startsWith("Visits, set beside it, also ran outside"))).toBe(true);
+    expect(t.cautions.some((c) => c.startsWith("Visits, set beside it, also ran further"))).toBe(true);
     expect(t.chart).toHaveLength(1);
     const plain = afterDateTakeaway("Signups", own, "month", monthStart(36), euro, ctx);
     expect(plain.chart).toBeUndefined();
@@ -557,10 +557,10 @@ describe("the Takeaway of a before-and-after look", () => {
     expect(t.sentence).toContain("12,0 %");
     expect(t.numbers.find((n) => n.label === "What it was (average)")!.text).toBe(`${formatValue({ unit: "€", unit_position: "after", decimals: 2 }, 1324.33, de.style)}`);
     for (const x of text(t)) expect(x).not.toMatch(FORBIDDEN);
-    const quarters = [5, 7, 6, 9, 8, 11, 10, 13, 14, 12, 15, 17].map((value, i) => ({ period: new Date(Date.UTC(2024, 3 * i, 1)).toISOString().slice(0, 10), value }));
-    const q = afterDateTakeaway("Sales", quarters, "quarter", "2026-01-01", euro, ctx);
-    // These quarters climb by about the same step each year, so they are read against the same quarter a year before.
-    expect(q.basis).toBe("from how each of the 4 quarters before 1 Jan 2026 differed from the same quarter a year before, in a straight line, compared with the 4 quarters since");
+    const quarters = Array.from({ length: 16 }, (_, i) => 5 + [0, 6, 2, 9][i % 4] + 2 * i + [0, 1, -1, 0, 1][i % 5]).map((value, i) => ({ period: new Date(Date.UTC(2024, 3 * i, 1)).toISOString().slice(0, 10), value }));
+    const q = afterDateTakeaway("Sales", quarters, "quarter", "2027-01-01", euro, ctx);
+    // These quarters have a pattern of their own that repeats each year, so they are read against the same quarter a year before.
+    expect(q.basis).toBe("from how each of the 8 quarters before 1 Jan 2027 differed from the same quarter a year before, in a straight line, compared with the 4 quarters since");
   });
   it("carries the same numbers in the sentence as the Method gave (the gap's size, and both ends of its range, as the figures)", () => {
     const c = fixture.after["planted-rise"];
@@ -598,7 +598,7 @@ describe("before and after, year on year", () => {
     const x = ref!.ref.n === 0 ? [] : Array.from({ length: values.length }, (_, i) => i).filter((i) => i >= 12 && i < start);
     const afterX = Array.from({ length: values.length }, (_, i) => i).filter((i) => i >= start && i - 12 < start && i - 12 >= 0);
     const noise = referenceYearlyNoise(x, x, x.map((i) => i - 12), afterX.map((i) => i - 12), afterX.reduce((s, i) => s + i, 0) / afterX.length, start);
-    const sigma2 = (nearestDoubleOf(ref!.ref.variance) * (ref!.ref.n - 2)) / noise.divisor;
+    const sigma2 = nearestDoubleOf(ref!.ref.sse) / noise.divisor;
     const df = Math.max(1, Math.floor(noise.df));
     const spread = Math.sqrt(sigma2 * noise.factor);
     expect(first).toBeLessThanOrEqual(values.length);
@@ -710,7 +710,8 @@ describe("the bar of a claim: 95 %, not the 80 % range that is printed", () => {
   // 40 months with no pattern (a small fixed wobble), the date at month 38 so that 2 periods are since. Moving the values since by `c` moves the
   // gap by exactly `c` and leaves the range's width alone (it rests on the values before), so the gap can be put anywhere against the bar.
   const wobble = [1.3, -0.4, 0.9, -1.7, 0.2, 1.1, -0.8, 0.5, -1.2, 0.7, -0.1, 1.5, -0.9, 0.3];
-  const base = Array.from({ length: 40 }, (_, i) => 100 + 0.2 * i + wobble[(i * 5) % wobble.length]);
+  // A stride of 3 through the wobble, whose misses do not carry over (a stride of 5 does, and then no change is claimed).
+  const base = Array.from({ length: 40 }, (_, i) => 100 + 0.2 * i + wobble[(i * 3) % wobble.length]);
   const gapOf = (c: number) => base.map((v, i) => (i >= 38 ? v + c : v));
   const read = (c: number) => ok(afterDate(series(gapOf(c)), "month", monthStart(38)));
   const says = (c: number) => afterDateTakeaway("A", series(gapOf(c)), "month", monthStart(38), euro, ctx).sentence!;

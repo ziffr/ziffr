@@ -259,7 +259,7 @@ const EN = {
   "ba-note-latest": "Only the latest {n} {periodsOf|n} with a value before {since} are used.",
   "ba-note-straddle": "The {period} of {from} began before {since}, so it is left out.",
   "ba-beside-refused": "{name} could not be set beside it.",
-  "caution-ba-beside-moved": "{name}, set beside it, also ran further from its own trend than its earlier ups and downs account for, which a Metric with no change does in about 1 case in 20, so something else may have moved both.",
+  "caution-ba-beside-moved": "{name}, set beside it, also ran further from its own trend than its earlier ups and downs account for. A Metric with no change does that in about 1 case in 20, and two Metrics whose ups and downs are not linked do it together in about 1 case in 400, so something else may have moved both.",
   "caution-ba-fits": "The values before {since} lie exactly on a straight line, so the range has no spread to go by and may be too sure.",
   "cp-found": "Around {from}, {name} changed: before, it went {before}; since, {after}; and at that point {step}.",
   "cp-up": "up {size} a {period}",

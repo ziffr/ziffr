@@ -4,7 +4,7 @@
 // 48 values, quarterly 12 and 16, weekly 60 and 64, with 6 and 12 periods since (monthly), 1 and 2 (quarterly), 2 (weekly), no season and a season
 // of amplitude 6, noise of 2 on a level of 100. Measured over amplitudes 0, 3 and 6: 1.7 to 5.4 % in every cell, so the ceiling is 6 %, the
 // number the Methods guide and the Takeaway give. Where the ups and downs do carry over (a miss that is half the one before: 0.5) a claim is
-// made in up to 23 % of runs, the test holds that to 24 % and the guide says so. Before the bar was moved the same cells said 9 to 34 %.
+// made in up to 19 % of runs (2 to 19 % across the cells), the test holds that to 20 % and the guide says so. Before the bar was moved the same cells said 9 to 34 %.
 import { describe, expect, it } from "vitest";
 import type { Span } from "../periods";
 import type { ValueUnit } from "../format";
@@ -68,11 +68,11 @@ describe("a Metric with no change is told it changed no more than about 1 time i
 });
 
 describe("where the ups and downs carry over, the rate is higher and the guide says so", () => {
-  // A miss that is half the one before (0.5): measured 5 to 23 % across the cells above (the carry-over is seen and the claim withheld in about
-  // half of the runs of the longer ones). The ceiling is the upper end of that range, rounded up.
+  // A miss that is half the one before (0.5): measured 2 to 19 % across the cells above (the carry-over is seen and the claim withheld in about
+  // half of the runs of the longer ones): 19.2, 10.8 and 12.7 % in the three cells below. The ceiling is the upper end, rounded up.
   for (const [span, before, after] of [["month", 24, 12], ["month", 36, 6], ["quarter", 16, 2]] as [Span, number, number][]) {
     it(`${span}, ${before} values before and ${after} since the date`, { timeout: 120_000 }, () => {
-      expect(said(span, before + after, 0, after, 0, 0.5)).toBeLessThanOrEqual(0.24);
+      expect(said(span, before + after, 0, after, 0, 0.5)).toBeLessThanOrEqual(0.2);
     });
   }
 });

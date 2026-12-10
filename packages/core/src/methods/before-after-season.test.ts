@@ -85,16 +85,16 @@ describe("before and after read year on year, the edges", () => {
     const squares = Array.from({ length: 10 }, (_, i) => ({ period: `${2015 + i}-01-01`, value: i * i }));
     expect(ok(afterDate(squares, "year", "2022-01-01")).yearly).toBe(false);
   });
-  it("says it is short of history under 3 changes, and not at exactly 3", () => {
+  it("says it is short of history under 8 changes, and not at exactly 8", () => {
     const pattern = [-5, -8, -4, 0, 2, 0, -6, -3, 2, 3, 10, 40];
     const wobble = [0.3, -0.2, 0.5, -0.4, 0.1, 0.6, -0.5, 0.2, -0.1, 0.4, -0.3, 0.2, -0.6, 0.1, 0.3];
     const seasonal = (months: number) => Array.from({ length: months }, (_, i) => Number((100 + pattern[i % 12] + wobble[(i * 7) % wobble.length]).toFixed(1)));
-    // 14 months before the date: 2 changes (months 12 and 13).
-    const few = ok(afterDate(series(seasonal(16)), "month", monthStart(14)));
+    // 19 months before the date: 7 changes (months 12 to 18).
+    const few = ok(afterDate(series(seasonal(21)), "month", monthStart(19)));
     expect([few.short, few.yearly]).toEqual([true, false]);
-    // 15 months before the date: 3 changes, enough.
-    const three = ok(afterDate(series(seasonal(17)), "month", monthStart(15)));
-    expect([three.short, three.yearly]).toEqual([false, true]);
+    // 20 months before the date: 8 changes, enough.
+    const eight = ok(afterDate(series(seasonal(22)), "month", monthStart(20)));
+    expect([eight.short, eight.yearly]).toEqual([false, true]);
   });
   it("says it is short of history where no period since the date has a value a year before, however long the history before", () => {
     // 36 months, the date at month 34; months 34 and 35 are set against months 22 and 23, which have no value: no change since the date.
@@ -183,8 +183,8 @@ describe("too little history for a Metric with a season: no claim, whether or no
     expect(t.sentence).toMatch(/no sign that anything changed\.$/);
     expect(t.cautions[0]).toBe("There is too little history to separate a yearly pattern from a change: Sales needs a year and 8 more periods of values before 1 Jan 2025, and until then no change is claimed.");
   });
-  it("a year and 3 periods before the date: read like with like again", () => {
-    const values = Array.from({ length: 17 }, (_, i) => 100 + swing(i) + (i >= 15 ? 20 : 0));
-    expect(ok(afterDate(series(values), "month", monthStart(15))).short).toBe(false);
+  it("a year and 8 periods before the date: read like with like again", () => {
+    const values = Array.from({ length: 22 }, (_, i) => 100 + swing(i) + (i >= 20 ? 20 : 0));
+    expect(ok(afterDate(series(values), "month", monthStart(20))).short).toBe(false);
   });
 });

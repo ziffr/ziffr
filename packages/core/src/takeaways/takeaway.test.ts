@@ -350,7 +350,7 @@ describe("the wording", () => {
     "ba-note-latest": [{ n: 120, since: "1 Mar 2026", span: "month" }, "Only the latest 120 months with a value before 1 Mar 2026 are used."],
     "ba-note-straddle": [{ from: "2026-03-01", since: "15 Mar 2026", span: "month" }, "The month of March 2026 began before 15 Mar 2026, so it is left out."],
     "ba-beside-refused": [{ name: "Visits" }, "Visits could not be set beside it."],
-    "caution-ba-beside-moved": [{ name: "Visits" }, "Visits, set beside it, also ran further from its own trend than its earlier ups and downs account for, which a Metric with no change does in about 1 case in 20, so something else may have moved both."],
+    "caution-ba-beside-moved": [{ name: "Visits" }, "Visits, set beside it, also ran further from its own trend than its earlier ups and downs account for. A Metric with no change does that in about 1 case in 20, and two Metrics whose ups and downs are not linked do it together in about 1 case in 400, so something else may have moved both."],
     "caution-ba-fits": [{ since: "1 Mar 2026" }, "The values before 1 Mar 2026 lie exactly on a straight line, so the range has no spread to go by and may be too sure."],
     "cp-found": [{ from: "2026-03-01", span: "month", name: "Signups", before: "up 120 a month", after: "down 40 a month", step: "its level was 300 lower than the earlier trend would have given" }, "Around March 2026, Signups changed: before, it went up 120 a month; since, down 40 a month; and at that point its level was 300 lower than the earlier trend would have given."],
     "cp-up": [{ size: "120", span: "month" }, "up 120 a month"], "cp-down": [{ size: "40", span: "week" }, "down 40 a week"], "cp-flat": [{}, "neither up nor down"],
