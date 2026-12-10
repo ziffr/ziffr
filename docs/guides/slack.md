@@ -52,6 +52,17 @@ The app takes this only from a Slack user matched to you as for a reply, and onl
 
 This needs nothing new in the Slack app: an app made from Ziffr's manifest already sends direct messages and button presses to Ziffr.
 
+### Say it instead of typing it
+
+You can speak a number instead of typing it, with the microphone on your phone's keyboard (dictation). The phone turns your words into text, and Ziffr reads that text like anything you typed.
+
+1. Open your direct message with the Ziffr app (not a thread).
+2. Tap the microphone on the keyboard (iPhone: the mic key; Android: the mic on Gboard), say the Metric and the number, for example "Flowers 450", and send.
+3. **Do not use the hold-to-record voice message button in Slack.** That sends a sound clip, and Ziffr does not read sound clips.
+4. Say the number as digits where you can, and read the text before you send it. Ziffr answers with what it recorded, so you see a mistake at once, and **Undo** takes it back.
+
+More on what Ziffr can read, such as decimals, currency words and several values in one message: [Say it instead of typing it](../user-guide/10-metrics.md#say-it-instead-of-typing-it).
+
 ### Stopping Prompts and reminders
 
 Every Prompt and reminder on Slack has a **Stop these on Slack** button. It stops Prompts and reminders on Slack for that person in that workspace, and the owners of the Metrics they submit to are told. Questions, tasks and replies in their Threads keep coming. The person can turn them on again on the Connectors page.
