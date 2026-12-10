@@ -374,6 +374,35 @@ const excelFeed = () => feedFlow({ ...EXCEL, figures: fill(code("excel-figures")
   return ["Read the table"];
 });
 
+const SHOPIFY = {
+  key: "shopify", id: "shopify", system: "shopify", label: "Shopify", file: "shopify-feed.json", guide: "shopify-feed.md",
+  reads: "Your shop, read only: orders, revenue (in the shop's currency) and new customers, for the month that has just ended. Test and cancelled orders are not counted; revenue is after refunds.",
+  needs: "A Shopify custom app with read-only access to orders and customers, its Admin API access token kept in an n8n credential.",
+};
+// The month that has just ended (UTC), written the way Shopify's search takes it, as n8n expressions (made here, never from data).
+const SHOPIFY_ISO = (back) => `new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - ${back}, 1)).toISOString().slice(0, 19) + 'Z'`;
+const SHOPIFY_RANGE = "created_at:>='${" + SHOPIFY_ISO(1) + "}' created_at:<'${" + SHOPIFY_ISO(0) + "}'";
+// Only the shop's name is typed, never an address, so the access token can only go to a myshopify.com shop.
+const SHOPIFY_URL = "={{ /^[a-z0-9][a-z0-9-]{0,60}$/.test($('Settings').first().json.shopName.trim()) ? 'https://' + $('Settings').first().json.shopName.trim() + '.myshopify.com/admin/api/2026-07/graphql.json' : '' }}";
+const shopifyOrders = (after) => "={{ `{ orders(first: 250, " + after + "query: \"" + SHOPIFY_RANGE + "\") { pageInfo { hasNextPage endCursor } nodes { test cancelledAt currentTotalPriceSet { shopMoney { amount currencyCode } } } } }` }}";
+const shopifyFeed = () => feedFlow({
+  ...SHOPIFY, fillIn: "your shop's name and which Metric each figure is for",
+  credLabel: "Shopify (a Header Auth credential, name X-Shopify-Access-Token, value your Admin API access token)",
+  settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["shopName", "REPLACE-WITH-THE-NAME-BEFORE-.myshopify.com"], ["ordersMetric", "REPLACE-WITH-THE-ORDERS-METRIC-SLUG-OR-EMPTY"], ["revenueMetric", "REPLACE-WITH-THE-REVENUE-METRIC-SLUG-OR-EMPTY"], ["customersMetric", "REPLACE-WITH-THE-NEW-CUSTOMERS-METRIC-SLUG-OR-EMPTY"], ["allOrders", "REPLACE-WITH-yes-ONLY-IF-THE-APP-HAS-READ-ALL-ORDERS"]],
+  schedule: MONTHLY, readNames: ["Read orders", "Count new customers"],
+  figures: withSettings("shopify-figures"),
+  extraNote: "Not tried against a real shop yet. Revenue is in the shop's own currency.",
+}, (w, x, y) => {
+  const cred = ["generic", "httpHeaderAuth", "Shopify Access Token"];
+  // One page of 250 orders at a time; the next page's query replaces the first, with the cursor Shopify gave (at most 50 pages).
+  const orders = w.http("Read orders", "POST", SHOPIFY_URL, cred, x, y);
+  Object.assign(orders.parameters, { sendBody: true, contentType: "json", specifyBody: "keypair", bodyParameters: { parameters: [{ name: "query", value: shopifyOrders("") }] } });
+  orders.parameters.options = { pagination: { pagination: { paginationMode: "updateAParameterInEachRequest", parameters: { parameters: [{ type: "body", name: "query", value: shopifyOrders("after: ${JSON.stringify($response.body.data.orders.pageInfo.endCursor)}, ") }] }, paginationCompleteWhen: "other", completeExpression: "={{ !($response.body.data && $response.body.data.orders && $response.body.data.orders.pageInfo.hasNextPage) }}", limitPagesFetched: true, maxRequests: 50 } } };
+  const customers = w.http("Count new customers", "POST", SHOPIFY_URL, cred, x + 220, y, { body: "={{ JSON.stringify({ query: `{ customersCount(limit: null, query: \"" + SHOPIFY_RANGE + "\") { count precision } }` }) }}" });
+  customers.executeOnce = true; // the first read hands over one item a page; this one is asked once
+  return ["Read orders", "Count new customers"];
+});
+
 const STRIPE = {
   key: "stripe", id: "stripe", system: "stripe", label: "Stripe", file: "stripe-feed.json", guide: "stripe-feed.md",
   reads: "Your subscriptions, read only: monthly recurring revenue, customers with a subscription and customers who cancelled, for the month that has just ended.",
@@ -609,7 +638,7 @@ const anyFeed = () => {
   return w;
 };
 
-const FEED_TEMPLATES = [SHEETS, EXCEL, STRIPE, HUBSPOT, BIGQUERY, SNOWFLAKE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ANY];
+const FEED_TEMPLATES = [SHEETS, EXCEL, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ANY];
 
 export function generate() {
   const [todo, google, asana] = SYSTEMS_LIST;
@@ -621,7 +650,7 @@ export function generate() {
     "planner-from-ziffr.json": plannerFrom(), "planner-to-ziffr.json": plannerTo(),
     "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
   };
-  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "stripe-feed.json": stripeFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "any-feed.json": anyFeed() };
+  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "any-feed.json": anyFeed() };
   const index = { templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows }) => ({ id, label, file, guide, reads, needs, ...(rows ? { rows } : {}) })) };
   return {
     ...Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"])),

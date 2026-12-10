@@ -27,6 +27,14 @@
       "needs": "A Stripe restricted key that can read subscriptions and nothing else."
     },
     {
+      "id": "shopify",
+      "label": "Shopify",
+      "file": "shopify-feed.json",
+      "guide": "shopify-feed.md",
+      "reads": "Your shop, read only: orders, revenue (in the shop's currency) and new customers, for the month that has just ended. Test and cancelled orders are not counted; revenue is after refunds.",
+      "needs": "A Shopify custom app with read-only access to orders and customers, its Admin API access token kept in an n8n credential."
+    },
+    {
       "id": "hubspot",
       "label": "HubSpot",
       "file": "hubspot-feed.json",

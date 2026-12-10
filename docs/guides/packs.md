@@ -158,7 +158,7 @@ A Pack may say which of Ziffr's ready n8n templates ([Automation Templates for F
 "feeds": [{ "template": "google-sheets", "fills": ["headcount", "attrition"] }]
 ```
 
-- `template` is the id of a template Ziffr ships (today `google-sheets`, `excel`, `stripe`, `hubspot`, `bigquery`, `snowflake`, and for a weekly sales forecast `hubspot-forecast`, `salesforce-forecast` and `pipedrive-forecast`; the ids are in `docs/automations/feed-templates.json`). A Pack that names an id states a `ziffr` minimum that has it. Nothing else is accepted: a Pack names a template, it never carries or links to a flow of its own.
+- `template` is the id of a template Ziffr ships (today `google-sheets`, `excel`, `stripe`, `shopify`, `hubspot`, `bigquery`, `snowflake`, and for a weekly sales forecast `hubspot-forecast`, `salesforce-forecast` and `pipedrive-forecast`; the ids are in `docs/automations/feed-templates.json`). A Pack that names an id states a `ziffr` minimum that has it. Nothing else is accepted: a Pack names a template, it never carries or links to a flow of its own.
 - `fills` are keys of the Pack's own Metric Catalog entries that take values. A Derived Metric cannot be filled, and an entry or a template is named once.
 - Installing makes nothing of it. After setting up with **Choose parts yourself**, the page offers **Fill from n8n** for the Metrics made from those entries, with the template already chosen.
 - A Pack that uses `feeds` should say so in its `ziffr` minimum version: an older Ziffr refuses a field it does not know. The check command checks it with the same code as the server.
