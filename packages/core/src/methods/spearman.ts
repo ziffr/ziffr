@@ -7,6 +7,7 @@
 import { readSeries, type Basis } from "../basis";
 import { MIN_PAIRS, pairUp, type Pair } from "../correlation";
 import { nearest } from "../exact";
+import { chanceCount, ranksOf } from "../effective-count";
 import { formatNumber } from "../format";
 import type { Span } from "../periods";
 import { checkSuitability, rankAssociation } from "../suitability";
@@ -63,16 +64,20 @@ function spearmanWithin(aName: string, bName: string, a: Point[], b: Point[], sp
       return r && Number.isFinite(r.rho) ? { value: r.rho } : null;
     },
   });
-  const lines = verdictLines(verdict, ctx, pairs.length, rankStrength);
+  // Months follow their own past, so n pairs are worth fewer independent ones: the chance rule is read on that count (effective-count.ts), as for plain correlation.
+  const nEff = chanceCount(ranksOf(xs.map((p) => p.value)), ranksOf(ys.map((p) => p.value)));
+  const lines = verdictLines(verdict, ctx, pairs.length, (r, left) => rankStrength(r, left * (nEff / pairs.length)));
   if (lines.refusals.length > 0) return refusalTakeaway(method, lines.refusals);
   // The checks refuse fewer than MIN_PAIRS pairs and a series with fewer than 4 different values, so past them there is a rho.
   const { rho, n } = found!;
-  const strength = rankStrength(rho, n, lines.cautions.length > 0);
+  const capped = lines.cautions.length > 0;
+  const strength = rankStrength(rho, nEff, capped);
+  const allowed = strength !== rankStrength(rho, n, capped);
   const strengthText = strengthWordIn(strength, ctx);
   // Stryker disable next-line EqualityOperator: a rho of 0 is "can't tell from chance" before this, so `<` and `<=` never differ.
   const key = strength === "cant-tell" ? "corr-cant-tell" : rho < 0 ? "corr-opposite" : "corr-together";
   const basisPhrase = sayIn(basis === "changes" ? "basis-rank-changes" : "basis-rank-values", {}, ctx);
-  const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: aName, b: bName, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: basisPhrase, n, span }, ctx), lines, n });
+  const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: aName, b: bName, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: basisPhrase, n, span }, ctx), lines, n, ...(allowed ? { allowed: { a: aName, b: bName, eff: nEff, span } } : {}) });
   return {
     ...answer,
     numbers: [

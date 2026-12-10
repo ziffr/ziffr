@@ -33,7 +33,7 @@ import type { Finding, Verdict } from "../suitability";
 import { strengthOf, type StrengthWord } from "../takeaways/strength";
 import { spendOn, wideColumns, widthOf, withWork, WORK_BUDGET } from "../work-bound";
 import { tQuantile } from "./distributions";
-import { again, carried, modelProblem, partialPeriods, type Again, type Fit, type Merged, type Outside, type Refused } from "./fit";
+import { again, carried, modelProblem, fitDriverPeriods, type Again, type Fit, type Merged, type Outside, type Refused } from "./fit";
 
 /** The most steps a what-if follows: the Metrics the change reaches, and the Metrics those reach (spec 0041, "Limits"). */
 export const MOST_STEPS = 2;
@@ -148,7 +148,6 @@ function fitProblem(f: Fit): string | null {
   if (new Set(f.drivers.map((d) => d.name)).size !== f.drivers.length) return "a fit";
   const m = again(f);
   if (m === null) return "a fit";
-  const k = f.drivers.length;
   for (const [j, d] of f.drivers.entries()) {
     const xs = f.rows.map((r) => r.x[j]);
     if (d.low !== Math.min(...xs) || d.high !== Math.max(...xs)) return "a fit";
@@ -158,7 +157,7 @@ function fitProblem(f: Fit): string | null {
     const den = add(b2, mul(m.sol.sse, m.sol.m[j][j]));
     // Only the size of the link matters for its word.
     const partial = den.num === ZERO ? 0 : Math.sqrt(nearest(over(b2, den)));
-    if (d.strength !== strengthOf(partial, partialPeriods(f.rows.length, k), f.crowded.includes(d.name))) return "a fit";
+    if (d.strength !== strengthOf(partial, fitDriverPeriods(f, j), f.crowded.includes(d.name))) return "a fit";
   }
   return null;
 }

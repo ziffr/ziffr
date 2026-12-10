@@ -32,3 +32,30 @@ export function effectiveCount(n: number, rx: readonly number[], ry: readonly nu
   for (let k = 0; k < most; k++) sum += rx[k] * ry[k];
   return n / Math.max(1, 1 + 2 * sum);
 }
+
+/** How many pairs of independent observations the pairs of two lists are worth (`effectiveCount` over the delays a third of the pairs
+ * allows): the one count every correlation-type Method reads its chance rule on (plain, rank, partial and lagged correlation, the fit's
+ * drivers), so that a Metric following its own past is allowed for the same way everywhere. Why this is the right rule: the variance of
+ * a correlation of two series that follow their own past is about (1 + 2 Σ ρx(k)ρy(k)) ÷ n, not 1 ÷ n (Bartlett 1935; Bartlett's formula,
+ * as Box and Jenkins use it for cross-correlations), so n pairs are worth n ÷ (1 + 2 Σ ρx(k)ρy(k)) independent ones, and Fisher's z
+ * read on that count is right again. Measured (takeaways/chance-rule-simulation.test.ts, 400 pairs per cell): of
+ * independent random walks and carry-over 0.8 series at 24 and 36 months, about 1.5 % to 6.5 % get a strength word, against 5 % wanted
+ * for white noise and 20 % to 52 % before. It judges chance only: it is a little timid for two series that really share a slow driver. `xs` and `ys` are the paired values, oldest first. */
+export function chanceCount(xs: readonly number[], ys: readonly number[]): number {
+  const n = Math.min(xs.length, ys.length);
+  const delays = Math.floor(n / AUTO_LAGS.oneIn);
+  return effectiveCount(n, autocorrelations(xs, delays), autocorrelations(ys, delays));
+}
+
+/** The ranks of a list, a tie taking the mean of the ranks it covers (what a rank correlation is a Pearson's r of). */
+export function ranksOf(values: readonly number[]): number[] {
+  const order = values.map((v, i) => i).sort((p, q) => values[p] - values[q]);
+  const out = new Array<number>(values.length);
+  for (let i = 0; i < order.length; ) {
+    let j = i;
+    while (j + 1 < order.length && values[order[j + 1]] === values[order[i]]) j++;
+    for (let k = i; k <= j; k++) out[order[k]] = (i + j) / 2 + 1;
+    i = j + 1;
+  }
+  return out;
+}
