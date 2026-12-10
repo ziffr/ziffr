@@ -49,6 +49,8 @@ declare
 begin
   perform pg_advisory_xact_lock(hashtextextended(p_address_key, 0));
   delete from showcase_key_failures where address_key = p_address_key and at < now() - interval '1 hour';
+  -- Old notes of every address go too, a small batch a call, so the table cannot grow without bound.
+  delete from showcase_key_failures where id in (select id from showcase_key_failures where at < now() - interval '24 hours' limit 50);
   select count(*) into n from showcase_key_failures where address_key = p_address_key;
   if n < greatest(p_limit, 1) * 5 then
     insert into showcase_key_failures (address_key) values (p_address_key);

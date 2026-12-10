@@ -85,7 +85,7 @@ describe("make, list and revoke: who may", () => {
     await revokeShowcaseKey(as(ben, A.id), k1.id);
     await revokeShowcaseKey(as(ann, A.id), k2.id);
     await revokeShowcaseKey(staff, k3.id);
-    for (const k of [k1, k2, k3]) expect(await authenticateShowcaseKey(k.secret)).toBeNull();
+    for (const k of [k1, k2, k3]) expect(await authenticateShowcaseKey(k.secret, { address: ADDR(70) })).toBeNull();
     // A Builder revokes no other Builder's key.
     const annKey = await makeShowcaseKey(as(ann, A.id), { name: "ann2" });
     await expect(revokeShowcaseKey(as(ben, A.id), annKey.id)).rejects.toThrow(/No such key/);
@@ -156,6 +156,28 @@ describe("the secret", () => {
     const { count } = await db().from("showcase_key_failures").select("id", { count: "exact", head: true }).eq("address_key", createHash("sha256").update(`showcase-key-address:${ADDR(50)}`).digest("hex"));
     expect(count).toBe(15);
     await setting("ZIFFR_SHOWCASE_WRONG_KEYS_PER_HOUR", null);
+  });
+
+  it("fails closed with no address: no note against any bucket, and a later request from a real address is not locked", async () => {
+    const good = await makeShowcaseKey(as(ben, A.id), { name: "noaddr" });
+    await setting("ZIFFR_SHOWCASE_WRONG_KEYS_PER_HOUR", "3");
+    const bad = `zsk_${"2".repeat(12)}_${"B".repeat(43)}`;
+    for (let i = 0; i < 10; i++) {
+      expect(await authenticateShowcaseKey(bad, { address: null })).toBeNull();
+      expect(await authenticateShowcaseKey(bad, { address: undefined })).toBeNull();
+      expect(await authenticateShowcaseKey(bad, { address: "" })).toBeNull();
+    }
+    expect(await authenticateShowcaseKey(good.secret, { address: null })).toBeNull();
+    expect(await authenticateShowcaseKey(good.secret, { address: ADDR(60) })).not.toBeNull();
+    await setting("ZIFFR_SHOWCASE_WRONG_KEYS_PER_HOUR", null);
+  });
+
+  it("sweeps old notes of other addresses when any wrong key is noted", async () => {
+    const old = createHash("sha256").update("showcase-key-address:old-other").digest("hex");
+    await db().from("showcase_key_failures").insert([{ address_key: old, at: new Date(Date.now() - 30 * 3600_000).toISOString() }, { address_key: old, at: new Date(Date.now() - 30 * 3600_000).toISOString() }]);
+    await authenticateShowcaseKey(`zsk_${"3".repeat(12)}_${"B".repeat(43)}`, { address: ADDR(61) });
+    const { count } = await db().from("showcase_key_failures").select("id", { count: "exact", head: true }).eq("address_key", old);
+    expect(count).toBe(0);
   });
 
   it("writes last used at most once an hour", async () => {

@@ -128,6 +128,7 @@ function checkedName(name: unknown): string {
 
 /** Makes a Partner (an Installation Admin only), and its first Admin if one is named. Not for the implicit Partner. */
 export async function createPartner(actor: InstallationActor, input: { slug: string; name: string; maxShowcases?: number; adminPersonId?: string }): Promise<ShowcasePartner> {
+  if ((actor as { viaKey?: unknown } | null)?.viaKey) throw new Refused("A key does not manage Partners.");
   await switchedOn();
   await assertInstallationAdmin(actor);
   const name = String(input?.name ?? "").trim();
@@ -158,6 +159,7 @@ function plainRefusal(error: { message?: string } | null | undefined): string | 
 /** Suspends or restores a Partner (an Installation Admin only). Its Showcases stay; nothing is built, changed or listed for it meanwhile.
  * The implicit Partner of a self-hosted Installation is never suspended: the Installation Admin is its only person. */
 export async function suspendPartner(actor: InstallationActor, partnerId: string, suspended: boolean): Promise<void> {
+  if ((actor as { viaKey?: unknown } | null)?.viaKey) throw new Refused("A key does not manage Partners.");
   await switchedOn();
   await assertInstallationAdmin(actor);
   if (typeof partnerId !== "string" || !UUID.test(partnerId)) throw new Refused("No such Partner.");
@@ -172,6 +174,7 @@ export async function suspendPartner(actor: InstallationActor, partnerId: string
  * deleted: the database refuses while a Showcase record, a Workspace, an Organisation or a visit still carries the Partner's slug,
  * so a later Partner cannot inherit them. The slug stays reserved. The staff Partner and the implicit Partner are never deleted. */
 export async function deletePartner(actor: InstallationActor, partnerId: string): Promise<{ showcases: number }> {
+  if ((actor as { viaKey?: unknown } | null)?.viaKey) throw new Refused("A key does not manage Partners.");
   await switchedOn();
   await assertInstallationAdmin(actor);
   if (typeof partnerId !== "string" || !UUID.test(partnerId)) throw new Refused("No such Partner.");
@@ -188,6 +191,7 @@ export async function deletePartner(actor: InstallationActor, partnerId: string)
 
 /** Every Partner with its Showcase count, for an Installation Admin on a hosting Installation; no file, no name of a Showcase. */
 export async function listPartners(actor: InstallationActor): Promise<(ShowcasePartner & { showcases: number })[]> {
+  if ((actor as { viaKey?: unknown } | null)?.viaKey) throw new Refused("A key does not manage Partners.");
   await switchedOn();
   await assertInstallationAdmin(actor);
   const { data } = await db().from("showcase_partners").select("id, slug, name, status, max_showcases").order("slug");

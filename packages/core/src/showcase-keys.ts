@@ -147,10 +147,12 @@ async function wrongKeyLimit(): Promise<number> {
  * (see the top of this file); it never throws and never says why. `address` is the connecting address the server's own proxy
  * wrote (installation-address.ts `connectingAddress`), for the limit on wrong keys: past 20 an hour (a rising wait: each further
  * try renews the hour) every key from it is refused. `write` says the call uses a write scope, which the Installation's audit records. */
-export async function authenticateShowcaseKey(secret: unknown, opts: { address?: string | null; write?: boolean } = {}): Promise<ShowcaseKeyAuth | null> {
+export async function authenticateShowcaseKey(secret: unknown, opts: { address: string | null | undefined; write?: boolean }): Promise<ShowcaseKeyAuth | null> {
   try {
+    // No address (no trusted proxy to say it): fail closed, with no note against any shared bucket, so one caller cannot lock the rest out.
+    if (typeof opts?.address !== "string" || opts.address.length === 0) return null;
     const limit = await wrongKeyLimit();
-    const addressKey = hashOf(`showcase-key-address:${String(opts.address ?? "unknown").slice(0, 64)}`);
+    const addressKey = hashOf(`showcase-key-address:${opts.address.slice(0, 64)}`);
     const noteWrong = async () => { await db().rpc("showcase_key_wrong", { p_address_key: addressKey, p_limit: limit }); return null; };
     // Over the limit: not even looked at; the attempt renews the wait.
     const { data: blocked, error: blockedError } = await db().rpc("showcase_key_blocked", { p_address_key: addressKey, p_limit: limit });
@@ -177,6 +179,7 @@ export async function authenticateShowcaseKey(secret: unknown, opts: { address?:
     if (partner.id !== k.partner_id) return null;
     // Last used: written at most once an hour.
     await db().from("showcase_keys").update({ last_used_at: new Date().toISOString() }).eq("id", k.id).or(`last_used_at.is.null,last_used_at.lt.${new Date(Date.now() - HOUR).toISOString()}`);
+    // The routes ticket: this line is recorded once the key is right, before the route checks the write scope; that ticket should call it only after the scope check.
     if (opts.write) await recordInstallationEvent(k.person_id as string, "showcase.key_used_write", auditWords(`${partner.slug}/${k.prefix}`));
     return { keyId: k.id as string, prefix: k.prefix as string, partnerId: partner.id, partnerSlug: partner.slug, personId: k.person_id as string, scopes, onlyShowcase };
   } catch {

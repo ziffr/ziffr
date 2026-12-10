@@ -129,6 +129,14 @@ describe("Partners own Showcases", () => {
     expect(all.find((p) => p.id === A.id)?.showcases).toBeGreaterThan(0);
   });
 
+  it("refuses every Partner call to a key, even one made by an Installation Admin", async () => {
+    const k = { ...staff, viaKey: { scopes: ["showcase:read"], onlyShowcase: null } } as never;
+    await expect(createPartner(k, { slug: `y${tag}`, name: "No" })).rejects.toThrow(/key/);
+    await expect(suspendPartner(k, A.id, true)).rejects.toThrow(/key/);
+    await expect(deletePartner(k, A.id)).rejects.toThrow(/key/);
+    await expect(listPartners(k)).rejects.toThrow(/key/);
+  });
+
   it("makes the staff Partner by the migration, and never deletes it", async () => {
     const all = await listPartners(staff);
     const ziffr = all.find((p) => p.slug === "ziffr");
