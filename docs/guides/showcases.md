@@ -6,6 +6,15 @@ This guide is for people and for language models that write such files. Given th
 
 The format `ziffr.showcase/1`, its schema and its tools are MIT licensed. **The files you write are yours.** A consultant keeps their own work: the file is plain text, protected by the licence you put in its `meta` block and by keeping it in a private repository.
 
+## Start with the interview
+
+Most people have no finished brief, and that is fine. Start with questions instead: 14 core questions, asked one at a time, in the order of the brief (who, Workspaces, people, the numbers that matter, the story, who decides, the look, the connections). Each has a suggested answer for a fund, a manufacturer, a regulated plant or a small rescue service, so the answer can be "yes".
+
+- With Claude: say "interview me" and open the folder. Claude asks the questions, offers the suggestion each time, pushes back on a vague answer ("what range is normal for OEE, and what would a bad month look like?"), and reads pasted research text (a website, call notes) to fill in what it can. It plays the brief back in about ten lines and writes `brief.md` only after you confirm. The file `showcase.json` comes after that.
+- Without Claude: `pnpm showcase new my-showcase --interview` adds `brief-interview.md`, the same questions as a checklist to answer by hand. `pnpm showcase questions` prints them (`--json` for a program).
+
+Everything stays made up: no real people, companies or figures, and every address ends in `.invalid`.
+
 ## The folder
 
 ```text
@@ -467,7 +476,7 @@ A Metric, Dashboard or Deck may name an `owner` (a person of the Workspace). A W
 
 An `offers` entry offers some of a Workspace's Metrics to other Workspaces of the Organisation. The receiving Workspace sets `acceptsOffers: true`. Offers are built.
 
-Using an offered Metric inside a Dashboard, Deck or analysis of the receiving Workspace is **specified (spec 0100) but not yet built in the Runner**. A file cannot yet place an offered Metric on a widget; write the Offer, and show the numbers in the sending Workspace until it is.
+Using an offered Metric inside a Dashboard, Deck or analysis of the receiving Workspace is specified in spec 0100. The Runner builds it on a Dashboard widget (see the Fund example); Decks and analyses are not built yet, so show those numbers in the sending Workspace.
 
 ## Known limits
 

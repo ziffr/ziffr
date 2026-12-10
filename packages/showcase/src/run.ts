@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { buildState } from "./build-state.js";
+import { BRIEF_QUESTIONS, SECTION_HEADINGS } from "./brief-questions.js";
 import { checkShowcaseText, type CheckResult } from "./check.js";
 import { explain } from "./explain.js";
 import { vocabulary } from "./vocabulary.js";
@@ -12,7 +13,7 @@ import { EXAMPLES, newFolder } from "./wrapper.js";
 /** What a command printed and how it ended: 0 when all is well, 1 when the file has mistakes, 2 when it was misused. */
 export type RunResult = { out: string[]; code: number };
 
-const USAGE = ["Usage:", "  showcase check <folder> [--json]   every mistake in the folder's showcase.json, at once", "  showcase vocabulary [--json]       every closed list a file may use", "  showcase explain <folder>          what the file will build, in plain words", `  showcase new <folder> [--from ${EXAMPLES.join("|")}]   a new folder made from an example, with a TODO brief`, "  showcase run <folder> --as <admin email> [--id <id>]   check, build, verify, then print each made-up person's visit link; no browser (needs the database)", "  showcase gate <folder> --as <admin email> [--id <id>]   run, then the browser check of the built app: the last step before a Showcase is shared (exit 1 on any difference)", "  showcase doctor [--as <admin email>]   what is ready and what is not (needs the database)"];
+const USAGE = ["Usage:", "  showcase check <folder> [--json]   every mistake in the folder's showcase.json, at once", "  showcase vocabulary [--json]       every closed list a file may use", "  showcase explain <folder>          what the file will build, in plain words", `  showcase new <folder> [--from ${EXAMPLES.join("|")}] [--interview]   a new folder made from an example, with a TODO brief (--interview adds brief-interview.md: the questions as a checklist)`, "  showcase questions [--json]        the interview questions that build a brief, in the order to ask them", "  showcase run <folder> --as <admin email> [--id <id>]   check, build, verify, then print each made-up person's visit link; no browser (needs the database)", "  showcase gate <folder> --as <admin email> [--id <id>]   run, then the browser check of the built app: the last step before a Showcase is shared (exit 1 on any difference)", "  showcase doctor [--as <admin email>]   what is ready and what is not (needs the database)"];
 
 /** Reads the folder's showcase.json; logo files are read only from the folder, never from outside it. */
 function readFolder(folder: string): { text: string; readFile: (p: string) => Uint8Array | undefined } | string {
@@ -53,10 +54,12 @@ function mistakeLines(folder: string, result: CheckResult): string[] {
 /** Runs the command with its arguments (without `node` and the script). */
 export function run(args: string[]): RunResult {
   if (args[0] === "new") {
-    const from = args.indexOf("--from") >= 0 ? args[args.indexOf("--from") + 1] : "fund";
-    const folder = args[1];
-    if (!folder || folder.startsWith("--") || args.length > (args.indexOf("--from") >= 0 ? 4 : 2)) return { out: USAGE, code: 2 };
-    return newFolder(folder, from ?? "fund");
+    const interview = args.includes("--interview");
+    const rest = args.filter((a) => a !== "--interview");
+    const from = rest.indexOf("--from") >= 0 ? rest[rest.indexOf("--from") + 1] : "fund";
+    const folder = rest[1];
+    if (!folder || folder.startsWith("--") || rest.length > (rest.indexOf("--from") >= 0 ? 4 : 2)) return { out: USAGE, code: 2 };
+    return newFolder(folder, from ?? "fund", undefined, interview);
   }
   if (args[0] === "build-state" && args.length === 1) {
     const s = buildState(process.cwd());
@@ -64,6 +67,10 @@ export function run(args: string[]): RunResult {
   }
   const json = args.includes("--json");
   const [command, folder, ...rest] = args.filter((a) => a !== "--json");
+  if (command === "questions" && folder === undefined) {
+    if (json) return { out: [JSON.stringify(BRIEF_QUESTIONS, null, 2)], code: 0 };
+    return { out: BRIEF_QUESTIONS.map((q, i) => `${i + 1}. [${SECTION_HEADINGS[q.section]}] ${q.question}${q.askIf ? `  (only if: ${q.askIf.says})` : ""}`), code: 0 };
+  }
   if (command === "vocabulary" && folder === undefined) {
     const v = vocabulary();
     return { out: json ? [JSON.stringify(v, null, 2)] : Object.entries(v).map(([k, words]) => `${k}: ${words.join(", ")}`), code: 0 };

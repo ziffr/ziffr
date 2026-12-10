@@ -5,6 +5,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BuildState } from "./build-state.js";
+import { checklistText, type Sector } from "./brief-questions.js";
 import type { ExpandedShowcase } from "./format.js";
 import { readJsonText } from "./json-text.js";
 import { SHOWCASE_FORMAT } from "./vocabulary.js";
@@ -63,7 +64,7 @@ export function scaffoldBrief(from: string): string {
 
 /** Makes `folder` from an example: its showcase.json with a placeholder name, a TODO brief and its logo folder. Refuses a folder that
  * exists and holds anything. Returns what to print. */
-export function newFolder(folder: string, from: string, examplesDir: string = EXAMPLES_DIR): { out: string[]; code: number } {
+export function newFolder(folder: string, from: string, examplesDir: string = EXAMPLES_DIR, interview = false): { out: string[]; code: number } {
   if (!(EXAMPLES as readonly string[]).includes(from)) return { out: [`There is no example “${from}”. Use one of: ${EXAMPLES.join(", ")}.`], code: 2 };
   const source = join(examplesDir, from);
   if (!existsSync(join(source, "showcase.json"))) return { out: [`The example “${from}” was not found at ${source}.`], code: 2 };
@@ -73,6 +74,11 @@ export function newFolder(folder: string, from: string, examplesDir: string = EX
   writeFileSync(join(target, "showcase.json"), scaffoldFile(readFileSync(join(source, "showcase.json"), "utf8")));
   writeFileSync(join(target, "brief.md"), scaffoldBrief(from));
   if (existsSync(join(source, "logo"))) cpSync(join(source, "logo"), join(target, "logo"), { recursive: true });
+  if (interview) {
+    // The questions as a checklist for a person without Claude; the example's suggested answers show what a good answer looks like.
+    writeFileSync(join(target, "brief-interview.md"), `${checklistText(from as Sector).join("\n")}\n`);
+    return { out: [`Made ${folder} from “${from}”: brief-interview.md, brief.md, showcase.json and logo/.`, `Next: answer the questions in ${folder}/brief-interview.md, write brief.md from them, change showcase.json to match, then run: pnpm showcase check ${folder}`], code: 0 };
+  }
   return { out: [`Made ${folder} from “${from}”: brief.md, showcase.json and logo/.`, `Next: write brief.md, change showcase.json to match, then run: pnpm showcase check ${folder}`], code: 0 };
 }
 
