@@ -17,7 +17,7 @@ import { MIN_PAIRS } from "../correlation";
 import type { Span } from "../periods";
 import { checkSuitability } from "../suitability";
 import { strengthOf, type StrengthWord } from "../takeaways/strength";
-import { listOf, pairsAnswer, refusalTakeaway, sayIn, strengthWordIn, verdictLines, wideRefusal, onLatest, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
+import { listOf, pairsAnswer, refusalTakeaway, sayIn, strengthWordIn, verdictLines, wideSeriesRefusal, onLatest, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import type { Point } from "../types";
 
 /** How many other Metrics can be held the same: at least 1, at most 4. */
@@ -108,7 +108,7 @@ function partialWithin(names: { a: string; b: string; held: string[] }, a: Point
   const method = sayIn("numbers-method-partial", {}, ctx);
   // Values too wide to work out exactly are refused before the exact arithmetic is started (work-bound.ts).
   // Stryker disable next-line ArrayDeclaration,ArrowFunction: without these values the check below refuses with the same words; this only saves the exact work before it.
-  const wide = wideRefusal(method, [{ name: names.a, points: a }, { name: names.b, points: b }, ...controls.map((c, i) => ({ name: names.held[i], points: c }))].map((s) => ({ name: s.name, values: readSeries(s.points).map((p) => p.value) })), ctx);
+  const wide = wideSeriesRefusal(method, [{ name: names.a, points: a }, { name: names.b, points: b }, ...controls.map((c, i) => ({ name: names.held[i], points: c }))], ctx);
   // Stryker disable next-line ConditionalExpression: without this return the check below refuses with the same words; this only saves the exact work before it.
   if (wide) return wide;
   // Where the two Metrics have a yearly pattern, each series is read after its own pattern and trend are taken out (season-adjust.ts, issue 2496); the picture keeps them as they are.

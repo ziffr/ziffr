@@ -6,7 +6,7 @@
 // Rules held here: no number without enough data (a refusal carries no number, no strength and no range); a result with
 // a caution is never "strong"; a Method's numbers are written through the Workspace's Number Style; the same footer once;
 // nothing says what caused what.
-import { basisText } from "../basis";
+import { basisText, readSeries } from "../basis";
 import type { ResultChart } from "../result-chart";
 import { chartUnit, pairCharts } from "../result-charts";
 import { chanceCountOf } from "../effective-count";
@@ -109,6 +109,21 @@ export function refusalTakeaway(method: string, lines: string[]): Takeaway {
 export function wideRefusal(method: string, columns: { name: string; values: readonly (number | null)[] }[], ctx: TakeawayContext): Takeaway | null {
   const wide = wideColumns(columns.map((c) => c.name), columns.map((c) => c.values));
   return wide.length > 0 ? refusalTakeaway(method, wide.map((f) => sayIn(f.case, f.slots, ctx))) : null;
+}
+
+/** `wideRefusal` of named series of points, read as they are given (before any season is taken out of them). */
+export function wideSeriesRefusal(method: string, series: { name: string; points: Point[] }[], ctx: TakeawayContext): Takeaway | null {
+  return wideRefusal(method, series.map((s) => ({ name: s.name, values: readSeries(s.points).map((p) => p.value) })), ctx);
+}
+
+/** Two series ready for a correlation-type Method: a refusal in words where a value is too wide to work out exactly (read as given, before
+ * anything is taken out of it), else the series with their yearly pattern and trend taken out where both have one (season-adjust.ts,
+ * issue 2496), and how many numbers that took. */
+export function seasonAdjusted(method: string, a: { name: string; points: Point[] }, b: { name: string; points: Point[] }, span: Span, ctx: TakeawayContext): { refusal: Takeaway } | { refusal: null; ua: Point[]; ub: Point[]; lost: number } {
+  const refusal = wideSeriesRefusal(method, [a, b], ctx);
+  if (refusal) return { refusal };
+  const gone = seasonTakenOut([a.points, b.points], span);
+  return { refusal: null, ua: gone ? gone.series[0] : a.points, ub: gone ? gone.series[1] : b.points, lost: gone?.removed ?? 0 };
 }
 
 /** The Takeaway `f` works out under the work budget of work-bound.ts, or a refusal in words, with the Method's name, when the budget is spent first. */

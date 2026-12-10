@@ -9,7 +9,6 @@ import { MIN_PAIRS, pairUp, type Pair } from "../correlation";
 import { nearest } from "../exact";
 import { chanceCount, ranksOf } from "../effective-count";
 import { formatNumber } from "../format";
-import { seasonTakenOut } from "../season-adjust";
 import type { Span } from "../periods";
 import { checkSuitability, rankAssociation } from "../suitability";
 import { RANK_SPREAD, strengthOf, type StrengthWord } from "../takeaways/strength";
@@ -17,7 +16,7 @@ import { RANK_SPREAD, strengthOf, type StrengthWord } from "../takeaways/strengt
 export { RANK_SPREAD };
 import { chartUnit, pairCharts } from "../result-charts";
 import type { ValueUnit } from "../format";
-import { pairsAnswer, refusalTakeaway, sayIn, strengthWordIn, verdictLines, onLatest, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
+import { pairsAnswer, refusalTakeaway, sayIn, strengthWordIn, verdictLines, onLatest, seasonAdjusted, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import type { Point } from "../types";
 
 /** The word for a rank correlation over `n` pairs: a rank correlation scatters a little more than Pearson's r under no link (by
@@ -50,12 +49,12 @@ export function spearmanTakeaway(aName: string, bName: string, a: Point[], b: Po
 // The Takeaway itself, on the latest periods the series have in common.
 function spearmanWithin(aName: string, bName: string, a: Point[], b: Point[], span: Span, basis: Basis, ctx: TakeawayContext, units?: [ValueUnit, ValueUnit]): Takeaway {
   const method = sayIn("numbers-method-spearman", {}, ctx);
-  // Where both Metrics have a yearly pattern, the ranks of what is left of each once it and the trend are taken out are compared (season-adjust.ts, issue 2496); the picture keeps the Metrics as they are.
-  const gone = seasonTakenOut([a, b], span);
-  const [ua, ub] = gone ? gone.series : [a, b];
-  const lost = gone?.removed ?? 0;
-  const found = spearman(ua, ub);
-  const pairs = found?.pairs ?? pairUp(readSeries(ua), readSeries(ub));
+  // Where both Metrics have a yearly pattern, the ranks of what is left of each once it and the trend are taken out are compared; the picture keeps the Metrics as they are.
+  const adj = seasonAdjusted(method, { name: aName, points: a }, { name: bName, points: b }, span, ctx);
+  if (adj.refusal) return adj.refusal;
+  const [ra, rb, lost] = [adj.ua, adj.ub, adj.lost];
+  const found = spearman(ra, rb);
+  const pairs = found?.pairs ?? pairUp(readSeries(ra), readSeries(rb));
   const [xs, ys] = [pairs.map((p) => ({ period: p.period, value: p.x })), pairs.map((p) => ({ period: p.period, value: p.y }))];
   const verdict = checkSuitability("spearman", {
     series: [{ name: aName, points: xs }, { name: bName, points: ys }],

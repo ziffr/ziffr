@@ -9,12 +9,11 @@ import { readSeries, type Basis } from "../basis";
 import { pearson } from "../correlation";
 import { chanceCountOf } from "../effective-count";
 import { formatNumber } from "../format";
-import { seasonTakenOut } from "../season-adjust";
 import { shiftPeriod, type Span } from "../periods";
 import { checkSuitability } from "../suitability";
 import { strengthOf } from "../takeaways/strength";
 import { lagChart } from "../result-charts";
-import { pairsAnswer, refusalTakeaway, sayIn, strengthWordIn, verdictLines, wideRefusal, onLatest, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
+import { pairsAnswer, refusalTakeaway, sayIn, strengthWordIn, verdictLines, seasonAdjusted, onLatest, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import type { Point } from "../types";
 
 /** The longest lag tried, in periods. */
@@ -62,15 +61,10 @@ export function laggedTakeaway(aName: string, bName: string, a: Point[], b: Poin
 // The Takeaway itself, on the latest periods the series have in common.
 function laggedWithin(aName: string, bName: string, a: Point[], b: Point[], span: Span, basis: Basis, ctx: TakeawayContext): Takeaway {
   const method = sayIn("numbers-method-lag", {}, ctx);
-  // Values too wide to work out exactly are refused before the exact arithmetic is started (work-bound.ts).
-  // Stryker disable next-line ArrayDeclaration,ArrowFunction: without these values the check below refuses with the same words; this only saves the exact work before it.
-  const wide = wideRefusal(method, [{ name: aName, values: readSeries(a).map((p) => p.value) }, { name: bName, values: readSeries(b).map((p) => p.value) }], ctx);
-  // Stryker disable next-line ConditionalExpression: without this return the check below refuses with the same words; this only saves the exact work before it.
-  if (wide) return wide;
-  // Where both Metrics have a yearly pattern, the delays are tried on what is left of each once it and the trend are taken out (season-adjust.ts, issue 2496); the picture of the delays is of those numbers too.
-  const gone = seasonTakenOut([a, b], span);
-  const lost = gone?.removed ?? 0;
-  const [ua, ub] = gone ? gone.series : [a, b];
+  // Values too wide to work out exactly are refused before the exact arithmetic is started (work-bound.ts); where both Metrics have a yearly pattern, the delays are tried on what is left of each once it and the trend are taken out.
+  const adjusted = seasonAdjusted(method, { name: aName, points: a }, { name: bName, points: b }, span, ctx);
+  if (adjusted.refusal) return adjusted.refusal;
+  const { ua, ub, lost } = adjusted;
   const found = laggedCorrelation(ua, ub, span);
   const tries = found.lags.filter((l) => Number.isFinite(l.r)).length;
   const paired = found.best ? lagPairs(ua, ub, span, found.best.lag) : { x: readSeries(ua), y: readSeries(ub) };
