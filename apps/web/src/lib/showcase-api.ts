@@ -1,0 +1,60 @@
+// The door of the Showcase service's admin API (/api/showcase/v1; spec 0101 decisions 11, 12, 13 and 16; GLOSSARY: Showcase Key):
+// every route runs through `showcaseRoute`. Order, so that nothing outside is trusted before it is checked: the API is on (else a
+// bare 404), the key is sent over TLS and is right (else ONE answer, 401), the key holds the scope, the key is within its limit
+// (else 429), and only then is a body read, with a ceiling. A refusal of the core is told in its own plain words; anything else is a
+// bare "went wrong", never a stack, a path or a database message. Answers carry only what the caller may see and are never cached.
+import { Refused } from "@ziffr/core/actor";
+import { connectingAddress } from "@ziffr/core/installation-address";
+import { admitShowcaseKeyCall } from "@ziffr/core/showcase-api";
+import { authenticateShowcaseKey, showcaseKeyActor, SHOWCASE_KEY_DOES_NOT_WORK, type ShowcaseKeyAuth, type ShowcaseKeyScope } from "@ziffr/core/showcase-keys";
+import { ShowcaseNotFound, type ShowcaseServiceActor } from "@ziffr/core/showcase-service";
+import { ShowcaseRefused, showcaseApiIsOn } from "@ziffr/core/showcase-switch";
+
+const HEADERS = { "cache-control": "no-store" };
+
+/** An error answer in the shape of the whole API: `{ error: { code, message } }`. */
+export function showcaseError(status: number, code: string, message: string, extra: Record<string, string> = {}): Response {
+  return Response.json({ error: { code, message } }, { status, headers: { ...HEADERS, ...extra } });
+}
+
+/** The bare answer where the API is off: it is not even known to be there. */
+const notFound = () => new Response(null, { status: 404, headers: HEADERS });
+
+/** Whether the request came over TLS. Only plain HTTP in production is refused. Behind the server's own proxy the answer is the
+ * rightmost entry of X-Forwarded-Proto, the one the proxy nearest Ziffr wrote; entries further left are whatever the client sent
+ * and are never believed. The hop count is not used: proxies set Proto to one value, not one per hop. A missing header falls
+ * back to the request's own scheme, which is plain HTTP behind a proxy, so it is refused. */
+function overTls(req: Request): boolean {
+  if (process.env.NODE_ENV !== "production") return true;
+  const chain = (req.headers.get("x-forwarded-proto") ?? "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
+  const own = chain.length ? chain[chain.length - 1] : undefined;
+  return (own ?? new URL(req.url).protocol.replace(":", "")) === "https";
+}
+
+export { readBytesLimited } from "./limited-body";
+
+/** Wraps a route: it runs `handler` only for a key that works, holds `scope` and is within its limit. */
+export function showcaseRoute<C = unknown>(scope: ShowcaseKeyScope, handler: (actor: ShowcaseServiceActor, req: Request, ctx: C, auth: ShowcaseKeyAuth) => Promise<Response>) {
+  return async (req: Request, ctx: C): Promise<Response> => {
+    try {
+      if (!(await showcaseApiIsOn())) return notFound();
+      const secret = /^Bearer\s+(\S{1,200})$/i.exec(req.headers.get("authorization") ?? "")?.[1];
+      // A key over plain HTTP is as good as wrong: the same answer, and nothing about it is looked at.
+      const auth = overTls(req) ? await authenticateShowcaseKey(secret, { address: connectingAddress(req.headers) }) : null;
+      if (!auth) return showcaseError(401, "unauthorized", SHOWCASE_KEY_DOES_NOT_WORK, { "www-authenticate": "Bearer" });
+      if (!auth.scopes.includes(scope)) return showcaseError(403, "forbidden", "This key may not do this.");
+      const admitted = await admitShowcaseKeyCall(auth);
+      if (!admitted.ok) return showcaseError(429, "rate_limited", `Too many calls with this key; try again in ${admitted.retryAfter} seconds.`, { "retry-after": String(admitted.retryAfter) });
+      return await handler(showcaseKeyActor(auth), req, ctx, auth);
+    } catch (e) {
+      // One Showcase that is not the Partner's, or not there: the same answer.
+      if (e instanceof ShowcaseNotFound) return showcaseError(404, "not_found", e.message);
+      if (e instanceof ShowcaseRefused || e instanceof Refused) return showcaseError(403, "forbidden", e.message);
+      console.error("showcase api failed", e instanceof Error ? e.name : "unknown");
+      return showcaseError(500, "internal", "Something went wrong on the server.");
+    }
+  };
+}
+
+/** A JSON answer that is never cached. */
+export const showcaseJson = (body: unknown, status = 200): Response => Response.json(body, { status, headers: HEADERS });
