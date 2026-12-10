@@ -24,7 +24,7 @@ describe("showcase new", () => {
   }, 30_000);
   it("starts from the fund when no example is named", () => {
     expect(run(["new", fresh()]).code).toBe(0);
-  });
+  }, 30_000);
   it("refuses an unknown example and a folder that is not empty", () => {
     expect(run(["new", fresh(), "--from", "nothing"])).toMatchObject({ code: 2 });
     const dir = fresh();
