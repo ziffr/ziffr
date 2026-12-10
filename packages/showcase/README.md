@@ -21,6 +21,7 @@ pnpm showcase verify <folder> --as <admin email> [--id <id>] [--json] [--today <
 pnpm showcase teardown <folder> --as <admin email> [--id <id>] # delete only what carries this Showcase mark
 ```
 
+- A Claude skill (`skill/showcase-file/SKILL.md`, generated) and an offline MCP server (`ziffr-showcase-mcp`: `showcase_check`, `showcase_vocabulary`, `showcase_explain`; no key, no network, builds nothing) let a model write and check a file; see the guide's last chapter.
 - The guide to writing a file, with every field, is `docs/guides/showcases.md`. A file may hold `//` and `/* */` comments and a `meta` block (name, version, author, licence); the files you write are yours, only the format and tools are MIT.
 - The neutral example is `docs/guides/examples/showcases/fund/` (a brief and a file, written with a loop).
 - The JSON Schema is `schema/showcase.schema.json`, generated from the types (`pnpm --filter @ziffr/showcase generate`); a test fails when it drifts.

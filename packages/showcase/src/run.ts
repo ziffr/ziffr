@@ -6,6 +6,7 @@ import { join, resolve, sep } from "node:path";
 import { buildState } from "./build-state.js";
 import { BRIEF_QUESTIONS, SECTION_HEADINGS } from "./brief-questions.js";
 import { checkShowcaseText, type CheckResult } from "./check.js";
+import { mistakeLines } from "./mistake-lines.js";
 import { explain } from "./explain.js";
 import { githubAnnotations } from "./github-format.js";
 import { diffPlans, plan, planText, type ShowcasePlan } from "./plan.js";
@@ -38,21 +39,6 @@ function checkFolder(folder: string): CheckResult | string {
   const read = readFolder(folder);
   if (typeof read === "string") return read;
   return checkShowcaseText(read.text, { readFile: read.readFile });
-}
-
-/** The text form of the mistakes: one block each, with the line. */
-function mistakeLines(folder: string, result: CheckResult): string[] {
-  const out: string[] = [];
-  for (const m of result.mistakes) {
-    out.push(`${folder}/showcase.json${m.line ? `:${m.line}` : ""}  ${m.path || "(file)"}`);
-    out.push(`  ${m.message}`);
-    if (m.allowed?.length) out.push(`  Allowed: ${m.allowed.slice(0, 20).join(", ")}${m.allowed.length > 20 ? `, ... (${m.allowed.length} in all; run showcase vocabulary)` : ""}`);
-    if (m.limit) out.push(`  Limit: ${m.limit}`);
-    if (m.didYouMean) out.push(`  Did you mean “${m.didYouMean}”?`);
-    out.push(`  Fix: ${m.fix}`);
-  }
-  out.push(`${result.mistakes.length} mistake${result.mistakes.length === 1 ? "" : "s"}.`);
-  return out;
 }
 
 /** `showcase repo check`: reads ziffr-showcase.yml at the root and asks the disk only whether each named folder holds a plain showcase.json inside the root. */
@@ -92,7 +78,7 @@ function diffFolders(a: string, b: string): RunResult {
   for (const folder of [a, b]) {
     const result = checkFolder(folder);
     if (typeof result === "string") return { out: [result], code: 2 };
-    if (!result.ok || !result.expanded) return { out: [`${folder} has mistakes, so it cannot be compared yet. Run showcase check first.`, ...mistakeLines(folder, result)], code: 1 };
+    if (!result.ok || !result.expanded) return { out: [`${folder} has mistakes, so it cannot be compared yet. Run showcase check first.`, ...mistakeLines(`${folder}/showcase.json`, result)], code: 1 };
     plans.push(plan(result.expanded));
   }
   return { out: diffPlans(plans[0]!, plans[1]!), code: 0 };
@@ -134,9 +120,9 @@ export function run(args: string[]): RunResult {
     if (command === "check") {
       if (github) return { out: githubAnnotations(`${folder}/showcase.json`, result.mistakes), code: result.ok ? 0 : 1 };
       if (json) return { out: [JSON.stringify({ ok: result.ok, mistakes: result.mistakes }, null, 2)], code: result.ok ? 0 : 1 };
-      return result.ok ? { out: [`${folder}/showcase.json is a valid Showcase File.`], code: 0 } : { out: mistakeLines(folder, result), code: 1 };
+      return result.ok ? { out: [`${folder}/showcase.json is a valid Showcase File.`], code: 0 } : { out: mistakeLines(`${folder}/showcase.json`, result), code: 1 };
     }
-    if (!result.ok || !result.expanded) return { out: ["The file has mistakes, so it cannot be explained yet. Run showcase check first.", ...mistakeLines(folder, result)], code: 1 };
+    if (!result.ok || !result.expanded) return { out: ["The file has mistakes, so it cannot be explained yet. Run showcase check first.", ...mistakeLines(`${folder}/showcase.json`, result)], code: 1 };
     if (command === "handover") {
       const text = `${handover(result.expanded).join("\n")}\n`;
       // A folder cloned from elsewhere may hold handover.md as a link to another file: never write through it.
