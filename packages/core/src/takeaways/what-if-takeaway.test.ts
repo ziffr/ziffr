@@ -732,7 +732,9 @@ describe("whole Takeaways, word for word (golden: any change to a sentence, a fi
       ok("Weather", { strength: "moderate" }),
     ] as never }, [], { ...ctx, charts: true });
     if (t.kind !== "answer") throw new Error("answered");
-    const rows = t.chart![0].rows;
+    const part = t.chart![0];
+    if (part.kind !== "effects") throw new Error("effects chart");
+    const rows = part.rows;
     expect(rows.map((r) => [r.label, r.note])).toEqual([
       ["Visits", null],
       ["Signups", "a guess: outside what has been seen"],
