@@ -11,6 +11,7 @@
 import { entryOf, type EntryId } from "./method-picker";
 import { readSettings, readSlotIds, runEntry, type PickWorld } from "./method-picker-run";
 import { NOT_AVAILABLE_SAVED, inputsUsedNote, reduceSlots } from "./offered-saved-analysis";
+import { isOfferedKey } from "./offered-overlay";
 import { OFFERED_WINDOW, windowNote } from "./offered-limits";
 import type { Takeaway } from "./takeaways/takeaway";
 import type { CanvasData, Metric } from "./types";
@@ -20,7 +21,6 @@ export const MOST_PINNED_INPUTS = 50;
 /** Most values of one Metric a run reads (the latest), as the picker does. */
 const MOST_POINTS = 1000;
 /** Starts the key of an offered series in `data.series` (offered-overlay.ts); only the prefix is needed here to tell a cut window. */
-const OFFERED_PREFIX = "offered:";
 
 /** What a pinned analysis stores: the Method, the Metrics of each Slot (ids; an Offered Metric by its id in its source), the settings. */
 export type PinnedRecipe = { entry: EntryId; slots: Record<string, number[]>; settings: Record<string, number | string> };
@@ -68,8 +68,8 @@ export function readPinned(data: CanvasData, recipe: PinnedRecipe, droppable: Re
   const world: PickWorld = { metrics: data.metrics, series, breakdowns: data.breakdowns, ctx: { style: data.numberStyle, charts: true }, yearStart: data.yearStart, targets: data.targets, condensed: data.condensed };
   const slots = Object.fromEntries(Object.entries(ids).map(([k, v]) => [k, v.map((i) => byId.get(i)!)])) as Record<string, Metric[]>;
   const used = Object.values(slots).flat();
-  // A series was cut to the window when it fills it exactly: the Offer's read stops there (offered-dashboards.ts).
-  const cut = used.filter((m) => m.slug.startsWith(OFFERED_PREFIX) && (series[m.slug]?.length ?? 0) >= OFFERED_WINDOW).length;
+  // A series was cut to the window when it fills it exactly: the Offer's read stops there (the Offer read).
+  const cut = used.filter((m) => isOfferedKey(m.slug) && (series[m.slug]?.length ?? 0) >= OFFERED_WINDOW).length;
   try {
     const takeaway = runEntry(entry, world, { slots, settings: recipe.settings });
     return { ok: true, entry: entry.id, takeaway: { ...takeaway, notes: [...note, ...takeaway.notes, ...(cut ? [windowNote(cut)] : [])] } };
