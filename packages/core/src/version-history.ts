@@ -308,13 +308,14 @@ async function keepAllowedRange(actor: Actor, id: number, nowRaw: Record<string,
   const carries = "allowed_min" in patch || "allowed_max" in patch;
   const owner = nowRaw?.owner_id === actor.personId;
   const computed = Boolean(nowRaw?.formula) || Boolean(nowRaw?.total_targets);
+  const sentMin = patchedEnd(patch, "allowed_min"), sentMax = patchedEnd(patch, "allowed_max");
   delete patch.allowed_min;
   delete patch.allowed_max;
   const now = nowRaw ? await openOne("metrics", actor.workspaceId, nowRaw) : null;
   const today = rangeOf(now);
   let next = today;
   if (carries && owner && !computed) {
-    const sent = cleanAllowedRange(patchedEnd(patch, "allowed_min"), patchedEnd(patch, "allowed_max"));
+    const sent = cleanAllowedRange(sentMin, sentMax);
     if (sent.problem !== undefined) throw new Refused(`This version cannot be restored: ${sent.problem}`);
     next = sent.range;
   }
