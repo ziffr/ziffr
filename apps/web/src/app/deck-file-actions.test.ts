@@ -42,7 +42,7 @@ describe("the download of a made deck", () => {
   ] as const)("draws the %s file from this person's answer and notes it in the Audit Log", async (kind, fonts) => {
     expect(await readDeckForFile(7, kind)).toEqual({ name: "Review", drawing: { slides: [] }, address: "https://ziffr.example.com" });
     expect(calls.read).toHaveBeenCalledWith(calls.actor, 7);
-    expect(calls.draw).toHaveBeenCalledWith(read, "2026-11-30", { fonts, address: "https://ziffr.example.com", plain: kind === "plain" });
+    expect(calls.draw).toHaveBeenCalledWith(read, "2026-11-30", { fonts, address: "https://ziffr.example.com", plain: kind === "plain", offeredExport: true });
     expect(calls.record).toHaveBeenCalledExactlyOnceWith(calls.actor, 7, "pptx");
   });
 
