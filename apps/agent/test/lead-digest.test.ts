@@ -1,7 +1,7 @@
 import nodemailer from "nodemailer";
 import { describe, expect, it } from "vitest";
 import { openDb } from "../src/db.ts";
-import { DIGEST_MAX_LEADS, loadDigestConfig, runDigest, DigestConfigError, type MailTransport } from "../src/lead-digest.ts";
+import { DIGEST_MAX_LEADS, loadDigestConfig, runDigest, mailSender, DigestConfigError, type MailTransport } from "../src/lead-digest.ts";
 
 const T = 1_800_000_000_000;
 const cfg = { from: "chat@ziffr.net", to: "owner@example.org" };
@@ -92,7 +92,7 @@ describe("digest settings", () => {
   const ok = { ZIFFR_SMTP_URL: "smtps://u:p@smtp.example", AGENT_MAIL_FROM: "chat@ziffr.net", AGENT_DIGEST_TO: "owner@example.org" };
   it("accepts good settings", () => expect(loadDigestConfig(ok).from).toBe("chat@ziffr.net"));
   it("sender defaults to hello@ziffr.net; the address comes from the app's own ZIFFR_SMTP_URL", () => {
-    expect(loadDigestConfig({ ZIFFR_SMTP_URL: ok.ZIFFR_SMTP_URL, AGENT_DIGEST_TO: ok.AGENT_DIGEST_TO }).from).toBe("hello@ziffr.net");
+    expect(loadDigestConfig({ ZIFFR_SMTP_URL: ok.ZIFFR_SMTP_URL, AGENT_DIGEST_TO: ok.AGENT_DIGEST_TO }).from).toBe("agent@ziffr.net");
     expect(() => loadDigestConfig({ AGENT_SMTP_URL: "smtps://u:p@h", AGENT_DIGEST_TO: "a@b.example" })).toThrow(/ZIFFR_SMTP_URL/);
   });
   it("refuses a sender outside ziffr.net", () => {
@@ -103,5 +103,27 @@ describe("digest settings", () => {
     expect(() => loadDigestConfig({})).toThrow(/ZIFFR_SMTP_URL, AGENT_DIGEST_TO/);
     try { loadDigestConfig({ ...ok, AGENT_DIGEST_TO: "a@b.example, c@d.example" }); } catch (e) { expect(String(e)).not.toContain("u:p"); }
     expect(() => loadDigestConfig({ ...ok, AGENT_DIGEST_TO: "a@b.example, c@d.example" })).toThrow(/one valid address/);
+  });
+});
+
+describe("the sender name", () => {
+  it("defaults, accepts a custom name, and refuses header injection", () => {
+    expect(mailSender("agent@ziffr.net", undefined, "Ziffr Sales Agent")).toEqual({ name: "Ziffr Sales Agent", address: "agent@ziffr.net" });
+    expect(mailSender("a@ziffr.net", "Team Ziffr", "X").name).toBe("Team Ziffr");
+    const bad = mailSender("a@ziffr.net", 'Eve"\r\nBcc: x@evil.example <y>', "X").name;
+    expect(bad).not.toMatch(/[\r\n"<>]/);
+    expect(mailSender("a@ziffr.net", "\r\n<>\"", "Fallback").name).toBe("Fallback");
+    expect(mailSender("a@ziffr.net", "n".repeat(100), "X").name).toHaveLength(60);
+  });
+  it("owner mails carry the name and no Reply-To", async () => {
+    const db = openDb(":memory:"), sent: Array<{ from: unknown; replyTo?: unknown }> = [];
+    await runDigest(db, { async sendMail(m) { sent.push(m); } }, { ...cfg, capUsd: 5 }, Date.now());
+    expect(sent[0].from).toEqual({ name: "Ziffr Sales Agent", address: "chat@ziffr.net" });
+    expect(sent[0].replyTo).toBeUndefined();
+  });
+  it("reads AGENT_MAIL_FROM_NAME and defaults the address to agent@ziffr.net", () => {
+    const base = { ZIFFR_SMTP_URL: "smtps://u:p@h", AGENT_DIGEST_TO: "o@example.org" };
+    expect(loadDigestConfig(base).from).toBe("agent@ziffr.net");
+    expect(loadDigestConfig({ ...base, AGENT_MAIL_FROM_NAME: "Bot" }).fromName).toBe("Bot");
   });
 });

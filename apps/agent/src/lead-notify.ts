@@ -3,14 +3,14 @@
 // notified_at, so the digest still lists every lead. Visitor text appears only in the body, single-line; the subject carries only a
 // letters/digits/dot/hyphen domain. Logs and errors never carry an address or message text.
 import type { DatabaseSync } from "node:sqlite";
-import { oneLine, type MailTransport } from "./lead-digest.ts";
+import { OWNER_MAIL_NAME, mailSender, oneLine, type MailTransport } from "./lead-digest.ts";
 import { logoAttachment } from "./booking-mail.ts";
 import { MAX_NOTE_CHARS } from "./leads.ts";
 import { instantHtml } from "./owner-mail-html.ts";
 import { runBurnAlerts, type SpendSettings } from "./spend.ts";
 
 /** How the notifier behaves: the flood limit per rolling hour. */
-export interface NotifyConfig { from: string; to: string; maxPerHour: number; /** When set, every pass also checks for fast spending and mails the owner (spend.ts). */ spend?: SpendSettings }
+export interface NotifyConfig { from: string; fromName?: string; to: string; maxPerHour: number; /** When set, every pass also checks for fast spending and mails the owner (spend.ts). */ spend?: SpendSettings }
 
 const HOUR = 3_600_000;
 
@@ -72,7 +72,7 @@ export function createNotifier(db: DatabaseSync, transport: MailTransport, cfg: 
         for (const r of rows.slice(0, room)) {
           if (Number(claim.run(nowMs, r.id).changes) !== 1) continue;
           const { subject, text, html } = renderInstant(r);
-          try { await transport.sendMail({ from: cfg.from, to: cfg.to, subject, text, html, attachments: [logoAttachment()] }); }
+          try { await transport.sendMail({ from: mailSender(cfg.from, cfg.fromName, OWNER_MAIL_NAME), to: cfg.to, subject, text, html, attachments: [logoAttachment()] }); }
           catch (e) { try { db.prepare("UPDATE leads SET instant_state = 'retry' WHERE id = ? AND instant_state = 'sending'").run(r.id); } catch { /* stale release frees it */ } throw e; }
           res.sent++;
           try { mark.run(nowMs, "sent", r.id); } catch { console.warn("lead-notify: mail sent but could not be marked; the claim stays to avoid a duplicate"); }
@@ -80,7 +80,7 @@ export function createNotifier(db: DatabaseSync, transport: MailTransport, cfg: 
         const over = rows.slice(room);
         if (over.length) {
           if (lastMore === null || nowMs - lastMore >= HOUR) {
-            await transport.sendMail({ from: cfg.from, to: cfg.to, subject: "Ziffr chat: more leads are waiting",
+            await transport.sendMail({ from: mailSender(cfg.from, cfg.fromName, OWNER_MAIL_NAME), to: cfg.to, subject: "Ziffr chat: more leads are waiting",
               text: "Hello,\n\nmore new leads came in than the instant mails allow per hour. They are not mailed one by one; see the daily summary.\n" });
             lastMore = nowMs;
           }

@@ -62,7 +62,8 @@ services:
       - /home/admin/docker/ziffr-app/smtp.settings
     environment:
       - DB_PATH=/data/agent.sqlite
-      - AGENT_MAIL_FROM=hello@ziffr.net
+      - AGENT_MAIL_FROM=agent@ziffr.net
+      - AGENT_MAIL_FROM_NAME=Ziffr Sales Agent
       - AGENT_DIGEST_TO
       - DAILY_CAP_USD=5      # same value as above: the mail says "yesterday's spend of $X of $5.00"
       - CREDIT_BALANCE_USD
@@ -92,8 +93,12 @@ services:
         required: false
     environment:
       - DB_PATH=/data/agent.sqlite
-      - AGENT_MAIL_FROM=hello@ziffr.net
+      - AGENT_MAIL_FROM=agent@ziffr.net
+      - AGENT_MAIL_FROM_NAME=Ziffr Sales Agent
       - AGENT_DIGEST_TO
+      - BOOKING_MAIL_FROM=hello@ziffr.net
+      - BOOKING_MAIL_FROM_NAME=Stefan at Ziffr
+      - BOOKING_REPLY_TO   # default: AGENT_DIGEST_TO
       - CALENDLY_POLL_SECONDS=60
       - CALENDLY_MAX_MAIL_PER_HOUR=20
       - CALENDLY_EVENT_TYPE_NAME=Ziffr intro call

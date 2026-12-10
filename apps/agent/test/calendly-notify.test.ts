@@ -32,7 +32,24 @@ function transport(fail = 0): BookingTransport & { sent: BookingMail[] } {
 const inv = (id: string, createdMs: number, extra: Partial<Inv> = {}): Inv => ({ uri: `https://api.calendly.com/scheduled_events/e/invitees/${id}`, email: `${id}@acme.example`, name: "Ada Lovelace", created_at: iso(createdMs), ...extra });
 
 describe("the booking mail", () => {
-  it("is off without a token", () => { expect(loadCalendlySettings({}, "hello@ziffr.net")).toBeNull(); expect(loadCalendlySettings({ CALENDLY_POLL_SECONDS: "5", CALENDLY_TOKEN: "t" }, "h")!.pollMs).toBe(60_000); });
+  it("is off without a token", () => { expect(loadCalendlySettings({})).toBeNull(); expect(loadCalendlySettings({ CALENDLY_POLL_SECONDS: "5", CALENDLY_TOKEN: "t" })!.pollMs).toBe(60_000); });
+  it("reads the booking sender and reply address from the environment", () => {
+    const d = loadCalendlySettings({ CALENDLY_TOKEN: "t" })!;
+    expect([d.from, d.fromName, d.replyTo]).toEqual(["hello@ziffr.net", undefined, undefined]);
+    expect(loadCalendlySettings({ CALENDLY_TOKEN: "t", AGENT_DIGEST_TO: "own@example.org" })!.replyTo).toBe("own@example.org");
+    expect(loadCalendlySettings({ CALENDLY_TOKEN: "t", AGENT_DIGEST_TO: "own@example.org", BOOKING_REPLY_TO: "r@example.org" })!.replyTo).toBe("r@example.org");
+    expect(() => loadCalendlySettings({ CALENDLY_TOKEN: "t", BOOKING_MAIL_FROM: "x@example.org" })).toThrow(/ziffr\.net/);
+    expect(() => loadCalendlySettings({ CALENDLY_TOKEN: "t", BOOKING_REPLY_TO: "a, b@example.org" })).toThrow(/BOOKING_REPLY_TO/);
+  });
+  it("sends the booking mail as Stefan at Ziffr with a Reply-To", async () => {
+    const db = openDb(":memory:"), t = transport();
+    const c = { ...cfg, replyTo: "own@example.org" };
+    await createCalendlyPoller(db, t, c, world([]).fetchFn).tick(T);
+    const w = world([{ uuid: "e2bbbbbb", invitees: [inv("new", T + MIN)] }]);
+    await createCalendlyPoller(db, t, c, w.fetchFn).tick(T + 2 * MIN);
+    expect(t.sent[0].from).toEqual({ name: "Stefan at Ziffr", address: "hello@ziffr.net" });
+    expect(t.sent[0].replyTo).toBe("own@example.org");
+  });
   it("never mails bookings made before the first run, mails a new one once, also after a restart", async () => {
     const db = openDb(":memory:"), t = transport(), w = world([{ uuid: "e1aaaaaa", invitees: [inv("old", T - H)] }]);
     expect((await createCalendlyPoller(db, t, cfg, w.fetchFn).tick(T)).sent).toBe(0);
