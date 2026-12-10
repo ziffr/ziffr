@@ -17,9 +17,9 @@ const num = (v: string | undefined, d: number, min: number): number => { const n
 const intervalMs = num(process.env.NOTIFY_INTERVAL_SECONDS, 20, 5) * 1000;
 const maxPerHour = Math.floor(num(process.env.NOTIFY_MAX_PER_HOUR, 20, 1));
 const db = openDb(loadConfigDbPath()), transport = nodemailer.createTransport(cfg.smtpUrl);
-const notifier = createNotifier(db, transport, { from: cfg.from, to: cfg.to, maxPerHour, spend: cfg.spend });
+const notifier = createNotifier(db, transport, { from: cfg.from, fromName: cfg.fromName, to: cfg.to, maxPerHour, spend: cfg.spend });
 // Booking mail for the intro call: on only with CALENDLY_TOKEN (spec 0099, "Booking mail"); never crashes the loop.
-const calSettings = loadCalendlySettings(process.env, cfg.from);
+const calSettings = loadCalendlySettings(process.env);
 const calendly = calSettings ? createCalendlyPoller(db, transport, calSettings) : null;
 
 let stop = false, wake: (() => void) | undefined;

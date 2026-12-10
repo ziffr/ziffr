@@ -12,17 +12,28 @@ import { costFigures, costLines, loadSpendSettings, type CostFigures, type Spend
 export const DIGEST_MAX_LEADS = 50;
 
 /** Where the mail goes and how: read from the environment, never from the repository. */
-export interface DigestConfig { smtpUrl: string; from: string; to: string; /** The chat service's daily spend cap in dollars (DAILY_CAP_USD, same default as the service), for the spend line. */ capUsd: number; /** Cost lines and alert limits (spend.ts). */ spend: SpendSettings }
+export interface DigestConfig { smtpUrl: string; from: string; /** Display name for the owner mails (AGENT_MAIL_FROM_NAME). */ fromName?: string; to: string; /** The chat service's daily spend cap in dollars (DAILY_CAP_USD, same default as the service), for the spend line. */ capUsd: number; /** Cost lines and alert limits (spend.ts). */ spend: SpendSettings }
+
+/** A From header as nodemailer takes it: nodemailer quotes and encodes the name itself. */
+export interface MailSender { name: string; address: string }
+/** Default display name of the owner mails. */
+export const OWNER_MAIL_NAME = "Ziffr Sales Agent";
+
+/** Builds a From value: the name loses CR/LF, quotes, angle brackets and other control characters, is cut to 60 characters, and falls back to the default when nothing is left (no header injection). */
+export function mailSender(address: string, name: string | undefined, fallbackName: string): MailSender {
+  const clean = (name ?? "").replace(/[\u0000-\u001f\u007f"<>\\]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60).trim();
+  return { name: clean || fallbackName, address };
+}
 
 /** Anything with nodemailer's `sendMail`, so tests can pass a stub or the JSON transport. */
-export interface MailTransport { sendMail(mail: { from: string; to: string; subject: string; text: string; html?: string; attachments?: Array<{ filename: string; content: Buffer; contentType: string; cid: string; contentDisposition: "inline" }> }): Promise<unknown> }
+export interface MailTransport { sendMail(mail: { from: string | MailSender; to: string; subject: string; text: string; html?: string; attachments?: Array<{ filename: string; content: Buffer; contentType: string; cid: string; contentDisposition: "inline" }> }): Promise<unknown> }
 
 /** A setting is missing or wrong; the message says which, without echoing any secret. */
 export class DigestConfigError extends Error {}
 
-/** Reads and checks ZIFFR_SMTP_URL (the app's own setting), AGENT_MAIL_FROM (an @ziffr.net address, default hello@ziffr.net) and AGENT_DIGEST_TO (one address). Throws DigestConfigError. */
+/** Reads and checks ZIFFR_SMTP_URL (the app's own setting), AGENT_MAIL_FROM (an @ziffr.net address, default agent@ziffr.net), AGENT_MAIL_FROM_NAME (default "Ziffr Sales Agent") and AGENT_DIGEST_TO (one address). Throws DigestConfigError. */
 export function loadDigestConfig(env: Record<string, string | undefined>): DigestConfig {
-  const smtpUrl = env.ZIFFR_SMTP_URL?.trim(), from = (env.AGENT_MAIL_FROM?.trim() || "hello@ziffr.net").toLowerCase(), to = env.AGENT_DIGEST_TO?.trim();
+  const smtpUrl = env.ZIFFR_SMTP_URL?.trim(), from = (env.AGENT_MAIL_FROM?.trim() || "agent@ziffr.net").toLowerCase(), to = env.AGENT_DIGEST_TO?.trim();
   const missing = [["ZIFFR_SMTP_URL", smtpUrl], ["AGENT_DIGEST_TO", to]].filter(([, v]) => !v).map(([k]) => k);
   if (missing.length) throw new DigestConfigError(`Missing setting(s): ${missing.join(", ")}.`);
   if (!/^smtps?:\/\//.test(smtpUrl!)) throw new DigestConfigError("ZIFFR_SMTP_URL must start with smtp:// or smtps://.");
@@ -30,7 +41,7 @@ export function loadDigestConfig(env: Record<string, string | undefined>): Diges
   if (!validEmail(to!)) throw new DigestConfigError("AGENT_DIGEST_TO must be one valid address.");
   let spend: SpendSettings;
   try { spend = loadSpendSettings(env); } catch (e) { throw new DigestConfigError((e as Error).message); }
-  return { smtpUrl: smtpUrl!, from: from!, to: to!, capUsd: spend.capUsd, spend };
+  return { smtpUrl: smtpUrl!, from: from!, fromName: env.AGENT_MAIL_FROM_NAME, to: to!, capUsd: spend.capUsd, spend };
 }
 
 interface Row { id: number; ts: number; purpose: string; email: string; email_kind: string | null; consent_id: string | null; note: string }
@@ -100,7 +111,7 @@ export interface DigestResult { sent: number }
  * Mails the unreported leads in one message and, only after the send succeeded, marks exactly the listed rows.
  * A failed send throws and marks nothing, so the next run retries; a day without leads still sends the cost report. Run it from one scheduler only.
  */
-export async function runDigest(db: DatabaseSync, transport: MailTransport, cfg: Pick<DigestConfig, "from" | "to"> & { capUsd?: number; spend?: SpendSettings }, nowMs: number): Promise<DigestResult> {
+export async function runDigest(db: DatabaseSync, transport: MailTransport, cfg: Pick<DigestConfig, "from" | "fromName" | "to"> & { capUsd?: number; spend?: SpendSettings }, nowMs: number): Promise<DigestResult> {
   const total = Number((db.prepare("SELECT COUNT(*) AS n FROM leads WHERE notified_at IS NULL").get() as { n: number }).n);
   const pending = db.prepare("SELECT kind, day, ts FROM alerts WHERE reported_at IS NULL ORDER BY ts").all() as unknown as Array<{ kind: AlertKind; day: string; ts: number }>;
   // Owner decision: the daily mail always goes out, so the cost report (yesterday, month, credits) arrives even on a day without leads.
@@ -111,7 +122,7 @@ export async function runDigest(db: DatabaseSync, transport: MailTransport, cfg:
   const count = (kind: string): number => Number((db.prepare("SELECT COUNT(*) AS n FROM leads WHERE notified_at IS NULL AND email_kind IS ?").get(kind) as { n: number }).n);
   const business = count("business"), free = count("free_mail");
   const { subject, text, html } = renderDigest(rows, total, { business, free }, spend);
-  await transport.sendMail({ from: cfg.from, to: cfg.to, subject, text, html, attachments: [logoAttachment()] });
+  await transport.sendMail({ from: mailSender(cfg.from, cfg.fromName, OWNER_MAIL_NAME), to: cfg.to, subject, text, html, attachments: [logoAttachment()] });
   const mark = db.prepare("UPDATE leads SET notified_at = ? WHERE id = ? AND notified_at IS NULL");
   const markAlert = db.prepare("UPDATE alerts SET reported_at = ? WHERE kind = ? AND day = ? AND reported_at IS NULL");
   db.exec("BEGIN");

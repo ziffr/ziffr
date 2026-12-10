@@ -6,7 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { positiveNumber } from "./config.ts";
 import { dayOf } from "./limits.ts";
 import { logoAttachment } from "./booking-mail.ts";
-import type { MailTransport } from "./lead-digest.ts";
+import { OWNER_MAIL_NAME, mailSender, type MailTransport } from "./lead-digest.ts";
 import { burnAlertHtml } from "./owner-mail-html.ts";
 
 const HOUR = 3_600_000, DAY = 86_400_000;
@@ -117,13 +117,13 @@ export function renderBurnAlert(why: string, s: SpendSettings): { subject: strin
 }
 
 /** Sends one mail per reason that holds and was not mailed in the last 6 hours; the time is remembered in the table `owner_alerts` (survives restarts) only after a good send. Returns the number sent; a failed send throws. */
-export async function runBurnAlerts(db: DatabaseSync, transport: MailTransport, cfg: { from: string; to: string }, s: SpendSettings, nowMs: number): Promise<number> {
+export async function runBurnAlerts(db: DatabaseSync, transport: MailTransport, cfg: { from: string; fromName?: string; to: string }, s: SpendSettings, nowMs: number): Promise<number> {
   let sent = 0;
   for (const { reason, why } of burnReasons(db, s, nowMs)) {
     const last = db.prepare("SELECT last_sent FROM owner_alerts WHERE reason = ?").get(reason) as { last_sent: number } | undefined;
     if (last && nowMs - last.last_sent < ALERT_COOLDOWN_MS) continue;
     const { subject, text, html } = renderBurnAlert(why, s);
-    await transport.sendMail({ from: cfg.from, to: cfg.to, subject, text, html, attachments: [logoAttachment()] });
+    await transport.sendMail({ from: mailSender(cfg.from, cfg.fromName, OWNER_MAIL_NAME), to: cfg.to, subject, text, html, attachments: [logoAttachment()] });
     db.prepare("INSERT INTO owner_alerts (reason, last_sent) VALUES (?, ?) ON CONFLICT(reason) DO UPDATE SET last_sent = excluded.last_sent").run(reason, nowMs);
     sent++;
   }
