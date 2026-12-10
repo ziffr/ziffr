@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { STARTER_THEME } from "../standard-themes";
 import type { CanvasData } from "../types";
+import { DECK_DESIGNS } from "./designs";
 import { drawDeck, type DeckDrawingInput } from "./draw-deck";
 import { boundsOf, createPen, flatten, keep, type Obj, type TextObj } from "./objects";
 import type { SlideSource, SlideType } from "./slide-type";
@@ -82,6 +83,18 @@ describe("drawing a deck", () => {
     const cover = words(drawDeck(input({ slides }), types).slides[0]!.objects).join(" | ").replaceAll("\n", " ");
     for (const type of ["summary", "chart", "bridge", "questions"]) expect(cover).toContain(`The ${type} slide`);
     for (const type of ["table", "definitions", "roadmap"]) expect(cover).not.toContain(`The ${type} slide`);
+  });
+
+  it("in a file with offered slides, every cover design names the sections only: no headline, no empty line where one stood", () => {
+    for (const design of Object.keys(DECK_DESIGNS)) {
+      const slides = [slide("cover"), slide("summary"), slide("chart"), slide("bridge")];
+      const offeredBy = Object.fromEntries(slides.slice(1).map((s) => [s.id, "Another Workspace"]));
+      const cover = drawDeck(input({ design: design as DeckDrawingInput["design"], slides, offeredExport: true, offeredBy }), types).slides[0]!;
+      const text = words(cover.objects).join(" | ");
+      expect(text, design).not.toContain("slide says what it found");
+      const blank = flatten(cover.objects).filter((o): o is TextObj => o.type === "text" && o.body.paras.length > 1 && o.body.paras.some((p) => p.runs.map((r) => r.t).join("").trim() === ""));
+      expect(blank.map((o) => words([o])[0]), design).toEqual([]);
+    }
   });
 
   it("puts the person's own headline in place of Ziffr's, on the slide and the agenda", () => {

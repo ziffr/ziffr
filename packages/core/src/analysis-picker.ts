@@ -228,7 +228,7 @@ export async function runPicker(actor: Actor, request: unknown, opts: { /** A sa
   if (missing.length) {
     // An offered Metric the person has on their own canvas whose Offer has ended says so; anything else is the one plain refusal.
     const mine = await offeredOnMyCanvas(actor, missing);
-    if (!missing.every((i) => mine.has(i))) return { ok: false, message: NOT_AVAILABLE };
+    if (!missing.every((i) => mine.has(i))) return { ok: false, message: opts.saved ? NOT_AVAILABLE_SAVED : NOT_AVAILABLE };
     // A saved analysis degrades (reduceSlots, the one reduced result): only offered rows of the person's own canvas may drop out, never an own Metric.
     const own = opts.saved ? new Set((await getMetrics(actor.workspaceId)).map((m) => m.id)) : null;
     const reduced = own && !missing.some((i) => own.has(i)) ? reduceSlots(entry.slots, ids, new Set(missing)) : null;
@@ -252,7 +252,8 @@ export async function runPicker(actor: Actor, request: unknown, opts: { /** A sa
     entry: entry.id,
     takeaway: { ...takeaway, notes: [...usedNotes, ...takeaway.notes, ...windowNotes(cutOffered(used, lengths))] },
     recipe: recipeFileOf(entry, slots.held?.length, slots.drivers?.length),
-    ...(findingRefusal(used.map((m) => ({ offered: isOfferedInput(m) }))) ? { keepRefused: FINDING_OFFERED_REFUSED } : {}),
+    // Judged on the inputs picked, not only on those left after a reduction: a result that dropped an offered input is no less offered.
+    ...(usedNotes.length > 0 || findingRefusal(used.map((m) => ({ offered: isOfferedInput(m) }))) ? { keepRefused: FINDING_OFFERED_REFUSED } : {}),
     widget: entry.widget && settings.settings.ahead === undefined && !used.some(isOfferedInput) ? { template: entry.widget, metricIds: main, showTarget: entry.id === "reach-target" } : null,
   };
 }
