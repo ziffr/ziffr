@@ -64,6 +64,8 @@ Your spreadsheet fetches the numbers now and then, not the moment they change. E
 
 The address can only read, and shows only what you may see at that moment. Anyone who can open your spreadsheet may be able to read the address and the numbers, and the values pass through Google or Microsoft. You can have 5 addresses in a Workspace; the Metrics of one cannot be changed, so make a new one instead. Revoke an address on [Your profile](17-your-settings.md#your-spreadsheet-links). One that nobody read for 180 days ends by itself. The demo has none, and an Owner can [switch them off](16-workspace-settings.md#spreadsheet-links).
 
+Where [Offers](21-offered-metrics.md) are on, numbers other Workspaces of your Organisation offer you are listed below the table under **Offered to this Workspace**, each under the name of the Workspace that offers it. Pressing one opens its [read-only page](21-offered-metrics.md#its-page).
+
 ## Paste values from a spreadsheet
 
 **Paste values** in the Metrics list, or **Paste history** on a Metric's History tab, opens a page for values you already keep in a spreadsheet. Copy the cells in Excel, Google Sheets, LibreOffice or Numbers and press Ctrl+V (⌘V on a Mac) anywhere on the page, or paste them into the text box. Ziffr reads only the cells' text: no add-on and no connection to Microsoft or Google is needed.
