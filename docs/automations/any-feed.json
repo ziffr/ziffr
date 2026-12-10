@@ -5,7 +5,7 @@
       "parameters": {
         "content": "Any system to Ziffr: values\n\nWhat it does: on a schedule it asks Ziffr which periods already hold a value, takes the rows your system hands over, checks them, sends them to a Feed with a stable key, waits and tries again when Ziffr is down, and fails the run with the reason when a value is refused.\n\nFour things to do:\n1. Fill in the Settings node.\n2. Put your system in: replace the node \"Put your system here\" with your own nodes, ending in plain rows.\n3. Add a Header Auth credential for the Feed Key on What is filled and Send to Ziffr.\n4. Press Execute workflow once, then turn on the schedule.\n\nWhat it never does: hold your system's login for Ziffr, or send anything but rows (a metric, a value and a period).",
         "width": 460,
-        "height": 400
+        "height": 340
       },
       "id": "7a527aae-edf0-578b-ae04-a0bc0d50915f",
       "name": "Read me",
@@ -13,7 +13,7 @@
       "typeVersion": 1,
       "position": [
         -60,
-        -480
+        -420
       ]
     },
     {
@@ -322,7 +322,7 @@
     },
     {
       "parameters": {
-        "content": "Settings\n\nYour Ziffr address (the address you open Ziffr at) and the slug of the Metric (the last part of the Metric's address). Add a line here for each further Metric.",
+        "content": "Settings\n\nYour Ziffr address (the address you open Ziffr at) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.",
         "width": 210,
         "height": 190
       },
@@ -353,7 +353,7 @@
     {
       "parameters": {
         "content": "Put your system here\n\nReplace this node with your own nodes. Read only, and keep your system's login in an n8n credential, never in a node.\nThe node Figures after them must hand over plain rows: metric (the Metric's slug), value (a number) and, if you like, period (the period's first day, YYYY-MM-DD; without it the row is for the current period). At most 500 rows. Nothing else is sent.",
-        "width": 440,
+        "width": 430,
         "height": 190
       },
       "id": "bb36e1c3-9d91-5352-821b-45d1a0c93afd",
