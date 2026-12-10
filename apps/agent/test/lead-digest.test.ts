@@ -116,7 +116,7 @@ describe("the sender name", () => {
     expect(mailSender("a@ziffr.net", "n".repeat(100), "X").name).toHaveLength(60);
   });
   it("owner mails carry the name and no Reply-To", async () => {
-    const db = openDb(":memory:"), sent: any[] = [];
+    const db = openDb(":memory:"), sent: Array<{ from: unknown; replyTo?: unknown }> = [];
     await runDigest(db, { async sendMail(m) { sent.push(m); } }, { ...cfg, capUsd: 5 }, Date.now());
     expect(sent[0].from).toEqual({ name: "Ziffr Sales Agent", address: "chat@ziffr.net" });
     expect(sent[0].replyTo).toBeUndefined();
