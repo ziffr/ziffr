@@ -8,6 +8,7 @@ import { BRIEF_QUESTIONS, SECTION_HEADINGS } from "./brief-questions.js";
 import { checkShowcaseText, type CheckResult } from "./check.js";
 import { explain } from "./explain.js";
 import { githubAnnotations } from "./github-format.js";
+import { diffPlans, plan, planText, type ShowcasePlan } from "./plan.js";
 import { checkRepoConfig, folderProblem, REPO_CONFIG_FILE } from "./repo-config.js";
 import { handover } from "./handover.js";
 import { vocabulary } from "./vocabulary.js";
@@ -16,7 +17,7 @@ import { EXAMPLES, newFolder } from "./wrapper.js";
 /** What a command printed and how it ended: 0 when all is well, 1 when the file has mistakes, 2 when it was misused. */
 export type RunResult = { out: string[]; code: number };
 
-const USAGE = ["Usage:", "  showcase check <folder> [--json]   every mistake in the folder's showcase.json, at once", "  showcase check <folder> --format github   the same as GitHub annotations", "  showcase repo check [<root>] [--json] [--format github]   ziffr-showcase.yml at the repository root: every folder exists and holds a showcase.json, ids are short and unique, no secret", "  showcase vocabulary [--json]       every closed list a file may use", "  showcase handover <folder>         writes handover.md: the customer-facing document, from the verified file (never the brief, seeds or comments)", "  showcase explain <folder>          what the file will build, in plain words", `  showcase new <folder> [--from ${EXAMPLES.join("|")}] [--interview]   a new folder made from an example, with a TODO brief (--interview adds brief-interview.md: the questions as a checklist)`, "  showcase questions [--json]        the interview questions that build a brief, in the order to ask them", "  showcase run <folder> --as <admin email> [--id <id>]   check, build, verify, then print each made-up person's visit link; no browser (needs the database)", "  showcase gate <folder> --as <admin email> [--id <id>]   run, then the browser check of the built app: the last step before a Showcase is shared (exit 1 on any difference)", "  showcase doctor [--as <admin email>]   what is ready and what is not (needs the database)"];
+const USAGE = ["Usage:", "  showcase check <folder> [--json]   every mistake in the folder's showcase.json, at once", "  showcase check <folder> --format github   the same as GitHub annotations", "  showcase repo check [<root>] [--json] [--format github]   ziffr-showcase.yml at the repository root: every folder exists and holds a showcase.json, ids are short and unique, no secret", "  showcase vocabulary [--json]       every closed list a file may use", "  showcase handover <folder>         writes handover.md: the customer-facing document, from the verified file (never the brief, seeds or comments)", "  showcase explain <folder> [--json]   what the file will build, in plain words; --json is the structured plan (64 KB at most)", "  showcase diff <folder> <folder>    what two folders build differently, in plain words; offline", `  showcase new <folder> [--from ${EXAMPLES.join("|")}] [--interview]   a new folder made from an example, with a TODO brief (--interview adds brief-interview.md: the questions as a checklist)`, "  showcase questions [--json]        the interview questions that build a brief, in the order to ask them", "  showcase run <folder> --as <admin email> [--id <id>]   check, build, verify, then print each made-up person's visit link; no browser (needs the database)", "  showcase gate <folder> --as <admin email> [--id <id>]   run, then the browser check of the built app: the last step before a Showcase is shared (exit 1 on any difference)", "  showcase doctor [--as <admin email>]   what is ready and what is not (needs the database)"];
 
 /** Reads the folder's showcase.json; logo files are read only from the folder, never from outside it. */
 function readFolder(folder: string): { text: string; readFile: (p: string) => Uint8Array | undefined } | string {
@@ -85,6 +86,18 @@ function repoCheck(rootArg: string, json: boolean, github: boolean): RunResult {
   return { out, code: 1 };
 }
 
+/** `showcase diff <a> <b>`: both folders must be valid files; the answer is the sentences of `diffPlans`. */
+function diffFolders(a: string, b: string): RunResult {
+  const plans: ShowcasePlan[] = [];
+  for (const folder of [a, b]) {
+    const result = checkFolder(folder);
+    if (typeof result === "string") return { out: [result], code: 2 };
+    if (!result.ok || !result.expanded) return { out: [`${folder} has mistakes, so it cannot be compared yet. Run showcase check first.`, ...mistakeLines(folder, result)], code: 1 };
+    plans.push(plan(result.expanded));
+  }
+  return { out: diffPlans(plans[0]!, plans[1]!), code: 0 };
+}
+
 /** Runs the command with its arguments (without `node` and the script). */
 export function run(args: string[]): RunResult {
   if (args[0] === "new") {
@@ -105,6 +118,7 @@ export function run(args: string[]): RunResult {
   if (fi >= 0 && !github) return { out: USAGE, code: 2 };
   const plain = args.filter((a, i) => a !== "--json" && !(fi >= 0 && (i === fi || i === fi + 1)));
   if (plain[0] === "repo" && plain[1] === "check" && plain.length <= 3) return repoCheck(plain[2] ?? ".", json, github);
+  if (plain[0] === "diff") return plain.length === 3 ? diffFolders(plain[1]!, plain[2]!) : { out: USAGE, code: 2 };
   const [command, folder, ...rest] = plain;
   if (command === "questions" && folder === undefined) {
     if (json) return { out: [JSON.stringify(BRIEF_QUESTIONS, null, 2)], code: 0 };
@@ -137,7 +151,7 @@ export function run(args: string[]): RunResult {
       } catch { return notPlain; }
       return { out: [`Wrote ${folder}/handover.md. Read it before it goes to the customer; it holds no seed, comment or brief text.`], code: 0 };
     }
-    return { out: explain(result.expanded), code: 0 };
+    return { out: json ? [planText(plan(result.expanded))] : explain(result.expanded), code: 0 };
   }
   return { out: USAGE, code: 2 };
 }
