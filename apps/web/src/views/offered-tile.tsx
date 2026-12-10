@@ -20,7 +20,7 @@ export function OfferedTileBody({ tile, numberStyle }: { tile: OfferedTile; numb
     <div className="flex h-full min-w-0 flex-col justify-center gap-1 p-4">
       <p className="break-words text-sm text-muted-foreground">{metric.name}</p>
       <p className="break-words text-3xl font-semibold tabular-nums">{last ? formatValue(metric, last.value, numberStyle) : "No values yet"}</p>
-      <p className="break-words text-xs text-muted-foreground">Offered by {metric.source_workspace_name}{metric.owner_name ? `, owner ${metric.owner_name}` : ""}</p>
+      <p className="break-words text-xs text-muted-foreground print:hidden">Offered by {metric.source_workspace_name}{metric.owner_name ? `, owner ${metric.owner_name}` : ""}</p>
     </div>
   );
 }

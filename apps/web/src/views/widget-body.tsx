@@ -124,7 +124,7 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
     <div className="flex h-full min-h-0 min-w-0 flex-col">
       <div className="min-h-0 flex-1">{node}</div>
       {stripOf && <div className="shrink-0 px-3 pb-1"><CompareStrip metric={stripOf} data={d} keys={widget.settings.compare ?? DEFAULT_COMPARE} target={false} full={widget.settings.fullPeriods} /></div>}
-      <p className="shrink-0 break-words px-3 pb-1 text-[11px] text-muted-foreground">Offered by {over.sources.join(", ")}{over.unavailable ? `. ${over.unavailable} not available` : ""}</p>
+      <p className="shrink-0 break-words px-3 pb-1 text-[11px] text-muted-foreground print:hidden">Offered by {over.sources.join(", ")}{over.unavailable ? `. ${over.unavailable} not available` : ""}</p>
     </div>
   ) : node;
   const m = mm[0];
