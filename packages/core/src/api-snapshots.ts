@@ -5,6 +5,7 @@
 // over. A key never shows, deletes or rewrites a Snapshot: that stays with people.
 import { assertCan, assertScope, Forbidden, Refused, type KeyActor, creatorOf } from "./actor";
 import { noteOf, Unusable, type ApiNote } from "./api-dashboards";
+import { closedForOutsiders } from "./derived-offered";
 import { listSnapshots, openSnapshot, takeSnapshot, type SnapshotSummary } from "./snapshots";
 import { SNAPSHOT_PERIOD_KINDS, type SnapshotPeriodKind } from "./snapshot-periods";
 import { widgetMetricIds } from "./widget-metrics";
@@ -46,8 +47,13 @@ export async function listSnapshotsWithKey(actor: KeyActor, dashboardId: number)
 export async function getSnapshotWithKey(actor: KeyActor, snapshotId: number): Promise<ApiSnapshot> {
   assertScope(actor, "dashboards:read");
   const s = await openSnapshot(creatorOf(actor), Number(snapshotId));
-  const slugOf = new Map(s.data.metrics.map((m) => [m.id, m.slug]));
-  const widgets = s.widgets.map((w) => {
+  // A program is an outsider (spec 0104 decision 4): a Metric calculated over offered numbers whose Offers lack Beyond members is judged live
+  // and left out as if it never existed: its values and name, and any widget that draws it, uncounted. A failed check throws, never "open".
+  const closed = await closedForOutsiders(creatorOf(actor).workspaceId, s.data.metrics.map((m) => m.id));
+  const open = s.data.metrics.filter((m) => !closed.has(m.id));
+  const openSlugs = new Set(open.map((m) => m.slug));
+  const slugOf = new Map(open.map((m) => [m.id, m.slug]));
+  const widgets = s.widgets.filter((w) => !widgetMetricIds(w.metric_ids ?? [], w.settings).some((m) => closed.has(m))).map((w) => {
     const settings = (w.settings ?? {}) as Record<string, unknown>;
     const words: Record<string, string> = {};
     if (TEMPLATES[w.template]?.kind === "story") for (const k of ["kicker", "headline", "subline", "footnote", "source"]) if (typeof settings[k] === "string" && settings[k]) words[k] = settings[k] as string;
@@ -56,8 +62,8 @@ export async function getSnapshotWithKey(actor: KeyActor, snapshotId: number): P
   return {
     ...summaryOf(s), name: s.name, intro: s.intro, hiddenWidgets: s.hiddenParts, widgets,
     // Data was cut to the Metrics the creator sees now; the unit is the one the Snapshot kept.
-    metrics: s.data.metrics.map((m) => ({ slug: m.slug, name: m.name, unit: m.unit, values: (s.data.series[m.slug] ?? []).slice(-SNAPSHOT_VALUES_PER_METRIC).map((p) => ({ period: p.period, value: p.value })) })),
-    corrections: s.corrections.map((c) => ({ metric: c.slug, period: c.period, was: c.was, now: c.now })),
+    metrics: open.map((m) => ({ slug: m.slug, name: m.name, unit: m.unit, values: (s.data.series[m.slug] ?? []).slice(-SNAPSHOT_VALUES_PER_METRIC).map((p) => ({ period: p.period, value: p.value })) })),
+    corrections: s.corrections.filter((c) => openSlugs.has(c.slug)).map((c) => ({ metric: c.slug, period: c.period, was: c.was, now: c.now })),
   };
 }
 
