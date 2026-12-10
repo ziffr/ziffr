@@ -26,9 +26,11 @@ A Derived Metric may name a period **longer** than its inputs' period (day to we
 1. All inputs share one period, as today. It may be **shorter than or equal to** the Derived Metric's own; never longer ("A week's value cannot be split into days").
 2. When shorter, every input must have an Aggregation other than none (the check that already exists for Display Periods), and the formula may not use `prev` or `change` (they read the period before; mixing is refused to keep one meaning).
 3. A span counts once at least half of its input periods have values, as for Display Periods (`combined` in `display-periods.ts`), so that a week with one daily value is not a weekly average. One function decides this for both uses; no second copy of the half rule.
-4. A period still running has no value until it is over (a weekly average of three days would be a number nobody asked for). Open point 1.
+4. A period still running has no value until it is over (a weekly average of three days would be a number nobody asked for). Decided by the owner on 2026-12-10: yes.
 5. Year starts: a quarter or year depends on the Workspace's Fiscal Year start, so `buildSeries` needs it passed in (today it has none).
 6. A Derived Metric stays one level deep: a weekly Derived Metric cannot be an input of another (`inputsProblem` already says so).
+7. A week that crosses a month end belongs to the month that contains most of its days (four or more of its seven). A week cannot split evenly, so there are no ties for weeks; for any other span that could tie, the month of its first day wins. Decided by the owner on 2026-12-10. The build ticket checks whether the Display Period rule already does this and, if it counts by the first day, changes both together so there is one rule.
+8. A starter kit may not carry anything the new-Metric form refuses, and the form may not offer anything the kit check refuses. Both call ONE validation function in the core, so they cannot disagree. A test fails if a kit can carry something the form refuses, or the other way round. Decided by the owner on 2026-12-10.
 
 ### Visibility (unchanged, to be tested)
 
@@ -44,11 +46,14 @@ The plain-words refusal replaces the current one: "Its inputs are counted by wee
 
 1. **Core rule and series.** Relax `inputsProblem` and `checkFormula` as above, add the combining step in `derivedSeries` (pass the Fiscal Year start into `buildSeries`), reuse `combined`. Unit tests in `derived.test.ts` and `formula.test.ts` (weekly average of daily values, sum, last, half rule, a running week, none refused, shorter refused, `prev` refused). This is a calculation: Stryker on the changed lines (95 %). Needs the glossary entry "Derived Metric" changed in the same change.
 2. **Every reader.** Check each of the eight readers listed above against the new rule (Front page, formula tree, What-if, export, Metric page, widgets, Display Periods of a weekly Derived Metric, stored Calculated values over offered numbers, spec 0104). Tests per reader; a visibility test that a Derived Metric still shows values only to those who may see its inputs. Opus review.
-3. **Starter kit check and install.** `checkPackFormula` and the export check in `packages/pack`, install in `packages/core`, the preview sentence with the Metric count including calculated ones (Workspace Limit), a database test that installs a weekly Derived Metric from a daily one, one that the check refuses a shorter period and one with Aggregation none. Regenerate the schema. Guide chapter and a release note.
-4. **Daily check-in starter kit.** Add the weekly averages of Mood, Energy, Stress, Sleep and Exercise (five daily and five weekly is ten Metrics, the Free plan's limit); move Water, Weight and "Something good happened" out of the default into an optional starter kit. Blocked by 1 to 3.
+3. **Longer period in the new-Metric form.** When a person creates a Derived Metric, the form lets them choose a period longer than the inputs' and how to combine them (for example add up or average, taken from each input's own Aggregation), with the same rules and the same plain-words refusals as the starter kit check. Uses the one shared check from rule 8. Follows `docs/guides/phone-screens.md` (Route Tier, 390 and 320 wide, light and dark, 44 px taps, 16 px fields); plain words, no jargon. Blocked by 1; ships before any starter kit uses the feature. Guide chapter and a release note.
+4. **Starter kit check and install.** `checkPackFormula` and the export check in `packages/pack`, install in `packages/core`, the preview sentence with the Metric count including calculated ones (Workspace Limit), a database test that installs a weekly Derived Metric from a daily one, one that the check refuses a shorter period and one with Aggregation none. Regenerate the schema. Guide chapter and a release note.
+5. **Daily check-in starter kit.** Add the weekly averages of Mood, Energy, Stress, Sleep and Exercise (five daily and five weekly is ten Metrics, the Free plan's limit); move Water, Weight and "Something good happened" out of the default into an optional starter kit. Blocked by 1 to 4.
 
-## Open points for the owner
+## Decisions of the owner (2026-12-10)
 
-1. Is a running week shown as "so far" or left out until it is over? Recommended: left out, as a weekly number should be a whole week's. Display Periods already say "to date" for the running span; a stored Metric value should not.
-2. A monthly total of a daily Metric as its own Metric with its own Target (step 2 of the issue): same build, offered in the new-Metric flow as "Add up by month"? Recommended: allow it in the flow, no new screen.
-3. Weeks that cross a month end belong to the month they start in (as for Display Periods). Confirmed here only by reuse; say if a monthly Derived Metric of a weekly one should differ.
+1. A running week (a period not yet over) shows no value until it is over. Display Periods keep saying "to date"; a stored Metric value does not.
+2. A starter kit may not allow a setting the normal new-Metric form does not. So the form offers the longer period and how to combine, in the same release (build ticket 3), under one shared check (rule 8).
+3. A week that crosses a month end belongs to the month that contains most of its days; if a span ties, the month of its first day (rule 7).
+
+No open points remain.
