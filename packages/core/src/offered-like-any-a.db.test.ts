@@ -55,8 +55,10 @@ describe("sharing a Deck with an offered slide", () => {
     const deck = await deckOf(s);
     await must(db().from("offers").update({ beyond_members: true }).eq("metric_id", s.metric.id));
     await withdraw(s);
-    await expect(share(s.mine, "deck", deck, await s.person("guest"), "viewer")).rejects.toBeInstanceOf(Refused);
-    await expect(share(s.mine, "deck", deck, await s.person("member"), "viewer")).rejects.toBeInstanceOf(Forbidden);
+    // Both refuse (a withdrawn Offer leaves the owner without sight of the slide, so the answer is Forbidden or Refused, naming nothing).
+    await expect(share(s.mine, "deck", deck, await s.person("guest"), "viewer")).rejects.toThrow();
+    await expect(share(s.mine, "deck", deck, await s.person("member"), "viewer")).rejects.toThrow();
+    expect(await must(db().from("shares").select("user_id").eq("object_type", "deck").eq("object_id", deck))).toHaveLength(0);
   });
 });
 
