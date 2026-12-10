@@ -199,9 +199,9 @@ function formulaByName(formula: string | null, names: Map<string, string>): stri
   return formula === null ? null : formula.replace(/\{([^}]+)\}/g, (all, k: string) => (names.has(k) ? `{${names.get(k)}}` : all));
 }
 
-/** Reads the live Showcase and compares it with the file; changes nothing. The caller has checked who may and that Showcases are on.
- * `ctx.now` must be the day the Showcase was built (a Metric's newest period is that day's). */
-export async function verifyLive(showcase: string, file: ExpandedShowcase, ctx: CompileContext): Promise<VerifyReport> {
+/** What the file says, compiled exactly as the Runner compiles it: every Workspace as a side, the Offers, and the compiled records
+ * (the browser conformance run reads what a person should see from these, never from numbers copied by hand). Pure. */
+export function expectedOf(showcase: string, file: ExpandedShowcase, ctx: CompileContext): { compiled: CompiledWorkspace[]; sides: SideWorkspace[]; offers: SideOffer[]; notMade: number } {
   const compiled = file.workspaces.map((w) => compileWorkspace(file, w, ctx));
   const sides = file.workspaces.map((w, i) => {
     const side = expectedWorkspace(showcase, compiled[i]!, w);
@@ -209,6 +209,13 @@ export async function verifyLive(showcase: string, file: ExpandedShowcase, ctx: 
     return { ...side, metrics: side.metrics.map((m) => ({ ...m, formula: formulaByName(m.formula, names) })) };
   });
   const { offers, notMade } = expectedOffers(file, compiled, sides);
+  return { compiled, sides, offers, notMade };
+}
+
+/** Reads the live Showcase and compares it with the file; changes nothing. The caller has checked who may and that Showcases are on.
+ * `ctx.now` must be the day the Showcase was built (a Metric's newest period is that day's). */
+export async function verifyLive(showcase: string, file: ExpandedShowcase, ctx: CompileContext): Promise<VerifyReport> {
+  const { sides, offers, notMade } = expectedOf(showcase, file, ctx);
   const expected: SideShowcase = { organisation: file.organisation.name.slice(0, 120), workspaces: sides, offers, workspaceCount: file.workspaces.length };
 
   const orgs = await read<Row[]>(db().from("organisations").select("id, name").eq("showcase_id", showcase), "The Organisation");

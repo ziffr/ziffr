@@ -65,8 +65,8 @@ function canon(v: unknown): string {
   return JSON.stringify(v) ?? "undefined";
 }
 
-/** Counts items and collects differences. */
-class Tally {
+/** Counts items and collects differences (also used by the browser comparison, showcase-conformance-compare.ts). */
+export class Tally {
   readonly compared: Record<string, number> = {};
   readonly differences: Difference[] = [];
   /** One item: expected and found must be the same. */
