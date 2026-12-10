@@ -32,7 +32,7 @@ function made(a: Asked, fills: number[][]): { widget: FrameWidget; size: { w: nu
 }
 
 /** Returns a window to render (it opens the side panel) and ask(): the fills for a template, or null when cancelled. */
-export function useSlotFill(data: CanvasData, dashboardId?: number) {
+export function useSlotFill(data: CanvasData, dashboard?: { id: number } | null) {
   const [state, setState] = useState<Ask | null>(null);
   const asks = useRef(0);
 
@@ -75,7 +75,7 @@ export function useSlotFill(data: CanvasData, dashboardId?: number) {
       description={(state.asked.kind === "team" ? state.asked.t.description : builtin(state.asked).blurb) || undefined}
       onClose={() => finish(state, null)}
     >
-      <SlotForm asked={state.asked} initial={state.fills} data={data} dashboardId={dashboardId} onDone={(f) => finish(state, f)} />
+      <SlotForm asked={state.asked} initial={state.fills} data={data} dashboardId={dashboard?.id} onDone={(f) => finish(state, f)} />
     </SlideOverWindow>
   );
 
