@@ -13,3 +13,4 @@ export { LIMITS, SHAPES, SOURCES, SHAPE_MEANING, SHOWCASE_FORMAT, vocabulary, WO
 export { doctorLines, EXAMPLES, OFFERS_OFF_MESSAGE, newFolder, peopleToVisit, scaffoldBrief, scaffoldFile, type DoctorFacts, type VisitPerson } from "./wrapper.js";
 export { escapeData, escapeMarkdown, escapeProperty, githubAnnotations } from "./github-format.js";
 export { checkRepoConfig, folderProblem, REPO_CONFIG_FILE, REPO_ID_MAX, type RepoCheckResult, type RepoConfig, type RepoShowcase } from "./repo-config.js";
+export { diffPlans, plan, planText, PLAN_BYTES, PLAN_FORMAT, type ShowcasePlan } from "./plan.js";
