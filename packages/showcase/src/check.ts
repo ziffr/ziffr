@@ -8,7 +8,7 @@ import { ExpandedFileSchema, type ExpandedShowcase } from "./format.js";
 import { expandLoops, type Mistake, type Origin } from "./expand.js";
 import { lineOfPath, readJsonText } from "./json-text.js";
 import { PACK_CATALOG } from "./catalog.generated.js";
-import { CATALOG_KEYS, LIMITS, STANDARD_THEMES, WORKSPACE_LIMIT } from "./vocabulary.js";
+import { CATALOG_KEYS, LIMITS, PACK_IDS, STANDARD_THEMES, WORKSPACE_LIMIT } from "./vocabulary.js";
 import { resolveShares } from "./owners.js";
 import { didYouMean, quoted } from "./words.js";
 
@@ -111,6 +111,7 @@ const SECRET_VALUES: [RegExp, string][] = [
   [/\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{16,}/, "an Authorization header"],
   [/https?:\/\/[^\s/]*:[^\s/@]+@/, "an address with a password in it"],
   [/https?:\/\/[^\s]*(?:hooks?\.|webhook|\/hooks\/|\/services\/T[A-Z0-9]+\/B)/i, "a webhook address"],
+  [/\bzk_[0-9a-f]{12}_[A-Za-z0-9_-]{16,}/, "a Feed Key or an Access Key"],
   [/\b[A-Za-z0-9_-]{40,}\b/, "a long unbroken string that looks like a key"],
 ];
 
@@ -354,6 +355,31 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
       if (kind) kinds.add(kind);
       strings(c.metrics).forEach((m, j) => metricRef(m, `.connectors[${i}].metrics[${j}]`));
       if (c.program !== undefined && kind !== "crm-feed") add(k, `.connectors[${i}].program`, { message: "`program` belongs to a crm-feed.", fix: "Remove it, or make the kind crm-feed." });
+    });
+
+    // Packs: only those that come with Ziffr (free, without code). A paid Pack or one from the Marketplace is not installed by a file.
+    const packSeen = new Set<string>();
+    list(w.packs, LIMITS.packsPerWorkspace).forEach((p, i) => {
+      const id = typeof p.pack === "string" ? p.pack : undefined;
+      if (id === undefined) return;
+      if (!PACK_IDS.includes(id)) {
+        const dym = didYouMean(id, PACK_IDS);
+        add(k, `.packs[${i}].pack`, { message: `“${s80(id)}” is not a Pack that comes with Ziffr.${id.includes("/") && !id.startsWith("ziffr/") ? " A paid Pack or one from the Marketplace is never installed by a file." : ""}`, allowed: PACK_IDS.slice(0, 60), ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${s80(dym)}”.` : "Name one of the Packs that come with Ziffr." });
+      } else if (packSeen.has(id)) add(k, `.packs[${i}].pack`, { message: `The Workspace lists “${s80(id)}” twice.`, fix: "List each Pack once." });
+      packSeen.add(id);
+    });
+
+    // Feeds: configured, never with a key; each Metric is named by its id and a Metric has one Feed.
+    const feedNames = new Set<string>(), feedMetrics = new Set<string>();
+    list(w.feeds, LIMITS.feedsPerWorkspace).forEach((f, i) => {
+      const fname = typeof f.name === "string" ? f.name : undefined;
+      if (fname !== undefined && feedNames.has(fname)) add(k, `.feeds[${i}].name`, { message: `The Workspace lists the Feed “${s80(fname)}” twice.`, fix: "Give each Feed its own name." });
+      if (fname !== undefined) feedNames.add(fname);
+      strings(f.metrics).forEach((m, j) => {
+        metricRef(m, `.feeds[${i}].metrics[${j}]`);
+        if (feedMetrics.has(m)) add(k, `.feeds[${i}].metrics[${j}]`, { message: `The Metric “${s80(m)}” is named by two Feeds.`, fix: "Let one Feed bring each Metric." });
+        feedMetrics.add(m);
+      });
     });
 
     // Workflows, Stand-ins, Alerts and history (spec 0098, widening B): all records and intent, nothing is sent.

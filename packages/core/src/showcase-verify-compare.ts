@@ -36,8 +36,10 @@ export type SideWorking = {
 export type SideShare = { of: string; with: string; role: string };
 /** One dashboard: its name and, widget by widget in order, the view and the names of its Metrics. */
 export type SideDashboard = { name: string; widgets: { view: string; metrics: string[] }[] };
-/** What a made-up person sees: the names of the Metrics and dashboards. */
-export type SideSeen = { metrics: string[]; dashboards: string[] };
+/** One deck: its name, its owner's address (null: the Workspace's Owner) and, slide by slide, the Metrics of its widgets. */
+export type SideDeck = { name: string; owner: string | null; slides: string[][] };
+/** What a made-up person sees: the names of the Metrics, dashboards and decks. */
+export type SideSeen = { metrics: string[]; dashboards: string[]; decks?: string[] };
 /** One Workspace as expected or found. */
 export type SideWorkspace = {
   slug: string; name: string; timeZone: string; yearStart: number; acceptsOffers: boolean;
@@ -45,6 +47,11 @@ export type SideWorkspace = {
   groups: { name: string; members: string[] }[];
   metrics: SideMetric[];
   dashboards: SideDashboard[];
+  decks?: SideDeck[];
+  /** Packs installed by the file: id, version, where from, and how many catalog entries and templates it made. */
+  packs?: { pack: string; version: string; source: string; catalog: number; templates: number }[];
+  /** Simulated Feeds: the name and the Metrics it is the Submitter of. No key is read or compared. */
+  feeds?: { name: string; metrics: string[] }[];
   shares: SideShare[];
   /** By the person's address. Found: read through the core as that person. */
   seen: Record<string, SideSeen>;
@@ -190,6 +197,24 @@ function compareWorkspace(t: Tally, e: SideWorkspace, f: SideWorkspace): void {
     });
   }
 
+  const fpk = byKey(t, "Packs", `${at}.packs`, f.packs ?? [], (p) => p.pack);
+  for (const k of t.keys("Packs", `${at}.packs`, (e.packs ?? []).map((p) => p.pack), [...fpk.keys()])) {
+    const ep = (e.packs ?? []).find((p) => p.pack === k)!, got = fpk.get(k)!;
+    for (const field of ["version", "source", "catalog", "templates"] as const) t.one("Packs", `${at}.packs[${k}].${field}`, ep[field], got[field]);
+  }
+  const ff = byKey(t, "Feeds", `${at}.feeds`, f.feeds ?? [], (x) => x.name);
+  for (const k of t.keys("Feeds", `${at}.feeds`, (e.feeds ?? []).map((x) => x.name), [...ff.keys()])) {
+    t.one("Feeds", `${at}.feeds[${k}].metrics`, (e.feeds ?? []).find((x) => x.name === k)!.metrics, ff.get(k)!.metrics);
+  }
+
+  const fk = byKey(t, "Decks", `${at}.decks`, f.decks ?? [], (d) => d.name);
+  for (const k of t.keys("Decks", `${at}.decks`, (e.decks ?? []).map((d) => d.name), [...fk.keys()])) {
+    const ed = (e.decks ?? []).find((d) => d.name === k)!, got = fk.get(k)!;
+    t.one("Decks", `${at}.decks[${k}].owner`, ed.owner, got.owner);
+    t.one("Slides", `${at}.decks[${k}].slides.length`, ed.slides.length, got.slides.length);
+    ed.slides.forEach((metrics, i) => t.one("Slides", `${at}.decks[${k}].slides[${i}].metrics`, metrics, got.slides[i]));
+  }
+
   const line = (s: SideShare) => `${s.of} with ${s.with} as ${s.role}`;
   t.keys("Shares", `${at}.shares`, e.shares.map(line), f.shares.map(line));
 
@@ -198,6 +223,7 @@ function compareWorkspace(t: Tally, e: SideWorkspace, f: SideWorkspace): void {
     const want = e.seen[person.email] ?? { metrics: [], dashboards: [] }, got = f.seen[person.email] ?? { metrics: [], dashboards: [] };
     t.keys("Seen Metrics", `${at}.sees[${person.email}].metrics`, want.metrics, got.metrics);
     t.keys("Seen dashboards", `${at}.sees[${person.email}].dashboards`, want.dashboards, got.dashboards);
+    t.keys("Seen decks", `${at}.sees[${person.email}].decks`, want.decks ?? [], got.decks ?? []);
   }
 
   if (e.working) compareWorking(t, at, e.working, f.working);

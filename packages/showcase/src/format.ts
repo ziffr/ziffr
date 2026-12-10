@@ -89,7 +89,7 @@ export const DeckSchema = z.strictObject({
   name,
   template: oneOf(DECK_TEMPLATES).optional().describe("A Deck Template name. Either this or `widgets`."),
   widgets: z.array(WidgetSchema).min(1).max(LIMITS.widgetsPerDashboard).optional(),
-  owner: slug.optional().describe("The id of the person who owns it. Decks are not built yet."),
+  owner: slug.optional().describe("The id of the person who owns it. Without one, the Workspace's Owner does."),
 });
 
 /** An Offer: some of this Workspace's Metrics offered to other Workspaces of the Organisation. */
@@ -106,6 +106,18 @@ export const ConnectorSchema = z.strictObject({
   metrics: z.array(slug).max(LIMITS.metricsPerWorkspace).optional().describe("Metric ids it carries."),
   program: name.optional().describe("For a crm-feed: the name of the program on the other side, such as an n8n flow."),
   guide: z.string().regex(/^https:\/\/[^\s]{1,200}$/, "an https address").optional().describe("A link to the program's set-up guide."),
+});
+
+/** A Pack the file installs: one of those that come with Ziffr, by id. Never a paid Pack, never one from the Marketplace. */
+export const PackInstallSchema = z.strictObject({
+  pack: z.string().min(3).max(100).describe("The id of a Pack that comes with Ziffr, such as ziffr/saas-metrics. A paid Pack or one from the Marketplace is refused."),
+});
+
+/** A simulated Feed: a configured Feed that takes values for some Metrics. It has no Feed Key and nothing can post to it. */
+export const FeedSchema = z.strictObject({
+  name,
+  system: text.optional().describe("The system it stands for, in a sentence, such as a CRM."),
+  metrics: z.array(slug).min(1).max(LIMITS.metricsPerWorkspace).describe("Metric ids it is the Submitter of. Their values are the file's own."),
 });
 
 /** A Theme: a look. Colours, three fonts and a logo file of the folder. */
@@ -232,6 +244,8 @@ export const WorkspaceSchema = z.strictObject({
   offers: z.array(OfferSchema).max(LIMITS.offersPerWorkspace).optional(),
   acceptsOffers: z.boolean().optional().describe("Whether this Workspace takes Offers from the others. Default false."),
   connectors: z.array(ConnectorSchema).max(LIMITS.connectorsPerWorkspace).optional(),
+  packs: z.array(PackInstallSchema).max(LIMITS.packsPerWorkspace).optional().describe("Packs of Ziffr's own to install, as a person would from the Packs page."),
+  feeds: z.array(FeedSchema).max(LIMITS.feedsPerWorkspace).optional().describe("Simulated Feeds: configured, with no key; nothing can post to them."),
   workflows: z.array(WorkflowSchema).max(LIMITS.workflowsPerWorkspace).optional().describe("Workflows made-up people follow. Nothing is started: no Approval, no message."),
   standIns: z.array(StandInSchema).max(LIMITS.standInsPerWorkspace).optional(),
   alerts: z.array(AlertSchema).max(LIMITS.alertsPerWorkspace).optional(),
@@ -269,6 +283,7 @@ export type ShowcaseWorkspace = z.infer<typeof WorkspaceSchema>;
 /** One Metric of a Workspace. */
 export type ShowcaseMetric = z.infer<typeof MetricSchema>;
 /** One Workflow of a Workspace. */
+export type ShowcaseFeed = z.infer<typeof FeedSchema>;
 export type ShowcaseWorkflow = z.infer<typeof WorkflowSchema>;
 /** One Stand-in of a Workspace. */
 export type ShowcaseStandIn = z.infer<typeof StandInSchema>;

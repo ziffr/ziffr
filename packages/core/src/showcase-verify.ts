@@ -4,15 +4,17 @@
 // functions as that person (visibleMetricIds, visibleDashboards); what no person can see (Shares as rows, Offers, Themes, the
 // Organisation) is read with the service role. The caller has checked who may (the Runner's `verifyShowcase`).
 import type { ExpandedShowcase } from "@ziffr/showcase";
-import { getGroups, visibleDashboards, visibleMetricIds } from "./access";
+import { getGroups, visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
 import { db } from "./db";
-import { compareShowcase, type NotCompared, type SideDashboard, type SideMetric, type SideOffer, type SideShare, type SideShowcase, type SideWorking, type SideWorkspace, type VerifyReport } from "./showcase-verify-compare";
+import { compareShowcase, type NotCompared, type SideDashboard, type SideDeck, type SideMetric, type SideOffer, type SideShare, type SideShowcase, type SideWorking, type SideWorkspace, type VerifyReport } from "./showcase-verify-compare";
 import { compileWorkspace, type CompileContext, type CompiledWorkspace } from "./showcase-compile";
 import { otherNamesFrom } from "./other-names";
 import { openRows } from "./sealed-columns";
 import { openWorkflowRows } from "./workflow-rows";
 import { readLinks, readTags } from "./tag-rows";
 import { getMetrics, getObservations } from "./workspace-data";
+import { bundledPacks } from "./included-packs";
+import { storedItems } from "./packs";
 
 type Row = Record<string, unknown>;
 
@@ -92,23 +94,30 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
     const ordered = r.dashboard.widgets.map((wd, i) => ({ wd, i })).sort((a, b) => a.wd.y - b.wd.y || a.wd.x - b.wd.x || a.i - b.i);
     dashboards.push({ name: r.dashboard.name, widgets: ordered.map(({ wd }) => ({ view: wd.view, metrics: wd.slots.map((s) => nameOf.get(r.slots[s]![0]!) ?? r.slots[s]![0]!) })) });
   });
+  const deckOwner = (i: number): string | null => { const o = c.decks[i]?.owner; return o ? email.get(o) ?? null : null; };
+  const decks: SideDeck[] = c.records.flatMap((r) => (r.kind === "deck" ? [{ name: r.deck.name, slides: r.deck.slides.map((sl) => sl.shapes.flatMap((sh) => (sh.shape === "widget" ? [nameOf.get(r.slots[sh.slots[0]!]![0]!) ?? "?"] : []))) }] : [])).map((d, i) => ({ ...d, owner: deckOwner(i) }));
+  const deckAt = new Map(c.records.flatMap((r) => (r.kind === "deck" ? [[r.id, r.deck.name] as const] : [])));
   // A dashboard's id in `shares` is its position in the file's list, as the compiler labels it.
   const dashboardAt = new Map(c.records.flatMap((r) => (r.kind === "dashboard" ? [[r.id, r.dashboard.name] as const] : [])));
 
   const shares: SideShare[] = [];
-  const sharedWith = new Map<string, { metrics: Set<string>; dashboards: Set<string> }>(c.people.map((p) => [email.get(p.id)!, { metrics: new Set(), dashboards: new Set() }]));
+  const sharedWith = new Map<string, { metrics: Set<string>; dashboards: Set<string>; decks: Set<string> }>(c.people.map((p) => [email.get(p.id)!, { metrics: new Set(), dashboards: new Set(), decks: new Set() }]));
   const groupMembers = new Map(c.groups.map((g) => [g.name, g.members.map((m) => email.get(m)!)] as const));
   for (const s of c.shares) {
-    if (s.of.kind === "deck") continue;
     const target = s.of;
-    const of = s.of.kind === "metric" ? `metric:${nameOf.get(s.of.id) ?? s.of.id}` : `dashboard:${dashboardAt.get(`dashboard-${s.of.index}`)}`;
+    const of = s.of.kind === "metric" ? `metric:${nameOf.get(s.of.id) ?? s.of.id}` : s.of.kind === "deck" ? `deck:${deckAt.get(`deck-${s.of.index}`)}` : `dashboard:${dashboardAt.get(`dashboard-${s.of.index}`)}`;
     const people = s.with.kind === "person" ? [email.get(s.with.id)!] : groupMembers.get(s.with.id) ?? [];
     shares.push({ of, with: s.with.kind === "person" ? `person:${email.get(s.with.id)}` : `group:${s.with.id}`, role: s.role });
     for (const p of people) {
       const seen = sharedWith.get(p);
       if (!seen) continue;
       if (target.kind === "metric") seen.metrics.add(nameOf.get(target.id) ?? target.id);
-      else {
+      else if (target.kind === "deck") {
+        const dn = deckAt.get(`deck-${target.index}`)!;
+        seen.decks.add(dn);
+        // A built deck's slides are laid out on its first opening, so until then sharing it shows its recipients no Metric
+        // (the core reckons Metric access from the opened document): only the deck itself is seen.
+      } else {
         const dname = dashboardAt.get(`dashboard-${target.index}`)!;
         seen.dashboards.add(dname);
         // A person who is shown a dashboard sees the Metrics on it.
@@ -122,14 +131,21 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
     const mine = new Set(sharedWith.get(e)!.metrics);
     // The owner sees a Metric, and so does a person it asks for values (a submitter).
     for (const m of metrics) if (m.owner === e || m.submitters?.includes(e)) mine.add(m.name);
-    seen[e] = { metrics: [...mine], dashboards: [...sharedWith.get(e)!.dashboards] };
+    const mineDecks = new Set(sharedWith.get(e)!.decks);
+    for (const d of decks) if (d.owner === e) mineDecks.add(d.name);
+    seen[e] = { metrics: [...mine], dashboards: [...sharedWith.get(e)!.dashboards], decks: [...mineDecks] };
   }
 
   return {
     slug: c.slug, name: w.name, timeZone: c.timeZone, yearStart: c.yearStart, acceptsOffers: w.acceptsOffers === true,
     people: c.people.map((p) => ({ email: email.get(p.id)!, name: p.name, role: roleOf.get(p.id)! })),
     groups: c.groups.map((g) => ({ name: g.name, members: g.members.map((m) => email.get(m)!) })),
-    metrics, dashboards, shares, seen,
+    metrics, dashboards, decks, shares, seen,
+    packs: c.packs.map((id) => {
+      const b = bundledPacks().get(id), stored = b ? storedItems(b.pack) : null;
+      return { pack: id, version: b?.pack.version ?? "?", source: "included", catalog: stored?.catalog.length ?? -1, templates: stored?.templates.length ?? -1 };
+    }),
+    feeds: c.feeds.map((f) => ({ name: f.name, metrics: f.metrics.map((m) => nameOf.get(m) ?? m) })),
     theme: { name: c.theme.name, tokens: c.theme.tokens as Record<string, unknown>, logo: (c.theme.slides.logo as string | null) ?? null },
     working: expectedWorking(c, email, nameOf),
   };
@@ -192,7 +208,7 @@ async function liveWorking(id: string, emailOf: Map<string, string>, metrics: { 
 /** The live side of one stored Workspace. */
 async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[]): Promise<SideWorkspace> {
   const id = row.id as string;
-  const [profiles, memberships, groups, metrics, observations, dashboards, widgets, shares, themes, seriesRows, tagRows, tagLinks, tokenRows] = await Promise.all([
+  const [profiles, memberships, groups, metrics, observations, dashboards, widgets, shares, themes, seriesRows, tagRows, tagLinks, tokenRows, deckRows, deckTemplates, installRows, feedRows, packTemplateRows, packCatalogRows] = await Promise.all([
     read<Row[]>(db().from("profiles").select("id, name, email").eq("made_up_in", id), "The people"),
     read<Row[]>(db().from("memberships").select("user_id, role").eq("workspace_id", id), "The people's roles"),
     getGroups(id, true),
@@ -206,6 +222,12 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     readTags(id),
     readLinks(id),
     read<Row[]>(db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", id).range(0, 49999), "The submitters"),
+    read<Row[]>(db().from("decks").select("id, name, owner_id, document").eq("workspace_id", id).order("id"), "The decks"),
+    read<Row[]>(db().from("team_templates").select("id, body").eq("workspace_id", id).eq("kind", "deck"), "The Deck Templates"),
+    read<Row[]>(db().from("pack_installs").select("id, pack_id, version, source").eq("workspace_id", id).order("id"), "The Pack installs"),
+    read<Row[]>(db().from("feeds").select("person_id, name").eq("workspace_id", id).is("deleted_at", null).order("name"), "The Feeds"),
+    read<Row[]>(db().from("team_templates").select("pack_install_id").eq("workspace_id", id).not("pack_install_id", "is", null), "The Pack templates"),
+    read<Row[]>(db().from("catalog_metrics").select("pack_install_id").eq("workspace_id", id).not("pack_install_id", "is", null), "The Pack catalog entries"),
   ]);
   const series = await openRows("series_values", id, seriesRows);
   // getMetrics leaves Other Names out (they are read on their own); the stored column is opened here.
@@ -215,6 +237,14 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
   const groupName = new Map(groups.map((g) => [g.id, g.name] as const));
   const metricName = new Map(metrics.map((m) => [m.id, m.name] as const));
   const dashboardName = new Map(dashboards.map((d) => [d.id as number, d.name as string]));
+  const deckName = new Map(deckRows.map((d) => [d.id as number, d.name as string]));
+  // A deck's slides are laid out on its first opening: until then it is its Deck Template's slides and the Metrics filling the Slots.
+  const sideDecks: SideDeck[] = deckRows.map((d) => {
+    const seed = ((d.document ?? {}) as { importSeed?: { template?: number; fills?: number[][] } }).importSeed;
+    const body = deckTemplates.find((t) => t.id === seed?.template)?.body as { slides?: { shapes?: { widget?: { metricSlots?: number[] } }[] }[] } | undefined;
+    const slides = (body?.slides ?? []).map((sl) => (sl.shapes ?? []).flatMap((sh) => (sh.widget ? [metricName.get(seed?.fills?.[sh.widget.metricSlots?.[0] ?? -1]?.[0] ?? -1) ?? "?"] : [])));
+    return { name: String(d.name), owner: emailOf.get(d.owner_id as string) ?? null, slides };
+  });
 
   // The file's Metric ids in a stored formula: `{slug}` was written for `{id}`; the other way round is what the file says.
   const slugToName = new Map(metrics.map((m) => [m.slug, m.name] as const));
@@ -234,7 +264,7 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     projections: Object.fromEntries(series.filter((s) => s.metric_id === m.id && s.kind === "projection" && typeof s.value === "number").map((s) => [String(s.period_start).slice(0, 10), s.value as number])),
     tags: tagLinks.filter((l) => l.metric_id === m.id).map((l) => tagRows.find((t) => t.id === l.tag_id)?.name ?? ""),
     otherNames: otherNamesFrom(otherNamesOf.get(m.id)),
-    submitters: tokenRows.filter((t) => t.metric_id === m.id).map((t) => emailOf.get(t.submitter_id as string) ?? ""),
+    submitters: tokenRows.filter((t) => t.metric_id === m.id).map((t) => emailOf.get(t.submitter_id as string) ?? "").filter(Boolean),
     workflow: workflowOf.get(m.id) ? workflowNames.get(workflowOf.get(m.id)!) ?? null : null,
   }));
 
@@ -243,8 +273,8 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
   for (const p of profiles) {
     const email = String(p.email ?? "").toLowerCase();
     if (!expectedPeople.includes(email)) continue;
-    const [m, d] = await Promise.all([visibleMetricIds(id, p.id as string, metrics), visibleDashboards(id, p.id as string, undefined, true)]);
-    seen[email] = { metrics: [...m].map((x) => metricName.get(x) ?? `#${x}`), dashboards: d.map((x) => x.name) };
+    const [m, d, k] = await Promise.all([visibleMetricIds(id, p.id as string, metrics), visibleDashboards(id, p.id as string, undefined, true), visibleDecks(id, p.id as string, undefined, true)]);
+    seen[email] = { metrics: [...m].map((x) => metricName.get(x) ?? `#${x}`), dashboards: d.map((x) => x.name), decks: k.map((x) => x.name) };
   }
 
   const theme = (themes[0] ?? { name: "", tokens: {}, slides: {} }) as { name: string; tokens: Record<string, unknown>; slides: { logo?: string | null } };
@@ -255,8 +285,11 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     groups: groups.filter((g) => !g.everyone).map((g) => ({ name: g.name, members: g.members.map((u: string) => emailOf.get(u) ?? u) })),
     metrics: sideMetrics,
     dashboards: dashboards.map((d) => ({ name: d.name as string, widgets: orderedWidgets.filter((w) => w.dashboard_id === d.id).map((w) => ({ view: String(w.template), metrics: ((w.metric_ids as number[]) ?? []).map((x) => metricName.get(x) ?? `#${x}`) })) })),
+    decks: sideDecks,
+    packs: installRows.map((i) => ({ pack: String(i.pack_id), version: String(i.version), source: String(i.source), catalog: packCatalogRows.filter((r) => r.pack_install_id === i.id).length, templates: packTemplateRows.filter((r) => r.pack_install_id === i.id).length })),
+    feeds: feedRows.map((f) => ({ name: String(f.name), metrics: tokenRows.filter((t) => t.submitter_id === f.person_id).map((t) => metricName.get(t.metric_id as number) ?? `#${t.metric_id}`) })),
     shares: shares.flatMap((s): SideShare[] => {
-      const of = s.object_type === "metric" ? `metric:${metricName.get(s.object_id as number) ?? s.object_id}` : s.object_type === "dashboard" ? `dashboard:${dashboardName.get(s.object_id as number) ?? s.object_id}` : null;
+      const of = s.object_type === "metric" ? `metric:${metricName.get(s.object_id as number) ?? s.object_id}` : s.object_type === "deck" ? `deck:${deckName.get(s.object_id as number) ?? s.object_id}` : s.object_type === "dashboard" ? `dashboard:${dashboardName.get(s.object_id as number) ?? s.object_id}` : null;
       if (of === null) return [];
       return [{ of, with: s.user_id ? `person:${emailOf.get(s.user_id as string) ?? s.user_id}` : `group:${groupName.get(s.group_id as number) ?? s.group_id}`, role: String(s.role) }];
     }),
@@ -311,7 +344,7 @@ export async function verifyLive(showcase: string, file: ExpandedShowcase, ctx: 
 
   // What the file asks for that nothing builds yet: said, counted, never skipped without a word.
   const notCompared: NotCompared[] = [
-    { what: "decks", count: file.workspaces.reduce((n, w) => n + (w.decks?.length ?? 0), 0), why: "not built" },
+    { what: "Feed last-received times and Feed Keys", count: file.workspaces.reduce((n, w) => n + (w.feeds?.length ?? 0), 0), why: "none built: a simulated Feed has no key, so nothing is ever received" },
     { what: "connectors", count: file.workspaces.reduce((n, w) => n + (w.connectors?.length ?? 0), 0), why: "not built (intent only)" },
     { what: "dashboard owners", count: file.workspaces.reduce((n, w) => n + (w.dashboards ?? []).filter((d) => d.owner).length, 0), why: "not built (a dashboard belongs to the Workspace's Owner)" },
     { what: "Workspace profile fields (industry, country, currency, number style)", count: file.workspaces.reduce((n, w) => n + [w.industry, w.country, w.currency, w.numberStyle].filter((x) => x !== undefined).length, 0), why: "not built" },
@@ -319,7 +352,6 @@ export async function verifyLive(showcase: string, file: ExpandedShowcase, ctx: 
     { what: "notes on values", count: file.workspaces.reduce((n, w) => n + w.metrics.reduce((k, m) => k + (m.points ?? []).filter((p) => p.note).length, 0), 0), why: "built through the note store, not read back here" },
     { what: "Totals", count: file.workspaces.reduce((n, w) => n + w.metrics.filter((m) => m.totalOf).length, 0), why: "built; the parts are not read back here" },
     { what: "recording days and who entered a value", count: file.workspaces.reduce((n, w) => n + w.metrics.length, 0), why: "built, not compared" },
-    { what: "Shares of decks", count: file.workspaces.reduce((n, w) => n + (w.shares ?? []).filter((s) => s.deck !== undefined).length, 0), why: "not built (decks are not)" },
   ];
   return compareShowcase(showcase, expected, foundSide, notCompared);
 }
