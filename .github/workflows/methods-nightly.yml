@@ -13,7 +13,6 @@ on:
         default: ""
 permissions:
   contents: read
-  issues: write
 jobs:
   methods:
     runs-on: ubuntu-latest
@@ -27,10 +26,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # R makes the expected values (fixtures/r/expected.R): cor.test, ppcor::pcor.test and forecast::ets on the committed datasets.
-      - uses: r-lib/actions/setup-r@v2
+      - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
         with:
           use-public-rspm: true
-      - uses: r-lib/actions/setup-r-dependencies@v2
+      - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
         with:
           packages: |
             any::jsonlite
@@ -45,8 +44,15 @@ jobs:
           NIGHTLY_SEED: ${{ inputs.seed }}
           R_REQUIRED: "1"
         run: pnpm --filter @ziffr/core test:nightly
+  report:
+    # Only this job may write issues; it runs no code of the repository and no third-party action.
+    needs: methods
+    if: always() && needs.methods.result == 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
       - name: Report a failed night
-        if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

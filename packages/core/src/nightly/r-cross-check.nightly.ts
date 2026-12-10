@@ -3,8 +3,8 @@
 // make-datasets.mjs); the expected values are made by R in the nightly job (fixtures/r/expected.R: cor.test, ppcor::pcor.test, forecast::ets)
 // and are not typed by hand (expected.json is committed, and made again by R in the job). Without it the checks are skipped and say so; in the job (R_REQUIRED=1) a missing
 // file fails.
-// Tolerances: correlations, rank correlations, partial correlations, lagged correlations and the Pearson chance agree to 1e-9 (absolute for
-// r, relative for the chance): both are exact to double precision. forecast::ets estimates its own start values where the Methods start from
+// Tolerances: correlations, rank correlations, partial correlations and lagged correlations agree with R to 1e-9 absolute (r is exact to double precision);
+// the chance (a p-value, from an incomplete beta in both programs) to 1e-6 relative, which is what the code checks (the two programs differ in the last digits of a p-value only). forecast::ets estimates its own start values where the Methods start from
 // the first values, so the forecasts cannot be identical: each forecast must lie within half of R's typical miss of R's (the seasonal one on series that have a season only), and the typical miss
 // within 30 % of R's. (Those two bounds are far tighter than the ranges the Methods state, and far looser than a wrong formula would pass.)
 import { existsSync, readFileSync } from "node:fs";

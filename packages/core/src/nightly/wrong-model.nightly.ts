@@ -100,6 +100,8 @@ describe("the range holds as often as it says (four in five)", () => {
         const values = kind.make(n + 3, d);
         const best = bestForecast(monthly(values.slice(0, n)), "month", 12, { horizon: 3 });
         if (!best) return null;
+        // TODO(#2510, forecast bounds): once it is on main, pass the Metric's bounds as the Takeaway does: `withTakeawayBand(best.points, forecastBounds(metric, series))`
+        // (methods/forecast-choice.ts), so the cannot-go-below-zero kind is measured with the range cut at zero. Until then this measures the uncut range.
         const p = withTakeawayBand(best.points)[h - 1];
         return values[n + h - 1] >= p.lo && values[n + h - 1] <= p.hi;
       });
@@ -119,7 +121,7 @@ describe("what the night found", () => {
   it("every cell is in tolerance, or belongs to a known fault; no known fault is left that no longer shows", () => {
     report(table("Methods on data their model was not made for", cells, KNOWN_FAULTS, SEED));
     const { unexplained, stale } = judge(cells, KNOWN_FAULTS);
-    expect(unexplained.map((c) => `${c.method} / ${c.check} / ${c.kind} / ${c.n} periods: ${(c.rate * 100).toFixed(1)} % (seed ${SEED})`)).toEqual([]);
-    expect(stale.map((f) => `known fault #${f.issue} (${f.why}) no longer shows: remove it from known-faults.ts`)).toEqual([]);
+    expect(unexplained.map((c) => `${c.method} / ${c.check} / ${c.kind} / ${c.n} periods: ${(c.rate * 100).toFixed(1)} % (seed ${SEED}); no known fault covers it, or it is worse than the one that does`)).toEqual([]);
+    expect(stale.map((f) => `known fault #${f.issue} (${f.method} / ${f.kind} / ${f.n} periods: ${f.why}) no longer shows: remove it from known-faults.ts`)).toEqual([]);
   });
 });

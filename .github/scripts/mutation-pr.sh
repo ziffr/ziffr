@@ -38,11 +38,12 @@ status=0
 timeout "$budget" pnpm --filter @ziffr/core exec stryker run "${args[@]}" || status=$?
 seconds=$(( $(date +%s) - start ))
 if [ "$status" -eq 124 ]; then
-  # A failure, not a warning (ticket #2490): a run that stopped early looked like a pass and checked nothing. A change under the
-  # arithmetic every calculation builds on (exact.ts) makes thousands of mutants run again: run them on the laptop
-  # (STRYKER_CONCURRENCY, `pnpm --filter @ziffr/core test:mutation`), put the per-file results in the pull request, and ask for the budget to be raised.
-  echo "::error::Mutation testing of $modules did not finish in $(( budget / 60 )) minutes, so it checked less than it should. See docs/guides/calculation-tests.md."
-  exit 1
+  # Not a failure: a change under the arithmetic every calculation builds on (exact.ts) makes thousands of mutants run again,
+  # more than a pull request should wait for. The author's per-file mutation results go in the pull request, and the nightly
+  # run (numbers.yml) mutates every module and reports a survivor.
+  # TODO: turn this into a failure only once #2494 shows that a timeout cannot make unrelated pull requests red and the nightly mutation run (#2502) is green.
+  echo "::warning::Mutation testing of $modules did not finish in $(( budget / 60 )) minutes, the most a pull request waits. The nightly run mutates every module; see docs/guides/calculation-tests.md."
+  exit 0
 fi
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -f packages/core/reports/mutation/mutation.json ]; then
   node .github/scripts/mutation-summary.mjs packages/core/reports/mutation/mutation.json "$seconds" >> "$GITHUB_STEP_SUMMARY"

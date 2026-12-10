@@ -73,15 +73,32 @@ export const coverageBand = (runs: number): [number, number] => {
 /** One measured cell of a table: a Method on a kind of series at a length. */
 export type Cell = { method: string; check: "false alarm" | "range coverage"; kind: string; n: number; runs: number; rate: number; ok: boolean; note?: string };
 
-/** A fault that is already known: while it is open, the cells of this Method (and check, kind, if named) may be out of tolerance. The entry has to be removed when its fix lands: a known fault whose cells all pass fails the job. */
-export type KnownFault = { method: string; check?: Cell["check"]; kind?: string; issue: number; why: string; borderline?: boolean };
+/**
+ * A fault that is already known and filed: one entry for one Method on one kind of series at one number of periods (and the check, if the Method has two),
+ * with the worst `rate` that was measured. While the issue is open the cell may be out of tolerance, but not worse than `rate` plus the margin of its
+ * runs (`worseThan`): a new fault in the same Method shows as a cell nothing covers, or one worse than its entry. An entry whose cell falls back inside
+ * the tolerance is stale and fails the job, so the entry is removed when the fix lands. `borderline` marks a rate near the edge of the tolerance,
+ * where a cell may fall in or out by chance: it is never called stale.
+ */
+export type KnownFault = { method: string; kind: string; n: number; check?: Cell["check"]; rate: number; issue: number; why: string; borderline?: boolean };
 
-const covers = (f: KnownFault, c: Cell) => f.method === c.method && (!f.check || f.check === c.check) && (!f.kind || f.kind === c.kind);
+/** A fault of the reach chance (reach-calibration.nightly.ts): the model it shows on, for the tenth that is out of tolerance. */
+export type KnownCalibrationFault = { kind: string; issue: number; why: string };
 
-/** Splits the cells that are out of tolerance into the ones a known fault covers and the ones nothing covers, and lists the faults that no longer show. */
+const covers = (f: KnownFault, c: Cell) => f.method === c.method && f.kind === c.kind && f.n === c.n && (!f.check || f.check === c.check);
+
+/** How far a cell may be beyond its entry's rate before it counts as a new fault: three standard errors of its runs and 3 points. */
+const margin = (c: Cell) => 0.03 + 3 * Math.sqrt(0.25 / Math.max(c.runs, 1));
+
+/** Whether a cell is worse than the known fault says: a false-alarm rate above it, or a range coverage farther from four in five than it. */
+export const worseThan = (f: KnownFault, c: Cell) =>
+  c.check === "false alarm" ? c.rate > f.rate + margin(c) : Math.abs(c.rate - 0.8) > Math.abs(f.rate - 0.8) + margin(c);
+
+/** Splits the cells that are out of tolerance into the ones a known fault covers and the ones nothing covers or that are worse than their entry, and lists the faults that no longer show. */
 export function judge(cells: Cell[], faults: KnownFault[]) {
   const bad = cells.filter((c) => !c.ok);
-  const unexplained = bad.filter((c) => !faults.some((f) => covers(f, c)));
+  const entry = (c: Cell) => faults.find((f) => covers(f, c));
+  const unexplained = bad.filter((c) => { const f = entry(c); return !f || worseThan(f, c); });
   // A fault is called gone only at full size and where it is not borderline: at a reduced size, or where the true rate sits near the edge of the tolerance, a good night is chance.
   const stale = RUNS < 1000 ? [] : faults.filter((f) => !f.borderline && !bad.some((c) => covers(f, c)));
   return { unexplained, stale, expected: bad.filter((c) => !unexplained.includes(c)) };
@@ -91,7 +108,7 @@ export function judge(cells: Cell[], faults: KnownFault[]) {
 export function table(title: string, cells: Cell[], faults: KnownFault[], seed: number): string {
   const rows = cells.map((c) => {
     const known = !c.ok ? faults.find((f) => covers(f, c)) : undefined;
-    const state = c.ok ? "ok" : known ? `KNOWN FAULT #${known.issue}` : "OUT OF TOLERANCE";
+    const state = c.ok ? "ok" : known ? (worseThan(known, c) ? `WORSE THAN KNOWN FAULT #${known.issue} (${(known.rate * 100).toFixed(1)} %)` : `KNOWN FAULT #${known.issue}`) : "OUT OF TOLERANCE";
     return `| ${c.method} | ${c.check} | ${c.kind} | ${c.n} | ${c.runs} | ${(c.rate * 100).toFixed(1)} % | ${state}${c.note ? ` (${c.note})` : ""} |`;
   });
   return [`### ${title}`, "", `Seed ${seed}, ${cells[0]?.runs ?? 0} series per row. To reproduce: NIGHTLY_SEED=${seed}.`, "", "| Method | Check | Series | Periods | Runs | Rate | State |", "|---|---|---|---|---|---|---|", ...rows, ""].join("\n");
