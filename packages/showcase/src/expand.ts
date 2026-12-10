@@ -19,18 +19,24 @@ const EXPANSION_CAP = 500;
 const NODE_BUDGET = 600_000;
 /** Most mistakes the expansion keeps; the rest is said in one line. */
 const MISTAKE_CAP = 200;
+/** Most characters of text, in all the copies together, that expanding may make. */
+const CHAR_BUDGET = 5_000_000;
+/** The longest text a Showcase File may hold anywhere; a longer one in a template is refused before it is copied. */
+const MAX_TEXT = Math.max(LIMITS.text, LIMITS.formula);
 
-/** How many values, keys and entries a template holds, counted without recursion and given up past `stop`. */
-function nodeCount(root: unknown, stop: number): number {
-  let n = 0;
+/** How many values, keys and entries a template holds (given up past `stop`), and whether a text in it is longer than any legal one. */
+function scanTemplate(root: unknown, stop: number): { nodes: number; tooLong: boolean } {
+  let nodes = 0;
+  let tooLong = false;
   const todo: unknown[] = [root];
-  while (todo.length && n <= stop) {
+  while (todo.length && nodes <= stop) {
     const v = todo.pop();
-    n++;
-    if (Array.isArray(v)) todo.push(...v);
-    else if (isObject(v)) todo.push(...Object.values(v));
+    nodes++;
+    if (typeof v === "string") { if (v.length > MAX_TEXT) tooLong = true; }
+    else if (Array.isArray(v)) { for (const x of v) todo.push(x); }
+    else if (isObject(v)) { for (const x of Object.values(v)) todo.push(x); }
   }
-  return n;
+  return { nodes, tooLong };
 }
 const WHOLE = /^\{([a-z][a-z0-9-]*)\.([A-Za-z0-9_.-]+)\}$/;
 const INLINE = /\{([a-z][a-z0-9-]*)\.([A-Za-z0-9_.-]+)\}/g;
@@ -62,6 +68,9 @@ export function expandLoops(workspaces: unknown): Expansion {
   if (!Array.isArray(workspaces)) return out;
   let capped = false;
   let nodes = 0;
+  let chars = 0;
+  let stopped = false;
+  let told = false;
   const seenMistakes = new Set<string>();
   let moreMistakes = false;
   // One mistake of a kind is said once (the same placeholder missing in every entry), and only so many are kept.
@@ -84,16 +93,25 @@ export function expandLoops(workspaces: unknown): Expansion {
       return;
     }
     const { as, in: list } = parsed.data.forEach;
-    const templateNodes = nodeCount(parsed.data.workspace, NODE_BUDGET);
+    const scan = scanTemplate(parsed.data.workspace, NODE_BUDGET);
+    const templateNodes = scan.nodes;
+    if (scan.tooLong) {
+      push({ path: `workspaces[${source}].workspace`, message: `The template holds a text longer than ${MAX_TEXT} characters.`, limit: `texts up to ${MAX_TEXT} characters`, fix: "Shorten the long text." });
+      return;
+    }
+    const stop = () => {
+      stopped = true;
+      if (told) return;
+      told = true;
+      out.mistakes.push({ path: `workspaces[${source}]`, message: "The loops would make more than this check reads; they are not read further.", limit: "a fixed amount of values and text in all the copies together", fix: "Make the template shorter or the lists the loops go through fewer." });
+    };
     list.forEach((item, j) => {
       if (out.workspaces.length >= EXPANSION_CAP) {
         if (!capped) { capped = true; out.mistakes.push({ path: `workspaces[${source}]`, message: `The loops make more than ${EXPANSION_CAP} Workspaces; they are not read further.`, limit: `at most ${EXPANSION_CAP}`, fix: "Cut the lists the loops go through." }); }
         return;
       }
-      if (nodes + templateNodes > NODE_BUDGET) {
-        if (!capped) { capped = true; out.mistakes.push({ path: `workspaces[${source}]`, message: "The loops would make more than this check reads; they are not read further.", limit: `at most ${NODE_BUDGET.toLocaleString("en-US")} values in all the copies together`, fix: "Make the template shorter or the lists the loops go through fewer." }); }
-        return;
-      }
+      if (stopped) return;
+      if (nodes + templateNodes > NODE_BUDGET) { stop(); return; }
       nodes += templateNodes;
       const at = `workspaces[${source}].forEach.in[${j}]`;
       if (!traitsOk(item, 0)) {
@@ -101,18 +119,29 @@ export function expandLoops(workspaces: unknown): Expansion {
         return;
       }
       const fill = (v: unknown, path: string): unknown => {
+        if (stopped) return v;
         if (typeof v === "string") {
           const whole = WHOLE.exec(v);
           if (whole) {
             if (whole[1] !== as) { push({ path, message: `“${v}” uses the loop word “${whole[1]}”, but this loop's word is “${as}”.`, allowed: [as], fix: `Write {${as}.${whole[2]}}.` }); return v; }
             const found = trait(item, whole[2]);
             if (found === undefined) push({ path, message: `The entry for “${item.slug}” has no trait “${whole[2]}”, which “${v}” asks for.`, fix: `Add “${whole[2]}” to the entries of the list, or use another trait.` });
+            if (isObject(found) || Array.isArray(found)) {
+              // A trait that is a group is copied whole: it is charged by its size, per placeholder.
+              nodes += scanTemplate(found, NODE_BUDGET).nodes;
+              if (nodes > NODE_BUDGET) stopped = true;
+            }
             return found;
           }
+          chars += v.length;
+          if (chars > CHAR_BUDGET) { stopped = true; return v; }
           return v.replace(INLINE, (m, word: string, dotted: string) => {
+            if (stopped) return "";
             if (word !== as) { push({ path, message: `“${m}” uses the loop word “${word}”, but this loop's word is “${as}”.`, allowed: [as], fix: `Write {${as}.${dotted}}.` }); return m; }
             const found = trait(item, dotted);
             if (found === undefined || isObject(found) || Array.isArray(found)) { push({ path, message: `The entry for “${item.slug}” has no text or number trait “${dotted}”, which “${m}” asks for.`, fix: `Add “${dotted}” to the entries of the list, or use another trait.` }); return m; }
+            chars += String(found).length;
+            if (chars > CHAR_BUDGET) { stopped = true; return ""; }
             return String(found);
           });
         }
@@ -121,6 +150,7 @@ export function expandLoops(workspaces: unknown): Expansion {
         return v;
       };
       const made = fill(parsed.data.workspace, `workspaces[${source}].workspace`);
+      if (stopped) { stop(); return; }
       out.workspaces.push(made);
       out.origins.push({ source, item: j, slug: item.slug, as });
     });

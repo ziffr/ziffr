@@ -99,4 +99,34 @@ describe("loops are cut off by size, not only by count", () => {
     expect(out.workspaces).toHaveLength(20);
     expect(out.mistakes).toEqual([]);
   });
+
+  const items = (n: number, extra: Record<string, unknown> = {}) => Array.from({ length: n }, (_, i) => ({ slug: `c${i}`, name: "x", ...extra }));
+
+  it("a text of placeholders that would grow into megabytes stops at the budget, fast", () => {
+    const template = { slug: "{c.slug}", name: "{c.t}".repeat(80) };
+    const rows = items(50, { t: "y".repeat(280) });
+    const t = Date.now();
+    const out = expandLoops(Array.from({ length: 10 }, () => ({ forEach: { as: "c", in: rows }, workspace: template })));
+    expect(Date.now() - t).toBeLessThan(1000);
+    expect(JSON.stringify(out.mistakes)).toContain("more than this check reads");
+    expect(out.workspaces.length).toBeLessThan(500);
+  });
+
+  it("a template text longer than any legal text is refused before it is copied", () => {
+    const out = expandLoops([{ forEach: { as: "c", in: items(5) }, workspace: { slug: "{c.slug}", name: "{c.t}".repeat(170000) } }]);
+    expect(out.workspaces).toHaveLength(0);
+    expect(JSON.stringify(out.mistakes)).toContain("longer than");
+  });
+
+  it("a trait that is a group is charged by its size", () => {
+    const group = Object.fromEntries(Array.from({ length: 40 }, (_, k) => [`k${k}`, "v"]));
+    const template = { slug: "{c.slug}", rows: Array.from({ length: 5000 }, () => "{c.g}") };
+    const out = expandLoops([{ forEach: { as: "c", in: items(50, { g: group }) }, workspace: template }]);
+    expect(JSON.stringify(out.mistakes)).toContain("more than this check reads");
+  });
+
+  it("a template with a very long array does not overflow the stack", () => {
+    const out = expandLoops([{ forEach: { as: "c", in: items(1) }, workspace: { slug: "{c.slug}", rows: new Array(700000).fill(1) } }]);
+    expect(JSON.stringify(out.mistakes)).toContain("more than this check reads");
+  });
 });
