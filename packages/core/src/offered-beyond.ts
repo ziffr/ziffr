@@ -25,12 +25,14 @@ export async function offeredForLink(workspaceId: string, ownerId: string, ids: 
 }
 
 /** How many of these Metric ids are Offered Metrics (not the Workspace's own), for the link-making screen's notice: a count, never a
- * name or a value. Zero while Offers are off, so a Workspace without Offers is told nothing. Reads nothing of the source. */
+ * name or a value. Zero while Offers are off, so a Workspace without Offers is told nothing. It reads the Offers through `offeredTiles`
+ * (values included) only to count and returns just the number; ids come from one Dashboard's stored Widgets, so the read is bounded. */
 export async function offeredPlacedCount(actor: Actor, ids: number[]): Promise<number> {
   if (!(await offersAreOn())) return 0;
   // Only ids that resolve as a live Offer for this person: a deleted own Metric is no foreign number and is not counted.
-  const tiles = await offeredTiles(actor, ids, "member");
-  return Object.values(tiles ?? {}).filter((t) => t.state === "available" || t.state === "too_many").length;
+  // No per-Dashboard limit here: over it, every foreign id would read as `too_many` and a stale one would be counted with the live ones.
+  const tiles = await offeredTiles(actor, ids, "member", Number.MAX_SAFE_INTEGER);
+  return Object.values(tiles ?? {}).filter((t) => t.state === "available").length;
 }
 
 /** What a made Deck's link reads of the Metrics its slides list: the same shape `offeredForDeck` gives, as `beyond`. */
