@@ -41,6 +41,8 @@ Each Metric on the canvas shows its name and how often it is counted, such as "m
 
 The Metrics on your canvas stay there until you take them off, also when you leave and come back. The canvas is yours alone; colleagues have their own. In the demo nothing is saved: the canvas works the same way, but starts over when you leave the page.
 
+**Offered Metrics** from another Workspace of your Organisation can be on the canvas too, where Offers are on. They are read live and kept nowhere, shown with the Workspace they come from in brackets, and only the latest 120 values are looked at: a result that left older history out says so under the Takeaway. **What if A changes?** is greyed for them, because it keeps assumptions an offer does not carry; every other question works. Guests, Links and keys get no offered number.
+
 The list of questions opens only when you ask for it, choose **See an example**, or come from a Metric's page; once there are Metrics on the canvas it starts with the questions that fit them.
 
 ### The Metric to explain

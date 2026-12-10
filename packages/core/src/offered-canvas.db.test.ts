@@ -302,3 +302,27 @@ describe("the foreign keys of offered_canvas leave every other embed unambiguous
     expect(await s.rows("offered_canvas", s.target, s.member)).toHaveLength(0);
   });
 });
+
+describe("analyses over an Offered Metric (spec 0100 ticket 6)", () => {
+  it("reads it through one adapter: named by its source, cut to 120 values with a note, what-if refused in words that name nothing, a Guest gets nothing", async () => {
+    const s = await live();
+    for (let i = 0; i < 130; i++) await s.src.value(s.metric.id, new Date(Date.UTC(2015, i, 1)).toISOString().slice(0, 10), 100 + i);
+    await canvasAdd(s.mine, [s.metric.id]);
+    const list = await listPicker(s.mine, [s.metric.id]);
+    expect(list.canvas[0].name).toContain(SECRET_NAME);
+    expect(list.canvas[0].name).toContain("Canvas source dept"); // whose number it is
+    expect(list.groups.flatMap((g) => g.entries).find((e) => e.id === "what-if")!.fit.ok).toBe(false);
+    const run = await runPicker(s.mine, { entry: "usual", slots: { metric: [s.metric.id] } });
+    expect(run.ok && run.takeaway.notes.join(" ")).toContain("latest 120 values only");
+    // Refused for what-if, by words that name neither the Metric nor the Workspace.
+    const own = await s.ownMetric();
+    const refused = await runPicker(s.mine, { entry: "what-if", slots: { metric: [s.metric.id], others: [own.id] }, settings: { percent: 10 } });
+    expect(refused.ok).toBe(false);
+    expect(JSON.stringify(refused)).toContain("assumptions of its own");
+    expect(JSON.stringify(refused)).not.toContain(SECRET_NAME);
+    expect(JSON.stringify(refused)).not.toContain("Canvas source dept");
+    // A Guest reads nothing offered, in the words for a Metric that does not exist.
+    const guest = s.actor(await s.person("guest"), "guest");
+    expect(await runPicker(guest, { entry: "usual", slots: { metric: [s.metric.id] } })).toEqual({ ok: false, message: NOT_AVAILABLE });
+  });
+});
