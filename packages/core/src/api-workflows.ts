@@ -15,7 +15,7 @@
 // The Asking Schedule (spec 0035, when the Workflow asks: an hour and the days) is a field of the Workflow like the
 // others and is checked by the same function as in the editor; it names nobody, so it needs no scope of its own.
 import { openWorkflowRow } from "./workflow-rows";
-import { assertCan, assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
+import { assertCan, assertScope, Forbidden, type KeyActor, creatorOf } from "./actor";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
 import { getMetrics } from "./workspace-data";
@@ -87,7 +87,6 @@ const fromStep = (s: WorkflowStep): ApiWorkflowStep | null => {
 const MAX_OWN_WORKFLOWS = 100;
 
 /** The key's creator as the Actor every core function takes: Workflows are always theirs, whatever the key holds. */
-const creatorOf = (actor: KeyActor): Actor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role });
 
 /** Whether this key may choose who approves and who is told: the scope, and a program's key (also in the database). */
 async function mayNamePeople(actor: KeyActor): Promise<boolean> {

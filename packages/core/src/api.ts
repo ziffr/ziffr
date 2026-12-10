@@ -2,7 +2,7 @@
 // takes a KeyActor (or a person's Actor, for tests and tools), checks its scope, and returns only what the key's
 // creator sees, in plain shapes made for programs: no contact details, no internal rows.
 import { ASK_NOTE_DEFAULT, type AskNote } from "./ask-note";
-import { assertScope, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
+import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { isPeriodWord } from "./period-words";
 import { wordedPeriod } from "./worded-period";
 import { getGroups, peopleFor, systemTextFor, threadReader, visibleMetricIds } from "./access";
@@ -63,8 +63,8 @@ async function storedColumns(ws: string, ids: readonly number[]): Promise<Map<nu
   return new Map((await openRows("metrics", ws, data)).map((r) => [r.id as number, r]));
 }
 
-/** The key's creator as a person's Actor (spec 0038): what the Tag functions take, with the role as it is now. */
-export const creatorOf = (actor: Actor | KeyActor): Actor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role });
+/** The key's creator as a person's Actor (spec 0038): what the Tag functions take, with the role as it is now; defined in actor.ts, the one place. */
+export { creatorOf };
 
 /** At most this many `tag` filters in one request, as many Tags as a Metric carries. */
 export const TAG_FILTERS_MAX = 10;

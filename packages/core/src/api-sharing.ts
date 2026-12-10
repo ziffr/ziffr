@@ -6,7 +6,7 @@
 // so text in a Thread cannot talk an assistant into widening who sees what. Everything returned is something the
 // creator may see: a Metric, dashboard or deck they cannot see is "not found", the same whether it exists or not.
 import { hashToken } from "./link-token";
-import { assertScope, Forbidden, type Actor, type KeyActor, type Scope, type WorkspaceRoleName } from "./actor";
+import { assertScope, Forbidden, type Actor, type KeyActor, type Scope, type WorkspaceRoleName, creatorOf } from "./actor";
 import { db } from "./db";
 import { auditedAsKey } from "./audit-log";
 import { canSee, decideAccess, share, shareWithGroup, whoCanSee } from "./sharing";
@@ -19,7 +19,6 @@ import { linkTo } from "./deliveries";
 import type { ShareRole } from "./types";
 
 /** The key's creator: everything a key does here is done as them, with their current role. */
-const creatorOf = (actor: KeyActor): Actor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role });
 
 /** Refuses a key without the scope, then does the work as its creator; what the work records in the Audit Log names the key. */
 function acting<T>(actor: KeyActor, scope: Scope, work: (creator: Actor) => Promise<T>): Promise<T> {

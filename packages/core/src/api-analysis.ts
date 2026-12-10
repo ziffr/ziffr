@@ -4,7 +4,7 @@
 // (analysis-picker.ts, heads-ups.ts), so every answer is worked out from the Metrics that person sees and nothing else. Metrics
 // are named by slug, never by id; one the creator cannot see is "not found", the same as one that does not exist. Saving a
 // result as a widget is not here: the widget and recipe parts of the app's answer are left out.
-import { assertScope, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
+import { assertScope, Forbidden, Refused, type Actor, type KeyActor, creatorOf } from "./actor";
 import { visibleMetricIds } from "./access";
 import { listPicker, readyFor, runPicker, MOST_PICKED, type EntryView } from "./analysis-picker";
 import { myHeadsUps } from "./heads-up-state";
@@ -31,7 +31,6 @@ export type ApiMethodList = { metrics: (AnalysisMetric & { period: Span })[]; no
 export type ApiHeadsUp = { key: string; kind: HeadsUp["kind"]; metrics: AnalysisMetric[]; span: Span; through: string; takeaway: Takeaway };
 
 /** The creator of the key: analyses are always theirs, whatever the key. */
-const creatorOf = (actor: KeyActor): Actor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role, viaKey: true });
 
 const NOT_FOUND = "That Metric was not found.";
 
