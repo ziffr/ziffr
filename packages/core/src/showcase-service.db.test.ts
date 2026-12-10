@@ -39,6 +39,13 @@ beforeAll(async () => {
   await addPartnerPerson(as(ann, A.id), ben, "builder");
 });
 afterAll(async () => {
+  // A Partner goes only when empty: its records and anything marked with its slug first.
+  await db().from("workspaces").delete().like("showcase_id", `%${tag}-%`);
+  await db().from("organisations").delete().like("showcase_id", `%${tag}-%`);
+  for (const slug of [`%${tag}`, IMPLICIT_PARTNER_SLUG]) {
+    const { data: ps } = await db().from("showcase_partners").select("id").like("slug", slug);
+    for (const p of ps ?? []) await db().from("showcases").delete().eq("partner_id", p.id);
+  }
   await db().from("showcase_partners").delete().like("slug", `%${tag}`);
   await db().from("showcase_partners").delete().eq("slug", IMPLICIT_PARTNER_SLUG);
   await db().from("installation_admins").delete().eq("person_id", staff.personId);
@@ -152,15 +159,75 @@ describe("Partners own Showcases", () => {
     await setting("ZIFFR_SHOWCASES", "true");
   });
 
-  it("deletes a Partner's records with it, and leaves another Partner's alone", async () => {
+  it("deletes a Partner once it is empty, and leaves another Partner's alone", async () => {
     const p = await createPartner(staff, { slug: `d${tag}`, name: "Doomed", adminPersonId: dee });
     await createShowcase(as(dee, p.id), "gone");
     await createShowcase(as(dee, p.id), "gone-too");
-    expect(await deletePartner(staff, p.id)).toEqual({ showcases: 2 });
+    // Showcase records first: the Partner is refused while it has any.
+    await expect(deletePartner(staff, p.id)).rejects.toThrow(/tear its Showcases down/i);
+    await deleteShowcase(as(dee, p.id), "gone");
+    await deleteShowcase(as(dee, p.id), "gone-too");
+    expect(await deletePartner(staff, p.id)).toEqual({ showcases: 0 });
     const { data } = await db().from("showcases").select("showcase_id").like("showcase_id", `d${tag}-%`);
     expect(data).toEqual([]);
     expect((await db().from("showcase_partner_people").select("person_id").eq("partner_id", p.id)).data).toEqual([]);
     expect((await getShowcase(as(ann, A.id), NAME)).name).toBe(NAME);
+  });
+
+  it("refuses to delete a Partner or a Showcase record while Workspaces, Organisations or visits still carry the id, and never gives a deleted slug away", async () => {
+    const p = await createPartner(staff, { slug: `e${tag}`, name: "Leaves things", adminPersonId: dee });
+    await createShowcase(as(dee, p.id), "left");
+    const id = `e${tag}-left`;
+    await must(db().from("organisations").insert({ name: "Left org", showcase_id: id }));
+    // The record may not go while its Organisation is there, so the name cannot be re-used before teardown.
+    await expect(deleteShowcase(as(dee, p.id), "left")).rejects.toThrow(/tear it down first/i);
+    await db().from("organisations").delete().eq("showcase_id", id);
+    await deleteShowcase(as(dee, p.id), "left");
+    // Something marked with the slug is left (a visit-less Organisation of a record already gone): the Partner stays.
+    await must(db().from("organisations").insert({ name: "Orphan org", showcase_id: id }));
+    await expect(deletePartner(staff, p.id)).rejects.toThrow(/tear its Showcases down/i);
+    await db().from("organisations").delete().eq("showcase_id", id);
+    await deletePartner(staff, p.id);
+    // The slug is reserved: a later Partner cannot inherit the ids.
+    await expect(createPartner(staff, { slug: `e${tag}`, name: "Heir" })).rejects.toThrow(/reserved/);
+  });
+
+  it("refuses a derived id that a Workspace, an Organisation or a visit already carries", async () => {
+    const org = await must(db().from("organisations").insert({ name: "Made by the command line", showcase_id: `a${tag}-peer` }).select("id").single());
+    expect(org).toBeTruthy();
+    await expect(createShowcase(as(ann, A.id), "peer")).rejects.toThrow(/already used/);
+    await db().from("organisations").delete().eq("showcase_id", `a${tag}-peer`);
+    await expect(createShowcase(as(ann, A.id), "peer")).resolves.toMatchObject({ name: "peer" });
+    // Written straight in, the database refuses it too.
+    await db().from("showcases").delete().eq("partner_id", A.id).eq("name", "peer");
+    await must(db().from("organisations").insert({ name: "Again", showcase_id: `a${tag}-peer` }));
+    await expect(db().from("showcases").insert({ partner_id: A.id, name: "peer" }).throwOnError()).rejects.toThrow();
+    await db().from("organisations").delete().eq("showcase_id", `a${tag}-peer`);
+  });
+
+  it("holds the quota under a race, and the last Admin under a race", async () => {
+    const { data } = await db().from("showcase_partners").insert({ slug: `r${tag}`, name: "Race", max_showcases: 1 }).select("id").single();
+    await must(db().from("showcase_partner_people").insert({ partner_id: data!.id, person_id: dee, role: "builder" }));
+    const results = await Promise.allSettled(["r1", "r2", "r3", "r4"].map((n) => createShowcase(as(dee, data!.id as string), n)));
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const { count } = await db().from("showcases").select("id", { count: "exact", head: true }).eq("partner_id", data!.id);
+    expect(count).toBe(1);
+    // Two Admins take each other's role at the same moment: one stays.
+    const pair = await createPartner(staff, { slug: `s${tag}`, name: "Pair", adminPersonId: dee });
+    await addPartnerPerson(as(dee, pair.id), ed, "admin");
+    const out = await Promise.allSettled([removePartnerPerson(as(dee, pair.id), ed, "admin"), removePartnerPerson(as(ed, pair.id), dee, "admin")]);
+    expect(out.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const left = (await listPartnerPeople(as(staff.personId, pair.id))).filter((r) => r.role === "admin");
+    expect(left).toHaveLength(1);
+  });
+
+  it("never suspends the implicit Partner", async () => {
+    await setting("ZIFFR_SHOWCASE_PARTNERS", null);
+    await createShowcase({ personId: staff.personId }, "implicit-one");
+    const { data } = await db().from("showcase_partners").select("id").eq("slug", IMPLICIT_PARTNER_SLUG).single();
+    await expect(suspendPartner(staff, data!.id as string, true)).rejects.toThrow(/stays active/);
+    await deleteShowcase({ personId: staff.personId }, "implicit-one");
+    await setting("ZIFFR_SHOWCASE_PARTNERS", "true");
   });
 
   it("refuses to change what is fixed: a Partner's slug, a Showcase's owner and name, an overlong id", async () => {

@@ -124,25 +124,41 @@ export async function createPartner(actor: InstallationActor, input: { slug: str
   const max = input.maxShowcases ?? 10;
   if (!Number.isInteger(max) || max < 0 || max > 1000) throw new Refused("A Partner may have between 0 and 1000 Showcases.");
   const { data, error } = await db().from("showcase_partners").insert({ slug: input.slug, name, max_showcases: max, created_by: actor.personId }).select("id, slug, name, status, max_showcases").single();
+  if (plainRefusal(error)) throw new Refused(plainRefusal(error)!);
   if (error || !data) throw new Refused("That Partner could not be made: is the slug taken?");
   if (input.adminPersonId !== undefined) await addPerson(data.id as string, input.adminPersonId, "admin", actor.personId);
   await recordInstallationEvent(actor.personId, "showcase.partner_made", input.slug);
   return asPartner(data as PartnerRow);
 }
 
-/** Suspends or restores a Partner (an Installation Admin only). Its Showcases stay; nothing is built, changed or listed for it meanwhile. */
+/** Says in plain words what the database refused for a Showcase record or a Partner, or null when it is something else. */
+function plainRefusal(error: { message?: string } | null | undefined): string | null {
+  const m = error?.message ?? "";
+  if (m.includes("showcase_id_in_use")) return "That name is already used by a Workspace, an Organisation or a visit link of this Installation. Choose another name, or tear that Showcase down first.";
+  if (m.includes("showcase_quota")) return "Your Partner has no place left for another Showcase. Tear one down or ask for more.";
+  if (m.includes("showcase_not_torn_down")) return "This Showcase still has Workspaces or an Organisation. Tear it down first, then delete it.";
+  if (m.includes("showcase_partner_not_empty")) return "This Partner still has Showcases. Tear its Showcases down first, then delete the Partner.";
+  if (m.includes("showcase_partner_slug_reserved")) return "That slug was used by a Partner before and stays reserved.";
+  if (m.includes("showcase_last_admin")) return "A Partner keeps at least one Showcase Admin.";
+  return null;
+}
+
+/** Suspends or restores a Partner (an Installation Admin only). Its Showcases stay; nothing is built, changed or listed for it meanwhile.
+ * The implicit Partner of a self-hosted Installation is never suspended: the Installation Admin is its only person. */
 export async function suspendPartner(actor: InstallationActor, partnerId: string, suspended: boolean): Promise<void> {
   await switchedOn();
   await assertInstallationAdmin(actor);
   if (typeof partnerId !== "string" || !UUID.test(partnerId)) throw new Refused("No such Partner.");
+  const { data: current } = await db().from("showcase_partners").select("slug").eq("id", partnerId).maybeSingle();
+  if (current?.slug === IMPLICIT_PARTNER_SLUG) throw new Refused("This Partner stays active.");
   const { data, error } = await db().from("showcase_partners").update({ status: suspended ? "suspended" : "active" }).eq("id", partnerId).select("slug").maybeSingle();
   if (error || !data) throw new Refused("No such Partner.");
   await recordInstallationEvent(actor.personId, suspended ? "showcase.partner_suspended" : "showcase.partner_restored", data.slug as string);
 }
 
-/** Deletes a Partner and, with it, the records of its Showcases and its people (an Installation Admin only). The Workspaces of
- * its Showcases are not touched here: tear them down first (the Runner), or they stay marked with an owner who is gone.
- * The staff Partner and the implicit Partner are never deleted. */
+/** Deletes a Partner and its people (an Installation Admin only), but only once its Showcases are torn down and their records
+ * deleted: the database refuses while a Showcase record, a Workspace, an Organisation or a visit still carries the Partner's slug,
+ * so a later Partner cannot inherit them. The slug stays reserved. The staff Partner and the implicit Partner are never deleted. */
 export async function deletePartner(actor: InstallationActor, partnerId: string): Promise<{ showcases: number }> {
   await switchedOn();
   await assertInstallationAdmin(actor);
@@ -150,11 +166,12 @@ export async function deletePartner(actor: InstallationActor, partnerId: string)
   const { data: partner } = await db().from("showcase_partners").select("slug").eq("id", partnerId).maybeSingle();
   if (!partner) throw new Refused("No such Partner.");
   if (partner.slug === STAFF_PARTNER_SLUG || partner.slug === IMPLICIT_PARTNER_SLUG) throw new Refused("This Partner stays.");
-  const { count } = await db().from("showcases").select("id", { count: "exact", head: true }).eq("partner_id", partnerId);
   const { error } = await db().from("showcase_partners").delete().eq("id", partnerId);
+  const plain = plainRefusal(error);
+  if (plain) throw new Refused(plain);
   if (error) throw new Error("The Partner could not be deleted.");
   await recordInstallationEvent(actor.personId, "showcase.partner_deleted", partner.slug as string);
-  return { showcases: count ?? 0 };
+  return { showcases: 0 };
 }
 
 /** Every Partner with its Showcase count, for an Installation Admin on a hosting Installation; no file, no name of a Showcase. */
@@ -190,11 +207,11 @@ export async function addPartnerPerson(actor: ShowcaseServiceActor, personId: st
 export async function removePartnerPerson(actor: ShowcaseServiceActor, personId: string, role: ShowcaseRole): Promise<void> {
   const { partner } = await gate(actor, "admin");
   if (!PERSON(personId) || (role !== "admin" && role !== "builder")) throw new Refused("That person cannot be removed.");
-  if (role === "admin") {
-    const { count } = await db().from("showcase_partner_people").select("person_id", { count: "exact", head: true }).eq("partner_id", partner.id).eq("role", "admin");
-    if ((count ?? 0) <= 1) throw new Refused("A Partner keeps at least one Showcase Admin.");
-  }
-  await db().from("showcase_partner_people").delete().eq("partner_id", partner.id).eq("person_id", personId).eq("role", role);
+  // One locking database function checks the last Admin and deletes, so two Admins removing each other cannot leave none.
+  const { error } = await db().rpc("showcase_partner_person_remove", { p_partner: partner.id, p_person: personId, p_role: role });
+  const plain = plainRefusal(error);
+  if (plain) throw new Refused(plain);
+  if (error) throw new Error("The person could not be removed.");
   await recordInstallationEvent(actor.personId, `showcase.partner_${role}_removed`, partner.slug);
 }
 
@@ -220,7 +237,10 @@ export async function createShowcase(actor: ShowcaseServiceActor, name: string):
   if (partner.slug.length + 1 + n.length > 40) throw new Refused("That name is too long: with the Partner's prefix a Showcase's id may have 40 characters.");
   const { count } = await db().from("showcases").select("id", { count: "exact", head: true }).eq("partner_id", partner.id);
   if ((count ?? 0) >= partner.max_showcases) throw new Refused(`Your Partner may have ${partner.max_showcases} Showcases; you have ${count}. Tear one down or ask for more.`);
+  // The quota is checked again under a lock on the Partner by the database, so two at once cannot both take the last place.
   const { data, error } = await db().from("showcases").insert({ partner_id: partner.id, name: n, created_by: actor.personId }).select(COLUMNS).single();
+  const plain = plainRefusal(error);
+  if (plain) throw new Refused(plain);
   if (error || !data) throw new Refused("That Showcase could not be made: is the name taken?");
   return asRecord(data);
 }
@@ -241,12 +261,15 @@ export async function getShowcase(actor: ShowcaseServiceActor, name: string): Pr
   return asRecord(data);
 }
 
-/** Deletes the record of one Showcase of the Partner (not its Workspaces: a Showcase is torn down through the Runner with the id
- * `showcaseIdForRunner` gives, first). Another Partner's, or none, is ShowcaseNotFound. */
+/** Deletes the record of one Showcase of the Partner, once it is torn down (through the Runner, with the id
+ * `showcaseIdForRunner` gives): while Workspaces or an Organisation still carry its id, it is refused. Another Partner's, or none, is ShowcaseNotFound. */
 export async function deleteShowcase(actor: ShowcaseServiceActor, name: string): Promise<void> {
   const { partner } = await gate(actor, "builder");
   if (typeof name !== "string" || !NAME.test(name)) throw new ShowcaseNotFound();
-  const { data } = await db().from("showcases").delete().eq("partner_id", partner.id).eq("name", name).select("id");
+  const { data, error } = await db().from("showcases").delete().eq("partner_id", partner.id).eq("name", name).select("id");
+  const plain = plainRefusal(error);
+  if (plain) throw new Refused(plain);
+  if (error) throw new Error("The Showcase could not be deleted.");
   if (!data?.length) throw new ShowcaseNotFound();
   await recordInstallationEvent(actor.personId, "showcase.record_deleted", `${partner.slug}-${name}`);
 }
