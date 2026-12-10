@@ -4,6 +4,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { canvasAdd, placeWidget } from "../../../canvas-actions";
 
 /** "Add to a Dashboard" (a pick of the Dashboards this person may change) and "Analyse"; says plainly when the core refuses. */
@@ -24,10 +25,9 @@ export function OfferedActions({ id, dashboards }: { id: number; dashboards: { i
       <div className="flex flex-wrap items-center gap-2">
         {dashboards.length > 0 && (
           <>
-            <label htmlFor="offered-dashboard" className="sr-only">Dashboard</label>
-            <select id="offered-dashboard" value={pick} onChange={(e) => setPick(Number(e.target.value))} className="h-11 min-w-0 max-w-full rounded-[var(--radius-control)] border border-border bg-background px-3 text-base sm:h-9 sm:text-sm">
-              {dashboards.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </select>
+            <NativeSelect aria-label="Dashboard" value={pick} onChange={(e) => setPick(Number(e.target.value))} className="min-w-0 max-w-full">
+              {dashboards.map((d) => <NativeSelectOption key={d.id} value={d.id}>{d.name}</NativeSelectOption>)}
+            </NativeSelect>
             <Button type="button" variant="outline" disabled={pending} className="max-sm:h-11" onClick={() => run(() => placeWidget(pick, { type: "metric", id }), () => router.refresh(), "Added to the Dashboard.")}>Add to a Dashboard</Button>
           </>
         )}
