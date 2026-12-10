@@ -183,7 +183,7 @@ export async function publishRelease(actor: Actor, listId: string, metricId: num
   if (!there.data) throw new Refused("This Metric is not in the list.");
   // A Release is a number the Owner stands behind: one that is worked out from others, or a Total, is not released from here.
   if (metric.formula || restsOnTotal(metric)) throw new Refused("A Metric that is worked out from other Metrics, or a Total, cannot be released.");
-  const latest = (await getLatestObservations(actor.workspaceId, { metricIds: [metricId] })).reduce<{ period_start: string; value: number } | null>((best, o) => (!best || o.period_start > best.period_start ? o : best), null);
+  const latest = (await getLatestObservations(actor.workspaceId, { metricIds: [metricId], withHeld: true })).reduce<{ period_start: string; value: number } | null>((best, o) => (!best || o.period_start > best.period_start ? o : best), null);
   if (!latest) throw new Refused("This Metric has no value to release yet.");
   // SECURITY (AGENTS.md rule 3): only a final value is published. One that waits for Approval, was sent back, or is a running
   // total ("so far") has not been vouched for and would go to people outside the Workspace as if it had. Same rule as an

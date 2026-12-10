@@ -382,9 +382,9 @@ export async function valuesCsv(workspaceId: string, only: ReadonlySet<number> |
   return `${(await valueLines(workspaceId, only)).join("\r\n")}\r\n`;
 }
 
-/** The lines of valuesCsv, the header first and then one per value, for a caller that also counts them. A read that
+/** The lines of valuesCsv (`hideHeld`: leave out periods waiting for approval or rejected, for a Guest), the header first and then one per value, for a caller that also counts them. A read that
  * fails throws: a file is never handed out with values missing. For callers that checked who may read them. */
-export async function valueLines(workspaceId: string, only: ReadonlySet<number> | null): Promise<string[]> {
+export async function valueLines(workspaceId: string, only: ReadonlySet<number> | null, opts: { hideHeld?: boolean } = {}): Promise<string[]> {
   const [{ data: sealedRows, error: unread }, style] = await Promise.all([
     db().from("metrics").select("id, slug, name, period, unit, aggregation").eq("workspace_id", workspaceId),
     numberStyleOf(workspaceId),
@@ -401,11 +401,13 @@ export async function valueLines(workspaceId: string, only: ReadonlySet<number> 
   for (const m of metrics) {
     const rows = await allRows<Record<string, unknown>>((from, to) => mustRead(db().from("observations").select("id, period_start, value, value_sealed, source, imported, created_at").eq("workspace_id", workspaceId).eq("metric_id", m.id).order("period_start").order("id").range(from, to), UNREAD));
     // Read after the values, so a value that arrived while they were read is not written as final.
-    const states = await allRows<{ period_start: string; state: string; so_far: boolean }>((from, to) => mustRead(db().from("period_states").select("period_start, state, so_far").eq("workspace_id", workspaceId).eq("metric_id", m.id).in("state", [...NOT_FINAL_STATES]).order("period_start").range(from, to), UNREAD));
+    const states = await allRows<{ period_start: string; state: string; so_far: boolean; rejected: boolean }>((from, to) => mustRead(db().from("period_states").select("period_start, state, so_far, rejected").eq("workspace_id", workspaceId).eq("metric_id", m.id).in("state", [...NOT_FINAL_STATES]).order("period_start").range(from, to), UNREAD));
     const stateOf = new Map(states.map((s) => [s.period_start, s.state]));
     const soFar = new Set(states.filter((s) => s.so_far).map((s) => s.period_start));
+    // A Guest's download leaves out a period waiting for approval or rejected (AGENTS.md rule 3, spec 0107); everyone else keeps the record with its state.
+    const held = new Set(opts.hideHeld ? states.filter((s) => s.state === "approval" || s.rejected).map((s) => s.period_start) : []);
     // A period a Condensed Value stands for is written once, as it, even while its originals are not deleted yet.
-    for (const r of (await openRows("observations", workspaceId, rows)).filter((x) => typeof x.value === "number" && !inCondensed(condensed[m.id as number] ?? [], String(x.period_start)))) lines.push([cell(m.slug), cell(m.name), cell(m.period), cell(r.period_start), number(r.value), cell(m.unit), cell(r.imported === true ? "import" : r.source), cell(r.created_at), cell(""), cell(""), cell(valueStateWords(stateOf.get(String(r.period_start)), soFar.has(String(r.period_start))))].join(sep));
+    for (const r of (await openRows("observations", workspaceId, rows)).filter((x) => typeof x.value === "number" && !held.has(String(x.period_start)) && !inCondensed(condensed[m.id as number] ?? [], String(x.period_start)))) lines.push([cell(m.slug), cell(m.name), cell(m.period), cell(r.period_start), number(r.value), cell(m.unit), cell(r.imported === true ? "import" : r.source), cell(r.created_at), cell(""), cell(""), cell(valueStateWords(stateOf.get(String(r.period_start)), soFar.has(String(r.period_start))))].join(sep));
     for (const c of condensed[m.id as number] ?? []) {
       const value = valueOfParts(m.aggregation as Aggregation, [partOfCondensed(c)], c.of);
       // Only finished periods are ever condensed (a Retention holds the others back), so a Condensed Value is final.

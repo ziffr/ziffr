@@ -34,7 +34,7 @@ export async function exportMetricValues(actor: Actor, slugs: readonly string[])
   const { count, error } = await db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", ws).in("metric_id", ids);
   if (error || count === null) throw new Error("The values could not be counted. Try again in a moment.");
   if (count > EXPORT_VALUE_ROWS) throw new Error("There are too many values to download at once. Pick fewer Metrics and download them in parts.");
-  const lines = await valueLines(ws, new Set(ids));
+  const lines = await valueLines(ws, new Set(ids), { hideHeld: member.role === "guest" });
   const rows = lines.length - 1;
   // No file leaves Ziffr without its line in the Audit Log.
   await auditOrRefuse(actor, { kind: "export.metric_values", object: { type: "workspace", id: ws }, details: { metrics: ids.length, rows } });

@@ -5,7 +5,7 @@
 import { db } from "./db";
 import type { Actor } from "./actor";
 import { getGroups, peopleFor, systemTextFor, threadReader, visibleMetricIds } from "./access";
-import { getMetrics, getSeriesOf } from "./workspace-data";
+import { getMetrics, getSeriesOf, heldPeriods } from "./workspace-data";
 import { openRows } from "./sealed-columns";
 import { yearStartOf } from "./fiscal-year";
 import { periodStart } from "./periods";
@@ -108,7 +108,7 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   if (!visible.has(metric.id)) return null;
   if (periodStart(period, metric.period, yearStart) !== period) return null;
 
-  const [{ data: obsRows }, { data: filledRows }, { data: stateRow }, { data: actionRows }, { data: auditRows }, fillIn, undos] = await Promise.all([
+  const [{ data: obsAll }, { data: filledAll }, { data: stateRow }, { data: actionRows }, { data: auditRows }, fillIn, undos] = await Promise.all([
     db().from("observations").select("id, value, value_sealed, submitter_id, entered_by, source, original_value, original_value_sealed, imported, created_at").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).order("created_at").order("id"),
     // Filled-in Values the submitter later replaced stay in the history with who entered them (a Superseded Value).
     db().from("observation_history").select("id, observation_id, value, value_sealed, submitter_id, entered_by, source, recorded_at").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).not("entered_by", "is", null).order("recorded_at").order("id"),
@@ -121,6 +121,11 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
     fillInOffer(actor, metric.id, period),
     undoneValues(ws, metric.id, period),
   ]);
+
+  // A Guest is never shown the values of a period waiting for approval or rejected (AGENTS.md rule 3, spec 0107).
+  const hideValues = actor.role === "guest" && (await heldPeriods(ws, metric.id)).has(period);
+  const obsRows = hideValues ? [] : obsAll;
+  const filledRows = hideValues ? [] : filledAll;
 
   // Threads this person may read, and no others: what is not theirs to read is left out whole, with its Corrections.
   const can = threadReader(actor.personId, groups, (id) => metrics.find((x) => x.id === id)?.owner_id, ws, visible);
