@@ -102,7 +102,8 @@ export async function checkAlerts(metricId: number, opts: { imported?: boolean; 
     if (!(await db().from("alerts").select("id").eq("workspace_id", ws).limit(1)).data?.length) return;
     const metrics = await getMetrics(ws);
     const ctx: Ctx = { ws, metrics, style: await numberStyleOf(ws), method: await attainmentMethodOf(ws), seeing: new Map() };
-    const hit = reached(metrics, metricId).filter((m) => !m.archived_at);
+    // A calculation over offered numbers has no Alerts in version 1 (spec 0104 decision 5): an Alert it already holds does not fire.
+    const hit = reached(metrics, metricId).filter((m) => !m.archived_at && !m.uses_offered_inputs);
     if (!hit.length) return;
     let q = db().from("alerts").select(COLUMNS).eq("workspace_id", ws).in("metric_id", hit.map((m) => m.id)).eq("paused_by_person", false).neq("kind", "missing_after_due").or("paused.is.null,paused.eq.no_access");
     if (opts.only) q = q.in("id", opts.only);
@@ -362,7 +363,7 @@ async function checkOfferedAlerts(source: string, metricId: number, opts: { impo
     if (!(await offersAreOn())) return;
     // The common case first, cheaply: nobody holds an Alert on anything of this Workspace.
     if (!(await db().from("alerts").select("id").eq("source_workspace_id", source).limit(1)).data?.length) return;
-    const reachedIds = reached(await getMetrics(source), metricId).filter((m) => !m.archived_at).map((m) => m.id);
+    const reachedIds = reached(await getMetrics(source), metricId).filter((m) => !m.archived_at && !m.uses_offered_inputs).map((m) => m.id);
     if (!reachedIds.length) return;
     const data = await allRows<Record<string, unknown>>((from, to) => {
       let q = db().from("alerts").select(`${COLUMNS}, workspace_id`).eq("source_workspace_id", source).in("metric_id", reachedIds).eq("paused_by_person", false).is("paused", null).neq("kind", "missing_after_due").order("id");

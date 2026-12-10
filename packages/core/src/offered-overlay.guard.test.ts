@@ -17,6 +17,7 @@ const ALLOWED = new Set([
   "packages/core/src/offered-canvas.ts", // the Analysis input adapter
   "apps/web/src/views/widget-body.tsx", // the Widget body
   "apps/web/src/views/analysis-body.tsx", // the Widget body of a pinned Analysis: overlays the same scoped copy
+  "packages/core/src/calculated-values.ts", // computes a calculated Metric from offered inputs, on the job and on a correction (spec 0104 ticket 3): values only, stored for the target
   "packages/core/src/derived-offered.ts", // a calculated Metric reads an offered input by its key (spec 0104): values only
   "packages/core/src/derived-metrics.ts", // finds the offered input a formula names, by the same key
   "packages/core/src/pinned-analysis.ts", // runs a pinned Analysis on that copy; only tells an offered key from an own one

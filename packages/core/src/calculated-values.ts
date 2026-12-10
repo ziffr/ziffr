@@ -28,24 +28,32 @@ export async function recomputeCalculatedMetric(metricId: number): Promise<Calcu
   if (row.error) throw new Error("A calculated Metric could not be read.");
   if (!row.data) return { written: 0, reason: "not-live" };
   const ws = row.data.workspace_id as string;
+  // A Metric that is not live is not waiting for anything: the "Updating" mark goes, so no tile says so for ever.
+  const notLive = async (): Promise<CalculatedRun> => {
+    await db().from("metrics").update({ calculation_queued_at: null }).eq("id", metricId).not("calculation_queued_at", "is", null);
+    return { written: 0, reason: "not-live" };
+  };
   const m = (await getMetrics(ws)).find((x) => x.id === metricId);
-  if (!m || !m.uses_offered_inputs || !m.formula || m.archived_at) return { written: 0, reason: "not-live" };
+  if (!m || !m.uses_offered_inputs || !m.formula || m.archived_at) return notLive();
   // The Workspace is an ordinary one that accepts Offers, and Offers are on (the demo, a Practice and a Trial Workspace never compute).
   const target = (await workspaceRows([ws])).get(ws);
-  if (!target || target.accepts_offers !== true || !isOrdinaryWorkspace(target) || !(await offersAreOn())) return { written: 0, reason: "not-live" };
+  if (!target || target.accepts_offers !== true || !isOrdinaryWorkspace(target) || !(await offersAreOn())) return notLive();
   const entries = (Array.isArray(row.data.offered_inputs) ? row.data.offered_inputs : []) as { metric?: number; offer?: string }[];
   const ids = offeredInputIds(m.formula);
-  if (!ids.length || ids.some((id) => !entries.some((e) => e.metric === id))) return { written: 0, reason: "not-live" };
-  const offers = await db().from("offers").select("id, metric_id").eq("target_workspace_id", ws).is("withdrawn_at", null).eq("allow_calculations", true).in("id", entries.map((e) => String(e.offer)));
+  if (!ids.length || ids.some((id) => !entries.some((e) => e.metric === id))) return notLive();
+  // Entries left from an earlier formula stay stored (they keep the audience of the values built from them) but are not inputs now.
+  const used = entries.filter((e) => typeof e.metric === "number" && ids.includes(e.metric));
+  const offers = await db().from("offers").select("id, metric_id").eq("target_workspace_id", ws).is("withdrawn_at", null).eq("allow_calculations", true).in("id", used.map((e) => String(e.offer)));
   if (offers.error) throw new Error("A calculated Metric could not be read.");
-  if (entries.some((e) => !(offers.data ?? []).some((o) => o.id === e.offer && o.metric_id === e.metric))) return { written: 0, reason: "not-live" };
+  // Each input needs one live Offer; an earlier Offer of the same Metric that has ended does not matter once another serves it.
+  if (ids.some((id) => !used.some((e) => e.metric === id && (offers.data ?? []).some((o) => o.id === e.offer && o.metric_id === id)))) return notLive();
   // The offered numbers are read as the Metric's owner reads them: a person who is a member of this Workspace, never a Guest.
   const member = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", m.owner_id).maybeSingle();
   if (member.error) throw new Error("A calculated Metric could not be read.");
   const role = member.data?.role as Actor["role"] | undefined;
   if (!role || role === "guest") return { written: 0, reason: "not-ready" };
   const read = await readOfferedMetrics({ personId: m.owner_id, workspaceId: ws, role }, ids, "member");
-  if (ids.some((id) => !read[id])) return { written: 0, reason: "not-live" };
+  if (ids.some((id) => !read[id])) return notLive();
 
   const columns = new Map<string, Map<string, number>>();
   for (const id of ids) columns.set(offeredKey(id), new Map(read[id]!.series.map((p) => [p.period, p.value])));
@@ -73,7 +81,9 @@ export async function recomputeCalculatedMetric(metricId: number): Promise<Calcu
     const value = evaluate(m.formula!, vars, before);
     return value === null ? [] : [{ period, value }];
   });
-  const stored = new Map((await getLatestObservations(ws, { metricIds: [m.id] })).map((o) => [o.period_start, o.value]));
+  const latest = await getLatestObservations(ws, { metricIds: [m.id] });
+  const stored = new Map(latest.map((o) => [o.period_start, o.value]));
+  const storedId = new Map(latest.map((o) => [o.period_start, o.id]));
   const changed = wanted.filter((w) => stored.get(w.period) !== w.value);
   let written = 0;
   // Even with nothing to write the function runs: it looks again at everything and clears the "Updating" mark where all is live.
@@ -82,7 +92,8 @@ export async function recomputeCalculatedMetric(metricId: number): Promise<Calcu
     const idsFor = part.length ? await reserveIds("observations", part.length) : [];
     const rows = await Promise.all(part.map(async (w, k) => {
       const sealed = await sealRow("observations", ws, { id: idsFor[k], value: w.value });
-      return { id: idsFor[k], period: w.period, value: sealed.value ?? null, value_sealed: sealed.value_sealed ?? null };
+      // prev: the stored value compared with; the database skips the row when another run has written that period since.
+      return { id: idsFor[k], period: w.period, value: sealed.value ?? null, value_sealed: sealed.value_sealed ?? null, prev: storedId.get(w.period) ?? null };
     }));
     const { data, error } = await db().rpc("write_calculated_values", { p_metric: m.id, p_workspace: ws, p_rows: rows });
     if (error) throw new Error("Calculated values could not be written.");
@@ -93,24 +104,42 @@ export async function recomputeCalculatedMetric(metricId: number): Promise<Calcu
   return { written, reason: "ok" };
 }
 
-/** The sweep: every calculated Metric over offered numbers is looked at (a Metric's own run decides what it may write). Answers counts only. */
+const MOST_METRICS = 200;
+const MOST_MS = 40_000;
+let sweepAfter = 0;
+
+/** The sweep: every calculated Metric over offered numbers is looked at (a Metric's own run decides what it may write). Metrics marked
+ * "Updating" go first; the job stops after MOST_METRICS Metrics or about 40 seconds and the rest waits for the next run (the others carry on
+ * from where this run stopped). Answers counts only. */
 export async function calculatedJob(): Promise<{ metrics: number; written: number; stopped: number; failed: number }> {
   const out = { metrics: 0, written: 0, stopped: 0, failed: 0 };
-  for (let after = 0; ;) {
-    const { data, error } = await db().from("metrics").select("id").eq("uses_offered_inputs", true).is("archived_at", null).gt("id", after).order("id").limit(BATCH);
-    if (error) throw new Error("Calculated Metrics could not be listed.");
-    if (!data?.length) break;
-    for (const r of data) {
-      after = r.id as number;
-      out.metrics++;
-      try {
-        const run = await recomputeCalculatedMetric(r.id as number);
-        out.written += run.written;
-        if (run.reason !== "ok") out.stopped++;
-      } catch {
-        out.failed++;
-      }
+  const began = Date.now();
+  const spent = () => out.metrics >= MOST_METRICS || Date.now() - began > MOST_MS;
+  const run = async (id: number) => {
+    out.metrics++;
+    try {
+      const r = await recomputeCalculatedMetric(id);
+      out.written += r.written;
+      if (r.reason !== "ok") out.stopped++;
+    } catch {
+      out.failed++;
     }
+  };
+  const queued = await db().from("metrics").select("id").eq("uses_offered_inputs", true).is("archived_at", null).not("calculation_queued_at", "is", null).order("calculation_queued_at").limit(MOST_METRICS);
+  if (queued.error) throw new Error("Calculated Metrics could not be listed.");
+  const done = new Set<number>();
+  for (const r of queued.data ?? []) {
+    if (spent()) return out;
+    done.add(r.id as number);
+    await run(r.id as number);
+  }
+  const rest = await db().from("metrics").select("id").eq("uses_offered_inputs", true).is("archived_at", null).gt("id", sweepAfter).order("id").limit(MOST_METRICS);
+  if (rest.error) throw new Error("Calculated Metrics could not be listed.");
+  if (!(rest.data ?? []).length) sweepAfter = 0;
+  for (const r of rest.data ?? []) {
+    if (spent()) return out;
+    sweepAfter = r.id as number;
+    if (!done.has(sweepAfter)) await run(sweepAfter);
   }
   return out;
 }

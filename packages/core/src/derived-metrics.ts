@@ -168,7 +168,22 @@ export async function setMetricFormula(actor: Actor, metricId: number, formula: 
     if (held.error) throw new Error("The formula could not be saved.");
     keepFlag = (held.data ?? []).length > 0;
   }
-  const { error } = await db().from("metrics").update({ formula: next, inputs_checked: true, ...(keepFlag ? {} : offeredColumns(offered)) }).eq("id", m.id).eq("workspace_id", actor.workspaceId);
+  // With values stored, every earlier entry stays beside the new ones: the audience of values built from an Offer is judged from that Offer
+  // for as long as they exist, so a switch to another Offer (with Beyond members on) can never open what the first one kept closed.
+  let columns: Record<string, unknown> = keepFlag ? {} : offeredColumns(offered);
+  if (!keepFlag && m.uses_offered_inputs) {
+    const held = await db().from("observations").select("id").eq("metric_id", m.id).eq("workspace_id", actor.workspaceId).limit(1);
+    if (held.error) throw new Error("The formula could not be saved.");
+    if ((held.data ?? []).length > 0) {
+      const old = await db().from("metrics").select("offered_inputs").eq("id", m.id).eq("workspace_id", actor.workspaceId).maybeSingle();
+      if (old.error || !old.data) throw new Error("The formula could not be saved.");
+      const before = (Array.isArray(old.data.offered_inputs) ? old.data.offered_inputs : []) as { metric?: number; offer?: string }[];
+      const fresh = offeredColumns(offered);
+      const merged = [...before, ...fresh.offered_inputs.filter((e) => !before.some((b) => b.offer === e.offer && b.metric === e.metric))];
+      columns = { uses_offered_inputs: true, offered_inputs: merged };
+    }
+  }
+  const { error } = await db().from("metrics").update({ formula: next, inputs_checked: true, ...columns }).eq("id", m.id).eq("workspace_id", actor.workspaceId);
   if (error) throw new Error("The formula could not be saved.");
   await recordVersion("metric", m.id, actor.personId, { message: "Changed its formula" });
   await audit(actor, { kind: "metric.details_changed", object: { type: "metric", id: m.id, name: m.name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null, details: { fields: ["formula"] } });

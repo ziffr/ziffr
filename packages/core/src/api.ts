@@ -5,15 +5,7 @@ import { ASK_NOTE_DEFAULT, type AskNote } from "./ask-note";
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { isPeriodWord } from "./period-words";
 import { wordedPeriod } from "./worded-period";
-import { getGroups, peopleFor, systemTextFor, threadReader, visibleMetricIds } from "./access";
-import { hiddenFromOutsiders } from "./derived-offered";
-
-/** The Metrics a program (a key) may read: what the person sees, less calculated Metrics over offered numbers that lack Beyond members (spec 0104 ticket 5). */
-async function visibleToPrograms(ws: string, personId: string, metrics: Metric[]): Promise<Set<number>> {
-  const seen = await visibleMetricIds(ws, personId, metrics);
-  for (const id of await hiddenFromOutsiders(ws, metrics)) seen.delete(id);
-  return seen;
-}
+import { getGroups, peopleFor, systemTextFor, threadReader, visibleToPrograms } from "./access";
 import { inCondensed, partOfCondensed, valueOfParts, type CondensedPoint } from "./condensed-parts";
 import { condensedFor } from "./condensed-values";
 import { restsOnTotal } from "./totals";

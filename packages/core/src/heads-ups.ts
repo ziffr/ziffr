@@ -21,7 +21,7 @@
 import { totalParts } from "./total-parts";
 import { createHash } from "node:crypto";
 import type { Actor } from "./actor";
-import { visibleMetricIds } from "./access";
+import { visibleMetricIds, visibleToPrograms } from "./access";
 import { builtFrom } from "./correlation";
 import { db } from "./db";
 import { resolverFrom, seriesBy } from "./display-periods";
@@ -345,7 +345,8 @@ export type HeadsUpMetric = { id: number; name: string; slug: string };
 export async function listHeadsUpsWith(actor: Actor, opts: { now?: number; lane?: "page" | "job"; audience?: OfferedAudience } = {}): Promise<{ heads: HeadsUp[]; metrics: Map<number, HeadsUpMetric> }> {
   const ws = actor.workspaceId;
   const metrics = await getMetrics(ws);
-  const seen = await visibleMetricIds(ws, actor.personId, metrics);
+  // A key (audience "beyond") is outside the members: calculated Metrics over offered numbers not opened beyond members are not its to read (spec 0104).
+  const seen = opts.audience === "beyond" ? await visibleToPrograms(ws, actor.personId, metrics) : await visibleMetricIds(ws, actor.personId, metrics);
   const mine = inUse(metrics.filter((m) => seen.has(m.id)));
   if (mine.length === 0) return { heads: [], metrics: new Map() };
   // Offered Metrics only for who is told what they are: a non-Guest member for `member`, a key for `beyond` with the Offer's switch.

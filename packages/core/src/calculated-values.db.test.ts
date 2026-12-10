@@ -5,7 +5,15 @@ import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Refused, type Actor } from "./actor";
 import { db } from "./db";
-import { visibleMetricIds } from "./access";
+import { visibleMetricIds, visibleToPrograms } from "./access";
+import { createAlert } from "./alerts";
+import { listHeadsUpsWithKey, listTakeawaysWithKey, runAnalysisWithKey } from "./api-analysis";
+import { submitObservation } from "./api-submissions";
+import { closedForOutsiders } from "./derived-offered";
+import { replaceValue } from "./replace-value";
+import { showSnapshot, takeSnapshot } from "./snapshots";
+import { createViewLink, openViewLink } from "./view-links";
+import type { KeyActor } from "./actor";
 import { recomputeCalculatedMetric } from "./calculated-values";
 import { CALCULATED_REFUSAL } from "./calculated-words";
 import { createDashboard, placeWidget } from "./dashboards";
@@ -171,5 +179,106 @@ describe("the write-side gates", () => {
     await expect(setRole(s.member, other.personId, "guest")).rejects.toBeInstanceOf(Refused);
     await must(db().from("offers").update({ beyond_members: true }).eq("id", s.offerRow.id));
     await setGroupMember(s.member, group, s.guest.personId, true);
+  });
+});
+
+const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+const keyFor = (a: Actor): KeyActor => ({ ...a, key: { id: "k", scopes: ["metrics:read", "values:submit"] } });
+const beyond = (id: string, on: boolean) => must(db().from("offers").update({ beyond_members: on }).eq("id", id));
+
+describe("review fixes: outward paths fail closed", () => {
+  it("a Snapshot link is refused at creation and dropped on every read; a frozen link goes dark, once the Offer is not beyond members", async () => {
+    const s = await setup({ beyond: true });
+    await recomputeCalculatedMetric(s.made.id);
+    const dash = await createDashboard(s.member, "Board");
+    await placeWidget(s.member, dash, { type: "spec", template: "number", metricIds: [s.made.id] });
+    const snap = await takeSnapshot(s.member, dash, { kind: "month", start: "2026-01-01" });
+    await showSnapshot(s.member, snap);
+    const snapLink = await createViewLink(s.member, "dashboard", dash, { label: "S", expires: inDays(5), frozen: true, snapshotId: snap });
+    const frozenLink = await createViewLink(s.member, "dashboard", dash, { label: "F", expires: inDays(5), frozen: true });
+    const has = async (token: string) => JSON.stringify((await openViewLink(token))?.data.metrics ?? []).includes(`"id":${s.made.id},`);
+    expect(await has(frozenLink)).toBe(true);
+    await beyond(s.offerRow.id, false);
+    expect(await has(snapLink)).toBe(false);
+    expect(await has(frozenLink)).toBe(false);
+    const err = await createViewLink(s.member, "dashboard", dash, { label: "S2", expires: inDays(5), frozen: true, snapshotId: snap }).catch((e) => e);
+    expect(err).toBeInstanceOf(Refused);
+    expect((err as Error).message).not.toMatch(/Zebra|Alder/);
+  });
+
+  it("a key gets nothing of a closed calculated Metric: analysis, takeaways, heads-ups, and the program-visible set", async () => {
+    const s = await setup({ beyond: false });
+    await recomputeCalculatedMetric(s.made.id);
+    const key = keyFor(s.member);
+    await expect(runAnalysisWithKey(key, { method: "trend", slots: { metric: [s.made.slug] } })).rejects.toThrow();
+    await expect(listTakeawaysWithKey(key, s.made.slug)).rejects.toThrow();
+    const heads = await listHeadsUpsWithKey(key);
+    expect(JSON.stringify(heads)).not.toContain(s.made.slug);
+    const metrics = await getMetrics(s.targetId);
+    expect((await visibleToPrograms(s.targetId, s.member.personId, metrics)).has(s.made.id)).toBe(false);
+    expect((await visibleMetricIds(s.targetId, s.member.personId, metrics)).has(s.made.id)).toBe(true);
+    // Opened beyond members, the key may name it (then it is an ordinary Metric to it).
+    await beyond(s.offerRow.id, true);
+    expect((await visibleToPrograms(s.targetId, s.member.personId, await getMetrics(s.targetId))).has(s.made.id)).toBe(true);
+  });
+
+  it("an Alert on a calculation over offered numbers is refused in plain words", async () => {
+    const s = await setup({ beyond: true });
+    const err = await createAlert(s.member, { metricId: s.made.id, condition: { kind: "below", value: "5" } }).catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toMatch(/cannot have an Alert/);
+    expect((err as Error).message).not.toMatch(/Zebra|Alder|Doubled/);
+  });
+
+  it("a formula switched to another Offer (Beyond on) keeps the first Offer's entry, so the history stays closed to outsiders", async () => {
+    const s = await setup({ beyond: false });
+    await recomputeCalculatedMetric(s.made.id);
+    const other = await s.src.metric((await must(db().from("metrics").select("owner_id").eq("id", s.metric.id).single()))!.owner_id as string, { name: "Birch pipeline", unit: "EUR" });
+    await s.src.value(other.id, "2026-01-01", 5);
+    await must(db().from("offers").insert({ source_workspace_id: s.src.id, target_workspace_id: s.targetId, metric_id: other.id, created_by: (await must(db().from("metrics").select("owner_id").eq("id", other.id).single()))!.owner_id, allow_calculations: true, beyond_members: true }));
+    await setMetricFormula(s.member, s.made.id, `{offered:${other.id}} * 2`);
+    const row = await must(db().from("metrics").select("uses_offered_inputs, offered_inputs").eq("id", s.made.id).single());
+    expect(row!.uses_offered_inputs).toBe(true);
+    expect((row!.offered_inputs as unknown[]).length).toBe(2);
+    expect((await closedForOutsiders(s.targetId, [s.made.id])).has(s.made.id)).toBe(true);
+    const metrics = await getMetrics(s.targetId);
+    expect((await visibleToPrograms(s.targetId, s.member.personId, metrics)).has(s.made.id)).toBe(false);
+    // The recompute still serves the new input, and the old entry does not stop it.
+    expect((await recomputeCalculatedMetric(s.made.id)).reason).toBe("ok");
+  });
+});
+
+describe("review fixes: the write function and the trigger", () => {
+  it("writes nothing when the source Metric is archived or the source Workspace is a Trial, and skips a period another run wrote first", async () => {
+    const s = await setup();
+    await recomputeCalculatedMetric(s.made.id);
+    const rows = [{ id: 9_000_001, period: "2026-04-01", value: 1, value_sealed: null, prev: null }];
+    await must(db().from("metrics").update({ archived_at: new Date().toISOString() }).eq("id", s.metric.id));
+    expect((await db().rpc("write_calculated_values", { p_metric: s.made.id, p_workspace: s.targetId, p_rows: rows })).data).toBe(0);
+    await must(db().from("metrics").update({ archived_at: null }).eq("id", s.metric.id));
+    await must(db().from("workspaces").update({ trial_ends_at: new Date(Date.now() + 86_400_000).toISOString() }).eq("id", s.src.id));
+    expect((await db().rpc("write_calculated_values", { p_metric: s.made.id, p_workspace: s.targetId, p_rows: rows })).data).toBe(0);
+    await must(db().from("workspaces").update({ trial_ends_at: null }).eq("id", s.src.id));
+    // prev says "no value yet" but January already has one: skipped, not doubled.
+    const stale = [{ id: 9_000_002, period: "2026-01-01", value: 3, value_sealed: null, prev: null }];
+    expect((await db().rpc("write_calculated_values", { p_metric: s.made.id, p_workspace: s.targetId, p_rows: stale })).data).toBe(0);
+    expect((await latest(s.made.id)).byPeriod["2026-01-01"]).toBe(20);
+  });
+
+  it("refuses every write of a value to a calculated Metric: API submission, replacing, stand-in and import rows, and moving a row in or out", async () => {
+    const s = await setup({ beyond: true });
+    await recomputeCalculatedMetric(s.made.id);
+    const sent = await submitObservation(keyFor(s.member), s.made.slug, { value: 5, period: "2026-06-01" }).catch((e) => e);
+    expect(sent instanceof Error || sent.ok === false).toBe(true);
+    const row = await must(db().from("observations").select("id").eq("metric_id", s.made.id).eq("period_start", "2026-01-01").single());
+    await expect(replaceValue({ workspaceId: s.targetId, metricId: s.made.id, period: "2026-01-01" }, { id: Number(row!.id), value: 20, original: 20, submitterId: null, stored: { plain: "20" } } as never, 9, true)).rejects.toThrow(/calculated by Ziffr/);
+    for (const source of ["standin", "import", "web_form"]) {
+      const ins = await db().from("observations").insert({ metric_id: s.made.id, period_start: "2026-07-01", value: 1, submitter_id: s.member.personId, source, workspace_id: s.targetId });
+      expect(ins.error?.code, source).toBe("ZF455");
+    }
+    // A row cannot be moved out of a calculated Metric, nor another one into it.
+    const out = await db().from("observations").update({ metric_id: s.metric.id }).eq("id", Number(row!.id));
+    expect(out.error?.code).toBe("ZF455");
+    expect((await latest(s.made.id)).byPeriod).toEqual({ "2026-01-01": 20, "2026-02-01": 40 });
   });
 });

@@ -458,3 +458,11 @@ export async function audience(ws: string, type: ObjectType, id: number, viewer:
   const guest = role === "guest";
   return { owner: guest && obj.owner_id !== viewer ? "" : obj.owner_id, people: [...how.entries()].filter(([person]) => !guest || person === viewer).map(([person, h]) => ({ person, how: [...new Set(h)] })) };
 }
+
+/** The Metrics a program may read (an Access Key, MCP, a Personal Webhook): what the person sees, less calculated Metrics over offered
+ * numbers whose Offers lack Beyond members (spec 0104 decision 4). The one helper every key path uses instead of `visibleMetricIds`. Fails closed. */
+export async function visibleToPrograms(ws: string, personId: string, metrics: Metric[]): Promise<Set<number>> {
+  const seen = await visibleMetricIds(ws, personId, metrics);
+  for (const id of await hiddenFromOutsiders(ws, metrics)) seen.delete(id);
+  return seen;
+}

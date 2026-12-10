@@ -11,10 +11,11 @@ create index metrics_offered_inputs_gin on metrics using gin (offered_inputs jso
 create function observations_not_calculated() returns trigger
 language plpgsql set search_path = public as $$
 begin
-  if tg_op = 'UPDATE' and ((new.value is not distinct from old.value and new.value_sealed is not distinct from old.value_sealed)
+  if tg_op = 'UPDATE' and ((new.value is not distinct from old.value and new.value_sealed is not distinct from old.value_sealed and new.metric_id = old.metric_id)
     or current_setting('ziffr.sealing_values', true) = 'on') then return new; end if;
   if current_setting('ziffr.calculated_write', true) = 'on' then return new; end if;
-  if exists (select 1 from metrics m where m.id = new.metric_id and m.uses_offered_inputs) then
+  -- An update is judged by the old row too: a row of a calculated Metric cannot be changed, nor moved into or out of one.
+  if exists (select 1 from metrics m where m.uses_offered_inputs and (m.id = new.metric_id or (tg_op = 'UPDATE' and m.id = old.metric_id))) then
     raise exception using errcode = 'ZF455', message = 'Calculated values are written by Ziffr only';
   end if;
   return new;
@@ -42,7 +43,9 @@ create trigger period_states_queue_calculated_upd after update on period_states
 
 -- The one writer. In one transaction, with the Metric row locked: the Metric, its Workspace and every Offer behind it are looked at again,
 -- and when anything is not live NOTHING is written (an Offer withdrawn between the job's read and this write writes no value).
--- p_rows: [{ id, period, value, value_sealed }], the ids reserved and the numbers sealed by the caller.
+-- p_rows: [{ id, period, value, value_sealed, prev }], the ids reserved and the numbers sealed by the caller; prev is the id of the stored value
+-- the caller compared with (null: none). A row whose period has another latest value by now (an overlapping run wrote first) is skipped, so two
+-- runs never double a period.
 create function write_calculated_values(p_metric int, p_workspace uuid, p_rows jsonb) returns int
 language plpgsql security definer set search_path = public as $$
 declare m metrics%rowtype; n int := 0;
@@ -54,13 +57,25 @@ begin
        and w.id <> 'd3e00000-0000-4000-8000-000000000001' and w.practice_for is null and w.trial_ends_at is null) then return 0; end if;
   if not exists (select 1 from installation_settings s where s.name = 'ZIFFR_OFFERS' and lower(trim(s.value)) in ('true', '1', 'yes')) then return 0; end if;
   if jsonb_typeof(m.offered_inputs) is distinct from 'array' or jsonb_array_length(m.offered_inputs) = 0 then return 0; end if;
-  if exists (select 1 from jsonb_array_elements(m.offered_inputs) e where not exists (
-       select 1 from offers o where o.id::text = e->>'offer' and o.target_workspace_id = p_workspace and o.metric_id = (e->>'metric')::int
-         and o.withdrawn_at is null and o.allow_calculations)) then return 0; end if;
+  -- Every Offer behind a formula input is read again and LOCKED (FOR SHARE: a withdrawal waits until this write is done), with its source side:
+  -- the source Metric is there and not archived, the source Workspace is an ordinary one, the Offer is live, to this Workspace, and allows
+  -- calculations. An entry left over from an earlier formula (its Metric is not in the formula any more) is not an input and is not looked at.
+  perform 1 from offers o where o.target_workspace_id = p_workspace for share;
+  -- Each Metric the formula reads needs ONE live entry; an earlier Offer of the same Metric that has ended does not matter once another serves it.
+  if exists (select 1 from (select distinct e->>'metric' as mid from jsonb_array_elements(m.offered_inputs) e) d
+      where m.formula ~ ('\{offered:' || d.mid || '\}')
+        and not exists (
+          select 1 from jsonb_array_elements(m.offered_inputs) e
+            join offers o on o.id::text = e->>'offer'
+            join metrics sm on sm.id = o.metric_id and sm.workspace_id = o.source_workspace_id and sm.archived_at is null
+            join workspaces sw on sw.id = o.source_workspace_id and sw.id <> 'd3e00000-0000-4000-8000-000000000001' and sw.practice_for is null and sw.trial_ends_at is null
+           where e->>'metric' = d.mid and o.target_workspace_id = p_workspace and o.metric_id = d.mid::int
+             and o.withdrawn_at is null and o.allow_calculations)) then return 0; end if;
   perform set_config('ziffr.calculated_write', 'on', true);
   insert into observations (id, metric_id, period_start, value, value_sealed, submitter_id, source, workspace_id)
     select (r->>'id')::bigint, p_metric, (r->>'period')::date, (r->>'value')::numeric, r->>'value_sealed', null, 'calculated', p_workspace
-      from jsonb_array_elements(p_rows) r;
+      from jsonb_array_elements(p_rows) r
+     where (select max(o.id) from observations o where o.metric_id = p_metric and o.period_start = (r->>'period')::date) is not distinct from (r->>'prev')::bigint;
   get diagnostics n = row_count;
   perform set_config('ziffr.calculated_write', 'off', true);
   update metrics set calculation_queued_at = null where id = p_metric;

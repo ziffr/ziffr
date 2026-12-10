@@ -32,7 +32,7 @@ import { isPeriodStart, periodStart } from "./periods";
 import { normalizeMetric } from "./metric-row";
 import { CALCULATION_NOTE_MAX } from "./calculation-note";
 import { getMetrics, getSeriesValues } from "./workspace-data";
-import { peopleFor, visibleMetricIds } from "./access";
+import { peopleFor, visibleToPrograms } from "./access";
 import type { Metric, SourceId } from "./types";
 import { workspaceToday } from "./workspace-clock";
 import { cleanOtherNames } from "./other-names";
@@ -276,7 +276,7 @@ async function writableByKey(actor: Actor | KeyActor, slug: string) {
   const metrics = await getMetrics(actor.workspaceId);
   const m = metrics.find((x) => x.slug === String(slug));
   // A Metric that is missing, of another workspace or hidden from the creator is refused without a reason (404).
-  if (!m || !(await visibleMetricIds(actor.workspaceId, actor.personId, metrics)).has(m.id)) throw new Forbidden();
+  if (!m || !(await visibleToPrograms(actor.workspaceId, actor.personId, metrics)).has(m.id)) throw new Forbidden();
   const creator: Actor = creatorOf(actor);
   return { m, creator, origin: { accessKeyId: actor.key ? Number(actor.key.id) : undefined } };
 }
@@ -364,7 +364,7 @@ async function changeableByKey(actor: Actor | KeyActor, slug: string): Promise<{
   assertScope(actor, "metrics:edit");
   const metrics = await getMetrics(actor.workspaceId);
   const metric = metrics.find((x) => x.slug === String(slug));
-  if (!metric || !(await visibleMetricIds(actor.workspaceId, actor.personId, metrics)).has(metric.id)) throw new Forbidden();
+  if (!metric || !(await visibleToPrograms(actor.workspaceId, actor.personId, metrics)).has(metric.id)) throw new Forbidden();
   const creator: Actor = creatorOf(actor);
   // As for creating: a key changes Metrics only while its creator's role may create, so a Guest's key never does.
   if (!can(creator, "create")) throw new Forbidden("The key's creator's role may not change Metrics.");
@@ -462,7 +462,7 @@ export async function listSeriesWithKey(actor: Actor | KeyActor, slug: string, k
   assertScope(actor, "metrics:read");
   const metrics = await getMetrics(actor.workspaceId);
   const metric = metrics.find((x) => x.slug === String(slug));
-  if (!metric || !(await visibleMetricIds(actor.workspaceId, actor.personId, metrics)).has(metric.id)) throw new Forbidden();
+  if (!metric || !(await visibleToPrograms(actor.workspaceId, actor.personId, metrics)).has(metric.id)) throw new Forbidden();
   const { targets, projections } = await getSeriesValues(actor.workspaceId, [metric.id as number]);
   return ((kind === "target" ? targets : projections)[metric.id as number] ?? []).map((p) => ({ period: p.period, value: p.value }));
 }
@@ -517,7 +517,7 @@ type CheckStep = Extract<WorkflowStep, { type: "check" }>;
 async function checkOf(actor: Actor | KeyActor, slug: string) {
   const metrics = await getMetrics(actor.workspaceId);
   const metric = metrics.find((x) => x.slug === String(slug));
-  const visible = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  const visible = await visibleToPrograms(actor.workspaceId, actor.personId, metrics);
   if (!metric || !visible.has(metric.id)) throw new Forbidden();
   const { data: row } = await db().from("metrics").select("workflow_id").eq("id", metric.id).eq("workspace_id", actor.workspaceId).single();
   const workflowId = (row?.workflow_id as number | null) ?? null;
@@ -575,7 +575,7 @@ export async function listSubmittersWithKey(actor: Actor | KeyActor, slug: strin
   assertScope(actor, "metrics:read");
   const metrics = await getMetrics(actor.workspaceId);
   const metric = metrics.find((x) => x.slug === String(slug));
-  if (!metric || !(await visibleMetricIds(actor.workspaceId, actor.personId, metrics)).has(metric.id)) throw new Forbidden();
+  if (!metric || !(await visibleToPrograms(actor.workspaceId, actor.personId, metrics)).has(metric.id)) throw new Forbidden();
   const { data: tokens } = await db().from("tokens").select("submitter_id").eq("metric_id", metric.id).eq("workspace_id", actor.workspaceId).is("stands_in_for", null);
   const ids = [...new Set((tokens ?? []).map((t) => t.submitter_id as string))];
   if (!ids.length) return [];
