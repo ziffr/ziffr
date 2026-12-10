@@ -28,12 +28,14 @@ export type CheckResult = { ok: boolean; mistakes: Mistake[]; expanded?: Expande
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const listOf = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isObject) : []);
 /** A name from the file as shown in a message: at most 80 characters, so a huge one cannot blow up a message. */
+/** Most mistakes one check lists; the rest are counted in one line. */
+const MAX_MISTAKES_SHOWN = 200;
 const s80 = (v: unknown): string => { const t = String(v); return t.length > LIMITS.name ? `${t.slice(0, LIMITS.name)}...` : t; };
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
 /** A zod path as written in this kit: workspaces[2].metrics[0].shape. */
 function pathText(path: readonly (string | number | symbol)[]): string {
-  return path.map((p, i) => (typeof p === "number" ? `[${p}]` : `${i === 0 ? "" : "."}${String(p)}`)).join("");
+  return path.map((p, i) => (typeof p === "number" ? `[${p}]` : `${i === 0 ? "" : "."}${s80(p)}`)).join("");
 }
 
 function getAt(root: unknown, path: readonly (string | number | symbol)[]): unknown {
@@ -69,13 +71,13 @@ function fromIssue(issue: Issue, here: unknown, schema: ZodType, shown: readonly
     case "invalid_value": {
       const allowed = ((issue.values as unknown[]) ?? []).map(String);
       const dym = didYouMean(here, allowed);
-      return [{ path, message: `${where} is ${typeof here === "string" ? `“${here}”` : "not a value"}, which is not one of the allowed values.`, allowed, ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${dym}”.` : `Use one of: ${quoted(allowed)}.` }];
+      return [{ path, message: `${where} is ${typeof here === "string" ? `“${s80(here)}”` : "not a value"}, which is not one of the allowed values.`, allowed, ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${dym}”.` : `Use one of: ${quoted(allowed)}.` }];
     }
     case "unrecognized_keys": {
       const known = keysAt(schema, issue.path);
-      return ((issue.keys as string[]) ?? []).map((k) => {
+      return ((issue.keys as string[]) ?? []).slice(0, 50).map((k) => {
         const dym = didYouMean(k, known);
-        return { path: path ? `${path}.${k}` : k, message: `“${k}” is not a field ${path === "" ? "of a Showcase File" : `of ${path}`}.`, allowed: known, ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Rename it to “${dym}”, or remove it.` : "Remove it; the format has no such field." };
+        return { path: path ? `${path}.${s80(k)}` : s80(k), message: `“${s80(k)}” is not a field ${path === "" ? "of a Showcase File" : `of ${path}`}.`, allowed: known, ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Rename it to “${dym}”, or remove it.` : "Remove it; the format has no such field." };
       });
     }
     case "invalid_type": {
@@ -144,14 +146,23 @@ function logoProblem(bytes: Uint8Array, path: string): string | undefined {
 /** The `{…}` references of Derived formulas that are not the id of a Metric of the Workspace (the Runner turns each id into the stored
  * slug, so a name or another Workspace's Metric makes `apply` fail), each once per formula, with the id it probably means. */
 function wrongFormulaRefs(metrics: Record<string, unknown>[], ids: Set<string>): { at: number; ref: string; dym?: string }[] {
-  return metrics.flatMap((m, at) => {
-    if (typeof m.formula !== "string" || m.key) return [];
+  const out: { at: number; ref: string; dym?: string }[] = [];
+  const idList = [...ids];
+  const guessed = new Map<string, string | undefined>();
+  for (const [at, m] of metrics.entries()) {
+    if (typeof m.formula !== "string" || m.key) continue;
     const refs = [...new Set([...m.formula.matchAll(/\{([^{}]*)\}/g)].map((x) => x[1]).filter((r) => !ids.has(r)))];
-    return refs.map((ref) => {
-      const byName = metrics.find((x) => typeof x.id === "string" && typeof x.name === "string" && x.name.toLowerCase() === ref.toLowerCase());
-      return { at, ref, dym: (byName?.id as string | undefined) ?? didYouMean(ref, [...ids]) };
-    });
-  });
+    for (const ref of refs) {
+      // Only the first mistakes are listed (MAX_MISTAKES_SHOWN), so later ones are not worked out; a word is guessed once.
+      if (out.length >= MAX_MISTAKES_SHOWN) return out;
+      if (!guessed.has(ref)) {
+        const byName = metrics.find((x) => typeof x.id === "string" && typeof x.name === "string" && x.name.toLowerCase() === ref.toLowerCase());
+        guessed.set(ref, (byName?.id as string | undefined) ?? didYouMean(ref, idList));
+      }
+      out.push({ at, ref, dym: guessed.get(ref) });
+    }
+  }
+  return out;
 }
 
 /** The checks that need more than one field: references, uniqueness, combinations. Tolerates a file that is wrong in shape. */
@@ -624,5 +635,8 @@ export function checkShowcase(value: unknown, opts: CheckOptions = {}): CheckRes
   const unique = new Map<string, Mistake>();
   for (const m of mistakes) if (!unique.has(`${m.path}|${m.message}`)) unique.set(`${m.path}|${m.message}`, m);
   const all = [...unique.values()];
-  return { ok: all.length === 0, mistakes: all, ...(parsed.success ? { expanded: parsed.data } : {}) };
+  // What goes back is bounded: a hostile file may be wrong in a million places, and a list of allowed values may be long.
+  const shown: Mistake[] = all.slice(0, MAX_MISTAKES_SHOWN).map((m) => (m.allowed && m.allowed.length > 60 ? { ...m, allowed: m.allowed.slice(0, 60) } : m));
+  if (all.length > MAX_MISTAKES_SHOWN) shown.push({ path: "", message: `${all.length - MAX_MISTAKES_SHOWN} more mistakes are not listed.`, fix: "Fix the ones listed and check again." });
+  return { ok: all.length === 0, mistakes: shown, ...(parsed.success ? { expanded: parsed.data } : {}) };
 }

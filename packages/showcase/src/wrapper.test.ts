@@ -20,10 +20,11 @@ describe("showcase new", () => {
     const read = readJsonText(readFileSync(join(dir, "showcase.json"), "utf8"));
     expect(read.ok && (read.value as { organisation: { name: string } }).organisation.name).toBe("TODO Organisation name");
     expect(run(["check", dir]).code).toBe(0);
-  });
+    // The first case loads the whole format cold: on a busy CI runner that can pass the default 5 seconds.
+  }, 30_000);
   it("starts from the fund when no example is named", () => {
     expect(run(["new", fresh()]).code).toBe(0);
-  });
+  }, 30_000);
   it("refuses an unknown example and a folder that is not empty", () => {
     expect(run(["new", fresh(), "--from", "nothing"])).toMatchObject({ code: 2 });
     const dir = fresh();

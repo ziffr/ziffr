@@ -372,6 +372,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "offer-actions:withdrawOffer",
     "offer-actions:setOfferBeyond",
     "offer-actions:setOfferCalculations",
+    "offer-actions:resumeCalculation",
     "settings-actions:setEmailReminders",
     "settings-actions:setMyQuietHours",
     "settings-actions:setMyBusinessFunction",
@@ -412,6 +413,11 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
   ],
   // Promises what does not happen in the demo (an Alert, a Heads-up, an automatic Snapshot) or records nothing there.
   "does-nothing": [
+    // The demo holds no Offer, so no Offered Metric exists there to write notes on (issue #2524).
+    "metrics/offered/[id]/notes-actions:addNote",
+    "metrics/offered/[id]/notes-actions:startThread",
+    "metrics/offered/[id]/notes-actions:replyThread",
+    "metrics/offered/[id]/notes-actions:deleteNote",
     // The demo asks for each figure in a message of its own, so no combined form link exists there (spec 0064).
     "actions:submitCombinedWebForm",
     // The demo takes no note, so it asks for none and no form holds a code to save one with (spec 0064).

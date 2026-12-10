@@ -6,7 +6,8 @@ import { db } from "./db";
 import { assertOutsidersMayReceive } from "./derived-offered";
 import { track } from "./analytics";
 import { openOne } from "./sealed-columns";
-import { assertCan, Forbidden, type Actor } from "./actor";
+import { assertCan, Forbidden, Refused, type Actor } from "./actor";
+import { assertSeesMetricsOrOffered, notOwn, offeredTiles } from "./offered-dashboards";
 import { audience, getGroups, visibleDashboards, visibleDecks, visibleMetricIds, type ObjectType } from "./access";
 import { deckMetricIds } from "./visibility";
 import { widgetMetricIds } from "./widget-metrics";
@@ -89,13 +90,15 @@ async function ownedForSharing(actor: Actor, type: ObjectType, id: number, role:
   if (!obj || obj.owner_id !== actor.personId) throw new Forbidden();
   // In the demo a visitor shares only what a visitor made, with the demo's made-up people: the seed's Shares are everyone's (spec 0051, ticket 11).
   await refuseSeededOne(actor, table(type), id);
-  if (type === "deck" && role) await assertSeesMetrics(actor, deckMetricIds(obj.document, obj.made));
+  // A Deck may show an Offered Metric (spec 0100): the twin accepts a live one the owner reads as a member, so the Deck can go to a colleague who is
+  // a member too. A Guest recipient is held to the outsider rule in `assertNotOutsideForOffered`, so nothing here widens who sees a number.
+  if (type === "deck" && role) await assertSeesMetricsOrOffered(actor, deckMetricIds(obj.document, obj.made));
   return obj;
 }
 
 /** Refuses a Share that would put a calculation over offered numbers, for members only (spec 0104 decision 4), in front of a Guest: of the Metric
  * itself, or of a Dashboard or Deck that shows it. */
-async function assertNotOutsideForOffered(ws: string, type: ObjectType, id: number, obj: { document?: unknown; made?: unknown }, people: string[]) {
+async function assertNotOutsideForOffered(ws: string, type: ObjectType, id: number, obj: { document?: unknown; made?: unknown; owner_id?: unknown }, people: string[]) {
   if (!people.length) return;
   const guests = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("role", "guest").in("user_id", people);
   if (guests.error) throw new Error("This could not be checked. Nothing was shared.");
@@ -109,6 +112,12 @@ async function assertNotOutsideForOffered(ws: string, type: ObjectType, id: numb
     for (const r of found.data ?? []) { const w = (await openOne("widgets", ws, r)) as { metric_ids?: number[]; settings?: never }; ids.push(...widgetMetricIds(w.metric_ids ?? [], w.settings)); }
   }
   await assertOutsidersMayReceive(ws, ids);
+  // A number offered by another Workspace goes to a Guest only while its Offer has Beyond members on (read as `beyond`, as the owner): any other
+  // (switched off, withdrawn, gone) refuses the whole Share, naming nothing.
+  const foreign = await notOwn(ws, ids);
+  if (!foreign.length) return;
+  const tiles = await offeredTiles({ personId: String(obj.owner_id), workspaceId: ws, role: "member" }, foreign, "beyond", Number.MAX_SAFE_INTEGER);
+  if (!foreign.every((n) => tiles?.[n]?.state === "available")) throw new Refused("This holds numbers that are for the members of this Workspace only, so it cannot be shared with a Guest.");
 }
 
 /** The people in a Group of the Workspace (Everyone: every member). */

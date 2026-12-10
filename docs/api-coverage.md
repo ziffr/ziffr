@@ -18,6 +18,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `openActionsAboutMetrics` (metric-actions.ts): the panel a Widget's "N open" mark opens in the app; a program lists Actions through the API's actions endpoint
 - `recordDeckExport` (audit-log.ts): Deck export is noted in the Audit Log
 - `checkedFormula` (derived-metrics.ts): the check a restored Version's formula goes through, as a changed one does; Versions are restored in the app, and a program changes a formula through the API's update
+- `resumeCalculatedMetric` (derived-metrics.ts): the Owner's "Resume" on a calculated Metric whose Offer ended, in the app only; a program has no Offer to re-make and no stopped state to read (spec 0104)
 - `formulaChoices` (derived-metrics.ts): the list in the new-Metric form that builds a formula in the app; a program lists the Metrics it sees through the API and writes the formula itself
 - `sameNamedMetrics` (metric-name-check.ts): a form hint in the app that warns before a Metric gets a name that is taken; the API's create answers with the Metric
 - `sendableMetrics` (send-values-options.ts): the picker on Connectors → Send values in the app; a program lists the Metrics it sees, and the ones it may submit to, through the API
@@ -107,6 +108,8 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `refreshPackStatuses` (pack-draft-publish.ts): asks about a creator's own drafts as My Packs opens (spec 0073); no Access Key reaches a draft
 - `packDraftOptions` (pack-draft-items.ts): what a person may put into a Pack Draft, offered at the Packs page (spec 0073); no Access Key reaches a draft
 - `draftWidgetOptions` (pack-draft-widgets.ts): the widgets `packDraftOptions` offers a draft's creator at the Packs page (spec 0073); no Access Key reaches a draft
+- `itemsWithOffersGone` (pack-draft-offered.ts): which items of a Pack draft are made from numbers whose Offer no longer reaches beyond the members, read for the draft's creator at the Packs page (spec 0073); no Access Key reaches a draft
+- `savedWidgetTemplates` (pack-draft-widgets.ts): the saved Widget Templates a Pack draft may take, read for a draft its creator changes at the Packs page (spec 0073); no Access Key reaches a draft
 - `draftWidgetRow` (pack-draft-widgets.ts): one picked widget, read for a draft its creator changes at the Packs page (spec 0073); no Access Key reaches a draft
 - `widgetAsTemplate` (templates.ts): a widget read as a Widget Template for a Pack Draft, in memory (spec 0073); no Access Key reaches a draft
 - `createPackDraftFromWorkspace` (pack-draft-items.ts): a person picks what goes into a Pack Draft at the Packs page (spec 0073); no Access Key reaches a draft
@@ -239,6 +242,11 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `resolveOfferedInputs` (derived-offered.ts): checks the offered inputs of a calculation inside making or changing a Derived Metric, for a signed-in member only; a key and a Guest are refused (spec 0104 ticket 2)
 - `offeredToKeep` (offered-copies.ts): offered numbers a copy keeps for people only; a program never takes a copy that holds them (spec 0088 D5)
 - `offeredForDeck` (offered-copies.ts): a Deck reads Offered Metrics live for a signed-in member; programs read no Decks that hold them (spec 0088 D5)
+- `offeredNotes` (offered-notes.ts): the target's own notes and questions on an Offered Metric, for a non-Guest member for themselves; a key, its creator and a Guest are refused and the source Workspace never sees them (issue #2524)
+- `addOfferedNote` (offered-notes.ts): the target's own notes and questions on an Offered Metric, for a non-Guest member for themselves; a key, its creator and a Guest are refused and the source Workspace never sees them (issue #2524)
+- `startOfferedThread` (offered-notes.ts): the target's own notes and questions on an Offered Metric, for a non-Guest member for themselves; a key, its creator and a Guest are refused and the source Workspace never sees them (issue #2524)
+- `replyOfferedThread` (offered-notes.ts): the target's own notes and questions on an Offered Metric, for a non-Guest member for themselves; a key, its creator and a Guest are refused and the source Workspace never sees them (issue #2524)
+- `deleteOfferedNote` (offered-notes.ts): the target's own notes and questions on an Offered Metric, for a non-Guest member for themselves; a key, its creator and a Guest are refused and the source Workspace never sees them (issue #2524)
 - `offeredMetricPage` (offered-metric-page.ts): the read-only page of an Offered Metric, for a member of the Workspace it is offered to; changes nothing, and a key, its creator and a Guest get "not available" (spec 0100 ticket 12)
 - `writeOfferedCanvas` (offered-canvas.ts): puts an Offered Metric on a person's own Analysis Canvas; a canvas is for a person, a key and a Guest are refused (spec 0088 ticket 9)
 - `removeOfferedFromCanvas` (offered-canvas.ts): takes an Offered Metric off a person's own canvas; a canvas is for a person only (spec 0088 ticket 9)

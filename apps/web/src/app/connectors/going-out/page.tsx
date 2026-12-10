@@ -35,6 +35,8 @@ export default async function GoingOutPage() {
         {keys && <Row href="/connectors/going-out/keys" title="Access Keys" status={keys.length ? count(keys.length, "key") : "None yet"} />}
         {links !== null && <Row href="/connectors/going-out/links" title="Links that show data" status={links ? count(links, "link") : "None yet"} />}
       </Rows>
+      {/* The Ways in and out page lists every way out; each way's own guide stays linked below it. */}
+      <HowTo path="ways/ways-in-and-out/#going-out">How to get numbers out</HowTo>
       {hooks && <HowTo path="webhooks/webhooks/">How to send events out with Webhooks</HowTo>}
       {own && <HowTo path="user-guide/your-settings/#your-webhooks">How to set up your Webhooks</HowTo>}
     </div>
