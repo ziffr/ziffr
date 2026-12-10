@@ -250,7 +250,8 @@
               "snowflake",
               "hubspot-forecast",
               "salesforce-forecast",
-              "pipedrive-forecast"
+              "pipedrive-forecast",
+              "any"
             ],
             "description": "the id of one of the templates Ziffr ships, such as “google-sheets”"
           },

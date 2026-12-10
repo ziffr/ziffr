@@ -14,6 +14,7 @@ import stripeFeed from "../../../docs/automations/stripe-feed.json";
 import hubspotFeed from "../../../docs/automations/hubspot-feed.json";
 import bigqueryFeed from "../../../docs/automations/bigquery-feed.json";
 import snowflakeFeed from "../../../docs/automations/snowflake-feed.json";
+import anyFeed from "../../../docs/automations/any-feed.json";
 import hubspotForecastFeed from "../../../docs/automations/hubspot-forecast-feed.json";
 import salesforceForecastFeed from "../../../docs/automations/salesforce-forecast-feed.json";
 import pipedriveForecastFeed from "../../../docs/automations/pipedrive-forecast-feed.json";
@@ -41,6 +42,7 @@ const WORKFLOWS: Record<string, Workflow> = {
   "hubspot-forecast-feed.json": hubspotForecastFeed as unknown as Workflow,
   "salesforce-forecast-feed.json": salesforceForecastFeed as unknown as Workflow,
   "pipedrive-forecast-feed.json": pipedriveForecastFeed as unknown as Workflow,
+  "any-feed.json": anyFeed as unknown as Workflow,
 };
 const TEMPLATES = (index as { templates: IndexEntry[] }).templates;
 

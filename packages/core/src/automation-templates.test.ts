@@ -20,7 +20,7 @@ const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
 const bridges = files.filter((f) => /-(from|to)-ziffr\.json$/.test(f));
 const feedFiles = files.filter((f) => f.endsWith("-feed.json"));
 
-const ALLOWED = new Set(["n8n-nodes-base.webhook", "n8n-nodes-base.respondToWebhook", "n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.set", "n8n-nodes-base.code", "n8n-nodes-base.switch", "n8n-nodes-base.if", "n8n-nodes-base.httpRequest", "n8n-nodes-base.stickyNote"]);
+const ALLOWED = new Set(["n8n-nodes-base.webhook", "n8n-nodes-base.respondToWebhook", "n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.set", "n8n-nodes-base.code", "n8n-nodes-base.switch", "n8n-nodes-base.if", "n8n-nodes-base.httpRequest", "n8n-nodes-base.stickyNote", "n8n-nodes-base.noOp"]);
 const TRIGGERS = new Set(["n8n-nodes-base.webhook", "n8n-nodes-base.scheduleTrigger"]);
 
 describe("every template in docs/automations: generated", () => {
@@ -459,6 +459,7 @@ describe("every Feed template meets the same contract", () => {
   });
   /** For each template, what its source hands over for two Metrics, `m-a` (a past period) and `m-b`. */
   const SOURCES: Record<string, { items?: { json: Param }[]; nodes?: Record<string, { json: Param }[]>; past: string }> = {
+    any: { items: [{ json: { metric: "m-a", value: 1, period: "2025-10-01" } }, { json: { metric: "m-b", value: 2 } }], past: "2025-10-01" },
     excel: { items: [{ json: { metric: "m-a", value: 1, period: 45931 } }, { json: { Metric: "m-b", Value: 2 } }], past: "2025-10-01" },
     "google-sheets": { items: [{ json: { metric: "m-a", value: "1", period: "2025-10-01" } }, { json: { metric: "m-b", value: "2" } }], past: "2025-10-01" },
     stripe: {

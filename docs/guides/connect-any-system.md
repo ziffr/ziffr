@@ -160,7 +160,7 @@ Whoever runs your Ziffr can change the first two. Send many numbers in one call 
 ## n8n
 
 - **A ready template.** On a Metric, under **Who submits**, choose **Fill from n8n**: you get a workflow with your Ziffr's address in it, for the systems under [Automation Templates](../automations/README.md).
-- **Your own workflow.** Read your system with its n8n node, then add an **HTTP Request** node: method `POST`, URL `…/api/v1/feed/observations`, authentication **Header Auth** (name `Authorization`, value `Bearer ` and your key), a header `Idempotency-Key`, and a JSON body. [`n8n-feed-workflow.json`](n8n-feed-workflow.json) is a small one to start from.
+- **Your own workflow.** Read your system with its n8n node, then add an **HTTP Request** node: method `POST`, URL `…/api/v1/feed/observations`, authentication **Header Auth** (name `Authorization`, value `Bearer ` and your key), a header `Idempotency-Key`, and a JSON body. Better, start from the template [Any system to Ziffr](../automations/any-feed.md), which has the Ziffr side done and yellow notes that explain each part; [`n8n-feed-workflow.json`](n8n-feed-workflow.json) is a small one to try the Feed with.
 - Add a check after it that fails the run when a result says `refused`, so you hear of it.
 - n8n's own retry setting tries at most 5 times, at most 5 seconds apart. That does not cover a restart or an outage of minutes. Use the loop below.
 
