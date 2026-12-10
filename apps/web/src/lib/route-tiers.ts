@@ -22,6 +22,7 @@ export const ROUTE_TIERS = {
   // A quick look, and recording a value.
   "/metrics": "phone-first",
   "/metrics/[slug]": "phone-first",
+  "/metrics/offered/[id]": "phone-first",
   "/metrics/[slug]/[period]": "phone-first",
   "/submit/[code]": "phone-first",
   "/submit/all/[code]": "phone-first",

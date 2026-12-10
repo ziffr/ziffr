@@ -26,7 +26,8 @@ import { widgetMetricIds } from "./widget-metrics";
 /** One tile of an Offered Metric as a Dashboard draws it. Words on screen: "Not available", "No longer available". */
 export type OfferedTile =
   // `beyond` is set only on a tile a COPY kept (spec 0088 D5): the Offer's switch was on when the copy was made. Never on a live tile.
-  | { state: "available"; metric: OfferedMetric; beyond?: true }
+  // `page` is set only on a live tile read as `member` by a person for themselves: it alone may link to the Offered Metric's page.
+  | { state: "available"; metric: OfferedMetric; beyond?: true; page?: true }
   | { state: "not_available" }
   | { state: "no_longer_available" }
   // More Offered Metrics than the Dashboard or Deck may hold (spec 0100 decision 6): none is read, and the tile says so.
@@ -80,7 +81,7 @@ export async function offeredTiles(actor: Actor, widgetIds: number[], audience: 
     for (const id of chunk) {
       const metric = read[id];
       // One wording for everyone who never sees it; "No longer available" only for a member of the target looking on their own.
-      tiles[id] = metric ? { state: "available", metric: { ...metric, series: metric.series.slice(-OFFERED_WINDOW) } } : audience === "member" && person ? { state: "no_longer_available" } : { state: "not_available" };
+      tiles[id] = metric ? { state: "available", metric: { ...metric, series: metric.series.slice(-OFFERED_WINDOW) }, ...(audience === "member" && person && actor.viaKey === undefined ? { page: true as const } : {}) } : audience === "member" && person ? { state: "no_longer_available" } : { state: "not_available" };
     }
   }
   return tiles;

@@ -6,6 +6,8 @@ import { ClipboardPaste, Plus, Sigma } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { listOfferedForPicker } from "@ziffr/core/offered-picker";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { ListPage } from "@/components/page-templates";
 import { Person } from "@/components/avatar";
@@ -79,6 +81,9 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   // metricListMarks); only what the person may see.
   const [{ metrics: all, series, targets: aimed }, people, viewer, yearStart, numberStyle, actor, demo, today] = await Promise.all([getAllSeries({ points: 30 }), getProfileMap(), viewerId(), getYearStart(), getNumberStyle(), currentActor(), isDemo(), getToday()]);
   const teams = await teamsOffered(actor.workspaceId);
+  // Numbers other Workspaces offer this one (spec 0100 ticket 12): the core answers null unless this is a member for themselves, Offers are on and there is a live Offer.
+  // The archived view lists only this Workspace's own Metrics.
+  const offeredToMe = demo || sp.show === "archived" ? null : await listOfferedForPicker(actor);
   // Use in a spreadsheet (spec 0092): not in the demo, and not where an Owner switched Spreadsheet Links off.
   const spreadsheet = !demo && (await spreadsheetLinksOn(actor));
   // The Due and Late chips and the open-actions counts stream in behind the list (the list paints first); one failed read leaves the rows without marks.
@@ -267,6 +272,23 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
         {/* The demo does not offer the download (spec 0056). */}
         {!demo && <MetricExportBar max={EXPORT_METRICS} list={listed} canDelete={creates} spreadsheetMax={spreadsheet ? SPREADSHEET_METRICS : null} />}
         </>
+      )}
+      {offeredToMe && offeredToMe.groups.length > 0 && (
+        <section aria-label="Offered to this Workspace" className="flex flex-col gap-2">
+          <h2 className="text-sm font-medium">Offered to this Workspace</h2>
+          {offeredToMe.groups.map((g) => (
+            <div key={g.source} className="stock rounded-[var(--radius-card)] p-3">
+              <p className="mb-1 [overflow-wrap:anywhere]"><Badge variant="outline">Offered by {g.source}</Badge></p>
+              <ul className="divide-y divide-border">
+                {g.metrics.map((m) => (
+                  <li key={m.id}>
+                    <Link href={`/metrics/offered/${m.id}`} className="flex min-h-11 items-center justify-between gap-3 py-2 no-underline hover:underline"><span className="min-w-0 [overflow-wrap:anywhere]">{m.name}</span><span className="shrink-0 text-xs text-muted-foreground">{PERIOD_LABEL[m.period]}</span></Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
       )}
     </ListPage>
   );

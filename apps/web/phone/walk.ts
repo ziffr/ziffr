@@ -42,6 +42,7 @@ export const WALK: Record<string, Walk> = {
   "/metrics/new": { open: "/metrics/new", sees: "New metric" },
   "/metrics/[slug]": { open: "/metrics/gross-margin", sees: /gross margin/i },
   "/metrics/[slug]/[period]": { open: "/metrics/gross-margin?tab=history", follow: /^\/metrics\/gross-margin\/\d{4}-\d{2}-\d{2}$/, sees: /gross margin/i },
+  "/metrics/offered/[id]": { skip: "The demo has no Offer (no second Workspace), and the page is not found there." },
   "/submit/[code]": { open: "/submit/tk-mia-gross-margin", sees: "please report" },
   "/act": { open: "/act#" + "A".repeat(43), sees: "This link no longer works", signedOut: true },
   "/r": { open: "/r", sees: "Numbers shared with you", signedOut: true },

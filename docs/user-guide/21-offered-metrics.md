@@ -1,6 +1,6 @@
 <!-- part: Screen by screen -->
-<!-- screens: apps/web/src/app/metrics/[slug]/offers-section.tsx, apps/web/src/app/settings/workspace/accepts-offers.tsx -->
-<!-- covers: packages/core/src/offers.ts, packages/core/src/offered-metrics.ts, packages/core/src/accepts-offers.ts; terms: Offer, Offered Metric, Accepts Offers, Organisation -->
+<!-- screens: apps/web/src/app/metrics/[slug]/offers-section.tsx, apps/web/src/app/settings/workspace/accepts-offers.tsx, apps/web/src/app/metrics/offered/[id]/page.tsx -->
+<!-- covers: packages/core/src/offers.ts, packages/core/src/offered-metrics.ts, packages/core/src/accepts-offers.ts, packages/core/src/offered-metric-page.ts; terms: Offer, Offered Metric, Accepts Offers, Organisation -->
 # Offered Metrics
 
 One number should live in one place, with one person responsible for it. When two Workspaces of the same **Organisation** need the same number, you do not copy it and you do not make a second Metric: the Workspace that owns it makes an **Offer**, and the other Workspace reads it live.
@@ -39,6 +39,10 @@ Each Offer also has a switch, **Allow use in calculated Metrics**, off by defaul
 ## What a Guest sees
 
 Nothing. A Guest of the target, a View Link, an Access Key and a Personal Webhook get "Not available" in place of an offered number, in a widget, a deck or an analysis, unless the Offer's switch for people beyond the members is on. An analysis over several offered numbers is as outward as its strictest one: unless every one of them reaches beyond the members, the whole result is "Not available".
+
+## Its page
+
+Members of the Workspace an Offer goes to find the number under **Offered to this Workspace** on the Metrics page, and by pressing its name in a Dashboard widget. Its page says **Offered by** the source Workspace and "This number belongs to it. You can read it and use it in your Dashboards, Decks and analyses, but not change it." It shows the latest value, the change, the Target, a chart and a table of the final values (the latest 1000; it says when older ones are left out), and who owns it. There is nothing to edit, no values to send and no Thread. Two buttons are all you can do: **Add to a Dashboard** and **Analyse**. Guests and Access Keys do not get the page. When the Offer has ended the page is "not found".
 
 ## When an Offer ends
 
