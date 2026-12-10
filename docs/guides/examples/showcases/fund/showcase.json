@@ -210,58 +210,6 @@
             "cacLevel": 9,
             "burnLevel": 1.2,
             "headcount": 95
-          },
-          {
-            "slug": "birch-analytics",
-            "name": "Birch Analytics",
-            "trend": "steady-growth",
-            "health": "flat",
-            "arrFrom": 2200000,
-            "arrTo": 3300000,
-            "nrrLevel": 108,
-            "churnLevel": 1.8,
-            "cacLevel": 14,
-            "burnLevel": 1.8,
-            "headcount": 80
-          },
-          {
-            "slug": "cedar-ledger",
-            "name": "Cedar Ledger",
-            "trend": "declining",
-            "health": "declining",
-            "arrFrom": 3600000,
-            "arrTo": 3000000,
-            "nrrLevel": 91,
-            "churnLevel": 3.4,
-            "cacLevel": 27,
-            "burnLevel": 4.1,
-            "headcount": 70
-          },
-          {
-            "slug": "dune-payments",
-            "name": "Dune Payments",
-            "trend": "volatile",
-            "health": "volatile",
-            "arrFrom": 1200000,
-            "arrTo": 2000000,
-            "nrrLevel": 102,
-            "churnLevel": 2.2,
-            "cacLevel": 18,
-            "burnLevel": 2.6,
-            "headcount": 60
-          },
-          {
-            "slug": "elm-care",
-            "name": "Elm Care",
-            "trend": "recovering",
-            "health": "recovering",
-            "arrFrom": 1800000,
-            "arrTo": 2300000,
-            "nrrLevel": 97,
-            "churnLevel": 2.6,
-            "cacLevel": 20,
-            "burnLevel": 2.9,
-            "headcount": 55
           }
         ]
       },
@@ -283,6 +231,12 @@
             "name": "Finance Lead",
             "email": "cfo@{company.slug}.example.invalid",
             "role": "owner"
+          },
+          {
+            "id": "controller",
+            "name": "Controller",
+            "email": "controller@{company.slug}.example.invalid",
+            "role": "member"
           }
         ],
         "metrics": [
@@ -293,7 +247,11 @@
             "shape": "{company.trend}",
             "from": "{company.arrFrom}",
             "to": "{company.arrTo}",
-            "owner": "cfo"
+            "owner": "cfo",
+            "submitters": [
+              "cfo"
+            ],
+            "workflow": "close"
           },
           {
             "id": "revenue-growth",
@@ -308,7 +266,11 @@
             "pack": "ziffr/saas-metrics",
             "key": "nrr",
             "shape": "{company.health}",
-            "level": "{company.nrrLevel}"
+            "level": "{company.nrrLevel}",
+            "submitters": [
+              "cfo"
+            ],
+            "workflow": "close"
           },
           {
             "id": "grr",
@@ -439,7 +401,821 @@
               "nrr"
             ]
           }
+        ],
+        "workflows": [
+          {
+            "id": "close",
+            "name": "Monthly close",
+            "template": "monthly-close",
+            "approvers": [
+              "controller"
+            ],
+            "dueWorkingDays": 3,
+            "asking": {
+              "days": "weekdays",
+              "hour": 9
+            }
+          }
+        ],
+        "history": {
+          "prompts": [
+            {
+              "metric": "arr",
+              "person": "cfo",
+              "periodsAgo": 0,
+              "answeredAfterDays": 1
+            },
+            {
+              "metric": "nrr",
+              "person": "cfo",
+              "periodsAgo": 0,
+              "answeredAfterDays": 1
+            }
+          ],
+          "approvals": [
+            {
+              "metric": "nrr",
+              "periodsAgo": 0,
+              "approver": "controller",
+              "outcome": "approved",
+              "decidedAfterDays": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "forEach": {
+        "as": "company",
+        "in": [
+          {
+            "slug": "birch-analytics",
+            "name": "Birch Analytics",
+            "trend": "steady-growth",
+            "health": "flat",
+            "arrFrom": 2200000,
+            "arrTo": 3300000,
+            "nrrLevel": 108,
+            "churnLevel": 1.8,
+            "cacLevel": 14,
+            "burnLevel": 1.8,
+            "headcount": 80
+          },
+          {
+            "slug": "elm-care",
+            "name": "Elm Care",
+            "trend": "recovering",
+            "health": "recovering",
+            "arrFrom": 1800000,
+            "arrTo": 2300000,
+            "nrrLevel": 97,
+            "churnLevel": 2.6,
+            "cacLevel": 20,
+            "burnLevel": 2.9,
+            "headcount": 55
+          }
         ]
+      },
+      "workspace": {
+        "slug": "{company.slug}",
+        "name": "{company.name}",
+        "industry": "saas",
+        "country": "US",
+        "currency": "USD",
+        "people": [
+          {
+            "id": "ceo",
+            "name": "Chief Executive",
+            "email": "ceo@{company.slug}.example.invalid",
+            "role": "admin"
+          },
+          {
+            "id": "cfo",
+            "name": "Finance Lead",
+            "email": "cfo@{company.slug}.example.invalid",
+            "role": "owner"
+          },
+          {
+            "id": "controller",
+            "name": "Controller",
+            "email": "controller@{company.slug}.example.invalid",
+            "role": "member"
+          }
+        ],
+        "metrics": [
+          {
+            "id": "arr",
+            "pack": "ziffr/saas-metrics",
+            "key": "arr",
+            "shape": "{company.trend}",
+            "from": "{company.arrFrom}",
+            "to": "{company.arrTo}",
+            "owner": "cfo",
+            "submitters": [
+              "cfo"
+            ],
+            "workflow": "close"
+          },
+          {
+            "id": "revenue-growth",
+            "name": "Revenue growth",
+            "unit": "percent",
+            "aggregation": "last",
+            "shape": "{company.trend}",
+            "level": 30
+          },
+          {
+            "id": "nrr",
+            "pack": "ziffr/saas-metrics",
+            "key": "nrr",
+            "shape": "{company.health}",
+            "level": "{company.nrrLevel}",
+            "submitters": [
+              "cfo"
+            ],
+            "workflow": "close"
+          },
+          {
+            "id": "grr",
+            "name": "Gross revenue retention",
+            "unit": "percent",
+            "aggregation": "last",
+            "shape": "{company.health}",
+            "level": 90
+          },
+          {
+            "id": "logo-churn",
+            "pack": "ziffr/saas-metrics",
+            "key": "logo-churn",
+            "shape": "flat",
+            "level": "{company.churnLevel}"
+          },
+          {
+            "id": "cac-payback",
+            "pack": "ziffr/saas-metrics",
+            "key": "cac-payback",
+            "shape": "flat",
+            "level": "{company.cacLevel}"
+          },
+          {
+            "id": "ltv-cac",
+            "name": "LTV to CAC",
+            "unit": "multiple",
+            "aggregation": "last",
+            "shape": "{company.health}",
+            "level": 3.2
+          },
+          {
+            "id": "burn-multiple",
+            "name": "Burn multiple",
+            "unit": "multiple",
+            "polarity": "lower",
+            "aggregation": "last",
+            "shape": "flat",
+            "level": "{company.burnLevel}"
+          },
+          {
+            "id": "rule-of-40",
+            "name": "Rule of 40",
+            "unit": "percent",
+            "aggregation": "last",
+            "shape": "{company.trend}",
+            "level": 40
+          },
+          {
+            "id": "gross-margin",
+            "pack": "ziffr/finance",
+            "key": "gross-margin",
+            "shape": "flat",
+            "level": 74
+          },
+          {
+            "id": "ebitda-margin",
+            "name": "EBITDA margin",
+            "unit": "percent",
+            "aggregation": "last",
+            "shape": "{company.health}",
+            "level": -5
+          },
+          {
+            "id": "headcount",
+            "pack": "ziffr/people",
+            "key": "headcount",
+            "shape": "steady-growth",
+            "from": 30,
+            "to": "{company.headcount}"
+          },
+          {
+            "id": "revenue-per-employee",
+            "name": "Revenue per employee",
+            "unit": "currency",
+            "aggregation": "last",
+            "shape": "{company.trend}",
+            "level": 150000
+          }
+        ],
+        "dashboards": [
+          {
+            "name": "SaaS monthly",
+            "template": "saas-monthly"
+          }
+        ],
+        "decks": [
+          {
+            "name": "Monthly report",
+            "template": "monthly-report"
+          }
+        ],
+        "offers": [
+          {
+            "metrics": [
+              "arr",
+              "revenue-growth",
+              "nrr",
+              "grr",
+              "logo-churn",
+              "cac-payback",
+              "ltv-cac",
+              "burn-multiple",
+              "rule-of-40",
+              "gross-margin",
+              "ebitda-margin",
+              "headcount",
+              "revenue-per-employee"
+            ],
+            "to": [
+              "fund"
+            ]
+          }
+        ],
+        "connectors": [
+          {
+            "kind": "spreadsheet-link",
+            "note": "The finance lead's monthly KPI sheet.",
+            "schedule": "monthly"
+          },
+          {
+            "kind": "crm-feed",
+            "note": "Customers and revenue from the CRM.",
+            "program": "CRM to Ziffr flow",
+            "schedule": "daily",
+            "metrics": [
+              "arr",
+              "nrr"
+            ]
+          }
+        ],
+        "workflows": [
+          {
+            "id": "close",
+            "name": "Monthly close",
+            "template": "monthly-close",
+            "approvers": [
+              "controller"
+            ],
+            "dueWorkingDays": 3,
+            "asking": {
+              "days": "weekdays",
+              "hour": 9
+            }
+          }
+        ],
+        "history": {
+          "prompts": [
+            {
+              "metric": "arr",
+              "person": "cfo",
+              "periodsAgo": 0,
+              "answeredAfterDays": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "forEach": {
+        "as": "company",
+        "in": [
+          {
+            "slug": "cedar-ledger",
+            "name": "Cedar Ledger",
+            "trend": "declining",
+            "health": "declining",
+            "arrFrom": 3600000,
+            "arrTo": 3000000,
+            "nrrLevel": 91,
+            "churnLevel": 3.4,
+            "cacLevel": 27,
+            "burnLevel": 4.1,
+            "headcount": 70
+          }
+        ]
+      },
+      "workspace": {
+        "slug": "{company.slug}",
+        "name": "{company.name}",
+        "industry": "saas",
+        "country": "US",
+        "currency": "USD",
+        "people": [
+          {
+            "id": "ceo",
+            "name": "Chief Executive",
+            "email": "ceo@{company.slug}.example.invalid",
+            "role": "admin"
+          },
+          {
+            "id": "cfo",
+            "name": "Finance Lead",
+            "email": "cfo@{company.slug}.example.invalid",
+            "role": "owner"
+          },
+          {
+            "id": "controller",
+            "name": "Controller",
+            "email": "controller@{company.slug}.example.invalid",
+            "role": "member"
+          }
+        ],
+        "metrics": [
+          {
+            "id": "arr",
+            "pack": "ziffr/saas-metrics",
+            "key": "arr",
+            "shape": "{company.trend}",
+            "from": "{company.arrFrom}",
+            "to": "{company.arrTo}",
+            "owner": "cfo",
+            "submitters": [
+              "cfo"
+            ],
+            "workflow": "close"
+          },
+          {
+            "id": "revenue-growth",
+            "name": "Revenue growth",
+            "unit": "percent",
+            "aggregation": "last",
+            "shape": "{company.trend}",
+            "level": 30
+          },
+          {
+            "id": "nrr",
+            "pack": "ziffr/saas-metrics",
+            "key": "nrr",
+            "shape": "{company.health}",
+            "level": "{company.nrrLevel}",
+            "submitters": [
+              "cfo"
+            ],
+            "workflow": "close"
+          },
+          {
+            "id": "grr",
+            "name": "Gross revenue retention",
+            "unit": "percent",
+            "aggregation": "last",
+            "shape": "{company.health}",
+            "level": 90
+          },
+          {
+            "id": "logo-churn",
+            "pack": "ziffr/saas-metrics",
+            "key": "logo-churn",
+            "shape": "flat",
+            "level": "{company.churnLevel}"
+          },
+          {
+            "id": "cac-payback",
+            "pack": "ziffr/saas-metrics",
+            "key": "cac-payback",
+            "shape": "flat",
+            "level": "{company.cacLevel}"
+          },
+          {
+            "id": "ltv-cac",
+            "name": "LTV to CAC",
+            "unit": "multiple",
+            "aggregation": "last",
+            "shape": "{company.health}",
+            "level": 3.2
+          },
+          {
+            "id": "burn-multiple",
+            "name": "Burn multiple",
+            "unit": "multiple",
+            "polarity": "lower",
+            "aggregation": "last",
+            "shape": "flat",
+            "level": "{company.burnLevel}"
+          },
+          {
+            "id": "rule-of-40",
+            "name": "Rule of 40",
+            "unit": "percent",
+            "aggregation": "last",
+            "shape": "{company.trend}",
+            "level": 40
+          },
+          {
+            "id": "gross-margin",
+            "pack": "ziffr/finance",
+            "key": "gross-margin",
+            "shape": "flat",
+            "level": 74
+          },
+          {
+            "id": "ebitda-margin",
+            "name": "EBITDA margin",
+            "unit": "percent",
+            "aggregation": "last",
+            "shape": "{company.health}",
+            "level": -5
+          },
+          {
+            "id": "headcount",
+            "pack": "ziffr/people",
+            "key": "headcount",
+            "shape": "steady-growth",
+            "from": 30,
+            "to": "{company.headcount}"
+          },
+          {
+            "id": "revenue-per-employee",
+            "name": "Revenue per employee",
+            "unit": "currency",
+            "aggregation": "last",
+            "shape": "{company.trend}",
+            "level": 150000
+          }
+        ],
+        "dashboards": [
+          {
+            "name": "SaaS monthly",
+            "template": "saas-monthly"
+          }
+        ],
+        "decks": [
+          {
+            "name": "Monthly report",
+            "template": "monthly-report"
+          }
+        ],
+        "offers": [
+          {
+            "metrics": [
+              "arr",
+              "revenue-growth",
+              "nrr",
+              "grr",
+              "logo-churn",
+              "cac-payback",
+              "ltv-cac",
+              "burn-multiple",
+              "rule-of-40",
+              "gross-margin",
+              "ebitda-margin",
+              "headcount",
+              "revenue-per-employee"
+            ],
+            "to": [
+              "fund"
+            ]
+          }
+        ],
+        "connectors": [
+          {
+            "kind": "spreadsheet-link",
+            "note": "The finance lead's monthly KPI sheet.",
+            "schedule": "monthly"
+          },
+          {
+            "kind": "crm-feed",
+            "note": "Customers and revenue from the CRM.",
+            "program": "CRM to Ziffr flow",
+            "schedule": "daily",
+            "metrics": [
+              "arr",
+              "nrr"
+            ]
+          }
+        ],
+        "workflows": [
+          {
+            "id": "close",
+            "name": "Monthly close",
+            "template": "monthly-close",
+            "approvers": [
+              "controller"
+            ],
+            "dueWorkingDays": 3,
+            "asking": {
+              "days": "weekdays",
+              "hour": 9
+            }
+          }
+        ],
+        "history": {
+          "prompts": [
+            {
+              "metric": "arr",
+              "person": "cfo",
+              "periodsAgo": 1,
+              "answeredAfterDays": 9,
+              "reminders": [
+                {
+                  "afterDays": 3,
+                  "state": "sent"
+                },
+                {
+                  "afterDays": 6,
+                  "state": "sent"
+                }
+              ]
+            },
+            {
+              "metric": "arr",
+              "person": "cfo",
+              "periodsAgo": 0,
+              "askedDaysAfterEnd": 1,
+              "reminders": [
+                {
+                  "afterDays": 3,
+                  "state": "sent"
+                },
+                {
+                  "afterDays": 7,
+                  "state": "sent"
+                },
+                {
+                  "afterDays": 12,
+                  "state": "skipped"
+                }
+              ]
+            }
+          ],
+          "approvals": [
+            {
+              "metric": "nrr",
+              "periodsAgo": 0,
+              "approver": "controller",
+              "outcome": "waiting",
+              "comment": "Net revenue retention fell below 92 percent; the Controller has not yet signed it off."
+            }
+          ]
+        },
+        "alerts": [
+          {
+            "metric": "nrr",
+            "by": "ceo",
+            "kind": "below",
+            "value": 92
+          }
+        ]
+      }
+    },
+    {
+      "forEach": {
+        "as": "company",
+        "in": [
+          {
+            "slug": "dune-payments",
+            "name": "Dune Payments",
+            "trend": "volatile",
+            "health": "volatile",
+            "arrFrom": 1200000,
+            "arrTo": 2000000,
+            "nrrLevel": 102,
+            "churnLevel": 2.2,
+            "cacLevel": 18,
+            "burnLevel": 2.6,
+            "headcount": 60
+          }
+        ]
+      },
+      "workspace": {
+        "slug": "{company.slug}",
+        "name": "{company.name}",
+        "industry": "saas",
+        "country": "US",
+        "currency": "USD",
+        "people": [
+          {
+            "id": "ceo",
+            "name": "Chief Executive",
+            "email": "ceo@{company.slug}.example.invalid",
+            "role": "admin"
+          },
+          {
+            "id": "cfo",
+            "name": "Finance Lead",
+            "email": "cfo@{company.slug}.example.invalid",
+            "role": "owner"
+          },
+          {
+            "id": "controller",
+            "name": "Controller",
+            "email": "controller@{company.slug}.example.invalid",
+            "role": "member"
+          }
+        ],
+        "metrics": [
+          {
+            "id": "arr",
+            "pack": "ziffr/saas-metrics",
+            "key": "arr",
+            "shape": "{company.trend}",
+            "from": "{company.arrFrom}",
+            "to": "{company.arrTo}",
+            "owner": "cfo",
+            "submitters": [
+              "cfo"
+            ],
+            "workflow": "close"
+          },
+          {
+            "id": "revenue-growth",
+            "name": "Revenue growth",
+            "unit": "percent",
+            "aggregation": "last",
+            "shape": "{company.trend}",
+            "level": 30
+          },
+          {
+            "id": "nrr",
+            "pack": "ziffr/saas-metrics",
+            "key": "nrr",
+            "shape": "{company.health}",
+            "level": "{company.nrrLevel}",
+            "submitters": [
+              "cfo"
+            ],
+            "workflow": "close"
+          },
+          {
+            "id": "grr",
+            "name": "Gross revenue retention",
+            "unit": "percent",
+            "aggregation": "last",
+            "shape": "{company.health}",
+            "level": 90
+          },
+          {
+            "id": "logo-churn",
+            "pack": "ziffr/saas-metrics",
+            "key": "logo-churn",
+            "shape": "flat",
+            "level": "{company.churnLevel}"
+          },
+          {
+            "id": "cac-payback",
+            "pack": "ziffr/saas-metrics",
+            "key": "cac-payback",
+            "shape": "flat",
+            "level": "{company.cacLevel}"
+          },
+          {
+            "id": "ltv-cac",
+            "name": "LTV to CAC",
+            "unit": "multiple",
+            "aggregation": "last",
+            "shape": "{company.health}",
+            "level": 3.2
+          },
+          {
+            "id": "burn-multiple",
+            "name": "Burn multiple",
+            "unit": "multiple",
+            "polarity": "lower",
+            "aggregation": "last",
+            "shape": "flat",
+            "level": "{company.burnLevel}"
+          },
+          {
+            "id": "rule-of-40",
+            "name": "Rule of 40",
+            "unit": "percent",
+            "aggregation": "last",
+            "shape": "{company.trend}",
+            "level": 40
+          },
+          {
+            "id": "gross-margin",
+            "pack": "ziffr/finance",
+            "key": "gross-margin",
+            "shape": "flat",
+            "level": 74
+          },
+          {
+            "id": "ebitda-margin",
+            "name": "EBITDA margin",
+            "unit": "percent",
+            "aggregation": "last",
+            "shape": "{company.health}",
+            "level": -5
+          },
+          {
+            "id": "headcount",
+            "pack": "ziffr/people",
+            "key": "headcount",
+            "shape": "steady-growth",
+            "from": 30,
+            "to": "{company.headcount}"
+          },
+          {
+            "id": "revenue-per-employee",
+            "name": "Revenue per employee",
+            "unit": "currency",
+            "aggregation": "last",
+            "shape": "{company.trend}",
+            "level": 150000
+          }
+        ],
+        "dashboards": [
+          {
+            "name": "SaaS monthly",
+            "template": "saas-monthly"
+          }
+        ],
+        "decks": [
+          {
+            "name": "Monthly report",
+            "template": "monthly-report"
+          }
+        ],
+        "offers": [
+          {
+            "metrics": [
+              "arr",
+              "revenue-growth",
+              "nrr",
+              "grr",
+              "logo-churn",
+              "cac-payback",
+              "ltv-cac",
+              "burn-multiple",
+              "rule-of-40",
+              "gross-margin",
+              "ebitda-margin",
+              "headcount",
+              "revenue-per-employee"
+            ],
+            "to": [
+              "fund"
+            ]
+          }
+        ],
+        "connectors": [
+          {
+            "kind": "spreadsheet-link",
+            "note": "The finance lead's monthly KPI sheet.",
+            "schedule": "monthly"
+          },
+          {
+            "kind": "crm-feed",
+            "note": "Customers and revenue from the CRM.",
+            "program": "CRM to Ziffr flow",
+            "schedule": "daily",
+            "metrics": [
+              "arr",
+              "nrr"
+            ]
+          }
+        ],
+        "workflows": [
+          {
+            "id": "close",
+            "name": "Monthly close",
+            "template": "monthly-close",
+            "approvers": [
+              "controller"
+            ],
+            "dueWorkingDays": 3,
+            "asking": {
+              "days": "weekdays",
+              "hour": 9
+            }
+          }
+        ],
+        "standIns": [
+          {
+            "metric": "arr",
+            "submitter": "cfo",
+            "standIn": "ceo",
+            "awayFromDay": -40,
+            "awayToDay": -12
+          }
+        ],
+        "history": {
+          "prompts": [
+            {
+              "metric": "arr",
+              "person": "ceo",
+              "periodsAgo": 1,
+              "answeredAfterDays": 4
+            }
+          ]
+        }
       }
     }
   ]

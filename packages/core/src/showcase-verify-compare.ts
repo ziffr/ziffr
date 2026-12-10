@@ -17,6 +17,20 @@ export type SideMetric = {
   otherNames?: string[];
   /** The addresses of the people who fill it in. */
   submitters?: string[];
+  /** The name of the Workflow it runs through (widening B), or null for none; left out where the file says nothing. */
+  workflow?: string | null;
+};
+/** What a Workspace holds besides its numbers (widening B), each item as a plain record with people by address and moments in UTC. */
+export type SideWorking = {
+  workflows: { name: string; dueWorkingDays: number; steps: unknown[]; asking: unknown }[];
+  standIns: string[];
+  away: string[];
+  alerts: string[];
+  prompts: { key: string; askedAt: string; answeredAt: string | null; source: string | null; reminders: string[] }[];
+  approvals: { key: string; approver: string; outcome: string; askedAt: string; decidedAt: string | null }[];
+  threads: { key: string; kind: string; by: string; to: string; madeAt: string; dueOn: string | null; replies: string[]; done: boolean }[];
+  /** How many Deliveries are in any state but the Outbox: a Showcase sends nothing, so none. */
+  sentOut: number;
 };
 /** One Share as a line of words: of what (`metric:<name>` or `dashboard:<name>`), with whom (`person:<address>` or `group:<name>`), in which role. */
 export type SideShare = { of: string; with: string; role: string };
@@ -36,6 +50,7 @@ export type SideWorkspace = {
   seen: Record<string, SideSeen>;
   /** The Workspace's default Theme: name, every token, the logo as a data URL (or null). */
   theme: { name: string; tokens: Record<string, unknown>; logo: string | null };
+  working?: SideWorking;
 };
 /** An Offer: from a Workspace's Metric to another Workspace. */
 export type SideOffer = { source: string; metric: string; target: string };
@@ -125,6 +140,7 @@ function compareMetric(t: Tally, at: string, e: SideMetric, f: SideMetric): void
   const sortedWords = (l: string[] | undefined) => [...(l ?? [])].map((x) => x.trim().toLowerCase()).sort().join(" | ");
   if (e.tags) t.one("Tags", `${at}.tags`, sortedWords(e.tags), sortedWords(f.tags));
   if (e.otherNames) t.one("Other names", `${at}.otherNames`, sortedWords(e.otherNames), sortedWords(f.otherNames));
+  if (e.workflow !== undefined) t.one("Workflows", `${at}.workflow`, e.workflow, f.workflow ?? null);
   for (const who of e.submitters ?? []) t.present("Submitters", `${at}.submitters[${who}]`, true, (f.submitters ?? []).includes(who));
   // Every period and value, exactly. (The format gives a value no source of its own, so there is none to compare.)
   const fv = new Map(f.values.map((v) => [v.period, v.value]));
@@ -184,9 +200,30 @@ function compareWorkspace(t: Tally, e: SideWorkspace, f: SideWorkspace): void {
     t.keys("Seen dashboards", `${at}.sees[${person.email}].dashboards`, want.dashboards, got.dashboards);
   }
 
+  if (e.working) compareWorking(t, at, e.working, f.working);
   t.one("Themes", `${at}.theme.name`, e.theme.name, f.theme.name);
   for (const [k, v] of Object.entries(e.theme.tokens)) t.one("Themes", `${at}.theme.${k}`, v, f.theme.tokens[k]);
   t.one("Themes", `${at}.theme.logo`, e.theme.logo === null ? null : fingerprint(e.theme.logo), f.theme.logo === null ? null : fingerprint(f.theme.logo));
+}
+
+/** Workflows, Stand-ins, Away, Alerts and history, item by item; and that nothing was sent. */
+function compareWorking(t: Tally, at: string, e: SideWorking, f: SideWorking | undefined): void {
+  const g: SideWorking = f ?? { workflows: [], standIns: [], away: [], alerts: [], prompts: [], approvals: [], threads: [], sentOut: 0 };
+  const keyed = <T,>(area: string, path: string, want: T[], got: T[], key: (x: T) => string, parts: (x: T) => Record<string, unknown>) => {
+    const fm = byKey(t, area, path, got, key);
+    for (const k of t.keys(area, path, want.map(key), [...fm.keys()])) {
+      const w = parts(want.find((x) => key(x) === k)!), h = parts(fm.get(k)!);
+      for (const name of Object.keys(w)) t.one(area, `${path}[${k}].${name}`, w[name], h[name]);
+    }
+  };
+  keyed("Workflows", `${at}.workflows`, e.workflows, g.workflows, (w) => w.name, (w) => ({ dueWorkingDays: w.dueWorkingDays, steps: w.steps, asking: w.asking }));
+  t.keys("Stand-ins", `${at}.standIns`, e.standIns, g.standIns);
+  t.keys("Away", `${at}.away`, e.away, g.away);
+  t.keys("Alerts", `${at}.alerts`, e.alerts, g.alerts);
+  keyed("History prompts", `${at}.history.prompts`, e.prompts, g.prompts, (p) => p.key, (p) => ({ askedAt: p.askedAt, answeredAt: p.answeredAt, source: p.source, reminders: [...p.reminders].sort() }));
+  keyed("History approvals", `${at}.history.approvals`, e.approvals, g.approvals, (a) => a.key, (a) => ({ approver: a.approver, outcome: a.outcome, askedAt: a.askedAt, decidedAt: a.decidedAt }));
+  keyed("History threads", `${at}.history.threads`, e.threads, g.threads, (x) => x.key, (x) => ({ kind: x.kind, by: x.by, to: x.to, madeAt: x.madeAt, dueOn: x.dueOn, replies: x.replies, done: x.done }));
+  t.one("Nothing sent", `${at}.deliveriesLeftOutbox`, e.sentOut, g.sentOut);
 }
 
 /** A short stand-in for a logo's data URL, so a report names it without printing the picture: its type and size. */

@@ -194,7 +194,7 @@ describe("the Showcase Runner", () => {
     const alder = file.workspaces.find((w) => w.slug === "alder-software")!;
     const fund = file.workspaces.find((w) => w.slug === "fund")!;
     // No made-up people: the Runner's own admin owns every Metric, and the admin is a real profile.
-    const bare = { ...alder, people: [], groups: [], shares: [], dashboards: [], decks: [], metrics: alder.metrics.map((m) => ({ ...m, owner: undefined })), offers: [{ metrics: alder.metrics.slice(0, 1).map((m) => m.id), to: ["fund"] }] };
+    const bare = { ...alder, people: [], groups: [], shares: [], dashboards: [], decks: [], workflows: [], standIns: [], alerts: [], history: undefined, metrics: alder.metrics.map((m) => ({ ...m, owner: undefined, submitters: undefined, workflow: undefined })), offers: [{ metrics: alder.metrics.slice(0, 1).map((m) => m.id), to: ["fund"] }] };
     const target = { ...fund, offers: [], acceptsOffers: true };
     const report = await applyShowcase(admin, ID, { ...file, workspaces: [bare, target] } as typeof file, ctx);
     expect(report.offers).toBe(0);

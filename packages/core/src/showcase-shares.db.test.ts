@@ -97,7 +97,10 @@ describe("Showcase owners and Shares", () => {
       const cfo = await person(ws, "cfo");
       const seen = await seenMetrics(ws, cfo);
       const owned = (await getMetrics(ws)).filter((m) => m.owner_id === cfo).map((m) => m.id);
-      expect(seen.sort()).toEqual(owned.sort());
+      // A Submitter or a Stand-in sees the Metric they are asked for, by a Token and not a Share (a Stand-in of the file, widening B).
+      const asked = ((await must(db().from("tokens").select("metric_id, submitter_id, stand_in_id").eq("workspace_id", ws))) as { metric_id: number; submitter_id: string; stand_in_id: string | null }[])
+        .filter((t) => t.submitter_id === cfo || t.stand_in_id === cfo).map((t) => t.metric_id);
+      expect(seen.sort()).toEqual([...new Set([...owned, ...asked])].sort());
     } finally {
       await teardownShowcase(admin, other);
     }

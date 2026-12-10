@@ -1140,6 +1140,11 @@
                         "type": "string",
                         "pattern": "^[a-z][a-z0-9-]{0,39}$"
                       }
+                    },
+                    "workflow": {
+                      "description": "The id of one of the Workspace's `workflows` the Metric goes through. Values already in count as through it: no Approval is started.",
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$"
                     }
                   },
                   "required": [
@@ -1471,6 +1476,536 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "workflows": {
+                "description": "Workflows made-up people follow. Nothing is started: no Approval, no message.",
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                      "description": "Your own short name for the Workflow; Metrics refer to it."
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "template": {
+                      "description": "A ready-made set of steps. Either this or `steps`.",
+                      "type": "string",
+                      "enum": [
+                        "reminders",
+                        "approval",
+                        "monthly-close"
+                      ]
+                    },
+                    "approvers": {
+                      "description": "With a template that approves: the people who approve, by id. Default: the first Owner or Admin.",
+                      "minItems": 1,
+                      "maxItems": 3,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                      }
+                    },
+                    "steps": {
+                      "minItems": 1,
+                      "maxItems": 12,
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "remind"
+                              },
+                              "daysBefore": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 30
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "daysBefore"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "escalate"
+                              },
+                              "to": {
+                                "type": "string",
+                                "enum": [
+                                  "stand-in",
+                                  "owner"
+                                ]
+                              },
+                              "daysAfter": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 30
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "to",
+                              "daysAfter"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "check"
+                              },
+                              "changePct": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000
+                              },
+                              "outsideTarget": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "changePct"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "approve"
+                              },
+                              "approvers": {
+                                "minItems": 1,
+                                "maxItems": 3,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                                },
+                                "description": "People ids, in the order they are asked."
+                              },
+                              "values": {
+                                "type": "string",
+                                "enum": [
+                                  "unusual",
+                                  "every"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "approvers"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "publish"
+                              },
+                              "lock": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "type"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "dueWorkingDays": {
+                      "description": "Working days after a period ends that values are due. Default 3.",
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 30
+                    },
+                    "asking": {
+                      "description": "When it would ask on its own. Intent only: stored, never started in a Showcase.",
+                      "type": "object",
+                      "properties": {
+                        "days": {
+                          "type": "string",
+                          "enum": [
+                            "every-day",
+                            "weekdays",
+                            "monday",
+                            "friday",
+                            "month-end"
+                          ]
+                        },
+                        "hour": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 23
+                        }
+                      },
+                      "required": [
+                        "days"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "standIns": {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "metric": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                      "description": "A Metric id of this Workspace."
+                    },
+                    "submitter": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                      "description": "The person who fills the Metric in (one of its `submitters`)."
+                    },
+                    "standIn": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                      "description": "The person who covers for them."
+                    },
+                    "awayFromDay": {
+                      "description": "The first day the submitter is away, as days from today (negative is in the past).",
+                      "type": "integer",
+                      "minimum": -400,
+                      "maximum": 400
+                    },
+                    "awayToDay": {
+                      "description": "The last day away, as days from today.",
+                      "type": "integer",
+                      "minimum": -400,
+                      "maximum": 400
+                    }
+                  },
+                  "required": [
+                    "metric",
+                    "submitter",
+                    "standIn"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "alerts": {
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "metric": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                      "description": "A Metric id of this Workspace."
+                    },
+                    "by": {
+                      "description": "The person who made it and is told. Default: the Metric's owner.",
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "at_or_above",
+                        "below",
+                        "share_of_target",
+                        "changed_more",
+                        "missing_after_due"
+                      ]
+                    },
+                    "value": {
+                      "description": "The level, for at_or_above and below.",
+                      "type": "number"
+                    },
+                    "share": {
+                      "description": "The share in percent, for share_of_target and changed_more.",
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
+                    },
+                    "delivery": {
+                      "description": "Default usual.",
+                      "type": "string",
+                      "enum": [
+                        "usual",
+                        "email",
+                        "slack",
+                        "teams",
+                        "telegram"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "metric",
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "history": {
+                "type": "object",
+                "properties": {
+                  "prompts": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "metric": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                        },
+                        "person": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                          "description": "Who was asked."
+                        },
+                        "periodsAgo": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 119,
+                          "description": "Which period: 0 is the newest, 1 the one before."
+                        },
+                        "askedDaysAfterEnd": {
+                          "description": "Days after the period ended that it was asked. Default 1.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 400
+                        },
+                        "answeredAfterDays": {
+                          "description": "Days after it was asked that it was answered. Leave it out for a Prompt still waiting.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 400
+                        },
+                        "source": {
+                          "description": "The channel it was answered by. Default web_form.",
+                          "type": "string",
+                          "enum": [
+                            "slack",
+                            "mail",
+                            "web_form",
+                            "api",
+                            "telegram",
+                            "teams"
+                          ]
+                        },
+                        "reminders": {
+                          "description": "Reminders as past entries: how many days after the Prompt they would have gone, and whether they were sent or skipped. Nothing is sent.",
+                          "maxItems": 5,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "afterDays": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 400
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "sent",
+                                  "skipped"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "afterDays"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "metric",
+                        "person",
+                        "periodsAgo"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "approvals": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "metric": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                        },
+                        "periodsAgo": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 119
+                        },
+                        "approver": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "approved",
+                            "sent-back",
+                            "waiting"
+                          ],
+                          "description": "approved or sent-back are closed; waiting is an Approval that is still stuck."
+                        },
+                        "askedDaysAfterEnd": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 400
+                        },
+                        "decidedAfterDays": {
+                          "description": "Days after it was asked. Ignored for waiting.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 400
+                        },
+                        "comment": {
+                          "description": "Why it was sent back, or a word on the approval.",
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 280
+                        }
+                      },
+                      "required": [
+                        "metric",
+                        "periodsAgo",
+                        "approver",
+                        "outcome"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "threads": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "metric": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                        },
+                        "periodsAgo": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 119
+                        },
+                        "kind": {
+                          "description": "A question about the value (default) or a To-do.",
+                          "type": "string",
+                          "enum": [
+                            "question",
+                            "todo"
+                          ]
+                        },
+                        "by": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                          "description": "Who asked or made it."
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                          "description": "Who it is for."
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 280
+                        },
+                        "daysAfterEnd": {
+                          "description": "Days after the period ended that it was made. Default 2.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 400
+                        },
+                        "dueInDays": {
+                          "description": "A To-do's Due Date, in days after it was made.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 400
+                        },
+                        "replies": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "by": {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 280
+                              },
+                              "afterDays": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 400
+                              }
+                            },
+                            "required": [
+                              "by",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "done": {
+                          "description": "Closed (a To-do done, a question settled). Default false: still open.",
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "metric",
+                        "periodsAgo",
+                        "by",
+                        "to",
+                        "text"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "required": [

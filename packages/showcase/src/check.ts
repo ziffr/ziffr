@@ -355,6 +355,109 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
       strings(c.metrics).forEach((m, j) => metricRef(m, `.connectors[${i}].metrics[${j}]`));
       if (c.program !== undefined && kind !== "crm-feed") add(k, `.connectors[${i}].program`, { message: "`program` belongs to a crm-feed.", fix: "Remove it, or make the kind crm-feed." });
     });
+
+    // Workflows, Stand-ins, Alerts and history (spec 0098, widening B): all records and intent, nothing is sent.
+    const workflowIds = new Set<string>();
+    const noGuest = (id: unknown, rest: string, what: string) => {
+      personRef(id, rest, "");
+      if (typeof id === "string" && rolesOf.get(id) === "guest") add(k, rest, { message: `“${s80(id)}” is a Guest, and cannot be ${what}.`, fix: "Name an Owner, Admin or Member." });
+    };
+    list(w.workflows, LIMITS.workflowsPerWorkspace).forEach((wf, i) => {
+      const at = `.workflows[${i}]`;
+      if (typeof wf.id === "string") {
+        if (workflowIds.has(wf.id)) add(k, `${at}.id`, { message: `Two Workflows have the id “${s80(wf.id)}”.`, fix: "Give each Workflow its own id." });
+        workflowIds.add(wf.id);
+      }
+      const hasT = wf.template !== undefined, hasS = wf.steps !== undefined;
+      if (hasT === hasS) add(k, at, { message: hasT ? "A Workflow has both a `template` and `steps`." : "A Workflow has neither a `template` nor `steps`.", fix: "Give exactly one: a template name, or a list of steps." });
+      if (hasS && wf.approvers !== undefined) add(k, `${at}.approvers`, { message: "`approvers` belongs to a template; with `steps` each approve step names its own.", fix: "Move them into the approve step, or use a template." });
+      if (wf.template === "reminders" && wf.approvers !== undefined) add(k, `${at}.approvers`, { message: "The template “reminders” approves nothing, so it has no Approvers.", fix: "Remove `approvers`, or use the template “approval”." });
+      const approverLists: Array<[unknown, string]> = [[wf.approvers, `${at}.approvers`]];
+      let publishes = 0, approves = 0;
+      list(wf.steps, LIMITS.workflowSteps).forEach((st, j) => {
+        if (st.type === "approve") { approves++; approverLists.push([st.approvers, `${at}.steps[${j}].approvers`]); }
+        if (st.type === "publish") publishes++;
+      });
+      if (hasS && publishes > 1) add(k, `${at}.steps`, { message: "A Workflow has more than one publish step.", fix: "Keep one, as the last step." });
+      if (hasS && approves > 1) add(k, `${at}.steps`, { message: "A Workflow has more than one approve step.", fix: "Keep one; it may name up to 3 Approvers." });
+      for (const [people, rest] of approverLists) {
+        const seen = new Set<string>();
+        strings(people).slice(0, LIMITS.approvers).forEach((id, j) => {
+          noGuest(id, `${rest}[${j}]`, "an Approver");
+          if (seen.has(id)) add(k, `${rest}[${j}]`, { message: `“${s80(id)}” is listed twice.`, fix: "List each Approver once." });
+          seen.add(id);
+        });
+      }
+    });
+    metrics.forEach((m, i) => {
+      if (typeof m.workflow === "string" && !workflowIds.has(m.workflow)) {
+        const dym = didYouMean(m.workflow, [...workflowIds]);
+        add(k, `.metrics[${i}].workflow`, { message: `“${s80(m.workflow)}” is not a Workflow of this Workspace.`, allowed: [...workflowIds], ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${s80(dym)}”.` : "Name the id of a Workflow in `workflows`." });
+      }
+    });
+    const submittersOf = new Map(metrics.map((m) => [String(m.id), new Set(strings(m.submitters))]));
+    const standSeen = new Set<string>();
+    list(w.standIns, LIMITS.standInsPerWorkspace).forEach((s, i) => {
+      const at = `.standIns[${i}]`;
+      metricRef(s.metric, `${at}.metric`);
+      noGuest(s.submitter, `${at}.submitter`, "away or covered");
+      noGuest(s.standIn, `${at}.standIn`, "a Stand-in");
+      if (s.submitter === s.standIn) add(k, `${at}.standIn`, { message: "A person cannot cover for themselves.", fix: "Name someone else." });
+      const subs = typeof s.metric === "string" ? submittersOf.get(s.metric) : undefined;
+      if (subs && typeof s.submitter === "string" && !subs.has(s.submitter)) add(k, `${at}.submitter`, { message: `“${s80(s.submitter)}” is not a submitter of that Metric.`, allowed: [...subs], fix: "Name one of the Metric's `submitters`, or add the person there." });
+      if (typeof s.awayFromDay === "number" && typeof s.awayToDay === "number" && s.awayToDay < s.awayFromDay) add(k, `${at}.awayToDay`, { message: "The absence ends before it starts.", fix: "Make `awayToDay` the same as or later than `awayFromDay`." });
+      const key = `${String(s.metric)}|${String(s.submitter)}`;
+      if (standSeen.has(key)) add(k, at, { message: "That person already has a Stand-in on that Metric.", fix: "A Metric has one Stand-in per submitter." });
+      standSeen.add(key);
+    });
+    list(w.alerts, LIMITS.alertsPerWorkspace).forEach((a, i) => {
+      const at = `.alerts[${i}]`;
+      metricRef(a.metric, `${at}.metric`);
+      noGuest(a.by, `${at}.by`, "told by an Alert");
+      const level = a.kind === "at_or_above" || a.kind === "below";
+      const sharey = a.kind === "share_of_target" || a.kind === "changed_more";
+      if (level && typeof a.value !== "number") add(k, `${at}.value`, { message: `The Alert “${s80(String(a.kind))}” needs a \`value\`.`, fix: "Give the level." });
+      if (sharey && typeof a.share !== "number") add(k, `${at}.share`, { message: `The Alert “${s80(String(a.kind))}” needs a \`share\` in percent.`, fix: "Give the share." });
+      if (a.kind === "missing_after_due" && typeof a.metric === "string" && !metrics.some((m) => m.id === a.metric && typeof m.workflow === "string")) add(k, `${at}.metric`, { message: "A missing_after_due Alert needs a Metric that runs through a Workflow (it has the Due Date).", fix: "Give the Metric a `workflow`." });
+      if (!level && a.value !== undefined) add(k, `${at}.value`, { message: "`value` belongs to at_or_above and below.", fix: "Remove it." });
+      if (!sharey && a.share !== undefined) add(k, `${at}.share`, { message: "`share` belongs to share_of_target and changed_more.", fix: "Remove it." });
+    });
+    const h = w.history && typeof w.history === "object" ? (w.history as Record<string, unknown>) : {};
+    const periodsOf = new Map(metrics.map((m) => [String(m.id), typeof m.periods === "number" ? m.periods : Array.isArray(m.values) ? m.values.length : undefined]));
+    const inPeriods = (metric: unknown, ago: unknown, rest: string) => {
+      metricRef(metric, `${rest}.metric`);
+      const n = typeof metric === "string" ? periodsOf.get(metric) : undefined;
+      if (typeof ago === "number" && n !== undefined && ago >= n) add(k, `${rest}.periodsAgo`, { message: `The Metric has ${n} periods; ${ago} periods ago is before its first.`, fix: `Use 0 to ${n - 1}.` });
+    };
+    let historyItems = 0;
+    list(h.prompts, LIMITS.historyItems).forEach((p, i) => {
+      const at = `.history.prompts[${i}]`;
+      historyItems++;
+      inPeriods(p.metric, p.periodsAgo, at);
+      noGuest(p.person, `${at}.person`, "asked");
+      if (p.answeredAfterDays === undefined && p.source !== undefined) add(k, `${at}.source`, { message: "A Prompt that was not answered has no channel it was answered by.", fix: "Remove `source`, or add `answeredAfterDays`." });
+    });
+    list(h.approvals, LIMITS.historyItems).forEach((a, i) => {
+      const at = `.history.approvals[${i}]`;
+      historyItems++;
+      inPeriods(a.metric, a.periodsAgo, at);
+      noGuest(a.approver, `${at}.approver`, "an Approver");
+      const owner = typeof a.metric === "string" ? ownerOfMetric.get(a.metric) : undefined;
+      if (owner && owner === a.approver) add(k, `${at}.approver`, { message: "The Metric's Owner would approve their own value.", fix: "Name another Approver." });
+      if (a.outcome === "sent-back" && a.comment === undefined) add(k, `${at}.comment`, { message: "A sent-back value has no reason.", fix: "Add a `comment` saying why." });
+      if (a.outcome === "waiting" && a.decidedAfterDays !== undefined) add(k, `${at}.decidedAfterDays`, { message: "A waiting Approval is not decided yet.", fix: "Remove `decidedAfterDays`." });
+    });
+    list(h.threads, LIMITS.historyItems).forEach((t, i) => {
+      const at = `.history.threads[${i}]`;
+      historyItems++;
+      inPeriods(t.metric, t.periodsAgo, at);
+      noGuest(t.by, `${at}.by`, "asking");
+      personRef(t.to, `${at}.to`, "");
+      if (t.by === t.to) add(k, `${at}.to`, { message: "A thread is for someone else.", fix: "Name another person." });
+      if (t.kind !== "todo" && t.dueInDays !== undefined) add(k, `${at}.dueInDays`, { message: "Only a To-do has a Due Date.", fix: "Remove it, or set `kind` to todo." });
+      list(t.replies, LIMITS.historyReplies).forEach((r, j) => personRef(r.by, `${at}.replies[${j}].by`, ""));
+    });
+    if (historyItems > LIMITS.historyItems) add(k, ".history", { message: `The history has ${historyItems} items; at most ${LIMITS.historyItems} are allowed.`, limit: `at most ${LIMITS.historyItems}`, fix: "List fewer." });
   });
   if (totalMetrics > LIMITS.totalMetrics) out.push({ path: "workspaces", message: `The file makes ${totalMetrics} Metrics in all; at most ${LIMITS.totalMetrics} are allowed.`, limit: `at most ${LIMITS.totalMetrics}`, fix: "Use fewer Workspaces or fewer Metrics each." });
 }

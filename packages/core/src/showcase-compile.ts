@@ -9,7 +9,7 @@ import { fontSet } from "./font-sets";
 import { bundledPacks } from "./included-packs";
 import { periodStart, shiftPeriod } from "./periods";
 import { STANDARD_THEMES } from "./standard-themes";
-import type { ThemeSlides, ThemeTokens } from "./types";
+import type { AskingDays, ThemeSlides, ThemeTokens } from "./types";
 
 type Span = Parameters<typeof shiftPeriod>[1];
 type YearStart = Parameters<typeof periodStart>[2];
@@ -37,6 +37,26 @@ export type CompiledPerson = { id: string; name: string; email: string; role: "o
 /** A Theme as built: what is stored, and the logo's data URL. */
 export type CompiledTheme = { name: string; tokens: ThemeTokens; slides: ThemeSlides; fontSet: string | null };
 
+/** One step of a Workflow as built: people are the file's ids. */
+export type CompiledStep =
+  | { type: "remind"; daysBefore: number }
+  | { type: "escalate"; to: "stand-in" | "owner"; daysAfter: number }
+  | { type: "check"; changePct: number; outsideTarget: boolean }
+  | { type: "approve"; approvers: string[]; values: "unusual" | "every" }
+  | { type: "publish"; lock: boolean };
+/** A Workflow as built; `asking` is intent only (a Showcase never starts it). */
+export type CompiledWorkflow = { id: string; name: string; dueWorkingDays: number; steps: CompiledStep[]; asking: { hour: number | null; days: AskingDays } | null };
+/** A Stand-in as built: `away` is the submitter's absence, if the file gave one. */
+export type CompiledStandIn = { metric: string; submitter: string; standIn: string; away: { starts: string; ends: string } | null };
+/** An Alert as built: `by` is null for the Workspace's own Owner. */
+export type CompiledAlert = { metric: string; by: string | null; condition: { kind: string; value?: string; share?: string }; delivery: string };
+/** History as built, with real dates: a Prompt, an Approval or a thread that happened before, as a record (nothing was sent). */
+export type CompiledHistory = {
+  prompts: { metric: string; person: string; period: string; askedAt: string; answeredAt: string | null; source: string | null; reminders: { at: string; state: "sent" | "skipped" }[] }[];
+  approvals: { metric: string; period: string; approver: string; outcome: "approved" | "sent-back" | "waiting"; askedAt: string; decidedAt: string | null; comment: string | null }[];
+  threads: { metric: string; period: string; kind: "question" | "todo"; by: string; to: string; text: string; madeAt: string; dueOn: string | null; replies: { by: string; text: string; at: string }[]; done: boolean }[];
+};
+
 /** One Workspace of a file, compiled. */
 export type CompiledWorkspace = {
   slug: string;
@@ -56,6 +76,12 @@ export type CompiledWorkspace = {
   timeZone: string;
   /** The newest period of every Metric is the period of this day. */
   today: string;
+  workflows: CompiledWorkflow[];
+  /** The Workflow of each Metric, by the Metric's id and the Workflow's. */
+  metricWorkflows: { metric: string; workflow: string }[];
+  standIns: CompiledStandIn[];
+  alerts: CompiledAlert[];
+  history: CompiledHistory;
 };
 
 /** What compiling needs from outside the file: today, and the folder's files (the logos). */
@@ -182,12 +208,13 @@ export function compileWorkspace(file: ExpandedShowcase, ws: ShowcaseWorkspace, 
 
   const today = periodStart(ctx.now, "day", yearStart);
   const dayMs = 86_400_000;
-  const dayPlus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * dayMs).toISOString().slice(0, 10);
+  const dayPlus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * dayMs).toISOString().replace(/T.*$/, "");
   // A person of the file is named by their name in a value's record (an imported value keeps only a name); anyone else by the words given.
   const nameOf = (id: string | undefined) => (id === undefined ? undefined : people.find((p) => p.id === id)?.name ?? id);
   const pending: { id: string; parts: string[]; first: string }[] = [];
   const numbersOf: { id: string; targets: TargetRecord[]; projections: ProjectionRecord[]; values: ValueRecord[] }[] = [];
   const metrics: CompiledMetric[] = [];
+  const timeline = new Map<string, { periods: string[]; ends: string[] }>();
   const names = new Set<string>();
   const catalog = new Map<string, string>();
   ws.metrics.forEach((m, i) => {
@@ -213,6 +240,7 @@ export function compileWorkspace(file: ExpandedShowcase, ws: ShowcaseWorkspace, 
     const projections = (m.projections ?? []).map((t) => ({ period: pos(t.at), value: t.value })).sort((a, b) => (a.period < b.period ? -1 : 1));
     const noted = facts.flatMap((f, k) => (f.note ? [{ period: periods[k]!, words: f.note }] : []));
     const sources = facts.flatMap((f, k) => (f.source ? [{ period: periods[k]!, source: f.source }] : []));
+    timeline.set(m.id, { periods, ends });
     metrics.push({ id: m.id, name: file1.name, unit: file1.unit ?? "", format: file1.valueFormat ?? "number", period: file1.period, polarity: file1.polarity, aggregation: file1.aggregation, formula: derived ? m.formula! : null, values, sources, targets, projections, tags: m.tags ?? [], otherNames: m.otherNames ?? [], notes: noted, submitters: m.submitters ?? [], totalOf: m.totalOf ?? null });
     numbersOf.push({
       id: m.id,
@@ -242,8 +270,67 @@ export function compileWorkspace(file: ExpandedShowcase, ws: ShowcaseWorkspace, 
   });
   // Targets and Projections are listed by Metric label, then period, in rising order; each Metric's values follow its own.
   for (const n of [...numbersOf].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) records.push(...n.targets, ...n.projections, ...n.values);
+  // Workflows, Stand-ins, Alerts and history (widening B): what they mean, with dates worked out. Nothing here sends anything.
+  const firstAdmin = people.find((p) => p.role === "owner" || p.role === "admin")?.id;
+  const workflows: CompiledWorkflow[] = (ws.workflows ?? []).map((w) => {
+    const approvers = w.approvers ?? (firstAdmin ? [firstAdmin] : []);
+    const steps: CompiledStep[] = w.steps
+      ? w.steps.map((s): CompiledStep => (s.type === "check" ? { type: "check", changePct: s.changePct, outsideTarget: s.outsideTarget ?? false } : s.type === "approve" ? { type: "approve", approvers: s.approvers, values: s.values ?? "unusual" } : s.type === "publish" ? { type: "publish", lock: s.lock ?? false } : s))
+      : w.template === "reminders" ? [{ type: "remind", daysBefore: 2 }, { type: "escalate", to: "stand-in", daysAfter: 1 }, { type: "escalate", to: "owner", daysAfter: 2 }, { type: "publish", lock: false }]
+      : w.template === "approval" ? [{ type: "approve", approvers, values: "every" }, { type: "publish", lock: false }]
+      : [{ type: "remind", daysBefore: 2 }, { type: "escalate", to: "stand-in", daysAfter: 1 }, { type: "escalate", to: "owner", daysAfter: 2 }, { type: "check", changePct: 30, outsideTarget: true }, { type: "approve", approvers, values: "unusual" }, { type: "publish", lock: true }];
+    const days = w.asking?.days;
+    const asking: CompiledWorkflow["asking"] = !w.asking ? null : { hour: w.asking.hour ?? null, days: days === "every-day" ? { kind: "every_day" } : days === "weekdays" ? { kind: "weekdays" } : days === "monday" ? { kind: "chosen_weekdays", days: [1] } : days === "friday" ? { kind: "chosen_weekdays", days: [5] } : { kind: "month_day", day: "last" } };
+    return { id: w.id, name: w.name, dueWorkingDays: w.dueWorkingDays ?? 3, steps, asking };
+  });
+  const metricWorkflows = ws.metrics.flatMap((m) => (m.workflow ? [{ metric: m.id, workflow: m.workflow }] : []));
+  const absences = new Map<string, { starts: string; ends: string }>();
+  const standIns: CompiledStandIn[] = (ws.standIns ?? []).map((s) => {
+    const away = s.awayFromDay !== undefined && s.awayToDay !== undefined ? { starts: dayPlus(today, s.awayFromDay), ends: dayPlus(today, s.awayToDay) } : null;
+    const had = absences.get(s.submitter);
+    // Away belongs to the person, not the Metric: two different absences for one person cannot both be stored.
+    if (away && had && (had.starts !== away.starts || had.ends !== away.ends)) throw new Error(`${at}.standIns: ${s.submitter} is away on two different days; Away is one window for a person.`);
+    if (away) absences.set(s.submitter, away);
+    return { metric: s.metric, submitter: s.submitter, standIn: s.standIn, away };
+  });
+  const alerts: CompiledAlert[] = (ws.alerts ?? []).map((a) => {
+    const m = ws.metrics.find((x) => x.id === a.metric)!;
+    const by = a.by ?? metricOwner(ws, m) ?? null;
+    return { metric: a.metric, by, condition: a.kind === "missing_after_due" ? { kind: a.kind } : a.kind === "at_or_above" || a.kind === "below" ? { kind: a.kind, value: String(a.value) } : { kind: a.kind, share: String(a.share) }, delivery: a.delivery ?? "usual" };
+  });
+  // A moment of a day for history: nine in the morning, never later than now (the newest period has not ended yet).
+  // A moment still in the future is held at the start of today (UTC), not at the clock: the same file must give the same history on
+  // every run of the day, or verify would find a difference only because time passed.
+  const capAt = `${ctx.now.toISOString().replace(/T.*$/, "")}T00:00:00.000Z`;
+  const at9 = (day: string, plusHours = 0) => { const t = new Date(Date.parse(`${day}T09:00:00.000Z`) + plusHours * 3_600_000).toISOString(); return t > capAt ? capAt : t; };
+  const line = (metric: string, ago: number, what: string) => {
+    const t = timeline.get(metric);
+    const k = t ? t.periods.length - 1 - ago : -1;
+    if (!t || k < 0) throw new Error(`${at}.history: ${what} is for “${metric}” ${ago} periods ago, which has no value (a Total or Derived Metric has none).`);
+    return { period: t.periods[k]!, end: t.ends[k]! };
+  };
+  const h = ws.history ?? {};
+  const history: CompiledHistory = {
+    prompts: (h.prompts ?? []).map((p, i) => {
+      const { period, end } = line(p.metric, p.periodsAgo, `Prompt ${i}`);
+      const asked = dayPlus(end, p.askedDaysAfterEnd ?? 1);
+      const answered = p.answeredAfterDays === undefined ? null : dayPlus(asked, p.answeredAfterDays);
+      return { metric: p.metric, person: p.person, period, askedAt: at9(asked), answeredAt: answered ? at9(answered, 2) : null, source: answered ? p.source ?? "web_form" : null, reminders: (p.reminders ?? []).map((r) => ({ at: at9(dayPlus(asked, r.afterDays), 1), state: r.state ?? "sent" })) };
+    }),
+    approvals: (h.approvals ?? []).map((a, i) => {
+      const { period, end } = line(a.metric, a.periodsAgo, `Approval ${i}`);
+      const asked = dayPlus(end, a.askedDaysAfterEnd ?? 1);
+      return { metric: a.metric, period, approver: a.approver, outcome: a.outcome, askedAt: at9(asked), decidedAt: a.outcome === "waiting" ? null : at9(dayPlus(asked, a.decidedAfterDays ?? 1), 3), comment: a.comment ?? null };
+    }),
+    threads: (h.threads ?? []).map((t, i) => {
+      const { period, end } = line(t.metric, t.periodsAgo, `thread ${i}`);
+      const made = dayPlus(end, t.daysAfterEnd ?? 2);
+      return { metric: t.metric, period, kind: t.kind ?? "question", by: t.by, to: t.to, text: t.text, madeAt: at9(made), dueOn: t.dueInDays === undefined ? null : dayPlus(made, t.dueInDays), replies: (t.replies ?? []).map((r) => ({ by: r.by, text: r.text, at: at9(dayPlus(made, r.afterDays ?? 1), 2) })), done: t.done ?? false };
+    }),
+  };
   return {
     slug: ws.slug, header, records, metrics, people, groups, dashboards, shares: resolveShares(ws), theme, totals: pending.map((t) => t.id), yearStart, timeZone: ws.timeZone ?? "UTC", today,
+    workflows, metricWorkflows, standIns, alerts, history,
     profile: { industry: ws.industry ?? null, country: ws.country ?? null, currency: ws.currency ?? null, numberStyle: ws.numberStyle ?? null },
   };
 }
