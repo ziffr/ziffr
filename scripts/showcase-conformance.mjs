@@ -112,7 +112,7 @@ try {
               const head = parsed[0]; const col = (n) => head.indexOf(n);
               for (const m of found) {
                 const mine = parsed.slice(1).filter((r) => r[col("metric")] === m.slug);
-                m.unit = mine[0]?.[col("unit")] ?? ""; m.period = mine[0]?.[col("period")] ?? null;
+                m.unit = mine[0]?.[col("unit")] ?? null; // a Metric with no stored values (Derived) has no download row, so no unit to read m.period = mine[0]?.[col("period")] ?? null;
                 m.values = mine.map((r) => ({ period: r[col("period_start")], value: Number(r[col("value")]), source: r[col("source")] }));
               }
             }

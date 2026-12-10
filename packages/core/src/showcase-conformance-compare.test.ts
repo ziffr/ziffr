@@ -40,6 +40,14 @@ describe("compareConformance", () => {
     expect(r.total).toBeGreaterThan(30);
     expect(conformanceWords(r)[0]).toMatch(/shows what the file says/);
   });
+  it("does not expect a stored latest value or a downloaded unit from a Derived Metric", () => {
+    const w = wanted();
+    for (const p of w[0]!.people) p.metrics = [metric("ARR", { derived: true, values: [] })];
+    w[0]!.metrics = [metric("ARR", { derived: true, values: [] })];
+    const v = [visit("a@x"), visit("b@x")];
+    for (const x of v) x.metrics = [{ name: "ARR", slug: "arr", latest: "7 %", target: null, unit: null, period: null, values: [] }];
+    expect(compareConformance("t", w, v, words).differences).toEqual([]);
+  });
   it("names a wrong colour", () => {
     const r = run((v) => { v[0]!.look!.vars["--primary"] = "light-dark(#1F4E7A, #7FA6F0)"; });
     expect(r.differences.map((d) => d.path)).toEqual(["fund / Ann --primary"]);
