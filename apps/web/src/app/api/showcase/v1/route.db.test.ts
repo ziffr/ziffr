@@ -1,12 +1,10 @@
 // The Showcase service's read routes called with real requests against the local database (spec 0101, ticket 5; GLOSSARY:
 // Showcase Key): the HTTP layer a Partner's program sees. A key that is wrong, revoked or expired gets one and the same 401; a
 // good key reads its own Partner's Showcases and no other's; an oversized body is cut off at the route, before any check.
-import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { db } from "@ziffr/core/db";
 import { SHOWCASE_BODY_BYTES } from "@ziffr/core/showcase-api";
 import { makeShowcaseKey, revokeShowcaseKey } from "@ziffr/core/showcase-keys";
-import { createPartner, createShowcase } from "@ziffr/core/showcase-service";
+import { showcasePartners } from "@ziffr/core/test/showcase-fixtures";
 import { GET as statusRoute } from "./status/route";
 import { GET as listRoute } from "./showcases/route";
 import { GET as getShowcase } from "./showcases/[name]/route";
@@ -16,48 +14,20 @@ import { POST as checkRoute } from "./check/route";
 const getStatus = (r: Request) => statusRoute(r, undefined);
 const listShowcases = (r: Request) => listRoute(r, undefined);
 const check = (r: Request) => checkRoute(r, undefined);
-
-const must = async <T,>(p: PromiseLike<{ data: T; error: { message: string } | null }>) => { const r = await p; if (r.error) throw new Error(r.error.message); return r.data; };
-const setting = async (name: string, value: string | null) => {
-  if (value === null) await db().from("installation_settings").delete().eq("name", name);
-  else await must(db().from("installation_settings").upsert({ name, value }));
-};
-const person = async (name: string) => { const id = `t-${randomUUID()}`; await must(db().from("profiles").insert({ id, name, role: "", color: "#000" })); return id; };
 const URL_ = "http://ziffr.test/api/showcase/v1/";
 const get = (path: string, secret?: string) => new Request(URL_ + path, { headers: secret ? { authorization: `Bearer ${secret}`, "x-forwarded-for": "198.51.100.9" } : { "x-forwarded-for": "198.51.100.9" } });
-const tag = randomUUID().replace(/-/g, "").slice(0, 6);
-const made: string[] = [];
-const saved: Record<string, string | null> = {};
-let staff: string, ann: string, cy: string;
-let A: { id: string }, B: { id: string };
+let fx: Awaited<ReturnType<typeof showcasePartners>>;
 let good: { id: string; secret: string };
+const hops = process.env.ZIFFR_PROXY_HOPS;
 
 beforeAll(async () => {
-  for (const n of ["ZIFFR_SHOWCASES", "ZIFFR_SHOWCASE_PARTNERS", "ZIFFR_SHOWCASE_API", "ZIFFR_SHOWCASE_WRONG_KEYS_PER_HOUR", "ZIFFR_PROXY_HOPS"]) {
-    saved[n] = ((await db().from("installation_settings").select("value").eq("name", n).maybeSingle()).data?.value as string | undefined) ?? null;
-  }
-  for (const n of ["ZIFFR_SHOWCASES", "ZIFFR_SHOWCASE_PARTNERS", "ZIFFR_SHOWCASE_API"]) await setting(n, "true");
-  await setting("ZIFFR_SHOWCASE_WRONG_KEYS_PER_HOUR", "1000");
   process.env.ZIFFR_PROXY_HOPS = "1";
-  staff = await person("Staff");
-  await must(db().from("installation_admins").insert({ person_id: staff }));
-  ann = await person("Ann"); cy = await person("Cy");
-  made.push(staff, ann, cy);
-  A = await createPartner({ personId: staff }, { slug: `a${tag}`, name: "Firm A", adminPersonId: ann });
-  B = await createPartner({ personId: staff }, { slug: `b${tag}`, name: "Firm B", adminPersonId: cy });
-  await createShowcase({ personId: ann, partnerId: A.id }, "fund");
-  await createShowcase({ personId: cy, partnerId: B.id }, "secret-of-b");
-  good = await makeShowcaseKey({ personId: ann, partnerId: A.id }, { name: "good" });
+  fx = await showcasePartners();
+  good = await makeShowcaseKey(fx.A.admin, { name: "good" });
 });
 afterAll(async () => {
-  await db().from("showcase_keys").delete().in("person_id", made);
-  await db().from("showcase_key_failures").delete().gte("id", 0);
-  const { data: ps } = await db().from("showcase_partners").select("id").like("slug", `%${tag}`);
-  for (const p of ps ?? []) await db().from("showcases").delete().eq("partner_id", p.id);
-  await db().from("showcase_partners").delete().like("slug", `%${tag}`);
-  await db().from("installation_admins").delete().eq("person_id", staff);
-  await db().from("profiles").delete().in("id", made);
-  for (const [n, v] of Object.entries(saved)) await setting(n, v);
+  await fx.cleanup();
+  if (hops === undefined) delete process.env.ZIFFR_PROXY_HOPS; else process.env.ZIFFR_PROXY_HOPS = hops;
 });
 
 describe("the read routes", () => {
@@ -80,10 +50,10 @@ describe("the read routes", () => {
   });
 
   it("answer a wrong, a missing, a revoked and an expired key with one and the same 401", async () => {
-    const revoked = await makeShowcaseKey({ personId: ann, partnerId: A.id }, { name: "revoked" });
-    await revokeShowcaseKey({ personId: ann, partnerId: A.id }, revoked.id);
-    const expired = await makeShowcaseKey({ personId: ann, partnerId: A.id }, { name: "expired" });
-    await must(db().from("showcase_keys").update({ expires_at: new Date(Date.now() - 60_000).toISOString() }).eq("id", expired.id));
+    const revoked = await makeShowcaseKey(fx.A.admin, { name: "revoked" });
+    await revokeShowcaseKey(fx.A.admin, revoked.id);
+    const expired = await makeShowcaseKey(fx.A.admin, { name: "expired" });
+    await fx.expireKey(expired.id);
     const answers: string[] = [];
     for (const secret of [undefined, "zsk_000000000000_" + "x".repeat(43), revoked.secret, expired.secret]) {
       const res = await getStatus(get("status", secret));
