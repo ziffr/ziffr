@@ -43,6 +43,7 @@ export function effectiveCount(n: number, rx: readonly number[], ry: readonly nu
  * for white noise and 20 % to 52 % before. It judges chance only: it is a little timid for two series that really share a slow driver. `xs` and `ys` are the paired values, oldest first. */
 export function chanceCount(xs: readonly number[], ys: readonly number[]): number {
   const n = Math.min(xs.length, ys.length);
+  // Stryker disable next-line ArithmeticOperator: effectiveCount reads only the first n / 3 of the delays given, so asking for more changes nothing but work.
   const delays = Math.floor(n / AUTO_LAGS.oneIn);
   return effectiveCount(n, autocorrelations(xs, delays), autocorrelations(ys, delays));
 }
@@ -50,10 +51,11 @@ export function chanceCount(xs: readonly number[], ys: readonly number[]): numbe
 /** The ranks of a list, a tie taking the mean of the ranks it covers (what a rank correlation is a Pearson's r of). */
 export function ranksOf(values: readonly number[]): number[] {
   const order = values.map((v, i) => i).sort((p, q) => values[p] - values[q]);
-  const out = new Array<number>(values.length);
+  const out: number[] = [];
   for (let i = 0; i < order.length; ) {
     let j = i;
-    while (j + 1 < order.length && values[order[j + 1]] === values[order[i]]) j++;
+    // Past the last place `values[order[j + 1]]` is undefined, which is no value's equal, so the loop ends without a bound of its own.
+    while (values[order[j + 1]] === values[order[i]]) j++;
     for (let k = i; k <= j; k++) out[order[k]] = (i + j) / 2 + 1;
     i = j + 1;
   }

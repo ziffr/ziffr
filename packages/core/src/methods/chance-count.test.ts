@@ -3,6 +3,7 @@
 // rates are in takeaways/chance-rule-simulation.test.ts; this holds the single cases, worked by hand.
 import { describe, expect, it } from "vitest";
 import { autocorrelations, chanceCount, effectiveCount, ranksOf } from "../effective-count";
+import { driverPeriods } from "./fit";
 
 // Two Metrics that both climb for three years with a little wobble: they "move together" only because both climb.
 const climb = Array.from({ length: 36 }, (_, i) => 100 + 3 * i + (i % 3));
@@ -31,5 +32,27 @@ describe("the chance count", () => {
     expect(ranksOf([5, 5, 5])).toEqual([2, 2, 2]);
     expect(ranksOf([])).toEqual([]);
     expect(ranksOf([-1, -3, -2])).toEqual([3, 1, 2]);
+  });
+});
+
+describe("driverPeriods: the periods a driver's link is judged on, in whatever units the values are", () => {
+  const [y, x] = [climb2, climb];
+  const base = chanceCount(x, y);
+  it("is the chance count less the drivers held fixed, plus one", () => {
+    expect(driverPeriods(y, x, 1)).toBeCloseTo(base, 9);
+    expect(driverPeriods(y, x, 3)).toBeCloseTo(base - 2, 9);
+  });
+  it("is the same in other units, even where the values are too large to square", () => {
+    expect(driverPeriods(y, x.map((v) => v * 1e200), 1)).toBeCloseTo(base, 9);
+    expect(driverPeriods(y.map((v) => v * 1e200), x, 1)).toBeCloseTo(base, 9);
+    expect(driverPeriods(y, x.map((v) => v / 1e200), 1)).toBeCloseTo(base, 9);
+  });
+  it("counts a list of zeros in full: it follows no past", () => {
+    expect(driverPeriods(y, x.map(() => 0), 1)).toBe(36);
+  });
+  it("keeps what a list with an infinite value shows of the rest instead of dividing everything by infinity", () => {
+    const withInfinity = x.map((v, i) => (i === 5 ? Infinity : v));
+    expect(driverPeriods(y, withInfinity, 1)).toBeCloseTo(chanceCount(withInfinity, y), 9);
+    expect(driverPeriods(y, withInfinity, 1)).toBeLessThan(10);
   });
 });

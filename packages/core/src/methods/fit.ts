@@ -43,7 +43,9 @@ export const driverPeriods = (y: readonly number[], x: readonly number[], k: num
 // (the fit works them out exactly, and a link handed over may carry any finite number) keeps the count it has in smaller units.
 const unitSize = (v: readonly number[]): readonly number[] => {
   const top = v.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
-  return top > 0 && Number.isFinite(top) ? v.map((x) => x / top) : v;
+  // A list of zeros has no size (1 leaves it as it is) and a list with an infinite value would be wiped out by dividing by it (1 leaves it as it is, too).
+  const size = Number.isFinite(top) ? top || 1 : 1;
+  return v.map((x) => x / size);
 };
 
 /** The same count for driver `j` of a fit, from the rows the fit kept. */
