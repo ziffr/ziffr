@@ -213,6 +213,20 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
       if ((m.from === undefined) !== (m.to === undefined)) add(k, `${at}.${m.from === undefined ? "from" : "to"}`, { message: "`from` and `to` go together; one is missing.", fix: "Give both, or use `level`." });
     });
 
+    // A Derived formula names Metrics by their `id` here (the Runner turns each id into the stored slug); a name or a Metric of
+    // another Workspace makes `apply` fail, so it is caught here.
+    metrics.forEach((m, i) => {
+      if (typeof m.formula !== "string" || m.key) return;
+      const wrong = new Set<string>();
+      for (const [, ref] of m.formula.matchAll(/\{([^{}]*)\}/g)) {
+        if (ids.has(ref) || wrong.has(ref)) continue;
+        wrong.add(ref);
+        const byName = metrics.find((x) => typeof x.id === "string" && typeof x.name === "string" && x.name.toLowerCase() === ref.toLowerCase());
+        const dym = (byName?.id as string | undefined) ?? didYouMean(ref, [...ids]);
+        add(k, `.metrics[${i}].formula`, { message: `The formula names “${s80(ref)}”, which is not the id of a Metric of this Workspace. A formula names a Metric by its \`id\`, not by its name.`, allowed: [...ids].slice(0, 60), ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Write {${s80(dym)}}.` : "Write the `id` of another Metric of this Workspace in braces, such as {revenue}." });
+      }
+    });
+
     // People and Groups
     const peopleIds = new Set<string>();
     const emails = new Set<string>();

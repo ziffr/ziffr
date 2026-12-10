@@ -152,3 +152,25 @@ describe("rules for a file that is untrusted input", () => {
     expect(m.map((x) => x.path)).toContain("workspaces[1].workspace.metrics[0].shape");
   });
 });
+
+describe("a Derived formula", () => {
+  const withFormula = (formula: string) => {
+    const f = small();
+    f.workspaces[0].metrics.push({ id: "gross-profit", name: "Gross profit" }, { id: "margin", name: "Margin", formula });
+    return f;
+  };
+  it("passes when it names Metric ids of its Workspace", () => {
+    expect(paths(withFormula("{sales} - {gross-profit}"))).toEqual([]);
+  });
+  it("is refused when it names a Metric by its name, with the id to write", () => {
+    const r = checkShowcase(withFormula("{Gross profit} / {sales}"));
+    expect(r.mistakes.map((m) => m.path)).toEqual(["workspaces[0].metrics[2].formula"]);
+    expect(r.mistakes[0].message).toContain("Gross profit");
+    expect(r.mistakes[0].didYouMean).toBe("gross-profit");
+  });
+  it("is refused for a slip in an id, and for each unknown name once", () => {
+    const r = checkShowcase(withFormula("{gross-proffit} + {gross-proffit} + {nothing-like-it}"));
+    expect(r.mistakes).toHaveLength(2);
+    expect(r.mistakes[0].didYouMean).toBe("gross-profit");
+  });
+});
