@@ -51,6 +51,14 @@
       "needs": "A Snowflake user with a role that may run queries on a warehouse and read the tables the query names, and nothing more."
     },
     {
+      "id": "airtable",
+      "label": "Airtable",
+      "file": "airtable-feed.json",
+      "guide": "airtable-feed.md",
+      "reads": "The rows of one Airtable table: a field metric (the Metric's slug), a field value (a number), and optionally a field period (a date field holding the period's first day).",
+      "needs": "An Airtable personal access token with only the scope data.records:read and access to that one base, stored as an n8n credential."
+    },
+    {
       "id": "hubspot-forecast",
       "label": "HubSpot forecast",
       "file": "hubspot-forecast-feed.json",

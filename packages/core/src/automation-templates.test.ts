@@ -83,7 +83,7 @@ describe("every template in docs/automations: shape", () => {
 
 // ---- Feed templates (spec 0043) ----
 
-const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-nodes-base.microsoftExcel", "n8n-nodes-base.googleBigQuery", "n8n-nodes-base.snowflake", "n8n-nodes-base.switch", "n8n-nodes-base.wait"]);
+const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-nodes-base.microsoftExcel", "n8n-nodes-base.airtable", "n8n-nodes-base.googleBigQuery", "n8n-nodes-base.snowflake", "n8n-nodes-base.switch", "n8n-nodes-base.wait"]);
 type FeedIndex = { templates: { id: string; label: string; file: string; guide: string; reads: string; needs: string }[] };
 
 describe("Feed templates in docs/automations (spec 0043)", () => {
@@ -280,6 +280,34 @@ describe("excel-feed.json: from the rows of an Excel table to plain rows", () =>
   });
 });
 
+describe("airtable-feed.json: from the records of an Airtable table to plain rows", () => {
+  const wf = load("airtable-feed.json");
+  const figures = (records: Param[]) => runNode(wf, "Figures", { items: records.map((json) => ({ json })) }).then((x) => x[0].json as { rows: Param[] });
+  it("only reads: one search of one table, the token in n8n's credential", () => {
+    const read = wf.nodes.filter((n) => n.type === "n8n-nodes-base.airtable");
+    expect(read.map((n) => n.name)).toEqual(["Read the table"]);
+    expect(read[0].parameters).toMatchObject({ resource: "record", operation: "search", authentication: "airtableTokenApi" });
+    expect(JSON.stringify(read[0])).toContain("airtableTokenApi");
+    expect(JSON.stringify(wf)).not.toMatch(/pat[A-Za-z0-9]{10,}\.[a-f0-9]{20,}/);
+  });
+  it("reads field names without regard to capitals, whether the fields sit under fields or flat, and copies nothing else", async () => {
+    const out = await figures([
+      { id: "rec1", fields: { " Metric ": "headcount", VALUE: 42, Period: "2025-10-01T00:00:00.000Z", Notes: "left out" } },
+      { id: "rec2", metric: "cost", value: 7 },
+    ]);
+    expect(out.rows).toEqual([{ row: 1, metric: "headcount", value: 42, period: "2025-10-01" }, { row: 2, metric: "cost", value: 7, period: undefined }]);
+    expect(JSON.stringify(out)).not.toMatch(/left out/);
+  });
+  it("leaves text, lists and empty values empty, so Ziffr's checks refuse the row with its number", async () => {
+    const out = await figures([{ fields: { metric: "a", value: "5" } }, { fields: { metric: "b", value: [5] } }, { fields: {} }]);
+    expect(out.rows.map((r) => r.value)).toEqual([undefined, undefined, undefined]);
+  });
+  it("reads the first 500 records only", async () => {
+    const out = await figures(Array.from({ length: 501 }, () => ({ fields: { metric: "a", value: 1 } })));
+    expect(out.rows).toHaveLength(500);
+  });
+});
+
 describe("bigquery-feed.json and snowflake-feed.json: the rows of one query", () => {
   const SETUP = { bigquery: ["n8n-nodes-base.googleBigQuery", "sqlQuery", "googleBigQueryOAuth2Api"], snowflake: ["n8n-nodes-base.snowflake", "query", "snowflake"] } as const;
   for (const [id, [type, field, cred]] of Object.entries(SETUP)) {
@@ -461,6 +489,7 @@ describe("every Feed template meets the same contract", () => {
   const SOURCES: Record<string, { items?: { json: Param }[]; nodes?: Record<string, { json: Param }[]>; past: string }> = {
     any: { items: [{ json: { metric: "m-a", value: 1, period: "2025-10-01" } }, { json: { metric: "m-b", value: 2 } }], past: "2025-10-01" },
     excel: { items: [{ json: { metric: "m-a", value: 1, period: 45931 } }, { json: { Metric: "m-b", Value: 2 } }], past: "2025-10-01" },
+    airtable: { items: [{ json: { id: "rec1", fields: { Metric: "m-a", Value: 1, Period: "2025-10-01" } } }, { json: { id: "rec2", fields: { metric: "m-b", value: 2 } } }], past: "2025-10-01" },
     "google-sheets": { items: [{ json: { metric: "m-a", value: "1", period: "2025-10-01" } }, { json: { metric: "m-b", value: "2" } }], past: "2025-10-01" },
     stripe: {
       nodes: {

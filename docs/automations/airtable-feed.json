@@ -1,0 +1,574 @@
+{
+  "name": "Airtable to Ziffr (values)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Airtable to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and which base and table hold the figures.\n2. Add the credentials: Airtable on the read node, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs every day at 9 (UTC).\n\nThe rows of one Airtable table: a field metric (the Metric's slug), a field value (a number), and optionally a field period (a date field holding the period's first day).",
+        "width": 460,
+        "height": 340
+      },
+      "id": "9e8caec5-a3a9-5f85-a64d-563fd8804c80",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -420
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "d4168039-1732-502c-b8d7-9c5457a2c7e1",
+      "name": "Every day at 9",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8c9acde5-baaa-521b-b27d-14b67454c6ab",
+              "name": "ziffrUrl",
+              "value": "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS",
+              "type": "string"
+            },
+            {
+              "id": "22551be1-f76d-50f2-afb8-8010136da9f4",
+              "name": "baseId",
+              "value": "REPLACE-WITH-THE-BASE-ID",
+              "type": "string"
+            },
+            {
+              "id": "2a49796c-5d67-5994-bffb-03d7bd2f70cf",
+              "name": "tableId",
+              "value": "REPLACE-WITH-THE-TABLE-ID",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {
+          "includeBinary": true
+        }
+      },
+      "id": "f8c33d89-2bad-528c-902d-a04d5c53c540",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "limit",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3a1b3c16-75be-5cd6-845d-3cdd73cdcbcf",
+      "name": "What is filled",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr Feed Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "airtableTokenApi",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "={{ $('Settings').first().json.baseId }}",
+          "mode": "id"
+        },
+        "table": {
+          "__rl": true,
+          "value": "={{ $('Settings').first().json.tableId }}",
+          "mode": "id"
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "id": "2a093e88-9e2d-53c0-8499-c450f73d48e8",
+      "name": "Read the table",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        660,
+        300
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Airtable -> Ziffr (spec 0043), the part that is about the source: the records (rows) of one Airtable table become plain rows\n// { row, metric, value, period }. The table has the fields metric (the Metric's slug), value (a number field) and,\n// optionally, period (a date field holding the period's first day). Field names are read without regard to capitals or\n// spaces around them. metric may be a single line text, long text or single select field (all arrive as text); value must\n// be a number (a number, currency, percent or rating field, or a formula that gives a number); anything else, such as text\n// or a lookup, is left empty, so the row is refused with its number named. Only the day of a date is used (its first ten\n// characters). Only the first 500 records are read, as many as Ziffr takes in one batch. No other field is copied out of a\n// record. The checks, and what is sent, are in the node after this one.\nconst MAX_ROWS = 500;\nconst fieldsOf = (json) => (json && typeof json.fields === 'object' && json.fields !== null ? json.fields : json || {});\nconst text = (v) => (typeof v === 'string' ? v : undefined);\nconst num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);\nconst day = (v) => (typeof v === 'string' && v !== '' ? v.slice(0, 10) : undefined);\nconst rows = $input.all().slice(0, MAX_ROWS).map((item, n) => {\n  const f = Object.fromEntries(Object.entries(fieldsOf(item.json)).map(([k, v]) => [String(k).trim().toLowerCase(), v]));\n  return { row: n + 1, metric: text(f.metric), value: num(f.value), period: day(f.period) };\n});\nreturn [{ json: { rows, none: 'No record holds a Metric slug and a number: the table has the fields metric (text), value (number) and, if you like, period (date).' } }];\n"
+      },
+      "id": "fa366acd-98a7-5f60-bbfa-5ca301ce1ded",
+      "name": "Figures",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Shape values (spec 0043): the one node every Feed template shares. The source node before it hands over plain rows\n// { metric, value, period?, row? } and nothing else; this node is what makes them safe to send, whatever the source is:\n//  - each row is checked as Ziffr would check it (a Metric slug, a plain number, a period written as a day), a row that fails is\n//    skipped and said so, the same Metric and period twice is skipped, and at most 500 are sent;\n//  - Ziffr is asked which periods already hold a value (the node \"What is filled\", GET /api/v1/feed, as @ziffr/feed-kit does) and a\n//    past period that has one is not sent again, so a rerun, a manual run or a later run never overwrites, adds to or doubles what\n//    is there, whatever the Metric's Submission Rule; the current period is always sent, since its value may still change;\n//  - the key is made from the figures alone, so a retried run records nothing twice.\n// Only { metric, period, value } leaves: no other field of a row is read.\nconst SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;\nconst DAY = /^\\d{4}-\\d{2}-\\d{2}$/;\nconst NUMBER = /^-?\\d+(\\.\\d+)?$/;\nconst MAX_ITEMS = 500;\nconst given = $input.first().json;\nconst rows = Array.isArray(given.rows) ? given.rows : [];\nconst skipped = Array.isArray(given.skipped) ? [...given.skipped] : [];\nconst items = [];\nconst seen = new Set();\nrows.forEach((r, n) => {\n  const row = r.row ?? n + 1;\n  const metric = String(r.metric ?? '').trim();\n  const raw = typeof r.value === 'number' ? String(r.value) : String(r.value ?? '').trim();\n  const period = String(r.period ?? '').trim();\n  if (metric === '' && raw === '' && period === '') return;\n  if (!SLUG.test(metric)) { skipped.push({ row, why: 'the metric is not a Metric slug' }); return; }\n  if (!NUMBER.test(raw)) { skipped.push({ row, metric, why: 'the value is not a plain number' }); return; }\n  if (period !== '' && !DAY.test(period)) { skipped.push({ row, metric, why: 'the period is not a day written YYYY-MM-DD' }); return; }\n  const at = metric + '/' + period;\n  if (seen.has(at)) { skipped.push({ row, metric, why: 'the same Metric and period appear twice' }); return; }\n  seen.add(at);\n  if (items.length >= MAX_ITEMS) { skipped.push({ row, metric, why: 'more than ' + MAX_ITEMS + ' rows' }); return; }\n  items.push(period === '' ? { metric, value: Number(raw) } : { metric, period, value: Number(raw) });\n});\nif (items.length === 0) throw new Error(String(given.none || 'No figure to send: nothing holds a Metric slug and a number.'));\n\nconst overview = $('What is filled').first().json;\nconst listed = overview && overview.metrics && Array.isArray(overview.metrics.items) ? overview.metrics.items : [];\nif (overview && overview.metrics && overview.metrics.next) throw new Error('This Feed submits to more than 100 Metrics; this template reads that many at most (use a second Feed for the rest). No figure was sent.');\nconst metricOf = new Map(listed.map((m) => [m.slug, m]));\nconst send = items.filter((i) => {\n  const m = metricOf.get(i.metric);\n  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n});\nconst settled = items.length - send.length;\nif (send.length === 0) return [];\n\nlet h = 5381;\nconst body = JSON.stringify(send);\nfor (let i = 0; i < body.length; i++) h = ((h * 33) ^ body.charCodeAt(i)) >>> 0;\nconst key = 'airtable-' + h.toString(36) + '-' + send.length;\nreturn [{ json: { items: send, skipped, settled, key } }];\n"
+      },
+      "id": "6d28edb5-850e-502c-8891-b55015705584",
+      "name": "Shape values",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed/observations",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ items: $json.items }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "020eb15b-5e2d-5b3e-9155-08cec9761225",
+      "name": "Send to Ziffr",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr Feed Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// What now (spec 0043): decides what to do with Ziffr's answer to \"Send to Ziffr\", which keeps the whole answer (status, headers,\n// body) instead of failing on a bad status. The node \"Route\" after it sends the run on:\n//  - done:  Ziffr took the batch (2xx) and refused no value; \"Check the answers\" counts what happened;\n//  - wait:  not now; \"Wait to try again\" waits, then \"Send to Ziffr\" sends the same items with the same key;\n//  - stop:  the batch will not be taken as sent, a value was refused, or the tries ran out; \"Ziffr did not take the values\" says why.\n// The key is made once in \"Shape values\" and never changes for the same figures, so a try whose answer got lost records nothing twice.\nconst MAX_TRIES = 150; // about 24 hours: 30 s, 60 s, 120 s, 240 s, 480 s, then 10 minutes a try\nconst FIRST_WAIT = 30;\nconst LONGEST_WAIT = 600;\nconst CONFLICT_WAIT = 5; // a 409 that says \"wait\": Ziffr's first call with this key may still be running\nconst LONGEST_RETRY_AFTER = 3600;\nconst shaped = $('Shape values').first().json;\nconst answer = $input.first().json;\nconst tries = $runIndex + 1;\nconst status = Number(answer.statusCode ?? answer.status);\nconst body = answer.body !== null && typeof answer.body === 'object' ? answer.body : {};\nconst err = body.error !== null && typeof body.error === 'object' ? body.error : {};\nconst code = String(err.code ?? '');\nconst message = String(err.message ?? '');\nconst headers = answer.headers !== null && typeof answer.headers === 'object' ? answer.headers : {};\nconst sent = Number(headers['retry-after']);\nconst retryAfter = Number.isFinite(sent) && sent >= 0 ? Math.min(Math.ceil(sent), LONGEST_RETRY_AFTER) : null;\nconst backoff = Math.min(LONGEST_WAIT, FIRST_WAIT * Math.pow(2, tries - 1));\nconst out = (action, extra) => [{ json: { action, items: shaped.items, key: shaped.key, tries, ...extra } }];\nconst stop = (why) => out('stop', { why: why.replace(/\\.?$/, '.') + ' Key: ' + shaped.key + '.' });\nconst said = (what) => what + (code ? ' (' + code + ')' : '') + (message ? ': ' + message : '');\n\nif (status >= 200 && status < 300) {\n  const results = Array.isArray(body.results) ? body.results : [];\n  const refused = results.filter((r) => r && r.status === 'refused');\n  if (refused.length === 0) return out('done', { results });\n  // The other values were recorded all the same (each stands on its own); a new key is only for the values after they are fixed.\n  const why = refused.slice(0, 10).map((r) => String(r.metric) + ' ' + String(r.period ?? '') + ' (' + String(r.code ?? 'refused') + '): ' + String(r.detail)).join('; ');\n  return stop('Ziffr refused ' + refused.length + ' of ' + results.length + ' values: ' + why + (refused.length > 10 ? '; and more' : '') + '.');\n}\n// 409 `idempotency_conflict` is the same key with other values: waiting cannot help, and a new key would send the numbers twice.\nif (status === 409 && code === 'idempotency_conflict') return stop(said('Ziffr says this Idempotency-Key was used before for other values.'));\n// Any other 409 is waited out with the same key. So are a lost answer (no status), 429, 500, 502, 503 and 504.\nconst retry = !Number.isFinite(status) || status === 409 || status === 429 || status === 500 || (status >= 502 && status <= 504);\nif (!retry) return stop(said('Ziffr answered ' + status + ' and will not take this as it is.'));\nif (tries >= MAX_TRIES) return stop(said('Ziffr kept answering ' + (Number.isFinite(status) ? status : 'with a network error') + ' for ' + tries + ' tries.'));\nconst waitSeconds = status === 409 ? (retryAfter ?? CONFLICT_WAIT) : (retryAfter ?? backoff);\nreturn out('wait', { waitSeconds, lastStatus: Number.isFinite(status) ? status : 'network error' });\n"
+      },
+      "id": "78b144e4-a482-5550-9cbc-2cb60943d737",
+      "name": "What now",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "done",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "done"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "wait",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "wait"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "stop",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "stop"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "553575b0-218f-5f39-97a6-3e2fea784a82",
+      "name": "Route",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1760,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ziffr's answer to a batch of values (spec 0043): one result per item, in the order sent. A refused item fails the run,\n// so that n8n shows it as failed and its owner looks; the rest were recorded all the same (each item stands on its own).\nconst results = Array.isArray($input.first().json.results) ? $input.first().json.results : [];\nconst shaped = $('Shape values').first().json;\nconst refused = results.filter((r) => r.status === 'refused');\nif (refused.length) {\n  const why = refused.slice(0, 10).map((r) => String(r.metric) + ' ' + String(r.period ?? '') + ' (' + String(r.code ?? 'refused') + '): ' + String(r.detail)).join('; ');\n  throw new Error('Ziffr refused ' + refused.length + ' of ' + results.length + ' values: ' + why + (refused.length > 10 ? '; and more' : ''));\n}\nconst count = (s) => results.filter((r) => r.status === s).length;\nreturn [{ json: { recorded: count('recorded'), waitingForApproval: count('awaiting_approval'), proposedAsCorrection: count('locked'), alreadyThere: shaped.settled, skippedRows: shaped.skipped } }];\n"
+      },
+      "id": "0d1d1737-7618-5782-ad31-ae4fd8d0aa93",
+      "name": "Check the answers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ziffr did not take the values (spec 0043): the one node where a delivery that cannot succeed ends. It fails the run on purpose,\n// with Ziffr's reason, so that n8n shows the run as failed and an Error Trigger or error workflow can tell a person. To tell\n// someone yourself instead, turn on the setting that continues after an error in this node and wire it on to Slack or mail.\nconst gave = $input.first().json;\nif (gave.why !== undefined) throw new Error('Ziffr did not take the values (try ' + gave.tries + '): ' + gave.why);\nreturn [];\n"
+      },
+      "id": "4f733ad0-f6fe-5130-8d4b-9815d3cca7ad",
+      "name": "Ziffr did not take the values",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $json.waitSeconds }}",
+        "unit": "seconds"
+      },
+      "id": "c84a217e-17d6-5779-9ca7-5175d4141cdd",
+      "name": "Wait to try again",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Settings\n\nYour Ziffr address (the address you open Ziffr at) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.",
+        "width": 210,
+        "height": 190
+      },
+      "id": "1217ee50-6e5e-56f5-be9d-23892d47c8d5",
+      "name": "Note Settings",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        210,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "What is filled\n\nAsks Ziffr which periods already hold a value, so that a past period is never sent twice. Leave it as it is.",
+        "width": 210,
+        "height": 190
+      },
+      "id": "6e6d255b-d8e8-5e57-9cca-eecfc483dc9b",
+      "name": "Note What is filled",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        430,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "What it reads\n\nThe rows of one Airtable table: a field metric (the Metric's slug), a field value (a number), and optionally a field period (a date field holding the period's first day).\n\nCredential: Airtable.",
+        "width": 430,
+        "height": 190
+      },
+      "id": "80b0cdd1-d000-5c57-86f7-f6fc1fc8af15",
+      "name": "Note What it reads",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        650,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Shape values\n\nChecks every row and leaves out a filled past period. A row Ziffr would refuse is skipped and reported, not sent. Do not edit it.",
+        "width": 210,
+        "height": 190
+      },
+      "id": "71d423ff-734a-514f-8fff-34b750a069e5",
+      "name": "Note Shape values",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1090,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. Put the Header Auth credential with the Feed Key here.",
+        "width": 660,
+        "height": 190
+      },
+      "id": "0351a86c-6abf-5569-a993-06bdcd52e12c",
+      "name": "Note Send to Ziffr",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1310,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Ziffr did not take the values\n\nThe one place a failed delivery ends: it fails the run with the reason. Wire it on to Slack or mail, or use an n8n Error Trigger.",
+        "width": 300,
+        "height": 120
+      },
+      "id": "eca30240-2504-5361-ab12-4aefeb4528ac",
+      "name": "Note Ziffr did not take the values",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1970,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Every day at 9": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "What is filled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What is filled": {
+      "main": [
+        [
+          {
+            "node": "Read the table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the table": {
+      "main": [
+        [
+          {
+            "node": "Figures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Figures": {
+      "main": [
+        [
+          {
+            "node": "Shape values",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape values": {
+      "main": [
+        [
+          {
+            "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to Ziffr": {
+      "main": [
+        [
+          {
+            "node": "What now",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What now": {
+      "main": [
+        [
+          {
+            "node": "Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route": {
+      "main": [
+        [
+          {
+            "node": "Check the answers",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait to try again",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ziffr did not take the values",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait to try again": {
+      "main": [
+        [
+          {
+            "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC"
+  },
+  "pinData": {},
+  "active": false,
+  "tags": []
+}
