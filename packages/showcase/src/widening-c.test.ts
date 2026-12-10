@@ -40,6 +40,16 @@ describe("the checker, widening C", () => {
     expect(m.message).toMatch(/paid Pack|Marketplace/);
   });
 
+  it("refuses a deck whose owner does not see a Metric the deck shows", () => {
+    const decks = [{ name: "Board", owner: "bo", widgets: [{ view: "number", metric: "sales" }] }];
+    expect(paths(file({ decks, shares: [] }))).toContain("workspaces[0].decks[0].owner");
+    // Seeing it by a Share, by being asked for it, or by owning it is enough.
+    expect(paths(file({ decks, shares: [{ metric: "sales", person: "bo" }] }))).not.toContain("workspaces[0].decks[0].owner");
+    expect(paths(file({ decks, metrics: [{ id: "sales", name: "Sales", owner: "ana", submitters: ["bo"], periods: 12 }] }))).not.toContain("workspaces[0].decks[0].owner");
+    // The fallback to the first Metrics counts as well.
+    expect(paths(file({ decks: [{ name: "Board", owner: "bo" }], shares: [] }))).toContain("workspaces[0].decks[0].owner");
+  });
+
   it("refuses a Pack listed twice", () => {
     expect(paths(file({ packs: [{ pack: "ziffr/sales" }, { pack: "ziffr/sales" }] }))).toContain("workspaces[0].packs[1].pack");
   });

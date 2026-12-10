@@ -9,7 +9,7 @@ import { expandLoops, type Mistake, type Origin } from "./expand.js";
 import { lineOfPath, readJsonText } from "./json-text.js";
 import { PACK_CATALOG } from "./catalog.generated.js";
 import { CATALOG_KEYS, LIMITS, PACK_IDS, STANDARD_THEMES, WORKSPACE_LIMIT } from "./vocabulary.js";
-import { resolveShares } from "./owners.js";
+import { defaultOwner, resolveShares } from "./owners.js";
 import { didYouMean, quoted } from "./words.js";
 
 export type { Mistake } from "./expand.js";
@@ -500,6 +500,33 @@ function tooManyShares(file: ExpandedShowcase, origins: Origin[], out: Mistake[]
   });
 }
 
+/** A deck's owner must already see every Metric the deck shows, or handing the deck over would show them a number they could not
+ * see. An Owner or Admin sees everything; a Member sees what they own, are asked for, or were shared (to them or a Group of theirs).
+ * A deck built from a Deck Template is judged at build time, when its Metrics are known. */
+function deckOwnersSeeTheirMetrics(file: ExpandedShowcase, origins: Origin[], out: Mistake[]): void {
+  file.workspaces.forEach((w, k) => {
+    const role = new Map((w.people ?? []).map((p) => [p.id, p.role]));
+    const shares = resolveShares(w);
+    const groups = new Map((w.groups ?? []).map((g) => [g.name, new Set(g.members)]));
+    (w.decks ?? []).forEach((d, i) => {
+      if (d.owner === undefined || role.get(d.owner) === "owner" || role.get(d.owner) === "admin") return;
+      if (d.template !== undefined && d.widgets === undefined) return;
+      const shown = d.widgets ? d.widgets.map((x) => x.metric) : w.metrics.slice(0, 8).map((m) => m.id);
+      for (const id of new Set(shown)) {
+        const m = w.metrics.find((x) => x.id === id);
+        if (!m) continue;
+        const sees = (m.owner ?? defaultOwner(w)) === d.owner || (m.submitters ?? []).includes(d.owner)
+          || shares.some((sh) => sh.of.kind === "metric" && sh.of.id === id && ((sh.with.kind === "person" && sh.with.id === d.owner) || (sh.with.kind === "group" && groups.get(sh.with.id)?.has(d.owner!))));
+        if (sees) continue;
+        const o = origins[k];
+        const at = o && o.item !== undefined ? `workspaces[${o.source}].workspace` : `workspaces[${o?.source ?? k}]`;
+        out.push({ path: `${at}.decks[${i}].owner`, message: `${s80(d.owner)} owns the deck “${s80(d.name)}” but does not see the Metric “${s80(id)}” it shows.`, fix: `Give the Metric to ${s80(d.owner)}, make them a submitter, share it with them, or name another owner for the deck.` });
+        break;
+      }
+    });
+  });
+}
+
 /** Checks the text of a `showcase.json`. Returns every mistake at once; ok when there is none. */
 export function checkShowcaseText(text: string, opts: CheckOptions = {}): CheckResult {
   if (Buffer.byteLength(text) > LIMITS.fileBytes) return { ok: false, mistakes: [{ path: "", line: 1, message: `The file is larger than ${LIMITS.fileBytes.toLocaleString("en")} bytes.`, limit: `at most ${LIMITS.fileBytes.toLocaleString("en")} bytes`, fix: "Use a loop for repeated Workspaces and shapes instead of listing numbers." }] };
@@ -544,6 +571,7 @@ export function checkShowcase(value: unknown, opts: CheckOptions = {}): CheckRes
   }
   semantic(doc, expansion.origins, opts, mistakes, !parsed.success);
   if (parsed.success) tooManyShares(parsed.data, expansion.origins, mistakes);
+  if (parsed.success) deckOwnersSeeTheirMetrics(parsed.data, expansion.origins, mistakes);
 
   // The same slip found twice (by the schema and by a cross-check) is told once.
   const unique = new Map<string, Mistake>();

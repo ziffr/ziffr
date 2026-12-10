@@ -25,7 +25,7 @@ const checked = checkShowcase({
       { id: "north", name: "Sales North", aggregation: "sum", values: [4, 5, 6, 7, 8, 9], submittedBy: "cy", owner: "ana", submitters: ["cy"] },
     ],
     decks: [{ name: "Board deck", owner: "bo", widgets: [{ view: "number", metric: "sales" }, { view: "number", metric: "north" }] }],
-    shares: [{ deck: "Board deck", person: "cy", role: "viewer" }],
+    shares: [{ deck: "Board deck", person: "cy", role: "viewer" }, { metric: "sales", person: "bo", role: "viewer" }, { metric: "north", person: "bo", role: "viewer" }],
     packs: [{ pack: "ziffr/sales" }],
     feeds: [{ name: "CRM (simulated)", system: "A CRM", metrics: ["north"] }],
   }],
@@ -65,6 +65,13 @@ describe("Showcase File widening C", () => {
     expect(keys).toEqual([]);
     const rows = (await must(db().from("deliveries").select("mail_state").eq("workspace_id", id))) as { mail_state: string }[];
     expect(rows.every((d) => d.mail_state === "outbox")).toBe(true);
+  });
+
+  it("refuses to hand a deck to an owner who does not see its Metrics", async () => {
+    const other = `${ID}y`;
+    const bad = { ...file, workspaces: [{ ...file.workspaces[0]!, shares: [], decks: [{ ...file.workspaces[0]!.decks![0]!, owner: "cy" }] }] };
+    await expect(applyShowcase(admin, other, bad, ctx)).rejects.toThrow(/does not see the Metric/);
+    await teardownShowcase(admin, other).catch(() => undefined);
   });
 
   it("names the area of each thing changed in the database", async () => {

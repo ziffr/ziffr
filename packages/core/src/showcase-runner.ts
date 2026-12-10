@@ -12,6 +12,7 @@ import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import type { ExpandedShowcase } from "@ziffr/showcase";
 import type { Actor } from "./actor";
 import { setAcceptsOffers } from "./accepts-offers";
+import { visibleMetricIds } from "./access";
 import { share, shareWithGroup } from "./sharing";
 import { db } from "./db";
 import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
@@ -223,10 +224,24 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
   for (const [i, d] of c.decks.entries()) {
     const to = d.owner === null ? undefined : profileOf.get(d.owner);
     const id = written.decks.get(`deck-${i}`);
-    if (to !== undefined && id !== undefined) await db().from("decks").update({ owner_id: to }).eq("id", id).eq("workspace_id", workspaceId);
+    if (to === undefined || id === undefined) continue;
+    const { error } = await db().from("decks").update({ owner_id: to }).eq("id", id).eq("workspace_id", workspaceId);
+    if (error) throw new ShowcaseRefused(`${c.slug}: the deck “${d.name}” could not be handed to its owner.`);
   }
   await makeShares(owner, c, written, profileOf);
   await makePacksAndFeeds(owner, c, written);
+  // A hand-over must not show anyone a number they could not see: once the Shares are made, each deck's owner must see every Metric
+  // the deck uses. A refusal deletes the half-made Workspace.
+  const seenBy = new Map<string, Set<number>>();
+  for (const d of c.decks) {
+    const to = d.owner === null ? undefined : profileOf.get(d.owner);
+    if (to === undefined) continue;
+    if (!seenBy.has(to)) seenBy.set(to, await visibleMetricIds(workspaceId, to, await getMetrics(workspaceId)));
+    for (const m of d.slides.flatMap((sl) => sl.widgets.flatMap((w) => w.metrics))) {
+      const mid = written.metrics.get(m);
+      if (mid === undefined || !seenBy.get(to)!.has(mid)) throw new ShowcaseRefused(`${c.slug}: the deck “${d.name}” is owned by ${d.owner}, who does not see the Metric “${m}” it shows. Let ${d.owner} own or be shown it.`);
+    }
+  }
   const ownerLabelOf = new Map(c.records.flatMap((r) => (r.kind === "metric" && r.owner !== undefined ? [[r.id, r.owner] as const] : [])));
   const roleOfLabel = new Map(c.people.map((p) => [p.id, p.role === "owner" ? "admin" : p.role] as const));
   // Notes on values go through the note store, which seals them like any note; the values are in by now.
@@ -256,8 +271,11 @@ async function removeWorkspace(workspaceId: string, showcase: string): Promise<b
   const { data: feeds } = await db().from("feeds").select("person_id").eq("workspace_id", workspaceId);
   const { data, error } = await db().rpc("delete_showcase_workspace", { p_workspace: workspaceId, p_showcase: showcase });
   forgetWorkspaceKey(workspaceId);
-  if (!error && data === true && feeds?.length) await db().from("profiles").delete().in("id", feeds.map((f) => f.person_id as string)).like("id", "feed-%");
   if (error) throw new Error("A Showcase Workspace could not be deleted.");
+  if (data === true && feeds?.length) {
+    const { error: e2 } = await db().from("profiles").delete().in("id", feeds.map((f) => f.person_id as string)).like("id", "feed-%");
+    if (e2) throw new Error("The Workspace was deleted, but the profiles of its Feeds could not be removed.");
+  }
   return data === true;
 }
 
