@@ -513,7 +513,7 @@ Telegram can read what its bots send and receive, so numbers and questions sent 
 
 ### WhatsApp
 
-WhatsApp is a **preview**: it can be set up only where whoever runs this Ziffr switched it on, never in the demo. Your Workspace brings its own Meta account and number, and **Meta charges that account**; Ziffr adds nothing and states no prices. Steps at Meta, and what is not yet tried with a real account: the [WhatsApp guide](../guides/whatsapp.md).
+WhatsApp is a **preview**: it can be set up only where whoever runs this Ziffr switched it on, never in the demo. Your Workspace brings its own Meta account and number, and **Meta charges your WhatsApp Business account**; Ziffr adds nothing and states no prices. Steps at Meta, and what is not yet tried with a real account: the [WhatsApp guide](../guides/whatsapp.md).
 
 An Owner or Admin pastes the **App ID**, the **App secret** and the **System user access token** from Meta under **Set up WhatsApp** and chooses **Connect WhatsApp**. Once connected, the options below are under **WhatsApp setup**. Ziffr may also ask for the **WhatsApp Business Account ID**, the **Number to use** and a six-digit **PIN**. An app and a number serve one Workspace here.
 
