@@ -34,6 +34,7 @@ const guides = {
   showcases: ["packs-and-themes", "showcases"], "view-designs": ["packs-and-themes", "view-designs"], "analysis-recipes": ["packs-and-themes", "analysis-recipes"],
   "answer-languages": ["packs-and-themes", "answer-languages"], "calculation-tests": ["contributing", "calculation-tests"],
   documentation: ["contributing", "documentation"], "phone-screens": ["contributing", "phone-screens"], components: ["contributing", "components"],
+  "ways-in-and-out": ["ways", "ways-in-and-out"], "form-links": ["ways", "form-links"], "quick-add": ["ways", "quick-add"], "view-links": ["ways", "view-links"], "access-keys": ["ways", "access-keys"],
   "chat-apps": ["connect", "overview"], slack: ["connect", "slack"], teams: ["connect", "teams"], telegram: ["connect", "telegram"], whatsapp: ["connect", "whatsapp"],
 };
 Object.entries(guides).forEach(([name, [section, slug]], i) => add(`docs/guides/${name}.md`, section, slug, i));

@@ -53,6 +53,7 @@ export default defineConfig({
       sidebar: [
         { label: "Getting started", items: [{ autogenerate: { directory: "getting-started" } }] },
         { label: "User guide", items: [{ autogenerate: { directory: "user-guide" } }] },
+        { label: "Ways in and out", items: [{ autogenerate: { directory: "ways" } }] },
         { label: "Connect Slack, Teams, Telegram and WhatsApp", items: [{ autogenerate: { directory: "connect" } }] },
         { label: "Self-hosting", items: [{ autogenerate: { directory: "self-hosting" } }] },
         { label: "API", items: [{ label: "Guide", items: [{ autogenerate: { directory: "api" } }] }, ...openAPISidebarGroups] },

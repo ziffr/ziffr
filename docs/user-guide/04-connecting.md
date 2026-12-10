@@ -12,7 +12,7 @@ Ziffr is only as good as the numbers that reach it. This chapter shows the ways 
 - **Coming in**: replies from people, form links, [Feeds](#feeds-numbers-from-other-systems) and sending from a program.
 - **Going out**: messages to people, [Webhooks](#how-numbers-go-out), Access Keys and links that show data. Release Lists are for Owners; Webhooks, Access Keys and links for Owners and Admins.
 
-You see only what you may use. A Guest has **Apps** and **Going out**, for their own chat accounts and what Ziffr sent them.
+You see only what you may use. [Ways in and out](../guides/ways-in-and-out.md) lists every way on one page, each with its own guide. A Guest has **Apps** and **Going out**, for their own chat accounts and what Ziffr sent them.
 
 ## How numbers come in
 
