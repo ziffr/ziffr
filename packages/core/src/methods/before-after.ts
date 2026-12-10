@@ -10,7 +10,10 @@
 //
 // The range is the textbook prediction interval for the mean of m new values about a line fitted to n: the gap ± t · s ·
 // √(1/m + 1/n + (x̄ₐ − x̄ᵦ)² ÷ Sxx), with s² = SSE ÷ (n − 2) the squared misses of the line before the date and t the point of
-// Student's t curve with n − 2 degrees of freedom that holds 80 % (0.9 below it, t-curve.ts). It assumes the ups and downs
+// Student's t curve with n − 2 degrees of freedom that holds 80 % (0.9 below it, t-curve.ts); the 80 % range is what is printed, to read the size by.
+// A claim is made on a stricter bar (issue 2504): the gap must be further from 0 than the 95 % range's half-width (`bar`, 0.975 below it), a
+// two-sided test at 5 %, so a Metric with no change is told it changed about 1 time in 20, not 1 in 5. Year on year (below) the degrees of
+// freedom are 2/3 of the rows' (`degreesOf`). It assumes the ups and downs
 // after the date are as large as those before it, that each is independent of the one before, and that the trend would have
 // carried on: the Takeaway says so. It is a range, never a verdict: no strength word is given.
 import { readSeries } from "../basis";
@@ -27,6 +30,19 @@ import type { Point } from "../types";
 import { carriesOver } from "./carry-over";
 import { add, div, mul, sub, total, whole } from "./fractions";
 import { LIKELY, tQuantile } from "./t-curve";
+
+/** The level a gap must clear before the Takeaway says anything changed: the gap's range at 95 % leaves out zero, so a Metric with no change
+ * at all is told it changed in about 1 run in 20 (5 %), not the 1 in 5 that the 80 % range ("likely between") gives. Two levels on purpose:
+ * 80 % is the range to read the size by, where a range that is too wide hides the size; 95 % is the bar for a claim, where a wrong claim is
+ * acted on. The bar is the one-sided-by-sign test: |gap| > t(0.975) · s · √(1/m + 1/n + (x̄ₐ − x̄)² ÷ Sxx), the two-sided 5 % test of "no change". */
+export const CLAIM = 0.975;
+
+/** The degrees of freedom of the line's misses. A plain line has n − 2. A year-on-year line has fewer than its n − 2 rows say: each change
+ * is a value less the one a season before, so each value sits in two changes, with correlation −1/2 between them. The sum of squared changes
+ * of N values then has variance about 12·N·σ⁴ for a mean of 2·N·σ² (σ the noise of a value: the values count twice in the sum, 8Nσ⁴, and their
+ * cross products 4Nσ⁴), which is that of a chi-square with 2/3 of the rows' degrees of freedom (2·mean² ÷ variance = 2·4N² ÷ 12N = 2N/3). Reading
+ * the misses on n − 2 degrees made both the range and the claim too narrow (false claims up to 27 %); on ⌊2(n − 2)/3⌋ they hold their level. */
+const degreesOf = (n: number, yearly: boolean): number => (yearly ? Math.max(1, Math.floor((2 * (n - 2)) / 3)) : n - 2);
 
 /** How many periods before the date a Takeaway looks at, at most: the latest 120 (spec 0041, Limits). */
 export const MAX_PERIODS = 120;
@@ -50,6 +66,8 @@ export type AfterDate = {
   actual: number;
   gap: number;
   half: number;
+  /** How far the gap must be from 0 before the Takeaway says something changed: the half-width of its 95 % range (`CLAIM`). */
+  bar: number;
   lo: number;
   hi: number;
   /** The typical miss of the line before the date: √(SSE ÷ (n − 2)). */
@@ -66,7 +84,8 @@ export type AfterDate = {
   unmatched: number;
   /** The span has a yearly (for days, weekly) pattern but there are too few periods before the date to set the periods since against the
    * same period a year before (under a year and 3 periods, or none since with a value then): the plain reading stands, and it cannot
-   * tell the pattern from a change. The Takeaway cautions and makes no claim where the misses of the line also carry over, as a season's hump does. */
+   * tell the pattern from a change. The Takeaway cautions and makes no claim (issue 2559): monthly under 15 months before the date, quarterly
+   * under 7 quarters, weekly under 55 weeks, daily under 10 days, or fewer than 3 periods before the date with a value a season earlier. */
   short: boolean;
   /** The values before the date have a yearly pattern that is faint (`SEASON_MAYBE`) but not clear enough to read year on year: the plain reading stands. */
   maybe: boolean;
@@ -233,11 +252,15 @@ function line(before: Row[], after: Row[], span: Span, base: Fraction | null): A
   // The spread of a mean of m new values about a line that was fitted to n: 1/m + 1/n + (x̄ₐ − x̄ᵦ)² ÷ Sxx, times the squared miss.
   const factor = add(add(div(whole(1), whole(after.length)), div(whole(1), whole(n))), div(mul(reach, reach), sxx));
   // Past the most degrees of freedom the curve is worked out for, the point is NaN, which the check below turns into "huge".
-  const half = tQuantile(LIKELY, n - 2) * Math.sqrt(nearest(mul(variance, factor)));
+  const df = degreesOf(n, base !== null);
+  const spreadOfGap = Math.sqrt(nearest(mul(variance, factor)));
+  const half = tQuantile(LIKELY, df) * spreadOfGap;
+  // The bar for a claim (`CLAIM`): the gap's range at 95 %, of which only the half-width is kept.
+  const bar = tQuantile(CLAIM, df) * spreadOfGap;
   const [gapNumber, expectedNumber] = [nearest(gap), nearest(base ? add(expected, base) : expected)];
   const [lo, hi] = [gapNumber - half, gapNumber + half];
   const spread = Math.sqrt(nearest(variance));
-  if (![gapNumber, expectedNumber, half, lo, hi, spread].every(Number.isFinite)) return { ok: false, why: "huge" };
+  if (![gapNumber, expectedNumber, half, bar, lo, hi, spread].every(Number.isFinite)) return { ok: false, why: "huge" };
   // A share of where the trend pointed is only said where that is above 0: a share of 0 or of a negative level means nothing. Its range counts
   // the uncertainty of the level it is a share of (Fieller's interval for the ratio ρ of the mean after to the trend's level: the ρ with
   // (Y − ρE)² ≤ t²s²(1/m + ρ²q), q = 1/n + (x̄ₐ − x̄)² ÷ Sxx), written with u = Y ÷ E, g = t²s²q ÷ E² and h = t²s²/m ÷ E²:
@@ -245,7 +268,7 @@ function line(before: Row[], after: Row[], span: Span, base: Fraction | null): A
   // (g ≥ 1) the ratio has no finite range, and no share is said.
   let share: AfterDate["share"] = null;
   if (!base && expected.num > ZERO) {
-    const [t2, level2] = [tQuantile(LIKELY, n - 2) ** 2, mul(expected, expected)];
+    const [t2, level2] = [tQuantile(LIKELY, df) ** 2, mul(expected, expected)];
     const [u, g, h] = [nearest(div(mya, expected)), t2 * nearest(div(mul(variance, add(div(whole(1), whole(n)), div(mul(reach, reach), sxx))), level2)), t2 * nearest(div(variance, mul(whole(after.length), level2)))];
     // Stryker disable next-line EqualityOperator: g is t² times a fraction and is never exactly 1, where the range would have no end.
     if (g < 1) {
@@ -257,7 +280,7 @@ function line(before: Row[], after: Row[], span: Span, base: Fraction | null): A
   }
   const misses = before.map((p, i) => ({ x: Number(xs[i].num), miss: sub(dy[i], mul(slope, dx[i])) }));
   const actual = nearest(base ? add(mya, base) : mya);
-  return { ok: true, before: n, after: after.length, slope: nearest(slope), expected: expectedNumber, actual, gap: gapNumber, half, lo, hi, spread, share, fits: sse.num === ZERO, carries: carriesOver(misses), yearly: base !== null, unmatched: 0, short: false, maybe: false };
+  return { ok: true, before: n, after: after.length, slope: nearest(slope), expected: expectedNumber, actual, gap: gapNumber, half, bar, lo, hi, spread, share, fits: sse.num === ZERO, carries: carriesOver(misses), yearly: base !== null, unmatched: 0, short: false, maybe: false };
 }
 
 /** One series said in words for `afterDateTakeaway`: the lines that refuse, or the sentence and the lines that go with it. */
@@ -297,7 +320,8 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   const decimals = decimalsApart([values.gap, values.lo, values.hi], base, style);
   if (decimals === null) return refuse(text("refuse-tiny", { name }));
   const [lo, hi] = [signedText(values.lo, unitUsed, decimals, style), signedText(values.hi, unitUsed, decimals, style)];
-  const clear = values.lo > 0 || values.hi < 0;
+  // A claim is made on the 95 % bar, not on the 80 % range that is printed (`CLAIM`): the gap is further from 0 than the bar.
+  const clear = Math.abs(result.gap) > result.bar;
   const size = sizeText(values.gap, unitUsed, decimals, style);
   // Stryker disable next-line EqualityOperator: a gap of exactly 0 is said by "ba-level", which has no place for the gap's words.
   const gapText = text(values.gap > 0 ? "ba-gap-above" : "ba-gap-below", { size });
@@ -307,7 +331,8 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   const yearly = result.yearly;
   // Too little history (under a season and 3 periods before the date) cannot tell a yearly hump from a change, however the misses of the
   // line look: a 52-week hump seen over 24 to 36 weeks almost never carries over by the test, and was called a change in 40 to 78 % of runs.
-  // So where the Metric has a season (`short` is only set then) no claim is made.
+  // So where the Metric has a season (`short` is only set then: monthly under 15 months, quarterly under 7 quarters, weekly under 55
+  // weeks, daily under 10 days, issue 2559) no claim is made.
   const shown = result.short;
   const noClaim = shown || result.maybe;
   const key = values.gap === 0 ? "ba-level" : noClaim ? "ba-short" : clear ? "ba-clear" : "ba-unclear";

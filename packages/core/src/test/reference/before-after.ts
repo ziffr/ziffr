@@ -185,9 +185,9 @@ export function referenceTQuantile(p: number, nu: number): number {
   return (lo + hi) / 2;
 }
 
-/** The 80 % range's half-width of an exact squared spread: the t point times its square root, the root taken of the double nearest the exact variance. */
-export function referenceHalf(variance: Exact, nu: number): number {
-  return referenceTQuantile(0.9, nu) * Math.sqrt(nearestDoubleOf(variance));
+/** The half-width of a range of an exact squared spread: the t point (0.9 below it for the 80 % range, 0.975 for the 95 % bar of a claim) times its square root, the root taken of the double nearest the exact variance. */
+export function referenceHalf(variance: Exact, nu: number, below = 0.9): number {
+  return referenceTQuantile(below, nu) * Math.sqrt(nearestDoubleOf(variance));
 }
 
 /** Before and after read year on year (issue 2489, point 1), worked out from the definition and sharing nothing with src/methods/: the

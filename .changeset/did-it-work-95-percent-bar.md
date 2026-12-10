@@ -1,0 +1,5 @@
+---
+"@ziffr/web": minor
+---
+
+"Did it work?" now says a change only when it would happen about 1 time in 20 for a Metric with no change (it was 1 in 5). The range shown is the same; the claim rests on the stricter 95 % range. Measured on 1,000 simulated runs of a Metric with no change, the wrong claim fell from 11 to 32 % to 1.5 to 7.4 % (monthly 24 and 36 values, quarterly 12 and 16, with and without a yearly pattern). The cost: a real step is found less often, for example a 5 % step on 36 months with no pattern in 81 to 86 % of runs (before 87 to 88 %), a 10 % step on 24 months with a yearly pattern and 6 months since in 35 % of runs (before 79 %), and a 10 % step on 55 weeks of weekly values in 35 % (before 70 %). A step that is too small for the bar is said as "these numbers can't tell a change from its usual ups and downs" and the range still shows how large it may be. A Metric with a yearly pattern makes no claim before it has a year and 3 periods of history (15 months, 7 quarters, 55 weeks).

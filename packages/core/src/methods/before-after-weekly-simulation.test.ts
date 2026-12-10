@@ -45,7 +45,7 @@ function weeklyCell(before: number, after: number, amplitude: number, peak: "aft
   for (let run = 0; run < WEEKLY_RUNS; run++) {
     const points = weekly(before, after, amplitude, peak, step, run);
     const t = afterDateTakeaway("Visits", points, "week", points[before].period, unit, ctx);
-    if (/leaves out zero/.test(t.sentence ?? "")) claims++;
+    if (/about 1 case in 20/.test(t.sentence ?? "")) claims++;
     if (t.cautions.some((c) => /too little history/.test(c))) cautioned++;
   }
   return { claims: claims / WEEKLY_RUNS, cautioned: cautioned / WEEKLY_RUNS };
@@ -70,9 +70,10 @@ describe("before and after on a weekly Metric with under a year of history", () 
     for (let run = 0; run < 100; run++) {
       const points = weekly(55, 2, 6, "random", 10, run);
       const t = afterDateTakeaway("Visits", points, "week", points[55].period, unit, ctx);
-      if (/leaves out zero/.test(t.sentence ?? "")) found++;
+      if (/about 1 case in 20/.test(t.sentence ?? "")) found++;
     }
-    // 70 of 100 measured: 2 periods since the date against a year-on-year line is not strong, but it is a claim.
-    expect(found).toBeGreaterThanOrEqual(60);
+    // 35 of 100 measured with the 95 % bar (it was 70 of 100 at the 80 % range, which called a Metric with no change changed 1 time in 5):
+    // 2 periods since the date against a year-on-year line of 55 weeks is not strong, and the price of a claim wrong 1 time in 20 is paid here.
+    expect(found).toBeGreaterThanOrEqual(25);
   });
 });
