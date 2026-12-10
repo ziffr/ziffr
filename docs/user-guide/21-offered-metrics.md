@@ -34,7 +34,7 @@ By default only the target's members: Owners, Admins and Members. Guests do not.
 
 Each Offer has a switch for people **beyond the members**. It is off by default, and the card warns you that Links and Guests who currently see the number will lose it when you switch it off. Switch it on only when the number may leave the target's members.
 
-Each Offer also has a switch, **Allow use in calculated Metrics**, off by default and set by whoever may make the Offer. It means the other Workspace may keep a copy of the numbers inside a calculation: a calculation over one number is an exact copy, and the copy stays with them even if you stop offering. Ziffr asks you to confirm before it turns on. Switching it off later only stops new numbers. Nothing can use the switch yet, and an offered number can never be offered on to a third Workspace.
+Each Offer also has a switch, **Allow use in calculated Metrics**, off by default and set by whoever may make the Offer. It means the other Workspace may keep a copy of the numbers inside a calculation: a calculation over one number is an exact copy, and the copy stays with them even if you stop offering. Ziffr asks you to confirm before it turns on. Switching it off later only stops new numbers. When an Offer ends, or the switch goes off, the other Workspace's calculated Metric keeps every value it has, takes no new ones and shows "Source withdrawn"; its Owner is told once and presses **Resume** after the number is offered again. On your Offer you see only "n values kept", and you cannot delete them. An offered number can never be offered on to a third Workspace.
 
 ## What a Guest sees
 

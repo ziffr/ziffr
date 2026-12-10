@@ -30,6 +30,7 @@ import { Forbidden, type Actor } from "./actor";
 import { recordAudit, sealedAuditRowIn } from "./audit-log";
 import { db } from "./db";
 import { deliverNotice } from "./deliveries";
+import { keptValuesByOffer } from "./calculated-stop";
 import { refuseInDemo } from "./demo";
 import { carriesInOffer, isOrdinaryWorkspace, memberRoles, mayOffer, offerHolds, standsBehind } from "./offered-metrics";
 import { offersAreOn } from "./accepts-offers";
@@ -65,6 +66,8 @@ export type OfferOfMetric = {
   /** Spec 0100 ticket 4: how many Decks of the target list it, as a count only (no person, no Deck named). Null for an ended Offer.
    * Snapshots are not counted: they keep their own copy of the number, so a withdrawn Offer does not reach them. */
   usedOnDecks: number | null;
+  /** Spec 0104 decision 2: after the Offer ended, how many calculated values the target kept (a count only: no Metric, no value, no name). Null while it stands. */
+  keptValues: number | null;
 };
 
 /** How many Dashboards of each target Workspace have a Widget that names this Metric (its list, story panels or free layout):
@@ -311,14 +314,16 @@ export async function listOffersOfMetric(actor: Actor, metricId: number): Promis
   const shownDecks = on ? await decksShowing(standing, metric.id) : new Map<string, number>();
   const used = new Map<string, number>();
   for (const o of data) if (o.withdrawn_at === null) used.set(o.id as string, shown.get(o.target_workspace_id as string) ?? 0);
+  // Only for what ended: the count of values the targets kept, which the source cannot remove (nothing here writes to a target's Metric).
+  const kept = ended.length ? await keptValuesByOffer(ended.filter((o) => o.withdrawn_at).map((o) => ({ id: o.id as string, endedAt: String(o.withdrawn_at) }))) : new Map<string, number>();
   return data.map((o): OfferOfMetric => {
     const target = targets.get(o.target_workspace_id as string);
-    const base = { id: o.id as string, targetName: String(target?.name ?? ""), madeAt: String(o.created_at), usedOn: null, usedOnDecks: null, beyond: o.withdrawn_at === null && o.beyond_members === true, allowCalculations: o.withdrawn_at === null && o.allow_calculations === true };
+    const base = { id: o.id as string, targetName: String(target?.name ?? ""), madeAt: String(o.created_at), usedOn: null, usedOnDecks: null, keptValues: null, beyond: o.withdrawn_at === null && o.beyond_members === true, allowCalculations: o.withdrawn_at === null && o.allow_calculations === true };
     if (o.withdrawn_at === null) return { ...base, usedOn: used.get(o.id as string) ?? 0, usedOnDecks: shownDecks.get(o.target_workspace_id as string) ?? 0, state: metric.archived_at ? "paused" : "live", endedAt: null, endedBecause: null };
     const kind = how.get(o.id as string);
     // No entry (the log is kept for a limited time): switching Accepts Offers off is the one way that ends Offers without one.
     const reason: OfferEndedReason = kind === "offer.ended" ? "maker_lost_right" : kind === "offer.withdrawn" ? "withdrawn" : target?.accepts_offers === true ? "withdrawn" : "target_stopped_accepting";
-    return { ...base, state: "ended", endedAt: String(o.withdrawn_at), endedBecause: OFFER_ENDED_WORDS[reason] };
+    return { ...base, state: "ended", endedAt: String(o.withdrawn_at), endedBecause: OFFER_ENDED_WORDS[reason], keptValues: kept.get(o.id as string) ?? 0 };
   });
 }
 

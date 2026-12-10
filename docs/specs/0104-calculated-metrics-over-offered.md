@@ -1,6 +1,6 @@
 # 0104 Calculated Metrics over offered inputs
 
-**Status:** draft. **Tracking issue:** none yet; opened with the tickets. No security review yet; the tickets marked Opus below are the review list.
+**Status:** draft; ticket 4 (withdrawal: keep and stop) built. **Tracking issue:** none yet; opened with the tickets. No security review yet; the tickets marked Opus below are the review list.
 
 Written after the owner's decisions of 2026-12-10. Builds on spec 0088 (Offers; the Beyond members switch), spec 0100 (Offered Metrics in widgets, decks and analysis) and the Derived Metric (`packages/core/src/derived-metrics.ts`).
 

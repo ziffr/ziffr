@@ -479,6 +479,7 @@ const CASES: Record<string, Case> = {
   "offer-actions:withdrawOffer": { blocked: () => ["d3e00000-0000-4000-8000-000000000003"] },
   "offer-actions:setOfferBeyond": { blocked: () => ["d3e00000-0000-4000-8000-000000000003", true] },
   "offer-actions:setOfferCalculations": { blocked: () => ["d3e00000-0000-4000-8000-000000000003", true] },
+  "offer-actions:resumeCalculation": { blocked: () => [1] },
   "settings-actions:createQuickAddAddress": { blocked: () => [] },
   "settings-actions:removeQuickAddAddress": { blocked: () => [] },
   "settings-actions:setWorkspaceSettableLimit": { blocked: () => ["viewLinkDays", 30] },

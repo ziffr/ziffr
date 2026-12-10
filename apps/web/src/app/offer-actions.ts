@@ -6,6 +6,7 @@ import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { offersAreOn } from "@ziffr/core/accepts-offers";
 import { refuseInDemo } from "@ziffr/core/demo";
+import { resumeCalculatedMetric } from "@ziffr/core/derived-metrics";
 import { makeOffer as coreMakeOffer, setOfferAllowCalculations, setOfferBeyondMembers, withdrawOffer as coreWithdrawOffer } from "@ziffr/core/offers";
 
 /** Offers a Metric to another Workspace of the Organisation that accepts Offers. */
@@ -40,6 +41,18 @@ export async function setOfferBeyond(offerId: string, on: boolean) {
     refuseInDemo(actor, "offer-actions:setOfferBeyond");
     if (!(await offersAreOn())) throw new Error("Offers are not available yet.");
     const done = await setOfferBeyondMembers(actor, offerId, on);
+    revalidatePath("/metrics", "layout");
+    return done;
+  });
+}
+
+/** The Metric Owner resumes a calculation that stopped when its Offer ended (spec 0104 decision 2). The core checks who and that every input is served again. */
+export async function resumeCalculation(metricId: number) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "offer-actions:resumeCalculation");
+    if (!(await offersAreOn())) throw new Error("Offers are not available yet.");
+    const done = await resumeCalculatedMetric(actor, Number(metricId));
     revalidatePath("/metrics", "layout");
     return done;
   });
