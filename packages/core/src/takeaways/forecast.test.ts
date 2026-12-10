@@ -12,7 +12,9 @@ import { NUMBER_STYLES } from "../number-style";
 import { shiftPeriod } from "../periods";
 import { metric, months } from "../test/fixtures";
 import { runs } from "../test/reference/check";
-import { referenceNormalCdf } from "../test/reference/forecast";
+import { fourInFiveOnPaper, referenceNormalCdf } from "../test/reference/forecast";
+import { fractionOf, minus, nearest } from "../exact";
+import { fitHoltWinters, seasonalAhead } from "../methods/holt-winters";
 import type { Point } from "../types";
 import { CHANCE, chanceCase, forecastTakeaway, endsOf, maxAhead, reachOf, TRACK_PERIODS } from "./forecast";
 import { WORDING, type Language } from "./wording";
@@ -31,6 +33,21 @@ const points = (name: string): Point[] => {
 };
 const texts = (t: ReturnType<typeof forecastTakeaway>) => [t.sentence, t.refusal, t.basis, t.method, t.track, t.footer, ...t.assumptions, ...t.cautions, ...t.notes, ...t.numbers.flatMap((n) => [n.label, n.text]), ...t.figures.map((f) => f.label), t.range?.text].filter((x): x is string => typeof x === "string");
 const money = (v: number, style: (typeof NUMBER_STYLES)[number] = "1,234.5") => formatValue(euro, v, style);
+
+/** The spread the range `h` months ahead is made with, worked out on paper from the definition: the Method fitted again on every prefix of 24 values or more (from the third season on), the value `h` on set against what came, the miss that 4 in 5 of them stay within, over Z80, and never below the one for fewer months ahead. */
+function calibratedSd(all: Point[], season: number, h: number): number {
+  let spread = 0;
+  for (let k = 1; k <= h; k++) {
+    const sizes: number[] = [];
+    for (let prefix = 2 * season; prefix + k <= all.length; prefix++) {
+      const fit = fitHoltWinters(all.slice(0, prefix), "month", season);
+      if (!fit.ok) throw new Error("the prefix must run");
+      sizes.push(Math.abs(nearest(minus(fractionOf(all[prefix + k - 1].value), seasonalAhead(fit.fit, k)))));
+    }
+    spread = Math.max(spread, (fourInFiveOnPaper(sizes) ?? 0) / Z80);
+  }
+  return spread;
+}
 
 describe("what a Target asks for", () => {
   it("is the lower end where higher is better, the upper where lower is better, both where closer is better, none without a end", () => {
@@ -81,7 +98,7 @@ describe("a forecast's Takeaway", () => {
   const py = fixture.cases["airline-last-36"].holtWinters.ahead;
   it("says what is expected and the 80 % range, in the Metric's unit, from Holt-Winters' numbers (Python's fractions say the same)", () => {
     const t = forecastTakeaway(euro, points36, ctx);
-    const [value, sd] = [py[2].double, py[2].sd];
+    const [value, sd] = [py[2].double, calibratedSd(points36, 12, 3)];
     const [lo, hi] = [value - Z80 * sd, value + Z80 * sd];
     expect(t.kind).toBe("answer");
     expect(t.sentence).toBe(`Revenue is expected to be ${money(value)} in March 2023 (likely between ${money(lo)} and ${money(hi)}).`);
@@ -100,7 +117,7 @@ describe("a forecast's Takeaway", () => {
     const t = forecastTakeaway(euro, points36, ctx);
     const record = backtest(points36, "month", 12, "holtWinters", TRACK_PERIODS)!;
     expect(record.tested).toBe(12);
-    expect(t.track).toBe(`Over the last 12 months, the range for the next month would have held ${record.inBand} of 12 times.`);
+    expect(t.track).toBe(`Over the last 12 months, the model's own range for the next month would have held ${record.inBand} of 12 times.`);
     const row = (label: string) => t.numbers.find((n) => n.label === label)?.text;
     expect(row("Periods tested")).toBe("12");
     expect(row("Inside the range")).toBe(String(record.inBand));
@@ -198,7 +215,7 @@ describe("a forecast's Takeaway", () => {
 
 describe("the chance of reaching the Target", () => {
   const pts = points("airline-last-36");
-  const [value, sd] = [fixture.cases["airline-last-36"].holtWinters.ahead[2].double, fixture.cases["airline-last-36"].holtWinters.ahead[2].sd];
+  const [value, sd] = [fixture.cases["airline-last-36"].holtWinters.ahead[2].double, calibratedSd(points("airline-last-36"), 12, 3)];
   const chanceOf = (end: number, side: "min" | "max") => referenceNormalCdf(side === "min" ? (value - end) / sd : (end - value) / sd);
   it("says it in tenths: a Target at the expected value is about 5 in 10, and the figure is the tenths", () => {
     const t = forecastTakeaway(euro, pts, ctx, { ends: { min: value, max: null } });

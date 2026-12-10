@@ -375,7 +375,7 @@ describe("the wording", () => {
     "fc-method-holt-winters": [{}, "the trend and the yearly pattern"],
     "fc-method-holt-winters-weekly": [{}, "the trend and the weekly pattern"],
     "fc-basis": [SAMPLE, "worked out with a plain trend, over 18 months"],
-    "fc-track": [SAMPLE, "Over the last 12 months, the range for the next month would have held 10 of 12 times."],
+    "fc-track": [SAMPLE, "Over the last 12 months, the model's own range for the next month would have held 10 of 12 times."],
     "fc-track-none": [SAMPLE, "Too few months yet to check how this forecast did on the past."],
     "fc-assumes": [{}, "This assumes the pattern of the past carries on."],
     "fc-note-holt-better": [SAMPLE, "A plain trend missed no more than the yearly pattern on the last third of the months, so the plain trend is used."],

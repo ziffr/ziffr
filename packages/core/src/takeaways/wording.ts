@@ -211,7 +211,7 @@ const EN = {
   "fc-method-holt-winters": "the trend and the yearly pattern",
   "fc-method-holt-winters-weekly": "the trend and the weekly pattern",
   "fc-basis": "worked out with {method}, over {n} {periodsOf|n}",
-  "fc-track": "Over the last {tested} {periodsOf|tested}, the range for the next {period} would have held {inside} of {tested} times.",
+  "fc-track": "Over the last {tested} {periodsOf|tested}, the model's own range for the next {period} would have held {inside} of {tested} times.",
   "fc-track-none": "Too few {periods} yet to check how this forecast did on the past.",
   "fc-range-below": "The range goes below {bound}. {name} has never been below {bound}.",
   "fc-range-above": "The range goes above {bound}. {name} has never been above {bound}.",
