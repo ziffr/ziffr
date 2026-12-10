@@ -106,11 +106,11 @@ export function expandLoops(workspaces: unknown): Expansion {
       stopped = true;
       if (told) return;
       told = true;
-      out.mistakes.push({ path: `workspaces[${source}]`, message: "The loops would make more than this check reads; they are not read further.", limit: "a fixed amount of values and text in all the copies together", fix: "Make the template shorter or the lists the loops go through fewer." });
+      out.mistakes.unshift({ path: `workspaces[${source}]`, message: "The loops would make more than this check reads; they are not read further.", limit: "a fixed amount of values and text in all the copies together", fix: "Make the template shorter or the lists the loops go through fewer." });
     };
     list.forEach((item, j) => {
       if (out.workspaces.length >= EXPANSION_CAP) {
-        if (!capped) { capped = true; out.mistakes.push({ path: `workspaces[${source}]`, message: `The loops make more than ${EXPANSION_CAP} Workspaces; they are not read further.`, limit: `at most ${EXPANSION_CAP}`, fix: "Cut the lists the loops go through." }); }
+        if (!capped) { capped = true; out.mistakes.unshift({ path: `workspaces[${source}]`, message: `The loops make more than ${EXPANSION_CAP} Workspaces; they are not read further.`, limit: `at most ${EXPANSION_CAP}`, fix: "Cut the lists the loops go through." }); }
         return;
       }
       if (stopped) return;

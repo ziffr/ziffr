@@ -28,6 +28,8 @@ export type CheckResult = { ok: boolean; mistakes: Mistake[]; expanded?: Expande
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const listOf = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isObject) : []);
 /** A name from the file as shown in a message: at most 80 characters, so a huge one cannot blow up a message. */
+/** Most mistakes one check lists; the rest are counted in one line. */
+const MAX_MISTAKES_SHOWN = 200;
 const s80 = (v: unknown): string => { const t = String(v); return t.length > LIMITS.name ? `${t.slice(0, LIMITS.name)}...` : t; };
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
@@ -624,5 +626,8 @@ export function checkShowcase(value: unknown, opts: CheckOptions = {}): CheckRes
   const unique = new Map<string, Mistake>();
   for (const m of mistakes) if (!unique.has(`${m.path}|${m.message}`)) unique.set(`${m.path}|${m.message}`, m);
   const all = [...unique.values()];
-  return { ok: all.length === 0, mistakes: all, ...(parsed.success ? { expanded: parsed.data } : {}) };
+  // What goes back is bounded: a hostile file may be wrong in a million places, and a list of allowed values may be long.
+  const shown: Mistake[] = all.slice(0, MAX_MISTAKES_SHOWN).map((m) => (m.allowed && m.allowed.length > 60 ? { ...m, allowed: m.allowed.slice(0, 60) } : m));
+  if (all.length > MAX_MISTAKES_SHOWN) shown.push({ path: "", message: `${all.length - MAX_MISTAKES_SHOWN} more mistakes are not listed.`, fix: "Fix the ones listed and check again." });
+  return { ok: all.length === 0, mistakes: shown, ...(parsed.success ? { expanded: parsed.data } : {}) };
 }
