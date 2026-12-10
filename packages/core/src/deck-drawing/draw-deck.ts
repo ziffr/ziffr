@@ -32,6 +32,8 @@ export type DeckDrawingInput = {
   offeredBy?: Record<string, string>;
   /** A file a member saves (PPTX, PDF): the "Offered by" line then also says the numbers are offered and may be withdrawn (spec 0100 ticket 5). */
   offeredExport?: boolean;
+  /** The ids of Metrics laid over from other Workspaces: "About these slides" never lists them (their names and links stay out of a copy). */
+  offeredIds?: number[];
   theme: { tokens: ThemeTokens; slides: ThemeSlides };
   /** The deck's own footer words; absent or null: the Theme's. */
   footer?: string | null;
@@ -133,6 +135,11 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
     return { source, kept, type: Object.hasOwn(types, source.type) ? types[source.type]! : unknown(source.type) };
   });
   const held = new Set(input.data.metrics.map((m) => m.id));
+  const offeredIds = new Set(input.offeredIds ?? []);
+  const offeredNoteOf = (slideId: string): string | undefined => {
+    const by = input.offeredBy?.[slideId];
+    return by ? (input.offeredExport ? offeredExportLine(by) : `Offered by ${by}`) : undefined;
+  };
   const facts: DeckFacts = {
     name: input.name,
     period: input.period,
@@ -141,7 +148,7 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
     footer: input.footer ?? theme.footer,
     agenda: [],
     // Kept numbers are not what "About these slides" is about: each of those slides says what it is as of.
-    listed: [...new Set(shown.flatMap(({ source, kept }) => (kept ? [] : source.metrics.filter((id) => held.has(id)))))],
+    listed: [...new Set(shown.flatMap(({ source, kept }) => (kept ? [] : source.metrics.filter((id) => held.has(id) && !offeredIds.has(id)))))],
     address: input.viewLink ? null : ownAddress(input.address),
     viewLink: input.viewLink === true,
     dense: design.dense === true && input.viewLink !== true,
@@ -170,7 +177,8 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
   const sections = [...new Set(content.map((s) => s.type.section))];
   // A kicker design's agenda names each slide's own words, as many as the cover holds.
   const kickers = [...new Set(content.filter((s) => s.type.agenda !== false).map((s) => s.source.kicker ?? s.type.section))];
-  const agenda = design.id === "kicker" ? kickers.slice(0, 7).map((section) => ({ section, headline: "" })) : agendaOf(content);
+  // The cover is not marked, so in a file an offered slide's headline (which may quote its numbers) stays off it: the section only.
+  const agenda = design.id === "kicker" ? kickers.slice(0, 7).map((section) => ({ section, headline: "" })) : agendaOf(content.map((s) => (input.offeredExport && input.offeredBy?.[s.source.id] ? { ...s, headline: "" } : s)));
 
   // Content slides are numbered as they are drawn: one that goes on to a second slide takes two numbers.
   let number = 0;
@@ -212,7 +220,8 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
         headline,
         sections,
         section: type.section,
-        source: design.id === "kicker" && filled.source && !kept ? `Ziffr · ${facts.period}` : filled.source,
+        // A kicker design shows its own line; the offered note must stay in it, first so that a long line never cuts it.
+        source: design.id === "kicker" && filled.source && !kept ? [offeredNoteOf(source.id), `Ziffr · ${facts.period}`].filter(Boolean).join(" · ") : filled.source,
         topic: input.topic,
         kicker: `${source.kicker ?? type.section} · ${kept?.period ?? facts.period}`,
         note: "cannot" in filled ? undefined : filled.note,

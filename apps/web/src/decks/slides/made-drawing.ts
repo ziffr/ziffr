@@ -51,6 +51,7 @@ export function drawMadeDeck(read: Drawable, today: string, { plain, ...file }: 
     slides: description.slides,
     data,
     ...(read.offeredBy ? { offeredBy: read.offeredBy } : {}),
+    ...(o ? { offeredIds: o.metrics.map((m) => m.id) } : {}),
     ...(read.kept ? { kept: Object.fromEntries(Object.entries(read.kept).map(([slideId, k]) => [slideId, { type: k.type, metrics: k.metrics, options: k.options, data: k.data, title: k.title, line: `Numbers as of ${formatDate(k.takenAt)} · ${k.name}, ${k.label}`, period: k.label }])) } : {}),
     theme: plain ? plainTheme(look) : look,
     footer: read.deck.footer,

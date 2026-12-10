@@ -3,7 +3,7 @@ import { offeredExportLine, offeredInLinkWords, offeredLeftOutWords } from "./of
 
 describe("the words around offered numbers that leave Ziffr", () => {
   it("keeps the source line and adds that the numbers may be withdrawn", () => {
-    expect(offeredExportLine("Alder, Birch")).toBe("Offered by Alder, Birch · offered numbers, may be withdrawn");
+    expect(offeredExportLine("Alder, Birch")).toBe("Offered numbers, may be withdrawn · Offered by Alder, Birch");
   });
   it("counts what a link shows, names nothing, and says nothing for none or a bad count", () => {
     expect(offeredInLinkWords(1)).toBe("This dashboard shows 1 number offered by other Workspaces. The link shows it only where the Offer allows it.");

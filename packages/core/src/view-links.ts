@@ -466,7 +466,7 @@ export async function offeredInLink(actor: Actor, type: "dashboard" | "deck", id
     const { data } = await db().from("decks").select("document").eq("id", id).eq("workspace_id", ws).maybeSingle();
     ids = isDescribed(data?.document) ? describedMetricIds(data?.document as DeckDescription) : deckMetricIds(data?.document, false);
   }
-  return offeredPlacedCount(ws, ids);
+  return offeredPlacedCount(actor, ids);
 }
 
 /** The Metrics of a Snapshot that a View Link to it leaves out because they have been deleted since (spec 0065), for

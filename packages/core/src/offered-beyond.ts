@@ -8,7 +8,7 @@
 // its own `offered` block, never merged by slug into the Workspace's own Metrics.
 import type { Actor } from "./actor";
 import { offeredForDeck } from "./offered-copies";
-import { notOwn, offeredTiles, type OfferedTile } from "./offered-dashboards";
+import { offeredTiles, type OfferedTile } from "./offered-dashboards";
 import { forOutsiders } from "./outsider-cut";
 import { offersAreOn } from "./accepts-offers";
 import { readOfferedMetrics } from "./offered-metrics";
@@ -26,9 +26,11 @@ export async function offeredForLink(workspaceId: string, ownerId: string, ids: 
 
 /** How many of these Metric ids are Offered Metrics (not the Workspace's own), for the link-making screen's notice: a count, never a
  * name or a value. Zero while Offers are off, so a Workspace without Offers is told nothing. Reads nothing of the source. */
-export async function offeredPlacedCount(workspaceId: string, ids: number[]): Promise<number> {
+export async function offeredPlacedCount(actor: Actor, ids: number[]): Promise<number> {
   if (!(await offersAreOn())) return 0;
-  return (await notOwn(workspaceId, ids)).length;
+  // Only ids that resolve as a live Offer for this person: a deleted own Metric is no foreign number and is not counted.
+  const tiles = await offeredTiles(actor, ids, "member");
+  return Object.values(tiles ?? {}).filter((t) => t.state === "available" || t.state === "too_many").length;
 }
 
 /** What a made Deck's link reads of the Metrics its slides list: the same shape `offeredForDeck` gives, as `beyond`. */

@@ -42,7 +42,7 @@ An Alert set on an offered number works for as long as the Offer stands. When th
 
 ## Exports and links
 
-A member can download a Deck as PDF or PowerPoint for themselves. Every slide that shows an offered number says "Offered by Alder, Birch · offered numbers, may be withdrawn" in its source line, so a copy is never mistaken for your own figures. Where a Deck or Dashboard is turned into a View Link, the screen says how many offered numbers it holds, without naming them; the link shows them only where the Offer reaches people beyond the members.
+A member can download a Deck as PDF or PowerPoint for themselves. Every slide that shows an offered number says "Offered numbers, may be withdrawn · Offered by Alder, Birch" in its source line, so a copy is never mistaken for your own figures. Where a Deck or Dashboard is turned into a View Link, the screen says how many offered numbers it holds, without naming them; the link shows them only where the Offer reaches people beyond the members.
 
 ## What Offers do not stop
 

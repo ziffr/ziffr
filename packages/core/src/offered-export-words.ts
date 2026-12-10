@@ -4,11 +4,11 @@
 // as `beyond` and leaves offered slides out with a count, naming nothing.
 
 /** What an exported slide's source line says after "Offered by ...": the numbers are on loan and an Offer may end (spec 0100 decision 9). */
-export const OFFERED_EXPORT_MARK = "offered numbers, may be withdrawn";
+export const OFFERED_EXPORT_MARK = "Offered numbers, may be withdrawn";
 
-/** The start of the source line of an exported slide that shows numbers offered by these Workspaces ("Alder, Birch"). It goes first:
+/** The start of the source line of an exported slide that shows numbers offered by these Workspaces ("Alder, Birch"). The marker goes first:
  * a long list of Metrics after it is cut by the box, and the marker must never be what is cut. */
-export const offeredExportLine = (by: string): string => `Offered by ${by} · ${OFFERED_EXPORT_MARK}`;
+export const offeredExportLine = (by: string): string => `${OFFERED_EXPORT_MARK} · Offered by ${by}`;
 
 /** What the link-making screen says before a link is made: a count, never a name (spec 0100 decision 8). Empty for none. */
 export function offeredInLinkWords(n: number, type: "dashboard" | "deck" = "dashboard"): string {
