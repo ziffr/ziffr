@@ -170,6 +170,14 @@ A widget that shows an **Archived Metric** keeps drawing its history and is mark
 
 When a style or template that needs Metrics is added, a panel beside the page, named after it, asks for each Slot, such as "Metric", "Metric with a breakdown", "First metric" and "Second metric", or "Metrics, one or more". A team template also says which Metrics it was made with ("In the original: …"), as far as you can see them. Once every Slot is filled, a Preview shows the Widget with your Metrics, drawn as wide as the panel allows, also on a narrow screen. Press **Add** (built-in templates) or **Use template** (team templates), or **Cancel**; Escape and **Close** cancel too, and nothing is placed.
 
+### Numbers offered by another Workspace
+
+Where [Offers](21-offered-metrics.md) are on and your Workspace accepts them, the **Show** picker in the Add widget panel also lists the Metrics another Workspace of your Organisation offers to you, grouped under the Workspace that owns them. A widget can draw one or several of them, alone or beside your own Metrics, in every view that can show them. The widget says "Offered by" and the name of that Workspace. They are read live and never copied.
+
+- When the Offer ends, the widget says "No longer available" to the members of your Workspace. In a widget of several Metrics, the ones still offered are drawn and the widget says how many "are not available", never which.
+- A Guest, a View Link or an Access Key sees "Not available" and nothing else, unless the Offer was switched on for people beyond the members.
+- Only some views can draw an offered Metric. If you pick one that cannot, the panel says so in words.
+
 ### Words in a widget's title
 
 A Widget's **title** can use the same **Placeholders** as a Finding's words, such as "{metric}: {latest} ({change yoy})". The title then reads "Revenue: 120 € (up 20.0 %)" and stays right when the values move on. This works for every Widget, built-in Views and View Designs alike, on a dashboard, in a Snapshot (as of its day), on a View Link, when presenting and on a slide. You write a title with **Title…** in the Widget's menu (in edit mode), in **Write** of a Snapshot and through the API or an assistant; the list under **Words that fill themselves in** (also in the Finding editor) says what each Placeholder becomes. {metric 2} is the Widget's second Metric. A Placeholder of a Metric the viewer may not see is left empty, so a shared page never shows a name or value they could not see otherwise; a word in braces that is not a Placeholder stays as written. A View Design can use Placeholders in its own texts too (see the View Design guide).
