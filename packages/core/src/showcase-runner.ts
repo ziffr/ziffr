@@ -14,6 +14,7 @@ import type { Actor } from "./actor";
 import { setAcceptsOffers } from "./accepts-offers";
 import { visibleMetricIds } from "./access";
 import { share, shareWithGroup } from "./sharing";
+import { placeWidget, removeWidget, saveLayout } from "./dashboards";
 import { db } from "./db";
 import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { makeOffer } from "./offers";
@@ -41,7 +42,7 @@ import { addStandardTheme, saveTheme, setDefaultTheme } from "./workspace-themes
 /** The Showcase's id: letters, digits and hyphens, as the database mark allows. */
 const SHOWCASE_ID = /^[a-z][a-z0-9-]{0,39}$/;
 /** Bumped when the way the Runner builds changes, so an older Workspace is built again (the doctor prints it). */
-export const RUNNER_VERSION = 5;
+export const RUNNER_VERSION = 6;
 
 /** What one run did to one Workspace of the file. */
 export type ShowcaseWorkspaceReport = { slug: string; id: string; action: "built" | "rebuilt" | "unchanged" };
@@ -85,7 +86,7 @@ async function ensureOrganisation(showcase: string, name: string): Promise<strin
 
 /** Hash of everything a Workspace is built from, so an unchanged Workspace is left as it is. */
 function digestOf(c: CompiledWorkspace, acceptsOffers: boolean, offers: unknown): string {
-  return createHash("sha256").update(JSON.stringify({ v: RUNNER_VERSION, h: c.header, r: c.records, t: c.theme, p: c.people, s: c.shares, n: c.metrics.map((m) => m.notes), w: [c.workflows, c.metricWorkflows, c.standIns, c.alerts, c.history], d: [c.decks, c.packs, c.feeds], a: acceptsOffers, o: offers ?? [] })).digest("hex");
+  return createHash("sha256").update(JSON.stringify({ v: RUNNER_VERSION, h: c.header, r: c.records, t: c.theme, p: c.people, s: c.shares, n: c.metrics.map((m) => m.notes), w: [c.workflows, c.metricWorkflows, c.standIns, c.alerts, c.history], d: [c.decks, c.packs, c.feeds, c.dashboards], a: acceptsOffers, o: offers ?? [] })).digest("hex");
 }
 
 /** The Showcase's Workspaces as stored: slug to id and digest. */
@@ -297,6 +298,50 @@ async function actorOwning(workspaceId: string, ownerId: string): Promise<Actor 
   return { personId: ownerId, workspaceId, role: data.role as Actor["role"] };
 }
 
+/** The dashboards that hold offered widgets (spec 0100 ticket 11), built after the Offers exist: every widget the import left on such a
+ * dashboard is taken off and the declared ones are placed through the core's placing operation as the Workspace's Owner, so the core's
+ * own rules and caps apply (never a raw insert). The source Metric of an offered reference is found by the name the file gave it in the
+ * source Workspace. Done every run, so a run again puts back what was taken away. A refusal of the core stops the run. */
+async function placeOfferedWidgets(owner: Actor, c: CompiledWorkspace, names: Map<string, Map<string, string>>, ids: Map<string, string>): Promise<number> {
+  const { data: rows, error } = await db().from("dashboards").select("id, name").eq("workspace_id", owner.workspaceId);
+  if (error) throw new Error("The dashboards could not be read.");
+  let placed = 0;
+  for (const d of c.dashboards) {
+    if (!d.placed) continue;
+    const dashboard = (rows ?? []).filter((r) => r.name === d.name);
+    if (dashboard.length !== 1) throw new ShowcaseRefused(`${c.slug}: the dashboard “${d.name}” is not there once, so its offered widgets cannot be placed.`);
+    const dashboardId = dashboard[0]!.id as number;
+    // Widgets of own Metrics came with the import in their places; only the stand-in widget (no own widget in the file) and the
+    // offered widgets of an earlier run are taken off, so a run again builds the same dashboard.
+    const { data: old, error: e1 } = await db().from("widgets").select("id, metric_ids").eq("dashboard_id", dashboardId);
+    if (e1) throw new Error("The widgets of a dashboard could not be read.");
+    const { data: own } = await db().from("metrics").select("id").eq("workspace_id", owner.workspaceId);
+    const mine = new Set((own ?? []).map((m) => m.id as number));
+    for (const w of old ?? []) if (d.placeholder || !(w.metric_ids as number[]).every((m) => mine.has(m))) await removeWidget(owner, w.id as number);
+    const resolve = async (name: string): Promise<number> => {
+      const slash = name.indexOf("/");
+      const slug = slash < 0 ? c.slug : name.slice(0, slash), own = slash < 0 ? name : name.slice(slash + 1);
+      const workspaceId = ids.get(slug), label = names.get(slug)?.get(own);
+      const found = workspaceId && label !== undefined ? await metricByName(workspaceId, label) : null;
+      if (!found) throw new ShowcaseRefused(`${c.slug}: the dashboard “${d.name}” draws “${name}”, which was not built.`);
+      return found.id;
+    };
+    const made: { i: string; x: number; y: number; w: number; h: number }[] = [];
+    for (const [k, w] of d.widgets.entries()) {
+      if (!w.metrics.some((m) => m.includes("/"))) continue;
+      const metricIds = await Promise.all(w.metrics.map(resolve));
+      try {
+        made.push({ i: String(await placeWidget(owner, dashboardId, { type: "spec", template: w.view as never, metricIds })), ...d.placed![k]! });
+      } catch (e) {
+        throw new ShowcaseRefused(`${c.slug}: the dashboard “${d.name}” could not place widget ${k + 1} (${w.metrics.join(", ")}): ${e instanceof Error ? e.message : "refused"}`);
+      }
+      placed++;
+    }
+    if (made.length) await saveLayout(owner, dashboardId, made);
+  }
+  return placed;
+}
+
 /** Builds the Showcase of the file; a Workspace already built from the same file today is left as it is, a changed one is
  * built again, a Workspace the file no longer lists is deleted. Then Accepts Offers and the Offers. Installation Admins only. */
 export async function applyShowcase(actor: InstallationActor, showcase: string, file: ExpandedShowcase, ctx: CompileContext): Promise<ApplyReport> {
@@ -362,6 +407,8 @@ export async function applyShowcase(actor: InstallationActor, showcase: string, 
     for (const d of w.dashboards ?? []) if (d.owner) report.todo.push(`${c.slug}: the dashboard “${d.name}” belongs to the Workspace's Owner; the owner “${d.owner}” is not built yet (the core has no hand-over for a dashboard).`);
     for (const k of w.connectors ?? []) report.todo.push(`${c.slug}: connector ${k.kind}${k.note ? ` (${k.note})` : ""} is intent only: the Runner builds none.`);
   }
+  // Dashboards of offered widgets last: every Offer to every Workspace exists by now (spec 0100 decision 18).
+  for (const { c } of compiled) await placeOfferedWidgets(asOwner(c.slug), c, metricName, ids);
   report.organisationId = organisationId;
   await recordInstallationEvent(actor.personId, "showcase.applied", showcase);
   // The end of every run: what was built is read back and must equal the file; a difference fails the run.

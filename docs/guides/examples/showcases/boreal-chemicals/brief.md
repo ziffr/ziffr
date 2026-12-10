@@ -4,7 +4,7 @@ Who they are: Boreal Specialty Chemicals, a made-up maker of specialty polymers 
 
 Workspaces: one Organisation with four.
 
-- **HQ and Compliance**: executive and regulatory affairs. Owns the board dashboard, the compliance dashboard and the monthly EHS and QA pack; sees plant and laboratory numbers through Offers. An external auditor is a Guest who sees the compliance dashboard and nothing else.
+- **HQ and Compliance**: executive and regulatory affairs. Owns the board dashboard, the compliance dashboard and the monthly EHS and QA pack; sees plant and laboratory numbers through Offers. An external auditor is a Guest who sees the compliance dashboard and nothing else. Its board and compliance dashboards also chart the plant's and the laboratory's offered numbers (batch yield, first-time-right, overdue CAPA, out-of-specification rate); the external auditor sees the compliance dashboard with those tiles reading "Not available".
 - **Batch Plant Operations**: plant manager, process engineer, two shift supervisors, a reactor-line engineer and the EHS lead.
 - **QA Laboratory**: the QA head, a second releaser and three analysts.
 - **Partners**: a tolling manufacturer, two carriers, a raw-material supplier and the external auditor report their own figures. Each partner sees only its own Metrics.

@@ -32,7 +32,7 @@ describe("the neutral example", () => {
   it("says 40 companies with the same template, and stops at the limit", () => {
     const f = JSON.parse(example);
     const one = f.workspaces[1].forEach.in[0];
-    f.workspaces[1].forEach.in = Array.from({ length: 40 }, (_, i) => ({ ...one, slug: `co-${i}`, name: `Co ${i}` }));
+    f.workspaces[1].forEach.in = Array.from({ length: 40 }, (_, i) => ({ ...one, ...(i === 0 ? {} : { slug: `co-${i}`, name: `Co ${i}` }) }));
     expect(checkShowcase(f, { readFile }).mistakes).toEqual([]);
     expect(paths(f, { readFile, workspaceLimit: 10 })).toContain("workspaces");
   });

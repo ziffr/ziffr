@@ -47,6 +47,7 @@ beforeAll(async () => {
   await must(db().from("profiles").insert({ id: admin.personId, name: "Visit admin", role: "", color: "#000" }));
   await must(db().from("installation_admins").insert({ person_id: admin.personId }));
   await setSwitch(true);
+  await must(db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" })); // the fund example places offered widgets, which the core allows only with Offers on
   await applyShowcase(admin, ID, file, ctx);
   await applyShowcase(admin, OTHER, file, ctx);
 }, 120_000);
@@ -56,6 +57,7 @@ afterAll(async () => {
   await db().from("profiles").delete().eq("id", admin.personId);
   if (saved === null) await db().from("installation_settings").delete().eq("name", "ZIFFR_SHOWCASES");
   else await db().from("installation_settings").upsert({ name: "ZIFFR_SHOWCASES", value: saved });
+  await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS");
 });
 
 describe("the Showcase Visit link", () => {

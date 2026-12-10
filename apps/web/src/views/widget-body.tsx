@@ -10,6 +10,9 @@ import { NoteBody } from "./note-view";
 import { OfferedTileBody } from "./offered-tile";
 import { drawsOffered } from "@ziffr/core/offered-limits";
 import { overlayData } from "@ziffr/core/offered-overlay";
+import { CompareStrip, DEFAULT_COMPARE } from "@/components/compare-strip";
+import { OfferedSeriesChart, OfferedSeriesList, type ChartSeries } from "./offered-series-chart";
+import { templateOf } from "./templates";
 import { useSeriesReady } from "@/canvas/series-store";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import { dataAsOf } from "@ziffr/core/snapshot-periods";
@@ -111,13 +114,23 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
     return <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">No access to this metric. Ask its owner to share it.</div>;
   }
   // Every tile that draws an offered number names its source; a count (never a name) says how many were not served.
+  // A Widget of one Offered Metric gets the compare strip an own card has, worked out from the series already served (no read, no target);
+  // several series show their newest values in the list instead, since a strip under many names would belong to none of them.
+  const stripOf = over && over.shown.length === 1 && templateOf(widget).kind === "metric" && (d.series[over.shown[0].slug]?.length ?? 0) > 1 ? over.shown[0] : null;
   const framed = (node: React.ReactNode) => over ? (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
       <div className="min-h-0 flex-1">{node}</div>
+      {stripOf && <div className="shrink-0 px-3 pb-1"><CompareStrip metric={stripOf} data={d} keys={widget.settings.compare ?? DEFAULT_COMPARE} target={false} full={widget.settings.fullPeriods} /></div>}
       <p className="shrink-0 break-words px-3 pb-1 text-[11px] text-muted-foreground">Offered by {over.sources.join(", ")}{over.unavailable ? `. ${over.unavailable} not available` : ""}</p>
     </div>
   ) : node;
   const m = mm[0];
+  // Several Offered Metrics in a View that draws one: each series is drawn and named by its label (core/offered-labels.ts).
+  if (over && over.shown.length > 1 && ["line", "bars", "number", "gauge", "table", "pareto"].includes(widget.template)) {
+    const series: ChartSeries[] = over.shown.map((x, i) => ({ metric: x, label: over.labels[i], points: d.series[x.slug] ?? [] }));
+    const kind = widget.template === "line" || widget.template === "bars" ? widget.template : null;
+    return framed(later(kind ? <OfferedSeriesChart series={series} kind={kind} numberStyle={d.numberStyle} yearStart={d.yearStart} /> : <OfferedSeriesList series={series} numberStyle={d.numberStyle} />));
+  }
   // A Derived Metric whose inputs are counted by different periods has no value in any period: it says why. So does one
   // without values because a Metric it reads the target of has none to read.
   const broken = inputsProblem(m, d.metrics) ?? (d.series[m.slug]?.length ? null : targetProblem(m, d.metrics, d.targets));

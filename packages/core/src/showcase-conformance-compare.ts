@@ -34,7 +34,8 @@ export type WantedPerson = { id: string; name: string; email: string; role: stri
 /** One Workspace of the file, with its people and the look. `numberStyle` is how its numbers are written. */
 export type WantedWorkspace = {
   slug: string; id: string; name: string; people: WantedPerson[]; metrics: WantedMetric[];
-  dashboards: { name: string; widgets: { view: string; metrics: string[] }[] }[];
+  /** Own widgets by Metric name; `offered` are the widgets that draw Metrics of other Workspaces (spec 0100), each Metric as its source has it. */
+  dashboards: { name: string; widgets: { view: string; metrics: string[] }[]; offered?: { view: string; metrics: WantedMetric[] }[] }[];
   groups: { name: string; members: string[] }[];
   look: ShowcaseLook;
   numberStyle?: string;
@@ -124,6 +125,63 @@ function compareMetric(t: BrowserTally, path: string, want: WantedMetric, got: F
   }
 }
 
+/** What the app writes as a Metric's newest value; null where it works the number out itself and the file holds none to compare. */
+function latestWords(want: WantedMetric, words: Words): string | null {
+  if (want.totalLatest !== undefined) return want.totalLatest === null ? null : words.format(want, want.totalLatest);
+  if (want.derived) return null;
+  const last = want.values.at(-1);
+  return last ? words.format(want, last.value) : "No values yet";
+}
+
+/** The views that draw one named series for each Offered Metric (a legend or a list). */
+const SERIES_VIEWS = new Set(["line", "bars", "number", "gauge", "table", "pareto"]);
+
+/** The title the app gives a widget of several Offered Metrics: see `offeredTitle` in offered-labels.ts. */
+function offeredTitleWanted(ms: readonly WantedMetric[]): string {
+  const names = new Set(ms.map((m) => m.name));
+  return names.size === 1 ? `${ms[0]!.name}, from ${new Set(ms.map((m) => m.offeredBy)).size} Workspaces` : `${ms.length} Metrics`;
+}
+
+/** The offered tiles of one dashboard page (spec 0100 ticket 11). `lines` is the page's text, one entry per line. Someone who may take in
+ * Offered Metrics sees, for a widget of one Metric, its name, its newest value as the app writes it and "Offered by <source>"; for a widget
+ * of several the footer naming every source. A Guest without the Beyond-members switch sees "Not available" and NOTHING of the number, the
+ * name or the source. A dashboard with no offered widget shows no "Offered by" line at all. */
+function compareOfferedTiles(t: BrowserTally, at: string, d: WantedWorkspace["dashboards"][number], lines: readonly string[], guest: boolean, words: Words): void {
+  const path = `${at} dashboard ${d.name}`;
+  const offeredLines = lines.filter((l) => /^Offered by /.test(l));
+  const widgets = d.offered ?? [];
+  if (!widgets.length) { t.one("offered tiles", `${path}: no offered tile`, 0, offeredLines.length); return; }
+  if (guest) {
+    // One "Not available" for each widget; a bare short number is not looked for below, since an own tile may show the same digits.
+    t.one("offered tiles", `${path}: a Guest sees "Not available" in each offered widget`, widgets.length, lines.filter((l) => l === "Not available").length);
+    t.one("offered tiles", `${path}: a Guest sees no source`, 0, offeredLines.length);
+    for (const w of widgets) for (const m of w.metrics) {
+      t.one("offered tiles", `${path}: a Guest sees no name of ${m.name}`, "not there", lines.includes(m.name) ? "there" : "not there");
+      const latest = latestWords(m, words);
+      if (latest !== null && latest !== "No values yet" && latest.length >= 4) t.one("offered tiles", `${path}: a Guest sees no number of ${m.name}`, "not there", lines.includes(latest) ? "there" : "not there");      t.one("offered tiles", `${path}: a Guest sees no company ${m.offeredBy}`, "not there", lines.includes(String(m.offeredBy)) ? "there" : "not there");
+    }
+    // The title and legend of a widget of several carry names too: a Guest's card has neither.
+    for (const w of widgets) if (w.metrics.length > 1) t.one("offered tiles", `${path}: a Guest sees no title ${offeredTitleWanted(w.metrics)}`, "not there", lines.includes(offeredTitleWanted(w.metrics)) ? "there" : "not there");
+    return;
+  }
+  for (const w of widgets) {
+    if (w.metrics.length === 1) {
+      const m = w.metrics[0]!, latest = latestWords(m, words);
+      t.one("offered tiles", `${path}: ${m.name} name`, "there", lines.includes(m.name) ? "there" : "not there");
+      // Only the number and gauge views write the newest value as text; a bar or line chart shows axes, so those are held to the name and source.
+      if (latest !== null && (w.view === "number" || w.view === "gauge")) t.one("offered tiles", `${path}: ${m.name} newest value`, latest, lines.includes(latest) ? latest : "not there");
+      t.one("offered tiles", `${path}: ${m.name} source`, "there", offeredLines.some((l) => l.startsWith(`Offered by ${m.offeredBy}`)) ? "there" : "not there");
+    } else {
+      for (const from of new Set(w.metrics.map((m) => m.offeredBy))) t.one("offered tiles", `${path}: ${w.metrics.map((m) => m.name).join(" + ")} source ${from}`, "there", offeredLines.some((l) => l.includes(String(from))) ? "there" : "not there");
+      // A widget of several (issue #2427): its title names the shared Metric and the companies, and the legend names every one by the
+      // company when the Metric names alike, else by the Metric. Only the views that draw one series each carry a legend or list.
+      const sameName = new Set(w.metrics.map((m) => m.name)).size === 1;
+      t.one("offered tiles", `${path}: ${w.metrics.map((m) => m.name).join(" + ")} title`, offeredTitleWanted(w.metrics), lines.includes(offeredTitleWanted(w.metrics)) ? offeredTitleWanted(w.metrics) : "not there");
+      if (SERIES_VIEWS.has(w.view)) for (const l of w.metrics.map((m) => (sameName ? String(m.offeredBy) : m.name))) t.one("offered tiles", `${path}: legend names ${l}`, "there", lines.includes(l) ? "there" : "not there");
+    }
+  }
+}
+
 /** Compares the frame's colours, fonts and logo with what the Theme of the file makes of them. */
 function compareLook(t: BrowserTally, path: string, want: ShowcaseLook, got: FoundVisit["look"]): void {
   if (!got) { t.unreadable("theme", `${path} theme`); return; }
@@ -160,6 +218,7 @@ function compareVisit(t: BrowserTally, ws: WantedWorkspace, person: WantedPerson
       const f = got.dashboards.find((x) => x.name === d.name);
       if (!f) continue;
       for (const wd of d.widgets) for (const m of wd.metrics) t.one("widgets", `${at} dashboard ${d.name}: ${m}`, "there", f.metrics.includes(m) ? "there" : "not there");
+      compareOfferedTiles(t, at, d, f.metrics, person.role === "guest", words);
     }
   }
   const mayList = person.role !== "guest";

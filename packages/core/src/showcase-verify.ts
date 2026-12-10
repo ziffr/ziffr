@@ -63,7 +63,7 @@ function expectedWorking(c: CompiledWorkspace, email: Map<string, string>, nameO
 }
 
 /** The file's side of one Workspace, from what the Runner compiles. */
-function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedShowcase["workspaces"][number]): SideWorkspace {
+function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedShowcase["workspaces"][number], offered: (ref: string) => string): SideWorkspace {
   const email = new Map(c.people.map((p) => [p.id, storedEmail(showcase, p.email)] as const));
   const roleOf = new Map(c.people.map((p) => [p.id, p.role === "owner" ? "admin" : p.role] as const));
   const nameOf = new Map(c.metrics.map((m) => [m.id, m.name] as const));
@@ -91,6 +91,14 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
   c.records.forEach((r) => {
     if (r.kind !== "dashboard") return;
     dashboardNames.push(r.dashboard.name);
+    // A dashboard of offered widgets is built by placing each widget (spec 0100 ticket 11): the file's own list is what it must hold,
+    // an offered Metric read as "<workspace>/<its name>", as the live side names a Metric of another Workspace.
+    const placed = c.dashboards.find((d) => d.name === r.dashboard.name && d.placed);
+    if (placed) {
+      const at = placed.widgets.map((wd, i) => ({ wd, i, p: placed.placed![i]! })).sort((a, b) => a.p.y - b.p.y || a.p.x - b.p.x || a.i - b.i);
+      dashboards.push({ name: placed.name, widgets: at.map(({ wd }) => ({ view: wd.view, metrics: wd.metrics.map((m) => (m.includes("/") ? offered(m) : nameOf.get(m) ?? m)) })) });
+      return;
+    }
     const ordered = r.dashboard.widgets.map((wd, i) => ({ wd, i })).sort((a, b) => a.wd.y - b.wd.y || a.wd.x - b.wd.x || a.i - b.i);
     dashboards.push({ name: r.dashboard.name, widgets: ordered.map(({ wd }) => ({ view: wd.view, metrics: wd.slots.map((s) => nameOf.get(r.slots[s]![0]!) ?? r.slots[s]![0]!) })) });
   });
@@ -120,8 +128,8 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
       } else {
         const dname = dashboardAt.get(`dashboard-${target.index}`)!;
         seen.dashboards.add(dname);
-        // A person who is shown a dashboard sees the Metrics on it.
-        for (const wd of dashboards.find((d) => d.name === dname)?.widgets ?? []) for (const m of wd.metrics) seen.metrics.add(m);
+        // A person who is shown a dashboard sees the own Metrics on it; an offered one is shown by its Offer, not read as visible here.
+        for (const wd of dashboards.find((d) => d.name === dname)?.widgets ?? []) for (const m of wd.metrics) if (!m.includes("/")) seen.metrics.add(m);
       }
     }
   }
@@ -206,7 +214,7 @@ async function liveWorking(id: string, emailOf: Map<string, string>, metrics: { 
 }
 
 /** The live side of one stored Workspace. */
-async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[]): Promise<SideWorkspace> {
+async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[], foreign: Map<number, string>): Promise<SideWorkspace> {
   const id = row.id as string;
   const [profiles, memberships, groups, metrics, observations, dashboards, widgets, shares, themes, seriesRows, tagRows, tagLinks, tokenRows, deckRows, deckTemplates, installRows, feedRows, packTemplateRows, packCatalogRows] = await Promise.all([
     read<Row[]>(db().from("profiles").select("id, name, email").eq("made_up_in", id), "The people"),
@@ -284,7 +292,7 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     people: profiles.map((p) => ({ email: emailOf.get(p.id as string)!, name: String(p.name), role: roles.get(p.id as string) ?? "none" })),
     groups: groups.filter((g) => !g.everyone).map((g) => ({ name: g.name, members: g.members.map((u: string) => emailOf.get(u) ?? u) })),
     metrics: sideMetrics,
-    dashboards: dashboards.map((d) => ({ name: d.name as string, widgets: orderedWidgets.filter((w) => w.dashboard_id === d.id).map((w) => ({ view: String(w.template), metrics: ((w.metric_ids as number[]) ?? []).map((x) => metricName.get(x) ?? `#${x}`) })) })),
+    dashboards: dashboards.map((d) => ({ name: d.name as string, widgets: orderedWidgets.filter((w) => w.dashboard_id === d.id).map((w) => ({ view: String(w.template), metrics: ((w.metric_ids as number[]) ?? []).map((x) => metricName.get(x) ?? foreign.get(x) ?? `#${x}`) })) })),
     decks: sideDecks,
     packs: installRows.map((i) => ({ pack: String(i.pack_id), version: String(i.version), source: String(i.source), catalog: packCatalogRows.filter((r) => r.pack_install_id === i.id).length, templates: packTemplateRows.filter((r) => r.pack_install_id === i.id).length })),
     feeds: feedRows.map((f) => ({ name: String(f.name), metrics: tokenRows.filter((t) => t.submitter_id === f.person_id).map((t) => metricName.get(t.metric_id as number) ?? `#${t.metric_id}`).sort() })),
@@ -309,8 +317,13 @@ function formulaByName(formula: string | null, names: Map<string, string>): stri
  * (the browser conformance run reads what a person should see from these, never from numbers copied by hand). Pure. */
 export function expectedOf(showcase: string, file: ExpandedShowcase, ctx: CompileContext): { compiled: CompiledWorkspace[]; sides: SideWorkspace[]; offers: SideOffer[]; notMade: number } {
   const compiled = file.workspaces.map((w) => compileWorkspace(file, w, ctx));
+  // An offered reference "<workspace>/<metric-id>" as the live side names the Metric of another Workspace: "<workspace>/<name>".
+  const offeredName = (ref: string): string => {
+    const slash = ref.indexOf("/"), slug = ref.slice(0, slash), id = ref.slice(slash + 1);
+    return `${slug}/${compiled.find((c) => c.slug === slug)?.metrics.find((m) => m.id === id)?.name ?? id}`;
+  };
   const sides = file.workspaces.map((w, i) => {
-    const side = expectedWorkspace(showcase, compiled[i]!, w);
+    const side = expectedWorkspace(showcase, compiled[i]!, w, offeredName);
     const names = new Map(compiled[i]!.metrics.map((m) => [m.id, m.name] as const));
     return { ...side, metrics: side.metrics.map((m) => ({ ...m, formula: formulaByName(m.formula, names) })) };
   });
@@ -327,9 +340,12 @@ export async function verifyLive(showcase: string, file: ExpandedShowcase, ctx: 
   const orgs = await read<Row[]>(db().from("organisations").select("id, name").eq("showcase_id", showcase), "The Organisation");
   const rows = await read<Row[]>(db().from("workspaces").select("id, name, time_zone, year_start_month, accepts_offers, showcase_slug").eq("showcase_id", showcase).order("showcase_slug"), "The Workspaces");
   const live: SideWorkspace[] = [];
+  // A widget stores the source's Metric id; one of another Workspace of the Showcase is named "<workspace>/<name>" (ids are never repeated).
+  const foreign = new Map<number, string>();
+  for (const row of rows) for (const m of await getMetrics(row.id as string)) foreign.set(m.id, `${String(row.showcase_slug)}/${m.name}`);
   for (const row of rows) {
     const want = sides.find((s) => s.slug === row.showcase_slug);
-    live.push(await liveWorkspace(showcase, row, want?.people.map((p) => p.email) ?? []));
+    live.push(await liveWorkspace(showcase, row, want?.people.map((p) => p.email) ?? [], foreign));
   }
   const slugOf = new Map(rows.map((r) => [r.id as string, r.showcase_slug as string]));
   const ids = rows.map((r) => r.id as string);

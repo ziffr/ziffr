@@ -81,7 +81,15 @@ export async function wantedOf(showcase: string, file: ExpandedShowcase, ctx: Co
       };
     });
     return {
-      slug: side.slug, id, name: side.name, people, extraPeople: (owners ?? []).filter((o) => o.workspace_id === id).map((o) => ({ name: ownerName.get(String(o.user_id)) ?? "", role: "owner" })), numberStyle: styles.get(side.slug), metrics: side.metrics.map((m) => toWanted(m, null)), dashboards: side.dashboards, groups: side.groups,
+      slug: side.slug, id, name: side.name, people, extraPeople: (owners ?? []).filter((o) => o.workspace_id === id).map((o) => ({ name: ownerName.get(String(o.user_id)) ?? "", role: "owner" })), numberStyle: styles.get(side.slug), metrics: side.metrics.map((m) => toWanted(m, null)), dashboards: side.dashboards.map((d) => {
+        // An offered Metric is named "<workspace slug>/<its name>" by the expected side; its widget is checked by the tile's own words.
+        const source = (ref: string) => { const at = ref.indexOf("/"); const from = at > 0 ? sides.find((s) => s.slug === ref.slice(0, at)) : undefined; const m = from?.metrics.find((x) => x.name === ref.slice(at + 1)); return from && m ? toWanted(m, from.name) : null; };
+        return {
+          name: d.name,
+          widgets: d.widgets.map((w) => ({ view: w.view, metrics: w.metrics.filter((m) => !source(m)) })),
+          offered: d.widgets.flatMap((w) => { const metrics = w.metrics.flatMap((m) => source(m) ?? []); return metrics.length ? [{ view: w.view, metrics }] : []; }),
+        };
+      }), groups: side.groups,
       look: lookOf(id, side.name, { tokens: side.theme.tokens, logo: side.theme.logo, fontSet: c.theme.fontSet }),
     };
   });

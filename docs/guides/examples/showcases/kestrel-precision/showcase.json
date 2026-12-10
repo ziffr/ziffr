@@ -351,6 +351,35 @@
               "view": "number"
             }
           ]
+        },
+        {
+          "name": "Plants side by side",
+          "widgets": [
+            {
+              "metrics": [
+                "kp-machining/oee",
+                "kp-moulding/oee",
+                "kp-assembly/oee"
+              ],
+              "view": "line"
+            },
+            {
+              "metrics": [
+                "kp-machining/scrap-rate",
+                "kp-moulding/scrap-rate",
+                "kp-assembly/scrap-rate"
+              ],
+              "view": "line"
+            },
+            {
+              "metrics": [
+                "kp-machining/otif",
+                "kp-moulding/otif",
+                "kp-assembly/otif"
+              ],
+              "view": "bars"
+            }
+          ]
         }
       ],
       "decks": [
@@ -448,6 +477,10 @@
         },
         {
           "deck": "Monthly board pack",
+          "group": "Group leadership"
+        },
+        {
+          "dashboard": "Plants side by side",
           "group": "Group leadership"
         }
       ],
