@@ -283,7 +283,11 @@ export type ShowcaseWorkspace = z.infer<typeof WorkspaceSchema>;
 /** One Metric of a Workspace. */
 export type ShowcaseMetric = z.infer<typeof MetricSchema>;
 /** One Workflow of a Workspace. */
-export type ShowcaseFeed = z.infer<typeof FeedSchema>;
+/** A simulated Feed of a Workspace in a file. */
+export type ShowcaseFeed =z.infer<typeof FeedSchema>;
+/**
+ *
+ */
 export type ShowcaseWorkflow = z.infer<typeof WorkflowSchema>;
 /** One Stand-in of a Workspace. */
 export type ShowcaseStandIn = z.infer<typeof StandInSchema>;
