@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import { Forbidden, type Actor } from "./actor";
 import { audit, recordAudit } from "./audit-log";
 import { db } from "./db";
+import { assertNotMadeUp } from "./made-up-person";
 import { deliverNotice, refFor } from "./deliveries";
 import { refuseInDemo } from "./demo";
 import { PERSONAL_WEBHOOK_ROLES, personalWebhooksAllowed } from "./personal-webhook-state";
@@ -84,6 +85,7 @@ export async function setPersonalWebhooksAllowed(actor: Actor, allowed: boolean)
 /** Adds a Personal Webhook for the actor and returns its id and secret, shown this once. The limit and the switch are checked in the database under a lock. */
 export async function createPersonalWebhook(actor: Actor, input: { name: string; url: string; events?: string[]; metricIds?: number[] }): Promise<{ id: string; secret: string }> {
   await assertOwnsPersonal(actor);
+  await assertNotMadeUp(actor, "make a Webhook");
   if (typeof input !== "object" || input === null) throw new Error("That is not a Webhook.");
   if (!(await personalWebhooksAllowed(actor.workspaceId))) throw new Forbidden(OFF);
   const rules = await rulesOrRefuse(actor.workspaceId);

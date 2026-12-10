@@ -319,6 +319,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF4Q1` | This person has the most Pack Drafts one may have |
 | `ZF4Q2` | This person may have no Pack Draft in this Workspace |
 | `ZF4S0` | showcase_mark_is_fixed |
+| `ZF4S1` | showcase_link_minutes; showcase_person_unknown; showcase_too_many_links; showcase_workspace_unknown |
 | `ZF538` | Too many open Share Proposals. |
 | `ZF539` | Too many Share Proposals today. |
 <!-- /generated:refusal-codes -->

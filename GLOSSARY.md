@@ -718,6 +718,10 @@ _Avoid_: Scenario, sandbox, demo copy, mock data set
 The folder that describes a Showcase in a closed, declarative format (`ziffr.showcase/1`, a `showcase.json` with a brief and optional logo): no code, no secrets, only made-up people with `.invalid` addresses, bounded in size. Its check (`showcase check`) reports every mistake at once, each with its place, a plain sentence, what is allowed and a fix; a person can read what it will build with `showcase explain`. The Metric Catalog entries it names come from the Packs.
 _Avoid_: Scenario file, seed script, fixture
 
+**Showcase Visit**:
+A made-up person's session in one Showcase, started with a one-time link that someone with access to the server printed (`showcase signin`). The link works once, for minutes, for one person of one Showcase; it and the session are kept only as hashes and every use is in the Audit Log. A visit is not a sign-in account (a made-up person can never have one): it shows a thin line "Showcase: name, signed in as person", lists only that Showcase's Workspaces and people, and opens no Settings that could change who may sign in, no Access Keys and no way into a real Workspace.
+_Avoid_: Impersonation, login as, magic link
+
 **Position**:
 A named place in a Pack that people fill when it is set up, such as "Sales lead" or "Salesperson": who submits, approves, stands in, ticks off a Checklist Task, is told, gets a Snapshot or is shared with. It grants nothing by itself: filling it writes the people into those ordinary places. Not a Workspace Role, not a Viewer or Editor, not a Group, not a Business Function, and not a Slot, which takes a Metric. It stays Position in the file and here; a screen for making a Pack may call it a "role" where "Position" would confuse.
 _Avoid_: Role (except so on such a screen), seat, persona, job title

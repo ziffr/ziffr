@@ -12,6 +12,9 @@ export const hash = (secret: string) => createHash("sha256").update(secret).dige
 /** Stores a new key, an Access Key or a Feed Key, with a fresh secret of which only the hash is kept. Returns its
  * id and end, and the secret, for the caller to show once. The caller has checked who may make it. */
 export async function insertKey(row: { workspace_id: string; created_by: string; feed_id?: string; name: string; scopes: Scope[] | [typeof FEED_SCOPE]; expires_on: string }) {
+  // A made-up person (Practice or Showcase, GLOSSARY: Showcase Visit) makes no key: a key outlives the visit, and the person is nobody.
+  const { data: maker } = await db().from("profiles").select("made_up_in").eq("id", row.created_by).maybeSingle();
+  if (maker?.made_up_in) throw new Error("A made-up person cannot make a key.");
   // A taken prefix is all but impossible (48 random bits); one more try covers it.
   for (let attempt = 0; attempt < 2; attempt++) {
     const prefix = randomBytes(6).toString("hex");

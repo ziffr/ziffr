@@ -4,6 +4,7 @@ import { choosable } from "./connectors/index";
 import { Forbidden, type Actor } from "./actor";
 import { APPEARANCES, parseAppearance, type Appearance } from "./appearance";
 import { db } from "./db";
+import { assertNotMadeUp } from "./made-up-person";
 import { isSealed } from "./workspace-keys";
 
 /** The colours a person can be shown in; new people get one of them at random. */
@@ -52,6 +53,7 @@ export async function myProfile(actor: Actor): Promise<MyProfile> {
  * Refused in the demo and for its people. Either field may be left out. */
 export async function updateMyProfile(actor: Actor, input: { name?: unknown; color?: unknown }): Promise<void> {
   await assertOwnRealProfile(actor);
+  await assertNotMadeUp(actor, "change a profile");
   const change: { name?: string; color?: string } = {};
   if (input?.name !== undefined) {
     const n = cleanName(input.name);
@@ -78,6 +80,7 @@ export async function myAppearance(actor: Pick<Actor, "personId">): Promise<Appe
  * for its people (their rows never change); the demo keeps the choice in the browser only. */
 export async function setMyAppearance(actor: Actor, choice: unknown): Promise<Appearance> {
   await assertOwnRealProfile(actor);
+  await assertNotMadeUp(actor, "change a profile");
   if (!(APPEARANCES as readonly unknown[]).includes(choice)) throw new Error("Pick one of the choices.");
   const { error } = await db().from("profiles").update({ appearance: choice as Appearance }).eq("id", actor.personId);
   if (error) throw new Error("Your appearance could not be saved.");

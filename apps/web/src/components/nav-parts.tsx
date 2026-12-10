@@ -8,6 +8,7 @@ import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRad
 import { MenuRow } from "@/components/ui/tab-bar";
 import { cn } from "@/lib/utils";
 import { signOut, switchWorkspace } from "@/app/auth-actions";
+import { switchShowcaseViewer } from "@/app/showcase/actions";
 import { told } from "@/lib/action-toast";
 
 /** A link in a menu. */
@@ -35,7 +36,7 @@ export const YOU: NavItem[] = [
 /** The signed-in person; null in the demo, where `demo` holds its controls instead. `installationAdmin` adds the
  * Installation settings to their menu (spec 0025), `plan` adds Plan and billing (Owners and Admins); the pages check again. `demo` is true where this Ziffr offers the
  * demo: it is then listed under their workspaces, set apart by a line, as one more place to switch to. */
-export type Account = { name: string; workspaces: { id: string; name: string; organisation?: string }[]; current: string; installationAdmin?: boolean; installationHref?: string; guest?: boolean; demo?: boolean; sendFeedback?: boolean; plan?: boolean };
+export type Account = { name: string; workspaces: { id: string; name: string; organisation?: string }[]; current: string; installationAdmin?: boolean; installationHref?: string; guest?: boolean; demo?: boolean; sendFeedback?: boolean; plan?: boolean; showcase?: { name: string; people: { id: string; name: string; role: string; workspace: string }[]; current: string } };
 
 /** The shared, read-only demo, as it is named under a person's workspaces. */
 const DEMO_ENTRY = { href: "/demo", label: "The demo", hint: "read-only, shared" };
@@ -67,9 +68,9 @@ export function PhoneWorkspaceSwitch({ account }: { account: Account }) {
             <li key={w.id}><MenuRow icon={<ArrowLeftRight aria-hidden />} disabled={pending} onClick={() => start(async () => { told(await switchWorkspace(w.id)); })}><span className="truncate">{w.name}</span>{w.organisation && <span className="ml-auto truncate pl-2 text-xs text-muted-foreground">{w.organisation}</span>}</MenuRow></li>
           ))}
           {/* The demo is not one of their workspaces, but it is switched to the same way. */}
-          {account.demo && <li><MenuRow render={<a href={DEMO_ENTRY.href} />} icon={<FlaskConical aria-hidden />}>{DEMO_ENTRY.label}<span className="ml-auto text-xs text-muted-foreground">{DEMO_ENTRY.hint}</span></MenuRow></li>}
+          {account.demo && !account.showcase && <li><MenuRow render={<a href={DEMO_ENTRY.href} />} icon={<FlaskConical aria-hidden />}>{DEMO_ENTRY.label}<span className="ml-auto text-xs text-muted-foreground">{DEMO_ENTRY.hint}</span></MenuRow></li>}
           {/* A plain link: one more Workspace gets a frame without this one's names (spec 0093), so the page is loaded anew. */}
-          <li><MenuRow render={<a href="/first-steps?another=1" />} icon={<Plus aria-hidden />}>New workspace</MenuRow></li>
+          {!account.showcase && <li><MenuRow render={<a href="/first-steps?another=1" />} icon={<Plus aria-hidden />}>New workspace</MenuRow></li>}
         </ul>
       )}
     </li>
@@ -77,8 +78,17 @@ export function PhoneWorkspaceSwitch({ account }: { account: Account }) {
 }
 
 /** The phone More sheet's last row: sign out, set apart by a line. */
-export function PhoneSignOut() {
+export function PhoneSignOut({ showcase }: { showcase?: Account["showcase"] } = {}) {
   const [pending, start] = useTransition();
+  // A Showcase visit has no sign-out into real accounts: its switcher between the file's people, and a way out of the visit.
+  if (showcase) {
+    return (
+      <>
+        {showcase.people.filter((p) => p.id !== showcase.current).map((p) => <li key={p.id}><MenuRow icon={<ArrowLeftRight aria-hidden />} disabled={pending} onClick={() => start(() => switchShowcaseViewer(p.id))}><span className="truncate">{p.name}</span><span className="ml-auto truncate pl-2 text-xs text-muted-foreground">{p.role}</span></MenuRow></li>)}
+        <li className="mt-2 border-t border-border pt-2"><MenuRow render={<a href="/showcase/leave" />} icon={<LogOut aria-hidden />}>Leave the Showcase</MenuRow></li>
+      </>
+    );
+  }
   return <li className="mt-2 border-t border-border pt-2"><MenuRow icon={<LogOut aria-hidden />} disabled={pending} onClick={() => start(() => signOut())}>Sign out</MenuRow></li>;
 }
 
@@ -100,7 +110,7 @@ export function WorkspaceChoices({ account, start }: { account: Account; start: 
           ))}
         </DropdownMenuRadioGroup>
         {/* The demo is not one of their workspaces: a line sets it apart, but it is switched to the same way. */}
-        {account.demo && (
+        {account.demo && !account.showcase && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem render={<a href={DEMO_ENTRY.href} />}>

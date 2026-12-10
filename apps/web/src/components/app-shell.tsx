@@ -24,6 +24,7 @@ import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, Si
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { signOut } from "@/app/auth-actions";
 import { setViewer } from "@/app/actions";
+import { switchShowcaseViewer } from "@/app/showcase/actions";
 import type { Profile } from "@ziffr/core/types";
 import { FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
 import { cn } from "@/lib/utils";
@@ -54,7 +55,7 @@ const ICONS: Record<string, React.ReactNode> = {
 /** The pages of Your settings: what everyone has, Connected assistants, and Access Keys and Webhooks (specs 0037 and 0095:
  * Owners, Admins and Members, not Guests). The demo has only the first part (#528): the rest connects to real Workspaces only. */
 const yourPages = (account: Account | null): NavItem[] =>
-  account ? [...YOU, { href: "/settings/assistants", label: "Connected assistants" }, ...(account.guest ? [] : [{ href: "/settings/keys", label: "Access Keys" }, { href: "/settings/your-webhooks", label: "Webhooks" }])] : YOU;
+  account?.showcase ? [] : account ? [...YOU, { href: "/settings/assistants", label: "Connected assistants" }, ...(account.guest ? [] : [{ href: "/settings/keys", label: "Access Keys" }, { href: "/settings/your-webhooks", label: "Webhooks" }])] : YOU;
 
 /** Plan and billing (GLOSSARY: Plan, Billing Owner) is the person's, not the Workspace's: for an Owner or Admin. */
 const PLAN: NavItem = { href: "/settings/plan", label: "Plan and billing" };
@@ -266,7 +267,7 @@ function WorkspaceSwitcher({ account, logo }: { account: Account | null; logo: s
       <DropdownMenuContent align="start" side={collapsed ? "right" : "bottom"} className="w-60">
         <WorkspaceChoices account={account} start={start} />
         <DropdownMenuGroup>
-          <DropdownMenuItem render={<a href="/first-steps?another=1" />}><Plus aria-hidden /> New workspace</DropdownMenuItem>
+          {!account.showcase && <DropdownMenuItem render={<a href="/first-steps?another=1" />}><Plus aria-hidden /> New workspace</DropdownMenuItem>}
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -276,6 +277,40 @@ function WorkspaceSwitcher({ account, logo }: { account: Account | null; logo: s
 /** The bottom of the sidebar: the signed-in person and their menu (Your settings, Plan and billing, Send feedback, Installation
  * settings, sign out). The Setup Guide is in Help. */
 function UserMenu({ account }: { account: Account }) {
+  if (account.showcase) return <ShowcaseMenu account={account} />;
+  return <SignedInMenu account={account} />;
+}
+
+/** A Showcase visit's person menu: switch to another person of the same Showcase, or leave. No settings, no sign-out. */
+function ShowcaseMenu({ account }: { account: Account }) {
+  const { collapsed } = useSidebar();
+  const [pending, start] = useTransition();
+  const showcase = account.showcase!;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger disabled={pending} title={account.name} className={cn("flex h-10 w-full items-center gap-2 rounded-md px-1.5 text-[13px] outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring", collapsed && "justify-center px-0")}>
+        <span aria-hidden className="stock flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold">{account.name[0]}</span>
+        <span className={cn("min-w-0 flex-1 text-left leading-tight", collapsed && "sr-only")}>
+          <span className="block truncate font-medium">{account.name}</span>
+          <span className="block truncate text-xs text-muted-foreground">Showcase</span>
+        </span>
+        {!collapsed && <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" side={collapsed ? "right" : "top"} className="w-72">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Sign in to {showcase.name} as</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={showcase.current} onValueChange={(id) => { if (id !== showcase.current) start(() => switchShowcaseViewer(String(id))); }}>
+            {showcase.people.map((p) => <DropdownMenuRadioItem key={p.id} value={p.id}>{p.name}<span className="ml-auto text-xs text-muted-foreground">{p.role}, {p.workspace}</span></DropdownMenuRadioItem>)}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup><DropdownMenuItem render={<a href="/showcase/leave" />}><LogOut aria-hidden /> Leave the Showcase</DropdownMenuItem></DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function SignedInMenu({ account }: { account: Account }) {
   const phone = usePhoneMenu();
   const { collapsed } = useSidebar();
   const [pending, start] = useTransition();
@@ -446,7 +481,7 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
           <ul>
             {yours}
             {others.map((l) => link(l, ICONS[l.href]))}
-            <PhoneSignOut />
+            <PhoneSignOut showcase={account.showcase} />
           </ul>
         </>
       )}
