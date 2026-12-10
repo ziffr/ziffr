@@ -1,6 +1,6 @@
 // Change point (spec 0041, issue 2497; GLOSSARY: Analysis): how often it calls a change in series that have none, before and after it allows for
 // carry-over, on seeded generated series, and how often it still finds the changes that are there. "Before" is the plain chance rule computed
-// here from the kept share, n and the dates tried; "after" is `found`. The ceilings and floors sit just beyond what was measured (300 series a cell).
+// here from the kept share, n and the dates tried; "after" is `found`. The ceilings and floors sit just beyond what was measured on 1,000 to 2,000 seeded series a cell (docs/guides/methods.md has the table).
 import { describe, expect, it } from "vitest";
 import { series } from "../test/reference/methods-fixture";
 import { changePoint, ONE_IN, ONE_LINE_WEIGHT } from "./change-point";
@@ -34,6 +34,7 @@ const none: Record<string, Gen> = {
 };
 const real: Record<string, Gen> = {
   "a step of 5 spreads": (n, r) => Array.from({ length: n }, (_, i) => 100 + (i >= n / 2 ? 5 : 0) + normal(r)),
+  "a step of 8 spreads": (n, r) => Array.from({ length: n }, (_, i) => 100 + (i >= n / 2 ? 8 : 0) + normal(r)),
   "a turn of 0.8 spreads a period": (n, r) => Array.from({ length: n }, (_, i) => 100 + (i >= n / 2 ? 0.8 * (i - n / 2) : 0) + normal(r)),
 };
 
@@ -51,13 +52,21 @@ function rates(gen: Gen, n: number, count: number, seed: number) {
 }
 
 describe("series with no change in them", () => {
-  // Ceilings are the measured rate plus room for the seed; the plain bar's own rate is the proof that it was the problem.
-  const ceiling: Record<string, number> = { "white noise with a gentle trend": 4, "random walk": 9, "carry-over 0.8": 9, "carry-over 0.5": 8, "season of 12 with a trend": 4, "carry-over held up by a floor at zero": 8 };
+  // Ceilings (in 100) are the measured rate plus room for the seed; the 12-period ones are measured on 1,000 series and sit at the figure the Methods guide
+  // prints as its upper end, so the page never says less than the test allows. The plain bar's own rate is the proof that it was the problem.
+  const ceiling: Record<string, [number, number]> = {
+    "white noise with a gentle trend": [3, 3],
+    "random walk": [7, 5],
+    "carry-over 0.8": [7, 4],
+    "carry-over 0.5": [5, 4],
+    "season of 12 with a trend": [1, 1],
+    "carry-over held up by a floor at zero": [5, 4],
+  };
   for (const [name, gen] of Object.entries(none)) {
-    for (const n of [12, 24]) {
-      it(`${name}, ${n} periods: found in at most ${ceiling[name]} of 100`, () => {
-        const { after } = rates(gen, n, 200, 42 + n);
-        expect(after).toBeLessThanOrEqual(ceiling[name]);
+    for (const [at, n] of [12, 24].entries()) {
+      it(`${name}, ${n} periods: found in at most ${ceiling[name][at]} of 100`, () => {
+        const { after } = rates(gen, n, n === 12 ? 1000 : 300, 42 + n);
+        expect(after).toBeLessThanOrEqual(ceiling[name][at]);
       });
     }
   }
@@ -80,12 +89,33 @@ describe("series with a change in them, what the allowance costs", () => {
   it("a turn of 0.8 spreads a period over 60 periods is found in at least 95 of 100", () => {
     expect(rates(real["a turn of 0.8 spreads a period"], 60, 100, 6).after).toBeGreaterThanOrEqual(95);
   });
-  it("a step of 5 spreads over 36 periods is found in at least 65 of 100 (the plain bar: about 100)", () => {
-    expect(rates(real["a step of 5 spreads"], 36, 100, 8).after).toBeGreaterThanOrEqual(65);
+  it("a step of 5 spreads over 36 periods is found in at least 80 of 100 (the plain bar: about 100)", () => {
+    expect(rates(real["a step of 5 spreads"], 36, 400, 8).after).toBeGreaterThanOrEqual(80);
+  });
+  it("a step of 5 spreads over 24 periods is found in 52 to 68 of 100 (the plain bar: 98), and over 12 in 32 to 48", () => {
+    const [at24, at12] = [rates(real["a step of 5 spreads"], 24, 400, 9).after, rates(real["a step of 5 spreads"], 12, 400, 9).after];
+    expect(at24).toBeGreaterThanOrEqual(52);
+    expect(at24).toBeLessThanOrEqual(68);
+    expect(at12).toBeGreaterThanOrEqual(32);
+    expect(at12).toBeLessThanOrEqual(48);
+  });
+  it("a step of 8 spreads over 12 periods is found in at least 75 of 100 (the plain bar: 98)", () => {
+    expect(rates(real["a step of 8 spreads"], 12, 400, 10).after).toBeGreaterThanOrEqual(75);
+  });
+  // The cost the Methods guide names: one line through a bend leaves one long swing in its misses, which the allowance takes for carry-over, so
+  // a turn in a short series is mostly missed (the plain bar finds it every time). This pins the measured rate; a better estimate of the carry-over
+  // lifts it, and then these bounds move up on purpose (the follow-up issue).
+  it("a turn of 0.8 spreads a period over 24 periods is found in 32 to 54 of 100 (the plain bar: 100), over 36 in at least 82", () => {
+    const at24 = rates(real["a turn of 0.8 spreads a period"], 24, 400, 12);
+    expect(at24.after).toBeGreaterThanOrEqual(32);
+    expect(at24.after).toBeLessThanOrEqual(54);
+    expect(at24.plain).toBeGreaterThanOrEqual(98);
+    expect(rates(real["a turn of 0.8 spreads a period"], 36, 400, 13).after).toBeGreaterThanOrEqual(82);
   });
 });
 
 describe("the weight of the one-line reading", () => {
+  // A fitted heuristic (see the head of change-point.ts), pinned so that a change of it is a decision.
   it("is four to one", () => expect(ONE_LINE_WEIGHT).toBe(0.8));
   it("a series that carries over reads as worth fewer periods than it has, and one that does not as all of them", () => {
     const r = rng(11);

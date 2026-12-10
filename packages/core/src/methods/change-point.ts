@@ -16,12 +16,16 @@
 //
 // That bar takes each period's miss as independent of the one before. Where the misses follow their own past (a random walk, a carry-over, a
 // slow season) a few periods are worth many, and a chance of 1 in 20 is really 1 in 3 or worse (issue 2497: 30 to 70 in 100 series that had
-// no change at all). So the bar is also read on the periods the series is worth, n · (1 − ρ) ÷ (1 + ρ) for first autocorrelation ρ of the misses
-// (the rule the Heads-up of a change of direction uses): the exponent n − 4 becomes n · (1 − ρ) ÷ (1 + ρ) − 4. ρ is read both ways a series can
+// no change at all). So the bar is also read on the periods the series is worth: the n − 4 periods left after the four numbers fitted count as
+// (n − 4) · (1 − ρ) ÷ (1 + ρ) for first autocorrelation ρ of the misses, so the periods the series is worth are 4 + (n − 4) · (1 − ρ) ÷ (1 + ρ) and the
+// exponent n − 4 becomes (n − 4) · (1 − ρ) ÷ (1 + ρ). ρ is read both ways a series can
 // show it, weighted four to one towards the first: from the one line through everything (right where nothing changed, but a real change is
 // itself a long swing in those misses, which would take all of the Method's power) and from the two lines of the best date (a real change leaves
-// white misses there, but the date was chosen for leaving the least, which flatters them). The weight was set by simulation
-// (change-point-false-alarm.test.ts). Never looser than the bar above: ρ below 0 is taken as 0.
+// white misses there, but the date was chosen for leaving the least, which flatters them). The weight is a fitted heuristic, not derived: it was set
+// by simulation (change-point-false-alarm.test.ts) as the best of three tried, and it has a cost. With the weight at 0.5 a random walk of 12 periods was
+// called a change in 24 of 100, a step of 5 spreads at 24 periods was found in 88 and a turn of 0.8 spreads a period at 24 in 93; at 0.8 (used) in 6, 60
+// and 43; at 1.0 in 1, 28 and 1. A real turn in trend is the weak spot: the misses of one line through a bend form one long swing that the estimate
+// of carry-over takes for the series' own past (issue: a better estimate is to be found). Never looser than the bar above: ρ below 0 is taken as 0.
 import { readSeries } from "../basis";
 import { fractionOf, nearest, type Fraction } from "../exact";
 import { formatNumber, type ValueUnit } from "../format";
@@ -133,8 +137,9 @@ export function changePoint(points: Point[], span: Span): ChangePoint | NoChange
   const carry = Math.min(1, Math.max(0, ONE_LINE_WEIGHT * carryOf(misses) + (1 - ONE_LINE_WEIGHT) * carryOf(lineMisses)));
   const effective = 4 + ((n - 4) * (1 - carry)) / (1 + carry);
   // Where the misses carry over, the gain must also beat the bar on the fewer periods, in logs: -ln(SSE₁ ÷ SSE₀) · (effective − 4) > 2 · ln(20 · tries); with none the exact decision above stands as it is.
-  // Stryker disable next-line ConditionalExpression,EqualityOperator: with no carry-over effective = n and the test in doubles is the exact rule again, and `>` and `>=` differ only for a ratio exactly at the bar, which never occurs (above): the two differ only in the last rounding of a ratio within 1e-15 of the bar, and no series is built to sit there.
-  const found = clears && (carry === 0 || -Math.log(nearest(div(sse, one.sse))) * (effective - 4) > 2 * Math.log(ONE_IN * tries));
+  // Stryker disable next-line EqualityOperator: `>` and `>=` differ only for a gain exactly at the bar (equal in doubles), which no series is built to sit at; a Stryker run without this line leaves only that mutant, `<=` and the `carry === 0` mutants being killed by tests.
+  const worthMore = () => -Math.log(nearest(div(sse, one.sse))) * (effective - 4) > 2 * Math.log(ONE_IN * tries);
+  const found = clears && (carry === 0 || worthMore());
   const result = {
     carries: carriesOver(misses),
     effective,
