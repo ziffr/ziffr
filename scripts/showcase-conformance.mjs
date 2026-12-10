@@ -128,6 +128,7 @@ try {
           for (const d of dlinks) {
             await go(d.href);
             visit.dashboards.push({ name: lines(d.text)[0], metrics: lines(await page.locator("main").first().innerText()) });
+            if (first) await page.screenshot({ path: `${shots}/${ws.slug}-dashboard-${d.href.split("/").pop()}-1280.png`, fullPage: true });
           }
           // The People and Groups tabs, for a person who may see them.
           if (person.role !== "guest") {

@@ -317,8 +317,10 @@ export function compileWorkspace(file: ExpandedShowcase, ws: ShowcaseWorkspace, 
   const firstAdmin = people.find((p) => p.role === "owner" || p.role === "admin")?.id;
   const workflows: CompiledWorkflow[] = (ws.workflows ?? []).map((w) => {
     const approvers = w.approvers ?? (firstAdmin ? [firstAdmin] : []);
+    // A Workflow always ends with a Publish step (the core adds an unlocked one when the steps name none), so declared steps are read the same way.
+    const withPublish = (list: CompiledStep[]): CompiledStep[] => (list.some((s) => s.type === "publish") ? list : [...list, { type: "publish", lock: false }]);
     const steps: CompiledStep[] = w.steps
-      ? w.steps.map((s): CompiledStep => (s.type === "check" ? { type: "check", changePct: s.changePct, outsideTarget: s.outsideTarget ?? false } : s.type === "approve" ? { type: "approve", approvers: s.approvers, values: s.values ?? "unusual" } : s.type === "publish" ? { type: "publish", lock: s.lock ?? false } : s))
+      ? withPublish(w.steps.map((s): CompiledStep => (s.type === "check" ? { type: "check", changePct: s.changePct, outsideTarget: s.outsideTarget ?? false } : s.type === "approve" ? { type: "approve", approvers: s.approvers, values: s.values ?? "unusual" } : s.type === "publish" ? { type: "publish", lock: s.lock ?? false } : s)))
       : w.template === "reminders" ? [{ type: "remind", daysBefore: 2 }, { type: "escalate", to: "stand-in", daysAfter: 1 }, { type: "escalate", to: "owner", daysAfter: 2 }, { type: "publish", lock: false }]
       : w.template === "approval" ? [{ type: "approve", approvers, values: "every" }, { type: "publish", lock: false }]
       : [{ type: "remind", daysBefore: 2 }, { type: "escalate", to: "stand-in", daysAfter: 1 }, { type: "escalate", to: "owner", daysAfter: 2 }, { type: "check", changePct: 30, outsideTarget: true }, { type: "approve", approvers, values: "unusual" }, { type: "publish", lock: true }];

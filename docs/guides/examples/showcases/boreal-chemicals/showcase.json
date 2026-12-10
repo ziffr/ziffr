@@ -1,0 +1,3473 @@
+{
+  "format": "ziffr.showcase/1",
+  "organisation": {
+    "name": "Boreal Specialty Chemicals"
+  },
+  "themes": [
+    {
+      "name": "Boreal",
+      "base": "ziffr-light",
+      "colors": {
+        "accent": "#2F5D7C"
+      },
+      "fontSet": "plex",
+      "logo": "logo/boreal.png"
+    }
+  ],
+  "workspaces": [
+    {
+      "slug": "bsc-hq",
+      "name": "Boreal HQ and Compliance",
+      "industry": "manufacturing",
+      "country": "FI",
+      "currency": "EUR",
+      "numberStyle": "1 234,5",
+      "timeZone": "Europe/Helsinki",
+      "theme": "Boreal",
+      "acceptsOffers": true,
+      "people": [
+        {
+          "id": "ceo",
+          "name": "Torsten Halme",
+          "email": "ceo@hq.boreal-chemicals.invalid",
+          "role": "owner",
+          "source": "teams"
+        },
+        {
+          "id": "rao",
+          "name": "Dr. Saara Lehtonen",
+          "email": "regulatory-affairs@hq.boreal-chemicals.invalid",
+          "role": "admin",
+          "source": "mail"
+        },
+        {
+          "id": "controller",
+          "name": "Eero Makela",
+          "email": "controller@hq.boreal-chemicals.invalid",
+          "role": "member",
+          "source": "slack"
+        },
+        {
+          "id": "ehs",
+          "name": "Pekka Rinne",
+          "email": "ehs-manager@hq.boreal-chemicals.invalid",
+          "role": "member",
+          "source": "mail"
+        },
+        {
+          "id": "secretary",
+          "name": "Liisa Torma",
+          "email": "board-secretary@hq.boreal-chemicals.invalid",
+          "role": "member",
+          "source": "web_form"
+        },
+        {
+          "id": "extaudit",
+          "name": "External Auditor (Nordcert Services)",
+          "email": "external-auditor@nordcert.boreal-chemicals.invalid",
+          "role": "guest",
+          "source": "web_form"
+        }
+      ],
+      "groups": [
+        {
+          "name": "Leadership",
+          "members": [
+            "ceo",
+            "rao",
+            "controller",
+            "ehs",
+            "secretary"
+          ]
+        }
+      ],
+      "metrics": [
+        {
+          "id": "revenue",
+          "name": "Revenue",
+          "unit": "currency",
+          "aggregation": "sum",
+          "shape": "seasonal",
+          "from": 8200000,
+          "to": 9500000,
+          "owner": "controller",
+          "source": "slack",
+          "submittedBy": "controller",
+          "submitters": [
+            "controller",
+            "secretary"
+          ],
+          "late": 20,
+          "workflow": "board-close",
+          "tags": [
+            "Site Group",
+            "Criticality Medium"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 8800000
+            },
+            {
+              "at": 23,
+              "value": 9700000
+            }
+          ],
+          "points": [
+            {
+              "at": 15,
+              "value": 5600000,
+              "note": "Turnaround month: the plant produced for only a week."
+            },
+            {
+              "at": 19,
+              "value": 11100000,
+              "note": "Summer peak in coatings ingredients."
+            }
+          ]
+        },
+        {
+          "id": "ebitda",
+          "name": "EBITDA margin",
+          "unit": "percent",
+          "aggregation": "last",
+          "shape": "volatile",
+          "from": 15.5,
+          "to": 14.2,
+          "owner": "controller",
+          "source": "slack",
+          "submittedBy": "controller",
+          "workflow": "board-close",
+          "tags": [
+            "Site Group",
+            "Criticality Medium"
+          ]
+        },
+        {
+          "id": "working-capital",
+          "name": "Working capital",
+          "unit": "currency",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "steady-growth",
+          "from": 21000000,
+          "to": 24500000,
+          "owner": "controller",
+          "source": "slack",
+          "submittedBy": "controller",
+          "tags": [
+            "Site Group",
+            "Criticality Medium"
+          ]
+        },
+        {
+          "id": "inventory-days",
+          "name": "Inventory days",
+          "unit": "days",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "steady-growth",
+          "from": 61,
+          "to": 69,
+          "owner": "controller",
+          "source": "slack",
+          "submittedBy": "controller",
+          "tags": [
+            "Site Warehouse",
+            "Criticality Medium"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 65
+            },
+            {
+              "at": 23,
+              "value": 65
+            }
+          ]
+        },
+        {
+          "id": "scrap-cost",
+          "name": "Scrap and off-spec cost",
+          "unit": "currency",
+          "polarity": "lower",
+          "aggregation": "sum",
+          "shape": "declining",
+          "from": 90000,
+          "to": 230000,
+          "owner": "controller",
+          "source": "slack",
+          "submittedBy": "controller",
+          "tags": [
+            "Site Group",
+            "Regulation GMP"
+          ],
+          "workflow": "board-close"
+        },
+        {
+          "id": "rework-cost",
+          "name": "Rework and reprocessing cost",
+          "unit": "currency",
+          "polarity": "lower",
+          "aggregation": "sum",
+          "shape": "declining",
+          "from": 60000,
+          "to": 140000,
+          "owner": "controller",
+          "source": "slack",
+          "submittedBy": "controller",
+          "tags": [
+            "Site Group",
+            "Regulation GMP"
+          ],
+          "workflow": "board-close"
+        },
+        {
+          "id": "complaint-cost",
+          "name": "Customer complaint cost",
+          "unit": "currency",
+          "polarity": "lower",
+          "aggregation": "sum",
+          "shape": "volatile",
+          "from": 25000,
+          "to": 41000,
+          "owner": "controller",
+          "source": "slack",
+          "submittedBy": "controller",
+          "tags": [
+            "Site Group",
+            "Regulation GMP"
+          ]
+        },
+        {
+          "id": "cost-of-quality",
+          "name": "Cost of poor quality",
+          "unit": "currency",
+          "polarity": "lower",
+          "aggregation": "sum",
+          "formula": "{scrap-cost} + {rework-cost} + {complaint-cost}",
+          "owner": "controller",
+          "tags": [
+            "Site Group",
+            "Regulation GMP"
+          ],
+          "otherNames": [
+            "CoPQ"
+          ]
+        },
+        {
+          "id": "audit-open",
+          "name": "Audit findings open",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "steady-growth",
+          "from": 8,
+          "to": 15,
+          "owner": "rao",
+          "source": "mail",
+          "submittedBy": "rao",
+          "submitters": [
+            "rao"
+          ],
+          "tags": [
+            "Site Group",
+            "Regulation GMP",
+            "Criticality High"
+          ],
+          "workflow": "board-close"
+        },
+        {
+          "id": "audit-overdue",
+          "name": "Audit findings overdue",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "declining",
+          "from": 0,
+          "to": 4,
+          "owner": "rao",
+          "source": "mail",
+          "submittedBy": "rao",
+          "submitters": [
+            "rao"
+          ],
+          "tags": [
+            "Site Group",
+            "Regulation GMP",
+            "Criticality High"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 0
+            },
+            {
+              "at": 23,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "id": "overdue-share",
+          "name": "Share of audit findings overdue",
+          "unit": "percent",
+          "polarity": "lower",
+          "aggregation": "last",
+          "formula": "{audit-overdue} / {audit-open} * 100",
+          "owner": "rao",
+          "tags": [
+            "Site Group",
+            "Regulation GMP"
+          ]
+        },
+        {
+          "id": "training",
+          "name": "GMP training compliance",
+          "unit": "percent",
+          "aggregation": "last",
+          "shape": "recovering",
+          "from": 91,
+          "to": 96,
+          "owner": "rao",
+          "source": "mail",
+          "submittedBy": "rao",
+          "submitters": [
+            "rao"
+          ],
+          "tags": [
+            "Site Group",
+            "Regulation GMP",
+            "Criticality Medium"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 98
+            },
+            {
+              "at": 23,
+              "value": 98
+            }
+          ]
+        },
+        {
+          "id": "sds-current",
+          "name": "Safety data sheets up to date",
+          "unit": "percent",
+          "aggregation": "last",
+          "shape": "steady-growth",
+          "from": 94,
+          "to": 99,
+          "owner": "rao",
+          "source": "mail",
+          "submittedBy": "rao",
+          "submitters": [
+            "rao"
+          ],
+          "tags": [
+            "Site Group",
+            "Regulation REACH",
+            "Criticality High"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 100
+            },
+            {
+              "at": 23,
+              "value": 100
+            }
+          ]
+        },
+        {
+          "id": "reach-due",
+          "name": "REACH registrations due within a year",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "flat",
+          "from": 3,
+          "to": 3,
+          "owner": "rao",
+          "source": "mail",
+          "submittedBy": "rao",
+          "tags": [
+            "Site Group",
+            "Regulation REACH",
+            "Criticality High"
+          ]
+        },
+        {
+          "id": "permits",
+          "name": "Permits expiring within 6 months",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "values": [
+            2,
+            2,
+            2,
+            2,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            2,
+            2,
+            2,
+            2,
+            3,
+            3,
+            3,
+            2,
+            2,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "owner": "ehs",
+          "source": "mail",
+          "submittedBy": "ehs",
+          "submitters": [
+            "ehs"
+          ],
+          "tags": [
+            "Site Group",
+            "Regulation ISO 14001",
+            "Criticality High"
+          ]
+        },
+        {
+          "id": "tier1-group",
+          "name": "Process safety events, Tier 1 (group)",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "sum",
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "owner": "ehs",
+          "source": "mail",
+          "submittedBy": "ehs",
+          "submitters": [
+            "ehs"
+          ],
+          "tags": [
+            "Site Group",
+            "Regulation ISO 14001",
+            "Criticality High"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 0
+            },
+            {
+              "at": 23,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "id": "trir",
+          "name": "Total recordable incident rate",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "volatile",
+          "from": 1,
+          "to": 0.9,
+          "owner": "ehs",
+          "source": "mail",
+          "submittedBy": "ehs",
+          "submitters": [
+            "ehs"
+          ],
+          "tags": [
+            "Site Group",
+            "Regulation ISO 14001",
+            "Criticality High"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 1
+            },
+            {
+              "at": 23,
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "dashboards": [
+        {
+          "name": "Board dashboard",
+          "widgets": [
+            {
+              "metric": "revenue",
+              "view": "bars"
+            },
+            {
+              "metric": "ebitda",
+              "view": "line"
+            },
+            {
+              "metric": "working-capital",
+              "view": "line"
+            },
+            {
+              "metric": "inventory-days",
+              "view": "line"
+            },
+            {
+              "metric": "cost-of-quality",
+              "view": "bars"
+            },
+            {
+              "metric": "audit-open",
+              "view": "line"
+            },
+            {
+              "metric": "training",
+              "view": "gauge"
+            },
+            {
+              "metric": "trir",
+              "view": "line"
+            },
+            {
+              "metric": "tier1-group",
+              "view": "number"
+            }
+          ]
+        },
+        {
+          "name": "Compliance dashboard",
+          "widgets": [
+            {
+              "metric": "audit-open",
+              "view": "line"
+            },
+            {
+              "metric": "audit-overdue",
+              "view": "number"
+            },
+            {
+              "metric": "overdue-share",
+              "view": "gauge"
+            },
+            {
+              "metric": "training",
+              "view": "line"
+            },
+            {
+              "metric": "sds-current",
+              "view": "line"
+            },
+            {
+              "metric": "reach-due",
+              "view": "number"
+            },
+            {
+              "metric": "permits",
+              "view": "bars"
+            },
+            {
+              "metric": "tier1-group",
+              "view": "number"
+            },
+            {
+              "metric": "trir",
+              "view": "line"
+            }
+          ]
+        }
+      ],
+      "decks": [
+        {
+          "name": "Monthly EHS and QA pack",
+          "owner": "rao",
+          "widgets": [
+            {
+              "metric": "audit-open",
+              "view": "line"
+            },
+            {
+              "metric": "audit-overdue",
+              "view": "line"
+            },
+            {
+              "metric": "overdue-share",
+              "view": "number"
+            },
+            {
+              "metric": "training",
+              "view": "line"
+            },
+            {
+              "metric": "sds-current",
+              "view": "line"
+            },
+            {
+              "metric": "permits",
+              "view": "bars"
+            },
+            {
+              "metric": "tier1-group",
+              "view": "number"
+            },
+            {
+              "metric": "trir",
+              "view": "line"
+            },
+            {
+              "metric": "cost-of-quality",
+              "view": "bars"
+            }
+          ]
+        },
+        {
+          "name": "Board deck",
+          "owner": "ceo",
+          "widgets": [
+            {
+              "metric": "revenue",
+              "view": "bars"
+            },
+            {
+              "metric": "ebitda",
+              "view": "line"
+            },
+            {
+              "metric": "working-capital",
+              "view": "line"
+            },
+            {
+              "metric": "inventory-days",
+              "view": "line"
+            },
+            {
+              "metric": "cost-of-quality",
+              "view": "bars"
+            },
+            {
+              "metric": "audit-open",
+              "view": "line"
+            },
+            {
+              "metric": "trir",
+              "view": "line"
+            }
+          ]
+        }
+      ],
+      "shares": [
+        {
+          "metric": "revenue",
+          "group": "Leadership"
+        },
+        {
+          "metric": "ebitda",
+          "group": "Leadership"
+        },
+        {
+          "metric": "working-capital",
+          "group": "Leadership"
+        },
+        {
+          "metric": "inventory-days",
+          "group": "Leadership"
+        },
+        {
+          "metric": "scrap-cost",
+          "group": "Leadership"
+        },
+        {
+          "metric": "rework-cost",
+          "group": "Leadership"
+        },
+        {
+          "metric": "complaint-cost",
+          "group": "Leadership"
+        },
+        {
+          "metric": "cost-of-quality",
+          "group": "Leadership"
+        },
+        {
+          "metric": "audit-open",
+          "group": "Leadership"
+        },
+        {
+          "metric": "audit-overdue",
+          "group": "Leadership"
+        },
+        {
+          "metric": "overdue-share",
+          "group": "Leadership"
+        },
+        {
+          "metric": "training",
+          "group": "Leadership"
+        },
+        {
+          "metric": "sds-current",
+          "group": "Leadership"
+        },
+        {
+          "metric": "reach-due",
+          "group": "Leadership"
+        },
+        {
+          "metric": "permits",
+          "group": "Leadership"
+        },
+        {
+          "metric": "tier1-group",
+          "group": "Leadership"
+        },
+        {
+          "metric": "trir",
+          "group": "Leadership"
+        },
+        {
+          "dashboard": "Board dashboard",
+          "group": "Leadership"
+        },
+        {
+          "dashboard": "Compliance dashboard",
+          "group": "Leadership"
+        },
+        {
+          "dashboard": "Compliance dashboard",
+          "person": "extaudit"
+        },
+        {
+          "deck": "Monthly EHS and QA pack",
+          "group": "Leadership"
+        },
+        {
+          "deck": "Board deck",
+          "group": "Leadership"
+        }
+      ],
+      "connectors": [
+        {
+          "kind": "slack",
+          "note": "Finance posts the monthly figures in Slack; the board pack goes to the leadership channel.",
+          "schedule": "monthly"
+        },
+        {
+          "kind": "teams",
+          "note": "The chief executive answers board questions in Teams.",
+          "schedule": "monthly"
+        },
+        {
+          "kind": "email",
+          "note": "Regulatory affairs and the EHS manager report by reply.",
+          "schedule": "monthly"
+        }
+      ],
+      "workflows": [
+        {
+          "id": "board-close",
+          "name": "Monthly close",
+          "template": "monthly-close",
+          "approvers": [
+            "ceo"
+          ],
+          "dueWorkingDays": 5,
+          "asking": {
+            "days": "month-end",
+            "hour": 8
+          }
+        }
+      ],
+      "standIns": [
+        {
+          "metric": "revenue",
+          "submitter": "controller",
+          "standIn": "secretary",
+          "awayFromDay": -1,
+          "awayToDay": 21
+        }
+      ],
+      "alerts": [
+        {
+          "metric": "tier1-group",
+          "by": "ceo",
+          "kind": "at_or_above",
+          "value": 1,
+          "delivery": "teams"
+        },
+        {
+          "metric": "audit-overdue",
+          "by": "rao",
+          "kind": "at_or_above",
+          "value": 3
+        },
+        {
+          "metric": "training",
+          "by": "rao",
+          "kind": "below",
+          "value": 95
+        },
+        {
+          "metric": "inventory-days",
+          "by": "controller",
+          "kind": "share_of_target",
+          "share": 110
+        }
+      ],
+      "history": {
+        "prompts": [
+          {
+            "metric": "revenue",
+            "person": "controller",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 5,
+            "source": "slack",
+            "reminders": [
+              {
+                "afterDays": 2,
+                "state": "sent"
+              },
+              {
+                "afterDays": 4,
+                "state": "sent"
+              }
+            ]
+          },
+          {
+            "metric": "audit-open",
+            "person": "rao",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 2,
+            "source": "mail"
+          },
+          {
+            "metric": "trir",
+            "person": "ehs",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 2,
+            "answeredAfterDays": 3,
+            "source": "mail"
+          },
+          {
+            "metric": "ebitda",
+            "person": "controller",
+            "periodsAgo": 0,
+            "askedDaysAfterEnd": 1,
+            "reminders": [
+              {
+                "afterDays": 3,
+                "state": "sent"
+              }
+            ]
+          }
+        ],
+        "approvals": [
+          {
+            "metric": "revenue",
+            "periodsAgo": 1,
+            "approver": "ceo",
+            "outcome": "approved",
+            "askedDaysAfterEnd": 6,
+            "decidedAfterDays": 1
+          },
+          {
+            "metric": "audit-open",
+            "periodsAgo": 2,
+            "approver": "ceo",
+            "outcome": "sent-back",
+            "askedDaysAfterEnd": 6,
+            "decidedAfterDays": 2,
+            "comment": "Please split the findings by site before the board meets."
+          }
+        ],
+        "threads": [
+          {
+            "metric": "audit-open",
+            "periodsAgo": 0,
+            "kind": "question",
+            "by": "ceo",
+            "to": "rao",
+            "text": "Which findings must be closed before the external audit next month?",
+            "daysAfterEnd": 3,
+            "replies": [
+              {
+                "by": "rao",
+                "text": "Four overdue CAPAs at the batch plant and one calibration record. Evidence is being gathered.",
+                "afterDays": 1
+              }
+            ],
+            "done": false
+          },
+          {
+            "metric": "training",
+            "periodsAgo": 0,
+            "kind": "todo",
+            "by": "rao",
+            "to": "ehs",
+            "text": "Send the audit evidence folder: training records and permit copies",
+            "daysAfterEnd": 2,
+            "dueInDays": 12,
+            "done": false
+          }
+        ]
+      }
+    },
+    {
+      "slug": "bsc-plant",
+      "name": "Boreal Batch Plant Operations",
+      "industry": "manufacturing",
+      "country": "FI",
+      "currency": "EUR",
+      "numberStyle": "1 234,5",
+      "timeZone": "Europe/Helsinki",
+      "theme": "Boreal",
+      "acceptsOffers": true,
+      "people": [
+        {
+          "id": "pm",
+          "name": "Anders Kvist",
+          "email": "plant-manager@plant.boreal-chemicals.invalid",
+          "role": "owner",
+          "mix": [
+            {
+              "source": "telegram",
+              "percent": 100
+            }
+          ]
+        },
+        {
+          "id": "pe",
+          "name": "Tuan Pham",
+          "email": "process-engineering@plant.boreal-chemicals.invalid",
+          "role": "admin",
+          "source": "teams"
+        },
+        {
+          "id": "supa",
+          "name": "Sofie Lindgren",
+          "email": "shift-a@plant.boreal-chemicals.invalid",
+          "role": "member",
+          "source": "telegram"
+        },
+        {
+          "id": "supb",
+          "name": "Marek Zielinski",
+          "email": "shift-b@plant.boreal-chemicals.invalid",
+          "role": "member",
+          "source": "telegram"
+        },
+        {
+          "id": "reactor",
+          "name": "Olli Hartikainen",
+          "email": "reactor-line@plant.boreal-chemicals.invalid",
+          "role": "member",
+          "source": "teams"
+        },
+        {
+          "id": "ehsp",
+          "name": "Karin Aalto",
+          "email": "ehs@plant.boreal-chemicals.invalid",
+          "role": "member",
+          "source": "slack"
+        }
+      ],
+      "groups": [
+        {
+          "name": "Plant leadership",
+          "members": [
+            "pm",
+            "pe",
+            "ehsp"
+          ]
+        },
+        {
+          "name": "Shift supervisors",
+          "members": [
+            "supa",
+            "supb"
+          ]
+        }
+      ],
+      "metrics": [
+        {
+          "id": "production",
+          "name": "Production (tonnes)",
+          "unit": "number",
+          "aggregation": "sum",
+          "shape": "seasonal",
+          "from": 1420,
+          "to": 1610,
+          "owner": "pe",
+          "source": "api",
+          "tags": [
+            "Site Batch Plant",
+            "Regulation ISO 14001",
+            "Criticality Medium"
+          ],
+          "points": [
+            {
+              "at": 3,
+              "value": 640,
+              "note": "Turnaround shutdown: reactors and tank farm opened for inspection."
+            },
+            {
+              "at": 15,
+              "value": 610,
+              "note": "Turnaround shutdown: reactors and tank farm opened for inspection."
+            },
+            {
+              "at": 18,
+              "value": 1760,
+              "note": "Summer peak: coatings customers stock up."
+            },
+            {
+              "at": 19,
+              "value": 1790,
+              "note": "Summer peak: coatings customers stock up."
+            }
+          ]
+        },
+        {
+          "id": "batches-total",
+          "name": "Batches completed",
+          "unit": "number",
+          "aggregation": "sum",
+          "shape": "seasonal",
+          "from": 112,
+          "to": 126,
+          "owner": "supa",
+          "source": "telegram",
+          "submittedBy": "supa",
+          "submitters": [
+            "supa",
+            "supb"
+          ],
+          "tags": [
+            "Site Batch Plant",
+            "Regulation GMP",
+            "Criticality High"
+          ],
+          "points": [
+            {
+              "at": 3,
+              "value": 41
+            },
+            {
+              "at": 15,
+              "value": 38
+            }
+          ]
+        },
+        {
+          "id": "batches-ftr",
+          "name": "First-time-right batches",
+          "unit": "number",
+          "aggregation": "sum",
+          "shape": "seasonal",
+          "from": 104,
+          "to": 108,
+          "owner": "supa",
+          "source": "telegram",
+          "submittedBy": "supb",
+          "submitters": [
+            "supa",
+            "supb"
+          ],
+          "tags": [
+            "Site Batch Plant",
+            "Regulation GMP",
+            "Criticality High"
+          ],
+          "points": [
+            {
+              "at": 3,
+              "value": 38
+            },
+            {
+              "at": 15,
+              "value": 34
+            }
+          ]
+        },
+        {
+          "id": "ftr-rate",
+          "name": "First-time-right rate",
+          "unit": "percent",
+          "aggregation": "last",
+          "formula": "{batches-ftr} / {batches-total} * 100",
+          "owner": "pe",
+          "tags": [
+            "Site Batch Plant",
+            "Regulation GMP",
+            "Criticality High"
+          ],
+          "otherNames": [
+            "FTR rate",
+            "Right first time"
+          ]
+        },
+        {
+          "id": "batch-yield",
+          "name": "Batch yield",
+          "unit": "percent",
+          "aggregation": "average",
+          "shape": "declining",
+          "from": 96.6,
+          "to": 93.4,
+          "owner": "pe",
+          "source": "api",
+          "tags": [
+            "Site Batch Plant",
+            "Regulation GMP",
+            "Criticality High"
+          ],
+          "workflow": "close",
+          "targets": [
+            {
+              "at": 11,
+              "value": 95
+            },
+            {
+              "at": 23,
+              "value": 95
+            }
+          ],
+          "points": [
+            {
+              "at": 15,
+              "value": 94.1,
+              "note": "Turnaround month: only the two restart batches counted."
+            }
+          ]
+        },
+        {
+          "id": "offspec",
+          "name": "Off-spec batches",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "sum",
+          "shape": "declining",
+          "from": 3,
+          "to": 11,
+          "owner": "supa",
+          "source": "telegram",
+          "submittedBy": "supa",
+          "submitters": [
+            "supa",
+            "supb"
+          ],
+          "tags": [
+            "Site Batch Plant",
+            "Regulation GMP",
+            "Criticality High"
+          ],
+          "workflow": "close",
+          "targets": [
+            {
+              "at": 11,
+              "value": 4
+            },
+            {
+              "at": 23,
+              "value": 4
+            }
+          ],
+          "points": [
+            {
+              "at": 20,
+              "value": 8,
+              "source": "teams",
+              "submittedBy": "reactor",
+              "note": "Reactor line 2: seal leak raised two batches to off-spec."
+            }
+          ]
+        },
+        {
+          "id": "offspec-rate",
+          "name": "Off-spec rate",
+          "unit": "percent",
+          "polarity": "lower",
+          "aggregation": "last",
+          "formula": "{offspec} / {batches-total} * 100",
+          "owner": "pe",
+          "tags": [
+            "Site Batch Plant",
+            "Regulation GMP",
+            "Criticality High"
+          ]
+        },
+        {
+          "id": "cycle-time",
+          "name": "Batch cycle time (hours)",
+          "unit": "hours",
+          "polarity": "lower",
+          "aggregation": "average",
+          "shape": "volatile",
+          "from": 17.4,
+          "to": 19.6,
+          "owner": "pe",
+          "source": "teams",
+          "submittedBy": "reactor",
+          "submitters": [
+            "reactor",
+            "pe"
+          ],
+          "tags": [
+            "Site Batch Plant",
+            "Regulation GMP",
+            "Criticality Medium"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 18
+            },
+            {
+              "at": 23,
+              "value": 18
+            }
+          ]
+        },
+        {
+          "id": "deviations-opened",
+          "name": "Deviations opened",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "sum",
+          "shape": "declining",
+          "from": 9,
+          "to": 21,
+          "owner": "pe",
+          "source": "teams",
+          "submittedBy": "pe",
+          "submitters": [
+            "pe",
+            "reactor"
+          ],
+          "tags": [
+            "Site Batch Plant",
+            "Regulation GMP",
+            "Criticality High"
+          ]
+        },
+        {
+          "id": "deviations-overdue",
+          "name": "Deviations overdue",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "declining",
+          "from": 1,
+          "to": 8,
+          "owner": "pe",
+          "source": "teams",
+          "submittedBy": "pe",
+          "submitters": [
+            "pe"
+          ],
+          "tags": [
+            "Site Batch Plant",
+            "Regulation GMP",
+            "Criticality High"
+          ],
+          "workflow": "deviation",
+          "targets": [
+            {
+              "at": 11,
+              "value": 0
+            },
+            {
+              "at": 23,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "id": "capa-open",
+          "name": "CAPA open",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "steady-growth",
+          "from": 11,
+          "to": 21,
+          "owner": "pe",
+          "source": "teams",
+          "submittedBy": "pe",
+          "submitters": [
+            "pe"
+          ],
+          "tags": [
+            "Site Batch Plant",
+            "Regulation GMP",
+            "Criticality High"
+          ]
+        },
+        {
+          "id": "capa-overdue",
+          "name": "CAPA overdue",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "declining",
+          "from": 0,
+          "to": 6,
+          "owner": "pe",
+          "source": "teams",
+          "submittedBy": "pe",
+          "submitters": [
+            "pe"
+          ],
+          "tags": [
+            "Site Batch Plant",
+            "Regulation GMP",
+            "Criticality High"
+          ],
+          "workflow": "deviation",
+          "targets": [
+            {
+              "at": 11,
+              "value": 0
+            },
+            {
+              "at": 23,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "id": "voc",
+          "name": "VOC emissions (kg per tonne)",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "average",
+          "shape": "seasonal",
+          "from": 1.28,
+          "to": 1.66,
+          "owner": "ehsp",
+          "source": "api",
+          "tags": [
+            "Site Batch Plant",
+            "Regulation ISO 14001",
+            "Criticality High"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 1.8
+            },
+            {
+              "at": 23,
+              "value": 1.8
+            }
+          ],
+          "otherNames": [
+            "Solvent emissions",
+            "VOC against permit"
+          ],
+          "points": [
+            {
+              "at": 18,
+              "value": 1.71,
+              "note": "Warm weather: condenser capacity limited the recovery."
+            }
+          ]
+        },
+        {
+          "id": "cod",
+          "name": "Wastewater COD (mg/l)",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "average",
+          "shape": "volatile",
+          "from": 92,
+          "to": 121,
+          "owner": "ehsp",
+          "source": "api",
+          "tags": [
+            "Site Batch Plant",
+            "Regulation ISO 14001",
+            "Criticality High"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 150
+            },
+            {
+              "at": 23,
+              "value": 150
+            }
+          ],
+          "otherNames": [
+            "Chemical oxygen demand"
+          ]
+        },
+        {
+          "id": "energy",
+          "name": "Energy per tonne (MWh)",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "average",
+          "shape": "seasonal",
+          "from": 1.41,
+          "to": 1.5,
+          "owner": "pe",
+          "source": "api",
+          "tags": [
+            "Site Batch Plant",
+            "Regulation ISO 14001",
+            "Criticality Medium"
+          ],
+          "points": [
+            {
+              "at": 3,
+              "value": 2.3,
+              "note": "Turnaround month: heating continued with little output."
+            },
+            {
+              "at": 15,
+              "value": 2.2,
+              "note": "Turnaround month: heating continued with little output."
+            }
+          ]
+        },
+        {
+          "id": "solvent-recovery",
+          "name": "Solvent recovery rate",
+          "unit": "percent",
+          "aggregation": "average",
+          "shape": "declining",
+          "from": 93,
+          "to": 90.2,
+          "owner": "ehsp",
+          "source": "api",
+          "tags": [
+            "Site Batch Plant",
+            "Regulation ISO 14001",
+            "Criticality Medium"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 92
+            },
+            {
+              "at": 23,
+              "value": 92
+            }
+          ]
+        },
+        {
+          "id": "steam-per-tonne",
+          "name": "Steam per tonne (t)",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "average",
+          "shape": "volatile",
+          "from": 2.9,
+          "to": 3.1,
+          "owner": "pe",
+          "source": "api",
+          "tags": [
+            "Site Batch Plant",
+            "Regulation ISO 14001",
+            "Criticality Low"
+          ]
+        },
+        {
+          "id": "tier1",
+          "name": "Process safety events, Tier 1",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "sum",
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "owner": "ehsp",
+          "source": "slack",
+          "submittedBy": "ehsp",
+          "submitters": [
+            "ehsp"
+          ],
+          "tags": [
+            "Site Batch Plant",
+            "Regulation ISO 14001",
+            "Criticality High"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 0
+            },
+            {
+              "at": 23,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "id": "tier2",
+          "name": "Process safety events, Tier 2",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "sum",
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "owner": "ehsp",
+          "source": "slack",
+          "submittedBy": "ehsp",
+          "submitters": [
+            "ehsp"
+          ],
+          "tags": [
+            "Site Batch Plant",
+            "Regulation ISO 14001",
+            "Criticality High"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 0
+            },
+            {
+              "at": 23,
+              "value": 0
+            }
+          ],
+          "points": [
+            {
+              "at": 14,
+              "value": 1,
+              "note": "Pressure relief valve lifted during a charging error on reactor 3."
+            },
+            {
+              "at": 21,
+              "value": 2,
+              "note": "Two small solvent releases at the tank farm loading bay; both contained."
+            }
+          ]
+        },
+        {
+          "id": "near-misses",
+          "name": "Near misses reported",
+          "unit": "number",
+          "aggregation": "sum",
+          "shape": "steady-growth",
+          "from": 14,
+          "to": 23,
+          "owner": "ehsp",
+          "source": "slack",
+          "submittedBy": "ehsp",
+          "submitters": [
+            "ehsp",
+            "supa",
+            "supb"
+          ],
+          "tags": [
+            "Site Batch Plant",
+            "Regulation ISO 14001",
+            "Criticality Medium"
+          ],
+          "otherNames": [
+            "Near-miss reports"
+          ]
+        }
+      ],
+      "dashboards": [
+        {
+          "name": "Plant floor",
+          "widgets": [
+            {
+              "metric": "batch-yield",
+              "view": "line"
+            },
+            {
+              "metric": "offspec",
+              "view": "bars"
+            },
+            {
+              "metric": "ftr-rate",
+              "view": "gauge"
+            },
+            {
+              "metric": "cycle-time",
+              "view": "line"
+            },
+            {
+              "metric": "deviations-overdue",
+              "view": "number"
+            },
+            {
+              "metric": "capa-overdue",
+              "view": "number"
+            },
+            {
+              "metric": "voc",
+              "view": "line"
+            },
+            {
+              "metric": "cod",
+              "view": "line"
+            },
+            {
+              "metric": "energy",
+              "view": "line"
+            },
+            {
+              "metric": "solvent-recovery",
+              "view": "line"
+            },
+            {
+              "metric": "tier2",
+              "view": "bars"
+            },
+            {
+              "metric": "near-misses",
+              "view": "bars"
+            }
+          ]
+        },
+        {
+          "name": "Environment and safety",
+          "widgets": [
+            {
+              "metric": "voc",
+              "view": "gauge"
+            },
+            {
+              "metric": "cod",
+              "view": "line"
+            },
+            {
+              "metric": "solvent-recovery",
+              "view": "line"
+            },
+            {
+              "metric": "steam-per-tonne",
+              "view": "line"
+            },
+            {
+              "metric": "tier1",
+              "view": "number"
+            },
+            {
+              "metric": "tier2",
+              "view": "bars"
+            },
+            {
+              "metric": "near-misses",
+              "view": "bars"
+            }
+          ]
+        }
+      ],
+      "decks": [
+        {
+          "name": "Monthly plant review",
+          "widgets": [
+            {
+              "metric": "production",
+              "view": "bars"
+            },
+            {
+              "metric": "batch-yield",
+              "view": "line"
+            },
+            {
+              "metric": "offspec",
+              "view": "bars"
+            },
+            {
+              "metric": "deviations-overdue",
+              "view": "line"
+            },
+            {
+              "metric": "capa-overdue",
+              "view": "line"
+            },
+            {
+              "metric": "voc",
+              "view": "line"
+            },
+            {
+              "metric": "tier2",
+              "view": "bars"
+            }
+          ]
+        }
+      ],
+      "offers": [
+        {
+          "metrics": [
+            "batch-yield",
+            "ftr-rate",
+            "offspec",
+            "offspec-rate",
+            "cycle-time",
+            "deviations-opened",
+            "deviations-overdue",
+            "capa-open",
+            "capa-overdue",
+            "voc",
+            "cod",
+            "energy",
+            "solvent-recovery",
+            "tier1",
+            "tier2",
+            "near-misses",
+            "production"
+          ],
+          "to": [
+            "bsc-hq"
+          ]
+        }
+      ],
+      "connectors": [
+        {
+          "kind": "crm-feed",
+          "note": "Simulated historian data from the plant's distributed control system: yield, emissions, wastewater, energy and steam.",
+          "program": "DCS historian export",
+          "schedule": "daily",
+          "metrics": [
+            "production",
+            "batch-yield",
+            "voc",
+            "cod",
+            "energy",
+            "solvent-recovery",
+            "steam-per-tonne"
+          ]
+        },
+        {
+          "kind": "teams",
+          "note": "Process engineers and the reactor line answer in Teams.",
+          "schedule": "weekly"
+        },
+        {
+          "kind": "slack",
+          "note": "The EHS lead reports safety events and near misses in Slack.",
+          "schedule": "weekly"
+        }
+      ],
+      "feeds": [
+        {
+          "name": "DCS historian (simulated)",
+          "system": "The plant's distributed control system and data historian, as a demo: nothing arrives from it.",
+          "metrics": [
+            "production",
+            "batch-yield",
+            "voc",
+            "cod",
+            "energy",
+            "solvent-recovery",
+            "steam-per-tonne"
+          ]
+        }
+      ],
+      "workflows": [
+        {
+          "id": "close",
+          "name": "Monthly close",
+          "template": "monthly-close",
+          "approvers": [
+            "pm"
+          ],
+          "dueWorkingDays": 3,
+          "asking": {
+            "days": "weekdays",
+            "hour": 7
+          }
+        },
+        {
+          "id": "deviation",
+          "name": "Deviation release",
+          "template": "approval",
+          "approvers": [
+            "pm"
+          ],
+          "dueWorkingDays": 2
+        }
+      ],
+      "standIns": [
+        {
+          "metric": "batches-total",
+          "submitter": "supa",
+          "standIn": "supb",
+          "awayFromDay": -2,
+          "awayToDay": 12
+        }
+      ],
+      "alerts": [
+        {
+          "metric": "voc",
+          "by": "ehsp",
+          "kind": "share_of_target",
+          "share": 90
+        },
+        {
+          "metric": "tier1",
+          "by": "pm",
+          "kind": "at_or_above",
+          "value": 1,
+          "delivery": "telegram"
+        },
+        {
+          "metric": "capa-overdue",
+          "by": "pe",
+          "kind": "at_or_above",
+          "value": 4
+        },
+        {
+          "metric": "offspec",
+          "by": "pm",
+          "kind": "at_or_above",
+          "value": 8
+        },
+        {
+          "metric": "cod",
+          "by": "ehsp",
+          "kind": "share_of_target",
+          "share": 90
+        }
+      ],
+      "history": {
+        "prompts": [
+          {
+            "metric": "batches-total",
+            "person": "supa",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 1,
+            "source": "telegram"
+          },
+          {
+            "metric": "offspec",
+            "person": "supb",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 2,
+            "source": "telegram"
+          },
+          {
+            "metric": "tier2",
+            "person": "ehsp",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 1,
+            "source": "slack"
+          },
+          {
+            "metric": "capa-overdue",
+            "person": "pe",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 6,
+            "source": "teams",
+            "reminders": [
+              {
+                "afterDays": 2,
+                "state": "sent"
+              },
+              {
+                "afterDays": 4,
+                "state": "sent"
+              }
+            ]
+          },
+          {
+            "metric": "cycle-time",
+            "person": "reactor",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 2,
+            "answeredAfterDays": 3,
+            "source": "teams"
+          },
+          {
+            "metric": "deviations-overdue",
+            "person": "pe",
+            "periodsAgo": 0,
+            "askedDaysAfterEnd": 1,
+            "reminders": [
+              {
+                "afterDays": 2,
+                "state": "sent"
+              },
+              {
+                "afterDays": 4,
+                "state": "skipped"
+              },
+              {
+                "afterDays": 6,
+                "state": "sent"
+              }
+            ]
+          }
+        ],
+        "approvals": [
+          {
+            "metric": "deviations-overdue",
+            "periodsAgo": 1,
+            "approver": "pm",
+            "outcome": "waiting",
+            "askedDaysAfterEnd": 2,
+            "comment": "Release of batch 2611-18 with a deviation: the reactor 2 seal was replaced mid-campaign."
+          },
+          {
+            "metric": "offspec",
+            "periodsAgo": 2,
+            "approver": "pm",
+            "outcome": "sent-back",
+            "askedDaysAfterEnd": 2,
+            "decidedAfterDays": 1,
+            "comment": "Please split the two batches downgraded for colour from the count."
+          },
+          {
+            "metric": "batch-yield",
+            "periodsAgo": 1,
+            "approver": "pm",
+            "outcome": "approved",
+            "askedDaysAfterEnd": 2,
+            "decidedAfterDays": 1
+          }
+        ],
+        "threads": [
+          {
+            "metric": "offspec",
+            "periodsAgo": 1,
+            "kind": "question",
+            "by": "pm",
+            "to": "pe",
+            "text": "Is the reactor 2 seal behind most of the off-spec batches?",
+            "daysAfterEnd": 3,
+            "replies": [
+              {
+                "by": "pe",
+                "text": "Yes, 6 of 9. The new seal set arrives with the next campaign.",
+                "afterDays": 1
+              }
+            ],
+            "done": true
+          },
+          {
+            "metric": "capa-overdue",
+            "periodsAgo": 0,
+            "kind": "todo",
+            "by": "pm",
+            "to": "pe",
+            "text": "Close the four overdue CAPAs from the August audit before the external audit",
+            "daysAfterEnd": 2,
+            "dueInDays": 14,
+            "done": false
+          },
+          {
+            "metric": "voc",
+            "periodsAgo": 0,
+            "kind": "question",
+            "by": "ehsp",
+            "to": "reactor",
+            "text": "Can the condenser be cleaned before the next summer campaign?",
+            "daysAfterEnd": 3,
+            "replies": [
+              {
+                "by": "reactor",
+                "text": "Planned for the next short stop, in two weeks.",
+                "afterDays": 2
+              }
+            ],
+            "done": false
+          }
+        ]
+      }
+    },
+    {
+      "slug": "bsc-qa",
+      "name": "Boreal QA Laboratory",
+      "industry": "manufacturing",
+      "country": "FI",
+      "currency": "EUR",
+      "numberStyle": "1 234,5",
+      "timeZone": "Europe/Helsinki",
+      "theme": "Boreal",
+      "acceptsOffers": true,
+      "people": [
+        {
+          "id": "qahead",
+          "name": "Dr. Ingvild Roth",
+          "email": "qa-head@lab.boreal-chemicals.invalid",
+          "role": "owner",
+          "source": "mail"
+        },
+        {
+          "id": "deputy",
+          "name": "Mikael Dahl",
+          "email": "qa-deputy@lab.boreal-chemicals.invalid",
+          "role": "admin",
+          "source": "teams"
+        },
+        {
+          "id": "an1",
+          "name": "Priya Raman",
+          "email": "analyst-1@lab.boreal-chemicals.invalid",
+          "role": "member",
+          "source": "teams"
+        },
+        {
+          "id": "an2",
+          "name": "Jonas Eriksen",
+          "email": "analyst-2@lab.boreal-chemicals.invalid",
+          "role": "member",
+          "source": "teams"
+        },
+        {
+          "id": "an3",
+          "name": "Hanna Sorensen",
+          "email": "analyst-3@lab.boreal-chemicals.invalid",
+          "role": "member",
+          "mix": [
+            {
+              "source": "teams",
+              "percent": 80
+            },
+            {
+              "source": "web_form",
+              "percent": 20
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "name": "QA leadership",
+          "members": [
+            "qahead",
+            "deputy"
+          ]
+        },
+        {
+          "name": "Analysts",
+          "members": [
+            "an1",
+            "an2",
+            "an3"
+          ]
+        }
+      ],
+      "metrics": [
+        {
+          "id": "turnaround",
+          "name": "Lab turnaround time (hours)",
+          "unit": "hours",
+          "polarity": "lower",
+          "aggregation": "average",
+          "shape": "recovering",
+          "from": 27,
+          "to": 21,
+          "owner": "deputy",
+          "source": "teams",
+          "submittedBy": "an1",
+          "submitters": [
+            "an1",
+            "an2",
+            "an3"
+          ],
+          "tags": [
+            "Site QA Laboratory",
+            "Regulation GMP",
+            "Criticality High"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 24
+            },
+            {
+              "at": 23,
+              "value": 24
+            }
+          ],
+          "workflow": "close"
+        },
+        {
+          "id": "samples",
+          "name": "Samples tested",
+          "unit": "number",
+          "aggregation": "sum",
+          "shape": "seasonal",
+          "from": 1850,
+          "to": 2100,
+          "owner": "deputy",
+          "source": "import",
+          "submittedBy": "LIMS sheet",
+          "late": 15,
+          "tags": [
+            "Site QA Laboratory",
+            "Regulation GMP",
+            "Criticality Medium"
+          ],
+          "points": [
+            {
+              "at": 3,
+              "value": 900,
+              "note": "Turnaround shutdown: only restart and tank samples."
+            },
+            {
+              "at": 15,
+              "value": 880,
+              "note": "Turnaround shutdown: only restart and tank samples."
+            }
+          ]
+        },
+        {
+          "id": "oos",
+          "name": "Out-of-specification results",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "sum",
+          "shape": "declining",
+          "from": 6,
+          "to": 3,
+          "owner": "deputy",
+          "source": "import",
+          "submittedBy": "LIMS sheet",
+          "tags": [
+            "Site QA Laboratory",
+            "Regulation GMP",
+            "Criticality High"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 5
+            },
+            {
+              "at": 23,
+              "value": 5
+            }
+          ],
+          "workflow": "close",
+          "otherNames": [
+            "OOS results"
+          ]
+        },
+        {
+          "id": "oos-rate",
+          "name": "OOS rate (per 1,000 samples)",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "formula": "{oos} / {samples} * 1000",
+          "owner": "deputy",
+          "tags": [
+            "Site QA Laboratory",
+            "Regulation GMP",
+            "Criticality High"
+          ]
+        },
+        {
+          "id": "release-time",
+          "name": "QA release lead time (days)",
+          "unit": "days",
+          "polarity": "lower",
+          "aggregation": "average",
+          "shape": "declining",
+          "from": 3.2,
+          "to": 5.9,
+          "owner": "an1",
+          "source": "mail",
+          "submittedBy": "qahead",
+          "submitters": [
+            "qahead",
+            "deputy"
+          ],
+          "tags": [
+            "Site QA Laboratory",
+            "Regulation GMP",
+            "Criticality High"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 4
+            },
+            {
+              "at": 23,
+              "value": 4
+            }
+          ],
+          "workflow": "release",
+          "otherNames": [
+            "Batch release time"
+          ]
+        },
+        {
+          "id": "coa-ontime",
+          "name": "Certificates of analysis issued on time",
+          "unit": "percent",
+          "aggregation": "average",
+          "shape": "steady-growth",
+          "from": 95,
+          "to": 98.2,
+          "owner": "deputy",
+          "source": "import",
+          "submittedBy": "LIMS sheet",
+          "tags": [
+            "Site QA Laboratory",
+            "Regulation GMP",
+            "Criticality Medium"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 97
+            },
+            {
+              "at": 23,
+              "value": 97
+            }
+          ]
+        },
+        {
+          "id": "lab-ftr",
+          "name": "Lab right-first-time",
+          "unit": "percent",
+          "aggregation": "average",
+          "shape": "steady-growth",
+          "from": 94,
+          "to": 97.4,
+          "owner": "deputy",
+          "source": "teams",
+          "submittedBy": "an2",
+          "submitters": [
+            "an1",
+            "an2",
+            "an3"
+          ],
+          "tags": [
+            "Site QA Laboratory",
+            "Regulation GMP",
+            "Criticality Medium"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 96
+            },
+            {
+              "at": 23,
+              "value": 96
+            }
+          ]
+        },
+        {
+          "id": "backlog",
+          "name": "Sample backlog",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "volatile",
+          "from": 38,
+          "to": 29,
+          "owner": "deputy",
+          "source": "import",
+          "submittedBy": "LIMS sheet",
+          "tags": [
+            "Site QA Laboratory",
+            "Regulation GMP",
+            "Criticality Medium"
+          ]
+        },
+        {
+          "id": "calibration",
+          "name": "Instruments overdue for calibration",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "values": [
+            1,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "owner": "an3",
+          "source": "web_form",
+          "submittedBy": "an3",
+          "submitters": [
+            "an3"
+          ],
+          "tags": [
+            "Site QA Laboratory",
+            "Regulation GMP",
+            "Criticality Medium"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 0
+            },
+            {
+              "at": 23,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "id": "lab-capa-open",
+          "name": "Lab CAPA open",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "flat",
+          "from": 3,
+          "to": 3,
+          "owner": "qahead",
+          "source": "mail",
+          "submittedBy": "qahead",
+          "submitters": [
+            "qahead"
+          ],
+          "tags": [
+            "Site QA Laboratory",
+            "Regulation GMP",
+            "Criticality Medium"
+          ]
+        },
+        {
+          "id": "lab-capa-overdue",
+          "name": "Lab CAPA overdue",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "values": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "owner": "qahead",
+          "source": "mail",
+          "submittedBy": "qahead",
+          "submitters": [
+            "qahead"
+          ],
+          "tags": [
+            "Site QA Laboratory",
+            "Regulation GMP",
+            "Criticality Medium"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 0
+            },
+            {
+              "at": 23,
+              "value": 0
+            }
+          ]
+        }
+      ],
+      "dashboards": [
+        {
+          "name": "Laboratory",
+          "widgets": [
+            {
+              "metric": "release-time",
+              "view": "line"
+            },
+            {
+              "metric": "turnaround",
+              "view": "line"
+            },
+            {
+              "metric": "oos",
+              "view": "bars"
+            },
+            {
+              "metric": "oos-rate",
+              "view": "line"
+            },
+            {
+              "metric": "coa-ontime",
+              "view": "gauge"
+            },
+            {
+              "metric": "lab-ftr",
+              "view": "line"
+            },
+            {
+              "metric": "backlog",
+              "view": "line"
+            },
+            {
+              "metric": "calibration",
+              "view": "number"
+            },
+            {
+              "metric": "samples",
+              "view": "bars"
+            }
+          ]
+        }
+      ],
+      "decks": [
+        {
+          "name": "Monthly QA review",
+          "widgets": [
+            {
+              "metric": "release-time",
+              "view": "line"
+            },
+            {
+              "metric": "turnaround",
+              "view": "line"
+            },
+            {
+              "metric": "oos",
+              "view": "bars"
+            },
+            {
+              "metric": "coa-ontime",
+              "view": "line"
+            },
+            {
+              "metric": "lab-capa-overdue",
+              "view": "number"
+            }
+          ]
+        }
+      ],
+      "offers": [
+        {
+          "metrics": [
+            "turnaround",
+            "oos",
+            "oos-rate",
+            "release-time",
+            "coa-ontime",
+            "lab-capa-open",
+            "lab-capa-overdue",
+            "calibration"
+          ],
+          "to": [
+            "bsc-hq",
+            "bsc-plant"
+          ]
+        }
+      ],
+      "connectors": [
+        {
+          "kind": "spreadsheet-link",
+          "note": "The laboratory information system's daily sheet: samples, OOS results, certificates and backlog.",
+          "schedule": "daily",
+          "metrics": [
+            "samples",
+            "oos",
+            "coa-ontime",
+            "backlog"
+          ]
+        },
+        {
+          "kind": "teams",
+          "note": "Analysts answer their Prompts in Teams.",
+          "schedule": "weekly"
+        },
+        {
+          "kind": "email",
+          "note": "The QA head reports the release lead time by reply.",
+          "schedule": "monthly"
+        }
+      ],
+      "workflows": [
+        {
+          "id": "close",
+          "name": "Monthly close",
+          "template": "monthly-close",
+          "approvers": [
+            "qahead"
+          ],
+          "dueWorkingDays": 3,
+          "asking": {
+            "days": "weekdays",
+            "hour": 8
+          }
+        },
+        {
+          "id": "release",
+          "name": "QA release",
+          "steps": [
+            {
+              "type": "remind",
+              "daysBefore": 1
+            },
+            {
+              "type": "check",
+              "changePct": 20,
+              "outsideTarget": true
+            },
+            {
+              "type": "approve",
+              "approvers": [
+                "deputy",
+                "qahead"
+              ],
+              "values": "every"
+            },
+            {
+              "type": "escalate",
+              "to": "stand-in",
+              "daysAfter": 2
+            }
+          ],
+          "dueWorkingDays": 2
+        }
+      ],
+      "standIns": [
+        {
+          "metric": "release-time",
+          "submitter": "qahead",
+          "standIn": "deputy",
+          "awayFromDay": -3,
+          "awayToDay": 12
+        }
+      ],
+      "alerts": [
+        {
+          "metric": "release-time",
+          "by": "deputy",
+          "kind": "at_or_above",
+          "value": 5.1
+        },
+        {
+          "metric": "oos",
+          "by": "qahead",
+          "kind": "at_or_above",
+          "value": 8
+        },
+        {
+          "metric": "lab-capa-overdue",
+          "by": "qahead",
+          "kind": "at_or_above",
+          "value": 2
+        }
+      ],
+      "history": {
+        "prompts": [
+          {
+            "metric": "turnaround",
+            "person": "an1",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 1,
+            "source": "teams"
+          },
+          {
+            "metric": "lab-ftr",
+            "person": "an2",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 1,
+            "source": "teams"
+          },
+          {
+            "metric": "release-time",
+            "person": "qahead",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 5,
+            "source": "mail",
+            "reminders": [
+              {
+                "afterDays": 2,
+                "state": "sent"
+              },
+              {
+                "afterDays": 4,
+                "state": "sent"
+              }
+            ]
+          },
+          {
+            "metric": "calibration",
+            "person": "an3",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 2,
+            "answeredAfterDays": 2,
+            "source": "web_form"
+          },
+          {
+            "metric": "release-time",
+            "person": "qahead",
+            "periodsAgo": 0,
+            "askedDaysAfterEnd": 1,
+            "reminders": [
+              {
+                "afterDays": 3,
+                "state": "sent"
+              },
+              {
+                "afterDays": 5,
+                "state": "skipped"
+              }
+            ]
+          }
+        ],
+        "approvals": [
+          {
+            "metric": "release-time",
+            "periodsAgo": 1,
+            "approver": "qahead",
+            "outcome": "waiting",
+            "askedDaysAfterEnd": 3,
+            "comment": "Release of batch 2611-18 waits for the second signature; the QA head is on holiday and the Stand-in may not sign the deviation."
+          },
+          {
+            "metric": "oos",
+            "periodsAgo": 2,
+            "approver": "qahead",
+            "outcome": "sent-back",
+            "askedDaysAfterEnd": 2,
+            "decidedAfterDays": 2,
+            "comment": "One result was a retest of the same sample. Please count it once."
+          },
+          {
+            "metric": "turnaround",
+            "periodsAgo": 1,
+            "approver": "qahead",
+            "outcome": "approved",
+            "askedDaysAfterEnd": 2,
+            "decidedAfterDays": 1
+          }
+        ],
+        "threads": [
+          {
+            "metric": "release-time",
+            "periodsAgo": 0,
+            "kind": "question",
+            "by": "deputy",
+            "to": "qahead",
+            "text": "Can the second signature be delegated while you are away?",
+            "daysAfterEnd": 3,
+            "replies": [
+              {
+                "by": "qahead",
+                "text": "Only for routine batches. Deviation batches wait for my return or the plant manager's written waiver.",
+                "afterDays": 2
+              }
+            ],
+            "done": false
+          },
+          {
+            "metric": "oos",
+            "periodsAgo": 1,
+            "kind": "todo",
+            "by": "qahead",
+            "to": "an2",
+            "text": "Write up the OOS investigation for the two September results",
+            "daysAfterEnd": 2,
+            "dueInDays": 10,
+            "done": true
+          }
+        ]
+      }
+    },
+    {
+      "slug": "bsc-partners",
+      "name": "Boreal Partners",
+      "industry": "manufacturing",
+      "country": "FI",
+      "currency": "EUR",
+      "numberStyle": "1 234,5",
+      "timeZone": "Europe/Helsinki",
+      "theme": "Boreal",
+      "acceptsOffers": false,
+      "people": [
+        {
+          "id": "coordinator",
+          "name": "Gunnar Lie",
+          "email": "partner-coordination@partners.boreal-chemicals.invalid",
+          "role": "owner",
+          "source": "web_form"
+        },
+        {
+          "id": "calvera",
+          "name": "Fabrizio Moretti",
+          "email": "contact@calvera.boreal-chemicals.invalid",
+          "role": "member",
+          "source": "mail"
+        },
+        {
+          "id": "nordway",
+          "name": "Annika Berg",
+          "email": "contact@nordway.boreal-chemicals.invalid",
+          "role": "member",
+          "source": "mail"
+        },
+        {
+          "id": "deltatank",
+          "name": "Joost Vermeer",
+          "email": "contact@deltatank.boreal-chemicals.invalid",
+          "role": "member",
+          "source": "mail"
+        },
+        {
+          "id": "sudatis",
+          "name": "Camille Duret",
+          "email": "contact@sudatis.boreal-chemicals.invalid",
+          "role": "member",
+          "source": "mail"
+        },
+        {
+          "id": "auditor",
+          "name": "Lena Marquardt",
+          "email": "audit@nordcert.boreal-chemicals.invalid",
+          "role": "member",
+          "source": "web_form"
+        }
+      ],
+      "groups": [
+        {
+          "name": "Partner team",
+          "members": [
+            "coordinator"
+          ]
+        }
+      ],
+      "metrics": [
+        {
+          "id": "otd-calvera",
+          "name": "On-time batches, Calvera Toll Manufacturing",
+          "unit": "percent",
+          "aggregation": "average",
+          "shape": "flat",
+          "from": 96.5,
+          "to": 97.5,
+          "owner": "calvera",
+          "source": "mail",
+          "submittedBy": "calvera",
+          "submitters": [
+            "calvera"
+          ],
+          "late": 10,
+          "workflow": "partner-check",
+          "tags": [
+            "Partner Calvera",
+            "Regulation GMP",
+            "Criticality Medium"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 95
+            },
+            {
+              "at": 23,
+              "value": 95
+            }
+          ]
+        },
+        {
+          "id": "dev-calvera",
+          "name": "Deviations on our batches, Calvera Toll Manufacturing",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "sum",
+          "shape": "flat",
+          "from": 2,
+          "to": 2,
+          "owner": "calvera",
+          "source": "mail",
+          "submittedBy": "calvera",
+          "submitters": [
+            "calvera"
+          ],
+          "tags": [
+            "Partner Calvera",
+            "Regulation GMP",
+            "Criticality Medium"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 2
+            },
+            {
+              "at": 23,
+              "value": 2
+            }
+          ]
+        },
+        {
+          "id": "otif-nordway",
+          "name": "Carrier OTIF, Nordway Freight",
+          "unit": "percent",
+          "aggregation": "average",
+          "shape": "flat",
+          "from": 96,
+          "to": 97,
+          "owner": "nordway",
+          "source": "mail",
+          "submittedBy": "nordway",
+          "submitters": [
+            "nordway"
+          ],
+          "late": 0,
+          "workflow": "partner-check",
+          "tags": [
+            "Partner Nordway",
+            "Regulation REACH",
+            "Criticality Medium"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 95
+            },
+            {
+              "at": 23,
+              "value": 95
+            }
+          ],
+          "otherNames": [
+            "On time in full"
+          ]
+        },
+        {
+          "id": "claims-nordway",
+          "name": "Damage claims, Nordway Freight",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "sum",
+          "shape": "flat",
+          "from": 0,
+          "to": 1,
+          "owner": "nordway",
+          "source": "mail",
+          "submittedBy": "nordway",
+          "submitters": [
+            "nordway"
+          ],
+          "late": 0,
+          "tags": [
+            "Partner Nordway",
+            "Regulation REACH",
+            "Criticality Medium"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 1
+            },
+            {
+              "at": 23,
+              "value": 1
+            }
+          ]
+        },
+        {
+          "id": "otif-deltatank",
+          "name": "Carrier OTIF, Delta Tank Logistics",
+          "unit": "percent",
+          "aggregation": "average",
+          "shape": "steady-growth",
+          "from": 95,
+          "to": 81,
+          "owner": "deltatank",
+          "source": "mail",
+          "submittedBy": "deltatank",
+          "submitters": [
+            "deltatank"
+          ],
+          "late": 35,
+          "workflow": "partner-check",
+          "tags": [
+            "Partner Delta",
+            "Regulation REACH",
+            "Criticality Medium"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 95
+            },
+            {
+              "at": 23,
+              "value": 95
+            }
+          ],
+          "otherNames": [
+            "On time in full"
+          ]
+        },
+        {
+          "id": "claims-deltatank",
+          "name": "Damage claims, Delta Tank Logistics",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "sum",
+          "shape": "steady-growth",
+          "from": 1,
+          "to": 6,
+          "owner": "deltatank",
+          "source": "mail",
+          "submittedBy": "deltatank",
+          "submitters": [
+            "deltatank"
+          ],
+          "late": 35,
+          "tags": [
+            "Partner Delta",
+            "Regulation REACH",
+            "Criticality Medium"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 1
+            },
+            {
+              "at": 23,
+              "value": 1
+            }
+          ]
+        },
+        {
+          "id": "otd-sudatis",
+          "name": "Raw-material on-time delivery, Sudatis Raw Materials",
+          "unit": "percent",
+          "aggregation": "average",
+          "shape": "volatile",
+          "from": 96,
+          "to": 93.5,
+          "owner": "sudatis",
+          "source": "mail",
+          "submittedBy": "sudatis",
+          "submitters": [
+            "sudatis"
+          ],
+          "late": 15,
+          "workflow": "partner-check",
+          "tags": [
+            "Partner Sudatis",
+            "Regulation REACH",
+            "Criticality Medium"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 95
+            },
+            {
+              "at": 23,
+              "value": 95
+            }
+          ]
+        },
+        {
+          "id": "coa-sudatis",
+          "name": "Certificate of analysis conformity, Sudatis Raw Materials",
+          "unit": "percent",
+          "aggregation": "average",
+          "shape": "declining",
+          "from": 99.4,
+          "to": 97.6,
+          "owner": "sudatis",
+          "source": "mail",
+          "submittedBy": "sudatis",
+          "submitters": [
+            "sudatis"
+          ],
+          "late": 15,
+          "workflow": "partner-check",
+          "tags": [
+            "Partner Sudatis",
+            "Regulation REACH",
+            "Criticality Medium"
+          ],
+          "targets": [
+            {
+              "at": 11,
+              "value": 98.5
+            },
+            {
+              "at": 23,
+              "value": 98.5
+            }
+          ]
+        },
+        {
+          "id": "audit-raised",
+          "name": "Findings raised in the external audit",
+          "unit": "number",
+          "aggregation": "sum",
+          "shape": "steady-growth",
+          "from": 4,
+          "to": 7,
+          "owner": "auditor",
+          "source": "web_form",
+          "submittedBy": "auditor",
+          "submitters": [
+            "auditor"
+          ],
+          "tags": [
+            "Partner Nordcert Services",
+            "Regulation ISO 14001",
+            "Criticality High"
+          ],
+          "otherNames": [
+            "Audit findings raised"
+          ]
+        },
+        {
+          "id": "audit-closed",
+          "name": "Findings closed since the last audit",
+          "unit": "number",
+          "aggregation": "sum",
+          "shape": "flat",
+          "from": 3,
+          "to": 3,
+          "owner": "auditor",
+          "source": "web_form",
+          "submittedBy": "auditor",
+          "submitters": [
+            "auditor"
+          ],
+          "tags": [
+            "Partner Nordcert Services",
+            "Regulation ISO 14001",
+            "Criticality High"
+          ]
+        },
+        {
+          "id": "partner-issues",
+          "name": "Partner issues open",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "steady-growth",
+          "from": 2,
+          "to": 6,
+          "owner": "coordinator",
+          "source": "web_form",
+          "submittedBy": "coordinator",
+          "tags": [
+            "Partner All",
+            "Criticality Medium"
+          ]
+        }
+      ],
+      "dashboards": [
+        {
+          "name": "Partner scorecard",
+          "widgets": [
+            {
+              "metric": "otif-nordway",
+              "view": "line"
+            },
+            {
+              "metric": "otif-deltatank",
+              "view": "line"
+            },
+            {
+              "metric": "coa-sudatis",
+              "view": "line"
+            },
+            {
+              "metric": "otd-calvera",
+              "view": "line"
+            },
+            {
+              "metric": "otd-sudatis",
+              "view": "line"
+            },
+            {
+              "metric": "claims-deltatank",
+              "view": "bars"
+            },
+            {
+              "metric": "claims-nordway",
+              "view": "bars"
+            },
+            {
+              "metric": "dev-calvera",
+              "view": "number"
+            },
+            {
+              "metric": "audit-raised",
+              "view": "number"
+            },
+            {
+              "metric": "partner-issues",
+              "view": "number"
+            }
+          ]
+        }
+      ],
+      "shares": [
+        {
+          "metric": "otd-calvera",
+          "group": "Partner team"
+        },
+        {
+          "metric": "dev-calvera",
+          "group": "Partner team"
+        },
+        {
+          "metric": "otif-nordway",
+          "group": "Partner team"
+        },
+        {
+          "metric": "claims-nordway",
+          "group": "Partner team"
+        },
+        {
+          "metric": "otif-deltatank",
+          "group": "Partner team"
+        },
+        {
+          "metric": "claims-deltatank",
+          "group": "Partner team"
+        },
+        {
+          "metric": "otd-sudatis",
+          "group": "Partner team"
+        },
+        {
+          "metric": "coa-sudatis",
+          "group": "Partner team"
+        },
+        {
+          "metric": "audit-raised",
+          "group": "Partner team"
+        },
+        {
+          "metric": "audit-closed",
+          "group": "Partner team"
+        },
+        {
+          "metric": "partner-issues",
+          "group": "Partner team"
+        },
+        {
+          "dashboard": "Partner scorecard",
+          "group": "Partner team"
+        }
+      ],
+      "offers": [
+        {
+          "metrics": [
+            "otd-calvera",
+            "dev-calvera",
+            "otif-nordway",
+            "claims-nordway",
+            "otif-deltatank",
+            "claims-deltatank",
+            "otd-sudatis",
+            "coa-sudatis",
+            "audit-raised",
+            "audit-closed",
+            "partner-issues"
+          ],
+          "to": [
+            "bsc-hq",
+            "bsc-plant",
+            "bsc-qa"
+          ]
+        }
+      ],
+      "connectors": [
+        {
+          "kind": "email",
+          "note": "Partners answer their monthly delivery and quality questions by replying to the email.",
+          "schedule": "monthly",
+          "metrics": [
+            "otd-calvera",
+            "dev-calvera",
+            "otif-nordway",
+            "claims-nordway",
+            "otif-deltatank",
+            "claims-deltatank",
+            "otd-sudatis",
+            "coa-sudatis"
+          ]
+        }
+      ],
+      "workflows": [
+        {
+          "id": "partner-check",
+          "name": "Partner figures check",
+          "template": "approval",
+          "approvers": [
+            "coordinator"
+          ],
+          "dueWorkingDays": 5
+        }
+      ],
+      "standIns": [
+        {
+          "metric": "otif-nordway",
+          "submitter": "nordway",
+          "standIn": "coordinator",
+          "awayFromDay": 3,
+          "awayToDay": 25
+        }
+      ],
+      "alerts": [
+        {
+          "metric": "otif-deltatank",
+          "by": "coordinator",
+          "kind": "below",
+          "value": 88
+        },
+        {
+          "metric": "claims-deltatank",
+          "by": "coordinator",
+          "kind": "at_or_above",
+          "value": 4
+        },
+        {
+          "metric": "coa-sudatis",
+          "by": "coordinator",
+          "kind": "below",
+          "value": 98
+        }
+      ],
+      "history": {
+        "prompts": [
+          {
+            "metric": "otif-deltatank",
+            "person": "deltatank",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 10,
+            "source": "mail",
+            "reminders": [
+              {
+                "afterDays": 3,
+                "state": "sent"
+              },
+              {
+                "afterDays": 7,
+                "state": "sent"
+              }
+            ]
+          },
+          {
+            "metric": "otif-deltatank",
+            "person": "deltatank",
+            "periodsAgo": 0,
+            "askedDaysAfterEnd": 1,
+            "reminders": [
+              {
+                "afterDays": 3,
+                "state": "sent"
+              },
+              {
+                "afterDays": 7,
+                "state": "sent"
+              }
+            ]
+          },
+          {
+            "metric": "otif-nordway",
+            "person": "nordway",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 1,
+            "source": "mail"
+          },
+          {
+            "metric": "otd-calvera",
+            "person": "calvera",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 3,
+            "source": "mail"
+          },
+          {
+            "metric": "audit-raised",
+            "person": "auditor",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 2,
+            "answeredAfterDays": 2,
+            "source": "web_form"
+          }
+        ],
+        "approvals": [
+          {
+            "metric": "otif-deltatank",
+            "periodsAgo": 1,
+            "approver": "coordinator",
+            "outcome": "sent-back",
+            "askedDaysAfterEnd": 11,
+            "decidedAfterDays": 1,
+            "comment": "The figure leaves out the two tank trucks held at the border. Please send the full month."
+          },
+          {
+            "metric": "coa-sudatis",
+            "periodsAgo": 1,
+            "approver": "coordinator",
+            "outcome": "approved",
+            "askedDaysAfterEnd": 2,
+            "decidedAfterDays": 1
+          }
+        ],
+        "threads": [
+          {
+            "metric": "claims-deltatank",
+            "periodsAgo": 0,
+            "kind": "question",
+            "by": "coordinator",
+            "to": "deltatank",
+            "text": "Four of the six claims are cleaning-residue complaints. What changed at the wash station?",
+            "daysAfterEnd": 4,
+            "replies": [
+              {
+                "by": "deltatank",
+                "text": "We changed the cleaning agent in October and are reviewing it.",
+                "afterDays": 3
+              }
+            ],
+            "done": false
+          },
+          {
+            "metric": "otif-deltatank",
+            "periodsAgo": 1,
+            "kind": "todo",
+            "by": "coordinator",
+            "to": "deltatank",
+            "text": "Send a recovery plan for late deliveries before the external audit",
+            "daysAfterEnd": 2,
+            "dueInDays": 5,
+            "done": false
+          }
+        ]
+      }
+    }
+  ]
+}
