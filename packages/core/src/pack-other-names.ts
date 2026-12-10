@@ -4,10 +4,14 @@
 // Security: Pack input is untrusted. The words are checked by the same rules as a person's, and a word that already
 // belongs to another Metric of the Workspace (as its name or Other Name) is left out, never taken over, so Quick add
 // and assistants cannot start to find the wrong Metric through a Pack.
-import { visibleMetricIds } from "./access";
+import { visibleMetricIdsStrict } from "./access";
 import type { Actor } from "./actor";
 import { cleanOtherNames, otherNameKey, otherNamesFrom } from "./other-names";
-import { getMetrics } from "./workspace-data";
+import { db } from "./db";
+import { normalizeMetric } from "./metric-row";
+import { openRows } from "./sealed-columns";
+import type { Metric } from "./types";
+import { allRows, mustRead } from "./workspace-data";
 
 /** The words an entry brings, checked and cleaned as stored on the entry; throws on what a checked Pack cannot hold. */
 export function packOtherNames(input: unknown, metricName: string): string[] {
@@ -20,11 +24,17 @@ export function packOtherNames(input: unknown, metricName: string): string[] {
  * acting person sees the Metric that holds it. ALL Metrics block a word (nothing is ever shadowed); only the seen ones
  * may be named to the person, so a left-out word never confirms that a hidden Metric answers to it. */
 async function takenWords(actor: Actor): Promise<Map<string, boolean>> {
-  const metrics = await getMetrics(actor.workspaceId);
-  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  // Read strictly and page by page: a failed read or a missed page would make a word look free, so both throw and the
+  // caller leaves every word out (fails closed).
+  const ws = actor.workspaceId;
+  const rows = await allRows<Metric>((from, to) => mustRead(db().from("metrics").select("*").eq("workspace_id", ws).order("id").range(from, to), "The Metrics' names could not be read."));
+  const opened = await openRows("metrics", ws, rows);
+  // normalizeMetric drops other_names (they never go to links or Snapshots), so the words are kept from the raw rows.
+  const metrics = opened.map(normalizeMetric);
+  const seen = await visibleMetricIdsStrict(ws, actor.personId, metrics);
   const taken = new Map<string, boolean>();
-  for (const m of metrics) {
-    for (const n of [m.name, ...otherNamesFrom(m.other_names)]) {
+  for (const [i, m] of metrics.entries()) {
+    for (const n of [m.name, ...otherNamesFrom(opened[i]!.other_names)]) {
       const key = otherNameKey(n);
       taken.set(key, (taken.get(key) ?? false) || seen.has(m.id));
     }
