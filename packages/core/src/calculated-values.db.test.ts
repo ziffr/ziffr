@@ -7,16 +7,18 @@ import { Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { visibleMetricIds, visibleToPrograms } from "./access";
 import { createAlert } from "./alerts";
+import { deleteMetric } from "./metrics";
+import { getSnapshotWithKey } from "./api-snapshots";
 import { listHeadsUpsWithKey, listTakeawaysWithKey, runAnalysisWithKey } from "./api-analysis";
 import { submitObservation } from "./api-submissions";
 import { closedForOutsiders } from "./derived-offered";
 import { replaceValue } from "./replace-value";
-import { showSnapshot, takeSnapshot } from "./snapshots";
+import { openSnapshot, showSnapshot, takeSnapshot } from "./snapshots";
 import { createViewLink, openViewLink } from "./view-links";
 import type { KeyActor } from "./actor";
 import { recomputeCalculatedMetric } from "./calculated-values";
 import { CALCULATED_REFUSAL } from "./calculated-words";
-import { createDashboard, placeWidget } from "./dashboards";
+import { createDashboard, placeWidget, removeWidget } from "./dashboards";
 import { createDeck, saveDeck } from "./decks";
 import { createDerivedMetric, setMetricFormula } from "./derived-metrics";
 import { setRole } from "./invitations";
@@ -220,6 +222,45 @@ describe("review fixes: outward paths fail closed", () => {
     // Opened beyond members, the key may name it (then it is an ordinary Metric to it).
     await beyond(s.offerRow.id, true);
     expect((await visibleToPrograms(s.targetId, s.member.personId, await getMetrics(s.targetId))).has(s.made.id)).toBe(true);
+  });
+
+  it("a key reads a Snapshot without a closed calculated Metric, and a member still sees it", async () => {
+    const s = await setup({ beyond: true });
+    await recomputeCalculatedMetric(s.made.id);
+    const dash = await createDashboard(s.member, "Board");
+    await placeWidget(s.member, dash, { type: "spec", template: "number", metricIds: [s.made.id] });
+    const snap = await takeSnapshot(s.member, dash, { kind: "month", start: "2026-01-01" });
+    await showSnapshot(s.member, snap);
+    const key = { ...s.member, key: { id: "k", scopes: ["dashboards:read"] } } as KeyActor;
+    // Beyond members on: the key sees it like any outsider rule allows.
+    expect(JSON.stringify(await getSnapshotWithKey(key, snap))).toContain(s.made.slug);
+    await beyond(s.offerRow.id, false);
+    const read = await getSnapshotWithKey(key, snap);
+    const text = JSON.stringify(read);
+    expect(text).not.toContain(s.made.slug);
+    expect(text).not.toContain("Doubled");
+    expect(read.metrics).toEqual([]);
+    expect(read.widgets).toEqual([]);
+    expect(read.hiddenWidgets).toBe(0);
+    // A member still reads it in the app.
+    expect((await openSnapshot(s.member, snap)).data.metrics.map((m) => m.id)).toContain(s.made.id);
+  });
+
+  it("a key reads nothing of a calculated Metric deleted since the Snapshot; the person still sees it marked deleted", async () => {
+    const s = await setup({ beyond: true });
+    await recomputeCalculatedMetric(s.made.id);
+    const dash = await createDashboard(s.member, "Board");
+    const widget = await placeWidget(s.member, dash, { type: "spec", template: "number", metricIds: [s.made.id] });
+    const snap = await takeSnapshot(s.member, dash, { kind: "month", start: "2026-01-01" });
+    await showSnapshot(s.member, snap);
+    await removeWidget(s.member, widget);
+    await deleteMetric(s.member, s.made.id, "Doubled");
+    const key = { ...s.member, key: { id: "k", scopes: ["dashboards:read"] } } as KeyActor;
+    const text = JSON.stringify(await getSnapshotWithKey(key, snap));
+    expect(text).not.toContain(s.made.slug);
+    expect(text).not.toContain("Doubled");
+    expect((await getSnapshotWithKey(key, snap)).widgets).toEqual([]);
+    expect(JSON.stringify((await openSnapshot(s.member, snap)).data.metrics)).toContain("Doubled");
   });
 
   it("an Alert on a calculation over offered numbers is refused in plain words", async () => {
