@@ -88,6 +88,28 @@ describe("a hostile coverage map", () => {
     expect(checkShowcase(withBrief({ ...good(), requirements: [{ id: "R1", text: "x".repeat(5000), level: "must" }] })).ok).toBe(false);
     expect(checkShowcase(withBrief({ ...good(), requirements: [{ id: "R1", text: "x", level: "urgent" }] })).ok).toBe(false);
   });
+  it("refuses a path that starts anywhere but workspaces, themes or organisation", () => {
+    for (const path of ["brief.requirements[0]", "brief", "meta.name", "format", "mode"]) {
+      const b = good();
+      b.coverage[0] = { ref: "R1", results: [path] } as never;
+      expect(checkShowcase(withBrief(b)).ok, path).toBe(false);
+    }
+  });
+  it("looks only in the expanded file, so a loop template does not count", () => {
+    const f = withBrief(good());
+    f.workspaces = [{ forEach: { in: [{ slug: "a", name: "A" }], as: "c" }, slug: "{c.slug}", name: "{c.name}", metrics: [{ id: "sales", name: "Sales", source: "web_form" }] }];
+    const b = good();
+    b.coverage[0] = { ref: "R1", results: ["workspaces[0].forEach"] } as never;
+    f.brief = b;
+    expect(checkShowcase(f).ok).toBe(false);
+  });
+  it("caps open questions at 100 and a path at 120 characters", () => {
+    const qs = Array.from({ length: 101 }, (_, i) => ({ id: `O${i + 1}`, text: "x", reason: "unclear" }));
+    expect(checkShowcase(withBrief({ version: 1, openQuestions: qs })).ok).toBe(false);
+    const long = `workspaces${".metrics".repeat(20)}`;
+    expect(long.length).toBeGreaterThan(120);
+    expect(checkShowcase(withBrief({ ...good(), coverage: [{ ref: "R1", results: [long] }] })).ok).toBe(false);
+  });
   it("never reaches into the prototype for a result", () => {
     const b = good();
     b.coverage[0] = { ref: "R1", results: ["workspaces[0].toString"] } as never;

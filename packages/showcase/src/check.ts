@@ -587,7 +587,8 @@ function deckOwnersSeeTheirMetrics(file: ExpandedShowcase, origins: Origin[], ou
 
 /** Reads a place such as `workspaces[0].metrics[2]` from a value, along own keys only; undefined when there is nothing there. */
 function placeAt(root: unknown, place: string): unknown {
-  if (!COVERAGE_PATH.test(place)) return undefined;
+  // Only the built parts of the file can cover a requirement: never the brief itself, `meta` or `format`.
+  if (!COVERAGE_PATH.test(place) || !/^(workspaces|themes|organisation)(\.|\[|$)/.test(place)) return undefined;
   let at = root;
   for (const m of place.matchAll(/\[(\d+)\]|([A-Za-z][A-Za-z0-9]*)/g)) {
     if (m[1] !== undefined) { if (!Array.isArray(at)) return undefined; at = at[Number(m[1])]; }
@@ -599,7 +600,7 @@ function placeAt(root: unknown, place: string): unknown {
 
 /** The coverage rule (owner, 2026-12-10): what the brief states must be built, or named as a gap; what it leaves open may be guessed.
  * An uncovered requirement is a mistake; an open question never is (it only warns when it names no guess). Only a file with a `brief` is looked at. */
-function briefCoverage(file: ExpandedShowcase, written: Record<string, unknown>, out: Mistake[], warn: Mistake[]): void {
+function briefCoverage(file: ExpandedShowcase, out: Mistake[], warn: Mistake[]): void {
   const brief = file.brief;
   if (!brief) return;
   const requirements = brief.requirements ?? [];
@@ -617,7 +618,7 @@ function briefCoverage(file: ExpandedShowcase, written: Record<string, unknown>,
     byRef.set(c.ref, i);
     if ((c.results === undefined) === (c.gap === undefined)) out.push({ path: `brief.coverage[${i}]`, message: `The line for ${c.ref} must have \`results\` or \`gap\`, and not both.`, fix: "Name where the file builds it (`results`), or say what the format cannot express (`gap`)." });
     (c.results ?? []).forEach((place, k) => {
-      if (placeAt(file, place) === undefined && placeAt(written, place) === undefined) out.push({ path: `brief.coverage[${i}].results[${k}]`, message: `${c.ref} points at “${s80(place)}”, and the file has nothing there.`, fix: "Point at a place the file has, such as workspaces[0].metrics[2], or name a gap." });
+      if (placeAt(file, place) === undefined) out.push({ path: `brief.coverage[${i}].results[${k}]`, message: `${c.ref} points at “${s80(place)}”, and the file has nothing there.`, fix: "Point at a place the file has, such as workspaces[0].metrics[2], or name a gap." });
     });
   });
   requirements.forEach((r, i) => {
@@ -691,7 +692,7 @@ export function checkShowcase(value: unknown, opts: CheckOptions = {}): CheckRes
   if (parsed.success) tooManyShares(parsed.data, expansion.origins, mistakes);
   if (parsed.success) deckOwnersSeeTheirMetrics(parsed.data, expansion.origins, mistakes);
   const warnings: Mistake[] = [];
-  if (parsed.success) { briefCoverage(parsed.data, value, mistakes, warnings); if (parsed.data.brief) arrivalWarnings(parsed.data, expansion.origins, warnings); }
+  if (parsed.success) { briefCoverage(parsed.data, mistakes, warnings); if (parsed.data.brief) arrivalWarnings(parsed.data, expansion.origins, warnings); }
 
   // The same slip found twice (by the schema and by a cross-check) is told once.
   const unique = new Map<string, Mistake>();
