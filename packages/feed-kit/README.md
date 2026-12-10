@@ -67,4 +67,4 @@ The report lists the items sent, Ziffr's result for each, the periods that had n
 
 A Feed may make about 60 calls a minute and record 10,000 values a day, counted over all its keys. The runner sends at most 500 values per call and waits out a 429.
 
-More, including n8n and the SQL Feed: [Feeds guide](https://github.com/ziffr/ziffr/blob/next/docs/guides/feeds.md).
+More, including n8n and the SQL Feed: [Feeds guide](https://github.com/ziffr/ziffr/blob/main/docs/guides/feeds.md).
