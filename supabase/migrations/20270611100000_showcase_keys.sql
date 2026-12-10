@@ -73,4 +73,6 @@ grant execute on function showcase_key_blocked(text, integer) to service_role;
 insert into person_references (table_name, column_name, treatment, erasing) values
   ('showcase_keys', 'person_id', 'erased', 'row'),
   ('showcase_keys', 'created_by', 'erased', 'value'),
-  ('showcase_keys', 'revoked_by', 'erased', 'value');
+  ('showcase_keys', 'revoked_by', 'erased', 'value'),
+  -- A hash of a network address, not a person's own data; kept, as the Tips' address hash is.
+  ('showcase_key_failures', 'address_key', 'kept', null);
