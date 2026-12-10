@@ -59,7 +59,7 @@ describe("peopleToVisit", () => {
 });
 
 describe("doctorLines", () => {
-  const ready = { showcasesOn: true, supabaseUrlSet: true, serviceKeySet: true, adminEmail: "a@b.example", adminIsInstallationAdmin: true, runnerVersion: 5, conformanceAppBuilt: false };
+  const ready = { showcasesOn: true, supabaseUrlSet: true, serviceKeySet: true, adminEmail: "a@b.example", adminIsInstallationAdmin: true, runnerVersion: 5, appBuild: { stale: false, missing: false, reason: "" }, playwrightReady: true, port3000Free: true };
   it("says what is ready and names the versions", () => {
     const text = doctorLines(ready).join("\n");
     expect(text).toContain("ziffr.showcase/1");
@@ -72,6 +72,13 @@ describe("doctorLines", () => {
     expect(text).toContain("NO");
     expect(text).toContain("fix it before showcase run");
     expect(text).not.toMatch(/eyJ|sb_secret/);
+  });
+  it("says whether the built app is stale and the gate's prerequisites are met", () => {
+    const stale = doctorLines({ ...ready, appBuild: { stale: true, missing: false, reason: "packages/core/src/x.ts changed after the build" }, playwrightReady: false, port3000Free: false }).join("\n");
+    expect(stale).toContain("STALE, packages/core/src/x.ts changed after the build; gate rebuilds it");
+    expect(stale).toContain("NOT INSTALLED");
+    expect(stale).toContain("in use");
+    expect(doctorLines(ready).join("\n")).toContain("Built app for the gate (apps/web/.next): fresh");
   });
   it("says so when the database was not reached", () => {
     expect(doctorLines({ ...ready, showcasesOn: null, adminIsInstallationAdmin: null }).join("\n")).toContain("unknown");

@@ -8,7 +8,8 @@ A Showcase is a made-up Organisation (Workspaces, people, Metrics with generated
 pnpm showcase check docs/guides/examples/showcases/fund      # every mistake at once, with its line
 pnpm showcase check <folder> --json                           # the same for a program
 pnpm showcase new <folder> [--from fund|kestrel-precision|boreal-chemicals|alpenflug-rescue]   # a folder to start from: brief, file with a header comment and a meta block, logo
-pnpm showcase run <folder> --as <admin email> [--id <id>] [--conformance]   # check, build, read back, print a visit link for each made-up person
+pnpm showcase run <folder> --as <admin email> [--id <id>]     # the drafting loop: check, build, read back, print a visit link for each made-up person; no browser
+pnpm showcase gate <folder> --as <admin email> [--id <id>]    # the last step before sharing: run, then the browser check of the built app (exit 1 on any difference)
 pnpm showcase doctor                                          # why a run would not start: facts only, never a key
 pnpm showcase vocabulary                                      # every closed list the file may use
 pnpm showcase explain <folder>                                # what it builds, and the connections only a person can make

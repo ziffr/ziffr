@@ -3,6 +3,7 @@
 // never runs anything in it. Returns its output and exit code so tests need no process.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
+import { buildState } from "./build-state.js";
 import { checkShowcaseText, type CheckResult } from "./check.js";
 import { explain } from "./explain.js";
 import { vocabulary } from "./vocabulary.js";
@@ -11,7 +12,7 @@ import { EXAMPLES, newFolder } from "./wrapper.js";
 /** What a command printed and how it ended: 0 when all is well, 1 when the file has mistakes, 2 when it was misused. */
 export type RunResult = { out: string[]; code: number };
 
-const USAGE = ["Usage:", "  showcase check <folder> [--json]   every mistake in the folder's showcase.json, at once", "  showcase vocabulary [--json]       every closed list a file may use", "  showcase explain <folder>          what the file will build, in plain words", `  showcase new <folder> [--from ${EXAMPLES.join("|")}]   a new folder made from an example, with a TODO brief`, "  showcase run <folder> --as <admin email> [--id <id>] [--conformance]   check, build, verify, then print each made-up person's visit link (needs the database)", "  showcase doctor [--as <admin email>]   what is ready and what is not (needs the database)"];
+const USAGE = ["Usage:", "  showcase check <folder> [--json]   every mistake in the folder's showcase.json, at once", "  showcase vocabulary [--json]       every closed list a file may use", "  showcase explain <folder>          what the file will build, in plain words", `  showcase new <folder> [--from ${EXAMPLES.join("|")}]   a new folder made from an example, with a TODO brief`, "  showcase run <folder> --as <admin email> [--id <id>]   check, build, verify, then print each made-up person's visit link; no browser (needs the database)", "  showcase gate <folder> --as <admin email> [--id <id>]   run, then the browser check of the built app: the last step before a Showcase is shared (exit 1 on any difference)", "  showcase doctor [--as <admin email>]   what is ready and what is not (needs the database)"];
 
 /** Reads the folder's showcase.json; logo files are read only from the folder, never from outside it. */
 function readFolder(folder: string): { text: string; readFile: (p: string) => Uint8Array | undefined } | string {
@@ -56,6 +57,10 @@ export function run(args: string[]): RunResult {
     const folder = args[1];
     if (!folder || folder.startsWith("--") || args.length > (args.indexOf("--from") >= 0 ? 4 : 2)) return { out: USAGE, code: 2 };
     return newFolder(folder, from ?? "fund");
+  }
+  if (args[0] === "build-state" && args.length === 1) {
+    const s = buildState(process.cwd());
+    return { out: [s.stale ? `stale: ${s.reason}` : `fresh: ${s.reason}`], code: s.stale ? 1 : 0 };
   }
   const json = args.includes("--json");
   const [command, folder, ...rest] = args.filter((a) => a !== "--json");

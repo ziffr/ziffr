@@ -16,7 +16,7 @@ A Showcase File is a folder (`showcase.json`, `brief.md`, `logo/`) that the Show
 5. Then write `showcase.json` to match the brief, from the outside in: Organisation and Theme, one Workspace, people, Metrics, Dashboards and Decks, Offers, history. Use a `forEach` loop for Workspaces of one shape.
 6. Run `pnpm showcase check <folder>` and fix every mistake it lists until it is clean. Use its did-you-mean.
 7. Run `pnpm showcase explain <folder>` and read it against the brief: counts, Owners and Shares, and the connections a person must make.
-8. Hand the folder to a person to run: `pnpm showcase run <folder> --as <admin email>`. Do not run it yourself; it needs an Installation Admin and a database. `pnpm showcase doctor` says why a run will not start.
+8. Hand the folder to a person to run: `pnpm showcase run <folder> --as <admin email>`. Do not run it yourself; it needs an Installation Admin and a database. `pnpm showcase doctor` says why a run will not start, and whether the built app is stale. Tell the person to draft with `run` and to finish with `pnpm showcase gate <folder> --as <admin email>` (the browser check of the built app) before the Showcase is shared.
 
 ## Rules
 

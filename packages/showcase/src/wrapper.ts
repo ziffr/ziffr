@@ -4,6 +4,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { BuildState } from "./build-state.js";
 import type { ExpandedShowcase } from "./format.js";
 import { readJsonText } from "./json-text.js";
 import { SHOWCASE_FORMAT } from "./vocabulary.js";
@@ -91,7 +92,12 @@ export type DoctorFacts = {
   adminEmail: string | undefined;
   adminIsInstallationAdmin: boolean | null;
   runnerVersion: number;
-  conformanceAppBuilt: boolean;
+  /** The built web app against the code it is built from (the gate needs a fresh one). */
+  appBuild: BuildState;
+  /** Whether Playwright's browsers are installed; `null` when it could not be found out. */
+  playwrightReady: boolean | null;
+  /** Whether port 3000 is free for the gate's app; `null` when it could not be found out. */
+  port3000Free: boolean | null;
 };
 
 /** The doctor's report: one line each, with what to do when something is off. Never prints a key or an address other than the admin's. */
@@ -106,7 +112,9 @@ export function doctorLines(f: DoctorFacts): string[] {
     f.adminEmail === undefined
       ? "Admin: no --as <admin email> given, so it was not checked."
       : `Admin ${f.adminEmail} is an Installation Admin: ${f.adminIsInstallationAdmin === null ? "unknown (the database was not reached)" : f.adminIsInstallationAdmin ? "yes" : "NO"}`,
-    `Conformance app built (apps/web/.next): ${f.conformanceAppBuilt ? "yes" : "no (scripts/showcase-conformance-app.sh builds it; only --conformance needs it)"}`,
+    `Built app for the gate (apps/web/.next): ${f.appBuild.missing ? "not built; gate builds it" : f.appBuild.stale ? `STALE, ${f.appBuild.reason}; gate rebuilds it` : "fresh"}`,
+    `Playwright browsers for the gate: ${f.playwrightReady === null ? "unknown" : f.playwrightReady ? "installed" : "NOT INSTALLED (run: pnpm --filter @ziffr/web exec playwright install chromium)"}`,
+    `Port 3000 for the gate's app: ${f.port3000Free === null ? "unknown" : f.port3000Free ? "free" : "in use (the gate uses a running app only if it is current; otherwise stop it)"}`,
   ];
   const bad = [!f.supabaseUrlSet, !f.serviceKeySet, f.showcasesOn === false, f.adminIsInstallationAdmin === false].some(Boolean);
   lines.push(bad ? "Something above is not ready: fix it before showcase run." : `Status: ${mark(f.showcasesOn && f.supabaseUrlSet && f.serviceKeySet)}`);

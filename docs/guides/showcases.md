@@ -493,11 +493,14 @@ Copy one with `pnpm showcase new <folder> --from <example>`; it makes the brief 
 pnpm showcase new my-showcase --from fund      # a folder to start from
 pnpm showcase check my-showcase                # every mistake at once; repeat until clean
 pnpm showcase explain my-showcase              # what it builds, and what a person must connect
-pnpm showcase run my-showcase --as <admin email>
+pnpm showcase run my-showcase --as <admin email>    # the drafting loop: check, build, read back; no browser
+pnpm showcase gate my-showcase --as <admin email>   # the last step: run, then the browser check of the built app
 pnpm showcase doctor                           # why a run does not start: facts only, never a key
 ```
 
-`run` is for a person: it needs an Installation Admin's address and an Installation with Showcases switched on (`ZIFFR_SHOWCASES`). It checks, builds, reads the build back against the file, and prints a visit link for each made-up person. Each link opens once and must not be shared. `--id` names the Showcase (default: the folder's name); `--conformance` runs the conformance checks of the built app too.
+`run` is for a person: it needs an Installation Admin's address and an Installation with Showcases switched on (`ZIFFR_SHOWCASES`). It checks, builds, reads the build back against the file, and prints a visit link for each made-up person. Each link opens once and must not be shared. `--id` names the Showcase (default: the folder's name).
+
+Draft with `run`, as often as you change the file: it takes seconds and needs no browser. Finish with `gate` before you share a Showcase. `gate` does a `run`, then opens the built app in a real browser, signs in as every made-up person, and compares what each screen shows with the file. It prints a short report and ends with 1 on any difference. It needs the app built from the code you have now: `gate` rebuilds the app when the web app, the core or the Showcase kit changed since the last build (it says "rebuilding the app (core changed)"; `REBUILD=1` forces a build), and it needs Playwright's browsers and port 3000 free. Set `CONFORMANCE_WORKDIR` to your local Supabase work directory and `gate` builds, starts and stops the app itself. `run --conformance` is the same as `gate`. `doctor` says whether the built app is stale and whether the browsers and the port are ready.
 
 Change the file and run again: only a Workspace whose content changed is rebuilt. `pnpm showcase verify my-showcase --as <admin email>` names any difference, and `teardown` deletes only what carries this Showcase's mark.
 

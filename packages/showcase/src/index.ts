@@ -1,4 +1,5 @@
 // The Showcase kit (GLOSSARY: Showcase File): the format `ziffr.showcase/1`, its check, its vocabulary and its summary.
+export { APP_SOURCE_DIRS, buildState, decideBuild, newestSource, type BuildState } from "./build-state.js";
 export { checkShowcase, checkShowcaseText, type CheckOptions, type CheckResult, type Mistake } from "./check.js";
 export { expandLoops, type Origin } from "./expand.js";
 export { explain, metaLine } from "./explain.js";
