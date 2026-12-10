@@ -140,9 +140,9 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   const fromCatalog = catalogId === null ? null : (await db().from("catalog_metrics").select("id, workspace_id, tags").eq("id", catalogId).maybeSingle()).data;
   const fromCatalogId = fromCatalog && (fromCatalog.workspace_id === null || fromCatalog.workspace_id === actor.workspaceId) ? catalogId : null;
   let slug = slugify(name) || "metric";
-  // `offered` is a route under /metrics (an offered Metric page): a Metric never takes it as its slug.
-  if (slug === "offered") slug = "offered-metric";
   if (inDemoVisit(actor)) slug = visitorSlug(slug, randomBytes(3).toString("hex"));
+  // `offered` and `new` are routes under /metrics (an offered Metric page, the new-Metric form): a Metric never takes them as its slug (a visitor's slug already carries a suffix).
+  if (slug === "offered" || slug === "new") slug = `${slug}-metric`;
   const { data: clash } = await db().from("metrics").select("id").eq("slug", slug).eq("workspace_id", actor.workspaceId);
   if (clash?.length) slug = `${slug}-${Date.now().toString(36)}`;
   const format = pick(input.format, FORMATS, "number");
