@@ -67,4 +67,4 @@ A key sees exactly what the person who made it sees, no more. A Metric it may no
 | `groups.create`, `rename`, `remove`, `addMember`, `removeMember` | `POST /api/v1/groups`, `PATCH`, `DELETE /api/v1/groups/{id}`, `/members`: scope `groups:write` |
 | `people.addContact`, `setRole`, `remove`; `invitations.list`, `invite`, `link`, `revoke`, `resend`; `joinRequests.list`, `decide` | `/api/v1/people`, `/invitations`, `/join-requests`: scope `people:write` |
 
-Fields, limits and errors of each are in the [API reference](https://github.com/ziffr/ziffr/blob/next/docs/reference/api.md).
+Fields, limits and errors of each are in the [API reference](https://github.com/ziffr/ziffr/blob/main/docs/reference/api.md).
