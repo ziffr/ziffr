@@ -79,7 +79,7 @@ export function pageMetric(p: OfferedMetricPage): Metric {
   };
 }
 
-/** Counts in the reader's own Workspace, over what they may open (a Dashboard or Deck they cannot see is not counted). Throws on a failed read; the caller fails closed. */
+/** Counts in the reader's own Workspace, over what they may open (a Dashboard or Deck they cannot see is not counted). A failed read of the lists gives 0 (an undercount of the person's own Workspace, never a leak). */
 async function useOf(actor: Actor, id: number): Promise<OfferedUse> {
   const [boards, decks, canvas] = await Promise.all([visibleDashboards(actor.workspaceId, actor.personId), visibleDecks(actor.workspaceId, actor.personId), offeredOnMyCanvas(actor, [id])]);
   let dashboards = 0;

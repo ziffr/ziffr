@@ -83,7 +83,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   const teams = await teamsOffered(actor.workspaceId);
   // Numbers other Workspaces offer this one (spec 0100 ticket 12): the core answers null unless this is a member for themselves, Offers are on and there is a live Offer.
   // The archived view lists only this Workspace's own Metrics.
-  const offeredToMe = demo || sp.show === "archived" ? null : await listOfferedForPicker(actor);
+  const offeredToMe = demo || sp.show === "archived" ? null : await listOfferedForPicker(actor).catch(() => null);
   // Use in a spreadsheet (spec 0092): not in the demo, and not where an Owner switched Spreadsheet Links off.
   const spreadsheet = !demo && (await spreadsheetLinksOn(actor));
   // The Due and Late chips and the open-actions counts stream in behind the list (the list paints first); one failed read leaves the rows without marks.
