@@ -175,6 +175,16 @@ function dashboardRecord(index: number, d: { name: string; template?: string; wi
   };
 }
 
+/** The widgets as the Runner builds them today: one Metric of the Workspace each. A widget with an offered reference or a `metrics`
+ * list is checked by the file's `check` but is built by the Runner of spec 0100 ticket 11; until then the build says so and stops,
+ * rather than half-building (the Offers a file makes are built after the import, so nothing here could place it). */
+function ownWidgets(at: string, widgets: { metric?: string | undefined; metrics?: string[] | undefined; view?: string | undefined }[] | undefined): { metric: string; view?: string }[] | undefined {
+  return widgets?.map((w, j) => {
+    if (w.metric === undefined || w.metrics !== undefined || w.metric.includes("/")) throw new Error(`${at}.widgets[${j}]: a widget of offered Metrics, or of several Metrics, is not built yet (spec 0100 ticket 11); the file is valid, but the Runner cannot build it yet.`);
+    return { metric: w.metric, ...(w.view ? { view: w.view } : {}) };
+  });
+}
+
 /** The deck of the file as a record: slides of at most four widgets, laid out in a grid. The Metrics are the declared
  * widgets', or, for a Pack's Deck Template, the ones its Slots suggest that this Workspace has. The Pack's own slides are
  * made by the deck maker from today's values and are not copied: a Showcase shows the deck's Metrics, not its words. */
@@ -301,13 +311,13 @@ export function compileWorkspace(file: ExpandedShowcase, ws: ShowcaseWorkspace, 
   const ids = ws.metrics.map((m) => m.id);
   const dashboards: CompiledDashboard[] = [];
   (ws.dashboards ?? []).forEach((d, i) => {
-    const made = dashboardRecord(i, d, catalog, ids);
+    const made = dashboardRecord(i, { ...d, widgets: ownWidgets(`${at}.dashboards[${i}]`, d.widgets) }, catalog, ids);
     records.push(made.record);
     dashboards.push(made.shown);
   });
   const decks: CompiledDeck[] = [];
   (ws.decks ?? []).forEach((d, i) => {
-    const made = deckRecord(i, d, catalog, ids);
+    const made = deckRecord(i, { ...d, widgets: ownWidgets(`${at}.decks[${i}]`, d.widgets) }, catalog, ids);
     records.push(made.record);
     decks.push(made.shown);
   });
