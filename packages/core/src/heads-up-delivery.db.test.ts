@@ -173,6 +173,16 @@ describe("telling people by message", () => {
     expect(await messages(sara)).toEqual([]);
   });
 
+  it("makes no message about a calculated Metric over offered numbers (the Offer may be for members only)", async () => {
+    const { w, ben, ids, shareAll, on, messages } = await setup(["p0a", "p0b"]);
+    await shareAll(ben, ["p0a", "p0b"]);
+    await on(ben);
+    const flagged = await db().from("metrics").update({ uses_offered_inputs: true, offered_inputs: [{ metric: 1, offer: "00000000-0000-4000-8000-000000000001" }] }).eq("id", ids.p0a);
+    expect(flagged.error).toBeNull();
+    expect(await deliverHeadsUpsTo(w.id, ben)).toBe(0);
+    expect(await messages(ben)).toEqual([]);
+  });
+
   it("makes nothing for a person who switched Heads-ups off, who left, who is a Contact, or for the demo", async () => {
     const { w, sara, ben, shareAll, on, messages } = await setup();
     await shareAll(ben, ["p0a", "p0b"]);

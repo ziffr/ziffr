@@ -202,6 +202,22 @@ describe("an Access Key", () => {
   });
 });
 
+describe("an Access Key and an ordinary Derived Metric", () => {
+  it("is refused when it turns the formula into one over offered numbers the Offer does not allow", async () => {
+    const s = await setup({ allow: false });
+    const { secret } = await createAccessKey(s.member, { name: "Script", scopes: ["metrics:write", "metrics:read", "metrics:edit"], expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) });
+    const key = (await actorForKey(secret)) as KeyActor;
+    const base = (await must(db().from("metrics").insert({ slug: `base-${randomUUID().slice(0, 8)}`, name: "Base", owner_id: s.member.personId, workspace_id: s.targetId, unit: "", format: "number", decimals: 0, period: "month", submission_rule: "overwrite", polarity: "higher", sources: ["api"] }).select("id, slug").single())) as { id: number; slug: string };
+    const plain = await make(s.member, `{${base.slug}} + 1`, "Plain");
+    const slug = ((await must(db().from("metrics").select("slug").eq("id", plain.id).single())) as { slug: string }).slug;
+    const err = await updateMetricWithKey(key, slug, { formula: `{offered:${s.metric.id}} * 5` }).catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toContain("cannot be used in a calculation");
+    expect((err as Error).message).not.toMatch(/Zebra|Alder/);
+    expect(((await must(db().from("metrics").select("formula, uses_offered_inputs").eq("id", plain.id).single())) as { formula: string; uses_offered_inputs: boolean })).toEqual({ formula: `{${base.slug}} + 1`, uses_offered_inputs: false });
+  });
+});
+
 describe("changing a formula between offered inputs", () => {
   it("keeps both entries when it is switched from one Offer to another before any value exists", async () => {
     const s = await setup();

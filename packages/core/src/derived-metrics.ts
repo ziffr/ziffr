@@ -165,14 +165,25 @@ export async function setMetricFormula(actor: Actor, metricId: number, formula: 
   // switch to another Offer (with Beyond members on) can never open what the first one kept closed, and a switch to own numbers only keeps them all.
   let columns: Record<string, unknown> = offeredColumns(offered);
   if (m.uses_offered_inputs) {
-    const old = await db().from("metrics").select("offered_inputs").eq("id", m.id).eq("workspace_id", actor.workspaceId).maybeSingle();
-    if (old.error || !old.data) throw new Error("The formula could not be saved.");
-    const before = (Array.isArray(old.data.offered_inputs) ? old.data.offered_inputs : []) as { metric?: number; offer?: string }[];
-    const merged = [...before, ...offeredColumns(offered).offered_inputs.filter((e) => !before.some((b) => b.offer === e.offer && b.metric === e.metric))];
-    columns = { uses_offered_inputs: true, offered_inputs: merged };
+    // Merged against the entries as they are NOW: the update only applies where they are still those (compare-and-set), else it is read and
+    // merged again, so two changes at once cannot drop an entry (one that is dropped would lose the audience of values built from its Offer).
+    let saved = false;
+    for (let attempt = 0; attempt < 3 && !saved; attempt++) {
+      const old = await db().from("metrics").select("offered_inputs").eq("id", m.id).eq("workspace_id", actor.workspaceId).maybeSingle();
+      if (old.error || !old.data) throw new Error("The formula could not be saved.");
+      const before = (Array.isArray(old.data.offered_inputs) ? old.data.offered_inputs : []) as { metric?: number; offer?: string }[];
+      const merged = [...before, ...offeredColumns(offered).offered_inputs.filter((e) => !before.some((b) => b.offer === e.offer && b.metric === e.metric))];
+      const cas = await db().from("metrics").update({ formula: next, inputs_checked: true, uses_offered_inputs: true, offered_inputs: merged }).eq("id", m.id).eq("workspace_id", actor.workspaceId).eq("offered_inputs", JSON.stringify(old.data.offered_inputs)).select("id");
+      if (cas.error) throw new Error("The formula could not be saved.");
+      saved = (cas.data ?? []).length > 0;
+    }
+    if (!saved) throw new Error("The formula could not be saved. Try again in a moment.");
+    columns = {};
   }
-  const { error } = await db().from("metrics").update({ formula: next, inputs_checked: true, ...columns }).eq("id", m.id).eq("workspace_id", actor.workspaceId);
-  if (error) throw new Error("The formula could not be saved.");
+  if (!m.uses_offered_inputs) {
+    const { error } = await db().from("metrics").update({ formula: next, inputs_checked: true, ...columns }).eq("id", m.id).eq("workspace_id", actor.workspaceId);
+    if (error) throw new Error("The formula could not be saved.");
+  }
   await recordVersion("metric", m.id, actor.personId, { message: "Changed its formula" });
   await audit(actor, { kind: "metric.details_changed", object: { type: "metric", id: m.id, name: m.name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null, details: { fields: ["formula"] } });
 }

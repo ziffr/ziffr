@@ -52,11 +52,11 @@ declare m metrics%rowtype; n int := 0;
 begin
   if jsonb_typeof(p_rows) is distinct from 'array' then return 0; end if;
   select * into m from metrics where id = p_metric and workspace_id = p_workspace for update;
-  if not found or not m.uses_offered_inputs or m.formula is null or m.archived_at is not null then return 0; end if;
+  if not found or not m.uses_offered_inputs or m.formula is null or m.archived_at is not null then update metrics set calculation_queued_at = null where id = p_metric; return 0; end if;
   if not exists (select 1 from workspaces w where w.id = p_workspace and w.accepts_offers
-       and w.id <> 'd3e00000-0000-4000-8000-000000000001' and w.practice_for is null and w.trial_ends_at is null) then return 0; end if;
-  if not exists (select 1 from installation_settings s where s.name = 'ZIFFR_OFFERS' and lower(trim(s.value)) in ('true', '1', 'yes')) then return 0; end if;
-  if jsonb_typeof(m.offered_inputs) is distinct from 'array' or jsonb_array_length(m.offered_inputs) = 0 then return 0; end if;
+       and w.id <> 'd3e00000-0000-4000-8000-000000000001' and w.practice_for is null and w.trial_ends_at is null) then update metrics set calculation_queued_at = null where id = p_metric; return 0; end if;
+  if not exists (select 1 from installation_settings s where s.name = 'ZIFFR_OFFERS' and lower(trim(s.value)) in ('true', '1', 'yes')) then update metrics set calculation_queued_at = null where id = p_metric; return 0; end if;
+  if jsonb_typeof(m.offered_inputs) is distinct from 'array' or jsonb_array_length(m.offered_inputs) = 0 then update metrics set calculation_queued_at = null where id = p_metric; return 0; end if;
   -- Every Offer behind a formula input is read again and LOCKED (FOR SHARE: a withdrawal waits until this write is done), with its source side:
   -- the source Metric is there and not archived, the source Workspace is an ordinary one, the Offer is live, to this Workspace, and allows
   -- calculations. An entry left over from an earlier formula (its Metric is not in the formula any more) is not an input and is not looked at.
@@ -70,7 +70,7 @@ begin
             join metrics sm on sm.id = o.metric_id and sm.workspace_id = o.source_workspace_id and sm.archived_at is null
             join workspaces sw on sw.id = o.source_workspace_id and sw.id <> 'd3e00000-0000-4000-8000-000000000001' and sw.practice_for is null and sw.trial_ends_at is null
            where e->>'metric' = d.mid and o.target_workspace_id = p_workspace and o.metric_id = d.mid::int
-             and o.withdrawn_at is null and o.allow_calculations)) then return 0; end if;
+             and o.withdrawn_at is null and o.allow_calculations)) then update metrics set calculation_queued_at = null where id = p_metric; return 0; end if;
   perform set_config('ziffr.calculated_write', 'on', true);
   insert into observations (id, metric_id, period_start, value, value_sealed, submitter_id, source, workspace_id)
     select (r->>'id')::bigint, p_metric, (r->>'period')::date, (r->>'value')::numeric, r->>'value_sealed', null, 'calculated', p_workspace

@@ -29,10 +29,10 @@ export async function recomputeCalculatedMetric(metricId: number): Promise<Calcu
   if (!row.data) return { written: 0, reason: "not-live" };
   const ws = row.data.workspace_id as string;
   // A Metric that is not live is not waiting for anything: the "Updating" mark goes, so no tile says so for ever.
-  const notLive = async (): Promise<CalculatedRun> => {
-    await db().from("metrics").update({ calculation_queued_at: null }).eq("id", metricId).not("calculation_queued_at", "is", null);
-    return { written: 0, reason: "not-live" };
-  };
+  const clearMark = async () => { await db().from("metrics").update({ calculation_queued_at: null }).eq("id", metricId).not("calculation_queued_at", "is", null); };
+  const notLive = async (): Promise<CalculatedRun> => { await clearMark(); return { written: 0, reason: "not-live" }; };
+  // Not ready (the owner is no member, an own input is itself calculated): nothing to wait for either, so the mark goes too.
+  const notReady = async (): Promise<CalculatedRun> => { await clearMark(); return { written: 0, reason: "not-ready" }; };
   const m = (await getMetrics(ws)).find((x) => x.id === metricId);
   if (!m || !m.uses_offered_inputs || !m.formula || m.archived_at) return notLive();
   // The Workspace is an ordinary one that accepts Offers, and Offers are on (the demo, a Practice and a Trial Workspace never compute).
@@ -51,7 +51,7 @@ export async function recomputeCalculatedMetric(metricId: number): Promise<Calcu
   const member = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", m.owner_id).maybeSingle();
   if (member.error) throw new Error("A calculated Metric could not be read.");
   const role = member.data?.role as Actor["role"] | undefined;
-  if (!role || role === "guest") return { written: 0, reason: "not-ready" };
+  if (!role || role === "guest") return notReady();
   const read = await readOfferedMetrics({ personId: m.owner_id, workspaceId: ws, role }, ids, "member");
   if (ids.some((id) => !read[id])) return notLive();
 
@@ -59,7 +59,7 @@ export async function recomputeCalculatedMetric(metricId: number): Promise<Calcu
   for (const id of ids) columns.set(offeredKey(id), new Map(read[id]!.series.map((p) => [p.period, p.value])));
   const all = await getMetrics(ws);
   const own = formulaInputs(m.formula).filter((s) => !columns.has(s)).map((s) => all.find((x) => x.slug === s));
-  if (own.some((x) => !x || x.formula || x.total)) return { written: 0, reason: "not-ready" };
+  if (own.some((x) => !x || x.formula || x.total)) return notReady();
   const ownIds = own.map((x) => x!.id);
   if (ownIds.length) {
     // Own numbers count once they are final, as the offered ones are: a period waiting for approval is left out.
