@@ -34,7 +34,7 @@ describe("the daily lead digest", () => {
     expect(t.sent).toHaveLength(1);
     const m = t.sent[0], body = m.text as string;
     expect(m.subject).toBe("Ziffr chat: 2 new leads");
-    expect(m.html).toBeUndefined();
+    expect(typeof m.html).toBe("string");
     expect(body).toContain("a@acme.example (business address)");
     expect(body).toContain("asked for a follow-up");
     expect(body).toContain("b@gmail.example (free mail address)");
@@ -72,8 +72,8 @@ describe("the daily lead digest", () => {
     expect(body).toContain("hi Bcc: x@y.z <script>alert(1)</script>");
     expect(body.split("\n").some((l) => l.startsWith("Bcc:"))).toBe(false);
     expect(body).not.toContain("x".repeat(501));
-    expect(m.html).toBeUndefined();
-    expect(JSON.stringify({ ...m, text: undefined })).not.toContain("Bcc: x@y.z");
+    expect(typeof m.html).toBe("string");
+    expect(JSON.stringify({ ...m, text: undefined, html: undefined, attachments: undefined })).not.toContain("Bcc: x@y.z");
     expect(m.subject).toBe("Ziffr chat: 2 new leads");
     expect(m.to).toEqual([{ address: "owner@example.org", name: "" }]);
   });

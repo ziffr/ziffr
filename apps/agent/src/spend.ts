@@ -5,7 +5,9 @@
 import type { DatabaseSync } from "node:sqlite";
 import { positiveNumber } from "./config.ts";
 import { dayOf } from "./limits.ts";
+import { logoAttachment } from "./booking-mail.ts";
 import type { MailTransport } from "./lead-digest.ts";
+import { burnAlertHtml } from "./owner-mail-html.ts";
 
 const HOUR = 3_600_000, DAY = 86_400_000;
 
@@ -55,19 +57,31 @@ function creditsLeft(db: DatabaseSync, credit: CreditBalance | null): number | n
 const money = (n: number): string => `$${n.toFixed(2)}`;
 const pct = (a: number, b: number): number => (b > 0 ? Math.round((a / b) * 100) : 0);
 
+/** The numbers behind the cost lines, for the HTML table; `lowCreditUsd` is the threshold, set only when the estimate is below it. */
+export interface CostFigures { yesterdayChats: number; yesterdayCalls: number; todayUsd: number; monthUsd: number; totalUsd: number; allChats: number; credit: CreditBalance | null; creditsLeft: number | null; lowCreditUsd: number | null }
+
+/** Reads the figures the daily mail shows after the "yesterday" line. */
+export function costFigures(db: DatabaseSync, s: SpendSettings, nowMs: number): CostFigures {
+  const y = dayFigures(db, dayOf(nowMs - DAY)), left = creditsLeft(db, s.credit);
+  return { yesterdayChats: y.chats, yesterdayCalls: y.calls, todayUsd: one(db, "SELECT SUM(cost_usd) AS v FROM daily WHERE day = ?", dayOf(nowMs)),
+    monthUsd: spentFrom(db, dayOf(nowMs).slice(0, 8) + "01"), totalUsd: spentFrom(db, "0000-00-00"), allChats: one(db, "SELECT COUNT(DISTINCT session) AS v FROM usage"),
+    credit: s.credit, creditsLeft: left, lowCreditUsd: left !== null && left < s.lowCreditUsd ? s.lowCreditUsd : null };
+}
+
 /** The lines the daily mail adds after the "yesterday" line: yesterday's chats and calls, today so far, month to date, total, average per chat, credits. */
 export function costLines(db: DatabaseSync, s: SpendSettings, nowMs: number): string[] {
-  const y = dayFigures(db, dayOf(nowMs - DAY)), today = one(db, "SELECT SUM(cost_usd) AS v FROM daily WHERE day = ?", dayOf(nowMs));
-  const month = spentFrom(db, dayOf(nowMs).slice(0, 8) + "01"), total = spentFrom(db, "0000-00-00");
-  const allChats = one(db, "SELECT COUNT(DISTINCT session) AS v FROM usage");
-  const out = [`Yesterday: ${y.chats} chat${y.chats === 1 ? "" : "s"}, ${y.calls} model call${y.calls === 1 ? "" : "s"}.`,
-    `Today so far: ${money(today)} of the daily cap of ${money(s.capUsd)} (${pct(today, s.capUsd)}% used).`,
-    `Month to date: ${money(month)}. Total since start: ${money(total)}.`,
-    `Average cost per chat: ${allChats ? money(total / allChats) : "no chats yet"} (${allChats} chat${allChats === 1 ? "" : "s"} since start).`];
-  const left = creditsLeft(db, s.credit);
-  if (s.credit && left !== null) {
-    out.push(`Estimated credits left: ${money(left)} (balance ${money(s.credit.balanceUsd)} on ${s.credit.asOf} minus ${money(s.credit.balanceUsd - left)} this service spent since; other uses of the same key are not counted).`);
-    if (left < s.lowCreditUsd) out.push(`ATTENTION: low credit. The estimate is below ${money(s.lowCreditUsd)}; top up in the Anthropic Console.`);
+  return costLinesFrom(costFigures(db, s, nowMs), s);
+}
+
+/** The same lines from figures already read. */
+function costLinesFrom(f: CostFigures, s: SpendSettings): string[] {
+  const out = [`Yesterday: ${f.yesterdayChats} chat${f.yesterdayChats === 1 ? "" : "s"}, ${f.yesterdayCalls} model call${f.yesterdayCalls === 1 ? "" : "s"}.`,
+    `Today so far: ${money(f.todayUsd)} of the daily cap of ${money(s.capUsd)} (${pct(f.todayUsd, s.capUsd)}% used).`,
+    `Month to date: ${money(f.monthUsd)}. Total since start: ${money(f.totalUsd)}.`,
+    `Average cost per chat: ${f.allChats ? money(f.totalUsd / f.allChats) : "no chats yet"} (${f.allChats} chat${f.allChats === 1 ? "" : "s"} since start).`];
+  if (f.credit && f.creditsLeft !== null) {
+    out.push(`Estimated credits left: ${money(f.creditsLeft)} (balance ${money(f.credit.balanceUsd)} on ${f.credit.asOf} minus ${money(f.credit.balanceUsd - f.creditsLeft)} this service spent since; other uses of the same key are not counted).`);
+    if (f.lowCreditUsd !== null) out.push(`ATTENTION: low credit. The estimate is below ${money(f.lowCreditUsd)}; top up in the Anthropic Console.`);
   } else out.push("Credit balance: not set (Anthropic shows it only in the Console; set CREDIT_BALANCE_USD and CREDIT_BALANCE_AS_OF to get an estimate here).");
   return out;
 }
@@ -93,8 +107,8 @@ function burnReasons(db: DatabaseSync, s: SpendSettings, nowMs: number): Array<{
 }
 
 /** The plain-text body: the numbers, how to switch the chat off and on, and the cap that stops it anyway. */
-function renderBurnAlert(why: string, s: SpendSettings): { subject: string; text: string } {
-  return { subject: `ALERT: Ziffr chat is spending fast (${why})`, text: [
+export function renderBurnAlert(why: string, s: SpendSettings): { subject: string; text: string; html: string } {
+  return { html: burnAlertHtml(why, s.capUsd), subject: `ALERT: Ziffr chat is spending fast (${why})`, text: [
     "Hello,", "", `the Ziffr chat service: ${why}.`, "",
     "To switch the chat off now (no restart needed):", "  docker exec ziffr-agent-agent-1 touch /data/OFF",
     "To switch it on again:", "  docker exec ziffr-agent-agent-1 rm /data/OFF", "",
@@ -108,8 +122,8 @@ export async function runBurnAlerts(db: DatabaseSync, transport: MailTransport, 
   for (const { reason, why } of burnReasons(db, s, nowMs)) {
     const last = db.prepare("SELECT last_sent FROM owner_alerts WHERE reason = ?").get(reason) as { last_sent: number } | undefined;
     if (last && nowMs - last.last_sent < ALERT_COOLDOWN_MS) continue;
-    const { subject, text } = renderBurnAlert(why, s);
-    await transport.sendMail({ from: cfg.from, to: cfg.to, subject, text });
+    const { subject, text, html } = renderBurnAlert(why, s);
+    await transport.sendMail({ from: cfg.from, to: cfg.to, subject, text, html, attachments: [logoAttachment()] });
     db.prepare("INSERT INTO owner_alerts (reason, last_sent) VALUES (?, ?) ON CONFLICT(reason) DO UPDATE SET last_sent = excluded.last_sent").run(reason, nowMs);
     sent++;
   }
