@@ -1,18 +1,18 @@
 // The print page of a deck Ziffr makes (GLOSSARY: Deck, Slide; spec 0069): its slides, one to a page, for the browser to
 // print or save as PDF. Visibility: drawn from the core's readDeck alone, so a person gets the slides and numbers they
-// may see, as in the presentation.
+// may see, as in the presentation, except that an Offered Metric is read as `beyond` (a file leaves Ziffr, spec 0100 decision 9).
 import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Forbidden, Refused } from "@ziffr/core/actor";
 import { readDeck } from "@ziffr/core/deck-read";
-import { drawMadeDeck } from "@/decks/slides/made-drawing";
+import { drawMadeDeckFile } from "@/decks/slides/made-drawing";
 import { currentActor } from "@/lib/viewer";
 import { getToday } from "@/lib/data";
 import { PrintSlides } from "./print-slides";
 
 // Visibility: null wherever readDeck refuses, so neither the page nor its title tells of a deck.
-const readFor = cache(async (id: number) => readDeck(await currentActor(), id).catch((err) => {
+const readFor = cache(async (id: number) => readDeck(await currentActor(), id, { forFile: true }).catch((err) => {
   if (err instanceof Forbidden || err instanceof Refused) return null;
   throw err;
 }));
@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function DeckPrintPage({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
   const read = await readFor(id);
-  const drawing = read && drawMadeDeck(read, await getToday(), { offeredExport: true });
+  const drawing = read && drawMadeDeckFile(read, await getToday());
   if (!read || !drawing) notFound();
   // Someone who may only view has no deck page to go back to.
   return <PrintSlides id={id} name={read.deck.name} drawing={drawing} back={read.deck.role === "viewer" ? "/decks" : `/decks/${id}/slides`} />;

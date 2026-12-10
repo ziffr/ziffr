@@ -413,3 +413,23 @@ describe("a Guest of the target, end to end", () => {
     await expect(readDeck(guest, deck)).rejects.toBeInstanceOf(Forbidden);
   });
 });
+
+describe("a Deck read for a file (PDF, PowerPoint) is beyond members, like a View Link (spec 0100 decision 9, owner decision 2026-12-10)", () => {
+  it("leaves an offered slide out with a count while the switch is off, carries the number without a source name or an owner while it is on, and the screen's read is not changed", async () => {
+    const s = await setup();
+    const deck = await makeDeckFromDashboard(s.mine, s.board);
+    // Off: the file holds nothing of the number; the slide goes, counted. The member's own screen read still has it.
+    const off = await readDeck(s.mine, deck, { forFile: true });
+    expect(JSON.stringify(off)).not.toContain(NAME);
+    expect(off.leftOut).toBeGreaterThan(0);
+    expect(JSON.stringify(await readDeck(s.mine, deck))).toContain(NAME);
+    // On: the number is in the file's read, with what an Offer carries and nothing inside-only.
+    await s.flip(true);
+    const on = await readDeck(s.mine, deck, { forFile: true });
+    carries(s, on, true);
+    expect(on.leftOut).toBe(0);
+    // Off again: gone.
+    await s.flip(false);
+    expect(JSON.stringify(await readDeck(s.mine, deck, { forFile: true }))).not.toContain(NAME);
+  });
+});
