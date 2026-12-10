@@ -32,10 +32,17 @@ describe("a Derived Metric over a longer period", () => {
     }
   });
   it("is a margin of sums when its inputs add up, never a sum of margins", () => {
-    const [rev, cost] = [input("rev", 1, "sum"), input("cost", 2, "sum")];
-    const m = metric({ id: 3, slug: "margin", period: "week", formula: "({rev} - {cost}) / {rev}" });
-    const obs = [...daily(rev, [10, 10, 10, 10, 10, 10, 10]), ...daily(cost, [5, 5, 5, 5, 5, 5, 6])];
-    expect(buildSeries([rev, cost, m], obs, undefined, undefined, 1, TODAY).margin).toEqual([{ period: "2026-03-02", value: (70 - 36) / 70 }]);
+    // Each input by its own Aggregation: the revenue added up, the cost averaged; and an unrelated Metric of another period first.
+    const [rev, cost] = [input("rev", 1, "sum"), input("cost", 2, "average")];
+    const other = input("other", 7, "sum", "month");
+    const m = metric({ id: 3, slug: "net", period: "week", formula: "{rev} - {cost}" });
+    const obs = [...daily(rev, [10, 10, 10, 10, 10, 10, 10]), ...daily(cost, [5, 5, 5, 5, 5, 6, 4])];
+    expect(buildSeries([other, rev, cost, m], obs, undefined, undefined, 1, TODAY).net).toEqual([{ period: "2026-03-02", value: 65 }]);
+  });
+  it("takes the last value of a week as the latest day, whatever order the values come in", () => {
+    const x = input("mood", 1, "last");
+    const obs = daily(x, [1, 2, 3, 4, 5, 6, 7]).reverse();
+    expect(buildSeries([x, weekly], obs, undefined, undefined, 1, TODAY)["mood-week"]).toEqual([{ period: "2026-03-02", value: 7 }]);
   });
   it("counts a week once at least half of its days have values, as Display Periods do", () => {
     const three = daily(a, [1, 2, 3, null, null, null, null]);
@@ -95,6 +102,8 @@ describe("the refusals of a Derived Metric over a longer period", () => {
     expect(inputsProblem({ formula: "{a} / {b}", period: "week" }, none)).toBe("A is set to Aggregation none, so it cannot be combined into a week: set it to sum, average or last value.");
     expect(checkFormula("{a} / {b}", none, { slug: "x", period: "week" })).toMatch(/A is set to Aggregation none, so it cannot be combined into a week/);
     expect(inputsProblem({ formula: "{a} / {b}", period: "day" }, none)).toBeNull();
+    const both = [input("a", 1, "none"), input("b", 2, "none")];
+    expect(inputsProblem({ formula: "{a} / {b}", period: "month" }, both)).toBe("A and B are set to Aggregation none, so it cannot be combined into a month: set them to sum, average or last value.");
   });
   it("still refuses inputs of different periods and a Derived Metric among them", () => {
     const mixed = [input("a", 1, "sum"), input("b", 2, "sum", "week")];

@@ -325,6 +325,8 @@ Mutation testing changes the code on purpose and expects a test to fail. A chang
 - `src/methods/t-curve.ts` · ArithmeticOperator · The switch to the direct tail: it only picks between two routes that agree to 1e-14 where a tail is above 1e-3, so a threshold a little lower gives the same chances.
 - `src/methods/bridge.ts` · EqualityOperator · The size of a fraction for ordering parts: a fraction of 0 has the size 0 whether it is read as negative or not.
 - `src/correlation.ts` · EqualityOperator · The sign word of a correlation: an r of 0 is "no clear" before the sign is named, so `r >= 0` and `r > 0` never differ.
+- `src/periods.ts` · EqualityOperator · Which span a period counts in: a week, the only period that straddles two spans, has 7 days and cannot split evenly, so `>=` and `>` give the same span.
+- `src/series.ts` · ConditionalExpression · A Derived Metric over a longer period: a span without a value reads as missing (NaN) in `derivedSeries` whether or not it is kept.
 - `src/display-periods.ts` · ConditionalExpression · A Derived Metric's value over a span: `evaluate` gives none for a formula missing an input, so stopping at the first input without a value only saves the work.
 - `src/display-periods.ts` · EqualityOperator · A span to date is cut at the latest value: a latest value on the span's last day cuts it on that day with `<=` and `<` alike.
 - `src/display-periods.ts` · ArrayDeclaration · A widget's targets without a Target Series: targetsBy keeps only targets on a Metric period's first day, so a list holding anything else is the empty list.

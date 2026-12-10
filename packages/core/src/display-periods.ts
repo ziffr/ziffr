@@ -5,7 +5,7 @@ import { exactTotal } from "./exact";
 import { inCondensed, partOfCondensed, partOfPoint, targetOfParts, valueOfParts, type CondensedPoint, type CondensedSpan, type Part } from "./condensed-parts";
 import { format } from "date-fns";
 import { evaluate, formulaInputs, inputsNotCombined, inputsProblem, rangeNumber, targetInputs, usesPrevious } from "./formula";
-import { isLonger, isPeriodStart, RANK_OF as RANK, periodEnd, periodLabel, periodsBetween, periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
+import { isLonger, isPeriodStart, periodEnd, periodLabel, periodsBetween, periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
 import type { CanvasData, Metric, Point, TemplateId } from "./types";
 
 /** A period a widget shows a Metric by: its own, or a longer one (GLOSSARY: Display Period). */
@@ -86,7 +86,7 @@ export function combines(metric: Pick<Metric, "formula" | "aggregation" | "total
 
 /** The Display Periods longer than a Metric's own, shortest first (a monthly Metric: quarter, half-year, year). */
 export function displayPeriodsFor(period: Span): DisplayPeriod[] {
-  return ORDER.filter((d) => RANK[d] > RANK[period]);
+  return ORDER.filter((d) => isLonger(d, period));
 }
 
 export { isLonger };

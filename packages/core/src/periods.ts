@@ -36,12 +36,10 @@ export const PERIOD_LABEL: Record<Period, string> = { day: "Daily", week: "Weekl
 /** How the period that is running now is called in a question: "What's the number for Revenue this quarter?" */
 export const CURRENT_PERIOD: Record<Period, string> = { day: "today", week: "this week", month: "this month", quarter: "this quarter", year: "this year" };
 
-/** How long each span is, for comparing: a higher number is a longer span. */
-export const RANK_OF: Record<Span, number> = { day: 0, week: 1, month: 2, quarter: 3, half: 4, year: 5 };
-
 /** Whether a span is longer than another. */
 export function isLonger(a: Span, b: Span): boolean {
-  return RANK_OF[a] > RANK_OF[b];
+  const order: Span[] = ["day", "week", "month", "quarter", "half", "year"];
+  return order.indexOf(a) > order.indexOf(b);
 }
 
 // Months per span from a quarter up; a day, week or month is not counted in months.
@@ -117,9 +115,10 @@ export function owningStart(start: string, own: Span, span: Span, yearStart: Yea
   const first = periodStart(start, span, yearStart);
   const end = periodEnd(start, own);
   const last = periodStart(end, span, yearStart);
-  if (first === last) return first;
+  // Within one span `last` is `first`, and no day of the period lies in an earlier one: that span.
   const inFirst = differenceInCalendarDays(parseISO(last), parseISO(start));
   const all = differenceInCalendarDays(parseISO(end), parseISO(start)) + 1;
+  // Stryker disable next-line EqualityOperator: a week (the only period that straddles two spans) has 7 days and cannot split evenly; the tie rule is the spec's.
   return inFirst * 2 >= all ? first : last;
 }
 
