@@ -41,6 +41,7 @@ if [ "$status" -eq 124 ]; then
   # Not a failure: a change under the arithmetic every calculation builds on (exact.ts) makes thousands of mutants run again,
   # more than a pull request should wait for. The author's per-file mutation results go in the pull request, and the nightly
   # run (numbers.yml) mutates every module and reports a survivor.
+  # TODO: turn this into a failure only once #2494 shows that a timeout cannot make unrelated pull requests red and the nightly mutation run (#2502) is green.
   echo "::warning::Mutation testing of $modules did not finish in $(( budget / 60 )) minutes, the most a pull request waits. The nightly run mutates every module; see docs/guides/calculation-tests.md."
   exit 0
 fi
