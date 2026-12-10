@@ -27,6 +27,8 @@ export type DeckDrawingInput = {
   data: CanvasData;
   /** By slide id, what a `snapshot` slide is drawn from instead of `data`: the numbers its Snapshot kept (spec 0061). */
   kept?: Record<string, KeptNumbers>;
+  /** By slide id, whose Offered Metrics the slide shows ("Alder"): its source line then ends "Offered by Alder" (spec 0100 ticket 4). */
+  offeredBy?: Record<string, string>;
   theme: { tokens: ThemeTokens; slides: ThemeSlides };
   /** The deck's own footer words; absent or null: the Theme's. */
   footer?: string | null;
@@ -148,7 +150,8 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
     const { kept } = s;
     const asked = kept ? s.type.fill(s.source, kept.data, { ...facts, period: kept.period, today: kept.data.today ?? facts.today }) : s.type.fill(s.source, input.data, facts);
     // Under a Snapshot Part stands what its numbers are as of, in place of the live source line.
-    const filled = kept ? { ...asked, source: kept.line } : asked;
+    const by = input.offeredBy?.[s.source.id];
+    const filled = kept ? { ...asked, source: kept.line } : by && !("cannot" in asked) ? { ...asked, source: [asked.source, `Offered by ${by}`].filter(Boolean).join(" · ") } : asked;
     // A template's worded headline reads only the slide's own listed Metrics, and none where one of them is not there.
     const listed = s.source.says && !("cannot" in filled) ? listedData(s.source, input.data) : null;
     const said = listed ? worded(s.source.says!, listed.metrics, listed.data) : null;

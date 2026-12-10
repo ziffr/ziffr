@@ -28,6 +28,10 @@ export type ReadDeck = {
   leftOut: number;
   /** How many of the left-out slides list an Offered Metric that is no longer available to this person: they read "No longer available" (spec 0088 D5). */
   offeredGone: number;
+  /** How many of the left-out slides list more Offered Metrics than a Deck may hold (20): a Deck saved over the cap before shows its first 20 and says so. */
+  tooMany: number;
+  /** By slide id, the names of the Workspaces whose Offered Metrics the slide shows now ("Alder, Birch"): for the "Offered by" line. Only slides that are drawn have an entry. */
+  offeredBy: Record<string, string>;
   /** By slide id, what each `snapshot` slide sent is drawn from: the kept numbers of its Metrics only. A `snapshot` slide
    * without an entry here is of a deleted Snapshot. The description itself never names a Metric of a Snapshot. */
   kept?: Record<string, KeptDrawn>;
@@ -123,6 +127,12 @@ export async function readDeck(actor: Actor, id: number): Promise<ReadDeck> {
     data: inFontSet(withOffered(cutTo(full, new Set(describedMetricIds(kept)), themeId), off, new Set(describedMetricIds(kept))), fontPick, full.teamFontSet),
     leftOut: sent.length - slides.length,
     offeredGone: sent.filter((s) => !slides.includes(s) && s.metrics.some((m) => off?.gone.has(m))).length,
+    // Over the cap of 20 distinct Offered Metrics (read live, in slide order) the slides past it are left out whole, as one gone is.
+    tooMany: sent.filter((s) => !slides.includes(s) && !s.metrics.some((m) => off?.gone.has(m)) && s.metrics.some((m) => off?.tiles[m]?.state === "too_many")).length,
+    offeredBy: Object.fromEntries(slides.flatMap((s) => {
+      const names = [...new Set(s.metrics.flatMap((m) => { const t = off?.tiles[m]; return t?.state === "available" ? [t.metric.source_workspace_name] : []; }))];
+      return names.length ? [[s.id, names.join(", ")]] : [];
+    })),
   };
 }
 

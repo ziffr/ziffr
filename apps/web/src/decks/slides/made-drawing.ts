@@ -14,7 +14,7 @@ import { plainTheme } from "../file/plain";
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 /** What a drawing is made from: of readDeck's answer, the deck's own words and choices and its slides' data. */
-type Drawable = { deck: Pick<ReadDeck["deck"], "name" | "themeId" | "footer" | "description">; data: ReadDeck["data"]; kept?: ReadDeck["kept"] };
+type Drawable = { deck: Pick<ReadDeck["deck"], "name" | "themeId" | "footer" | "description">; data: ReadDeck["data"]; kept?: ReadDeck["kept"]; offeredBy?: ReadDeck["offeredBy"] };
 
 /** The latest period any Metric of the slides that are shown has a value for, written as the period of the first of
  * them. A hidden slide's Metric does not count: nothing of a hidden slide reaches the cover or a file. */
@@ -47,6 +47,7 @@ export function drawMadeDeck(read: Drawable, today: string, { plain, ...file }: 
     subtitle: description.subtitle,
     slides: description.slides,
     data: read.data,
+    ...(read.offeredBy ? { offeredBy: read.offeredBy } : {}),
     ...(read.kept ? { kept: Object.fromEntries(Object.entries(read.kept).map(([slideId, k]) => [slideId, { type: k.type, metrics: k.metrics, options: k.options, data: k.data, title: k.title, line: `Numbers as of ${formatDate(k.takenAt)} · ${k.name}, ${k.label}`, period: k.label }])) } : {}),
     theme: plain ? plainTheme(look) : look,
     footer: read.deck.footer,

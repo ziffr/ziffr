@@ -17,7 +17,7 @@ vi.mock("./slot-fills", () => ({ SlotFills: () => null }));
 import { NewDeckFromTemplate } from "./new-deck-dialog";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const template = (id: number, name: string, made: boolean) => ({ id, name, made, slides: 3, slots: [], description: "", owner_id: "me" }) as DeckTemplateSummary;
+const template = (id: number, name: string, made: boolean) => ({ id, name, made, slides: 3, slots: [], offeredRefused: [], description: "", owner_id: "me" }) as DeckTemplateSummary;
 let host: HTMLElement; let root: Root;
 const show = async (templates: DeckTemplateSummary[]) => {
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);

@@ -22,6 +22,8 @@ const ALLOWED = new Set([
   "packages/core/src/heads-ups.ts", // the scan and list ask heads-up-offered; the type of an offered Metric only
   "packages/core/src/offered-copies.ts", // copies (spec 0088 ticket 6): who keeps offered numbers in a Snapshot, how a Deck reads them live
   "packages/core/src/snapshots.ts", // type of a kept tile only; the readers of a person alone put offered numbers back (offeredKeptFor)
+  "packages/core/src/offered-deck.ts", // Deck rules (spec 0100 ticket 4): tells offered ids from own ones and reads the fills as `member` only
+  "packages/core/src/deck-write.ts", // making a Deck from a template or Dashboard: offered ids go through offered-deck.ts, members only
   "packages/core/src/types.ts", // the type of the block only
   "apps/web/src/components/dashboard-view.tsx", // a person's own Dashboard page: audience member
   "apps/web/src/views/offered-tile.tsx", // draws a tile, type only
@@ -59,7 +61,7 @@ describe("who may read Offered Metrics", () => {
     const users = [...walk(join(root, "packages")), ...walk(join(root, "apps"))]
       .filter((f) => /offered-copies/.test(readFileSync(f, "utf8")))
       .map((f) => relative(root, f));
-    expect(users.filter((f) => !["packages/core/src/snapshots.ts", "packages/core/src/deck-read.ts", "packages/core/src/deck-write.ts", "packages/core/src/offered-copies.ts",
+    expect(users.filter((f) => !["packages/core/src/snapshots.ts", "packages/core/src/deck-read.ts", "packages/core/src/deck-write.ts", "packages/core/src/offered-copies.ts", "packages/core/src/offered-deck.ts",
       // Spec 0088 ticket 7: a link reads copies and Decks only as `beyond` (switch on at copy time and now), through these two.
       "packages/core/src/offered-beyond.ts", "packages/core/src/view-links.ts"].includes(f))).toEqual([]);
   });

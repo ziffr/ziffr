@@ -18,6 +18,8 @@ const read = (themes: Theme[], hidden = false): ReadDeck => ({
   data: { ...DECK.data, themes },
   leftOut: 0,
   offeredGone: 0,
+  tooMany: 0,
+  offeredBy: {},
 });
 
 describe("a deck Ziffr made, drawn for the screen", () => {

@@ -18,6 +18,8 @@ import { LayoutTemplate } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { DECK_OFFERED_REFUSED, MAX_OFFERED_PER_DECK, OFFERED_PICK_WORDS } from "@ziffr/core/offered-limits";
+import { useOfferedPick } from "./offered-pick";
 import { SlotFills } from "./slot-fills";
 
 /** A button that opens the dialog for a new deck from one of the team's Deck Templates. */
@@ -26,8 +28,9 @@ export function NewDeckFromTemplate({ templates, metrics, people }: { templates:
   const nameId = useId();
   const templateId = useId();
   const [open, setOpen] = useState(false);
-  // No Offered Metrics here yet: deck pickers come with ticket 4 of spec 0100 (Decks), which also refuses them for a slide that
-  // cannot take one (forecast, what-if, Findings). Until then a deck is filled with the Workspace's own Metrics only.
+  // The Offered Metrics this person may place (null for a Guest and while it loads), asked once the dialog opens. A Slot whose slides
+  // cannot draw one lists none and says why (spec 0100 decision 4); the core refuses it again when the deck is made. A Deck holds 20.
+  const offeredList = useOfferedPick(undefined, open);
   const [pending, start] = useTransition();
   const [picked, setPicked] = useState<number | null>(null);
   const [name, setName] = useState("");
@@ -105,7 +108,7 @@ export function NewDeckFromTemplate({ templates, metrics, people }: { templates:
             {t && (
               <div className="space-y-3">
                 {t.slots.length > 0 && <h3 className="text-sm font-medium">Metrics for its places</h3>}
-                <SlotFills slots={t.slots} metrics={metrics} fills={fills} onChange={setFills} />
+                <SlotFills slots={t.slots} metrics={metrics} fills={fills} onChange={setFills} offered={offeredList ? { pick: { ...offeredList, used: 0, limit: MAX_OFFERED_PER_DECK }, view: null, full: OFFERED_PICK_WORDS.deckFull, refusals: t.offeredRefused.map((r) => (r ? DECK_OFFERED_REFUSED : null)) } : undefined} />
                 {!metrics.length && t.slots.length > 0 && <p className="text-sm text-muted-foreground">You see no Metrics yet to fill it with.</p>}
               </div>
             )}

@@ -28,6 +28,10 @@ export const OFFERED_WORDS = {
   perDeck: "Too many offered Metrics in this Deck",
 } as const;
 
+/** The words for an offered Metric where a slide of a Deck Template cannot take it (spec 0100 decision 4); they name nothing. Here, not
+ * with the Deck rules, because the picker in the browser shows the same words. */
+export const DECK_OFFERED_REFUSED = "A Metric offered by another Workspace cannot be used here: a slide of this template needs more than an offer carries.";
+
 /** Why a View cannot take an Offered Metric, in plain words for the picker (spec 0100 decision 4); null when it can. A View that
  * keeps assumptions of its own (forecast, what-if) says so; any other says what an Offer lacks. Saved Widgets are not touched by
  * this: it only decides what the picker offers. */
