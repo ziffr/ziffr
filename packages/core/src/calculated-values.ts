@@ -65,7 +65,7 @@ export async function recomputeCalculatedMetric(metricId: number): Promise<Calcu
   const ownIds = own.map((x) => x!.id);
   if (ownIds.length) {
     // Own numbers count once they are final, as the offered ones are: a period waiting for approval is left out.
-    const [values, states] = await Promise.all([getLatestObservations(ws, { metricIds: ownIds }), db().from("period_states").select("metric_id, period_start, state").in("metric_id", ownIds)]);
+    const [values, states] = await Promise.all([getLatestObservations(ws, { metricIds: ownIds, withHeld: true }), db().from("period_states").select("metric_id, period_start, state").in("metric_id", ownIds)]);
     if (states.error) throw new Error("A calculated Metric could not be read.");
     const open = new Set((states.data ?? []).filter((s) => !isFinalState(s.state as string)).map((s) => `${s.metric_id}|${s.period_start}`));
     for (const x of own) {
@@ -83,7 +83,7 @@ export async function recomputeCalculatedMetric(metricId: number): Promise<Calcu
     const value = evaluate(m.formula!, vars, before);
     return value === null ? [] : [{ period, value }];
   });
-  const latest = await getLatestObservations(ws, { metricIds: [m.id] });
+  const latest = await getLatestObservations(ws, { metricIds: [m.id], withHeld: true });
   const stored = new Map(latest.map((o) => [o.period_start, o.value]));
   const storedId = new Map(latest.map((o) => [o.period_start, o.id]));
   const changed = wanted.filter((w) => stored.get(w.period) !== w.value);

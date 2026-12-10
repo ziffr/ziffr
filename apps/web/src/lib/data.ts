@@ -39,7 +39,8 @@ export const getAttainmentMethod = cache(async () => attainmentMethodOf(await cu
 /** The current workspace's Metrics. */
 export const getMetrics = cache(async () => data.getMetrics(await currentWorkspaceId()));
 /** The last values of one Metric of the current workspace, oldest first. */
-export const getLastValues = async (metricId: number, n: number) => data.getLastValues(await currentWorkspaceId(), metricId, n);
+// A Guest is not shown the values of a period waiting for approval or rejected (AGENTS.md rule 3).
+export const getLastValues = async (metricId: number, n: number) => data.getLastValues(await currentWorkspaceId(), metricId, n, { forGuest: (await currentActor()).role === "guest" });
 /** The current workspace's Metrics and series as this person reads them (a Total is worked out for what they see);
  * with `points`, only each series' last periods. */
 export const getAllSeries = (opts?: { points?: number }) => allSeries(opts?.points ?? 0);

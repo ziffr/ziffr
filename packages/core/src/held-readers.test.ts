@@ -1,0 +1,85 @@
+// Who may read every value, those waiting for approval or rejected too (GLOSSARY: Approval; spec 0107, ticket #2576).
+// A number a person is shown comes from getLatestObservations / getRecentObservations, which leave those values out. A
+// file that asks for them with `withHeld`, reads all values with getObservations, or reads the observations table itself
+// must be on a list here, each with why. This test fails when a new file reads them without being listed: add the file
+// only after deciding that it shows no number from a period nobody has vouched for.
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const ROOT = join(__dirname, "..", "..", "..");
+const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
+  if (f === "node_modules" || f === ".next" || f.startsWith(".")) return [];
+  const p = join(dir, f);
+  return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(f) && !/\.test\.tsx?$/.test(f) ? [p] : [];
+});
+const files = ["packages/core/src", "packages/sdk/src", "packages/mcp/src", "apps/web/src", "ee"].flatMap((d) => { try { return walk(join(ROOT, d)); } catch { return []; } }).map((p) => [relative(ROOT, p), readFileSync(p, "utf8")] as const);
+const hits = (re: RegExp) => files.filter(([, s]) => re.test(s)).map(([f]) => f).sort();
+
+/** Files that ask the loaders for held values, and why they may. */
+const WITH_HELD: Record<string, string> = {
+  "packages/core/src/calculated-values.ts": "decides itself, with a stricter check, which periods a calculated value may use",
+  "packages/core/src/make-room.ts": "reads freshness dates, never a number",
+  "packages/core/src/usage-report.ts": "reads freshness dates, never a number",
+  "packages/core/src/paste-values.ts": "previews what a paste would replace, for the person who may record it",
+  "packages/core/src/record-own-value.ts": "tells a sender what is recorded already, for the person who may record it",
+  "ee/release-lists/src/release-lists.ts": "checks the state itself and refuses a held latest value; filtering would release an older period",
+  "ee/release-lists/src/release-reminders.ts": "checks the state itself, as release-lists.ts",
+};
+/** Files that read every value (the record, never a number shown). */
+const ALL_VALUES: Record<string, string> = {
+  "packages/core/src/workspace-data.ts": "defines the readers",
+  "packages/core/src/showcase-verify.ts": "checks a Showcase against the record",
+};
+/** Files that read the observations table directly. Each is the record itself (a write path that looks at the value there
+ * is now, an export or a check that keeps every value with its state) or handles held periods itself; none feeds a chart,
+ * Derived Metric, Total, Method or Snapshot, which all go through the loaders. */
+const RECORD = "the record of one period or Metric for a person who may record or review it, not a number shown elsewhere";
+const TABLE: Record<string, string> = {
+  "packages/core/src/workspace-data.ts": "the loaders",
+  "packages/core/src/dashboards.ts": "metricHistory: the History of one Metric; a Guest gets held periods left out",
+  "packages/core/src/period-record.ts": "one period's record; a Guest gets held periods left out",
+  "packages/core/src/condensed-values.ts": "refuses a span with a held or rejected period",
+  "packages/core/src/workspace-export.ts": "Workspace Export keeps every value with its state",
+  "packages/core/src/trial-end.ts": "the download at the end of a trial keeps every value",
+  "packages/core/src/retention-job.ts": "Retention works on the record; condensing refuses held periods",
+  "packages/core/src/retention-setting.ts": "Retention preview of the record",
+  "packages/core/src/value-notes.ts": RECORD,
+  "packages/core/src/period-timeline.ts": RECORD,
+  "packages/core/src/api-submissions.ts": RECORD,
+  "packages/core/src/combined-form.ts": RECORD,
+  "packages/core/src/late-values.ts": RECORD,
+  "packages/core/src/note-question.ts": RECORD,
+  "packages/core/src/pack-after-invite.ts": RECORD,
+  "packages/core/src/page-data.ts": RECORD,
+  "packages/core/src/prompt-reply.ts": RECORD,
+  "packages/core/src/record-value.ts": RECORD,
+  "packages/core/src/replace-value.ts": RECORD,
+  "packages/core/src/reply-offers.ts": RECORD,
+  "packages/core/src/setup-first-metric.ts": RECORD,
+  "packages/core/src/submissions.ts": RECORD,
+  "packages/core/src/undo-offer.ts": RECORD,
+  "packages/core/src/undo-value.ts": RECORD,
+  "packages/core/src/workflow-engine.ts": RECORD,
+  "packages/core/src/demo-role-packs.ts": "writes demo values",
+  "packages/core/src/practice-fill.ts": "writes practice values",
+};
+
+describe("who reads held values", () => {
+  it("only the listed files ask for them with withHeld", () => {
+    const found = hits(/(getLatestObservations|getRecentObservations)\([^\n]*withHeld:\s*true/).filter((f) => f !== "packages/core/src/workspace-data.ts");
+    expect(found.filter((f) => !(f in WITH_HELD))).toEqual([]);
+    expect(Object.keys(WITH_HELD).filter((f) => !found.includes(f))).toEqual([]);
+  });
+  it("only the listed files read every value with getObservations", () => {
+    expect(hits(/\bgetObservations\(/).filter((f) => !(f in ALL_VALUES))).toEqual([]);
+  });
+  it("only the listed files read the observations table for values", () => {
+    const direct = files.filter(([, s]) => /from\("observations"\)\s*\.select\(\s*("\*"|"[^"]*\bvalue\b[^"]*")/.test(s)).map(([f]) => f);
+    expect(direct.filter((f) => !(f in TABLE) && !f.startsWith("packages/core/src/test/"))).toEqual([]);
+  });
+  it("the latest and recent readers are only called through workspace-data", () => {
+    expect(hits(/rpc\("(latest|recent)_observations"/)).toEqual(["packages/core/src/workspace-data.ts"]);
+    expect(hits(/rpc\("latest_breakdowns"/)).toEqual(["packages/core/src/workspace-data.ts"]);
+  });
+});

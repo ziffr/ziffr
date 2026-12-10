@@ -63,7 +63,7 @@ async function changedMetricNames(actor: Actor, listId: string): Promise<string[
   if (mine.length === 0) return [];
   const ids = mine.map((m) => m.id);
   const [obs, states, rels] = await Promise.all([
-    getLatestObservations(actor.workspaceId, { metricIds: ids }),
+    getLatestObservations(actor.workspaceId, { metricIds: ids, withHeld: true }),
     db().from("period_states").select("metric_id, period_start, state, so_far").eq("workspace_id", actor.workspaceId).in("metric_id", ids),
     db().from("releases").select("*").eq("list_id", listId).in("metric_id", ids).is("withdrawn_at", null).order("version", { ascending: false }),
   ]);
