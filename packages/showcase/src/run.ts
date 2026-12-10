@@ -1,7 +1,7 @@
 // The Showcase kit's command (GLOSSARY: Showcase File): `showcase check <folder> [--json]`, `showcase vocabulary` and
 // `showcase explain <folder>`. Reads a folder (showcase.json and the logo files it names), never anything else, and
 // never runs anything in it. Returns its output and exit code so tests need no process.
-import { existsSync, readFileSync, lstatSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, constants, existsSync, lstatSync, openSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { buildState } from "./build-state.js";
 import { BRIEF_QUESTIONS, SECTION_HEADINGS } from "./brief-questions.js";
@@ -88,8 +88,14 @@ export function run(args: string[]): RunResult {
       const text = `${handover(result.expanded).join("\n")}\n`;
       // A folder cloned from elsewhere may hold handover.md as a link to another file: never write through it.
       const target = join(resolve(folder), "handover.md");
-      if (existsSync(target) && !lstatSync(target).isFile()) return { out: [`${folder}/handover.md is not a plain file (a link or a folder); remove it and run again.`], code: 1 };
-      writeFileSync(target, text);
+      const notPlain = { out: [`${folder}/handover.md is not a plain file (a link or a folder); remove it and run again.`], code: 1 };
+      const there = lstatSync(target, { throwIfNoEntry: false });
+      if (there && !there.isFile()) return notPlain;
+      try {
+        // O_NOFOLLOW also refuses a link made between the check and the write, and a dangling link.
+        const fd = openSync(target, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW, 0o644);
+        try { writeFileSync(fd, text); } finally { closeSync(fd); }
+      } catch { return notPlain; }
       return { out: [`Wrote ${folder}/handover.md. Read it before it goes to the customer; it holds no seed, comment or brief text.`], code: 0 };
     }
     return { out: explain(result.expanded), code: 0 };
