@@ -104,6 +104,13 @@ describe("the note never disagrees with the range printed beside it", () => {
   });
 });
 
+describe("a printed end of a thousand or more is still read as a number", () => {
+  it("finds a high end of 1,234 % above 100 and a low end of -1,234 below 0 (a group mark in the printed text must not hide it)", () => {
+    expect(rangeCrossings([5, 50], { lo: 1, hi: 1234.4 }, true, 0)).toEqual({ below: false, above: true });
+    expect(rangeCrossings([5, 50], { lo: -1234.4, hi: 1 }, false, 0)).toEqual({ below: true, above: false });
+  });
+});
+
 describe("a forecast of falling added-up amounts (profit per month, 60 down to 9)", () => {
   it("is never refused and never cut, and says in a note where the range crosses 0", () => {
     let crossed = 0;

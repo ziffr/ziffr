@@ -63,6 +63,7 @@ export function rangeCrossings(values: readonly number[], range: { lo: number; h
   let [least, most] = [Infinity, -Infinity];
   for (const v of values) [least, most] = [Math.min(least, v), Math.max(most, v)];
   // Written with the same routine as the printed range (its rounding and its places); a minus sign appears only where a digit is not 0.
+  // Stryker disable next-line StringLiteral: a style that is not one of the four is written in the first, which is this one, so the text changes nothing
   const printed = (v: number) => Number(writeNumber(v, decimals, "1,234.5", { group: false, minus: "-" }));
   return { below: printed(range.lo) < 0 && least >= 0, above: percent && printed(range.hi) > 100 && most <= 100 };
 }
