@@ -209,3 +209,34 @@ export async function checkedFormula(actor: Actor, m: Pick<Metric, "id" | "slug"
   if (why) throw new Refused(why);
   return next;
 }
+
+/** Spec 0104 decision 2 and 5: the Metric Owner (or an Editor) resumes a calculated Metric that stopped when its Offer ended, once EVERY offered input
+ * is served again (a live Offer to this Workspace with "Allow use in calculated Metrics" on). A re-made Offer or a switch turned on again does not do
+ * it by itself. The entries of the earlier Offers stay (they keep the audience of the values already built from them); the new Offers are added.
+ * Values kept stay as they are; the next run fills what is new. One answer for every refusal. Answers whether it resumed. */
+export async function resumeCalculatedMetric(actor: Actor, metricId: number): Promise<{ resumed: boolean }> {
+  assertCan(actor, "create");
+  const m = await editableMetric(actor, metricId, "a calculation");
+  if (!m.uses_offered_inputs || !m.formula || m.archived_at) throw new Refused("This Metric has no stopped calculation to resume.");
+  if (!m.calculation_stopped_at) return { resumed: false };
+  const offered = await resolveOfferedInputs(actor, m.formula, m.id);
+  if (!offered.length) throw new Refused("This Metric has no stopped calculation to resume.");
+  let saved = false;
+  for (let attempt = 0; attempt < 3 && !saved; attempt++) {
+    const old = await db().from("metrics").select("offered_inputs").eq("id", m.id).eq("workspace_id", actor.workspaceId).maybeSingle();
+    if (old.error || !old.data) throw new Error("The calculation could not be resumed.");
+    const before = (Array.isArray(old.data.offered_inputs) ? old.data.offered_inputs : []) as { metric?: number; offer?: string }[];
+    const merged = [...before, ...offeredColumns(offered).offered_inputs.filter((e) => !before.some((b) => b.offer === e.offer && b.metric === e.metric))];
+    const cas = await db().from("metrics").update({ offered_inputs: merged, calculation_stopped_at: null, calculation_stop_told_at: null, calculation_queued_at: new Date().toISOString() }).eq("id", m.id).eq("workspace_id", actor.workspaceId).eq("offered_inputs", JSON.stringify(old.data.offered_inputs)).not("calculation_stopped_at", "is", null).select("id");
+    if (cas.error) throw new Error("The calculation could not be resumed.");
+    saved = (cas.data ?? []).length > 0;
+    if (!saved) {
+      // Someone else resumed it, or the entries moved: look again before giving up.
+      const now = await db().from("metrics").select("calculation_stopped_at").eq("id", m.id).maybeSingle();
+      if (!now.error && now.data && !now.data.calculation_stopped_at) return { resumed: false };
+    }
+  }
+  if (!saved) throw new Error("The calculation could not be resumed. Try again in a moment.");
+  await audit(actor, { kind: "metric.details_changed", object: { type: "metric", id: m.id, name: m.name }, details: { fields: ["calculation"] } });
+  return { resumed: true };
+}
