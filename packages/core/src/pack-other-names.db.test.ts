@@ -1,0 +1,50 @@
+// Other Names from a Pack against the real database (#2507; GLOSSARY: Other Name, Pack): a Metric made from the entry
+// answers to the author's words, a word another Metric of the Workspace answers to is left out, and Quick add finds the
+// Metric by a Pack-given word.
+import { afterEach, describe, expect, it } from "vitest";
+import { db } from "./db";
+import { createMetric } from "./metrics";
+import { installPackFile } from "./packs";
+import { otherNamesOfMetrics } from "./submitted-names";
+import type { Pack } from "./pack";
+import { workspace } from "./test/db-fixtures";
+
+const cleanups: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+async function ws() { const w = await workspace(); cleanups.push(w.cleanup); return w; }
+
+const PACK: Pack = {
+  format: "ziffr.pack/1", id: "acme/party", name: "Party", version: "1.0.0", summary: "One number.", author: { name: "Acme" }, license: "CC-BY-4.0", ziffr: ">=0.11",
+  contents: { metrics: [{ key: "flowers", metric: { format: "ziffr.metric/2", name: "Flowers and decoration", period: "month", aggregation: "sum", polarity: "lower", otherNames: ["flowers", "florist", "deco"] } }] },
+};
+
+describe("Other Names from a Pack", () => {
+  it("go onto the new Metric, except a word another Metric of the Workspace answers to", async () => {
+    const w = await ws();
+    const owner = w.actor(await w.person("owner"));
+    await createMetric(owner, { name: "Florist visits", otherNames: ["florist"], period: "month" });
+    const install = await installPackFile(owner, JSON.stringify(PACK), { unsigned: true, assistantTexts: true });
+    const { data: entry } = await db().from("catalog_metrics").select("id, other_names").eq("pack_install_id", install).single();
+    expect(entry!.other_names).toEqual(["flowers", "florist", "deco"]);
+    const made = await createMetric(owner, { name: "Flowers and decoration", period: "month", fromCatalogId: entry!.id });
+    expect(made.otherNamesLeftOut).toEqual(["florist"]);
+    expect((await otherNamesOfMetrics(owner, [made.id])).get(made.id)).toEqual(["flowers", "deco"]);
+  });
+
+  it("never reach another Workspace's Metric, and the entry of one Workspace is not read by another", async () => {
+    const a = await ws();
+    const b = await ws();
+    const ownerA = a.actor(await a.person("owner"));
+    const ownerB = b.actor(await b.person("owner"));
+    const mine = await createMetric(ownerB, { name: "Flowers", otherNames: ["flowers"], period: "month" });
+    const install = await installPackFile(ownerA, JSON.stringify(PACK), { unsigned: true, assistantTexts: true });
+    const { data: entry } = await db().from("catalog_metrics").select("id").eq("pack_install_id", install).single();
+    const made = await createMetric(ownerA, { name: "Flowers and decoration", period: "month", fromCatalogId: entry!.id });
+    expect(made.otherNamesLeftOut).toEqual([]);
+    // The other Workspace's Metric is untouched.
+    expect((await otherNamesOfMetrics(ownerB, [mine.id])).get(mine.id)).toEqual(["flowers"]);
+    // The other Workspace cannot make a Metric from this Workspace's entry: it takes none of its words.
+    const stolen = await createMetric(ownerB, { name: "Stolen", period: "month", fromCatalogId: entry!.id });
+    expect((await otherNamesOfMetrics(ownerB, [stolen.id])).get(stolen.id)).toEqual([]);
+  });
+});

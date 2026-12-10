@@ -71,11 +71,13 @@ function Fit({ room, n }: { room: PackSetupRoom; n: number }) {
 /** Sets up in as many steps as it takes, saying how far it is after each, and answers what was made. */
 async function setUpInSteps(installId: number, input: PackSetupInput, progress: (words: string) => void): Promise<PackSetupResult> {
   const tagsLeftOut: PackSetupResult["tagsLeftOut"] = [];
+  const otherNamesLeftOut: PackSetupResult["otherNamesLeftOut"] = [];
   let run: SetupRun | null = null;
   for (;;) {
     const step: PackSetupStep = unwrap(await setUpPack(installId, input, run));
-    if (step.done) return { ...step.result, tagsLeftOut: [...tagsLeftOut, ...step.result.tagsLeftOut] };
+    if (step.done) return { ...step.result, tagsLeftOut: [...tagsLeftOut, ...step.result.tagsLeftOut], otherNamesLeftOut: [...otherNamesLeftOut, ...step.result.otherNamesLeftOut] };
     tagsLeftOut.push(...step.tagsLeftOut);
+    otherNamesLeftOut.push(...step.otherNamesLeftOut);
     run = step.run;
     progress(`Made ${step.made} of ${step.of} Metrics\u2026`);
   }
@@ -239,6 +241,9 @@ function SetUpForm({ options, viewer, adding, practice = false, onClose }: { opt
         {made.byHand.length > 0 && <ByHand items={made.byHand} />}
         {made.tagsLeftOut.length > 0 && (
           <p role="status" className="mt-2 text-xs">Some Tags stayed off their Metrics because of the Tag limits (10 per Metric, 200 in the Workspace): {made.tagsLeftOut.map((l) => `${l.metric}: ${l.tags.join(", ")}`).join("; ")}. Merge or delete Tags that are not needed, then add these by hand.</p>
+        )}
+        {made.otherNamesLeftOut.length > 0 && (
+          <p role="status" className="mt-2 text-xs">Some other names were left out because they are already used in this Workspace: {made.otherNamesLeftOut.map((l) => `${l.metric}: ${l.names.join(", ")}`).join("; ")}.</p>
         )}
         {practice && <FillMadeUp installId={options.install.id} />}
         <FillAfterSetUp options={options} made={made} />

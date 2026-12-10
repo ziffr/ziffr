@@ -89,7 +89,9 @@ export type PackSetupResult = { metrics: { id: number; slug: string; name: strin
   /** The Metrics made whose targets someone sets next, since a formula of the Pack reads them, such as a quota. */
   targetsToSet: { slug: string; name: string }[];
   /** The Tags of an entry that a limit kept off its Metric (the Metric is made either way), by Metric: the page says so. */
-  tagsLeftOut: { metric: string; tags: string[] }[] };
+  tagsLeftOut: { metric: string; tags: string[] }[];
+  /** The Other Names an entry brings that another Metric of the Workspace answers to already (left out, never taken over), by Metric. */
+  otherNamesLeftOut: { metric: string; names: string[] }[] };
 
 /** An error's words when they are Ziffr's own, written for people: a plain Error, a refusal or a limit. */
 export const wordsForPeople = (e: unknown): string | null =>
@@ -139,6 +141,7 @@ export type Progress = {
   totals: number;
   messages: number;
   tagsLeftOut: PackSetupResult["tagsLeftOut"];
+  otherNamesLeftOut: PackSetupResult["otherNamesLeftOut"];
 };
 
 /** Of the Metrics made, those whose targets the Pack's formulas read. For a Total that adds its parts' targets up they
@@ -176,6 +179,7 @@ export async function makeMetrics(actor: Actor, b: Blueprint, todo: PlannedMetri
     });
     // The entry's Tags were put on it by createMetric, as this person; a limit leaves words out, never the Metric.
     if (m.tagsLeftOut.length) done.tagsLeftOut.push({ metric: planned.name, tags: m.tagsLeftOut });
+    if (m.otherNamesLeftOut.length) done.otherNamesLeftOut.push({ metric: planned.name, names: m.otherNamesLeftOut });
     // Its inputs are made before it, in its own line or outside every Repeat, so the formula names them by their slugs.
     if (e.formula) {
       const slug = (key: string) => [...done.metrics.values()].find((x) => x.key === key && (x.line === planned.line?.name || x.line === null))?.slug ?? b.given.get(key)!;
@@ -300,7 +304,7 @@ export const SETUP_STEP_METRICS = 20;
 export type SetupRun = { id: number; step: number };
 /** What one step did: the whole Set up, or how far it is. */
 export type PackSetupStep =
-  | { done: false; run: SetupRun; made: number; of: number; tagsLeftOut: PackSetupResult["tagsLeftOut"] }
+  | { done: false; run: SetupRun; made: number; of: number; tagsLeftOut: PackSetupResult["tagsLeftOut"]; otherNamesLeftOut: PackSetupResult["otherNamesLeftOut"] }
   | { done: true; result: PackSetupResult };
 
 /** What the guided set-up (pack-start.ts) brings to a step: its record, taken up already, which stays open when the
@@ -324,7 +328,7 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
   let record: SetupRecord | null = resumed?.record ?? null;
   // Made in order: Workflows, then Metric by Metric (inputs first) with their Submitters and Stand-ins, then
   // dashboards, Shares and the Send Snapshot step. All of it was checked; only what changed meanwhile can still refuse.
-  const done: Progress = { workflows: new Map(), metrics: new Map(), dashboards: new Map(), shares: 0, widgets: 0, totals: 0, messages: resumed?.messages ?? 0, tagsLeftOut: [] };
+  const done: Progress = { workflows: new Map(), metrics: new Map(), dashboards: new Map(), shares: 0, widgets: 0, totals: 0, messages: resumed?.messages ?? 0, tagsLeftOut: [], otherNamesLeftOut: [] };
   let b: Blueprint;
   try {
     b = await buildSetup(actor, p, input, resumed ? { record: resumed.record.id, metrics: resumed.made.filter((x) => x.kind === "metric").length } : undefined, guided !== null);
@@ -345,7 +349,7 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
     await guided?.record.staffed(staffing.map((m) => done.metrics.get(m.plan)!.id));
     if (done.metrics.size < b.metrics.length) {
       await record!.keep(done.messages);
-      return { done: false, run: { id: record!.id, step: record!.step }, made: done.metrics.size, of: b.metrics.length, tagsLeftOut: done.tagsLeftOut };
+      return { done: false, run: { id: record!.id, step: record!.step }, made: done.metrics.size, of: b.metrics.length, tagsLeftOut: done.tagsLeftOut, otherNamesLeftOut: done.otherNamesLeftOut };
     }
     await makeDashboards(actor, b, p.theme, tickedShares(b, input?.shares), record!, done);
     await guided?.after(b, done.metrics);
@@ -367,7 +371,7 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
   const known = await db().from("pack_installs").select("pack_id, signed, source").eq("id", p.install.id).eq("workspace_id", actor.workspaceId).maybeSingle().then((r) => r.data, () => null);
   track(actor, "pack_set_up", { pack: packWord(known?.pack_id, known?.signed, known?.source), steps_done: metrics.length });
   const stoppedNote = await unsubscribedNote(actor, b);
-  return { done: true, result: { stoppedNote, metrics, dashboardId: dashboards[0]?.id ?? null, workflowId: workflows[0]?.id ?? null, dashboards, workflows, shares: done.shares, messages: done.messages, later: askedLater(actor, b, input?.askNow === true, done), widgets: done.widgets, totals: done.totals, byHand: b.additions.byHand, targetsToSet: targetsToSet(p.entries.values(), metrics), tagsLeftOut: done.tagsLeftOut } };
+  return { done: true, result: { stoppedNote, metrics, dashboardId: dashboards[0]?.id ?? null, workflowId: workflows[0]?.id ?? null, dashboards, workflows, shares: done.shares, messages: done.messages, later: askedLater(actor, b, input?.askNow === true, done), widgets: done.widgets, totals: done.totals, byHand: b.additions.byHand, targetsToSet: targetsToSet(p.entries.values(), metrics), tagsLeftOut: done.tagsLeftOut, otherNamesLeftOut: done.otherNamesLeftOut } };
 }
 
 /** Sets up from one of the Workspace's installed Packs (Owners and Admins) in one go: the picked entries as Metrics, a

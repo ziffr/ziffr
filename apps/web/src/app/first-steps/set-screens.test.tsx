@@ -53,7 +53,7 @@ describe("Choose a ready-made set", () => {
 const preview: PackPreview = {
   manifest: { format: "ziffr.pack/3", id: "ziffr/sales", version: "1.0.0", name: "Sales", summary: "Sales numbers.", license: "MIT", author: { name: "Ziffr" } } as PackPreview["manifest"],
   items: [
-    ...["One", "Two", "Three", "Four", "Five", "Six", "Seven"].map((name, i) => ({ kind: "metric" as const, key: `m${i}`, name, description: "", calculationNote: "", period: "month" as const, unit: "", derived: false })),
+    ...["One", "Two", "Three", "Four", "Five", "Six", "Seven"].map((name, i) => ({ kind: "metric" as const, key: `m${i}`, name, otherNames: [], description: "", calculationNote: "", period: "month" as const, unit: "", derived: false })),
     { kind: "dashboard", key: "board", name: "Sales board", description: "", slots: [], body: { widgets: [] } },
   ],
   overview: keptOverview(bundledPacks().get("ziffr/sales")!.pack), sample: { pack: "ziffr/sales", metrics: [] }, people: null, logo: null,

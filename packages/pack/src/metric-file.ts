@@ -26,6 +26,8 @@ export type MetricFile = {
   description?: string;
   /** Format /2: how it is calculated (GLOSSARY: Calculation Note). */
   calculationNote?: string;
+  /** Format /2: short words the Metric answers to (GLOSSARY: Other Name), written by the Pack's author. */
+  otherNames?: string[];
   category?: string;
   industries?: string[];
   segments?: string[];
@@ -101,8 +103,22 @@ export function metricFileSchema2(note: Schema = plainText(METRIC_FILE_LIMITS.ca
   };
 }
 
-/** The JSON Schema of ziffr.metric/2. */
-export const METRIC_FILE_2_SCHEMA: Schema = metricFileSchema2();
+/** The most Other Names an entry brings, and the most characters of one: the limits of a Metric in the app (other-names.ts in the core). */
+export const METRIC_FILE_OTHER_NAMES = { count: 10, chars: 60 } as const;
+
+const OTHER_NAMES: Schema = {
+  type: "array",
+  maxItems: METRIC_FILE_OTHER_NAMES.count,
+  items: { ...plainText(METRIC_FILE_OTHER_NAMES.chars, "plain text, without markup or web addresses, such as “flowers”"), minLength: 1 },
+  description: `Up to ${METRIC_FILE_OTHER_NAMES.count} short words the Metric answers to, in any language, of at most ${METRIC_FILE_OTHER_NAMES.chars} characters each: Quick add and assistants find the Metric by them. The Pack's author writes them for everyone; a Metric of a Workspace keeps its own to itself.`,
+};
+
+/** The JSON Schema of ziffr.metric/2: with the Calculation Note and the Other Names a Pack's author writes. */
+export const METRIC_FILE_2_SCHEMA: Schema = (() => {
+  const base = metricFileSchema2();
+  const { calculationNote, ...rest } = base.properties!;
+  return { ...base, properties: { calculationNote, otherNames: OTHER_NAMES, ...rest } };
+})();
 
 /** The schemas a Metric file is checked against, by its format. */
 export type MetricFileSchemas = { v1: Schema; v2: Schema };
@@ -117,6 +133,18 @@ const FORMAT = {
       m.tags.forEach((t, i) => { const one = cleanTagNames([t], 1); if ("error" in one) at(`tags[${i}]`, one.error); });
       const names = m.tags.map((t) => cleanTagNames([t], 1)).flatMap((r) => ("names" in r ? r.names : []));
       if (new Set(names.map((n) => n.toLowerCase())).size !== names.length) at("tags", "names a Tag twice.");
+    }
+    if (m.otherNames) {
+      // The same folding as the app's matcher (other-names.ts in the core): capitals and width forms do not make a name another.
+      const fold = (t: string) => t.normalize("NFKC").replace(/\s+/gu, " ").trim().toLowerCase();
+      const seen = new Set<string>([fold(m.name)]);
+      m.otherNames.forEach((n, i) => {
+        const at_ = `otherNames[${i}]`;
+        if (n !== n.normalize("NFC").replace(/\s+/gu, " ").trim()) at(at_, "has extra spaces or line breaks, or is not in normal Unicode form.");
+        else if (!/[\p{L}\p{N}\p{S}]/u.test(n)) at(at_, "has no letter, number or sign.");
+        else if (seen.has(fold(n))) at(at_, "repeats the Metric's name or another Other Name.");
+        seen.add(fold(n));
+      });
     }
     for (const k of ["industries", "segments"] as const) if (m[k] && new Set(m[k]).size !== m[k]!.length) at(k, "names a kind twice.");
     if (m.formula !== undefined) {

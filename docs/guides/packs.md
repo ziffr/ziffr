@@ -89,6 +89,16 @@ An item may name another item of the same Pack, and nothing outside it:
 - a Deck Template names one of the Pack's Themes, which a deck made from it starts with: `"theme": "board"`. Its Slots and widgets name entries and designs as a Dashboard Template's do;
 - a Derived Metric's formula names the Pack's other entries in braces: `"{mrr} / {customers}"`, and may read another entry's target with `"target({mrr}) - {mrr}"` ([what it gives](../user-guide/10-metrics.md#reading-a-target); a Pack carries no Target Series, so whoever sets it up gives that Metric its target). An older Ziffr refuses a Pack with `target()` naming the character it cannot read. Its inputs follow the same rules as in a Workspace: no Derived Metric among them, all of the Derived Metric's own period, none set to Aggregation none.
 
+## Words a Metric answers to
+
+An entry in the format `ziffr.metric/2` may carry `otherNames`: up to 10 short words, each of at most 60 characters, in any language, that the Metric answers to. Quick add and assistants find the Metric by them, so “Flowers and decoration” can also answer to “flowers” or “florist”. They are plain text, without markup or web addresses, none twice and none the entry's own name, and they are held to the same checks as every other text of a Pack.
+
+```json
+{ "key": "flowers", "metric": { "format": "ziffr.metric/2", "name": "Flowers and decoration", "period": "month", "aggregation": "sum", "polarity": "lower", "otherNames": ["flowers", "florist", "deco"] } }
+```
+
+You write them for everyone who installs the starter kit; a Pack made from a Workspace never carries the Workspace's own Other Names. A Metric made from the entry gets them as its Other Names, which its owner may then change. A word that another Metric of the Workspace already answers to is left out and the page says so, so a starter kit never changes which Metric Quick add finds. Set the Pack's `ziffr` minimum to the release you tested it with: an older Ziffr refuses the field.
+
 ## How a Metric is calculated
 
 An entry in the format `ziffr.metric/2` may carry a `calculationNote`: exactly what counts and what does not, where the figure comes from and which adjustments are made. The `description` says what the number is and why it matters; the note says how it is counted. It is plain text of up to 1,000 characters, without markup or web addresses, held to the same checks as every other text of a Pack.
