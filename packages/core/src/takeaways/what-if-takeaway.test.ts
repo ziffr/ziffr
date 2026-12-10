@@ -724,6 +724,24 @@ describe("whole Takeaways, word for word (golden: any change to a sentence, a fi
     expect(mixed.rows.map((r) => r.strength)).toEqual([null, "moderate"]);
     expect(mixed.strength).toBe("moderate");
   });
+  it("labels each row of the picture: a guess says it is a guess, a worked-out formula says so, an estimate gives its strength word", () => {
+    const t = whatIfTakeaway(VISITS, [VISITS, SIGNUPS, REVENUE, RPV, NOISE], { ok: true, start: "Visits", by: 1000, percent: null, span: "month", reached: [
+      ok("Signups", { lo: null, hi: null, beyond: [{ name: "Visits", side: "below", limit: -5, change: false }] }),
+      ok("Revenue", { lo: null, hi: null, noRange: true }),
+      ok("Revenue per visit", { ...exact, effect: -0.25 }),
+      ok("Weather", { strength: "moderate" }),
+    ] as never }, [], { ...ctx, charts: true });
+    if (t.kind !== "answer") throw new Error("answered");
+    const rows = t.chart![0].rows;
+    expect(rows.map((r) => [r.label, r.note])).toEqual([
+      ["Visits", null],
+      ["Signups", "a guess: outside what has been seen"],
+      ["Revenue", "a guess: outside what has been seen"],
+      ["Revenue per visit", "worked out from a formula"],
+      ["Weather", t.rows[3].strengthText],
+    ]);
+    expect(t.rows[3].strengthText).toBeTruthy();
+  });
   it("the same Takeaways with the Recipe: a chain world, one with a Derived Metric, and one with a Metric left out", () => {
     const w = world();
     const keep = (t: WhatIfTakeaway) => JSON.stringify(t, null, 1);

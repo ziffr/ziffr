@@ -676,6 +676,26 @@ describe("level shifts", () => {
     // A step of 5 in whole numbers is larger than the last digit and big against the scatter.
     expect(levelShift(at([0, 1, 0, 1, 0, 1, 0, 1, 5, 6, 5, 6, 5, 6, 5, 6]), "month")!.big).toBe(true);
   });
+  it("takes the last digit from the decimals the values are written to, small or large, so rounding is judged in that digit", () => {
+    const whole = Array.from({ length: 12 }, (_, i) => Math.round(40 - (34 * i) / 11));
+    // The line of whole numbers, written in tenths (4.0 falling to 0.6) and with a billion added to each: the same rounding, in a last digit of 0.1.
+    for (const offset of [0, 1000, 1e9]) {
+      const found = levelShift(at(whole.map((v) => offset + v / 10)), "month")!;
+      expect(Math.abs(found.step), `offset ${offset}`).toBeLessThanOrEqual(0.1 + 1e-6);
+      expect(found.big, `offset ${offset}`).toBe(false);
+    }
+    // The same line at the edges of what a number can carry: a hundred million (where the last digit is read as 0.1 and not finer), a
+    // quarter above a billion (read as whole numbers), and a number so small that more than 12 places would be needed (read as 12, the most).
+    const edges: [string, number[]][] = [
+      ["a hundred million, steps of 0.05", whole.map((v) => 1e8 + v * 0.05)],
+      ["a quarter above a billion, steps of 1", whole.map((v) => 1e9 + 0.25 + v)],
+      ["a ten millionth, steps of 5e-13", whole.map((v) => 1.2345678901234e-7 + v * 5e-13)],
+    ];
+    for (const [name, values] of edges) expect(levelShift(at(values), "month")!.big, name).toBe(false);
+    // 20 falling by 1 a month in tenths, and 0.6 lower from the eleventh on: a step of six digits that the falling line does not explain, found.
+    const real = Array.from({ length: 20 }, (_, i) => Math.round((20 - i - (i >= 10 ? 0.6 : 0)) * 10) / 10);
+    expect(levelShift(at(real), "month")).toMatchObject({ index: 10, step: -0.6, big: true });
+  });
   it("reads positions, so a missing period leaves a gap in the line, and is the same for a series given unsorted", () => {
     const pts = at([10, 11, 12, 13, 24, 25, 26, 27], [0, 1, 2, 3, 6, 7, 8, 9]);
     expect(levelShift([...pts].reverse(), "month")).toEqual(levelShift(pts, "month"));

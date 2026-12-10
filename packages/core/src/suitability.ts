@@ -399,7 +399,12 @@ function lastDigit(values: readonly number[]): Fraction {
   let places = 0;
   for (const v of values) {
     let d = 0;
-    while (d < 12 && Math.abs(Math.round(v * 10 ** d) - v * 10 ** d) > 1e-9 * Math.max(1, Math.abs(v) * 10 ** d)) d++;
+    while (
+      d < 12 &&
+      // Stryker disable next-line EqualityOperator: a rounding difference never equals 1e-9 of the magnitude to the last bit, so `>` and `>=` read every recorded number alike
+      Math.abs(Math.round(v * 10 ** d) - v * 10 ** d) > 1e-9 * Math.max(1, Math.abs(v) * 10 ** d)
+    )
+      d++;
     places = Math.max(places, d);
   }
   return div(whole(1), whole(10 ** places));
@@ -438,7 +443,10 @@ export function levelShift(points: Point[], span: Span): { index: number; period
   const [mx, my] = [div(total(xs), whole(n)), div(total(rows.map((r) => r.value)), whole(n))];
   const dx = xs.map((x) => sub(x, mx));
   const drift = mul(div(total(dx.map((d, i) => mul(d, sub(rows[i].value, my)))), total(dx.map((d) => mul(d, d)))), sub(xs[n - 1], xs[0]));
-  const onlyRounding = cmp(c2, mul(digit, digit)) <= 0 && cmp(mul(drift, drift), mul(whole(4), mul(digit, digit))) >= 0;
+  const stepIsDigit = cmp(c2, mul(digit, digit)) <= 0;
+  // Stryker disable next-line EqualityOperator: exactly two digits of drift would need whole numbers on a line that moves by 2 over the series and a step of one digit or less with misses under a third of it; no series of 8 to 13 such values does (searched)
+  const lineMoves = cmp(mul(drift, drift), mul(whole(4), mul(digit, digit))) >= 0;
+  const onlyRounding = stepIsDigit && lineMoves;
   const big = cmp(mul(whole(n - 3), c2), mul(whole(SUITABILITY.shift.misses ** 2), sse)) >= 0 && !onlyRounding;
   // The typical miss is 0 for a perfect step on a line: the step is then beyond any count of misses.
   const misses = sse.num === ZERO ? Infinity : Math.sqrt(nearest(div(mul(whole(n - 3), c2), sse)));

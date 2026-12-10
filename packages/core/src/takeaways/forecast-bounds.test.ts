@@ -45,7 +45,7 @@ describe("where a range crosses a bound the history never crossed", () => {
     const grid = [[], [0, 5], [3, 9], [-1, 4], [0, 50, 100], [0, 50, 101], [-2, 120]];
     for (const isShare of [false, true]) {
       for (const recorded of grid) {
-        for (const [low, high] of [[-3, 4], [0.5, 4], [10, 99], [10, 130], [-3, 130], [101, 140]]) {
+        for (const [low, high] of [[-3, 4], [0.5, 4], [10, 99], [10, 130], [-3, 130], [101, 140], [0, 100], [-0.5, 100.5]]) {
           expect(rangeCrossings(recorded, { lo: low, hi: high }, isShare), `${isShare} ${recorded} ${low}..${high}`).toEqual(referenceCrossings(recorded, low, high, isShare));
         }
       }
@@ -111,6 +111,33 @@ describe("a forecast of a percentage rising towards 100", () => {
       } else expect(noteOf(t)).not.toMatch(/above 100/);
     }
     expect(noted).toBeGreaterThan(30);
+  });
+  it("judges the range by its own 80 % spread: a wide scatter near the top is noted, a near-exact line far below it is not", () => {
+    // Scatter of about 6 around 90, nothing above 100: the upper end of the range goes past 100 on most seeds, and the note says so exactly then.
+    let noted = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const r = seeded(500 + seed);
+      const values = Array.from({ length: 30 }, () => Math.min(100, Math.round((90 + r.normal() * 6) * 10) / 10));
+      const t = answer(forecastTakeaway(share, months("2022-01", values), ctx));
+      const goes = t.range!.hi > 100;
+      if (goes) noted++;
+      expect(noteOf(t).includes("The range goes above 100.0 %"), `seed ${seed}: hi ${t.range!.hi}`).toBe(goes);
+    }
+    expect(noted).toBeGreaterThan(10);
+    // A line that is exact to the rounding: the range is a hair wide, far below 100, and nothing is said about 100.
+    const line = answer(forecastTakeaway(share, months("2022-01", Array.from({ length: 24 }, (_, i) => Math.round((60 + 0.5 * i) * 10) / 10)), ctx));
+    expect(line.range!.hi).toBeLessThan(80);
+    expect(noteOf(line)).not.toMatch(/above 100/);
+  });
+  it("takes a Metric for a percentage by its format or by its unit, and by nothing else", () => {
+    const upTo = (over: Parameters<typeof metric>[0]) => answer(forecastTakeaway(metric({ slug: "x", name: "Rate", aggregation: "average", polarity: "higher", target_min: null, target_max: null, decimals: 1, unit_position: "after", ...over }), rising(4), ctx));
+    const formatOnly = upTo({ format: "percent", unit: "" });
+    const unitOnly = upTo({ format: "number", unit: "%" });
+    const neither = upTo({ format: "number", unit: "" });
+    for (const t of [formatOnly, unitOnly, neither]) expect(t.range!.hi).toBeGreaterThan(100);
+    expect(noteOf(formatOnly)).toMatch(/The range goes above 100\.0\. Rate has never been above 100\.0\./);
+    expect(noteOf(unitOnly)).toMatch(/The range goes above 100\.0 %\. Rate has never been above 100\.0 %\./);
+    expect(noteOf(neither)).not.toMatch(/above 100/);
   });
   it("says nothing of 100 for a Metric that is not a percentage", () => {
     const t = answer(forecastTakeaway(free, months("2022-01", Array.from({ length: 24 }, (_, i) => 50 + 2 * i + (i % 3))), ctx));
