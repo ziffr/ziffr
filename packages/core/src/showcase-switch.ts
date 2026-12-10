@@ -19,9 +19,10 @@ export async function showcasesAreOn(): Promise<boolean> {
 
 /** An Installation setting that is on only for "true", "1" or "yes"; a failed read is an error, never "yes". */
 async function settingIsOn(name: string): Promise<boolean> {
-  const { data, error } = await db().from("installation_settings").select("value").eq("name", name).maybeSingle();
-  if (error) throw new Error("The Installation could not be read.");
-  return ["true", "1", "yes"].includes(String(data?.value ?? "").trim().toLowerCase());
+  const read = await db().from("installation_settings").select("value").eq("name", name).maybeSingle();
+  if (read.error) throw new Error("The Installation could not be read.");
+  const text = String(read.data?.value ?? "").trim().toLowerCase();
+  return text === "true" || text === "1" || text === "yes";
 }
 
 /** Whether the Showcase service's admin API answers (installation_settings ZIFFR_SHOWCASE_API, off unless "true", "1" or "yes"),

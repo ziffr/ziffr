@@ -1,5 +1,6 @@
 // The reader of a Showcase File's text (GLOSSARY: Showcase File): strict JSON that ignores comments and keeps line numbers true.
 import { checkShowcaseText } from "./check.js";
+import { expandLoops } from "./expand.js";
 import { lineOfPath, readJsonText } from "./json-text.js";
 
 describe("comments in a Showcase File", () => {
@@ -74,5 +75,28 @@ describe("loops are cut off at a bound", () => {
     expect(r.ok).toBe(false);
     expect(JSON.stringify(r.mistakes)).toContain("not read further");
     expect(Date.now() - t).toBeLessThan(4000);
+  });
+});
+
+describe("loops are cut off by size, not only by count", () => {
+  it("a big template with many items stops at one budget mistake, fast", () => {
+    const template = { slug: "{company.slug}", name: "n", metrics: Array.from({ length: 62000 }, () => "{company.zz}") };
+    const items = Array.from({ length: 50 }, (_, i) => ({ slug: `c${i}`, name: `C${i}` }));
+    const text = JSON.stringify({ format: "ziffr.showcase/1", organisation: { name: "X" }, workspaces: [{ forEach: { as: "company", in: items }, workspace: template }] });
+    expect(text.length).toBeLessThan(1_000_000);
+    const t = Date.now();
+    const r = checkShowcaseText(text);
+    expect(Date.now() - t).toBeLessThan(1000);
+    expect(r.ok).toBe(false);
+    expect(JSON.stringify(r.mistakes)).toContain("more than this check reads");
+    expect(r.mistakes.length).toBeLessThanOrEqual(205);
+  });
+
+  it("a normal loop of 40 metrics for 20 companies is unchanged", () => {
+    const items = Array.from({ length: 20 }, (_, i) => ({ slug: `c${i}`, name: `C${i}` }));
+    const template = { slug: "{company.slug}", name: "{company.name}", metrics: Array.from({ length: 40 }, (_, k) => ({ slug: `m${k}`, name: `{company.name} ${k}` })) };
+    const out = expandLoops([{ forEach: { as: "company", in: items }, workspace: template }]);
+    expect(out.workspaces).toHaveLength(20);
+    expect(out.mistakes).toEqual([]);
   });
 });

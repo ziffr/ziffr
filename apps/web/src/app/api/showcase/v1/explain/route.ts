@@ -6,8 +6,9 @@ import { readBytesLimited, showcaseError, showcaseJson, showcaseRoute } from "@/
 
 /** The reading of the bundle in the body, with a Showcase Key that holds showcase:read. */
 export const POST = showcaseRoute("showcase:read", async (actor, req) => {
+  const type = req.headers.get("content-type") ?? undefined;
   const body = await readBytesLimited(req, SHOWCASE_BODY_BYTES);
   if (!body) return showcaseError(400, "body_too_big", "The bundle is larger than 5 MB.");
-  const result = await explainShowcaseBundle(actor, body, req.headers.get("content-type") ?? undefined);
-  return showcaseJson(result, result.ok ? 200 : 422);
+  const reading = await explainShowcaseBundle(actor, body, type);
+  return showcaseJson(reading, reading.ok ? 200 : 422);
 });

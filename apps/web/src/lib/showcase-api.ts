@@ -21,13 +21,13 @@ export function showcaseError(status: number, code: string, message: string, ext
 const notFound = () => new Response(null, { status: 404, headers: HEADERS });
 
 /** Whether the request came over TLS. Only plain HTTP in production is refused. Behind the server's own proxy the answer is the
- * entry of X-Forwarded-Proto that proxy wrote (ZIFFR_PROXY_HOPS entries from the right, one by default, as for the connecting
- * address); entries further left are whatever the client sent and are never believed. */
+ * rightmost entry of X-Forwarded-Proto, the one the proxy nearest Ziffr wrote; entries further left are whatever the client sent
+ * and are never believed. The hop count is not used: proxies set Proto to one value, not one per hop. A missing header falls
+ * back to the request's own scheme, which is plain HTTP behind a proxy, so it is refused. */
 function overTls(req: Request): boolean {
   if (process.env.NODE_ENV !== "production") return true;
-  const hops = Number(process.env.ZIFFR_PROXY_HOPS ?? 1);
   const chain = (req.headers.get("x-forwarded-proto") ?? "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
-  const own = Number.isInteger(hops) && hops >= 1 && hops <= 5 && chain.length >= hops ? chain[chain.length - hops] : undefined;
+  const own = chain.length ? chain[chain.length - 1] : undefined;
   return (own ?? new URL(req.url).protocol.replace(":", "")) === "https";
 }
 

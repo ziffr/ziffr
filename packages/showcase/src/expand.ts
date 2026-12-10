@@ -15,6 +15,23 @@ export type Expansion = { workspaces: unknown[]; origins: Origin[]; mistakes: Mi
 
 /** Most Workspaces the loops are expanded to, whatever an Installation allows: a file is read from outside, so the work is bounded. */
 const EXPANSION_CAP = 500;
+/** Most values and keys, in all the copies of all the loops together, that expanding may make: the work follows the size, not only the count. */
+const NODE_BUDGET = 600_000;
+/** Most mistakes the expansion keeps; the rest is said in one line. */
+const MISTAKE_CAP = 200;
+
+/** How many values, keys and entries a template holds, counted without recursion and given up past `stop`. */
+function nodeCount(root: unknown, stop: number): number {
+  let n = 0;
+  const todo: unknown[] = [root];
+  while (todo.length && n <= stop) {
+    const v = todo.pop();
+    n++;
+    if (Array.isArray(v)) todo.push(...v);
+    else if (isObject(v)) todo.push(...Object.values(v));
+  }
+  return n;
+}
 const WHOLE = /^\{([a-z][a-z0-9-]*)\.([A-Za-z0-9_.-]+)\}$/;
 const INLINE = /\{([a-z][a-z0-9-]*)\.([A-Za-z0-9_.-]+)\}/g;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -44,6 +61,17 @@ export function expandLoops(workspaces: unknown): Expansion {
   const out: Expansion = { workspaces: [], origins: [], mistakes: [], loopIssues: [] };
   if (!Array.isArray(workspaces)) return out;
   let capped = false;
+  let nodes = 0;
+  const seenMistakes = new Set<string>();
+  let moreMistakes = false;
+  // One mistake of a kind is said once (the same placeholder missing in every entry), and only so many are kept.
+  const push = (m: Mistake) => {
+    const k = `${m.path}|${m.message.replace(/“[^”]*”/, "")}`;
+    if (seenMistakes.has(k)) return;
+    seenMistakes.add(k);
+    if (out.mistakes.length < MISTAKE_CAP) out.mistakes.push(m);
+    else if (!moreMistakes) { moreMistakes = true; out.mistakes.push({ path: "workspaces", message: "There are more mistakes in the loops than are listed here.", fix: "Fix the ones listed and check again." }); }
+  };
   workspaces.forEach((entry, source) => {
     if (!looksLikeLoop(entry)) {
       out.workspaces.push(entry);
@@ -56,29 +84,35 @@ export function expandLoops(workspaces: unknown): Expansion {
       return;
     }
     const { as, in: list } = parsed.data.forEach;
+    const templateNodes = nodeCount(parsed.data.workspace, NODE_BUDGET);
     list.forEach((item, j) => {
       if (out.workspaces.length >= EXPANSION_CAP) {
         if (!capped) { capped = true; out.mistakes.push({ path: `workspaces[${source}]`, message: `The loops make more than ${EXPANSION_CAP} Workspaces; they are not read further.`, limit: `at most ${EXPANSION_CAP}`, fix: "Cut the lists the loops go through." }); }
         return;
       }
+      if (nodes + templateNodes > NODE_BUDGET) {
+        if (!capped) { capped = true; out.mistakes.push({ path: `workspaces[${source}]`, message: "The loops would make more than this check reads; they are not read further.", limit: `at most ${NODE_BUDGET.toLocaleString("en-US")} values in all the copies together`, fix: "Make the template shorter or the lists the loops go through fewer." }); }
+        return;
+      }
+      nodes += templateNodes;
       const at = `workspaces[${source}].forEach.in[${j}]`;
       if (!traitsOk(item, 0)) {
-        out.mistakes.push({ path: at, message: `The entry for “${item.slug}” holds a trait that is too long, too deep or not text, a number or true or false.`, limit: `texts up to ${LIMITS.text} characters, objects up to 3 levels and 40 keys`, fix: "Shorten the trait or leave it out." });
+        push({ path: at, message: `The entry for “${item.slug}” holds a trait that is too long, too deep or not text, a number or true or false.`, limit: `texts up to ${LIMITS.text} characters, objects up to 3 levels and 40 keys`, fix: "Shorten the trait or leave it out." });
         return;
       }
       const fill = (v: unknown, path: string): unknown => {
         if (typeof v === "string") {
           const whole = WHOLE.exec(v);
           if (whole) {
-            if (whole[1] !== as) { out.mistakes.push({ path, message: `“${v}” uses the loop word “${whole[1]}”, but this loop's word is “${as}”.`, allowed: [as], fix: `Write {${as}.${whole[2]}}.` }); return v; }
+            if (whole[1] !== as) { push({ path, message: `“${v}” uses the loop word “${whole[1]}”, but this loop's word is “${as}”.`, allowed: [as], fix: `Write {${as}.${whole[2]}}.` }); return v; }
             const found = trait(item, whole[2]);
-            if (found === undefined) out.mistakes.push({ path, message: `The entry for “${item.slug}” has no trait “${whole[2]}”, which “${v}” asks for.`, fix: `Add “${whole[2]}” to the entries of the list, or use another trait.` });
+            if (found === undefined) push({ path, message: `The entry for “${item.slug}” has no trait “${whole[2]}”, which “${v}” asks for.`, fix: `Add “${whole[2]}” to the entries of the list, or use another trait.` });
             return found;
           }
           return v.replace(INLINE, (m, word: string, dotted: string) => {
-            if (word !== as) { out.mistakes.push({ path, message: `“${m}” uses the loop word “${word}”, but this loop's word is “${as}”.`, allowed: [as], fix: `Write {${as}.${dotted}}.` }); return m; }
+            if (word !== as) { push({ path, message: `“${m}” uses the loop word “${word}”, but this loop's word is “${as}”.`, allowed: [as], fix: `Write {${as}.${dotted}}.` }); return m; }
             const found = trait(item, dotted);
-            if (found === undefined || isObject(found) || Array.isArray(found)) { out.mistakes.push({ path, message: `The entry for “${item.slug}” has no text or number trait “${dotted}”, which “${m}” asks for.`, fix: `Add “${dotted}” to the entries of the list, or use another trait.` }); return m; }
+            if (found === undefined || isObject(found) || Array.isArray(found)) { push({ path, message: `The entry for “${item.slug}” has no text or number trait “${dotted}”, which “${m}” asks for.`, fix: `Add “${dotted}” to the entries of the list, or use another trait.` }); return m; }
             return String(found);
           });
         }
@@ -91,9 +125,6 @@ export function expandLoops(workspaces: unknown): Expansion {
       out.origins.push({ source, item: j, slug: item.slug, as });
     });
   });
-  // The same placeholder missing in every entry is one mistake, not one per entry.
-  const seen = new Set<string>();
-  out.mistakes = out.mistakes.filter((m) => { const k = `${m.path}|${m.message.replace(/“[^”]*”/, "")}`; if (seen.has(k)) return false; seen.add(k); return true; });
   return out;
 }
 
