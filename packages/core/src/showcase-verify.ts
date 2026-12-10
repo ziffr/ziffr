@@ -215,7 +215,7 @@ export function expectedOf(showcase: string, file: ExpandedShowcase, ctx: Compil
 /** Reads the live Showcase and compares it with the file; changes nothing. The caller has checked who may and that Showcases are on.
  * `ctx.now` must be the day the Showcase was built (a Metric's newest period is that day's). */
 export async function verifyLive(showcase: string, file: ExpandedShowcase, ctx: CompileContext): Promise<VerifyReport> {
-  const { compiled, sides, offers, notMade } = expectedOf(showcase, file, ctx);
+  const { sides, offers, notMade } = expectedOf(showcase, file, ctx);
   const expected: SideShowcase = { organisation: file.organisation.name.slice(0, 120), workspaces: sides, offers, workspaceCount: file.workspaces.length };
 
   const orgs = await read<Row[]>(db().from("organisations").select("id, name").eq("showcase_id", showcase), "The Organisation");
