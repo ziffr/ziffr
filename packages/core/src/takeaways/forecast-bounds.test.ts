@@ -39,20 +39,68 @@ const answer = (t: ReturnType<typeof forecastTakeaway>) => {
 };
 const NOTE_BELOW = /The range goes below 0\. Profit has never been below 0\./;
 const noteOf = (t: ReturnType<typeof forecastTakeaway>) => t.notes.join(" ");
+/** The two printed ends of a Takeaway's range as numbers (the text is "lo – hi", with the minus sign "−" and a unit). */
+const printedEnds = (t: ReturnType<typeof forecastTakeaway>) => t.range!.text.split(" – ").map((e) => Number(e.replace("−", "-").replace(/[^0-9.-]/g, "")));
 
 describe("where a range crosses a bound the history never crossed", () => {
   it("is found for 0 on any Metric and for 100 only on a percentage, and only where no recorded value crossed it (against the reference written apart)", () => {
     const grid = [[], [0, 5], [3, 9], [-1, 4], [0, 50, 100], [0, 50, 101], [-2, 120]];
     for (const isShare of [false, true]) {
       for (const recorded of grid) {
-        for (const [low, high] of [[-3, 4], [0.5, 4], [10, 99], [10, 130], [-3, 130], [101, 140], [0, 100], [-0.5, 100.5]]) {
-          expect(rangeCrossings(recorded, { lo: low, hi: high }, isShare), `${isShare} ${recorded} ${low}..${high}`).toEqual(referenceCrossings(recorded, low, high, isShare));
+        for (const [low, high] of [[-3, 4], [0.5, 4], [10, 99], [10, 130], [-3, 130], [101, 140], [0, 100], [-0.5, 100.5], [-0.11, 5], [-0.49, 100.49], [-0.51, 100.51], [-0.04, 100.04], [-0.06, 100.06], [-0.2, 100.2]]) {
+          for (const decimals of [0, 1, 2]) {
+            expect(rangeCrossings(recorded, { lo: low, hi: high }, isShare, decimals), `${isShare} ${recorded} ${low}..${high} to ${decimals}`).toEqual(referenceCrossings(recorded, low, high, isShare, decimals));
+          }
         }
       }
     }
   });
   it("calls a step only rounding if it is no larger than the last digit and the line moves at least two digits over the series", () => {
     expect([referenceRoundingOnly(1, 34, 0), referenceRoundingOnly(1, 0.9, 0), referenceRoundingOnly(1.01, 34, 0), referenceRoundingOnly(0.1, 0.1, 1), referenceRoundingOnly(0.1, 3, 1)]).toEqual([true, false, false, false, true]);
+  });
+});
+
+describe("the note never disagrees with the range printed beside it", () => {
+  it("says nothing of 0 for orders whose low end is -0.11, printed as 0 (the series that said \"The range goes below 0\" beside \"0 – 5\")", () => {
+    const orders = metric({ slug: "orders", name: "Orders", unit: "", unit_position: "after", format: "number", decimals: 0, aggregation: "sum", polarity: "higher", target_min: null, target_max: null });
+    const t = answer(forecastTakeaway(orders, months("2022-01", [13, 12, 11, 10, 10, 9, 8, 7, 7, 4, 3, 6]), ctx));
+    expect(t.range!.lo).toBeLessThan(0);
+    expect(t.range!.lo).toBeGreaterThan(-0.5);
+    expect(t.range!.text.startsWith("0 – ")).toBe(true);
+    expect(noteOf(t)).not.toMatch(/The range goes/);
+  });
+  it("holds on seeded falling series, to 0, 1 and 2 places: a note of 0 exactly where the printed low end is below 0, and of 100 exactly where the printed high end is above 100", () => {
+    let below = 0;
+    let rounded = 0;
+    for (const decimals of [0, 1, 2]) {
+      const m = metric({ slug: "x", name: "Orders", unit: "", unit_position: "after", format: "number", decimals, aggregation: "sum", polarity: "higher", target_min: null, target_max: null });
+      for (let seed = 1; seed <= 150; seed++) {
+        const r = seeded(7000 + seed);
+        const scale = 10 ** -decimals;
+        const values = Array.from({ length: 12 }, (_, i) => Math.round((13 - (10 * i) / 11 + r.normal() * 0.8) / scale) * scale + 5 * scale).map((v) => Math.max(v, 0));
+        const t = forecastTakeaway(m, months("2022-01", values), ctx);
+        if (t.kind !== "answer" || !t.range) continue;
+        const [lo] = printedEnds(t);
+        const says = /The range goes below/.test(noteOf(t));
+        expect(says, `${decimals} places, seed ${seed}: ${t.range.text}`).toBe(lo < 0);
+        if (lo < 0) below++;
+        if (t.range.lo < 0 && lo >= 0) rounded++;
+      }
+    }
+    // Both the notes and the near misses that round to 0 occur.
+    expect(below).toBeGreaterThan(20);
+    expect(rounded).toBeGreaterThan(0);
+    let above = 0;
+    let near = 0;
+    for (let seed = 1; seed <= 150; seed++) {
+      const t = answer(forecastTakeaway(share, rising(seed), ctx));
+      const hi = printedEnds(t)[1];
+      expect(/The range goes above 100/.test(noteOf(t)), `seed ${seed}: ${t.range!.text}`).toBe(hi > 100);
+      if (hi > 100) above++;
+      if (t.range!.hi > 100 && hi <= 100) near++;
+    }
+    expect(above).toBeGreaterThan(30);
+    expect(near).toBeGreaterThanOrEqual(0);
   });
 });
 
@@ -66,7 +114,8 @@ describe("a forecast of falling added-up amounts (profit per month, 60 down to 9
       const t = answer(forecastTakeaway(count, months("2022-01", values), ctx));
       expect(t.sentence, `seed ${seed}`).not.toMatch(/cannot/);
       expect(noteOf(t), `seed ${seed}`).not.toMatch(/cannot|stops there|no forecast/);
-      if (t.range!.lo < 0) {
+      // The note follows the range as printed: a low end that prints as 0 is not below 0.
+      if (printedEnds(t)[0] < 0) {
         crossed++;
         expect(noteOf(t), `seed ${seed}: ${t.sentence}`).toMatch(NOTE_BELOW);
       } else {

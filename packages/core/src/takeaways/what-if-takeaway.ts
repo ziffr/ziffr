@@ -148,8 +148,9 @@ export function whatIfTakeaway(start: Metric, metrics: Metric[], result: WhatIf,
   const headline = text(result.percent === null ? "whatif-headline" : "whatif-headline-percent", ctx, slots);
   if (result.percent !== null && !/[1-9]/.test(slots.pct)) return { ...refusalTakeaway(method, [`${start.name}: ${text("refuse-what-if-small", ctx)}`]), rows: [] };
   if (result.percent !== null) figures.push(figure(`${start.name} %`, Math.abs(result.percent), slots.pct));
-  // The weakest of every estimated row, one that cannot be told from chance included.
-  const strength = WEAKEST.find((w) => rows.some((r) => r.strength === w)) ?? null;
+  // The weakest of every estimated row, one that cannot be told from these numbers included. A guess row has no word of its own, and the card must not read
+  // stronger than its weakest row: with any guess among the rows the card has no strength word either.
+  const strength = rows.some((r) => r.kind === "guess") ? null : (WEAKEST.find((w) => rows.some((r) => r.strength === w)) ?? null);
   const modes = new Set(fits.map((f) => f.basis));
   const basis = fits.length === 0 ? null : modes.size > 1 ? text("basis-what-if-mixed", ctx) : text(fits[0].basis === "changes" ? "basis-changes" : "basis-values", ctx);
   const distinct = [...new Set(cautions)];

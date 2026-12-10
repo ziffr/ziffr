@@ -676,6 +676,22 @@ describe("level shifts", () => {
     // A step of 5 in whole numbers is larger than the last digit and big against the scatter.
     expect(levelShift(at([0, 1, 0, 1, 0, 1, 0, 1, 5, 6, 5, 6, 5, 6, 5, 6]), "month")!.big).toBe(true);
   });
+  it("counts a line that moves exactly two digits as moving at least two (a series with missing months, where `>=` and `>` differ)", () => {
+    // Positions are month numbers; whole numbers, a step of 1 or less. The line moves exactly 2 over the series, which is "at least two digits": only rounding, not big.
+    // (With `>` in place of `>=` the first reads as a step of -0.70 that misses 3.21 typical misses, big.)
+    const first = levelShift(at([0, 0, 0, 0, -1, -1, -1, -2], [0, 1, 2, 3, 4, 5, 10, 15]), "month")!;
+    expect(first.big).toBe(false);
+    const second = levelShift(at([0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 2, 2], [0, 1, 2, 3, 4, 5, 6, 10, 11, 12, 14, 16]), "month")!;
+    expect(second.big).toBe(false);
+  });
+  it("reads a difference of exactly 1e-9 from a whole number as rounding noise, so a last value of 0.000000001 among whole numbers is still a whole-number series", () => {
+    for (const n of [14, 20, 24, 36]) {
+      const line = Array.from({ length: n }, (_, i) => Math.round(34 - (34 * i) / (n - 1)));
+      // The last value 0 written as 0.000000001: its distance from 0 is exactly the tolerance, which is not more than it
+      // (with `>=` the last digit would be 1e-9, the step of 1 large and the line's fall of 34 a step of the series).
+      expect(levelShift(at([...line.slice(0, n - 1), 1e-9]), "month")!.big, `n=${n}`).toBe(false);
+    }
+  });
   it("takes the last digit from the decimals the values are written to, small or large, so rounding is judged in that digit", () => {
     const whole = Array.from({ length: 12 }, (_, i) => Math.round(40 - (34 * i) / 11));
     // The line of whole numbers, written in tenths (4.0 falling to 0.6) and with a billion added to each: the same rounding, in a last digit of 0.1.

@@ -719,10 +719,14 @@ describe("whole Takeaways, word for word (golden: any change to a sentence, a fi
     for (const r of t.rows) expect([r.strength, r.strengthText], r.name).toEqual([null, null]);
     expect([t.strength, t.strengthText]).toEqual([null, null]);
     expect(t.rows.every((r) => /treat it as a guess/.test(r.sentence))).toBe(true);
-    // Beside a row with a range, the takeaway's word is the one of the rows that have a range, never of a guess.
+    // Beside a row with a range, the card has no strength word: it must not read stronger than its weakest row, and a guess has none to give.
     const mixed = made([ok("Signups", { lo: null, hi: null, beyond: [{ name: "Visits", side: "below", limit: -5, change: false }] }), ok("Revenue", { strength: "moderate" })]);
     expect(mixed.rows.map((r) => r.strength)).toEqual([null, "moderate"]);
-    expect(mixed.strength).toBe("moderate");
+    expect([mixed.strength, mixed.strengthText]).toEqual([null, null]);
+    const strong = made([ok("Signups", { lo: null, hi: null, noRange: true }), ok("Revenue", { strength: "strong" })]);
+    expect([strong.rows.map((r) => r.strength), strong.strength]).toEqual([[null, "strong"], null]);
+    // Without a guess row the weakest row still gives the card its word.
+    expect(made([ok("Signups", { strength: "strong" }), ok("Revenue", { strength: "moderate" })]).strength).toBe("moderate");
   });
   it("labels each row of the picture: a guess says it is a guess, a worked-out formula says so, an estimate gives its strength word", () => {
     const t = whatIfTakeaway(VISITS, [VISITS, SIGNUPS, REVENUE, RPV, NOISE], { ok: true, start: "Visits", by: 1000, percent: null, span: "month", reached: [

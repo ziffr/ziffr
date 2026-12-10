@@ -111,7 +111,7 @@ function fitForecastWithin(metric: ForecastMetric, points: Point[], ctx: Takeawa
   }
   // Where the range goes past 0 (or 100 %) and no recorded value ever did, say so; the range itself is not cut, as "never was" is not "cannot".
   const range = { lo: target.value - Z80 * target.sd, hi: target.value + Z80 * target.sd };
-  const crossings = rangeCrossings(points.map((p) => p.value), range, metric.format === "percent" || metric.unit === "%");
+  const crossings = rangeCrossings(points.map((p) => p.value), range, metric.format === "percent" || metric.unit === "%", metric.decimals);
   if (crossings.below) notes.push(text("fc-range-below", { name: metric.name, bound: { value: 0, unit: metric } }));
   if (crossings.above) notes.push(text("fc-range-above", { name: metric.name, bound: { value: 100, unit: metric } }));
   return { rows, season, ahead, best, method, target, cautions, notes };

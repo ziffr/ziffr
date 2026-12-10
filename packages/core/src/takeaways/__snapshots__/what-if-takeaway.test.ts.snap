@@ -272,8 +272,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
  "method": "Each link read from a straight line through the Metrics' history or from a Derived Metric's formula, one after the other",
  "sentence": "If Visits goes down by 7.50 % (1,500): Signups is estimated to go down by about 20 (likely between 80 down and 40 up). Revenue is estimated to go up by about 100 €. This is higher than Visits has ever been (highest 51,000), so treat it as a guess. Revenue per visit: it cannot be told from chance how it moves when Visits changes.",
  "refusal": null,
- "strength": "cant-tell",
- "strengthText": "can't tell from chance",
+ "strength": null,
+ "strengthText": null,
  "range": null,
  "basis": null,
  "assumptions": [

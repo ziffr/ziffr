@@ -218,15 +218,18 @@ export function referenceHoltFactorClosed(h: number): Exact {
 
 // Where a forecast's range crosses a bound its history never crossed (issue #2489), derived apart from methods/forecast-choice.ts: the
 // walk a person would do on paper, looking at every recorded value in turn. Nothing is a bound the Metric "cannot" pass; this only names a crossing.
-/** What a note says of a range from `low` to `high`: it goes below 0 (any Metric), or above 100 (a percentage), where no recorded value did. */
-export function referenceCrossings(recorded: readonly number[], low: number, high: number, isShare: boolean): { below: boolean; above: boolean } {
+/** What a note says of a range from `low` to `high` as printed to `decimals` places: it goes below 0 (any Metric), or above 100 (a percentage), where no recorded value did.
+ * An end is below 0 as printed where it is at or beyond minus half of the last printed digit, and above 100 where it is beyond 100 plus half of it
+ * (the grid avoids ends that sit on a half in binary, where the two ways of rounding could differ). */
+export function referenceCrossings(recorded: readonly number[], low: number, high: number, isShare: boolean, decimals: number): { below: boolean; above: boolean } {
   let everBelow = false;
   let everAbove = false;
   for (const v of recorded) {
     if (v < 0) everBelow = true;
     if (v > 100) everAbove = true;
   }
-  return { below: low < 0 && !everBelow, above: isShare && high > 100 && !everAbove };
+  const half = 0.5 * 10 ** -decimals;
+  return { below: low <= -half && !everBelow, above: isShare && high >= 100 + half && !everAbove };
 }
 
 /** Whether a step of a line is only what rounding does: no larger than the last digit (from the number of decimals), on a line that moves at least two digits over the whole series. */
