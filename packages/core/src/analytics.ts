@@ -5,7 +5,6 @@
 // a note, a comment or an address. The person is a salted hash, the Workspace a group, no profile and no IP address.
 import { createHash, createHmac } from "node:crypto";
 import { settingsInEffectStrict } from "./settings-in-effect";
-import { isShowcaseWorkspace } from "./practice";
 import { INCLUDED_PACK_ORDER } from "./included-pack-order";
 import type { TemplateId } from "./types";
 
@@ -171,7 +170,7 @@ export function track(who: TrackWho, event: EventName, props?: Record<string, un
     void (async () => {
       try {
         // A Showcase is made up: what a run of the Runner does in one is never counted.
-        if (who.workspaceId && (await isShowcaseWorkspace(who.workspaceId).catch(() => false))) return;
+        if (who.workspaceId && (await import("./practice").then((m) => m.isShowcaseWorkspace(who.workspaceId!)).catch(() => false))) return;
         if (!(await (opts.on ?? productAnalyticsOn)())) return;
         await (opts.send ?? fetch)(`${host}/capture/`, {
           method: "POST",
