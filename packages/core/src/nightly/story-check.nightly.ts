@@ -12,7 +12,8 @@ import { resolverFrom } from "../compare";
 import { correlate } from "../correlation";
 import { bestForecast, withTakeawayBand } from "../methods/forecast-choice";
 import { laggedCorrelation, laggedTakeaway } from "../methods/lagged-correlation";
-import { JANUARY, type Span } from "../periods";
+import { JANUARY } from "../periods";
+import type { Period } from "../types";
 import { correlationTakeaway, type TakeawayContext } from "../takeaways/takeaway";
 import { metric } from "../test/fixtures";
 import type { Point } from "../types";
@@ -21,7 +22,7 @@ import { report } from "./sim";
 const ctx: TakeawayContext = { style: "1,234.5" };
 const data: { series: Record<string, [string, number][]> } = JSON.parse(readFileSync(new URL("../test/reference/fixtures/demo-history.json", import.meta.url), "utf8"));
 const points = (slug: string): Point[] => data.series[slug].map(([period, value]) => ({ period, value }));
-const spanOf = (slug: string): Span => (slug.endsWith("-weekly") ? "week" : "month");
+const spanOf = (slug: string): Period => (slug.endsWith("-weekly") ? "week" : "month");
 const RANK = { weak: 1, moderate: 2, strong: 3 } as const;
 
 /** Faults the check finds today, each with its issue: the check must fail if one of them stops showing (then the entry goes). */
