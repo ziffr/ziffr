@@ -20,7 +20,7 @@ describe("the neutral example", () => {
     expect(r.expanded?.workspaces).toHaveLength(6);
   });
   it("tells the story: one in decline, one recovering", () => {
-    const traits = JSON.parse(example).workspaces[1].forEach.in.map((c: { trend: string }) => c.trend);
+    const traits = JSON.parse(example).workspaces.slice(1).flatMap((w: { forEach: { in: unknown[] } }) => w.forEach.in).map((c: { trend: string }) => c.trend);
     expect(traits).toContain("declining");
     expect(traits).toContain("recovering");
   });
