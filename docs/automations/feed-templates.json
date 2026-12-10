@@ -73,6 +73,14 @@
       "guide": "pipedrive-forecast-feed.md",
       "reads": "Deal values, read only: closed this quarter and pipeline value for the week that has just ended, for the team and per salesperson. Pipedrive has no forecast category, so no commit or best case.",
       "needs": "The API token of a Pipedrive user who sees all deals. Pipedrive cannot limit a token to reading; the workflow only reads."
+    },
+    {
+      "id": "any",
+      "label": "Any system",
+      "file": "any-feed.json",
+      "guide": "any-feed.md",
+      "reads": "Whatever you put in: read your own system with its n8n node and hand over plain rows, a metric (the Metric's slug), a value and, if you like, the period's first day. Everything on the Ziffr side is done for you.",
+      "needs": "An n8n node or credential that can read your system, read only."
     }
   ]
 }
