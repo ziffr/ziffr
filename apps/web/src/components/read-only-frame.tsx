@@ -8,6 +8,9 @@ import { CompareStrip, DEFAULT_COMPARE } from "@/components/compare-strip";
 import type { CanvasData, Metric, Widget } from "@ziffr/core/types";
 import { fillWidgetText } from "@ziffr/core/placeholders";
 import { dataAsOf } from "@ziffr/core/snapshot-periods";
+import { MAX_OFFERED_PER_WIDGET } from "@ziffr/core/offered-limits";
+import { offeredTitle, servedOf } from "@ziffr/core/offered-labels";
+import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import { cn } from "@/lib/utils";
 import { useRef } from "react";
 import { TakeawayHostProvider, HIDDEN_TAKEAWAYS } from "@/views/takeaway-host";
@@ -35,9 +38,10 @@ export function frameTitle(widget: FrameWidget, ms: Metric[], data: CanvasData):
   // A Workspace's analysis design is titled by its name and what it compares.
   if (kind === "analysis") return ANALYSIS_TITLE[widget.template]?.(ms) ?? `${templateOf(widget).label}: ${ms.map((m) => m.name).join(" vs. ")}`;
   if (ms[0]) return ms[0].name;
-  // An Offered Metric is titled by its name when the Offer serves it; a tile that is not available carries no name, so a Guest's card has none.
-  const tile = widget.metric_ids.length ? data.offered?.[widget.metric_ids[0]] : undefined;
-  return tile?.state === "available" ? tile.metric.name : "";
+  // An Offered Metric is titled from the tiles served (core/offered-labels.ts): its name, the shared name with the number of companies, or "N Metrics". A tile that is not available carries no name, so a Guest's card has none.
+  // More than a Widget may hold reads none (core/offered-overlay.ts), so it has no title either.
+  const served = servedOf(widgetMetricIds(widget.metric_ids, widget.settings), data.offered);
+  return served.length > MAX_OFFERED_PER_WIDGET ? "" : offeredTitle(served);
 }
 
 /** A note's heading wraps: it is a sentence the person wrote, not a name to cut short. */

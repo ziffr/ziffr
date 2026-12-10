@@ -11,6 +11,7 @@
 // caller of `visibleMetricIds` see nothing offered. `offered-overlay.guard.test.ts` fails when any other file imports this one.
 // Pure: no reads, no secrets; only what an Offer carries is in the record (the tile was cut on the server by `readOfferedMetrics`).
 import { MAX_OFFERED_PER_WIDGET, OFFERED_WINDOW, OFFERED_WORDS } from "./offered-limits";
+import { seriesLabels, type SeriesLabel } from "./offered-labels";
 import type { OfferedMetric } from "./offered-metrics";
 import type { CanvasData, Metric, Period } from "./types";
 
@@ -37,8 +38,11 @@ export function overlayMetric(o: OfferedMetric): Metric {
 export type Overlaid = {
   /** A copy of the data with the served Offered Metrics added; the argument is never changed. */
   data: CanvasData;
-  /** The served Metrics (key as slug), in the order the Widget names them. */
+  /** The served Metrics (key as slug), in the order the Widget names them. Where the Widget holds several, a Metric's `name` is its
+   * label (the source's name when the names alike come from different sources), so a row or a legend of any View says whose it is. */
   shown: Metric[];
+  /** The label, tooltip detail and colour of each shown Metric, in the same order (issue #2427). */
+  labels: SeriesLabel[];
   /** How many of the Widget's Offered Metrics are not served: a count, never a name. */
   unavailable: number;
   /** The source Workspaces' names, once each, for "Offered by ...". */
@@ -53,9 +57,10 @@ export type Overlaid = {
 export function overlayData(data: CanvasData, ids: number[]): Overlaid {
   const tiles = data.offered ?? {};
   const wanted = [...new Set(ids)].filter((id) => tiles[id]);
-  if (wanted.length > MAX_OFFERED_PER_WIDGET) return { data, shown: [], unavailable: wanted.length, sources: [], problem: OFFERED_WORDS.perWidget };
+  if (wanted.length > MAX_OFFERED_PER_WIDGET) return { data, shown: [], labels: [], unavailable: wanted.length, sources: [], problem: OFFERED_WORDS.perWidget };
   const served = wanted.flatMap((id) => { const t = tiles[id]; return t.state === "available" ? [t.metric] : []; });
-  const shown = served.map(overlayMetric);
+  const labels = seriesLabels(served);
+  const shown = served.map((o, i) => (served.length > 1 ? { ...overlayMetric(o), name: labels[i].label } : overlayMetric(o)));
   return {
     data: {
       ...data,
@@ -63,6 +68,6 @@ export function overlayData(data: CanvasData, ids: number[]): Overlaid {
       series: { ...data.series, ...Object.fromEntries(served.map((o) => [offeredKey(o.id), o.series.slice(-OFFERED_WINDOW)])) },
       breakdowns: { ...data.breakdowns, ...Object.fromEntries(served.map((o) => [o.id, o.breakdowns])) },
     },
-    shown, unavailable: wanted.length - served.length, sources: [...new Set(served.map((o) => o.source_workspace_name))],
+    shown, labels, unavailable: wanted.length - served.length, sources: [...new Set(served.map((o) => o.source_workspace_name))],
   };
 }

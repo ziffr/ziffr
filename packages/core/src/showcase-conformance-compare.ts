@@ -133,6 +133,15 @@ function latestWords(want: WantedMetric, words: Words): string | null {
   return last ? words.format(want, last.value) : "No values yet";
 }
 
+/** The views that draw one named series for each Offered Metric (a legend or a list). */
+const SERIES_VIEWS = new Set(["line", "bars", "number", "gauge", "table", "pareto"]);
+
+/** The title the app gives a widget of several Offered Metrics: see `offeredTitle` in offered-labels.ts. */
+function offeredTitleWanted(ms: readonly WantedMetric[]): string {
+  const names = new Set(ms.map((m) => m.name));
+  return names.size === 1 ? `${ms[0]!.name}, from ${new Set(ms.map((m) => m.offeredBy)).size} Workspaces` : `${ms.length} Metrics`;
+}
+
 /** The offered tiles of one dashboard page (spec 0100 ticket 11). `lines` is the page's text, one entry per line. Someone who may take in
  * Offered Metrics sees, for a widget of one Metric, its name, its newest value as the app writes it and "Offered by <source>"; for a widget
  * of several the footer naming every source. A Guest without the Beyond-members switch sees "Not available" and NOTHING of the number, the
@@ -149,8 +158,10 @@ function compareOfferedTiles(t: BrowserTally, at: string, d: WantedWorkspace["da
     for (const w of widgets) for (const m of w.metrics) {
       t.one("offered tiles", `${path}: a Guest sees no name of ${m.name}`, "not there", lines.includes(m.name) ? "there" : "not there");
       const latest = latestWords(m, words);
-      if (latest !== null && latest !== "No values yet" && latest.length >= 4) t.one("offered tiles", `${path}: a Guest sees no number of ${m.name}`, "not there", lines.includes(latest) ? "there" : "not there");
+      if (latest !== null && latest !== "No values yet" && latest.length >= 4) t.one("offered tiles", `${path}: a Guest sees no number of ${m.name}`, "not there", lines.includes(latest) ? "there" : "not there");      t.one("offered tiles", `${path}: a Guest sees no company ${m.offeredBy}`, "not there", lines.includes(String(m.offeredBy)) ? "there" : "not there");
     }
+    // The title and legend of a widget of several carry names too: a Guest's card has neither.
+    for (const w of widgets) if (w.metrics.length > 1) t.one("offered tiles", `${path}: a Guest sees no title ${offeredTitleWanted(w.metrics)}`, "not there", lines.includes(offeredTitleWanted(w.metrics)) ? "there" : "not there");
     return;
   }
   for (const w of widgets) {
@@ -162,6 +173,11 @@ function compareOfferedTiles(t: BrowserTally, at: string, d: WantedWorkspace["da
       t.one("offered tiles", `${path}: ${m.name} source`, "there", offeredLines.some((l) => l.startsWith(`Offered by ${m.offeredBy}`)) ? "there" : "not there");
     } else {
       for (const from of new Set(w.metrics.map((m) => m.offeredBy))) t.one("offered tiles", `${path}: ${w.metrics.map((m) => m.name).join(" + ")} source ${from}`, "there", offeredLines.some((l) => l.includes(String(from))) ? "there" : "not there");
+      // A widget of several (issue #2427): its title names the shared Metric and the companies, and the legend names every one by the
+      // company when the Metric names alike, else by the Metric. Only the views that draw one series each carry a legend or list.
+      const sameName = new Set(w.metrics.map((m) => m.name)).size === 1;
+      t.one("offered tiles", `${path}: ${w.metrics.map((m) => m.name).join(" + ")} title`, offeredTitleWanted(w.metrics), lines.includes(offeredTitleWanted(w.metrics)) ? offeredTitleWanted(w.metrics) : "not there");
+      if (SERIES_VIEWS.has(w.view)) for (const l of w.metrics.map((m) => (sameName ? String(m.offeredBy) : m.name))) t.one("offered tiles", `${path}: legend names ${l}`, "there", lines.includes(l) ? "there" : "not there");
     }
   }
 }
