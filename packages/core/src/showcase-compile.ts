@@ -1,7 +1,7 @@
 // Compiling a Showcase File (GLOSSARY: Showcase, Showcase File) into the records of a Workspace Export, so the one import
 // builds it (spec 0098: one build path). Pure: no database, no clock (the caller says what today is), nothing random (the
 // numbers come from the seeded generator). The same file on the same day gives the same records.
-import { generate, metricOwner, valueFacts, resolveShares, type ExpandedShowcase, type ResolvedShare, type ShowcaseMetric, type ShowcaseTheme, type ShowcaseWorkspace } from "@ziffr/showcase";
+import { generate, isOfferedRef, metricOwner, widgetMetricNames, valueFacts, resolveShares, type ExpandedShowcase, type ResolvedShare, type ShowcaseMetric, type ShowcaseTheme, type ShowcaseWorkspace } from "@ziffr/showcase";
 import type { DashboardTemplateFile } from "@ziffr/pack/dashboard-template-file";
 import type { DeckTemplateFile } from "@ziffr/pack/deck-template-file";
 import type { MetricFile } from "@ziffr/pack/metric-file";
@@ -31,8 +31,12 @@ export type CompiledMetric = { id: string; name: string; unit: string; format: s
   /** The ids of the Metrics a Total adds up, or null for a Metric that is no Total. */
   totalOf: string[] | null;
 };
-/** One dashboard as built: its name and, for each widget, the ids of its Metrics. */
-export type CompiledDashboard = { name: string; widgets: { view: string; metrics: string[] }[] };
+/** One dashboard as built: its name and, for each widget, the ids of its Metrics. A dashboard with `placed` is built by the
+ * Runner through the core's placing operation once the Offers exist (spec 0100 ticket 11): its widgets name own ids or offered
+ * references (`<workspace>/<metric-id>`), and `placed` holds the place of each, in the same order. */
+export type CompiledDashboard = { name: string; widgets: { view: string; metrics: string[] }[]; placed?: { x: number; y: number; w: number; h: number }[];
+  /** True when the import holds one stand-in widget only, which the Runner takes off (no widget of the file is of own Metrics). */
+  placeholder?: true };
 /** One deck as built: its name, its owner (the file's person id, or none for the Workspace's Owner) and, for each slide, its widgets with the ids of their Metrics. */
 export type CompiledDeck = { name: string; owner: string | null; slides: { widgets: { view: string; metrics: string[] }[] }[] };
 /** A made-up person as built. */
@@ -175,14 +179,53 @@ function dashboardRecord(index: number, d: { name: string; template?: string; wi
   };
 }
 
-/** The widgets as the Runner builds them today: one Metric of the Workspace each. A widget with an offered reference or a `metrics`
- * list is checked by the file's `check` but is built by the Runner of spec 0100 ticket 11; until then the build says so and stops,
- * rather than half-building (the Offers a file makes are built after the import, so nothing here could place it). */
+/** The widgets of a deck as the Runner builds them: one Metric of the Workspace each. A deck drawing offered Metrics, or several
+ * Metrics in a widget, is valid in the file but waits for spec 0100 ticket 4 (decks drawing Offered Metrics); the build says so and
+ * stops rather than half-building. */
 function ownWidgets(at: string, widgets: { metric?: string | undefined; metrics?: string[] | undefined; view?: string | undefined }[] | undefined): { metric: string; view?: string }[] | undefined {
   return widgets?.map((w, j) => {
-    if (w.metric === undefined || w.metrics !== undefined || w.metric.includes("/")) throw new Error(`${at}.widgets[${j}]: a widget of offered Metrics, or of several Metrics, is not built yet (spec 0100 ticket 11); the file is valid, but the Runner cannot build it yet.`);
+    if (w.metric === undefined || w.metrics !== undefined || isOfferedRef(w.metric)) throw new Error(`${at}.widgets[${j}]: a deck widget of offered Metrics, or of several Metrics, is not built yet (spec 0100 ticket 4); the file is valid, but the Runner cannot build it yet.`);
     return { metric: w.metric, ...(w.view ? { view: w.view } : {}) };
   });
+}
+
+type Declared = { metric?: string | undefined; metrics?: string[] | undefined; view?: string | undefined };
+/** Whether a dashboard widget needs the layout of spec 0100: it names an offered Metric or a list of Metrics. */
+const placedWidget = (w: Declared): boolean => w.metrics !== undefined || (w.metric !== undefined && isOfferedRef(w.metric));
+
+/** The places of widgets on the 12-column grid: one Metric takes half a row, several take a whole row. */
+function placesOf(widgets: Declared[]): NonNullable<CompiledDashboard["placed"]> {
+  let x = 0, y = 0, rowHeight = 0;
+  return widgets.map((w) => {
+    const wide = widgetMetricNames(w).length > 1, width = wide ? 12 : 6, height = wide ? 6 : 5;
+    if (x + width > 12) { y += rowHeight; x = 0; rowHeight = 0; }
+    const place = { x, y, w: width, h: height };
+    x += width;
+    rowHeight = Math.max(rowHeight, height);
+    return place;
+  });
+}
+
+/** A dashboard that holds an offered widget, or a widget of several Metrics, as the import can make it: the widgets of own Metrics
+ * only (several to a widget are slots of the template), in the places the file lays out. A widget with an offered Metric is placed
+ * by the Runner through the core once the Offers exist (the Offers are made after the import), in the place `placed` gives. A dashboard
+ * with no widget of own Metrics starts with one placeholder (the import cannot make an empty dashboard) that the Runner takes off. */
+function placedDashboard(at: string, index: number, d: { name: string; widgets: Declared[] }, ids: string[]): { record: DashboardRecord; shown: CompiledDashboard } {
+  const places = placesOf(d.widgets);
+  const own = d.widgets.map((w, k) => ({ w, k })).filter(({ w }) => !widgetMetricNames(w).some(isOfferedRef));
+  let used = [...new Set(own.flatMap(({ w }) => widgetMetricNames(w)))];
+  let widgets: DashboardTemplateFile["widgets"] = own.map(({ w, k }) => ({ view: (w.view ?? "number") as never, slots: widgetMetricNames(w).map((m) => used.indexOf(m)), ...places[k]! }));
+  const placeholder = !widgets.length;
+  if (placeholder) {
+    if (!ids.length) throw new Error(`${at}: a dashboard of offered Metrics needs a Metric of its own Workspace to start from (the import cannot make an empty dashboard).`);
+    used = [ids[0]!];
+    widgets = [{ view: "number" as never, slots: [0], x: 0, y: 0, w: 6, h: 5 }];
+  }
+  const dashboard: DashboardTemplateFile = { format: "ziffr.dashboard-template/1", name: d.name, slots: used.map((label) => ({ label })), widgets };
+  return {
+    record: { kind: "dashboard", id: `dashboard-${index}`, dashboard, slots: used.map((m) => [m]) },
+    shown: { name: d.name, widgets: d.widgets.map((w) => ({ view: w.view ?? "number", metrics: widgetMetricNames(w) })), placed: places, ...(placeholder ? { placeholder: true } : {}) },
+  };
 }
 
 /** The deck of the file as a record: slides of at most four widgets, laid out in a grid. The Metrics are the declared
@@ -311,7 +354,9 @@ export function compileWorkspace(file: ExpandedShowcase, ws: ShowcaseWorkspace, 
   const ids = ws.metrics.map((m) => m.id);
   const dashboards: CompiledDashboard[] = [];
   (ws.dashboards ?? []).forEach((d, i) => {
-    const made = dashboardRecord(i, { ...d, widgets: ownWidgets(`${at}.dashboards[${i}]`, d.widgets) }, catalog, ids);
+    const made = d.widgets?.some(placedWidget)
+      ? placedDashboard(`${at}.dashboards[${i}]`, i, { name: d.name, widgets: d.widgets }, ids)
+      : dashboardRecord(i, { ...d, widgets: d.widgets?.map((w) => ({ metric: w.metric!, ...(w.view ? { view: w.view } : {}) })) }, catalog, ids);
     records.push(made.record);
     dashboards.push(made.shown);
   });
