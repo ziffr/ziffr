@@ -537,3 +537,14 @@ Draft with `run`, as often as you change the file: it takes seconds and needs no
 Change the file and run again: only a Workspace whose content changed is rebuilt. `pnpm showcase verify my-showcase --as <admin email>` names any difference, and `teardown` deletes only what carries this Showcase's mark.
 
 A language model writes and checks the file (`new`, `check`, `explain`) and hands the folder to a person for `run`.
+
+## The skill and the MCP check tool
+
+Two things let a language model write a file and check it without a server, a key or a network.
+
+- **The skill `showcase-file`** tells a model how to turn a brief into a file: the interview, the order to write in, the words a file may use, the limits, and to repeat `check` until it is clean. Claude Code in this repository finds it at `.claude/skills/showcase-file/SKILL.md`. Elsewhere, copy the folder `skill/showcase-file` of the `@ziffr/showcase` package into your own `.claude/skills/` (or `~/.claude/skills/`). It is generated from the format, the vocabulary and the interview questions, so it never says something `check` refuses; a test fails when it drifts.
+- **The MCP tool `ziffr-showcase-mcp`** has three tools: `showcase_check` (the text of a `showcase.json` in, every mistake out, in the words of `check`), `showcase_vocabulary` and `showcase_explain`. It runs offline: it needs no key, makes no network call, reads no folder (so logo files are not looked for; `check <folder>` does that) and builds nothing. A model writes and checks; a person runs the folder. Add it to your assistant's settings:
+
+```json
+{ "mcpServers": { "ziffr-showcase": { "command": "npx", "args": ["-y", "-p", "@ziffr/showcase", "ziffr-showcase-mcp"] } } }
+```
