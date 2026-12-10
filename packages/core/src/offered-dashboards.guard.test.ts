@@ -77,16 +77,19 @@ describe("who may read Offered Metrics", () => {
       "packages/core/src/deck-read.ts", // the read itself
       "packages/core/src/demo-role-packs.ts", // reads a demo Deck as the demo's own lead, to check it, never sent
       "apps/web/src/decks/slides/made-drawing.ts", // the drawing and the link drawing (no offered block on a link)
-      "apps/web/src/app/deck-file-actions.ts", // the member's own PPTX download: marked offered, audited
-      "apps/web/src/app/decks/[id]/print/page.tsx", // the member's own PDF print page: marked offered
+      "apps/web/src/app/deck-file-actions.ts", // the member's own PPTX download: names no source, audited
+      "apps/web/src/app/decks/[id]/print/page.tsx", // the member's own PDF print page: names no source
       "apps/web/src/app/decks/[id]/present/made-present.tsx", // the member's own presentation, on screen
       "apps/web/src/app/decks/[id]/slides/page.tsx", // the member's own deck page, on screen
     ].includes(f))).toEqual([]);
   });
 
-  it("every saved file of a Deck is drawn with the offered marker", () => {
+  it("every saved file of a Deck is read as beyond members and drawn without the source Workspace's name (owner decision 2026-12-10)", () => {
     for (const f of ["apps/web/src/app/deck-file-actions.ts", "apps/web/src/app/decks/[id]/print/page.tsx"]) {
-      expect(readFileSync(join(root, f), "utf8")).toMatch(/drawMadeDeck\(.*offeredExport: true/);
+      const code = readFileSync(join(root, f), "utf8");
+      expect(code).toMatch(/drawMadeDeckFile\(/);
+      expect(code).toMatch(/readDeck\(.*forFile: true/); // a file is read as beyond members
+      expect(code).not.toMatch(/drawMadeDeck\(/);
     }
   });
 
