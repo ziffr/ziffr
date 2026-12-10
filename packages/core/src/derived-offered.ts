@@ -41,13 +41,14 @@ export type OfferedInput = { id: number; offerId: string; name: string; unit: st
 
 /** The offered inputs of `formula`, each checked live, or `Refused` with one answer for every reason (not offered to this Workspace, ended, switch
  * off, not served, too many, a Workspace that is the demo, a Practice or a Trial one). Nothing is named. [] when the formula reads none. `except` is the
- * Metric being changed, so it does not count against the Workspace's limit twice. */
-export async function resolveOfferedInputs(actor: Actor, formula: string, except?: number): Promise<OfferedInput[]> {
+ * Metric being changed, so it does not count against the Workspace's limit twice. `accessKeyId` is the key the API acts through: the API
+ * path hands the key's creator as the actor, which has no `key`, so the key comes in here. */
+export async function resolveOfferedInputs(actor: Actor, formula: string, except?: number, accessKeyId?: number): Promise<OfferedInput[]> {
   const ids = offeredInputIds(formula);
   if (!ids.length) return [];
   refuseInDemo(actor);
   // A key is a program, not a person at the screen: spec 0088 serves a key as outside the members, so it builds on nothing offered.
-  if (actor.key !== undefined || actor.role === "guest") throw new Refused(NOT_USABLE);
+  if (actor.key !== undefined || accessKeyId !== undefined || actor.role === "guest") throw new Refused(NOT_USABLE);
   if (ids.length > MAX_OFFERED_INPUTS) throw new Refused(`A calculation reads at most ${MAX_OFFERED_INPUTS} offered numbers.`);
   if (!(await offersAreOn())) throw new Refused(NOT_USABLE);
   const target = (await workspaceRows([actor.workspaceId])).get(actor.workspaceId);
@@ -91,8 +92,36 @@ export async function assertOutsidersMayReceive(workspaceId: string, metricIds: 
   // An Offer that is gone altogether counts as closed too, and is said without a name.
   const missing = offerIds.length > (offers.data ?? []).length;
   if (!closed.length && !missing) return;
-  const names = closed.length ? await db().from("workspaces").select("id, name").in("id", [...new Set(closed.map((o) => o.source_workspace_id as string))]) : { data: [] };
+  throw await outsideRefusal(closed.map((o) => o.source_workspace_id as string));
+}
+
+/** The one refusal for an outside path over offered numbers, naming the source Workspaces whose Offer lacks Beyond members (none when an Offer is gone). */
+async function outsideRefusal(sourceIds: readonly string[]): Promise<Refused> {
+  const names = sourceIds.length ? await db().from("workspaces").select("id, name").in("id", [...new Set(sourceIds)]) : { data: [] };
   const list = [...new Set((names.data ?? []).map((w) => String(w.name)))].sort();
   const tail = "This calculation reads numbers that are for the members of this Workspace only, so it cannot be shared with a Guest, a link or a program.";
-  throw new Refused(list.length ? `Offered by ${list.join(" and ")}: not for outside use. ${tail}` : tail);
+  return new Refused(list.length ? `Offered by ${list.join(" and ")}: not for outside use. ${tail}` : tail);
+}
+
+/** Changing a formula to read offered numbers (spec 0104 decision 4): refused while one lacks Beyond members and the Metric is already held by
+ * someone outside the members: a Share to a Guest, to a Group with a Guest in it, or a live View Link whose view holds it. */
+export async function assertFormulaMayStayShared(workspaceId: string, metricId: number, offered: readonly OfferedInput[]): Promise<void> {
+  const closed = offered.filter((i) => !i.beyondMembers);
+  if (!closed.length) return;
+  const guestRows = await db().from("memberships").select("user_id").eq("workspace_id", workspaceId).eq("role", "guest");
+  const links = await db().from("view_links").select("id").eq("workspace_id", workspaceId).is("revoked_at", null).gt("expires_at", new Date().toISOString()).contains("metric_ids", [metricId]).limit(1);
+  const shares = await db().from("shares").select("user_id, group_id").eq("workspace_id", workspaceId).eq("object_type", "metric").eq("object_id", metricId);
+  if (guestRows.error || links.error || shares.error) throw new Error("This could not be checked. Nothing was changed.");
+  const guests = new Set((guestRows.data ?? []).map((g) => g.user_id as string));
+  let held = (links.data ?? []).length > 0 || (shares.data ?? []).some((r) => r.user_id && guests.has(r.user_id as string));
+  const groupIds = (shares.data ?? []).map((r) => r.group_id as number | null).filter((g): g is number => g !== null);
+  if (!held && groupIds.length) {
+    const members = await db().from("group_members").select("user_id").eq("workspace_id", workspaceId).in("group_id", groupIds);
+    const everyone = await db().from("groups").select("id").eq("workspace_id", workspaceId).eq("everyone", true).in("id", groupIds);
+    if (members.error || everyone.error) throw new Error("This could not be checked. Nothing was changed.");
+    held = (members.data ?? []).some((m) => guests.has(m.user_id as string)) || ((everyone.data ?? []).length > 0 && guests.size > 0);
+  }
+  if (!held) return;
+  const offers = await db().from("offers").select("source_workspace_id").in("id", closed.map((i) => i.offerId));
+  throw await outsideRefusal((offers.data ?? []).map((o) => o.source_workspace_id as string));
 }

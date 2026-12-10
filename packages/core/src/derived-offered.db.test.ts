@@ -3,8 +3,11 @@
 // no Share beyond the members while an Offer lacks Beyond members, and the chain rule (such a Metric is never offered on or served).
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Refused, type Actor } from "./actor";
+import { Refused, type Actor, type KeyActor } from "./actor";
 import { db } from "./db";
+import { actorForKey, createAccessKey } from "./access-keys";
+import { createMetricWithKey, updateMetricWithKey } from "./api-metrics";
+import { createDashboard, placeWidget } from "./dashboards";
 import { createDerivedMetric, setMetricFormula } from "./derived-metrics";
 import { MAX_OFFERED_INPUTS } from "./derived-offered";
 import { readOfferedMetrics } from "./offered-metrics";
@@ -118,11 +121,53 @@ describe("sharing beyond the members", () => {
   it("is refused for a View Link of a Dashboard that shows it", async () => {
     const s = await setup({ beyond: false });
     const made = await make(s.member, formulaOf(s.metric.id));
-    const dash = await must(db().from("dashboards").insert({ workspace_id: s.targetId, name: "D", owner_id: s.member.personId }).select("id").single()) as { id: number };
-    await must(db().from("widgets").insert({ workspace_id: s.targetId, dashboard_id: dash.id, metric_id: made.id, kind: "number", position: 0 }).select("id")).catch(() => null);
-    const err = await createViewLink(s.member, "dashboard", dash.id, { label: "L", expires: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10), frozen: false } as never).catch((e) => e);
-    // Either the Dashboard has no Widget (the fixture could not place one) or the link is refused for the reason.
-    if (err instanceof Error && err.message.includes("not for outside use")) expect(err).toBeInstanceOf(Refused);
+    const dash = await createDashboard(s.member, "D");
+    await placeWidget(s.member, dash, { type: "spec", template: "number", metricIds: [made.id] });
+    const err = await createViewLink(s.member, "dashboard", dash, { label: "L", expires: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10), frozen: false }).catch((e) => e);
+    expect(err).toBeInstanceOf(Refused);
+    expect((err as Error).message).toContain("Offered by Alder dept: not for outside use");
+  });
+
+  it("is refused for a Dashboard that shows it, shared with a Guest", async () => {
+    const s = await setup({ beyond: false });
+    const made = await make(s.member, formulaOf(s.metric.id));
+    const dash = await createDashboard(s.member, "D2");
+    await placeWidget(s.member, dash, { type: "spec", template: "number", metricIds: [made.id] });
+    const err = await share(s.member, "dashboard", dash, s.guest.personId, "viewer").catch((e) => e);
+    expect(err).toBeInstanceOf(Refused);
+    expect((err as Error).message).toContain("not for outside use");
+  });
+
+  it("is refused when a formula is changed to read it while the Metric is already shared with a Guest", async () => {
+    const s = await setup({ beyond: false });
+    const ownSlug = `own-${randomUUID().slice(0, 8)}`;
+    await must(db().from("metrics").insert({ slug: ownSlug, name: "Own", owner_id: s.member.personId, workspace_id: s.targetId, unit: "", format: "number", decimals: 0, period: "month", submission_rule: "overwrite", polarity: "higher", sources: ["api"] }));
+    const made = await make(s.member, `{${ownSlug}} * 3`);
+    await share(s.member, "metric", made.id, s.guest.personId, "viewer");
+    const err = await setMetricFormula(s.member, made.id, formulaOf(s.metric.id)).catch((e) => e);
+    expect(err).toBeInstanceOf(Refused);
+    expect((err as Error).message).toContain("Offered by Alder dept: not for outside use");
+    expect((await flag(made.id)).uses_offered_inputs).toBe(false);
+    // With Beyond members on it goes through.
+    await must(db().from("offers").update({ beyond_members: true }).eq("id", s.offerRow.id));
+    await setMetricFormula(s.member, made.id, formulaOf(s.metric.id));
+    expect((await flag(made.id)).uses_offered_inputs).toBe(true);
+  });
+});
+
+describe("an Access Key", () => {
+  it("builds nothing on offered numbers, by creating or by changing a formula, with the one answer that names nothing", async () => {
+    const s = await setup();
+    const { secret } = await createAccessKey(s.member, { name: "Script", scopes: ["metrics:write", "metrics:read", "metrics:edit"], expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) });
+    const key = (await actorForKey(secret)) as KeyActor;
+    const created = await createMetricWithKey(key, { name: "By key", formula: "{offered:" + s.metric.id + "} * 1" }).catch((e) => e);
+    expect(created).toBeInstanceOf(Error);
+    expect((created as Error).message).toContain("cannot be used in a calculation");
+    expect((created as Error).message).not.toContain("Zebra");
+    const own = await make(s.member, "{offered:" + s.metric.id + "} + 1", "Mine");
+    const changed = await updateMetricWithKey(key, (await must(db().from("metrics").select("slug").eq("id", own.id).single()) as { slug: string }).slug, { formula: "{offered:" + s.metric.id + "} * 5" }).catch((e) => e);
+    expect(changed).toBeInstanceOf(Error);
+    expect((changed as Error).message).toContain("cannot be used in a calculation");
   });
 });
 

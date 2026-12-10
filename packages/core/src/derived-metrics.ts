@@ -10,7 +10,7 @@ import { checkFormula, formulaInputs, FORMULA_MAX_LENGTH, type FormulaInput } fr
 import { createMetric, deleteMetric, editableMetric, metricEffects, type MetricEffects } from "./metrics";
 import { audit } from "./audit-log";
 import { recordVersion } from "./versions";
-import { asFormulaInput, offeredColumns, resolveOfferedInputs, type OfferedInput } from "./derived-offered";
+import { asFormulaInput, assertFormulaMayStayShared, offeredColumns, resolveOfferedInputs, type OfferedInput } from "./derived-offered";
 import { offeredInputIds } from "./formula";
 import { getMetrics } from "./workspace-data";
 import { visitorDerivedRoom, visitorFormula } from "./demo-visitor-metrics";
@@ -90,7 +90,7 @@ export async function createDerivedMetric(actor: Actor, input: DerivedMetricInpu
   const mayShare = await shareableBy(actor.workspaceId, actor.personId, all);
   const inputs = all.filter((m) => mayShare.has(m.id));
   // Offered inputs (spec 0104): only where the Offer allows calculations, one answer for every other id; they count as inputs of their own period.
-  const offered = await resolveOfferedInputs(actor, formula);
+  const offered = await resolveOfferedInputs(actor, formula, undefined, origin.accessKeyId);
   const named = formulaInputs(formula).map((s) => inputs.find((m) => m.slug === s) ?? offeredAsMetric(offered, s)).filter((m): m is Metric => m !== undefined);
   const period = (input.period as Period | undefined) ?? named[0]?.period ?? "month";
   const why = viewOnly(formula, all, seen, mayShare) ?? checkFormula(formula, [...inputs.map((m): FormulaInput => m), ...offered.map(asFormulaInput)], { slug: "-", period });
@@ -155,7 +155,9 @@ export async function setMetricFormula(actor: Actor, metricId: number, formula: 
   // In the demo only a calculated Metric that nothing uses changes its formula: otherwise what others see through it would change (spec 0051,
   // ticket 11). Asked first, so a refused change says the demo's own reason.
   await visitorMetricUnused(actor, m.id, m.slug);
-  const offered = await resolveOfferedInputs(actor, typeof formula === "string" ? formula : "", m.id);
+  const offered = await resolveOfferedInputs(actor, typeof formula === "string" ? formula : "", m.id, origin.accessKeyId);
+  // Offered numbers that are for members only must not reach someone outside through a Share or link the Metric already has.
+  await assertFormulaMayStayShared(actor.workspaceId, m.id, offered);
   const next = await checkedFormula(actor, m, formula, offered);
   const { error } = await db().from("metrics").update({ formula: next, inputs_checked: true, ...offeredColumns(offered) }).eq("id", m.id).eq("workspace_id", actor.workspaceId);
   if (error) throw new Error("The formula could not be saved.");
