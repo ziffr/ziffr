@@ -109,6 +109,8 @@ A demo-only Ziffr (`ZIFFR_DEMO_ONLY=1`) can let visitors try the everyday work: 
 
 ## Upgrading
 
+The newest release is named on [docs.ziffr.net](https://docs.ziffr.net) and in its small file [version.json](https://docs.ziffr.net/version.json) (number, day and link to the notes), and is the one marked Latest on the [Releases page](https://github.com/ziffr/ziffr/releases/latest). Ziffr never calls home to tell you about it: watch the repository's releases on GitHub, or subscribe to `https://github.com/ziffr/ziffr/releases.atom`, to hear about each one, and read "For self-hosters" in its notes before you upgrade.
+
 Read the notes of every release between your version and the new one on the [Releases page](https://github.com/ziffr/ziffr/releases) (up to 0.11.0 in [CHANGELOG.md](../CHANGELOG.md)); notes for you are under "For self-hosters". The Installation settings page says which release runs. Then download the new version's `compose.yml` (each release has it attached) and start again:
 
 ```sh
