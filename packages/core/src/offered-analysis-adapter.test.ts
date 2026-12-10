@@ -9,12 +9,8 @@ describe("the analysis adapter's rules", () => {
     expect(isOfferedInput({ slug: "offered:7" })).toBe(true);
     expect(isOfferedInput({ slug: "offered-7" })).toBe(false);
   });
-  it("refuses what-if for an offered input in words that name nothing, and lets every other Method and own Metrics through", () => {
-    const words = offeredRefusal("what-if", [{ slug: "revenue" }, { slug: "offered:7" }]);
-    expect(words).toMatch(/assumptions of its own/);
-    expect(words).not.toMatch(/\d|offered:/);
-    expect(offeredRefusal("what-if", [{ slug: "revenue" }])).toBeNull();
-    for (const e of ["forecast", "correlation", "rank", "usual", "moves", "matrix"]) expect(offeredRefusal(e, [{ slug: "offered:7" }])).toBeNull();
+  it("lets every Method, what-if included, take an offered input (spec 0100 decision 4, amended 2026-12-10)", () => {
+    for (const e of ENTRIES) expect(offeredRefusal(e.id, [{ slug: "revenue" }, { slug: "offered:7" }])).toBeNull();
   });
   it("notes a cut only for an offered input whose history was longer than the window", () => {
     const full = { "offered:1": OFFERED_WINDOW + 1, "offered:2": OFFERED_WINDOW, revenue: 900 };
@@ -25,8 +21,8 @@ describe("the analysis adapter's rules", () => {
   });
   it("classifies every Method of the picker as taking an offered input or refusing it, so a new Method must be sorted", () => {
     // The refusals are a deny-list: a new Method is allowed by default. Adding one fails here until it is listed on one side.
-    const allowed = ["forecast", "reach-target", "correlation", "matrix", "rank", "partial", "lag", "moves", "needs", "after-date", "change-point", "bridge", "usual", "top-share", "pareto"];
-    const refused = ["what-if"];
+    const allowed = ["forecast", "reach-target", "correlation", "matrix", "rank", "partial", "lag", "moves", "needs", "after-date", "change-point", "bridge", "usual", "top-share", "pareto", "what-if"];
+    const refused: string[] = []; // none: what-if keeps its assumptions in the run, not in the Offer
     expect(Object.keys(OFFERED_INPUT_REFUSED).sort()).toEqual([...refused].sort());
     expect(ENTRIES.map((e) => e.id).sort()).toEqual([...allowed, ...refused].sort());
   });

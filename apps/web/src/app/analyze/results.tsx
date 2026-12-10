@@ -77,7 +77,7 @@ function ResultCard({ item, focus, writing }: { item: ResultItem; focus: boolean
     const name = window.prompt("Save to your widgets as:", title);
     if (!name) return;
     start(async () => {
-      const settings = { ...TEMPLATES[template].settings, ...(done.widget!.showTarget ? { showTarget: true } : {}) };
+      const settings = { ...TEMPLATES[template].settings, ...(done.widget!.showTarget ? { showTarget: true } : {}), ...(done.widget!.analysis ? { analysis: done.widget!.analysis } : {}) };
       const res = await saveToPool({ type: "spec", template, metricIds: done.widget!.metricIds, settings }, name);
       if (!told(res, "Not saved")) toast.success("Saved to My Widgets", { description: "Add it to any dashboard with Add widget." });
     });

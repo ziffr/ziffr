@@ -13,6 +13,7 @@ import { currentValueNotes } from "./value-notes";
 import { assertSeesMetrics } from "./sharing";
 import { assertOfferedFit, assertSeesMetricsOrOffered, notOwn } from "./offered-dashboards";
 import { offeredViewRefusal } from "./offered-limits";
+import { readRecipe, recipeMetricIds } from "./pinned-analysis";
 import { assertOfferedForCanvas, clearOfferedCanvas, markOfferedExplained, offeredCanvasRows, removeOfferedFromCanvas, writeOfferedCanvas } from "./offered-canvas";
 import { fillsComplete, fromTemplate } from "./team-templates";
 import { widgetMetricIds } from "./widget-metrics";
@@ -62,6 +63,12 @@ function settings(s: unknown): WidgetSettings {
   if (v.slope !== undefined && !(SLOPE_CHOICES as readonly unknown[]).includes(v.slope)) throw new Error("A slope chart compares rows against the period before or a year earlier, or several Metrics.");
   // Whether the Comparison strip shows the target: yes or no, never other text.
   if (v.compareTarget !== undefined && typeof v.compareTarget !== "boolean") throw new Error("A widget shows its target or hides it.");
+  // A pinned analysis (spec 0100 ticket 7b) is only a recipe the one reader rebuilds: a Method, Metric ids, numbers; nothing else is kept.
+  if (v.analysis !== undefined) {
+    const recipe = readRecipe(v.analysis);
+    if (!recipe) throw new Refused("That analysis can't be pinned.");
+    v.analysis = recipe;
+  }
   // A free layout keeps a drawing document: nothing in it may load from another site (spec 0009).
   assertNoOutsideContent((v as { canvas?: { document?: unknown } | null }).canvas?.document, "layout");
   // A Snapshot Part is shown to who may open its Snapshot, which only a deck's slides ask (spec 0061).
@@ -209,6 +216,13 @@ async function droppedSpec(actor: Actor, source: DropSource) {
   if (source.template === "design") s.design = await allowedDesign(actor, s.design);
   else delete s.design;
   if (source.template === "design" && !s.design) throw new Forbidden();
+  // A pinned analysis names its Metrics in its recipe, kept in the list too so every reader of the list sees them; any other view keeps none.
+  if (source.template === "analysis") {
+    const recipe = readRecipe(s.analysis);
+    if (!recipe) throw new Forbidden();
+    s.analysis = recipe;
+    metricIds = recipeMetricIds(recipe);
+  } else delete s.analysis;
   await assertSeesMetricsOrOffered(actor, widgetMetricIds(metricIds, s));
   const t = templateOf({ template: source.template, settings: s });
   return { template: source.template, metric_ids: metricIds, settings: s, title: title(visitorOptionalText(actor, source.title, "name")), w: t.size.w, h: t.size.h };
@@ -288,10 +302,15 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   // Where a Free Layout cannot be drawn it is kept as it is: not changed, and not turned into another view.
   if (cur.template === "canvas" || patch.template === "canvas") refuseFreeLayout();
   if (cur.template === "note" || patch.template === "note") return updateNote(actor, cur, patch);
-  const metricIds = patch.metricIds ? ids(patch.metricIds) : undefined;
+  let metricIds = patch.metricIds ? ids(patch.metricIds) : undefined;
   const newSettings = patch.settings !== undefined ? visitorSettings(actor, fromBrowser(patch.settings, cur.settings?.canvasSeed)) : undefined;
   // A View Design of the Workspace, or the one the widget has; any other view keeps none (spec 0024).
   const template = patch.template ?? cur.template;
+  // A pinned analysis stays one, and no other view becomes one: pin the result again instead (spec 0100 ticket 7b).
+  if ((cur.template === "analysis") !== (template === "analysis")) throw new Refused("A pinned analysis stays one. Pin another result as a new widget instead.");
+  if (template === "analysis" && newSettings) newSettings.analysis ??= cur.settings?.analysis;
+  else if (newSettings) delete newSettings.analysis;
+  if (template === "analysis" && newSettings?.analysis && !metricIds) { const r = readRecipe(newSettings.analysis); if (!r) throw new Refused("That analysis can't be pinned."); metricIds = recipeMetricIds(r); }
   if (newSettings && template === "design") newSettings.design = await allowedDesign(actor, newSettings.design, cur.settings?.design);
   else if (newSettings) delete newSettings.design;
   if (patch.template === "design" && !(newSettings?.design ?? cur.settings?.design)) throw new Forbidden();

@@ -31,7 +31,7 @@ export class Unusable extends Error {
 
 /** Built-in views a key may place: not a Free Layout (a drawing), not a Note Widget (a key reads one, and people write
  * them), not a composed Finding (its panels need the editor); Findings are added with addFindingWithKey instead. */
-export const KEY_VIEWS = (Object.keys(TEMPLATES) as TemplateId[]).filter((id) => !["layout", "note", "slide"].includes(TEMPLATES[id].kind) && id !== "story" && id !== "design");
+export const KEY_VIEWS = (Object.keys(TEMPLATES) as TemplateId[]).filter((id) => !["layout", "note", "slide"].includes(TEMPLATES[id].kind) && id !== "story" && id !== "design" && id !== "analysis"); // a pinned analysis is made from a result in the app, never by a key (a key reads no Offered Metric)
 
 /** The few settings a key may set; anything else a widget can hold stays with the editor. */
 export type KeySettings = { window?: number; showTarget?: boolean; showForecast?: boolean; rows?: number; display?: DisplayPeriod | null };
