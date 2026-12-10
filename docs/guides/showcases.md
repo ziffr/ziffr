@@ -1,0 +1,504 @@
+# Writing a Showcase File
+
+A **Showcase File** describes one made-up Organisation: its Workspaces, people, Metrics with generated numbers, Dashboards, Decks, Offers, Themes and the history of how its work went. It is a folder with no code. The **Showcase Runner** reads it and builds the whole thing in one Installation, so a sales person, a consultant or a documentation writer can show a business that looks lived in, with no real data anywhere.
+
+This guide is for people and for language models that write such files. Given this guide, `packages/showcase/schema/showcase.schema.json` and one of the four examples, you can write a valid file.
+
+The format `ziffr.showcase/1`, its schema and its tools are MIT licensed. **The files you write are yours.** A consultant keeps their own work: the file is plain text, protected by the licence you put in its `meta` block and by keeping it in a private repository.
+
+## The folder
+
+```text
+my-showcase/
+  showcase.json   the file (JSON; comments are allowed)
+  brief.md        what the Showcase must show, in plain words, written first
+  logo/           PNG or JPEG logos that Themes name (each at most 150 KB)
+```
+
+- `showcase.json` holds no code and no secrets. Every email address ends in `.invalid`, so nothing can ever be sent to it.
+- `brief.md` is for people. It says who the company is, who its people are, what the numbers show and what the story is. Write it before the file and check the file against it.
+- The folder is made to live in a git repository and to be changed again and again. Running it again rebuilds only a Workspace whose content changed; `verify` names every difference between the folder and what is built.
+
+### Comments and the `meta` block
+
+A `//` line comment and a `/* */` block comment are ignored, wherever whitespace may stand. A comment sign inside a text stays text. Trailing commas are not allowed. Line numbers in mistakes stay true after comments.
+
+The optional `meta` block names the file for people and is ignored by the Runner:
+
+```json
+"meta": { "name": "Alder Group", "version": "1.2", "author": "Example Consulting", "licence": "Proprietary", "note": "Used in the March pitch." }
+```
+
+`pnpm showcase explain` and `pnpm showcase run` print its name, version and licence.
+
+## The order to write a file in
+
+Work from the outside in. Run `pnpm showcase check <folder>` after each step; it lists every mistake at once with its line and a way to fix it.
+
+1. **The brief.** Who they are, the Workspaces, the people, the numbers that matter, the story, the look, the connections.
+2. **The Organisation and its Theme.** `organisation.name`, a `themes` entry with a colour, a font set and a logo.
+3. **One Workspace.** `slug`, `name`, `industry`, `country`, `currency`, `timeZone`, `theme`.
+4. **People.** Each has an `id` (used everywhere else), a made-up name, an `.invalid` address and a `role`. Say how they answer with `source` or a `mix`.
+5. **Metrics.** Take names from the Metric Catalog when one fits (`key`); otherwise declare `unit`, `aggregation`, `shape`, `from` and `to`. Add `owner`, Targets and projections where the story needs them.
+6. **Dashboards and Decks** from a template of a Pack or from declared widgets.
+7. **Sharing.** Say nothing and every person sees what is theirs; write `shares` only for the exceptions.
+8. **Offers** between Workspaces, when one Workspace shows another's numbers.
+9. **Work and history:** Workflows, Stand-ins, Alerts, and `history` (Prompts, Approvals, comment threads).
+10. **More Workspaces** with a `forEach` loop when they share one shape.
+11. **Connections** a person must make by hand, written as intent.
+
+`pnpm showcase vocabulary` prints every closed list (shapes, units, roles, Pack names, templates, channels, fonts, colours of the standard Themes and more). Copy a word from there; do not invent one.
+
+## Field reference
+
+Every field of the file, generated from the schema. A test fails when this block drifts from the code. A field's description is the schema's own; the full lists of words are in `pnpm showcase vocabulary`.
+
+<!-- generated:showcase-fields -->
+#### The file
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `format` | exactly `ziffr.showcase/1`; required | Always ziffr.showcase/1. |
+| `meta` | object | Who made the file, its version and licence. The Runner ignores it; `explain`, `run` and `doctor` print it. See `meta`. |
+| `mode` | exactly `showcase` | Only showcase (made-up people and numbers) exists for now. |
+| `organisation` | object; required | The one Organisation whose Workspaces the file makes. See `organisation`. |
+| `themes` | list of objects, at most 50 items | Looks that Workspaces may use. See `themes[]`. |
+| `workspaces` | list of objects, 1 to 50 items; required | The Workspaces, each written out or made by a loop. |
+
+#### `meta`
+
+Who made the file, its version and licence. The Runner ignores it; `explain`, `run` and `doctor` print it.
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `name` | text, 1 to 80 characters | What this file is called, for people. |
+| `version` | text, 1 to 30 characters | Your own version of the file, such as 1.2. |
+| `author` | text, 1 to 80 characters | Who wrote it: a person or a firm. |
+| `licence` | text, 1 to 80 characters | The licence of this file, such as Proprietary or CC-BY-4.0. The file is the author's own. |
+| `note` | text, 1 to 280 characters | A word to whoever opens the file. |
+
+#### `organisation`
+
+The one Organisation whose Workspaces the file makes.
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `name` | text, 1 to 80 characters; required | The made-up Organisation's name. |
+
+#### `themes[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `name` | text, 1 to 80 characters; required | The Theme's name; a Workspace's `theme` refers to it. |
+| `base` | one of `ziffr-light`, `ziffr-dark`, `tokyo`, `paris`, `oslo`, `print`, `survey` | A Theme Ziffr delivers to start from. Default ziffr-light. |
+| `colors` | object | Colours as six hex digits. Any you leave out come from `base`. See `themes[].colors`. |
+| `fontSet` | one of `plex`, `franklin`, `inter`, `editorial`, `office`, `classic`, `survey`, `front-page` | Three fonts at once. Not with `fonts`. |
+| `fonts` | object | Three fonts, one by one. Not with `fontSet`. See `themes[].fonts`. |
+| `logo` | text, matching `^logo\/[a-z0-9][a-z0-9._-]{0,60}\.(png\|jpe?g)$` | A PNG or JPEG of at most 150 KB. |
+
+#### `themes[].colors`
+
+Colours as six hex digits. Any you leave out come from `base`.
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `accent` | text, matching `^#[0-9a-fA-F]{6}$` | The main colour: buttons, links, the first data colour. |
+| `canvas` | text, matching `^#[0-9a-fA-F]{6}$` | The page background. |
+| `surface` | text, matching `^#[0-9a-fA-F]{6}$` | Cards and panels. |
+| `ink` | text, matching `^#[0-9a-fA-F]{6}$` | Text. |
+| `muted` | text, matching `^#[0-9a-fA-F]{6}$` | Quieter text and lines. |
+| `good` | text, matching `^#[0-9a-fA-F]{6}$` | A number moving the right way. |
+| `bad` | text, matching `^#[0-9a-fA-F]{6}$` | A number moving the wrong way. |
+
+#### `themes[].fonts`
+
+Three fonts, one by one. Not with `fontSet`.
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `heading` | one of 15 words, such as `general-sans`, `inter`, `ibm-plex-sans`, `libre-franklin`, `source-serif`, `playfair`, `georgia`, `arial` (`pnpm showcase vocabulary` lists all); required | The font of headings. |
+| `body` | one of 15 words, such as `general-sans`, `inter`, `ibm-plex-sans`, `libre-franklin`, `source-serif`, `playfair`, `georgia`, `arial` (`pnpm showcase vocabulary` lists all); required | The font of text. |
+| `figures` | one of 15 words, such as `general-sans`, `inter`, `ibm-plex-sans`, `libre-franklin`, `source-serif`, `playfair`, `georgia`, `arial` (`pnpm showcase vocabulary` lists all); required | The font of numbers. |
+
+#### `workspaces[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `slug` | text, at least 2 characters, matching `^[a-z][a-z0-9-]{0,39}$`; required | The Workspace's short name in the file; Offers and Shares refer to it. |
+| `name` | text, 1 to 80 characters; required | The Workspace's name. |
+| `industry` | one of 18 words, such as `saas`, `ecommerce`, `retail`, `wholesale`, `manufacturing`, `construction`, `real_estate`, `professional_services` (`pnpm showcase vocabulary` lists all) | Default other. |
+| `country` | one of 249 words, such as `AD`, `AE`, `AF`, `AG`, `AI`, `AL`, `AM`, `AO` (`pnpm showcase vocabulary` lists all) | Default US. |
+| `currency` | one of 20 words, such as `EUR`, `USD`, `GBP`, `CHF`, `SEK`, `NOK`, `DKK`, `PLN` (`pnpm showcase vocabulary` lists all) | Default USD. |
+| `numberStyle` | one of `1,234.5`, `1.234,5`, `1 234,5`, `1'234.5` | Default 1,234.5. |
+| `timeZone` | text, 1 to 40 characters | An IANA time zone such as Europe/Berlin. Default UTC. |
+| `yearStart` | whole number, 1 to 12 | The month the year starts in. Default 1. |
+| `theme` | text, 1 to 80 characters | The name of one of this file's Themes, or a standard Theme. Default ziffr-light. |
+| `people` | list of objects, at most 200 items | Default: a generated cast with plain role names. See `workspaces[].people[]`. |
+| `groups` | list of objects, at most 50 items | Groups of people that Shares may name. See `workspaces[].groups[]`. |
+| `metrics` | list of objects, 1 to 200 items; required | The Workspace's Metrics. See `workspaces[].metrics[]`. |
+| `dashboards` | list of objects, at most 50 items | Dashboards. See `workspaces[].dashboards[]`. |
+| `decks` | list of objects, at most 50 items | Decks. See `workspaces[].decks[]`. |
+| `shares` | list of objects, at most 5000 items | Who sees what. Leave it out and everything is shared as viewer with every person of `people` except its owner; write `[]` to share nothing. See `workspaces[].shares[]`. |
+| `offers` | list of objects, at most 200 items | Metrics this Workspace offers to others of the Organisation. See `workspaces[].offers[]`. |
+| `acceptsOffers` | true or false | Whether this Workspace takes Offers from the others. Default false. |
+| `connectors` | list of objects, at most 10 items | Connections a person must make by hand afterwards. Intent only: nothing is built or connected. See `workspaces[].connectors[]`. |
+| `packs` | list of objects, at most 5 items | Packs of Ziffr's own to install, as a person would from the Packs page. See `workspaces[].packs[]`. |
+| `feeds` | list of objects, at most 5 items | Simulated Feeds: configured, with no key; nothing can post to them. See `workspaces[].feeds[]`. |
+| `workflows` | list of objects, at most 20 items | Workflows made-up people follow. Nothing is started: no Approval, no message. See `workspaces[].workflows[]`. |
+| `standIns` | list of objects, at most 50 items | Stand-ins covering a submitter who is away. See `workspaces[].standIns[]`. |
+| `alerts` | list of objects, at most 100 items | Alerts on Metrics. Anything they would send stays in the Outbox. See `workspaces[].alerts[]`. |
+| `history` | object | What happened before, as records. See `workspaces[].history`. |
+
+#### `workspaces[].people[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `id` | text, matching `^[a-z][a-z0-9-]{0,39}$`; required | Your own short name for the person, used by Groups. |
+| `name` | text, 1 to 80 characters; required | The person's made-up name. |
+| `email` | text, at most 120 characters, matching `^[a-z0-9._+-]+@[a-z0-9.-]+\.invalid$`; required | A made-up address that ends in .invalid, which can never be routed. |
+| `role` | one of `owner`, `admin`, `member`, `guest`; required | The Workspace Role in this Workspace. |
+| `source` | one of `slack`, `mail`, `web_form`, `api`, `telegram`, `teams`, `import` | The channel this person's values arrive by. Default: the Metric's `source`, else web_form. |
+| `mix` | list of objects, 1 to 7 items | A mix of channels for this person's generated values, such as 70% mail and 30% slack; the percents add up to 100. Drawn from the seed, so the same file gives the same mix. See `workspaces[].people[].mix[]`. |
+
+#### `workspaces[].people[].mix[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `source` | one of `slack`, `mail`, `web_form`, `api`, `telegram`, `teams`, `import`; required | A channel. |
+| `percent` | whole number, 1 to 100; required | Its share of this person's values, in percent. |
+
+#### `workspaces[].groups[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `name` | text, 1 to 80 characters; required | The Group's name; Shares refer to it. |
+| `members` | list of texts, 1 to 200 items; required | People ids. |
+
+#### `workspaces[].metrics[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `id` | text, matching `^[a-z][a-z0-9-]{0,39}$`; required | Your own short name for the Metric in this Workspace; offers, dashboards and connectors refer to it. |
+| `key` | one of 163 words, such as `absence-rate`, `active-contributors`, `aov`, `api-calls`, `arpa`, `arr`, `attendance`, `attrition-rate` (`pnpm showcase vocabulary` lists all) | A Metric Catalog key. Leave it out to declare the Metric yourself with a name. |
+| `pack` | one of 14 words, such as `ziffr/agency`, `ziffr/board-meeting`, `ziffr/customer-support`, `ziffr/finance`, `ziffr/fulfilment`, `ziffr/github-repository`, `ziffr/online-shop`, `ziffr/people` (`pnpm showcase vocabulary` lists all) | The Pack whose Catalog entry `key` names, when several Packs have that key. |
+| `name` | text, 1 to 80 characters | Required for a declared Metric; for a Catalog Metric it replaces the Catalog's name. |
+| `unit` | one of `number`, `currency`, `percent`, `days`, `months`, `hours`, `multiple`, `people` | Declared Metrics only. Default number. |
+| `period` | one of `day`, `week`, `month`, `quarter`, `year` | Declared Metrics only. Default month. |
+| `polarity` | one of `higher`, `lower`, `target` | Declared Metrics only. Default higher. |
+| `aggregation` | one of `sum`, `average`, `last`, `none` | Declared Metrics only. Default last. |
+| `formula` | text, 1 to 400 characters | Declared Metrics only: a Derived formula, read whole by Ziffr's own parser when the Showcase is built. The only formula a file may hold. |
+| `shape` | one of `steady-growth`, `fast-growth`, `seasonal`, `volatile`, `flat`, `declining`, `recovering` | How the made-up numbers move. Default steady-growth. Not with `values`. |
+| `level` | number, -1000000000000 to 1000000000000 | About where the numbers sit. Not with `from` and `to`. |
+| `from` | number, -1000000000000 to 1000000000000 | Where the numbers start. With `to`. |
+| `to` | number, -1000000000000 to 1000000000000 | Where the numbers end up. With `from`. |
+| `periods` | whole number, 1 to 120 | How many periods of numbers, the newest being today's. Default 24. |
+| `seed` | whole number, 0 to 2147483647 | Changes the made-up numbers; the same file with the same seed gives the same numbers every time. |
+| `values` | list of numbers, 1 to 120 items | Literal values, oldest first, the last being the newest period. Instead of `shape`. |
+| `owner` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The id of the person who owns it. Default: the first Owner or Admin of `people`. |
+| `source` | one of `slack`, `mail`, `web_form`, `api`, `telegram`, `teams`, `import` | The channel this Metric's values arrive by. Default web_form. |
+| `submittedBy` | text, 1 to 80 characters | Who sent the values: a person's id, or a name from outside the Workspace. |
+| `enteredBy` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The id of a person who entered the values for the submitter. Must differ from the submitter. |
+| `late` | whole number, 0 to 100 | The percent of values recorded late, a week or two after the period ended. Default 0. |
+| `points` | list of objects, at most 120 items | Changes to single values: a corrected number, another channel, another submitter, a recording date or a note. See `workspaces[].metrics[].points[]`. |
+| `targets` | list of objects, at most 120 items | A target for the period at that position (0 is the oldest period). See `workspaces[].metrics[].targets[]`. |
+| `projections` | list of objects, at most 120 items | A projection for the period at that position; may lie after the newest value. See `workspaces[].metrics[].projections[]`. |
+| `tags` | list of texts, at most 12 items | Tags, such as Region or Stage. |
+| `otherNames` | list of texts, at most 10 items | Other Names the Metric is known by. |
+| `totalOf` | list of texts, 1 to 50 items | Makes this a Total of those Metrics (ids of plain Metrics of one period, unit and aggregation). It has no values of its own. |
+| `submitters` | list of texts, at most 100 items | People who fill this Metric in, by id. Nothing is sent to them: no Prompt is started. |
+| `workflow` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The id of one of the Workspace's `workflows` the Metric goes through. Values already in count as through it: no Approval is started. |
+
+#### `workspaces[].metrics[].points[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `at` | whole number, 0 to 119; required | The position of the period: 0 is the oldest. |
+| `value` | number, -1000000000000 to 1000000000000 | A corrected number for this period. |
+| `source` | one of `slack`, `mail`, `web_form`, `api`, `telegram`, `teams`, `import` | The channel this value arrived by. |
+| `submittedBy` | text, 1 to 80 characters | Who sent this value: a person's id, or a name from outside the Workspace. |
+| `enteredBy` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The id of a person who entered this value for the submitter. |
+| `recordedAt` | text, matching `^\d{4}-\d{2}-\d{2}$` | The day it was recorded. |
+| `note` | text, 1 to 280 characters | A note on this value. |
+
+#### `workspaces[].metrics[].targets[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `at` | whole number, 0 to 119; required | The position of the period: 0 is the oldest. |
+| `value` | number, -1000000000000 to 1000000000000; required | The target. |
+
+#### `workspaces[].metrics[].projections[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `at` | whole number, 0 to 144; required | The position of the period: 0 is the oldest. |
+| `value` | number, -1000000000000 to 1000000000000; required | The projected number. |
+
+#### `workspaces[].dashboards[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `name` | text, 1 to 80 characters; required | The Dashboard's name; Shares refer to it. |
+| `template` | one of 16 words, such as `agency-monthly`, `finance-monthly`, `forecast-weekly`, `github-builds-health`, `github-code-issues-pull-requests`, `github-overview`, `github-popularity-traffic-releases`, `operations-weekly` (`pnpm showcase vocabulary` lists all) | A Dashboard Template name. Either this or `widgets`. |
+| `widgets` | list of objects, 1 to 24 items | The widgets of a declared Dashboard, each showing one Metric. See `workspaces[].dashboards[].widgets[]`. |
+| `owner` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The id of the person who owns it. Not built yet: a dashboard belongs to the Workspace's Owner (the Runner says so). |
+
+#### `workspaces[].dashboards[].widgets[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `metric` | text, matching `^[a-z][a-z0-9-]{0,39}$`; required | A Metric id of this Workspace. |
+| `view` | one of 22 words, such as `number`, `line`, `bars`, `gauge`, `table`, `forecast`, `correlation`, `matrix` (`pnpm showcase vocabulary` lists all) | Default number. |
+
+#### `workspaces[].decks[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `name` | text, 1 to 80 characters; required | The Deck's name; Shares refer to it. |
+| `template` | one of 14 words, such as `board-meeting-slides`, `forecast-meeting-deck`, `forecast-meeting-slides`, `month-end-report`, `monthly-business-review`, `monthly-people-report`, `monthly-report`, `monthly-sales-review` (`pnpm showcase vocabulary` lists all) | A Deck Template name. Either this or `widgets`. |
+| `widgets` | list of objects, 1 to 24 items | The widgets of a declared Deck, each showing one Metric. See `workspaces[].decks[].widgets[]`. |
+| `owner` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The id of the person who owns it. Without one, the Workspace's Owner does. |
+
+#### `workspaces[].decks[].widgets[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `metric` | text, matching `^[a-z][a-z0-9-]{0,39}$`; required | A Metric id of this Workspace. |
+| `view` | one of 22 words, such as `number`, `line`, `bars`, `gauge`, `table`, `forecast`, `correlation`, `matrix` (`pnpm showcase vocabulary` lists all) | Default number. |
+
+#### `workspaces[].shares[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `metric` | text, matching `^[a-z][a-z0-9-]{0,39}$` | A Metric id of this Workspace. |
+| `dashboard` | text, 1 to 80 characters | A Dashboard's name. |
+| `deck` | text, 1 to 80 characters | A Deck's name. |
+| `person` | text, matching `^[a-z][a-z0-9-]{0,39}$` | A person's id. |
+| `group` | text, 1 to 80 characters | A Group's name. |
+| `role` | one of `viewer`, `editor` | Default viewer. |
+
+#### `workspaces[].offers[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `metrics` | list of texts, 1 to 200 items; required | Metric ids of this Workspace. |
+| `to` | list of texts, 1 to 50 items; required | Workspace slugs; each must accept Offers. |
+
+#### `workspaces[].connectors[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `kind` | one of `email`, `slack`, `teams`, `spreadsheet-link`, `crm-feed`; required | What sort of connection it stands for. |
+| `note` | text, at most 280 characters | What it is for, in a sentence. |
+| `schedule` | one of `daily`, `weekly`, `monthly`, `quarterly` | How often it would run. |
+| `metrics` | list of texts, at most 200 items | Metric ids it carries. |
+| `program` | text, 1 to 80 characters | For a crm-feed: the name of the program on the other side, such as an n8n flow. |
+| `guide` | text, matching `^https:\/\/[^\s]{1,200}$` | A link to the program's set-up guide. |
+
+#### `workspaces[].packs[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `pack` | text, 3 to 100 characters; required | The id of a Pack that comes with Ziffr, such as ziffr/saas-metrics. A paid Pack or one from the Marketplace is refused. |
+
+#### `workspaces[].feeds[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `name` | text, 1 to 80 characters; required | The Feed's name. |
+| `system` | text, at most 280 characters | The system it stands for, in a sentence, such as a CRM. |
+| `metrics` | list of texts, 1 to 200 items; required | Metric ids it is the Submitter of. Their values are the file's own. |
+
+#### `workspaces[].workflows[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `id` | text, matching `^[a-z][a-z0-9-]{0,39}$`; required | Your own short name for the Workflow; Metrics refer to it. |
+| `name` | text, 1 to 80 characters; required | The Workflow's name. |
+| `template` | one of `reminders`, `approval`, `monthly-close` | A ready-made set of steps. Either this or `steps`. |
+| `approvers` | list of texts, 1 to 3 items | With a template that approves: the people who approve, by id. Default: the first Owner or Admin. |
+| `steps` | list of items, 1 to 12 items | Declared steps, in order: remind, escalate, check, approve, publish. Either this or `template`. |
+| `dueWorkingDays` | whole number, 0 to 30 | Working days after a period ends that values are due. Default 3. |
+| `asking` | object | When it would ask on its own. Intent only: stored, never started in a Showcase. See `workspaces[].workflows[].asking`. |
+
+#### `workspaces[].workflows[].asking`
+
+When it would ask on its own. Intent only: stored, never started in a Showcase.
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `days` | one of `every-day`, `weekdays`, `monday`, `friday`, `month-end`; required | Which days. |
+| `hour` | whole number, 0 to 23 | The hour of the day, 0 to 23. |
+
+#### `workspaces[].standIns[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `metric` | text, matching `^[a-z][a-z0-9-]{0,39}$`; required | A Metric id of this Workspace. |
+| `submitter` | text, matching `^[a-z][a-z0-9-]{0,39}$`; required | The person who fills the Metric in (one of its `submitters`). |
+| `standIn` | text, matching `^[a-z][a-z0-9-]{0,39}$`; required | The person who covers for them. |
+| `awayFromDay` | whole number, -400 to 400 | The first day the submitter is away, as days from today (negative is in the past). |
+| `awayToDay` | whole number, -400 to 400 | The last day away, as days from today. |
+
+#### `workspaces[].alerts[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `metric` | text, matching `^[a-z][a-z0-9-]{0,39}$`; required | A Metric id of this Workspace. |
+| `by` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The person who made it and is told. Default: the Metric's owner. |
+| `kind` | one of `at_or_above`, `below`, `share_of_target`, `changed_more`, `missing_after_due`; required | When it fires. |
+| `value` | number | The level, for at_or_above and below. |
+| `share` | number, 1 to 1000 | The share in percent, for share_of_target and changed_more. |
+| `delivery` | one of `usual`, `email`, `slack`, `teams`, `telegram` | Default usual. |
+
+#### `workspaces[].history`
+
+What happened before, as records.
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `prompts` | list of objects, at most 200 items | Prompts asked and answered. See `workspaces[].history.prompts[]`. |
+| `approvals` | list of objects, at most 200 items | Approvals asked and decided. See `workspaces[].history.approvals[]`. |
+| `threads` | list of objects, at most 200 items | Questions and To-dos with their replies. See `workspaces[].history.threads[]`. |
+
+#### `workspaces[].history.prompts[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `metric` | text, matching `^[a-z][a-z0-9-]{0,39}$`; required | A Metric id of this Workspace. |
+| `person` | text, matching `^[a-z][a-z0-9-]{0,39}$`; required | Who was asked. |
+| `periodsAgo` | whole number, 0 to 119; required | Which period: 0 is the newest, 1 the one before. |
+| `askedDaysAfterEnd` | whole number, 0 to 400 | Days after the period ended that it was asked. Default 1. |
+| `answeredAfterDays` | whole number, 0 to 400 | Days after it was asked that it was answered. Leave it out for a Prompt still waiting. |
+| `source` | one of `slack`, `mail`, `web_form`, `api`, `telegram`, `teams` | The channel it was answered by. Default web_form. |
+| `reminders` | list of objects, at most 5 items | Reminders as past entries: how many days after the Prompt they would have gone, and whether they were sent or skipped. Nothing is sent. See `workspaces[].history.prompts[].reminders[]`. |
+
+#### `workspaces[].history.prompts[].reminders[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `afterDays` | whole number, 0 to 400; required | Days after the Prompt. |
+| `state` | one of `sent`, `skipped` | Default sent. |
+
+#### `workspaces[].history.approvals[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `metric` | text, matching `^[a-z][a-z0-9-]{0,39}$`; required | A Metric id of this Workspace. |
+| `periodsAgo` | whole number, 0 to 119; required | Which period: 0 is the newest. |
+| `approver` | text, matching `^[a-z][a-z0-9-]{0,39}$`; required | The person who was asked. |
+| `outcome` | one of `approved`, `sent-back`, `waiting`; required | approved or sent-back are closed; waiting is an Approval that is still stuck. |
+| `askedDaysAfterEnd` | whole number, 0 to 400 | Days after the period ended that it was asked. |
+| `decidedAfterDays` | whole number, 0 to 400 | Days after it was asked. Ignored for waiting. |
+| `comment` | text, 1 to 280 characters | Why it was sent back, or a word on the approval. |
+
+#### `workspaces[].history.threads[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `metric` | text, matching `^[a-z][a-z0-9-]{0,39}$`; required | A Metric id of this Workspace. |
+| `periodsAgo` | whole number, 0 to 119; required | Which period: 0 is the newest. |
+| `kind` | one of `question`, `todo` | A question about the value (default) or a To-do. |
+| `by` | text, matching `^[a-z][a-z0-9-]{0,39}$`; required | Who asked or made it. |
+| `to` | text, matching `^[a-z][a-z0-9-]{0,39}$`; required | Who it is for. |
+| `text` | text, 1 to 280 characters; required | What was written. |
+| `daysAfterEnd` | whole number, 0 to 400 | Days after the period ended that it was made. Default 2. |
+| `dueInDays` | whole number, 0 to 400 | A To-do's Due Date, in days after it was made. |
+| `replies` | list of objects, at most 20 items | Replies, oldest first. See `workspaces[].history.threads[].replies[]`. |
+| `done` | true or false | Closed (a To-do done, a question settled). Default false: still open. |
+
+#### `workspaces[].history.threads[].replies[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `by` | text, matching `^[a-z][a-z0-9-]{0,39}$`; required | Who replied. |
+| `text` | text, 1 to 280 characters; required | The reply. |
+| `afterDays` | whole number, 0 to 400 | Days after the thread was made. |
+
+#### `workspaces[]{loop}`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `forEach` | object; required | See `workspaces[]{loop}.forEach`. |
+| `workspace` | free-form object; required | A Workspace (see Workspace) whose text may hold {as.trait} placeholders; checked after the list is applied. |
+
+#### `workspaces[]{loop}.forEach`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `as` | text, matching `^[a-z][a-z0-9-]{0,39}$`; required | The word the template uses for one entry, as in {company.name}. |
+| `in` | list of objects, 1 to 50 items; required | One entry per Workspace. Traits (text, numbers, true or false, or objects of those) are free. See `workspaces[]{loop}.forEach.in[]`. |
+
+#### `workspaces[]{loop}.forEach.in[]`
+
+| Field | Holds | What it means |
+| --- | --- | --- |
+| `slug` | text, at least 2 characters, matching `^[a-z][a-z0-9-]{0,39}$`; required | The new Workspace's slug, usable as {as.slug}. |
+| `name` | text, 1 to 80 characters; required | The new Workspace's name, usable as {as.name}. |
+<!-- /generated:showcase-fields -->
+
+## What the file can build
+
+### Channels, and how they look in the app
+
+A person answers by a channel: `slack`, `mail`, `web_form`, `api`, `telegram` or `teams`. `source` gives one channel to a person; `mix` splits their answers across up to seven, such as 60 percent Slack and 40 percent web form. A value's `source` says how that single value arrived. In the app, the channel shows beside each value in the history of a Metric and in the Prompts list, and a mix makes a Workspace look like one where people use more than one tool.
+
+Nothing is sent. A Slack channel, a Teams team or a Telegram chat needs a real connection, which a person makes by hand: `connectors` states the intent and `explain` lists each step for a person.
+
+### History
+
+`history` writes what happened before as records: Prompts that were asked and answered (or are still waiting, with reminders already gone out), Approvals (approved, sent back, or stuck waiting) and comment threads with replies, questions or To-dos. A period is named as `periodsAgo` (0 is the newest) and times as days after the period ended. The same file gives the same history every time, and nothing in it is sent.
+
+Workflows are declared with a ready-made `template` (`reminders`, `approval`, `monthly-close`) or with `steps`. They are intent only: nothing starts, and no Approval or message is created by them.
+
+### Dashboards, Decks, Packs and Feeds
+
+- A Dashboard or Deck takes a `template` from a Pack, or declared `widgets`, each showing one of the Workspace's Metrics in a view from the vocabulary.
+- `packs` installs Packs of Ziffr's own, as a person would from the Packs page.
+- `feeds` configures simulated Feeds. A Feed has **no key**, and nothing can post to it: the file never holds, makes or prints a key.
+
+### Owners and Shares
+
+A Metric, Dashboard or Deck may name an `owner` (a person of the Workspace). A Workspace may list `shares` (to a person or a Group, as viewer or editor). When the file says nothing, the first Owner or Admin of the Workspace owns everything and everything is shared as viewer with every other person of the file, Guests included, so each made-up person sees their Workspace's numbers. `shares: []` shares nothing. The check refuses an unknown person or Group, a second owner and a Share to the owner. A Dashboard `owner` is accepted but not built yet: the Workspace's Owner owns it.
+
+### Offers and offered references
+
+An `offers` entry offers some of a Workspace's Metrics to other Workspaces of the Organisation. The receiving Workspace sets `acceptsOffers: true`. Offers are built.
+
+Using an offered Metric inside a Dashboard, Deck or analysis of the receiving Workspace is **specified (spec 0100) but not yet built in the Runner**. A file cannot yet place an offered Metric on a widget; write the Offer, and show the numbers in the sending Workspace until it is.
+
+## Known limits
+
+- The file is at most 1,000,000 bytes, a logo 150 KB, at most 50 Workspaces and 5,000 Metrics in all.
+- Numbers are generated from a `shape` and a seed, or written as literal `values`; the same file always gives the same numbers.
+- Workflows, connectors and Feed settings are intent: nothing runs, sends or connects.
+- A Dashboard or Deck `owner` other than the Workspace's Owner is not built; offered Metrics in widgets, Decks and analysis are not built.
+- A Derived Metric's formula names other Metrics of its Workspace by `id`, as `{gross-profit}`. A name or a slip is refused with a did-you-mean.
+- Real names, addresses, figures, keys and secrets must never appear: the check refuses anything that looks like a secret, and every address must end in `.invalid`.
+
+## The four examples as models
+
+Copy one with `pnpm showcase new <folder> --from <example>`; it makes the brief and file with a header comment, a `meta` block and a placeholder name.
+
+| Example | Folder | What to learn from it |
+| --- | --- | --- |
+| `fund` | `docs/guides/examples/showcases/fund` | Six Workspaces from one loop; Offers to a fund that accepts them; a Theme with a logo; history, Workflows, a Stand-in and an Alert. |
+| `kestrel-precision` | `docs/guides/examples/showcases/kestrel-precision` | A manufacturer with five Workspaces (a headquarters, three plants and a supplier-quality Workspace with outside partners) and 87 declared Metrics. |
+| `boreal-chemicals` | `docs/guides/examples/showcases/boreal-chemicals` | A regulated process-industry company with four Workspaces, a plant, a laboratory and outside partners; the model for sector-specific Metrics. |
+| `alpenflug-rescue` | `docs/guides/examples/showcases/alpenflug-rescue` | A small, internal-only service: one Workspace, plain sharing, and history. |
+
+## The run loop
+
+```bash
+pnpm showcase new my-showcase --from fund      # a folder to start from
+pnpm showcase check my-showcase                # every mistake at once; repeat until clean
+pnpm showcase explain my-showcase              # what it builds, and what a person must connect
+pnpm showcase run my-showcase --as <admin email>
+pnpm showcase doctor                           # why a run does not start: facts only, never a key
+```
+
+`run` is for a person: it needs an Installation Admin's address and an Installation with Showcases switched on (`ZIFFR_SHOWCASES`). It checks, builds, reads the build back against the file, and prints a visit link for each made-up person. Each link opens once and must not be shared. `--id` names the Showcase (default: the folder's name); `--conformance` runs the conformance checks of the built app too.
+
+Change the file and run again: only a Workspace whose content changed is rebuilt. `pnpm showcase verify my-showcase --as <admin email>` names any difference, and `teardown` deletes only what carries this Showcase's mark.
+
+A language model writes and checks the file (`new`, `check`, `explain`) and hands the folder to a person for `run`.

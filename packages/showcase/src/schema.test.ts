@@ -43,6 +43,11 @@ describe("generated files", () => {
   it("the copied lists are the ones @ziffr/pack has", () => {
     expect(readFileSync(listsFile, "utf8")).toBe(listsText);
   });
+  it("every field of the file has a description (the guide's field reference is written from them)", async () => {
+    // @ts-expect-error a plain script of this package, with a type file next to it
+    const { undescribedFields } = (await import("../scripts/reference.mjs")) as { undescribedFields: (s: unknown) => string[] };
+    expect(undescribedFields(JSON.parse(schemaText))).toEqual([]);
+  });
   it("the schema names the format and the loop", () => {
     expect(schemaText).toContain("ziffr.showcase/1");
     expect(schemaText).toContain("forEach");
