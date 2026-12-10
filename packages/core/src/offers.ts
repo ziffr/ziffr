@@ -13,7 +13,8 @@
 // database cannot: Practice and Trial Workspaces (open question 5), the Metric's own eligibility (`carriesInOffer`, the rule
 // the read function applies), and who may.
 //
-// An Offer is made with `beyond_members` false, always: the switch is `setOfferBeyondMembers` below (ticket 7).
+// An Offer is made with `beyond_members` and `allow_calculations` false, always: the switches are `setOfferBeyondMembers` and
+// `setOfferAllowCalculations` below (spec 0088 ticket 7, spec 0104 ticket 1).
 //
 // The Audit Log, in both Workspaces. Two writes in the order Offer, then entry (no migration in this ticket, so no SQL function
 // that does both): the source's entry is required, and when it cannot be written the Offer just made is removed again, so an
@@ -56,6 +57,8 @@ export type OfferOfMetric = {
   endedBecause: string | null;
   /** Whether the Offer's beyond-members switch is on (spec 0088 D1, D6): View Links, Guests, Decks shared by link, Access Keys. */
   beyond: boolean;
+  /** Whether the Offer's "Allow use in calculated Metrics" switch is on (spec 0104 D1): the target may keep a copy of the numbers inside a calculation. */
+  allowCalculations: boolean;
   /** D8: how many Dashboards of the target show it ("used on 3 Dashboards"): a count only, no person, no Dashboard named.
    * Null for an Offer that ended (nothing is counted any more). */
   usedOn: number | null;
@@ -163,7 +166,7 @@ export async function makeOffer(actor: Actor, input: { metricId: unknown; target
   const { metric } = await offerable(actor, input?.metricId);
   const targetId = input?.targetWorkspaceId;
   if (typeof targetId !== "string" || !UUID.test(targetId)) throw new Error(NO_TARGET);
-  if (!carriesInOffer(metric)) throw new Error("This Metric cannot be offered: it adds up other Metrics or is calculated from one that does, so its numbers depend on who reads them.");
+  if (!carriesInOffer(metric)) throw new Error("This Metric cannot be offered: it adds up other Metrics, is calculated from one that does, or is calculated from numbers offered by another Workspace (an offered number is never offered on).");
   if (metric.archived_at) throw new Error("An archived Metric cannot be offered. Bring it back first.");
   const rows = await workspaceRows([actor.workspaceId, targetId.toLowerCase()]);
   const src = rows.get(actor.workspaceId), target = rows.get(targetId.toLowerCase());
@@ -174,7 +177,7 @@ export async function makeOffer(actor: Actor, input: { metricId: unknown; target
   const existing = await db().from("offers").select("id").eq("metric_id", metric.id).eq("target_workspace_id", tid).is("withdrawn_at", null).maybeSingle();
   if (existing.error) throw new Error(READ_FAILED);
   if (existing.data) return { status: "already", offerId: existing.data.id as string };
-  const made = await db().from("offers").insert({ source_workspace_id: actor.workspaceId, target_workspace_id: tid, metric_id: metric.id, created_by: actor.personId, beyond_members: false }).select("id").single();
+  const made = await db().from("offers").insert({ source_workspace_id: actor.workspaceId, target_workspace_id: tid, metric_id: metric.id, created_by: actor.personId, beyond_members: false, allow_calculations: false }).select("id").single();
   if (made.error || !made.data) {
     const code = (made.error as { code?: string } | null)?.code;
     if (code === "23505") { // two at once: the other one stands
@@ -284,7 +287,7 @@ export async function listOffersOfMetric(actor: Actor, metricId: number): Promis
   if (all_ || (await makerOfAny(actor, metric.id))) {
     try { await endLostOffers(actor.workspaceId, metric.id); } catch { console.error("Offers: the sweep of ended Offers failed"); }
   }
-  let q = db().from("offers").select("id, target_workspace_id, created_by, created_at, withdrawn_at, beyond_members").eq("source_workspace_id", actor.workspaceId).eq("metric_id", metric.id).order("created_at", { ascending: false });
+  let q = db().from("offers").select("id, target_workspace_id, created_by, created_at, withdrawn_at, beyond_members, allow_calculations").eq("source_workspace_id", actor.workspaceId).eq("metric_id", metric.id).order("created_at", { ascending: false });
   if (!all_) q = q.eq("created_by", actor.personId);
   const { data, error } = await q;
   if (error) throw new Error(READ_FAILED);
@@ -310,7 +313,7 @@ export async function listOffersOfMetric(actor: Actor, metricId: number): Promis
   for (const o of data) if (o.withdrawn_at === null) used.set(o.id as string, shown.get(o.target_workspace_id as string) ?? 0);
   return data.map((o): OfferOfMetric => {
     const target = targets.get(o.target_workspace_id as string);
-    const base = { id: o.id as string, targetName: String(target?.name ?? ""), madeAt: String(o.created_at), usedOn: null, usedOnDecks: null, beyond: o.withdrawn_at === null && o.beyond_members === true };
+    const base = { id: o.id as string, targetName: String(target?.name ?? ""), madeAt: String(o.created_at), usedOn: null, usedOnDecks: null, beyond: o.withdrawn_at === null && o.beyond_members === true, allowCalculations: o.withdrawn_at === null && o.allow_calculations === true };
     if (o.withdrawn_at === null) return { ...base, usedOn: used.get(o.id as string) ?? 0, usedOnDecks: shownDecks.get(o.target_workspace_id as string) ?? 0, state: metric.archived_at ? "paused" : "live", endedAt: null, endedBecause: null };
     const kind = how.get(o.id as string);
     // No entry (the log is kept for a limited time): switching Accepts Offers off is the one way that ends Offers without one.
@@ -331,16 +334,11 @@ export async function offersAfterHandOver(workspaceId: string, metric: { id: num
   }
 }
 
-/** The beyond-members switch of one Offer (spec 0088 D1, D3, D6; GLOSSARY: Offer): whether the offered number may also reach people the
- * target's members do not make up: View Links of every kind, Decks shared by link, Guests of the target, Access Keys, API and MCP.
- * OFF by default (`makeOffer` always makes it off). Who may: turning it ON needs the right to offer this Metric (`offerable`: the
- * Metric Owner or a Workspace Owner who sees it, an Admin only for a Metric they own) and a Metric an Offer can carry, not archived;
- * turning it OFF only takes access away, so the Offer's maker, the Metric Owner and the Workspace Owners may. Never a Guest or a key.
- * A withdrawn Offer never changes. The switch and its Audit Log entries, in the source and in the target, are written by one database
- * function in one transaction, so the switch never changes without its record and the record never stands without the change. The
- * target's entry names the Metric and the source Workspace and never the person (they are not a member of the target). Already as asked:
- * nothing is written. Answers whether it changed. One answer for every refusal. */
-export async function setOfferBeyondMembers(actor: Actor, offerId: unknown, on: unknown): Promise<{ changed: boolean }> {
+/** What both switches of an Offer check first (one answer for every refusal): a live Offer of the actor's Workspace, a member who may
+ * change it (turning ON needs the right to offer the Metric and a Metric an Offer can carry; turning OFF only takes access away, so
+ * the maker, the Metric Owner and the Workspace Owners may), and, when `ordinaryOnly`, both Workspaces ordinary (never the demo, a
+ * Practice or a Trial Workspace). Returns the Offer's id, the Metric and the two Workspace rows. */
+async function switchPreflight(actor: Actor, offerId: unknown, on: unknown, ordinaryOnly: boolean): Promise<{ id: string; metric: Metric; src: Row; target: Row }> {
   refuseInDemo(actor);
   const refused = new Forbidden("You may not change this Offer.");
   if (typeof offerId !== "string" || !UUID.test(offerId) || typeof on !== "boolean") throw refused;
@@ -351,12 +349,9 @@ export async function setOfferBeyondMembers(actor: Actor, offerId: unknown, on: 
   if (!offer || offer.withdrawn_at !== null) throw refused;
   let metric: Metric;
   if (on) {
-    // Turning ON is judged here, not left to the caller; turning OFF always works (it only takes access away).
+    // Turning ON is judged here, not left to the caller.
     if (!(await offersAreOn())) throw refused;
-    try {
-      const o = await offerable(actor, offer.metric_id);
-      metric = o.metric;
-    } catch (e) { if (e instanceof Forbidden) throw refused; throw e; }
+    try { metric = (await offerable(actor, offer.metric_id)).metric; } catch (e) { if (e instanceof Forbidden) throw refused; throw e; }
     if (!carriesInOffer(metric) || metric.archived_at) throw refused;
   } else {
     const all = await getMetrics(actor.workspaceId);
@@ -366,16 +361,51 @@ export async function setOfferBeyondMembers(actor: Actor, offerId: unknown, on: 
   }
   const rows = await workspaceRows([actor.workspaceId, offer.target_workspace_id as string]);
   const [src, target] = [rows.get(actor.workspaceId), rows.get(offer.target_workspace_id as string)];
-  if (!src || !target) throw refused;
+  if (!src || !target || (ordinaryOnly && on && (!isOrdinaryWorkspace(src) || !isOrdinaryWorkspace(target)))) throw refused;
+  return { id: offerId.toLowerCase(), metric, src, target };
+}
+
+/** The beyond-members switch of one Offer (spec 0088 D1, D3, D6; GLOSSARY: Offer): whether the offered number may also reach people the
+ * target's members do not make up: View Links of every kind, Decks shared by link, Guests of the target, Access Keys, API and MCP.
+ * OFF by default (`makeOffer` always makes it off). Who may: turning it ON needs the right to offer this Metric (`offerable`: the
+ * Metric Owner or a Workspace Owner who sees it, an Admin only for a Metric they own) and a Metric an Offer can carry, not archived;
+ * turning it OFF only takes access away, so the Offer's maker, the Metric Owner and the Workspace Owners may. Never a Guest or a key.
+ * A withdrawn Offer never changes. The switch and its Audit Log entries, in the source and in the target, are written by one database
+ * function in one transaction, so the switch never changes without its record and the record never stands without the change. The
+ * target's entry names the Metric and the source Workspace and never the person (they are not a member of the target). Already as asked:
+ * nothing is written. Answers whether it changed. One answer for every refusal. */
+export async function setOfferBeyondMembers(actor: Actor, offerId: unknown, on: unknown): Promise<{ changed: boolean }> {
+  const { id, metric, src, target } = await switchPreflight(actor, offerId, on, false);
   const beyond = on ? "on" : "off";
   let sourceEvent: Record<string, unknown>, targetEvent: Record<string, unknown>;
   try {
-    sourceEvent = await sealedAuditRowIn(actor.workspaceId, actor.personId, { kind: "offer.beyond_changed", object: { type: "metric", id: metric.id, name: metric.name }, details: { offer: offerId.toLowerCase(), to: String(target.name), beyond } });
+    sourceEvent = await sealedAuditRowIn(actor.workspaceId, actor.personId, { kind: "offer.beyond_changed", object: { type: "metric", id: metric.id, name: metric.name }, details: { offer: id, to: String(target.name), beyond } });
     targetEvent = await sealedAuditRowIn(target.id as string, null, { kind: "offer.received_beyond_changed", object: { type: "workspace", id: target.id as string, name: String(target.name) }, details: { metric: metric.name, from: String(src.name), beyond } }, "Another Workspace of your Organisation");
   } catch {
     throw new Error("This could not be recorded in the Audit Log, so nothing was changed. Try again in a moment.");
   }
-  const { data, error: failed } = await db().rpc("set_offer_beyond_members", { p_offer: offerId.toLowerCase(), p_source: actor.workspaceId, p_on: on, p_source_event: sourceEvent, p_target_event: targetEvent });
+  const { data, error: failed } = await db().rpc("set_offer_beyond_members", { p_offer: id, p_source: actor.workspaceId, p_on: on, p_source_event: sourceEvent, p_target_event: targetEvent });
+  if (failed) throw new Error("The switch could not be changed. Nothing was changed.");
+  return { changed: data === true };
+}
+
+/** The "Allow use in calculated Metrics" switch of one Offer (spec 0104 D1, D3, D8, Owner question 3; GLOSSARY: Offer, Offered Metric): whether
+ * the target may keep a copy of the offered numbers inside a calculation. OFF by default (`makeOffer` always makes it off). Who may,
+ * exactly as for the beyond-members switch: turning it ON needs the right to offer this Metric (`offerable`) and a Metric an Offer
+ * can carry, not archived, with both Workspaces ordinary (never the demo, a Practice or a Trial Workspace); turning it OFF only stops
+ * the future, so the Offer's maker, the Metric Owner and the Workspace Owners may. Never a Guest or a key. A withdrawn Offer never
+ * changes. It stays changeable after a calculation exists: off stops new values only. The switch and its entry in the SOURCE's Audit
+ * Log are written by one database function in one transaction. The log names the Offer, the target and the switch, never a number.
+ * Already as asked: nothing is written. Answers whether it changed. One answer for every refusal. */
+export async function setOfferAllowCalculations(actor: Actor, offerId: unknown, on: unknown): Promise<{ changed: boolean }> {
+  const { id, metric, target } = await switchPreflight(actor, offerId, on, true);
+  let sourceEvent: Record<string, unknown>;
+  try {
+    sourceEvent = await sealedAuditRowIn(actor.workspaceId, actor.personId, { kind: "offer.calculations_changed", object: { type: "metric", id: metric.id, name: metric.name }, details: { offer: id, to: String(target.name), calculations: on ? "on" : "off" } });
+  } catch {
+    throw new Error("This could not be recorded in the Audit Log, so nothing was changed. Try again in a moment.");
+  }
+  const { data, error: failed } = await db().rpc("set_offer_allow_calculations", { p_offer: id, p_source: actor.workspaceId, p_on: on, p_source_event: sourceEvent });
   if (failed) throw new Error("The switch could not be changed. Nothing was changed.");
   return { changed: data === true };
 }

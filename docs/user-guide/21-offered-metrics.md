@@ -34,6 +34,8 @@ By default only the target's members: Owners, Admins and Members. Guests do not.
 
 Each Offer has a switch for people **beyond the members**. It is off by default, and the card warns you that Links and Guests who currently see the number will lose it when you switch it off. Switch it on only when the number may leave the target's members.
 
+Each Offer also has a switch, **Allow use in calculated Metrics**, off by default and set by whoever may make the Offer. It means the other Workspace may keep a copy of the numbers inside a calculation: a calculation over one number is an exact copy, and the copy stays with them even if you stop offering. Ziffr asks you to confirm before it turns on. Switching it off later only stops new numbers. Nothing can use the switch yet, and an offered number can never be offered on to a third Workspace.
+
 ## What a Guest sees
 
 Nothing. A Guest of the target, a View Link, an Access Key and a Personal Webhook get "Not available" in place of an offered number, in a widget, a deck or an analysis, unless the Offer's switch for people beyond the members is on. An analysis over several offered numbers is as outward as its strictest one: unless every one of them reaches beyond the members, the whole result is "Not available".
