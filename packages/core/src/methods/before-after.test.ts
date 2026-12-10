@@ -423,6 +423,15 @@ describe("the Takeaway of a before-and-after look", () => {
     // With 12 months of history no claim is made about Visits either, so it is not said to have moved: the "moved both" caution has its own test with a long history.
     expect(t2.footer).toBe(FOOTER);
   });
+  it("with a long history says when the Metric set beside it moved too, and draws only the Metric asked about", () => {
+    const own = series(planted(48, 36, 400));
+    const moved = series(Array.from({ length: 48 }, (_, i) => 500 + 5 * i + 6 * noise(i + 3) + (i >= 36 ? 300 : 0)));
+    const t = afterDateTakeaway("Signups", own, "month", monthStart(36), euro, { ...ctx, charts: true }, { name: "Visits", points: moved, unit: euro });
+    expect(t.cautions.some((c) => c.startsWith("Visits, set beside it, also ran outside"))).toBe(true);
+    expect(t.chart).toHaveLength(1);
+    const plain = afterDateTakeaway("Signups", own, "month", monthStart(36), euro, ctx);
+    expect(plain.chart).toBeUndefined();
+  });
   it("says nothing of a Metric set beside it that ran exactly where its trend pointed, and carries the notes and cautions of the Metric set beside it", () => {
     const own = series(planted(24, 12, 150));
     const online = afterDateTakeaway("Signups", own, "month", monthStart(12), euro, ctx, { name: "Visits", points: series(Array.from({ length: 24 }, (_, i) => 500 + 5 * i)), unit: euro });

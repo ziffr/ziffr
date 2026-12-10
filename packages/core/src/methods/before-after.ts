@@ -124,18 +124,6 @@ export const SEASON_MAYBE = 2;
 
 const fractionsOf = (points: Point[]): Row[] => points.map((p) => ({ period: p.period, y: fractionOf(p.value) }));
 
-/** The squared misses of the straight line through the rows (by their position in the calendar), exact. */
-function lineMisses(rows: Row[], span: Span): Fraction {
-  const first = rows[0].period;
-  const xs = rows.map((r) => whole(periodsBetween(first, r.period, span)));
-  const mean = (fs: Fraction[]) => div(total(fs), whole(fs.length));
-  const [mx, my] = [mean(xs), mean(rows.map((r) => r.y))];
-  const dx = xs.map((x) => sub(x, mx));
-  const dy = rows.map((r) => sub(r.y, my));
-  const [sxx, sxy, syy] = [total(dx.map((d) => mul(d, d))), total(dx.map((d, i) => mul(d, dy[i]))), total(dy.map((d) => mul(d, d)))];
-  return sub(syy, mul(div(sxy, sxx), sxy));
-}
-
 /** The misses of the straight line through the rows, each with its position in the calendar. */
 function lineResiduals(rows: Row[], span: Span): { at: number; miss: Fraction }[] {
   const first = rows[0].period;
@@ -147,6 +135,9 @@ function lineResiduals(rows: Row[], span: Span): { at: number; miss: Fraction }[
   const slope = div(total(dx.map((d, i) => mul(d, dy[i]))), total(dx.map((d) => mul(d, d))));
   return rows.map((_, i) => ({ at: Number(xs[i].num), miss: sub(dy[i], mul(slope, dx[i])) }));
 }
+
+/** The squared misses of the straight line through the rows (by their position in the calendar), exact. */
+const lineMisses = (rows: Row[], span: Span): Fraction => total(lineResiduals(rows, span).map((r) => mul(r.miss, r.miss)));
 
 /** Whether the values before the date have a yearly pattern that the ratio of means squares (see `SEASON_BAR`) passes `bar` for, exactly. */
 export function seasonTold(before: Row[], span: Span, bar: number): boolean {
