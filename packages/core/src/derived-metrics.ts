@@ -160,28 +160,16 @@ export async function setMetricFormula(actor: Actor, metricId: number, formula: 
   // Offered numbers that are for members only must not reach someone outside through a Share or link the Metric already has.
   await assertFormulaMayStayShared(actor.workspaceId, m.id, offered);
   const next = await checkedFormula(actor, m, formula, offered);
-  // Once calculated values are stored the flag stays, also when the formula turns to own numbers only: the history keeps its audience
-  // (members only) and cannot be offered on (spec 0104, ticket 3). Without stored values the Metric is an ordinary Derived Metric again.
-  let keepFlag = false;
-  if (offered.length === 0 && m.uses_offered_inputs) {
-    const held = await db().from("observations").select("id").eq("metric_id", m.id).eq("workspace_id", actor.workspaceId).limit(1);
-    if (held.error) throw new Error("The formula could not be saved.");
-    keepFlag = (held.data ?? []).length > 0;
-  }
-  // With values stored, every earlier entry stays beside the new ones: the audience of values built from an Offer is judged from that Offer
-  // for as long as they exist, so a switch to another Offer (with Beyond members on) can never open what the first one kept closed.
-  let columns: Record<string, unknown> = keepFlag ? {} : offeredColumns(offered);
-  if (!keepFlag && m.uses_offered_inputs) {
-    const held = await db().from("observations").select("id").eq("metric_id", m.id).eq("workspace_id", actor.workspaceId).limit(1);
-    if (held.error) throw new Error("The formula could not be saved.");
-    if ((held.data ?? []).length > 0) {
-      const old = await db().from("metrics").select("offered_inputs").eq("id", m.id).eq("workspace_id", actor.workspaceId).maybeSingle();
-      if (old.error || !old.data) throw new Error("The formula could not be saved.");
-      const before = (Array.isArray(old.data.offered_inputs) ? old.data.offered_inputs : []) as { metric?: number; offer?: string }[];
-      const fresh = offeredColumns(offered);
-      const merged = [...before, ...fresh.offered_inputs.filter((e) => !before.some((b) => b.offer === e.offer && b.metric === e.metric))];
-      columns = { uses_offered_inputs: true, offered_inputs: merged };
-    }
+  // Once a Metric reads offered numbers its flag and entries never shrink on a formula change, whether or not values exist yet (that check would be a
+  // second step beside the update, and a race): the audience of values built from an Offer is judged from that Offer for as long as they might exist, so a
+  // switch to another Offer (with Beyond members on) can never open what the first one kept closed, and a switch to own numbers only keeps them all.
+  let columns: Record<string, unknown> = offeredColumns(offered);
+  if (m.uses_offered_inputs) {
+    const old = await db().from("metrics").select("offered_inputs").eq("id", m.id).eq("workspace_id", actor.workspaceId).maybeSingle();
+    if (old.error || !old.data) throw new Error("The formula could not be saved.");
+    const before = (Array.isArray(old.data.offered_inputs) ? old.data.offered_inputs : []) as { metric?: number; offer?: string }[];
+    const merged = [...before, ...offeredColumns(offered).offered_inputs.filter((e) => !before.some((b) => b.offer === e.offer && b.metric === e.metric))];
+    columns = { uses_offered_inputs: true, offered_inputs: merged };
   }
   const { error } = await db().from("metrics").update({ formula: next, inputs_checked: true, ...columns }).eq("id", m.id).eq("workspace_id", actor.workspaceId);
   if (error) throw new Error("The formula could not be saved.");

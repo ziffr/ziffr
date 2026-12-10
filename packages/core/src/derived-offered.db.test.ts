@@ -12,6 +12,7 @@ import { createDerivedMetric, setMetricFormula } from "./derived-metrics";
 import { MAX_OFFERED_INPUTS } from "./derived-offered";
 import { readOfferedMetrics } from "./offered-metrics";
 import { makeOffer } from "./offers";
+import { findMetrics } from "./search";
 import { share } from "./sharing";
 import { workspace } from "./test/db-fixtures";
 import { createViewLink } from "./view-links";
@@ -60,13 +61,13 @@ describe("making and changing a calculation over an offered input", () => {
     const row = await flag(made.id);
     expect(row.uses_offered_inputs).toBe(true);
     expect(row.offered_inputs).toEqual([{ metric: s.metric.id, offer: s.offerRow.id }]);
-    // Changing the formula to one without an offered input clears the record; back again sets it.
+    // Changing the formula to own numbers only keeps the flag and the entry (they never shrink); back again changes nothing.
     const ownSlug = `own-${randomUUID().slice(0, 8)}`;
     await must(db().from("metrics").insert({ slug: ownSlug, name: "Own", owner_id: s.member.personId, workspace_id: s.targetId, unit: "", format: "number", decimals: 0, period: "month", submission_rule: "overwrite", polarity: "higher", sources: ["api"] }));
     await setMetricFormula(s.member, made.id, `{${ownSlug}} * 3`);
-    expect((await flag(made.id)).uses_offered_inputs).toBe(false);
+    expect(await flag(made.id)).toEqual({ uses_offered_inputs: true, offered_inputs: [{ metric: s.metric.id, offer: s.offerRow.id }] });
     await setMetricFormula(s.member, made.id, formulaOf(s.metric.id));
-    expect((await flag(made.id)).uses_offered_inputs).toBe(true);
+    expect(await flag(made.id)).toEqual({ uses_offered_inputs: true, offered_inputs: [{ metric: s.metric.id, offer: s.offerRow.id }] });
   });
 
   it("is refused with one answer that names nothing: switch off, no Offer, another Workspace's Offer, withdrawn, a made-up id", async () => {
@@ -198,6 +199,31 @@ describe("an Access Key", () => {
     expect((changed as Error).name === "Forbidden" || (changed as Error).message.includes("cannot be used in a calculation")).toBe(true);
     expect((changed as Error).message).not.toMatch(/Zebra|Alder|Mine/);
     expect(((await must(db().from("metrics").select("formula").eq("id", own.id).single())) as { formula: string }).formula).toBe("{offered:" + s.metric.id + "} + 1");
+  });
+});
+
+describe("changing a formula between offered inputs", () => {
+  it("keeps both entries when it is switched from one Offer to another before any value exists", async () => {
+    const s = await setup();
+    const made = await make(s.member, formulaOf(s.metric.id));
+    const other = await s.src.metric(s.owner, { name: "Other number", unit: "EUR" });
+    const second = (await must(db().from("offers").insert({ source_workspace_id: s.src.id, target_workspace_id: s.targetId, metric_id: other.id, created_by: s.owner, allow_calculations: true, beyond_members: false }).select("*").single())) as { id: string };
+    await setMetricFormula(s.member, made.id, formulaOf(other.id));
+    const row = await flag(made.id);
+    expect(row.uses_offered_inputs).toBe(true);
+    expect(row.offered_inputs).toEqual(expect.arrayContaining([{ metric: s.metric.id, offer: s.offerRow.id }, { metric: other.id, offer: second.id }]));
+    expect(row.offered_inputs).toHaveLength(2);
+  });
+});
+
+describe("finding Metrics as a key", () => {
+  it("does not list a closed calculated Metric to a key, though a member finds it", async () => {
+    const s = await setup();
+    await make(s.member, formulaOf(s.metric.id), "Zonked doubled");
+    const { secret } = await createAccessKey(s.member, { name: "Finder", scopes: ["metrics:read"], expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) });
+    const key = (await actorForKey(secret)) as KeyActor;
+    expect((await findMetrics(s.member, "Zonked")).map((f) => f.name)).toContain("Zonked doubled");
+    expect((await findMetrics(key, "Zonked")).map((f) => f.name)).not.toContain("Zonked doubled");
   });
 });
 
