@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 const root = join(__dirname, "../../..");
 const ALLOWED = new Set([
   "packages/core/src/offered-metrics.ts",
+  "packages/core/src/offered-notes.ts", // notes and Threads on an Offered Metric (issue #2524): audience member, a person for themselves only
   "packages/core/src/offered-canvas.ts", // the canvas on an Offered Metric (spec 0088 ticket 9): audience member, a person for themselves only
   "packages/core/src/alerts.ts", // Alerts on an Offered Metric (spec 0088 ticket 8): the list name and the creation read
   "packages/core/src/alert-firing.ts", // their fan-out reads the value

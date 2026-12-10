@@ -44,6 +44,10 @@ Nothing. A Guest of the target, a View Link, an Access Key and a Personal Webhoo
 
 Members of the Workspace an Offer goes to find the number under **Offered to this Workspace** on the Metrics page, and by pressing its name in a Dashboard widget. Its page says **Offered by** the source Workspace and "This number belongs to it. You can read it and use it in your Dashboards, Decks and analyses, but not change it." It shows the latest value, the change, the Target, a chart and a table of the final values (the latest 1000; it says when older ones are left out), and who owns it. There is nothing to edit, no values to send and no Thread. Two buttons are all you can do: **Add to a Dashboard** and **Analyse**. Guests and Access Keys do not get the page. When the Offer has ended the page is "not found".
 
+## Notes and questions
+
+Members of the Workspace an Offer goes to can write notes on a period and ask questions on the Offered Metric's page, or reach it from a widget's menu with **Notes and questions**. Only the people in your own Workspace read them. The Workspace that offers the number never does, and neither do Guests, View Links or Access Keys. If the Offer ends they are hidden, and they come back if the number is offered again.
+
 ## When an Offer ends
 
 The number goes dark where it was used: Dashboard widgets and Analyses say it is no longer offered, and Heads-ups on it stop. A Snapshot taken earlier keeps its own copy of the number, for the target's members only.
