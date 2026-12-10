@@ -140,6 +140,19 @@ function logoProblem(bytes: Uint8Array, path: string): string | undefined {
   return undefined;
 }
 
+/** The `{…}` references of Derived formulas that are not the id of a Metric of the Workspace (the Runner turns each id into the stored
+ * slug, so a name or another Workspace's Metric makes `apply` fail), each once per formula, with the id it probably means. */
+function wrongFormulaRefs(metrics: Record<string, unknown>[], ids: Set<string>): { at: number; ref: string; dym?: string }[] {
+  return metrics.flatMap((m, at) => {
+    if (typeof m.formula !== "string" || m.key) return [];
+    const refs = [...new Set([...m.formula.matchAll(/\{([^{}]*)\}/g)].map((x) => x[1]).filter((r) => !ids.has(r)))];
+    return refs.map((ref) => {
+      const byName = metrics.find((x) => typeof x.id === "string" && typeof x.name === "string" && x.name.toLowerCase() === ref.toLowerCase());
+      return { at, ref, dym: (byName?.id as string | undefined) ?? didYouMean(ref, [...ids]) };
+    });
+  });
+}
+
 /** The checks that need more than one field: references, uniqueness, combinations. Tolerates a file that is wrong in shape. */
 function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mistake[], schemaFailed: boolean): void {
   if (!isObject(doc)) return;
@@ -215,6 +228,8 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
       if (m.level !== undefined && (m.from !== undefined || m.to !== undefined)) add(k, `${at}.level`, { message: "A Metric has `level` and also `from` or `to`.", fix: "Use `level` (about where it sits) or `from` and `to` (where it starts and ends)." });
       if ((m.from === undefined) !== (m.to === undefined)) add(k, `${at}.${m.from === undefined ? "from" : "to"}`, { message: "`from` and `to` go together; one is missing.", fix: "Give both, or use `level`." });
     });
+
+    for (const f of wrongFormulaRefs(metrics, ids)) add(k, `.metrics[${f.at}].formula`, { message: `The formula names “${s80(f.ref)}”, which is not the id of a Metric of this Workspace. A formula names a Metric by its \`id\`, not by its name.`, allowed: [...ids].slice(0, 60), ...(f.dym ? { didYouMean: f.dym } : {}), fix: f.dym ? `Write {${s80(f.dym)}}.` : "Write the `id` of another Metric of this Workspace in braces, such as {revenue}." });
 
     // People and Groups
     const peopleIds = new Set<string>();

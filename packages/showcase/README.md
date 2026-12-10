@@ -7,6 +7,10 @@ A Showcase is a made-up Organisation (Workspaces, people, Metrics with generated
 ```bash
 pnpm showcase check docs/guides/examples/showcases/fund      # every mistake at once, with its line
 pnpm showcase check <folder> --json                           # the same for a program
+pnpm showcase new <folder> [--from fund|kestrel-precision|boreal-chemicals|alpenflug-rescue]   # a folder to start from: brief, file with a header comment and a meta block, logo
+pnpm showcase run <folder> --as <admin email> [--id <id>]     # the drafting loop: check, build, read back, print a visit link for each made-up person; no browser
+pnpm showcase gate <folder> --as <admin email> [--id <id>]    # the last step before sharing: run, then the browser check of the built app (exit 1 on any difference)
+pnpm showcase doctor                                          # why a run would not start: facts only, never a key
 pnpm showcase vocabulary                                      # every closed list the file may use
 pnpm showcase explain <folder>                                # what it builds, and the connections only a person can make
 pnpm showcase apply <folder> --as <admin email> [--id <id>]   # build or update it (Installation Admin; needs ZIFFR_SHOWCASES on)
@@ -15,6 +19,7 @@ pnpm showcase verify <folder> --as <admin email> [--id <id>] [--json] [--today <
 pnpm showcase teardown <folder> --as <admin email> [--id <id>] # delete only what carries this Showcase mark
 ```
 
+- The guide to writing a file, with every field, is `docs/guides/showcases.md`. A file may hold `//` and `/* */` comments and a `meta` block (name, version, author, licence); the files you write are yours, only the format and tools are MIT.
 - The neutral example is `docs/guides/examples/showcases/fund/` (a brief and a file, written with a loop).
 - The JSON Schema is `schema/showcase.schema.json`, generated from the types (`pnpm --filter @ziffr/showcase generate`); a test fails when it drifts.
 - Owners and Shares: a Metric (and a Dashboard or Deck) may name an `owner` (a person of the Workspace), and a Workspace may list `shares` (to a person or a Group, viewer or editor). When the file says nothing, the first Owner or Admin person of the Workspace owns everything and everything is shared as viewer with every other person of the file (Guests too), so each made-up person sees their Workspace's numbers. `shares: []` shares nothing. The check refuses an unknown person or Group, a second owner and a Share to the owner. Dashboard and Deck owners are accepted but not built yet (the core has no hand-over for them).

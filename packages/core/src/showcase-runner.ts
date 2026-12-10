@@ -40,8 +40,8 @@ import { addStandardTheme, saveTheme, setDefaultTheme } from "./workspace-themes
 
 /** The Showcase's id: letters, digits and hyphens, as the database mark allows. */
 const SHOWCASE_ID = /^[a-z][a-z0-9-]{0,39}$/;
-/** Bumped when the way the Runner builds changes, so an older Workspace is built again. */
-const RUNNER_VERSION = 5;
+/** Bumped when the way the Runner builds changes, so an older Workspace is built again (the doctor prints it). */
+export const RUNNER_VERSION = 5;
 
 /** What one run did to one Workspace of the file. */
 export type ShowcaseWorkspaceReport = { slug: string; id: string; action: "built" | "rebuilt" | "unchanged" };

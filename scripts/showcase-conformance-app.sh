@@ -7,7 +7,8 @@
 #   scripts/showcase-conformance-app.sh stop
 #
 # One app only: it refuses to start while something else listens on 3000. A build takes minutes and about 3 GB, so it is
-# skipped when apps/web/.next already holds a build newer than the newest source file (set REBUILD=1 to force one).
+# skipped when the build in apps/web/.next is newer than the newest source file of apps/web, packages/core and packages/showcase
+# (`showcase build-state` decides); a change in the core or the kit rebuilds it. REBUILD=1 forces a build.
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LOG="${CONFORMANCE_LOG:-/tmp/showcase-conformance-app.log}"
@@ -25,8 +26,13 @@ case "${1:-}" in
     export NEXT_PUBLIC_SUPABASE_ANON_KEY=$(key ANON_KEY) SUPABASE_ANON_KEY=$(key ANON_KEY) SUPABASE_SERVICE_ROLE_KEY=$(key SERVICE_ROLE_KEY)
     export NEXT_TELEMETRY_DISABLED=1 ZIFFR_SITE_URL=http://localhost:3000
     cd "$ROOT"
-    if [ "${REBUILD:-}" = "1" ] || [ ! -f apps/web/.next/BUILD_ID ]; then
-      echo "Building (minutes)..."
+    if OUT=$(node scripts/showcase.mjs build-state 2>/dev/null); then FRESH=1; else FRESH=0; fi
+    STATE=$(printf '%s\n' "$OUT" | tail -n 1)
+    if [ "${REBUILD:-}" = "1" ] || [ "$FRESH" = 0 ]; then
+      case "$STATE" in
+        *"not built"*) echo "building the app (not built yet; minutes)..." ;;
+        *) echo "rebuilding the app (core changed; minutes): ${STATE#stale: }" ;;
+      esac
       pnpm --filter @ziffr/web build >"$LOG" 2>&1 || { tail -20 "$LOG"; exit 1; }
     fi
     cd apps/web
