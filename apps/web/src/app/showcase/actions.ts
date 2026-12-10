@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { connectingAddress } from "@ziffr/core/installation-address";
 import { openWithWord } from "@ziffr/core/showcase-word";
 import { switchShowcasePerson } from "@ziffr/core/showcase-visit";
-import { DEMO_COOKIE, SHOWCASE_COOKIE } from "@/lib/auth";
+import { DEMO_COOKIE, demoOnly, SHOWCASE_COOKIE } from "@/lib/auth";
 import { visitCookieOptions } from "@/lib/demo-visit-cookie";
 import { WORKSPACE_COOKIE } from "@/lib/viewer";
 
@@ -23,6 +23,8 @@ export async function switchShowcaseViewer(personId: string): Promise<void> {
  * answer to every word that fails is the same page with the same line, whatever the reason; the address the limit counts is the
  * one the server's own proxy wrote, never one the browser sends. No account is read, made or touched. */
 export async function openShowcaseWithWord(formData: FormData): Promise<void> {
+  // The same refusal as the one-time link's door: a demo-only Installation (the public demo) shows no Showcase.
+  if (demoOnly()) redirect("/login");
   const h = await headers();
   const entry = await openWithWord(formData.get("word"), { address: connectingAddress(h) });
   if (!entry) redirect("/showcase?no=1");

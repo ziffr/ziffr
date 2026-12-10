@@ -6,14 +6,16 @@
 // address that has typed too many wrong words, and no address at all; it never throws and never says why. Only a SHA-256 of the
 // word is stored (it has about 100 random bits, so there is nothing to guess); the stored and the given hash are compared in constant
 // time. The word itself is shown once, when it is made, and written nowhere: not in the audit, not in a log, not in a failure note.
-// A wrong word is noted against a hash of the network address (never the address), and past the limit every try from it is refused
-// without being looked at, each try renewing the hour: a rising wait.
+// A wrong word is noted against a hash of the network address (never the address); past the limit each further wrong try renews the
+// hour: a rising wait. Only wrong tries are counted, and a right word still opens while the address waits, so one noisy visitor on a
+// shared office or café address cannot lock the others out (the word has 100 random bits: a block adds nothing against guessing, it
+// only slows the noise). A word is made into at most 20 sessions an hour, and one address into at most 10 (in the database).
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { Refused } from "./actor";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
 import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
-import { wrongTryGate } from "./showcase-keys";
+import { noteWrongTry } from "./showcase-keys";
 import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
 import { SESSION_HOURS, type ShowcaseEntry } from "./showcase-visit";
 
@@ -126,22 +128,24 @@ export async function openWithWord(typed: unknown, opts: { address: string | nul
     if (typeof opts?.address !== "string" || opts.address.length === 0) return null;
     const limit = await wrongWordLimit();
     const addressKey = hashOf(`address:${opts.address.slice(0, 64)}`);
-    const { refused, noteWrong } = await wrongTryGate(addressKey, limit);
-    if (refused) return await noteWrong();
+    // The wait is never a reason to refuse a right word; it only renews on wrong ones.
+    const noteWrong = noteWrongTry(addressKey, limit);
     if (!(await showcasesAreOn())) return null;
     const word = normaliseAccessWord(typed);
     const given = hashOf(word ?? "");
-    // Always compared with something of the right size, so a word of the wrong shape takes as long as a wrong one.
-    const { data: k } = word ? await db().from("showcase_access_words").select("word_hash").eq("word_hash", given).maybeSingle() : { data: null };
+    // The same lookup and the same comparison for every input, a word of the wrong shape included (it looks up the hash of nothing), so
+    // none takes longer or shorter than another.
+    const { data: k } = await db().from("showcase_access_words").select("word_hash").eq("word_hash", given).maybeSingle();
     const same = timingSafeEqual(Buffer.from(given, "hex"), Buffer.from((k?.word_hash as string | undefined) ?? "0".repeat(64), "hex"));
     if (!word || !k || !same) return await noteWrong();
     const secret = randomBytes(32).toString("base64url");
-    const { data, error } = await db().rpc("showcase_word_redeem", { p_hash: given, p_session_hash: createHash("sha256").update(secret).digest("hex"), p_hours: SESSION_HOURS });
+    const { data, error } = await db().rpc("showcase_word_redeem", { p_hash: given, p_session_hash: createHash("sha256").update(secret).digest("hex"), p_hours: SESSION_HOURS, p_address_key: addressKey });
     const row = (data as { person_id: string; workspace_id: string; showcase_id: string; expires_at: string; made_by: string }[] | null)?.[0];
     // An expired, revoked or emptied word is no more a wrong guess than a right word is: it is not counted, so a firm in a loop is not locked out.
     if (error || !row) return null;
     await recordAudit(row.workspace_id, row.person_id, { kind: "showcase.word_opened", object: { type: "person", id: row.person_id } });
-    await recordInstallationEvent(row.made_by, "showcase.word_opened", row.showcase_id, opts.address);
+    // Nothing identifying the visitor is kept: not the address, not a hash of it (the Installation audit has no use for either).
+    await recordInstallationEvent(row.made_by, "showcase.word_opened", row.showcase_id);
     return { secret, personId: row.person_id, workspaceId: row.workspace_id, showcase: row.showcase_id, expiresAt: row.expires_at };
   } catch {
     // Any failure to ask is no.

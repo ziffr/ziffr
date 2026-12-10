@@ -143,10 +143,15 @@ async function wrongKeyLimit(): Promise<number> {
   return Number.isInteger(n) && n >= 1 && n <= 1000 ? n : SHOWCASE_WRONG_KEYS_PER_HOUR;
 }
 
-/** The per-address wait shared by Showcase Keys and Access Words: whether this address is over its limit (not even looked at; the try
- * renews the wait), and a function that notes one wrong try against it. Fails closed when the database cannot say. */
+/** Notes one wrong try against an address (a hash of it): the wait that Showcase Keys and Access Words share. Always returns null. */
+export function noteWrongTry(addressKey: string, limit: number): () => Promise<null> {
+  return async () => { await db().rpc("showcase_key_wrong", { p_address_key: addressKey, p_limit: limit }); return null; };
+}
+
+/** Whether this address is over its limit (not even looked at; the try renews the wait), and a function that notes one wrong try
+ * against it. Fails closed when the database cannot say. */
 export async function wrongTryGate(addressKey: string, limit: number): Promise<{ refused: boolean; noteWrong: () => Promise<null> }> {
-  const noteWrong = async () => { await db().rpc("showcase_key_wrong", { p_address_key: addressKey, p_limit: limit }); return null; };
+  const noteWrong = noteWrongTry(addressKey, limit);
   const { data: blocked, error } = await db().rpc("showcase_key_blocked", { p_address_key: addressKey, p_limit: limit });
   return { refused: Boolean(error) || blocked !== false, noteWrong };
 }

@@ -21,7 +21,7 @@ const OTHER = `b${randomUUID().slice(0, 8)}`;
 const admin = { personId: `t-${randomUUID()}` };
 let saved: string | null = null;
 let savedLimit: string | null = null;
-const addr = () => `203.0.113.${Math.floor(Math.random() * 250) + 1}`;
+const addr = () => `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250) + 1}`;
 const must = async <T,>(p: PromiseLike<{ data: T; error: { message: string } | null }>) => { const r = await p; if (r.error) throw new Error(r.error.message); return r.data; };
 const setSwitch = async (on: boolean) => { await must(db().from("installation_settings").upsert({ name: "ZIFFR_SHOWCASES", value: on ? "true" : "false" })); };
 type Made = { id: string; email: string; name: string; made_up_in: string };
@@ -165,17 +165,87 @@ describe("every failure is one answer", () => {
 });
 
 describe("the wait after wrong words", () => {
-  it("past the limit even the right word is refused from that address, and another address is unaffected", async () => {
+  it("a right word still opens while the address waits, and wrong tries keep the wait", async () => {
     await must(db().from("installation_settings").upsert({ name: "ZIFFR_SHOWCASE_WRONG_WORDS_PER_HOUR", value: "3" }));
     const w = await wordFor(ID, "fund");
     const bad = addr();
     for (let i = 0; i < 3; i++) expect(await openWithWord(newAccessWord(), { address: bad })).toBeNull();
-    expect(await openWithWord(w.made.word, { address: bad })).toBeNull();
-    expect(await openWithWord(w.made.word, { address: `${bad}x` })).not.toBeNull();
+    const key = createHash("sha256").update(`ziffr-access-word:address:${bad}`).digest("hex");
+    expect((await db().rpc("showcase_key_blocked", { p_address_key: key, p_limit: 3 })).data).toBe(true);
+    // A shared office address: the right word gets in, and being let in is not a wrong try.
+    const before = (await must(db().from("showcase_key_failures").select("id").eq("address_key", key))) as unknown[];
+    expect(await openWithWord(w.made.word, { address: bad })).not.toBeNull();
+    expect(((await must(db().from("showcase_key_failures").select("id").eq("address_key", key))) as unknown[]).length).toBe(before.length);
+    // A wrong try while waiting is noted again (the wait rises).
+    expect(await openWithWord(newAccessWord(), { address: bad })).toBeNull();
+    expect(((await must(db().from("showcase_key_failures").select("id").eq("address_key", key))) as unknown[]).length).toBe(before.length + 1);
     // What is noted is a hash of the address, never the address or a word.
-    const notes = JSON.stringify(await must(db().from("showcase_key_failures").select("address_key").limit(500)));
-    expect(notes).not.toContain(bad);
+    expect(JSON.stringify(await must(db().from("showcase_key_failures").select("address_key").limit(500)))).not.toContain(bad);
     await must(db().from("installation_settings").delete().eq("name", "ZIFFR_SHOWCASE_WRONG_WORDS_PER_HOUR"));
+  });
+
+  it("notes older than an hour go at once, and the table keeps a ceiling, oldest first", async () => {
+    const old = `${"e".repeat(63)}1`;
+    await must(db().from("showcase_key_failures").insert({ address_key: old, at: new Date(Date.now() - 2 * 3_600_000).toISOString() }));
+    const rows = Array.from({ length: 130 }, (_, i) => ({ address_key: `${String(i).padStart(3, "0")}${"f".repeat(61)}` }));
+    await must(db().from("showcase_key_failures").insert(rows));
+    const fresh = `${"d".repeat(63)}2`;
+    // A ceiling of 100 (the least it takes): the whole table, not one address, is bounded.
+    const { error } = await db().rpc("showcase_key_wrong", { p_address_key: fresh, p_limit: 5, p_ceiling: 100 });
+    expect(error).toBeNull();
+    expect((await db().from("showcase_key_failures").select("id").eq("address_key", old)).data).toEqual([]);
+    const { count } = await db().from("showcase_key_failures").select("id", { count: "exact", head: true });
+    expect(count).toBeLessThanOrEqual(100);
+    // The oldest rows went first: the newest of the 130 is still there, and so is the fresh note.
+    expect((await db().from("showcase_key_failures").select("id").eq("address_key", `129${"f".repeat(61)}`)).data?.length).toBe(1);
+    expect((await db().from("showcase_key_failures").select("id").eq("address_key", fresh)).data?.length).toBe(1);
+    await db().from("showcase_key_failures").delete().or(`address_key.eq.${fresh},address_key.like.%${"f".repeat(61)}`);
+  });
+});
+
+describe("how many visits a word and an address may start", () => {
+  it("a word makes at most 20 sessions an hour, however many addresses; a switch is not counted", async () => {
+    const w = await wordFor(ID, "fund");
+    const opened: { secret: string; personId: string }[] = [];
+    for (let i = 0; i < 20; i++) { const e = await openWithWord(w.made.word, { address: `198.51.100.${i + 1}` }); expect(e).not.toBeNull(); opened.push(e!); }
+    expect(await openWithWord(w.made.word, { address: "198.51.100.200" })).toBeNull();
+    // Switching person makes a new session of the same word; it is not a new visit.
+    const people = await showcasePeople(opened[0].secret);
+    await switchShowcasePerson(opened[0].secret, people.find((x) => x.id !== opened[0].personId)!.id);
+    // After the hour the word works again.
+    await must(db().from("showcase_visit_sessions").update({ created_at: new Date(Date.now() - 2 * 3_600_000).toISOString() }).eq("word_id", w.made.id));
+    expect(await openWithWord(w.made.word, { address: "198.51.100.201" })).not.toBeNull();
+  });
+
+  it("one address makes at most 10 sessions an hour across words", async () => {
+    const same = "192.0.2.77";
+    for (let i = 0; i < 10; i++) {
+      const w = await wordFor(ID, "fund");
+      expect(await openWithWord(w.made.word, { address: same })).not.toBeNull();
+      await revokeAccessWord(admin, w.made.id);
+    }
+    const last = await wordFor(ID, "fund");
+    expect(await openWithWord(last.made.word, { address: same })).toBeNull();
+    expect(await openWithWord(last.made.word, { address: "192.0.2.78" })).not.toBeNull();
+    await revokeAccessWord(admin, last.made.id);
+  });
+});
+
+describe("what is kept about a visitor and about the admin", () => {
+  it("stores no address in the audit of a use, and erasing the admin who made a word keeps the word", async () => {
+    const w = await wordFor(ID, "fund");
+    const a = "203.0.113.99";
+    expect(await openWithWord(w.made.word, { address: a })).not.toBeNull();
+    const rows = (await must(db().from("installation_audit_events").select("kind, network_address, subject").eq("kind", "showcase.word_opened"))) as { network_address: string | null }[];
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.filter((r) => r.network_address !== null)).toEqual([]);
+    expect(JSON.stringify(await must(db().from("audit_events").select("*").eq("workspace_id", w.p.made_up_in)))).not.toContain(a);
+    const { data: ref } = await db().from("person_references").select("treatment, erasing").eq("table_name", "showcase_access_words").eq("column_name", "made_by").single();
+    expect(ref).toEqual({ treatment: "erased", erasing: "value" });
+    // What erasing does for a 'value' column: empties it. The word stays and still opens.
+    await must(db().from("showcase_access_words").update({ made_by: null }).eq("id", w.made.id));
+    expect(await openWithWord(w.made.word, { address: "203.0.113.98" })).not.toBeNull();
+    expect((await listAccessWords(admin, ID)).some((x) => x.id === w.made.id)).toBe(true);
   });
 });
 
