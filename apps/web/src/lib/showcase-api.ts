@@ -6,7 +6,7 @@
 import { Refused } from "@ziffr/core/actor";
 import { connectingAddress } from "@ziffr/core/installation-address";
 import { admitShowcaseKeyCall } from "@ziffr/core/showcase-api";
-import { ShowcaseConflict, ShowcaseSlowDown } from "@ziffr/core/showcase-upload";
+import { ShowcaseBadDigest, ShowcaseConflict, ShowcaseSlowDown } from "@ziffr/core/showcase-upload";
 import { authenticateShowcaseKey, noteShowcaseKeyWrite, showcaseKeyActor, SHOWCASE_KEY_DOES_NOT_WORK, type ShowcaseKeyAuth, type ShowcaseKeyScope } from "@ziffr/core/showcase-keys";
 import { ShowcaseNotFound, type ShowcaseServiceActor } from "@ziffr/core/showcase-service";
 import { ShowcaseRefused, showcaseApiIsOn } from "@ziffr/core/showcase-switch";
@@ -44,16 +44,18 @@ export function showcaseRoute<C = unknown>(scope: ShowcaseKeyScope, handler: (ac
       const auth = overTls(req) ? await authenticateShowcaseKey(secret, { address: connectingAddress(req.headers) }) : null;
       if (!auth) return showcaseError(401, "unauthorized", SHOWCASE_KEY_DOES_NOT_WORK, { "www-authenticate": "Bearer" });
       if (!auth.scopes.includes(scope)) return showcaseError(403, "forbidden", "This key may not do this.");
-      // A call with a write scope is recorded in the Installation's audit, once the key is right and holds the scope.
-      if (scope !== "showcase:read") await noteShowcaseKeyWrite(auth);
       const admitted = await admitShowcaseKeyCall(auth);
       if (!admitted.ok) return showcaseError(429, "rate_limited", `Too many calls with this key; try again in ${admitted.retryAfter} seconds.`, { "retry-after": String(admitted.retryAfter) });
+      // A call with a write scope is recorded in the Installation's audit, once the key is right, holds the scope and is admitted
+      // (so a flood over the rate limit writes no audit rows).
+      if (scope !== "showcase:read") await noteShowcaseKeyWrite(auth);
       return await handler(showcaseKeyActor(auth), req, ctx, auth);
     } catch (e) {
       // One Showcase that is not the Partner's, or not there: the same answer.
       if (e instanceof ShowcaseNotFound) return showcaseError(404, "not_found", e.message);
       if (e instanceof ShowcaseConflict) return showcaseError(409, "conflict", e.message);
       if (e instanceof ShowcaseSlowDown) return showcaseError(429, "rate_limited", e.message, { "retry-after": "600" });
+      if (e instanceof ShowcaseBadDigest) return showcaseError(400, "bad_digest", e.message);
       if (e instanceof ShowcaseRefused || e instanceof Refused) return showcaseError(403, "forbidden", e.message);
       console.error("showcase api failed", e instanceof Error ? e.name : "unknown");
       return showcaseError(500, "internal", "Something went wrong on the server.");

@@ -7,7 +7,7 @@ import { packBundle } from "@ziffr/showcase";
 import { db } from "./db";
 import { showcasePartners } from "./test/showcase-fixtures";
 import { cancelShowcaseJob, getShowcaseJob, latestShowcaseJob, queueShowcaseJob, ShowcaseConflict, ShowcaseSlowDown, uploadShowcase } from "./showcase-upload";
-import { ShowcaseNotFound } from "./showcase-service";
+import { createShowcase, ShowcaseNotFound } from "./showcase-service";
 import { ShowcaseRefused } from "./showcase-switch";
 
 let fx: Awaited<ReturnType<typeof showcasePartners>>;
@@ -67,7 +67,43 @@ describe("upload", () => {
     await expect(uploadShowcase(fx.A.admin, "fund", json(file(2, "Other")), "application/json")).rejects.toBeInstanceOf(ShowcaseSlowDown);
     // The same files are no upload at all.
     expect(await uploadShowcase(fx.A.admin, "fund", json(file(3)), "application/json")).toMatchObject({ status: "unchanged" });
-    await db().from("showcase_partners").update({ max_uploads_per_hour: 30 }).eq("id", fx.A.id);
+    await db().from("showcase_partners").update({ max_uploads_per_hour: 20 }).eq("id", fx.A.id);
+  });
+});
+
+describe("the Partner's Workspaces in all", () => {
+  const A = () => ({ personId: fx.A.admin.personId, partnerId: fx.A.id });
+  it("counts what each Showcase has claimed, so two Showcases whose files together exceed the limit are refused", async () => {
+    await createShowcase(A(), "second");
+    await db().from("showcase_partners").update({ max_workspaces: 5 }).eq("id", fx.A.id);
+    expect(await uploadShowcase(fx.A.admin, "fund", json(file(3)), "application/json")).toMatchObject({ ok: true });
+    await expect(uploadShowcase(fx.A.admin, "second", json(file(3)), "application/json")).rejects.toThrow(/5 Workspaces in all; its other Showcases have 3 and this file makes 3/);
+    expect(await uploadShowcase(fx.A.admin, "second", json(file(2)), "application/json")).toMatchObject({ ok: true, status: "stored" });
+  });
+
+  it("lets only one of two uploads at once take the last place", async () => {
+    await db().from("showcase_partners").update({ max_workspaces: 7 }).eq("id", fx.A.id);
+    // fund 3 + second 2 stand; 2 are left and both want 2 of them.
+    await createShowcase(A(), "third");
+    await createShowcase(A(), "fourth");
+    const both = await Promise.allSettled([uploadShowcase(fx.A.admin, "third", json(file(2, "T")), "application/json"), uploadShowcase(fx.A.admin, "fourth", json(file(2, "F")), "application/json")]);
+    expect(both.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(both.filter((r) => r.status === "rejected")).toHaveLength(1);
+  });
+
+  it("refuses applies at once when the files claim more than the limit, and queues none", async () => {
+    await db().from("showcase_partners").update({ max_workspaces: 6 }).eq("id", fx.A.id);
+    const both = await Promise.allSettled([queueShowcaseJob(fx.A.admin, "fund", "apply"), queueShowcaseJob(fx.A.admin, "second", "apply")]);
+    expect(both.every((r) => r.status === "rejected")).toBe(true);
+    expect((await db().from("showcase_jobs").select("id").eq("partner_id", fx.A.id)).data ?? []).toHaveLength(0);
+    await db().from("showcase_partners").update({ max_workspaces: 100 }).eq("id", fx.A.id);
+  });
+
+  it("stores the shape the check read, not a guess from the first bytes", async () => {
+    await db().from("showcase_partners").update({ max_workspaces: 100 }).eq("id", fx.A.id);
+    await uploadShowcase(fx.A.admin, "fund", packBundle(new Map([["showcase.json", text(file(1, "Z"))]]), "zip"), undefined);
+    const { data } = await db().from("showcase_bundles").select("content_type, showcases!inner(name, partner_id)").eq("showcases.partner_id", fx.A.id).eq("showcases.name", "fund").single();
+    expect(data?.content_type).toBe("application/zip");
   });
 });
 
@@ -118,7 +154,7 @@ describe("jobs", () => {
   });
 
   it("clears finished jobs after 30 days and keeps the rest", async () => {
-    const { data: old } = await db().from("showcase_jobs").insert({ showcase_uuid: (await db().from("showcases").select("id").eq("partner_id", fx.A.id).single()).data!.id, partner_id: fx.A.id, kind: "verify", state: "done", finished_at: new Date(Date.now() - 31 * 864e5).toISOString() }).select("id").single();
+    const { data: old } = await db().from("showcase_jobs").insert({ showcase_uuid: (await db().from("showcases").select("id").eq("partner_id", fx.A.id).eq("name", "fund").single()).data!.id, partner_id: fx.A.id, kind: "verify", state: "done", finished_at: new Date(Date.now() - 31 * 864e5).toISOString() }).select("id").single();
     expect((await db().rpc("showcase_jobs_cleanup")).data).toBeGreaterThanOrEqual(1);
     expect((await db().from("showcase_jobs").select("id").eq("id", old!.id)).data).toEqual([]);
     expect((await db().from("showcase_jobs").select("id").eq("partner_id", fx.A.id)).data?.length).toBeGreaterThan(0);

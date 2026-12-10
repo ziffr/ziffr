@@ -32,6 +32,7 @@
   "ZIFFR_SHOWCASE_API": "Not an environment variable: a name in the Installation settings table, whether the Showcase service's admin API (/api/showcase/v1, spec 0101) answers at all; off unless \"true\", \"1\" or \"yes\", and only where Showcases are on too.",
   "ZIFFR_SHOWCASE_READS_PER_MINUTE": "Not an environment variable: a name in the Installation settings table, how many calls one Showcase Key may make a minute to the Showcase service's admin API (spec 0101, default 120).",
   "ZIFFR_SHOWCASE_WRONG_WORDS_PER_HOUR": "Not an environment variable: a name in the Installation settings table, how many wrong Access Words one network address may type in an hour before every try from it is refused (spec 0098, default 10); it gets a place in the settings page when Showcases are offered.",
+  "ZIFFR_SHOWCASE_MAX_WORKSPACES_TOTAL": "Not an environment variable: a name in the Installation settings table, how many Workspaces all Showcases of the Installation may claim together (spec 0101 decision 23, default 2000); a hosting operator sets it.",
   "ZIFFR_SHOWCASE_PARTNERS": "Not an environment variable: a name in the Installation settings table that only a hosting operator sets (Showcase Partners, spec 0101); it gets a place in the settings page when Partners are offered.",
   "ZIFFR_SLIDES_PART": "CI only: runs one part (such as 2/3) of the slide design checks.",
   "ZIFFR_SLIDE_FAULTS": "Dev only: a file the slide check appends every fault found with hard numbers to.",

@@ -53,8 +53,10 @@ describe("PUT /showcases/{name}", () => {
     expect(again.status).toBe(200);
     expect((await again.json()).status).toBe("unchanged");
     const wrong = await PUT(req("PUT", "showcases/fund", build.secret, { body: file(3), headers: { "x-showcase-digest": digest } }), ctx("fund"));
-    expect(wrong.status).toBe(403);
+    expect(wrong.status).toBe(400);
     expect((await wrong.json()).error.message).toMatch(/does not match/);
+    const garbled = await PUT(req("PUT", "showcases/fund", build.secret, { body: file(2), headers: { "x-showcase-digest": "nonsense" } }), ctx("fund"));
+    expect(garbled.status).toBe(400);
   });
 
   it("answers 422 with the check's sentences for a file with mistakes", async () => {
@@ -67,6 +69,13 @@ describe("PUT /showcases/{name}", () => {
   it("cuts an oversized body off before any check, and answers another Partner's Showcase with the same 404", async () => {
     const big = await PUT(req("PUT", "showcases/fund", build.secret, { body: "{}", headers: { "content-length": String(SHOWCASE_BODY_BYTES + 1) } }), ctx("fund"));
     expect(big.status).toBe(400);
+    // A body streamed with no content-length is cut off at the cap as well.
+    const chunk = new Uint8Array(1024 * 1024).fill(32);
+    let sent = 0;
+    const stream = new ReadableStream({ pull(c) { if (sent > SHOWCASE_BODY_BYTES) { c.close(); return; } sent += chunk.length; c.enqueue(chunk); } });
+    const streamed = await PUT(new Request(URL_ + "showcases/fund", { method: "PUT", body: stream, headers: { authorization: `Bearer ${build.secret}`, "content-type": "application/json", "x-forwarded-for": "198.51.100.9" }, duplex: "half" } as RequestInit), ctx("fund"));
+    expect(streamed.status).toBe(400);
+    expect((await streamed.json()).error.code).toBe("body_too_big");
     const other = await PUT(req("PUT", "showcases/secret-of-b", build.secret, { body: file(1) }), ctx("secret-of-b"));
     const none = await PUT(req("PUT", "showcases/nothing", build.secret, { body: file(1) }), ctx("nothing"));
     expect(other.status).toBe(404);

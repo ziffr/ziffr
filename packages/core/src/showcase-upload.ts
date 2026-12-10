@@ -20,6 +20,13 @@ export class ShowcaseConflict extends ShowcaseRefused {
     this.name = "ShowcaseConflict";
   }
 }
+/** A digest that is badly written or does not match the files: HTTP 400 (decision 16). */
+export class ShowcaseBadDigest extends Refused {
+  constructor(message: string) {
+    super(message);
+    this.name = "ShowcaseBadDigest";
+  }
+}
 /** A limit of calls an hour: HTTP 429, with the plain words of which one. */
 export class ShowcaseSlowDown extends ShowcaseRefused {
   constructor(message: string) {
@@ -67,22 +74,16 @@ async function installationWorkspaceCap(): Promise<number> {
   return Number.isInteger(n) && n >= 1 && n <= 1_000_000 ? n : SHOWCASE_WORKSPACES_TOTAL;
 }
 
-/** Workspaces now standing: of one Partner's other Showcases (`prefix`, its slug and a hyphen) and of every Showcase. */
-async function standing(prefix: string, except: string): Promise<{ partner: number; all: number }> {
-  const base = () => db().from("workspaces").select("id", { count: "exact", head: true }).not("showcase_id", "is", null).neq("showcase_id", except);
-  const mine = await base().like("showcase_id", `${prefix}-%`);
-  const every = await base();
-  if (mine.error || every.error) throw new Error("The Workspaces could not be counted.");
-  return { partner: mine.count ?? 0, all: every.count ?? 0 };
-}
-
 /** The sentence for a database refusal of the upload or the queue; never the database's own words. */
-function refusal(error: { message?: string } | null): Error | null {
+function refusal(error: { message?: string } | null, workspaces?: number, h?: Held, cap?: number): Error | null {
   if (!error) return null;
   const m = String(error.message ?? "");
   if (m.includes("showcase_job_active")) return new ShowcaseConflict("A job of this Showcase is still running or waiting. Wait for it to finish, or cancel it, and try again.");
   if (m.includes("showcase_upload_quota")) return new ShowcaseSlowDown("Your Partner has uploaded too many files this hour. Try again later.");
   if (m.includes("showcase_build_quota")) return new ShowcaseSlowDown("Your Partner has started too many builds this hour. Try again later.");
+  const mine = /showcase_partner_quota (\d+)/.exec(m);
+  if (mine && h) return new ShowcaseRefused(`Your Partner may have ${h.partner.max_workspaces} Workspaces in all; its other Showcases have ${mine[1]}${workspaces ? ` and this file makes ${workspaces}` : " and this one makes more"}. Tear one down or ask for more.`);
+  if (m.includes("showcase_total_quota")) return new ShowcaseRefused(`This Installation may hold ${cap ?? SHOWCASE_WORKSPACES_TOTAL} Showcase Workspaces in all, and there is no room for ${workspaces ?? "these"} more now. Try again later or ask Ziffr.`);
   if (m.includes("showcase_gone") || m.includes("showcase_job_gone")) return new ShowcaseNotFound();
   return new Error("The request could not be stored.");
 }
@@ -93,22 +94,24 @@ function refusal(error: { message?: string } | null): Error | null {
 export async function uploadShowcase(actor: ShowcaseServiceActor, name: string, bytes: Uint8Array, contentType: string | undefined, claimedDigest?: string | null): Promise<ShowcaseUploadResult> {
   const h = await held(actor, name);
   const asked = claimedDigest == null ? null : DIGEST.exec(String(claimedDigest).trim().toLowerCase());
-  if (claimedDigest != null && !asked) throw new Refused("The digest is sha256: and 64 hexadecimal digits.");
+  if (claimedDigest != null && !asked) throw new ShowcaseBadDigest("The digest is sha256: and 64 hexadecimal digits.");
   const result = checkBundleBytes(bytes, contentType);
-  const { expanded, files, ...check } = result;
+  const { expanded, files } = result;
+  const check: BundleCheck = { ...result };
+  delete (check as { expanded?: unknown }).expanded;
+  delete (check as { files?: unknown }).files;
+  delete (check as { shape?: unknown }).shape;
   if (!result.ok || !expanded || !files) return { ok: false, check };
   const digest = (await digestOf(files)).replace(/^sha256:/, "");
-  if (asked && asked[1] !== digest) throw new Refused("The digest does not match the files. Send the digest of the files in this bundle.");
+  if (asked && asked[1] !== digest) throw new ShowcaseBadDigest("The digest does not match the files. Send the digest of the files in this bundle.");
   const workspaces = expanded.workspaces.length;
   // The counts in the file against the Partner's limits, before anything is stored (decision 23).
   if (workspaces > h.partner.max_workspaces_per_showcase) throw new ShowcaseRefused(`A Showcase of your Partner may have ${h.partner.max_workspaces_per_showcase} Workspaces; this file makes ${workspaces}. Take some out or ask for more.`);
-  const now = await standing(`${h.partner.slug}`, h.showcase.showcaseId);
-  if (now.partner + workspaces > h.partner.max_workspaces) throw new ShowcaseRefused(`Your Partner may have ${h.partner.max_workspaces} Workspaces in all; its other Showcases have ${now.partner} and this file makes ${workspaces}. Tear one down or ask for more.`);
   const cap = await installationWorkspaceCap();
-  if (now.all + workspaces > cap) throw new ShowcaseRefused(`This Installation may hold ${cap} Showcase Workspaces in all, and there is no room for ${workspaces} more now. Try again later or ask Ziffr.`);
-  const type = bytes[0] === 0x50 && bytes[1] === 0x4b ? "application/zip" : "application/json";
-  const { data, error } = await db().rpc("showcase_bundle_put", { p_showcase: h.showcase.id, p_bytes: `\\x${Buffer.from(bytes).toString("hex")}`, p_type: type, p_digest: digest, p_workspaces: workspaces, p_by: actor.personId, p_uploads_per_hour: h.partner.max_uploads_per_hour });
-  const plain = refusal(error);
+  // The shape the check actually read, never a guess from the first bytes.
+  const type = result.shape === "zip" ? "application/zip" : "application/json";
+  const { data, error } = await db().rpc("showcase_bundle_put", { p_showcase: h.showcase.id, p_bytes: `\\x${Buffer.from(bytes).toString("hex")}`, p_type: type, p_digest: digest, p_workspaces: workspaces, p_by: actor.personId, p_uploads_per_hour: h.partner.max_uploads_per_hour, p_max_workspaces: h.partner.max_workspaces, p_max_total: cap });
+  const plain = refusal(error, workspaces, h, cap);
   if (plain) throw plain;
   const status = data === "unchanged" ? "unchanged" : "stored";
   if (status === "stored") await recordInstallationEvent(actor.personId, "showcase.file_stored", h.showcase.showcaseId);
@@ -132,8 +135,8 @@ export async function queueShowcaseJob(actor: ShowcaseServiceActor, name: string
     const { data } = await db().from("showcase_bundles").select("digest").eq("showcase_uuid", h.showcase.id).maybeSingle();
     if (!data) throw new Refused("This Showcase has no file yet. Upload the Showcase File first.");
   }
-  const { data: id, error } = await db().rpc("showcase_job_queue", { p_showcase: h.showcase.id, p_kind: kind, p_by: actor.personId, p_builds_per_hour: h.partner.max_builds_per_hour });
-  const plain = refusal(error);
+  const { data: id, error } = await db().rpc("showcase_job_queue", { p_showcase: h.showcase.id, p_kind: kind, p_by: actor.personId, p_builds_per_hour: h.partner.max_builds_per_hour, p_max_workspaces: h.partner.max_workspaces, p_max_total: await installationWorkspaceCap() });
+  const plain = refusal(error, undefined, h);
   if (plain) throw plain;
   await recordInstallationEvent(actor.personId, `showcase.job_${kind}`, h.showcase.showcaseId);
   const { data: row } = await db().from("showcase_jobs").select(JOB_COLUMNS).eq("id", id as string).single();

@@ -5,7 +5,7 @@
 alter table showcase_partners
   add column max_workspaces integer not null default 100 check (max_workspaces between 0 and 5000),
   add column max_workspaces_per_showcase integer not null default 50 check (max_workspaces_per_showcase between 0 and 100),
-  add column max_uploads_per_hour integer not null default 30 check (max_uploads_per_hour between 0 and 10000),
+  add column max_uploads_per_hour integer not null default 20 check (max_uploads_per_hour between 0 and 10000),
   add column max_builds_per_hour integer not null default 20 check (max_builds_per_hour between 0 and 10000);
 
 -- The staff Partner holds more (decision 23).
@@ -60,13 +60,27 @@ alter table showcase_jobs enable row level security;
 
 revoke all on showcase_bundles, showcase_upload_log, showcase_jobs from public, anon, authenticated;
 
+-- 4b. What a Showcase has CLAIMED: the larger of the Workspaces it has built and those its stored file makes (so a file
+-- uploaded and not yet built counts). `p_partner` null counts every Showcase; `p_except` leaves one out (the one being changed).
+create function showcase_claimed(p_partner uuid, p_except uuid) returns integer language sql stable security definer set search_path = public as $$
+  select coalesce(sum(greatest(
+    (select count(*) from workspaces w where w.showcase_id = s.showcase_id),
+    coalesce((select b.workspaces from showcase_bundles b where b.showcase_uuid = s.id), 0)
+  )), 0)::integer
+  from showcases s
+  where (p_partner is null or s.partner_id = p_partner) and (p_except is null or s.id <> p_except)
+$$;
+revoke all on function showcase_claimed(uuid, uuid) from public, anon, authenticated;
+grant execute on function showcase_claimed(uuid, uuid) to service_role;
+
 -- 5. Stores a bundle. Under a lock on the Showcase: the same bytes again change nothing ('unchanged'), a job that is not finished
 -- refuses a new file, and the hour's uploads of the Partner are counted where two uploads at once cannot both take the last place.
-create function showcase_bundle_put(p_showcase uuid, p_bytes bytea, p_type text, p_digest text, p_workspaces integer, p_by text, p_uploads_per_hour integer)
+create function showcase_bundle_put(p_showcase uuid, p_bytes bytea, p_type text, p_digest text, p_workspaces integer, p_by text, p_uploads_per_hour integer, p_max_workspaces integer, p_max_total integer)
 returns text language plpgsql security definer set search_path = public as $$
 declare
   part uuid;
   had text;
+  others integer;
 begin
   select partner_id into part from showcases where id = p_showcase for update;
   if part is null then raise exception using errcode = 'ZF4S2', message = 'showcase_gone'; end if;
@@ -79,6 +93,17 @@ begin
   if (select count(*) from showcase_upload_log where partner_id = part and at > now() - interval '1 hour') >= p_uploads_per_hour then
     raise exception using errcode = 'ZF4S2', message = 'showcase_upload_quota';
   end if;
+  -- The Workspaces claimed by the Partner's other Showcases, under the Partner's lock; the whole Installation's under one
+  -- advisory lock, so two uploads at once cannot both take the last place.
+  others := showcase_claimed(part, p_showcase);
+  if others + p_workspaces > p_max_workspaces then
+    raise exception using errcode = 'ZF4S2', message = 'showcase_partner_quota ' || others;
+  end if;
+  perform pg_advisory_xact_lock(hashtext('showcase_workspaces_total'));
+  others := showcase_claimed(null, p_showcase);
+  if others + p_workspaces > p_max_total then
+    raise exception using errcode = 'ZF4S2', message = 'showcase_total_quota';
+  end if;
   insert into showcase_bundles (showcase_uuid, bytes, content_type, digest, workspaces, stored_by)
     values (p_showcase, p_bytes, p_type, p_digest, p_workspaces, p_by)
     on conflict (showcase_uuid) do update set bytes = excluded.bytes, content_type = excluded.content_type, digest = excluded.digest,
@@ -87,15 +112,16 @@ begin
   update showcases set bundle_digest = p_digest where id = p_showcase;
   return 'stored';
 end $$;
-revoke all on function showcase_bundle_put(uuid, bytea, text, text, integer, text, integer) from public, anon, authenticated;
-grant execute on function showcase_bundle_put(uuid, bytea, text, text, integer, text, integer) to service_role;
+revoke all on function showcase_bundle_put(uuid, bytea, text, text, integer, text, integer, integer, integer) from public, anon, authenticated;
+grant execute on function showcase_bundle_put(uuid, bytea, text, text, integer, text, integer, integer, integer) to service_role;
 
 -- 6. Queues one job for a Showcase: refused while another is not finished (409) and past the Partner's builds per hour.
-create function showcase_job_queue(p_showcase uuid, p_kind text, p_by text, p_builds_per_hour integer)
+create function showcase_job_queue(p_showcase uuid, p_kind text, p_by text, p_builds_per_hour integer, p_max_workspaces integer, p_max_total integer)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare
   part uuid;
   made uuid;
+  claimed integer;
 begin
   select partner_id into part from showcases where id = p_showcase for update;
   if part is null then raise exception using errcode = 'ZF4S2', message = 'showcase_gone'; end if;
@@ -106,11 +132,22 @@ begin
   if p_kind in ('apply', 'reset') and (select count(*) from showcase_jobs where partner_id = part and kind in ('apply', 'reset') and created_at > now() - interval '1 hour') >= p_builds_per_hour then
     raise exception using errcode = 'ZF4S2', message = 'showcase_build_quota';
   end if;
+  -- A build takes the Workspaces its file makes: the Partner's claim (this Showcase included) and the Installation's must still fit.
+  if p_kind in ('apply', 'reset') then
+    claimed := showcase_claimed(part, null);
+    if claimed > p_max_workspaces then
+      raise exception using errcode = 'ZF4S2', message = 'showcase_partner_quota ' || (claimed - showcase_claimed(part, p_showcase));
+    end if;
+    perform pg_advisory_xact_lock(hashtext('showcase_workspaces_total'));
+    if showcase_claimed(null, null) > p_max_total then
+      raise exception using errcode = 'ZF4S2', message = 'showcase_total_quota';
+    end if;
+  end if;
   insert into showcase_jobs (showcase_uuid, partner_id, kind, created_by) values (p_showcase, part, p_kind, p_by) returning id into made;
   return made;
 end $$;
-revoke all on function showcase_job_queue(uuid, text, text, integer) from public, anon, authenticated;
-grant execute on function showcase_job_queue(uuid, text, text, integer) to service_role;
+revoke all on function showcase_job_queue(uuid, text, text, integer, integer, integer) from public, anon, authenticated;
+grant execute on function showcase_job_queue(uuid, text, text, integer, integer, integer) to service_role;
 
 -- 7. Cancels a job: one still waiting ends at once; one that runs is asked to stop and tear down what it built (the job route does that).
 create function showcase_job_cancel(p_job uuid, p_partner uuid)
