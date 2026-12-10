@@ -544,7 +544,7 @@ describe("the Takeaway of a before-and-after look", () => {
     const quarters = [5, 7, 6, 9, 8, 11, 10, 13, 14, 12, 15, 17].map((value, i) => ({ period: new Date(Date.UTC(2024, 3 * i, 1)).toISOString().slice(0, 10), value }));
     const q = afterDateTakeaway("Sales", quarters, "quarter", "2026-01-01", euro, ctx);
     // These quarters climb by about the same step each year, so they are read against the same quarter a year before.
-    expect(q.basis).toBe("from how each of the 4 quarters before 1 Jan 2026 differed from the same quarter a year earlier, in a straight line, compared with the 4 quarters since");
+    expect(q.basis).toBe("from how each of the 4 quarters before 1 Jan 2026 differed from the same quarter a year before, in a straight line, compared with the 4 quarters since");
   });
   it("carries the same numbers in the sentence as the Method gave (the gap's size, and both ends of its range, as the figures)", () => {
     const c = fixture.after["planted-rise"];
@@ -616,6 +616,20 @@ describe("before and after, year on year", () => {
     expect(referenceYearOnYear(few.map((v, x) => ({ x, y: exactOf(v) })), 14, 12)).toBeNull();
     expect(ok(afterDate(series(few), "month", monthStart(14))).yearly).toBe(false);
   });
+  it("names what it is measured against: where the change from a year before pointed, not the year before itself (a Metric growing 12 a year, nothing changed)", () => {
+    // 100 + 12 a year, spread evenly over the months, on top of the pattern: the periods since sit 12 above the same ones a year before, as the
+    // years before did, so nothing changed. The sentence must not say they ran "as they had" a year before, and says it is the change that pointed.
+    const growing = seasonal(36).map((v, i) => Number((v + (12 * i) / 12).toFixed(1)));
+    const t = afterDateTakeaway("Sales", series(growing), "month", monthStart(34), { unit: "", unit_position: "after", decimals: 1 }, ctx);
+    expect(t.sentence).toMatch(/where its change from a year before pointed/);
+    expect(t.sentence).not.toMatch(/exactly as it had|beyond how far/);
+  });
+  it("says a week before, not a year, for a daily Metric", () => {
+    const days = Array.from({ length: 42 }, (_, i) => ({ period: new Date(Date.UTC(2026, 0, 5 + i)).toISOString().slice(0, 10), value: 100 + (i % 7 >= 5 ? -30 : 0) + wobble[i % wobble.length] }));
+    const t = afterDateTakeaway("Visits", days, "day", days[35].period, { unit: "", unit_position: "after", decimals: 1 }, ctx);
+    expect(t.sentence).toMatch(/a week before/);
+    expect(text(t).join(" ")).not.toMatch(/year/);
+  });
   it("holds where the two squared misses stand just either side of the bar", () => {
     // Values whose plain line misses about 2.0 times as much as the year-on-year line (not yet read year on year) and 2.4 times (read).
     for (const size of [0.2, 0.3, 0.4, 0.5, 1, 2]) {
@@ -625,4 +639,43 @@ describe("before and after, year on year", () => {
       expect(got.yearly, `size ${size}`).toBe(ref !== null);
     }
   });
+});
+
+// Properties of the year-on-year path (the plain reading's are above and skip it): series with a pattern big enough to be read that way, in
+// whole numbers of cents so that adding and scaling keep the text exact, from 28 to 36 months, the date at least 3 changes and a period in.
+describe("before and after, year on year, properties", () => {
+  const cents = fc.integer({ min: -200, max: 200 });
+  const arb = fc.record({
+    pattern: fc.array(fc.integer({ min: -20_000, max: 20_000 }), { minLength: 12, maxLength: 12 }),
+    noise: fc.array(cents, { minLength: 36, maxLength: 36 }),
+    months: fc.integer({ min: 28, max: 36 }),
+    back: fc.integer({ min: 1, max: 4 }),
+  });
+  const build = ({ pattern, noise, months }: { pattern: number[]; noise: number[]; months: number }, f: (v: number) => number) => Array.from({ length: months }, (_, i) => f(10_000 + pattern[i % 12] + noise[i]) / 100);
+  const yearly = (c: { pattern: number[]; noise: number[]; months: number; back: number }, f: (v: number) => number = (v) => v) => {
+    const got = ok(afterDate(series(build(c, f)), "month", monthStart(c.months - c.back)));
+    fc.pre(got.yearly);
+    return got;
+  };
+  it(`is unchanged by adding the same amount to every value, in the gap, its range and the miss; the levels move by it (${numRuns} series, seed ${seed})`, () =>
+    fc.assert(fc.property(arb, (c) => {
+      const [a, b] = [yearly(c), yearly(c, (v) => v + 50_000)];
+      expect(b.yearly).toBe(true);
+      expect([b.gap, b.half, b.spread, b.slope, b.lo, b.hi]).toEqual([a.gap, a.half, a.spread, a.slope, a.lo, a.hi]);
+      expect(b.expected).toBeCloseTo(a.expected + 500, 9);
+      expect(b.actual).toBeCloseTo(a.actual + 500, 9);
+    }), { numRuns, seed }));
+  it(`scales exactly with the values: four times the values give four times the gap, range, miss and levels (${numRuns} series, seed ${seed})`, () =>
+    fc.assert(fc.property(arb, (c) => {
+      const [a, b] = [yearly(c), yearly(c, (v) => v * 4)];
+      expect(b.yearly).toBe(true);
+      expect([b.gap, b.half, b.spread, b.slope, b.lo, b.hi, b.expected, b.actual]).toEqual([4 * a.gap, 4 * a.half, 4 * a.spread, 4 * a.slope, 4 * a.lo, 4 * a.hi, 4 * a.expected, 4 * a.actual]);
+    }), { numRuns, seed }));
+  it(`is the reference's, exactly, on the same series (${numRuns} series, seed ${seed})`, () =>
+    fc.assert(fc.property(arb, (c) => {
+      const got = yearly(c);
+      const ref = referenceYearOnYear(build(c, (v) => v).map((v, x) => ({ x, y: exactOf(v) })), c.months - c.back, 12);
+      expect(ref).not.toBeNull();
+      expect([got.gap, got.expected, got.actual]).toEqual([nearestDoubleOf(ref!.ref.gap), nearestDoubleOf(ref!.expected), nearestDoubleOf(ref!.actual)]);
+    }), { numRuns, seed }));
 });

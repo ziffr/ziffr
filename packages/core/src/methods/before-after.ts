@@ -64,6 +64,12 @@ export type AfterDate = {
   yearly: boolean;
   /** How many periods since the date had no value a year before (before the date) and were left out; 0 unless `yearly`. */
   unmatched: number;
+  /** The span has a yearly (for days, weekly) pattern but there are too few periods before the date to set the periods since against the
+   * same period a year before (under a year and 3 periods, or none since with a value then): the plain reading stands, and it cannot
+   * tell the pattern from a change. The Takeaway cautions and makes no claim where the misses of the line also carry over, as a season's hump does. */
+  short: boolean;
+  /** The values before the date have a yearly pattern that is faint (`SEASON_MAYBE`) but not clear enough to read year on year: the plain reading stands. */
+  maybe: boolean;
 };
 
 /** Why there is no gap: the date is not a day, fewer than 3 values before it or none after it, or a number too large to work out. */
@@ -105,6 +111,17 @@ type Row = { period: string; y: Fraction };
  * as large as the ups and downs it hides in before the values are set against the year before. */
 export const YEARLY_BAR = 2;
 
+/** A yearly pattern is also told by the values before the date themselves: their misses from the straight line, sorted by their position in
+ * the year (the month, say), differ between positions `SEASON_BAR` times as much as within one (the ratio of the two mean squares, each
+ * over its degrees of freedom). It catches the patterns too small for `YEARLY_BAR`, whose year-on-year line is not clearly the closer one
+ * because each change holds two ups and downs. In 400 seeded runs of monthly values with noise 2 and no pattern it passed in 2.0 % at 2 years,
+ * 0.3 % at 3 and none at 4; a cosine of amplitude 4 passed in 83 %, one of 3 in 41 %. */
+export const SEASON_BAR = 5;
+/** The fewest degrees of freedom within the positions of a year that a yearly pattern is told by (below them the ratio swings too far). */
+export const SEASON_DOF = 8;
+/** A fainter pattern (a ratio of `SEASON_MAYBE`, passed by chance in some runs with none) is not read year on year but is said, and no claim is made. */
+export const SEASON_MAYBE = 2;
+
 const fractionsOf = (points: Point[]): Row[] => points.map((p) => ({ period: p.period, y: fractionOf(p.value) }));
 
 /** The squared misses of the straight line through the rows (by their position in the calendar), exact. */
@@ -119,12 +136,40 @@ function lineMisses(rows: Row[], span: Span): Fraction {
   return sub(syy, mul(div(sxy, sxx), sxy));
 }
 
+/** The misses of the straight line through the rows, each with its position in the calendar. */
+function lineResiduals(rows: Row[], span: Span): { at: number; miss: Fraction }[] {
+  const first = rows[0].period;
+  const xs = rows.map((r) => whole(periodsBetween(first, r.period, span)));
+  const mean = (fs: Fraction[]) => div(total(fs), whole(fs.length));
+  const [mx, my] = [mean(xs), mean(rows.map((r) => r.y))];
+  const dx = xs.map((x) => sub(x, mx));
+  const dy = rows.map((r) => sub(r.y, my));
+  const slope = div(total(dx.map((d, i) => mul(d, dy[i]))), total(dx.map((d) => mul(d, d))));
+  return rows.map((_, i) => ({ at: Number(xs[i].num), miss: sub(dy[i], mul(slope, dx[i])) }));
+}
+
+/** Whether the values before the date have a yearly pattern that the ratio of means squares (see `SEASON_BAR`) passes `bar` for, exactly. */
+function seasonTold(before: Row[], span: Span, bar: number): boolean {
+  const length = SEASON_LENGTH[span];
+  const groups = new Map<number, Fraction[]>();
+  for (const { at, miss } of lineResiduals(before, span)) groups.set(at % length, [...(groups.get(at % length) ?? []), miss]);
+  const [k, n] = [groups.size, before.length];
+  if (k < 2 || n - k < SEASON_DOF) return false;
+  // The misses sum to 0, so the positions' means account for the sum over positions of (sum of misses)² ÷ count; the rest is within them.
+  const between = total([...groups.values()].map((g) => div(mul(total(g), total(g)), whole(g.length))));
+  const within = sub(total([...groups.values()].flat().map((m) => mul(m, m))), between);
+  if (between.num === ZERO) return false;
+  // between ÷ (k − 1) ≥ SEASON_BAR · within ÷ (n − k), the denominators being positive.
+  const [lhs, rhs] = [mul(between, whole(n - k)), mul(within, whole(bar * (k - 1)))];
+  return lhs.num * rhs.den >= rhs.num * lhs.den;
+}
+
 /** The year-on-year change of the periods before and since the date (each against the period a season before, which must be before the
  * date), or null where the Metric is not read that way: no season (a year has one period), fewer than 3 changes before the date, none
  * since, or the straight line of the changes not clearly closer than the line of the values (`YEARLY_BAR`). `base` is the mean of the
  * values a year before the periods since the date. A yearly pattern that stays the same is gone from the changes; a level that moved
  * since the date is not, which is the point of it. */
-function yearOnYear(before: Row[], after: Row[], span: Span): { before: Row[]; after: Row[]; base: Fraction; unmatched: number } | null {
+function yearOnYear(before: Row[], after: Row[], span: Span): { before: Row[]; after: Row[]; base: Fraction; unmatched: number } | "short" | null {
   const length = SEASON_LENGTH[span];
   if (length < 2) return null;
   const past = new Map(before.map((r) => [r.period, r.y]));
@@ -134,12 +179,13 @@ function yearOnYear(before: Row[], after: Row[], span: Span): { before: Row[]; a
     return year === undefined ? [] : [{ period: r.period, y: sub(r.y, year) }];
   };
   const [changesBefore, changesAfter] = [before.flatMap(change), after.flatMap(change)];
-  if (changesBefore.length < 3 || changesAfter.length === 0) return null;
+  if (changesBefore.length < 3 || changesAfter.length === 0) return "short";
   // The squared miss is the squared misses over the degrees of freedom left (n − 2); compared without dividing:
   // 2 · SSE_year ÷ (n_year − 2) < SSE ÷ (n − 2), the denominators being positive.
   const lhs = mul(mul(whole(YEARLY_BAR), lineMisses(changesBefore, span)), whole(before.length - 2));
   const rhs = mul(lineMisses(before, span), whole(changesBefore.length - 2));
-  if (!(lhs.num * rhs.den < rhs.num * lhs.den)) return null;
+  // Either the changes are clearly the closer line or the values before the date have a yearly pattern of their own (`SEASON_BAR`).
+  if (!(lhs.num * rhs.den < rhs.num * lhs.den) && !seasonTold(before, span, SEASON_BAR)) return null;
   const years = after.flatMap((r) => yearBefore(r) ?? []);
   return { before: changesBefore, after: changesAfter, base: div(total(years), whole(years.length)), unmatched: after.length - changesAfter.length };
 }
@@ -155,7 +201,15 @@ export function afterDate(points: Point[], span: Span, date: string): AfterDate 
   if (before.length < 3) return { ok: false, why: "before" };
   if (after.length === 0) return { ok: false, why: "after" };
   const year = yearOnYear(before, after, span);
-  if (!year) return line(before, after, span, null);
+  if (year === "short") {
+    const fit = line(before, after, span, null);
+    return fit.ok ? { ...fit, short: true } : fit;
+  }
+  if (!year) {
+    const fit = line(before, after, span, null);
+    // A pattern too faint to read year on year but too plain to ignore: the plain reading stands, with no claim (`SEASON_MAYBE`).
+    return fit.ok && SEASON_LENGTH[span] > 1 && seasonTold(before, span, SEASON_MAYBE) ? { ...fit, maybe: true } : fit;
+  }
   const fit = line(year.before, year.after, span, year.base);
   return fit.ok ? { ...fit, unmatched: year.unmatched } : fit;
 }
@@ -209,12 +263,12 @@ function line(before: Row[], after: Row[], span: Span, base: Fraction | null): A
   }
   const misses = before.map((p, i) => ({ x: Number(xs[i].num), miss: sub(dy[i], mul(slope, dx[i])) }));
   const actual = nearest(base ? add(mya, base) : mya);
-  return { ok: true, before: n, after: after.length, slope: nearest(slope), expected: expectedNumber, actual, gap: gapNumber, half, lo, hi, spread, share, fits: sse.num === ZERO, carries: carriesOver(misses), yearly: base !== null, unmatched: 0 };
+  return { ok: true, before: n, after: after.length, slope: nearest(slope), expected: expectedNumber, actual, gap: gapNumber, half, lo, hi, spread, share, fits: sse.num === ZERO, carries: carriesOver(misses), yearly: base !== null, unmatched: 0, short: false, maybe: false };
 }
 
 /** One series said in words for `afterDateTakeaway`: the lines that refuse, or the sentence and the lines that go with it. */
 type Refused = { refusals: string[] };
-type Piece = { chart?: ChartPart; sentence: string; clear: boolean; counts: { before: number; after: number }; yearly: boolean; cautions: string[]; notes: string[]; numbers: NumberRow[]; figures: Figure[]; range: NonNullable<Takeaway["range"]> };
+type Piece = { chart?: ChartPart; sentence: string; clear: boolean; counts: { before: number; after: number }; yearly: boolean; back: string; cycle: string; cautions: string[]; notes: string[]; numbers: NumberRow[]; figures: Figure[]; range: NonNullable<Takeaway["range"]> };
 const refused = (x: Refused | Piece): x is Refused => "refusals" in x;
 
 // One series' Takeaway pieces: the date, the checks, the gap and its range written in the unit (or as a share of the trend).
@@ -253,13 +307,21 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   const size = sizeText(values.gap, unitUsed, decimals, style);
   // Stryker disable next-line EqualityOperator: a gap of exactly 0 is said by "ba-level", which has no place for the gap's words.
   const gapText = text(values.gap > 0 ? "ba-gap-above" : "ba-gap-below", { size });
-  // A yearly pattern the straight line cannot follow is read like with like: the gap is to the same periods a year before, said so in
-  // the sentence (the straight line would call every peak a change, issue 2489), and the periods without a value a year before are said.
+  // A yearly pattern the straight line cannot follow is read like with like: the gap is to where the change from the same periods a year
+  // before pointed (a week before, for days), said so in the sentence (the straight line would call every peak a change, issue 2489),
+  // and the periods without a value then are said. Where there is too little history for that, no claim is made where the misses of the line carry over.
   const yearly = result.yearly;
-  const key = values.gap === 0 ? "ba-level" : clear ? "ba-clear" : "ba-unclear";
-  const sentence = text(yearly ? (`${key}-year` as CaseKey) : key, { lead: text(main ? "ba-lead-main" : "ba-lead-beside", { since }), name, gap: gapText, lo, hi, n: result.after });
-  if (yearly) notes.push(text("ba-note-year", { name }));
-  if (result.unmatched > 0) notes.push(text("ba-note-year-left", { n: result.unmatched, since }));
+  // the misses of the line carry over from one period to the next, as the hump of a season does (a peak made of several months).
+  const shown = result.short && result.carries;
+  const noClaim = shown || result.maybe;
+  const key = values.gap === 0 ? "ba-level" : noClaim ? "ba-short" : clear ? "ba-clear" : "ba-unclear";
+  const [cycle, pattern] = SEASON_LENGTH[span] === 7 ? ["week", "weekly"] : ["year", "yearly"];
+  const back = `a ${cycle} before`;
+  const sentence = text(yearly ? (`${key}-year` as CaseKey) : key, { lead: text(main ? "ba-lead-main" : "ba-lead-beside", { since }), name, gap: gapText, lo, hi, n: result.after, back, cycle, pattern });
+  if (yearly) notes.push(text("ba-note-year", { name, cycle, back }));
+  if (result.unmatched > 0) notes.push(text("ba-note-year-left", { n: result.unmatched, since, back }));
+  if (result.maybe) cautions.push(text("caution-ba-maybe", { name, since, pattern, back }));
+  if (shown) cautions.push(text("caution-ba-short", { name, since, cycle, pattern }));
   if (result.fits) cautions.push(text(yearly ? "caution-ba-fits-year" : "caution-ba-fits", { since }));
   if (result.carries) cautions.push(text("caution-carry-over", { name }));
   // Show the numbers: every figure in the Metric's unit, with as many decimals as keep it from reading as 0.
@@ -268,11 +330,13 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   const row = (label: CaseKey, value: string): NumberRow => ({ label: main ? text(label) : `${name}: ${text(label)}`, text: value });
   return {
     sentence,
-    clear,
+    clear: clear && !noClaim,
     // Only the Metric asked about is drawn: its values with the day marked, and the two levels the sentence compares since that day.
     ...(main && ctx.charts ? { chart: afterChart(name, unit, span, whole, later, date, result, split.straddle) } : {}),
     counts: { before: result.before, after: result.after },
     yearly,
+    back,
+    cycle,
     cautions,
     notes,
     // The numbers in the sentence, as they are written there: the size of the gap (its word says above or below) and the two ends.
@@ -332,8 +396,8 @@ function afterDateTakeawayWithin(name: string, points: Point[], span: Span, date
     ...answerTakeaway(method),
     sentence: sentences.join(" "),
     range: main.range,
-    basis: sayIn(main.yearly ? "ba-basis-year" : "ba-basis", { n: main.counts.before, m: main.counts.after, since, span }, ctx),
-    assumptions: [sayIn(main.yearly ? "ba-assumes-year" : "ba-assumes", { since }, ctx)],
+    basis: sayIn(main.yearly ? "ba-basis-year" : "ba-basis", { n: main.counts.before, m: main.counts.after, since, span, back: main.back }, ctx),
+    assumptions: [sayIn(main.yearly ? "ba-assumes-year" : "ba-assumes", { since, cycle: main.cycle }, ctx)],
     cautions,
     notes,
     footer: sayIn("footer-before-after", {}, ctx),

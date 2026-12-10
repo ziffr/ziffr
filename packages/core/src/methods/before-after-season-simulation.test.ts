@@ -75,3 +75,54 @@ describe("before and after on a seasonal Metric", () => {
     expect(yearlyShare(years)).toBeLessThanOrEqual(0.02);
   });
 });
+
+// Moderate seasons (review of the first version): a season too small for the miss of the year-on-year line to be clearly under the straight
+// line's was read against the straight line, which called the December peak a change in 52 to 57 % of runs. The same runs, a season that is a
+// cosine peaking in December with amplitude A, noise 2, 3 years, date 1 November: nothing changed, said to have moved in no more runs than the
+// same runs with no season give, plus 7 points. The runs share their noise across the amplitudes, so the comparison is like with like.
+function cosine(amplitude: number, run: number, months = 36): number[] {
+  const next = noise(777_000 + run);
+  return Array.from({ length: months }, (_, i) => 100 + amplitude * Math.cos((2 * Math.PI * ((i % 12) - 11)) / 12) + 2 * next());
+}
+function saidMoved(amplitude: number, months = 36, dateAt = 34): number {
+  let said = 0;
+  for (let run = 0; run < RUNS; run++) {
+    const values = cosine(amplitude, run, months).map((v) => Math.round(v * 10) / 10);
+    const t = afterDateTakeaway("Sales", series(values), "month", `${2024 + Math.floor(dateAt / 12)}-${String((dateAt % 12) + 1).padStart(2, "0")}-01`, unit, ctx);
+    if (/leaves out zero/.test(t.sentence ?? "")) said++;
+  }
+  return said / RUNS;
+}
+
+describe("before and after on a moderate season", () => {
+  it.each([3, 4, 10, 20])("amplitude %s, nothing changed: no more false claims than with no season, plus 7 points", (amplitude) => {
+    expect(saidMoved(amplitude)).toBeLessThanOrEqual(saidMoved(0) + 0.07);
+  });
+});
+
+describe("before and after on a short history", () => {
+  it("14 months before the date and a December peak: says it cannot tell a yearly pattern from a change, and makes no claim", () => {
+    let claims = 0;
+    let cautioned = 0;
+    for (let run = 0; run < RUNS; run++) {
+      const values = cosine(20, run, 16).map((v) => Math.round(v * 10) / 10);
+      const t = afterDateTakeaway("Sales", series(values), "month", "2025-03-01", unit, ctx);
+      if (/leaves out zero/.test(t.sentence ?? "")) claims++;
+      if (t.cautions.some((c) => /too little history/.test(c))) cautioned++;
+    }
+    expect(claims).toBe(0);
+    expect(cautioned).toBe(RUNS);
+  });
+});
+
+describe("before and after on a daily Metric", () => {
+  it("is set against the same day a week before, and says so", () => {
+    const next = noise(5);
+    const values = Array.from({ length: 42 }, (_, i) => Math.round((100 + (i % 7 >= 5 ? -30 : 0) + 2 * next()) * 10) / 10);
+    const days = values.map((value, i) => ({ period: new Date(Date.UTC(2026, 0, 5 + i)).toISOString().slice(0, 10), value }));
+    const t = afterDateTakeaway("Visits", days, "day", days[35].period, unit, ctx);
+    expect(t.sentence).toMatch(/a week before/);
+    expect(t.sentence).not.toMatch(/year/);
+    expect(JSON.stringify([t.basis, t.assumptions, t.notes])).not.toMatch(/year/);
+  });
+});
