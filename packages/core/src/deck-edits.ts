@@ -84,18 +84,21 @@ export const MAX_DECK_METRICS = Math.floor((LIMITS.slides - FRAME_SLIDES - 1) / 
 
 /** The slides of a new deck about these Metrics, in their order: cover, summary, one chart each while there is room,
  * a table and the definitions of all of them, and about. No Metric is left out of the table or the definitions. */
-export function describedFrom(metricIds: readonly number[]): DeckDescription {
+export function describedFrom(metricIds: readonly number[], offered: ReadonlySet<number> = new Set()): DeckDescription {
   const ids = [...new Set(metricIds)];
   if (!ids.length) throw new Refused("This dashboard shows no Metric, so there are no slides to make.");
   if (ids.length > MAX_DECK_METRICS) throw new Refused(`A deck takes ${MAX_DECK_METRICS} Metrics at most, and this dashboard shows ${ids.length}.`);
   const groups = Array.from({ length: Math.ceil(ids.length / LIMITS.metrics) }, (_, i) => ids.slice(i * LIMITS.metrics, (i + 1) * LIMITS.metrics));
-  const charts = ids.slice(0, LIMITS.slides - FRAME_SLIDES - 2 * groups.length);
+  const own = ids.filter((id) => !offered.has(id));
+  const ownGroups = Array.from({ length: Math.ceil(own.length / LIMITS.metrics) }, (_, i) => own.slice(i * LIMITS.metrics, (i + 1) * LIMITS.metrics));
+  const charts = ids.slice(0, LIMITS.slides - FRAME_SLIDES - groups.length - ownGroups.length);
   const slides: [SlideType, number[]][] = [
     ["cover", []],
     ["summary", ids.slice(0, SUMMARY_METRICS)],
     ...charts.map((id): [SlideType, number[]] => ["chart", [id]]),
     ...groups.map((g): [SlideType, number[]] => ["table", g]),
-    ...groups.map((g): [SlideType, number[]] => ["definitions", g]),
+    // A definitions slide shows a description and a Calculation Note, which an Offer does not carry: no offered Metric is on it (spec 0100 decision 4).
+    ...ownGroups.map((g): [SlideType, number[]] => ["definitions", g]),
     ["about", []],
   ];
   return describedAs(slides);

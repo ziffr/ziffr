@@ -48,7 +48,7 @@ describe("where the overlay of an Offered Metric may be used", () => {
   });
 
   it("only these files call the Deck's offered readers, whose result carries the overlay Metrics", () => {
-    const CALLERS = new Set(["offered-beyond.ts", "offered-copies.ts", "deck-read.ts", "snapshots.ts"].map((n) => `packages/core/src/${n}`));
+    const CALLERS = new Set(["offered-beyond.ts", "offered-copies.ts", "deck-read.ts", "snapshots.ts", "offered-deck.ts"].map((n) => `packages/core/src/${n}`));
     const users = files().filter(({ text }) => /\b(offeredForDeck|offeredToKeep)\b/.test(text)).map(({ f }) => f);
     expect(users.filter((f) => !CALLERS.has(f))).toEqual([]);
   });

@@ -171,7 +171,9 @@ describe("every caller that builds a dashboard as someone else passes beyond: no
     const s = await withOffer(); await dashboardWithBoth(s);
     const deck = await makeDeckFromDashboard(s.mine, s.board);
     const read = await readDeck(s.mine, deck);
-    expect(read.data.metrics.some((m) => m.name === SECRET_NAME)).toBe(true);
+    // The overlay is its own block, never merged into `data` (spec 0100 decision 3).
+    expect(read.offered?.metrics.some((m) => m.name === SECRET_NAME)).toBe(true);
+    expect(read.data.metrics.some((m) => m.name === SECRET_NAME)).toBe(false);
     expect(read.leftOut).toBe(0);
     const token = await createViewLink(s.mine, "deck", deck, { label: "D", expires: day(5), frozen: false });
     noOffered(await openViewLink(token), s);

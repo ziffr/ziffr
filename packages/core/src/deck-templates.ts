@@ -1,6 +1,8 @@
 // Deck Templates (spec 0030, GLOSSARY: Deck Template, Slot): listing them and starting a deck from one. Every
 // function takes the Actor first. A deck made from a template is the actor's own, independent copy, and every Metric
 // that fills a Slot must be one the actor sees. Saving a deck as a template is in templates.ts.
+import { checkDescribedDeckTemplateFileValue } from "@ziffr/pack/described-deck-template";
+import { slotsRefusingOffered } from "./offered-deck";
 import { revokeViewLinksOf } from "./view-links";
 import { db } from "./db";
 import { assertCan, can, Forbidden, type Actor } from "./actor";
@@ -19,7 +21,7 @@ import type { DeckTemplate, SlideBody, WidgetSettings } from "./types";
 
 /** A Deck Template as a person picks one: its Slots with the suggested Metrics this person sees, how many slides its
  * deck gets, and whether Ziffr makes them (it lists Slide Types) or they are drawn in the slide editor. */
-export type DeckTemplateSummary = Pick<DeckTemplate, "id" | "owner_id" | "name" | "description" | "slots"> & { slides: number; made: boolean };
+export type DeckTemplateSummary = Pick<DeckTemplate, "id" | "owner_id" | "name" | "description" | "slots"> & { slides: number; made: boolean; offeredRefused: boolean[] };
 
 /** A Deck Template of the actor's Workspace by id, or null. */
 async function deckTemplate(actor: Pick<Actor, "workspaceId" | "role">, id: number): Promise<DeckTemplate | null> {
@@ -44,6 +46,8 @@ export async function listDeckTemplates(actor: Pick<Actor, "workspaceId" | "pers
     // A deck Ziffr makes ends with the about slide, which no template lists.
     slides: t.body.made ? t.body.made.slides.length + (t.body.made.about === false ? 0 : 1) : t.body.slides.length,
     slots: t.slots.map((s) => ({ label: s.label, multiple: s.multiple, exampleIds: (s.exampleIds ?? []).filter((id) => seen.has(id)) })),
+    // Which Slots refuse an Offered Metric (spec 0100 decision 4): the picker says so; `makeDeckFromTemplate` enforces it.
+    offeredRefused: (() => { const file = t.body.made === undefined ? null : checkDescribedDeckTemplateFileValue(t.body.made); return slotsRefusingOffered(file?.ok ? file.value : null, t.slots.length); })(),
   }));
 }
 

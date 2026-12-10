@@ -18,12 +18,14 @@ export function SlotFills({ slots, metrics, fills, onChange, original, tags = []
   /** The Tags this person sees, and which Slots one may fill ("All Metrics tagged…", GLOSSARY: Tag); the choice per Slot. */
   /** The Offered Metrics this person may place (from the core, never a browser query) and the View the Slots are for: a group "From <source>" per
    * source Workspace, each with an "Offered" label; a View that takes none says why instead (spec 0100 decision 4). Omitted: nothing offered. */
-  offered?: { pick: OfferedPick; view: string | null; full?: string };
+  offered?: { pick: OfferedPick; view: string | null; full?: string; refusals?: (string | null)[] };
   tags?: { id: string; name: string }[]; tagFillable?: boolean[]; tagFills?: (string | null)[]; onTagFills?: (tags: (string | null)[]) => void;
 }) {
   const setFills = onChange;
   const refusal = offered ? viewRefusal(offered.view) : null;
   const choices = offered && !refusal ? offered.pick.groups.flatMap((g) => g.metrics) : [];
+  // A Deck Template says per Slot whether its slides can draw an Offered Metric (spec 0100 decision 4): a Slot that cannot lists none.
+  const slotChoices = (i: number) => (offered?.refusals?.[i] ? [] : choices);
   const isOffered = (id: number) => choices.some((c) => c.id === id);
   const taken = fills.flat().filter(isOffered).length;
   // Why one Offered Metric cannot be ticked in Slot `i`, with what the Slot holds already (own and offered Metrics alike set the scale).
@@ -64,7 +66,7 @@ export function SlotFills({ slots, metrics, fills, onChange, original, tags = []
                 </li>
               );
             })}
-            {choices.length > 0 && offered!.pick.groups.map((g) => (
+            {slotChoices(i).length > 0 && offered!.pick.groups.map((g) => (
               <li key={g.source} className="pt-1">
                 <p className="px-1.5 py-1 text-xs font-medium text-muted-foreground">From {g.source}</p>
                 <ul className="space-y-0.5">
@@ -95,7 +97,7 @@ export function SlotFills({ slots, metrics, fills, onChange, original, tags = []
           >
             <option value="">Choose a metric</option>
             {metrics.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-            {choices.length > 0 && offered!.pick.groups.map((g) => (
+            {slotChoices(i).length > 0 && offered!.pick.groups.map((g) => (
               <optgroup key={g.source} label={`From ${g.source}`}>
                 {g.metrics.map((m) => <option key={m.id} value={m.id} disabled={!!whyNot(i, m)}>{m.name} (Offered)</option>)}
               </optgroup>
@@ -103,7 +105,8 @@ export function SlotFills({ slots, metrics, fills, onChange, original, tags = []
           </NativeSelect>
         )}
         {refusal && i === 0 && <p role="status" className="text-xs text-muted-foreground">{refusal}</p>}
-        {choices.length > 0 && !slot.multiple && (() => { const why = choices.map((c) => whyNot(i, c)).find(Boolean); return why ? <p role="status" className="text-xs text-muted-foreground">{why}</p> : null; })()}
+        {offered?.refusals?.[i] && <p role="status" className="text-xs text-muted-foreground">{offered.refusals[i]}</p>}
+        {slotChoices(i).length > 0 && !slot.multiple && (() => { const why = slotChoices(i).map((c) => whyNot(i, c)).find(Boolean); return why ? <p role="status" className="text-xs text-muted-foreground">{why}</p> : null; })()}
       </FieldSet>
     ))}
     </div>

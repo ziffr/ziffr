@@ -37,5 +37,5 @@ export default async function MadeDeckSlidesPage({ params }: { params: Promise<{
   const asTemplate = read.deck.role === "owner" && actor.workspaceId !== DEMO_WORKSPACE_ID
     ? { metrics: data.metrics.filter((m) => listed.has(m.id)), existing: (await listDeckTemplates(actor)).filter((t) => t.made && t.owner_id === actor.personId).map(({ id, name, description, slots }) => ({ id, name, description, slots })) }
     : null;
-  return <MadeDeckPage asTemplate={asTemplate} id={id} name={read.deck.name} footer={read.deck.footer} themeId={read.deck.themeId} themes={themes} canAddThemes={data.canEditThemes} fontSet={read.deck.fontSet} teamFontSet={data.teamFontSet} description={read.deck.description} drawing={drawMadeDeck(read, await getToday())} leftOut={read.leftOut} offeredGone={read.offeredGone} sharing={sharing} />;
+  return <MadeDeckPage asTemplate={asTemplate} id={id} name={read.deck.name} footer={read.deck.footer} themeId={read.deck.themeId} themes={themes} canAddThemes={data.canEditThemes} fontSet={read.deck.fontSet} teamFontSet={data.teamFontSet} description={read.deck.description} drawing={drawMadeDeck(read, await getToday())} leftOut={read.leftOut} offeredGone={read.offeredGone} tooMany={read.tooMany} sharing={sharing} />;
 }
