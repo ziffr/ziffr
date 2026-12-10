@@ -42,7 +42,7 @@ function share(years: number, shift: number, season = true): number {
   for (let run = 0; run < RUNS; run++) {
     const date = `${2024 + years - 1}-11-01`;
     const t = afterDateTakeaway("Sales", series(monthly(years, 1000 * years + run, shift, season)), "month", date, unit, ctx);
-    if (/leaves out zero/.test(t.sentence ?? "")) said++;
+    if (/about 1 case in 20/.test(t.sentence ?? "")) said++;
   }
   return said / RUNS;
 }
@@ -57,18 +57,19 @@ function yearlyShare(years: number): number {
   return yearly / RUNS;
 }
 
-// The range is the one that holds 80 % of the time, so a Metric that did not change is said to have moved in about 1 run in 5 by chance
-// alone, with or without a season (the sentence of a Metric set beside says so). Before the fix a seasonal Metric was said to have moved in
+// A claim needs the 95 % range to leave out zero, so a Metric that did not change is said to have moved in about 1 run in 20, with or
+// without a season (issue 2504; it was 1 in 5 at the 80 % range). Before the fix a seasonal Metric was said to have moved in
 // 200 of 200 runs (the straight line calls every December a change). The bar is that chance plus 3 standard errors of 200 runs (2.8 points
-// each): 28 %, not the 7 % that a range of 95 % would give.
-const CHANCE = 0.2 + 3 * Math.sqrt((0.2 * 0.8) / RUNS);
+// each): 5 % plus 3 standard errors, about 11 %.
+const CHANCE = 0.05 + 3 * Math.sqrt((0.05 * 0.95) / RUNS);
 
 describe("before and after on a seasonal Metric", () => {
   it.each([2, 3, 4])("%s years, nothing changed: said to have moved in no more runs than chance gives", (years) => {
     expect(share(years, 0)).toBeLessThanOrEqual(CHANCE);
   });
   it.each([2, 3, 4])("%s years, level up 10 %%: found in most runs", (years) => {
-    expect(share(years, 10)).toBeGreaterThanOrEqual(0.9);
+    // At 2 years (22 months before the date, 2 since) the 95 % bar finds 80 % of them (it was 90 % at the 80 % range); at 3 and 4 years 90 %.
+    expect(share(years, 10)).toBeGreaterThanOrEqual(years === 2 ? 0.7 : 0.9);
   });
   it.each([2, 3, 4])("%s years, no season, nothing changed: no more than chance, and read year on year in almost no run", (years) => {
     expect(share(years, 0, false)).toBeLessThanOrEqual(CHANCE);
@@ -89,7 +90,7 @@ function saidMoved(amplitude: number, months = 36, dateAt = 34): number {
   for (let run = 0; run < RUNS; run++) {
     const values = cosine(amplitude, run, months).map((v) => Math.round(v * 10) / 10);
     const t = afterDateTakeaway("Sales", series(values), "month", `${2024 + Math.floor(dateAt / 12)}-${String((dateAt % 12) + 1).padStart(2, "0")}-01`, unit, ctx);
-    if (/leaves out zero/.test(t.sentence ?? "")) said++;
+    if (/about 1 case in 20/.test(t.sentence ?? "")) said++;
   }
   return said / RUNS;
 }
@@ -107,7 +108,7 @@ describe("before and after on a short history", () => {
     for (let run = 0; run < RUNS; run++) {
       const values = cosine(20, run, 16).map((v) => Math.round(v * 10) / 10);
       const t = afterDateTakeaway("Sales", series(values), "month", "2025-03-01", unit, ctx);
-      if (/leaves out zero/.test(t.sentence ?? "")) claims++;
+      if (/about 1 case in 20/.test(t.sentence ?? "")) claims++;
       if (t.cautions.some((c) => /too little history/.test(c))) cautioned++;
     }
     expect(claims).toBe(0);

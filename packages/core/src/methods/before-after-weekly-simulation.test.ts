@@ -45,7 +45,7 @@ function weeklyCell(before: number, after: number, amplitude: number, peak: "aft
   for (let run = 0; run < WEEKLY_RUNS; run++) {
     const points = weekly(before, after, amplitude, peak, step, run);
     const t = afterDateTakeaway("Visits", points, "week", points[before].period, unit, ctx);
-    if (/leaves out zero/.test(t.sentence ?? "")) claims++;
+    if (/about 1 case in 20/.test(t.sentence ?? "")) claims++;
     if (t.cautions.some((c) => /too little history/.test(c))) cautioned++;
   }
   return { claims: claims / WEEKLY_RUNS, cautioned: cautioned / WEEKLY_RUNS };
@@ -65,14 +65,22 @@ describe("before and after on a weekly Metric with under a year of history", () 
     const c = weeklyCell(before, 2, 6, "random", 10);
     expect(c).toEqual({ claims: 0, cautioned: 1 });
   });
-  it("a year and 3 weeks of history is read like with like again, and a level up 10 % is found", () => {
-    let found = 0;
-    for (let run = 0; run < 100; run++) {
+  // 55 weeks leaves 7 year-on-year changes, below the 8 a claim needs (issue 2559): said as short, never claimed.
+  it("a year and 3 weeks of history is still short of the 8 changes a claim needs: no claim", () => {
+    for (let run = 0; run < 20; run++) {
       const points = weekly(55, 2, 6, "random", 10, run);
       const t = afterDateTakeaway("Visits", points, "week", points[55].period, unit, ctx);
-      if (/leaves out zero/.test(t.sentence ?? "")) found++;
+      expect(/about 1 case in 20/.test(t.sentence ?? "")).toBe(false);
     }
-    // 70 of 100 measured: 2 periods since the date against a year-on-year line is not strong, but it is a claim.
-    expect(found).toBeGreaterThanOrEqual(60);
+  });
+  it("60 weeks of history is read like with like again, and a level up 10 % is found", () => {
+    let found = 0;
+    for (let run = 0; run < 100; run++) {
+      const points = weekly(60, 2, 6, "random", 10, run);
+      const t = afterDateTakeaway("Visits", points, "week", points[60].period, unit, ctx);
+      if (/about 1 case in 20/.test(t.sentence ?? "")) found++;
+    }
+    // 45 of 100 measured on this series with the 95 % bar (it was 70 of 100 at the 80 % range, which called a Metric with no change changed 1 time in 5).
+    expect(found).toBeGreaterThanOrEqual(40);
   });
 });
