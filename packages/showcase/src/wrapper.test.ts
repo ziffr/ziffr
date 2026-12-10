@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkShowcaseText } from "./check.js";
+import { readJsonText } from "./json-text.js";
 import { run } from "./run.js";
 import { doctorLines, EXAMPLES, peopleToVisit, scaffoldBrief, scaffoldFile } from "./wrapper.js";
 
@@ -16,7 +17,8 @@ describe("showcase new", () => {
     expect(r.code).toBe(0);
     expect(existsSync(join(dir, "brief.md"))).toBe(true);
     expect(readFileSync(join(dir, "brief.md"), "utf8")).toContain("TODO");
-    expect(JSON.parse(readFileSync(join(dir, "showcase.json"), "utf8")).organisation.name).toBe("TODO Organisation name");
+    const read = readJsonText(readFileSync(join(dir, "showcase.json"), "utf8"));
+    expect(read.ok && (read.value as { organisation: { name: string } }).organisation.name).toBe("TODO Organisation name");
     expect(run(["check", dir]).code).toBe(0);
   });
   it("starts from the fund when no example is named", () => {
@@ -36,7 +38,15 @@ describe("showcase new", () => {
   });
   it("keeps everything of the example but the name", () => {
     const text = JSON.stringify({ format: "ziffr.showcase/1", organisation: { name: "Real Co" }, workspaces: [] });
-    expect(JSON.parse(scaffoldFile(text))).toEqual({ format: "ziffr.showcase/1", organisation: { name: "TODO Organisation name" }, workspaces: [] });
+    const out = scaffoldFile(text);
+    const read = readJsonText(out);
+    expect(read.ok && read.value).toEqual({ format: "ziffr.showcase/1", meta: { name: "TODO name of this file", version: "0.1", author: "TODO your name or firm", licence: "Proprietary" }, organisation: { name: "TODO Organisation name" }, workspaces: [] });
+  });
+  it("starts with a header comment and a meta block", () => {
+    const out = scaffoldFile(JSON.stringify({ format: "ziffr.showcase/1", organisation: { name: "Real Co" }, workspaces: [] }));
+    expect(out.startsWith("// A Ziffr Showcase File")).toBe(true);
+    expect(out).toContain("private) git repository");
+    expect(out).toContain('"licence"');
   });
 });
 

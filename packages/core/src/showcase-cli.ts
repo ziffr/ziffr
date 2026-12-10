@@ -4,7 +4,7 @@
 // operations as that Installation Admin; the database it reaches is the one SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY name.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, join, resolve, sep } from "node:path";
-import { checkShowcaseText, doctorLines, peopleToVisit } from "@ziffr/showcase";
+import { checkShowcaseText, doctorLines, metaLine, peopleToVisit } from "@ziffr/showcase";
 import { db } from "./db";
 import { verifyLines } from "./showcase-verify-compare";
 import { applyShowcase, resetShowcase, RUNNER_VERSION, teardownShowcase, verifyShowcase, type ApplyReport } from "./showcase-runner";
@@ -102,7 +102,7 @@ export async function runRunner(argv: string[]): Promise<{ out: string[]; code: 
       // failure ends it with its own plain message. The link is the one `signin` makes, for each person of each Workspace.
       const built = await applyShowcase(actor, showcase, checked.expanded, ctx);
       const verified = built.verified ?? (await verifyShowcase(actor, showcase, checked.expanded, ctx));
-      const out = [...reportLines(built), ...verifyLines(verified)];
+      const out = [...(metaLine(checked.expanded) ? [metaLine(checked.expanded) as string] : []), ...reportLines(built), ...verifyLines(verified)];
       if (!verified.ok) return { out: [...out, "The built Showcase differs from the file, so no visit links are printed."], code: 1 };
       const minutesText = flag(argv, "--minutes");
       const site = (process.env.ZIFFR_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");

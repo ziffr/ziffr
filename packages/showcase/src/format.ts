@@ -19,23 +19,23 @@ const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "a colour as six hex digits, s
 /** A made-up person of a Workspace: never a real one, so the address must end in `.invalid`, which can never be routed. */
 export const PersonSchema = z.strictObject({
   id: slug.describe("Your own short name for the person, used by Groups."),
-  name,
-  email: z.string().max(120).regex(/^[a-z0-9._+-]+@[a-z0-9.-]+\.invalid$/i, "an address that ends in .invalid, such as sara@example.invalid"),
+  name: name.describe("The person's made-up name."),
+  email: z.string().max(120).regex(/^[a-z0-9._+-]+@[a-z0-9.-]+\.invalid$/i, "an address that ends in .invalid, such as sara@example.invalid").describe("A made-up address that ends in .invalid, which can never be routed."),
   role: oneOf(ROLES).describe("The Workspace Role in this Workspace."),
   source: oneOf(SOURCES).optional().describe("The channel this person's values arrive by. Default: the Metric's `source`, else web_form."),
-  mix: z.array(z.strictObject({ source: oneOf(SOURCES), percent: z.number().int().min(1).max(100) })).min(1).max(LIMITS.mix).optional().describe("A mix of channels for this person's generated values, such as 70% mail and 30% slack; the percents add up to 100. Drawn from the seed, so the same file gives the same mix."),
+  mix: z.array(z.strictObject({ source: oneOf(SOURCES).describe("A channel."), percent: z.number().int().min(1).max(100).describe("Its share of this person's values, in percent.") })).min(1).max(LIMITS.mix).optional().describe("A mix of channels for this person's generated values, such as 70% mail and 30% slack; the percents add up to 100. Drawn from the seed, so the same file gives the same mix."),
 });
 
 /** A Group of made-up people. */
-export const GroupSchema = z.strictObject({ name, members: z.array(slug).min(1).max(LIMITS.peoplePerWorkspace).describe("People ids.") });
+export const GroupSchema = z.strictObject({ name: name.describe("The Group's name; Shares refer to it."), members: z.array(slug).min(1).max(LIMITS.peoplePerWorkspace).describe("People ids.") });
 
 /** A change to one value of a Metric, by its position in the series (0 is the oldest). */
 export const PointSchema = z.strictObject({
-  at: z.number().int().min(0).max(LIMITS.periods - 1),
+  at: z.number().int().min(0).max(LIMITS.periods - 1).describe("The position of the period: 0 is the oldest."),
   value: number.optional().describe("A corrected number for this period."),
-  source: oneOf(SOURCES).optional(),
-  submittedBy: name.optional(),
-  enteredBy: slug.optional(),
+  source: oneOf(SOURCES).optional().describe("The channel this value arrived by."),
+  submittedBy: name.optional().describe("Who sent this value: a person's id, or a name from outside the Workspace."),
+  enteredBy: slug.optional().describe("The id of a person who entered this value for the submitter."),
   recordedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "a day as YYYY-MM-DD").optional().describe("The day it was recorded."),
   note: z.string().min(1).max(LIMITS.note).optional().describe("A note on this value."),
 });
@@ -64,8 +64,8 @@ export const MetricSchema = z.strictObject({
   enteredBy: slug.optional().describe("The id of a person who entered the values for the submitter. Must differ from the submitter."),
   late: z.number().int().min(0).max(100).optional().describe("The percent of values recorded late, a week or two after the period ended. Default 0."),
   points: z.array(PointSchema).max(LIMITS.points).optional().describe("Changes to single values: a corrected number, another channel, another submitter, a recording date or a note."),
-  targets: z.array(z.strictObject({ at: z.number().int().min(0).max(LIMITS.periods - 1), value: number })).max(LIMITS.points).optional().describe("A target for the period at that position (0 is the oldest period)."),
-  projections: z.array(z.strictObject({ at: z.number().int().min(0).max(LIMITS.periods + 24), value: number })).max(LIMITS.points).optional().describe("A projection for the period at that position; may lie after the newest value."),
+  targets: z.array(z.strictObject({ at: z.number().int().min(0).max(LIMITS.periods - 1).describe("The position of the period: 0 is the oldest."), value: number.describe("The target.") })).max(LIMITS.points).optional().describe("A target for the period at that position (0 is the oldest period)."),
+  projections: z.array(z.strictObject({ at: z.number().int().min(0).max(LIMITS.periods + 24).describe("The position of the period: 0 is the oldest."), value: number.describe("The projected number.") })).max(LIMITS.points).optional().describe("A projection for the period at that position; may lie after the newest value."),
   tags: z.array(z.string().min(1).max(LIMITS.tagLength)).max(LIMITS.tags).optional().describe("Tags, such as Region or Stage."),
   otherNames: z.array(z.string().min(1).max(LIMITS.otherNameLength)).max(LIMITS.otherNames).optional().describe("Other Names the Metric is known by."),
   totalOf: z.array(slug).min(1).max(LIMITS.totalParts).optional().describe("Makes this a Total of those Metrics (ids of plain Metrics of one period, unit and aggregation). It has no values of its own."),
@@ -78,17 +78,17 @@ export const WidgetSchema = z.strictObject({ metric: slug.describe("A Metric id 
 
 /** A Dashboard: from a Pack's Dashboard Template, or declared widgets. */
 export const DashboardSchema = z.strictObject({
-  name,
+  name: name.describe("The Dashboard's name; Shares refer to it."),
   template: oneOf(DASHBOARD_TEMPLATES).optional().describe("A Dashboard Template name. Either this or `widgets`."),
-  widgets: z.array(WidgetSchema).min(1).max(LIMITS.widgetsPerDashboard).optional(),
+  widgets: z.array(WidgetSchema).min(1).max(LIMITS.widgetsPerDashboard).optional().describe("The widgets of a declared Dashboard, each showing one Metric."),
   owner: slug.optional().describe("The id of the person who owns it. Not built yet: a dashboard belongs to the Workspace's Owner (the Runner says so)."),
 });
 
 /** A Deck: from a Pack's Deck Template, or declared widgets. */
 export const DeckSchema = z.strictObject({
-  name,
+  name: name.describe("The Deck's name; Shares refer to it."),
   template: oneOf(DECK_TEMPLATES).optional().describe("A Deck Template name. Either this or `widgets`."),
-  widgets: z.array(WidgetSchema).min(1).max(LIMITS.widgetsPerDashboard).optional(),
+  widgets: z.array(WidgetSchema).min(1).max(LIMITS.widgetsPerDashboard).optional().describe("The widgets of a declared Deck, each showing one Metric."),
   owner: slug.optional().describe("The id of the person who owns it. Without one, the Workspace's Owner does."),
 });
 
@@ -100,9 +100,9 @@ export const OfferSchema = z.strictObject({
 
 /** What a Workspace should be reached or fed through, as intent only: a file never holds a token, key, password or webhook address. */
 export const ConnectorSchema = z.strictObject({
-  kind: oneOf(CONNECTOR_KINDS),
+  kind: oneOf(CONNECTOR_KINDS).describe("What sort of connection it stands for."),
   note: text.optional().describe("What it is for, in a sentence."),
-  schedule: oneOf(SCHEDULES).optional(),
+  schedule: oneOf(SCHEDULES).optional().describe("How often it would run."),
   metrics: z.array(slug).max(LIMITS.metricsPerWorkspace).optional().describe("Metric ids it carries."),
   program: name.optional().describe("For a crm-feed: the name of the program on the other side, such as an n8n flow."),
   guide: z.string().regex(/^https:\/\/[^\s]{1,200}$/, "an https address").optional().describe("A link to the program's set-up guide."),
@@ -115,18 +115,18 @@ export const PackInstallSchema = z.strictObject({
 
 /** A simulated Feed: a configured Feed that takes values for some Metrics. It has no Feed Key and nothing can post to it. */
 export const FeedSchema = z.strictObject({
-  name,
+  name: name.describe("The Feed's name."),
   system: text.optional().describe("The system it stands for, in a sentence, such as a CRM."),
   metrics: z.array(slug).min(1).max(LIMITS.metricsPerWorkspace).describe("Metric ids it is the Submitter of. Their values are the file's own."),
 });
 
 /** A Theme: a look. Colours, three fonts and a logo file of the folder. */
 export const ThemeSchema = z.strictObject({
-  name,
+  name: name.describe("The Theme's name; a Workspace's `theme` refers to it."),
   base: oneOf(STANDARD_THEMES).optional().describe("A Theme Ziffr delivers to start from. Default ziffr-light."),
-  colors: z.strictObject({ accent: hex.optional(), canvas: hex.optional(), surface: hex.optional(), ink: hex.optional(), muted: hex.optional(), good: hex.optional(), bad: hex.optional() }).optional(),
+  colors: z.strictObject({ accent: hex.optional().describe("The main colour: buttons, links, the first data colour."), canvas: hex.optional().describe("The page background."), surface: hex.optional().describe("Cards and panels."), ink: hex.optional().describe("Text."), muted: hex.optional().describe("Quieter text and lines."), good: hex.optional().describe("A number moving the right way."), bad: hex.optional().describe("A number moving the wrong way.") }).optional().describe("Colours as six hex digits. Any you leave out come from `base`."),
   fontSet: oneOf(FONT_SETS).optional().describe("Three fonts at once. Not with `fonts`."),
-  fonts: z.strictObject({ heading: oneOf(FONTS), body: oneOf(FONTS), figures: oneOf(FONTS) }).optional(),
+  fonts: z.strictObject({ heading: oneOf(FONTS).describe("The font of headings."), body: oneOf(FONTS).describe("The font of text."), figures: oneOf(FONTS).describe("The font of numbers.") }).optional().describe("Three fonts, one by one. Not with `fontSet`."),
   logo: z.string().regex(/^logo\/[a-z0-9][a-z0-9._-]{0,60}\.(png|jpe?g)$/, "a path such as logo/fund.png (a PNG or JPEG in the folder's logo folder)").optional().describe("A PNG or JPEG of at most 150 KB."),
 });
 
@@ -144,22 +144,22 @@ const days = z.number().int().min(0).max(LIMITS.historyDays);
 
 /** One step of a declared Workflow. People are named by id; made-up people only. */
 export const WorkflowStepSchema = z.discriminatedUnion("type", [
-  z.strictObject({ type: z.literal("remind"), daysBefore: z.number().int().min(0).max(30) }),
-  z.strictObject({ type: z.literal("escalate"), to: oneOf(["stand-in", "owner"]), daysAfter: z.number().int().min(0).max(30) }),
-  z.strictObject({ type: z.literal("check"), changePct: z.number().int().min(1).max(1000), outsideTarget: z.boolean().optional() }),
-  z.strictObject({ type: z.literal("approve"), approvers: z.array(slug).min(1).max(LIMITS.approvers).describe("People ids, in the order they are asked."), values: oneOf(["unusual", "every"]).optional() }),
-  z.strictObject({ type: z.literal("publish"), lock: z.boolean().optional() }),
+  z.strictObject({ type: z.literal("remind").describe("Remind the submitter."), daysBefore: z.number().int().min(0).max(30).describe("Days before the due date.") }),
+  z.strictObject({ type: z.literal("escalate").describe("Hand a late value on."), to: oneOf(["stand-in", "owner"]).describe("Whom it goes to."), daysAfter: z.number().int().min(0).max(30).describe("Days after the due date.") }),
+  z.strictObject({ type: z.literal("check").describe("Check a value for an Unusual Value."), changePct: z.number().int().min(1).max(1000).describe("A change of at least this many percent is unusual."), outsideTarget: z.boolean().optional().describe("Also unusual when the value lies outside its target.") }),
+  z.strictObject({ type: z.literal("approve").describe("Ask people to approve."), approvers: z.array(slug).min(1).max(LIMITS.approvers).describe("People ids, in the order they are asked."), values: oneOf(["unusual", "every"]).optional().describe("Which values need approval. Default unusual.") }),
+  z.strictObject({ type: z.literal("publish").describe("Publish the value."), lock: z.boolean().optional().describe("Lock the period afterwards.") }),
 ]);
 
 /** A Workflow: a ready-made `template` or declared `steps`, with the Approvers a template's approve step asks. */
 export const WorkflowSchema = z.strictObject({
   id: slug.describe("Your own short name for the Workflow; Metrics refer to it."),
-  name,
+  name: name.describe("The Workflow's name."),
   template: oneOf(WORKFLOW_TEMPLATES).optional().describe("A ready-made set of steps. Either this or `steps`."),
   approvers: z.array(slug).min(1).max(LIMITS.approvers).optional().describe("With a template that approves: the people who approve, by id. Default: the first Owner or Admin."),
-  steps: z.array(WorkflowStepSchema).min(1).max(LIMITS.workflowSteps).optional(),
+  steps: z.array(WorkflowStepSchema).min(1).max(LIMITS.workflowSteps).optional().describe("Declared steps, in order: remind, escalate, check, approve, publish. Either this or `template`."),
   dueWorkingDays: z.number().int().min(0).max(30).optional().describe("Working days after a period ends that values are due. Default 3."),
-  asking: z.strictObject({ days: oneOf(ASKING_DAYS), hour: z.number().int().min(0).max(23).optional() }).optional().describe("When it would ask on its own. Intent only: stored, never started in a Showcase."),
+  asking: z.strictObject({ days: oneOf(ASKING_DAYS).describe("Which days."), hour: z.number().int().min(0).max(23).optional().describe("The hour of the day, 0 to 23.") }).optional().describe("When it would ask on its own. Intent only: stored, never started in a Showcase."),
 });
 
 /** One person covering another on one Metric. The covered person is away for the days given. */
@@ -175,7 +175,7 @@ export const StandInSchema = z.strictObject({
 export const AlertSchema = z.strictObject({
   metric: slug.describe("A Metric id of this Workspace."),
   by: slug.optional().describe("The person who made it and is told. Default: the Metric's owner."),
-  kind: oneOf(ALERT_KINDS),
+  kind: oneOf(ALERT_KINDS).describe("When it fires."),
   value: z.number().optional().describe("The level, for at_or_above and below."),
   share: z.number().min(1).max(1000).optional().describe("The share in percent, for share_of_target and changed_more."),
   delivery: oneOf(ALERT_DELIVERIES).optional().describe("Default usual."),
@@ -183,51 +183,51 @@ export const AlertSchema = z.strictObject({
 
 /** A Prompt that was asked and, mostly, answered, as a record. Nothing was sent. */
 export const HistoryPromptSchema = z.strictObject({
-  metric: slug,
+  metric: slug.describe("A Metric id of this Workspace."),
   person: slug.describe("Who was asked."),
   periodsAgo: z.number().int().min(0).max(LIMITS.periods - 1).describe("Which period: 0 is the newest, 1 the one before."),
   askedDaysAfterEnd: days.optional().describe("Days after the period ended that it was asked. Default 1."),
   answeredAfterDays: days.optional().describe("Days after it was asked that it was answered. Leave it out for a Prompt still waiting."),
   source: oneOf(ANSWER_SOURCES).optional().describe("The channel it was answered by. Default web_form."),
-  reminders: z.array(z.strictObject({ afterDays: days, state: oneOf(["sent", "skipped"]).optional() })).max(LIMITS.historyReminders).optional().describe("Reminders as past entries: how many days after the Prompt they would have gone, and whether they were sent or skipped. Nothing is sent."),
+  reminders: z.array(z.strictObject({ afterDays: days.describe("Days after the Prompt."), state: oneOf(["sent", "skipped"]).optional().describe("Default sent.") })).max(LIMITS.historyReminders).optional().describe("Reminders as past entries: how many days after the Prompt they would have gone, and whether they were sent or skipped. Nothing is sent."),
 });
 
 /** An Approval that was asked in a period, with how it went. */
 export const HistoryApprovalSchema = z.strictObject({
-  metric: slug,
-  periodsAgo: z.number().int().min(0).max(LIMITS.periods - 1),
-  approver: slug,
+  metric: slug.describe("A Metric id of this Workspace."),
+  periodsAgo: z.number().int().min(0).max(LIMITS.periods - 1).describe("Which period: 0 is the newest."),
+  approver: slug.describe("The person who was asked."),
   outcome: oneOf(APPROVAL_OUTCOMES).describe("approved or sent-back are closed; waiting is an Approval that is still stuck."),
-  askedDaysAfterEnd: days.optional(),
+  askedDaysAfterEnd: days.optional().describe("Days after the period ended that it was asked."),
   decidedAfterDays: days.optional().describe("Days after it was asked. Ignored for waiting."),
   comment: z.string().min(1).max(LIMITS.note).optional().describe("Why it was sent back, or a word on the approval."),
 });
 
 /** A thread of comments on a value, or a To-do. */
 export const HistoryThreadSchema = z.strictObject({
-  metric: slug,
-  periodsAgo: z.number().int().min(0).max(LIMITS.periods - 1),
+  metric: slug.describe("A Metric id of this Workspace."),
+  periodsAgo: z.number().int().min(0).max(LIMITS.periods - 1).describe("Which period: 0 is the newest."),
   kind: oneOf(["question", "todo"]).optional().describe("A question about the value (default) or a To-do."),
   by: slug.describe("Who asked or made it."),
   to: slug.describe("Who it is for."),
-  text: z.string().min(1).max(LIMITS.text),
+  text: z.string().min(1).max(LIMITS.text).describe("What was written."),
   daysAfterEnd: days.optional().describe("Days after the period ended that it was made. Default 2."),
   dueInDays: days.optional().describe("A To-do's Due Date, in days after it was made."),
-  replies: z.array(z.strictObject({ by: slug, text: z.string().min(1).max(LIMITS.text), afterDays: days.optional() })).max(LIMITS.historyReplies).optional(),
+  replies: z.array(z.strictObject({ by: slug.describe("Who replied."), text: z.string().min(1).max(LIMITS.text).describe("The reply."), afterDays: days.optional().describe("Days after the thread was made.") })).max(LIMITS.historyReplies).optional().describe("Replies, oldest first."),
   done: z.boolean().optional().describe("Closed (a To-do done, a question settled). Default false: still open."),
 });
 
 /** What happened here before, as records only: nothing in it is sent, and the same file gives the same history. */
 export const HistorySchema = z.strictObject({
-  prompts: z.array(HistoryPromptSchema).max(LIMITS.historyItems).optional(),
-  approvals: z.array(HistoryApprovalSchema).max(LIMITS.historyItems).optional(),
-  threads: z.array(HistoryThreadSchema).max(LIMITS.historyItems).optional(),
+  prompts: z.array(HistoryPromptSchema).max(LIMITS.historyItems).optional().describe("Prompts asked and answered."),
+  approvals: z.array(HistoryApprovalSchema).max(LIMITS.historyItems).optional().describe("Approvals asked and decided."),
+  threads: z.array(HistoryThreadSchema).max(LIMITS.historyItems).optional().describe("Questions and To-dos with their replies."),
 });
 
 /** One Workspace of the Organisation. */
 export const WorkspaceSchema = z.strictObject({
-  slug: slug.min(2),
-  name,
+  slug: slug.min(2).describe("The Workspace's short name in the file; Offers and Shares refer to it."),
+  name: name.describe("The Workspace's name."),
   industry: oneOf(INDUSTRY_KEYS).optional().describe("Default other."),
   country: oneOf(COUNTRY_CODES).optional().describe("Default US."),
   currency: oneOf(CURRENCIES).optional().describe("Default USD."),
@@ -236,24 +236,24 @@ export const WorkspaceSchema = z.strictObject({
   yearStart: z.number().int().min(1).max(12).optional().describe("The month the year starts in. Default 1."),
   theme: name.optional().describe("The name of one of this file's Themes, or a standard Theme. Default ziffr-light."),
   people: z.array(PersonSchema).max(LIMITS.peoplePerWorkspace).optional().describe("Default: a generated cast with plain role names."),
-  groups: z.array(GroupSchema).max(LIMITS.groupsPerWorkspace).optional(),
-  metrics: z.array(MetricSchema).min(1).max(LIMITS.metricsPerWorkspace),
-  dashboards: z.array(DashboardSchema).max(LIMITS.dashboardsPerWorkspace).optional(),
-  decks: z.array(DeckSchema).max(LIMITS.decksPerWorkspace).optional(),
+  groups: z.array(GroupSchema).max(LIMITS.groupsPerWorkspace).optional().describe("Groups of people that Shares may name."),
+  metrics: z.array(MetricSchema).min(1).max(LIMITS.metricsPerWorkspace).describe("The Workspace's Metrics."),
+  dashboards: z.array(DashboardSchema).max(LIMITS.dashboardsPerWorkspace).optional().describe("Dashboards."),
+  decks: z.array(DeckSchema).max(LIMITS.decksPerWorkspace).optional().describe("Decks."),
   shares: z.array(ShareSchema).max(LIMITS.sharesPerWorkspace).optional().describe("Who sees what. Leave it out and everything is shared as viewer with every person of `people` except its owner; write `[]` to share nothing."),
-  offers: z.array(OfferSchema).max(LIMITS.offersPerWorkspace).optional(),
+  offers: z.array(OfferSchema).max(LIMITS.offersPerWorkspace).optional().describe("Metrics this Workspace offers to others of the Organisation."),
   acceptsOffers: z.boolean().optional().describe("Whether this Workspace takes Offers from the others. Default false."),
-  connectors: z.array(ConnectorSchema).max(LIMITS.connectorsPerWorkspace).optional(),
+  connectors: z.array(ConnectorSchema).max(LIMITS.connectorsPerWorkspace).optional().describe("Connections a person must make by hand afterwards. Intent only: nothing is built or connected."),
   packs: z.array(PackInstallSchema).max(LIMITS.packsPerWorkspace).optional().describe("Packs of Ziffr's own to install, as a person would from the Packs page."),
   feeds: z.array(FeedSchema).max(LIMITS.feedsPerWorkspace).optional().describe("Simulated Feeds: configured, with no key; nothing can post to them."),
   workflows: z.array(WorkflowSchema).max(LIMITS.workflowsPerWorkspace).optional().describe("Workflows made-up people follow. Nothing is started: no Approval, no message."),
-  standIns: z.array(StandInSchema).max(LIMITS.standInsPerWorkspace).optional(),
-  alerts: z.array(AlertSchema).max(LIMITS.alertsPerWorkspace).optional(),
-  history: HistorySchema.optional(),
+  standIns: z.array(StandInSchema).max(LIMITS.standInsPerWorkspace).optional().describe("Stand-ins covering a submitter who is away."),
+  alerts: z.array(AlertSchema).max(LIMITS.alertsPerWorkspace).optional().describe("Alerts on Metrics. Anything they would send stays in the Outbox."),
+  history: HistorySchema.optional().describe("What happened before, as records."),
 });
 
 /** One entry of a loop's list: a slug, a name and any traits the template may use as `{company.trait}`. */
-export const LoopItemSchema = z.looseObject({ slug: slug.min(2), name });
+export const LoopItemSchema = z.looseObject({ slug: slug.min(2).describe("The new Workspace's slug, usable as {as.slug}."), name: name.describe("The new Workspace's name, usable as {as.name}.") });
 
 /** A loop: "for each company in this list, make a Workspace like this". The template is checked after the list is applied. */
 export const LoopSchema = z.strictObject({
@@ -264,13 +264,23 @@ export const LoopSchema = z.strictObject({
   workspace: z.record(z.string(), z.unknown()).describe("A Workspace (see Workspace) whose text may hold {as.trait} placeholders; checked after the list is applied."),
 });
 
+/** Who made the file and under what licence: plain words for people, ignored by the Runner (it changes nothing that is built). */
+export const MetaSchema = z.strictObject({
+  name: z.string().min(1).max(LIMITS.name).optional().describe("What this file is called, for people."),
+  version: z.string().min(1).max(30).optional().describe("Your own version of the file, such as 1.2."),
+  author: z.string().min(1).max(LIMITS.name).optional().describe("Who wrote it: a person or a firm."),
+  licence: z.string().min(1).max(LIMITS.name).optional().describe("The licence of this file, such as Proprietary or CC-BY-4.0. The file is the author's own."),
+  note: z.string().min(1).max(LIMITS.text).optional().describe("A word to whoever opens the file."),
+});
+
 /** The whole file: `showcase.json`. */
 export const ShowcaseFileSchema = z.strictObject({
-  format: z.literal(SHOWCASE_FORMAT),
+  format: z.literal(SHOWCASE_FORMAT).describe("Always ziffr.showcase/1."),
+  meta: MetaSchema.optional().describe("Who made the file, its version and licence. The Runner ignores it; `explain`, `run` and `doctor` print it."),
   mode: z.literal("showcase").optional().describe("Only showcase (made-up people and numbers) exists for now."),
-  organisation: z.strictObject({ name }),
-  themes: z.array(ThemeSchema).max(LIMITS.themes).optional(),
-  workspaces: z.array(z.union([WorkspaceSchema, LoopSchema])).min(1).max(LIMITS.workspaces),
+  organisation: z.strictObject({ name: name.describe("The made-up Organisation's name.") }).describe("The one Organisation whose Workspaces the file makes."),
+  themes: z.array(ThemeSchema).max(LIMITS.themes).optional().describe("Looks that Workspaces may use."),
+  workspaces: z.array(z.union([WorkspaceSchema, LoopSchema])).min(1).max(LIMITS.workspaces).describe("The Workspaces, each written out or made by a loop."),
 });
 
 /** The file once loops are applied: only Workspaces. */

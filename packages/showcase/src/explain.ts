@@ -20,6 +20,14 @@ function todo(kind: (typeof CONNECTOR_KINDS)[number], workspace: string, program
   }
 }
 
+/** The file's own name, version, author and licence as one line, or null when it has no `meta`. */
+export function metaLine(file: Pick<ExpandedShowcase, "meta">): string | null {
+  const m = file.meta;
+  if (!m) return null;
+  const parts = [m.name, m.version ? `version ${m.version}` : undefined, m.author ? `by ${m.author}` : undefined, m.licence ? `licence ${m.licence}` : undefined].filter(Boolean);
+  return parts.length ? `File: ${parts.join(", ")}.` : null;
+}
+
 /** A file, read as a few plain sentences, followed by the to-do list of connections. */
 export function explain(file: ExpandedShowcase): string[] {
   const lines: string[] = [];
@@ -34,6 +42,8 @@ export function explain(file: ExpandedShowcase): string[] {
   const accepting = ws.filter((w) => w.acceptsOffers).map((w) => w.name);
   const packs = new Set(metrics.map((m) => m.pack ?? (m.key ? Object.keys(PACK_CATALOG).find((p) => PACK_CATALOG[p].metrics.includes(m.key!)) : undefined)).filter(Boolean));
 
+  const meta = metaLine(file);
+  if (meta) lines.push(meta);
   lines.push(`${file.organisation.name}: ${plural(ws.length, "Workspace")} in one Organisation (${ws.map((w) => w.name).slice(0, 8).join(", ")}${ws.length > 8 ? `, and ${ws.length - 8} more` : ""}).`);
   lines.push(`${plural(people, "made-up person", "made-up people")} written out${generatedCast ? `, and a generated cast with plain role names in ${plural(generatedCast, "Workspace")}` : ""}.`);
   lines.push(`${plural(metrics.length, "Metric")}: ${fromCatalog} from the Metric Catalog${packs.size ? ` (${[...packs].join(", ")})` : ""}, ${metrics.length - fromCatalog} declared. The numbers are made up: ${metrics.filter((m) => m.values).length} Metrics have literal values, the rest follow a seeded shape, so the same file gives the same numbers every time.`);

@@ -5,6 +5,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExpandedShowcase } from "./format.js";
+import { readJsonText } from "./json-text.js";
 import { SHOWCASE_FORMAT } from "./vocabulary.js";
 
 /** The examples `showcase new --from` may copy: the folders under docs/guides/examples/showcases. */
@@ -18,10 +19,22 @@ export const PLACEHOLDER_NAME = "TODO Organisation name";
 
 /** The file of an example with the Organisation's name replaced by a placeholder; everything else is kept as the model. */
 export function scaffoldFile(text: string): string {
-  const doc = JSON.parse(text) as { organisation?: { name?: string } };
-  doc.organisation = { ...doc.organisation, name: PLACEHOLDER_NAME };
-  return `${JSON.stringify(doc, null, 2)}\n`;
+  const read = readJsonText(text);
+  if (!read.ok) throw new Error(`The example is not readable: ${read.message}`);
+  const doc = read.value as { organisation?: { name?: string } };
+  const { format, mode, organisation, ...rest } = doc as Record<string, unknown>;
+  delete rest.meta;
+  const body = { format, ...(mode === undefined ? {} : { mode }), meta: { name: "TODO name of this file", version: "0.1", author: "TODO your name or firm", licence: "Proprietary" }, organisation: { ...(organisation as object), name: PLACEHOLDER_NAME }, ...rest };
+  return `${SCAFFOLD_HEADER}${JSON.stringify(body, null, 2)}\n`;
 }
+
+/** The comment a scaffolded file starts with: comments are allowed in a Showcase File, and the file is its author's own. */
+export const SCAFFOLD_HEADER = [
+  "// A Ziffr Showcase File (format ziffr.showcase/1). Comments like this one are allowed; Ziffr ignores them.",
+  "// This file is yours: keep it in your own (private) git repository and choose its licence in `meta`. The format and tools are MIT.",
+  "// Check it with: pnpm showcase check <folder>. Re-running apply rebuilds only what changed; `verify` names any difference.",
+  "",
+].join("\n");
 
 /** The brief a scaffolded folder starts with: the order to write a file in, each step still to do. */
 export function scaffoldBrief(from: string): string {
