@@ -146,6 +146,7 @@ Nothing is excluded because it is hard; the order is the order of work. Each ste
 **Never:**
 
 - **Derived Metrics built from an Offered Metric** (decided). A Derived Metric **can be offered**, like any Metric, by the source whose own Metrics it is built from; only building one in the target from Offered inputs is not allowed. Such a Derived Metric would store values, or would inherit the strictest rule of its inputs; both bring the copy problem back. "Revenue minus cost" from two Offered Metrics is therefore not possible in the target. Alternatives: a Workspace that holds both inputs builds the Derived Metric and offers it, or the two Metrics sit side by side on a Dashboard or in an Analysis.
+- **No chains** (spec 0104). An Offered Metric is never offered on, and a Derived Metric that uses one is never offered on.
 - **Workflows, Submitters and Approvals.** A Metric's Workflow stays in the source; nobody in the target is asked for a value.
 - **Release Lists** (see (a)): outside Recipients, no switch.
 

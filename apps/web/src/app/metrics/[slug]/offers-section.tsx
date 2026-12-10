@@ -10,10 +10,10 @@ import { PageCard } from "@/components/page-templates";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
-import { makeOffer, setOfferBeyond, withdrawOffer } from "@/app/offer-actions";
+import { makeOffer, setOfferBeyond, setOfferCalculations, withdrawOffer } from "@/app/offer-actions";
 import { OFFER_LIMITS_NOTE } from "@/app/offers-note";
 
-type OfferRow = { id: string; targetName: string; madeAt: string; state: "live" | "paused" | "ended"; endedAt: string | null; endedBecause: string | null; usedOn: number | null; usedOnDecks?: number | null; beyond?: boolean };
+type OfferRow = { id: string; targetName: string; madeAt: string; state: "live" | "paused" | "ended"; endedAt: string | null; endedBecause: string | null; usedOn: number | null; usedOnDecks?: number | null; beyond?: boolean; allowCalculations?: boolean };
 
 /** D8: a count of Dashboards and nothing about people or which Dashboard ("used on 3 Dashboards"). */
 const usedWords = (n: number | null, decks: number | null = null) => (n === null ? "" : `, used on ${n} ${n === 1 ? "Dashboard" : "Dashboards"}${decks ? ` and ${decks} ${decks === 1 ? "Deck" : "Decks"}` : ""}`);
@@ -49,6 +49,17 @@ export function OffersSection({ metricId, metricName, offers, targets, canMake, 
       } catch (err) { toast.error("Not changed", { description: shown(err) }); }
     });
   };
+  // Spec 0104 D1: turning it on is one clear confirm step in plain words; turning it off stops new numbers only.
+  const calculations = (o: OfferRow, on: boolean) => {
+    if (on && !window.confirm(`Let ${o.targetName} keep a copy of ${metricName}'s numbers inside a calculation? A calculation over one number is an exact copy. The copy stays with ${o.targetName} even if you stop offering or switch this off again.`)) return;
+    start(async () => {
+      try {
+        unwrap(await setOfferCalculations(o.id, on));
+        toast.success(on ? `${o.targetName} may use it in calculations` : "No new numbers will go into calculations");
+        router.refresh();
+      } catch (err) { toast.error("Not changed", { description: shown(err) }); }
+    });
+  };
   return (
     <PageCard title="Offers">
       <div className="flex flex-col gap-3 text-sm">
@@ -71,6 +82,15 @@ export function OffersSection({ metricId, metricName, offers, targets, canMake, 
                     <span className="min-w-0">
                       Let people outside the target Workspace members see it: View Links, Guests, Decks shared by link, API and keys
                       <span className="block text-muted-foreground">Off by default. {o.beyond === true ? SWITCH_WARNING : "While it is off, only the members of the target Workspace read this number."}</span>
+                    </span>
+                  </label>
+                )}
+                {canSwitch && o.state === "live" && (
+                  <label className="flex min-h-11 w-full items-start gap-2 py-1 text-sm">
+                    <NativeCheckbox className="mt-1 size-5" checked={o.allowCalculations === true} disabled={pending} onChange={(e) => calculations(o, e.target.checked)} />
+                    <span className="min-w-0">
+                      Allow use in calculated Metrics
+                      <span className="block text-muted-foreground">Off by default. Lets {o.targetName} keep a copy of these numbers inside a calculation. A calculation over one number is an exact copy. The copy stays with {o.targetName} even if you stop offering{o.allowCalculations === true ? "; switching this off only stops new numbers" : ""}.</span>
                     </span>
                   </label>
                 )}
