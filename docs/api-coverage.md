@@ -92,6 +92,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `marketplaceReportLinks` (marketplace.ts): the Marketplace
 - `listPackDrafts` (pack-drafts.ts): a person's own Pack Drafts, listed on the Packs page (spec 0073); no Access Key reaches a draft
 - `readPackDraft` (pack-drafts.ts): a Pack Draft is read only by its creator in person, never by an Access Key (spec 0073)
+- `otherNamesFromEntry` (pack-other-names.ts): an internal step of making a Metric from a starter kit entry (spec 0042 ticket #2507); the API reaches it through `createMetric`
 - `createPackDraft` (pack-drafts.ts): a Pack Draft is made by a person at the Packs page (spec 0073); no Access Key reaches a draft
 - `replacePackDraft` (pack-drafts.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
 - `downloadPackDraft` (pack-draft-upload.ts): a draft's file is saved by its creator at the Packs page (spec 0073); no Access Key reaches a draft
