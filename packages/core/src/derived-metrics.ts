@@ -3,6 +3,7 @@
 // through createMetric (Workspace Limit, trial cap, Audit Log); this module adds what only a Derived Metric needs.
 // Who may use which input is decided here and nowhere else: the inputs are looked up among the Metrics the actor
 // sees, so a Metric they may not see answers exactly as one that does not exist.
+import { offeredKey } from "./offered-overlay";
 import { assertCan, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { getShares, visibleMetricIds } from "./access";
@@ -10,6 +11,8 @@ import { checkFormula, formulaInputs, FORMULA_MAX_LENGTH, type FormulaInput } fr
 import { createMetric, deleteMetric, editableMetric, metricEffects, type MetricEffects } from "./metrics";
 import { audit } from "./audit-log";
 import { recordVersion } from "./versions";
+import { asFormulaInput, assertFormulaMayStayShared, offeredColumns, resolveOfferedInputs, type OfferedInput } from "./derived-offered";
+import { offeredInputIds } from "./formula";
 import { getMetrics } from "./workspace-data";
 import { visitorDerivedRoom, visitorFormula } from "./demo-visitor-metrics";
 import { visitorMetricUnused } from "./demo-visitor-sharing";
@@ -42,6 +45,12 @@ export type DerivedMetricInput = {
 
 /** What was made, and what was chosen for the person where they left a field out (in plain words, for the answer). */
 export type DerivedMetricMade = { id: number; slug: string; name: string; period: Period; defaults: string[] };
+
+/** An offered input as the Metric-shaped record the defaults read (period, unit, decimals): its key is {offered:12}. */
+function offeredAsMetric(offered: readonly OfferedInput[], slug: string): Metric | undefined {
+  const o = offered.find((i) => offeredKey(i.id) === slug);
+  return o ? ({ ...asFormulaInput(o), unit: o.unit, unit_position: o.unit_position, decimals: o.decimals } as unknown as Metric) : undefined;
+}
 
 /** The Metrics the actor may share, which is what lets a Derived Metric be calculated from them: the ones they own and
  * the ones they edit through a Share (directly or by Group). A Derived Metric is the actor's to share and shows its
@@ -81,9 +90,11 @@ export async function createDerivedMetric(actor: Actor, input: DerivedMetricInpu
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, all);
   const mayShare = await shareableBy(actor.workspaceId, actor.personId, all);
   const inputs = all.filter((m) => mayShare.has(m.id));
-  const named = formulaInputs(formula).map((s) => inputs.find((m) => m.slug === s)).filter((m): m is Metric => m !== undefined);
+  // Offered inputs (spec 0104): only where the Offer allows calculations, one answer for every other id; they count as inputs of their own period.
+  const offered = await resolveOfferedInputs(actor, formula, undefined, origin.accessKeyId);
+  const named = formulaInputs(formula).map((s) => inputs.find((m) => m.slug === s) ?? offeredAsMetric(offered, s)).filter((m): m is Metric => m !== undefined);
   const period = (input.period as Period | undefined) ?? named[0]?.period ?? "month";
-  const why = viewOnly(formula, all, seen, mayShare) ?? checkFormula(formula, inputs.map((m): FormulaInput => m), { slug: "-", period });
+  const why = viewOnly(formula, all, seen, mayShare) ?? checkFormula(formula, [...inputs.map((m): FormulaInput => m), ...offered.map(asFormulaInput)], { slug: "-", period });
   if (why) throw new Refused(why);
 
   const defaults: string[] = [];
@@ -110,8 +121,8 @@ export async function createDerivedMetric(actor: Actor, input: DerivedMetricInpu
   // a moment ago and holds nothing), so no Metric that looks derived is left without its formula.
   const now = await getMetrics(actor.workspaceId);
   const self = now.find((m) => m.id === made.id);
-  const stillWhy = self ? checkFormula(formula, now.filter((m) => mayShare.has(m.id)), self) : "it is gone";
-  const { error } = stillWhy ? { error: null } : await db().from("metrics").update({ formula, sources: [], inputs_checked: true }).eq("id", made.id).eq("workspace_id", actor.workspaceId);
+  const stillWhy = self ? checkFormula(formula, [...now.filter((m) => mayShare.has(m.id)), ...offered.map(asFormulaInput)], self) : "it is gone";
+  const { error } = stillWhy ? { error: null } : await db().from("metrics").update({ formula, sources: [], inputs_checked: true, ...offeredColumns(offered) }).eq("id", made.id).eq("workspace_id", actor.workspaceId);
   if (stillWhy || error) {
     if (self) await deleteMetric(actor, made.id, self.name).catch(() => undefined);
     if (stillWhy) throw new Refused(stillWhy);
@@ -145,8 +156,11 @@ export async function setMetricFormula(actor: Actor, metricId: number, formula: 
   // In the demo only a calculated Metric that nothing uses changes its formula: otherwise what others see through it would change (spec 0051,
   // ticket 11). Asked first, so a refused change says the demo's own reason.
   await visitorMetricUnused(actor, m.id, m.slug);
-  const next = await checkedFormula(actor, m, formula);
-  const { error } = await db().from("metrics").update({ formula: next, inputs_checked: true }).eq("id", m.id).eq("workspace_id", actor.workspaceId);
+  const offered = await resolveOfferedInputs(actor, typeof formula === "string" ? formula : "", m.id, origin.accessKeyId);
+  // Offered numbers that are for members only must not reach someone outside through a Share or link the Metric already has.
+  await assertFormulaMayStayShared(actor.workspaceId, m.id, offered);
+  const next = await checkedFormula(actor, m, formula, offered);
+  const { error } = await db().from("metrics").update({ formula: next, inputs_checked: true, ...offeredColumns(offered) }).eq("id", m.id).eq("workspace_id", actor.workspaceId);
   if (error) throw new Error("The formula could not be saved.");
   await recordVersion("metric", m.id, actor.personId, { message: "Changed its formula" });
   await audit(actor, { kind: "metric.details_changed", object: { type: "metric", id: m.id, name: m.name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null, details: { fields: ["formula"] } });
@@ -156,9 +170,12 @@ export async function setMetricFormula(actor: Actor, metricId: number, formula: 
  * whole, the Metric's own period, never the Metric itself or a Derived Metric (so no cycle), and every input one the
  * actor sees and may share and one the Metric's owner may share too. Used when changing a formula and when restoring an
  * old version of the Metric, so an old formula cannot bring back what a change would be refused. */
-export async function checkedFormula(actor: Actor, m: Pick<Metric, "id" | "slug" | "period" | "owner_id">, formula: unknown): Promise<string> {
+export async function checkedFormula(actor: Actor, m: Pick<Metric, "id" | "slug" | "period" | "owner_id">, formula: unknown, offered: readonly OfferedInput[] = []): Promise<string> {
   const next = typeof formula === "string" ? formula.trim() : "";
   if (!next) throw new Refused("Write the formula, such as {revenue} / {orders}.");
+  // Offered inputs are resolved and stored only by making a Derived Metric and changing its formula; restoring an old version never brings them back.
+  const unresolved = offeredInputIds(next).filter((id) => !offered.some((i) => i.id === id));
+  if (unresolved.length) throw new Refused("A formula with offered numbers is changed on the Metric's page, not restored from an old version.");
   const all = await getMetrics(actor.workspaceId);
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, all);
   const mayShare = await shareableBy(actor.workspaceId, actor.personId, all);
@@ -166,7 +183,7 @@ export async function checkedFormula(actor: Actor, m: Pick<Metric, "id" | "slug"
   // the owner's, and shows its inputs' values to whoever they share it with. One the owner may not share is refused
   // as one that is not there.
   const ownerMay = m.owner_id === actor.personId ? mayShare : await shareableBy(actor.workspaceId, m.owner_id, all);
-  const why = viewOnly(next, all, seen, mayShare) ?? checkFormula(next, all.filter((x) => mayShare.has(x.id) && ownerMay.has(x.id) && x.id !== m.id).map((x): FormulaInput => x), { slug: m.slug, period: m.period });
+  const why = viewOnly(next, all, seen, mayShare) ?? checkFormula(next, all.filter((x) => mayShare.has(x.id) && ownerMay.has(x.id) && x.id !== m.id).map((x): FormulaInput => x).concat(offered.map(asFormulaInput)), { slug: m.slug, period: m.period });
   if (why) throw new Refused(why);
   return next;
 }

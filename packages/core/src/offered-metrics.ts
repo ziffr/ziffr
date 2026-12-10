@@ -134,7 +134,8 @@ export async function readOfferedMetrics(actor: Actor | KeyActor, ids: unknown, 
 async function workspaceRow(id: string): Promise<Row | null> {
   return (await workspaceRows([id])).get(id) ?? null;
 }
-async function workspaceRows(ids: string[]): Promise<Map<string, Row>> {
+/** The Workspace columns that decide, as stored, for several ids at once. */
+export async function workspaceRows(ids: string[]): Promise<Map<string, Row>> {
   const { data, error } = await db().from("workspaces").select("id, name, organisation_id, accepts_offers, practice_for, trial_ends_at").in("id", ids);
   if (error) throw new Error(READ_FAILED);
   return new Map((data ?? []).map((w) => [w.id as string, w as Row]));
