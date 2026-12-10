@@ -288,3 +288,34 @@ describe("what each rule of combining refuses or leaves out (spec 0022)", () => 
     expect(at(metric({ aggregation: "last" }), months("2025-01", [1, 2, 3, 4, 5, 6]))?.note).toBe("Target per quarter: the Target Series at its last value.");
   });
 });
+
+describe("seriesBy of a week Derived Metric over days (spec 0108)", () => {
+  const rev = metric({ id: 1, slug: "rev", period: "day", aggregation: "sum" });
+  const net = metric({ id: 2, slug: "net", period: "week", formula: "{rev}", aggregation: "none" });
+  const days = Array.from({ length: 21 }, (_, i) => ({ period: `2026-03-${String(i + 2).padStart(2, "0")}`, value: 1 }));
+  const shown = (own: Point[], opts: { today: string; alignTo?: string }) => {
+    const r = seriesBy(net, resolverFrom([rev, net], { rev: days, net: own }), "month", { yearStart: ys, ...opts });
+    return r.ok ? r.points.map((p) => [p.period, p.value, p.through]) : r.reason;
+  };
+  it("counts the month running today only up to its last finished week, and not at all before one", () => {
+    // The week of 2 March is the last finished: March so far is that week's seven days, wherever the cut would fall.
+    expect(shown([{ period: "2026-03-02", value: 7 }], { today: "2026-03-20", alignTo: "2026-03-20" })).toEqual([["2026-03-01", 7, "2026-03-05"]]);
+    // Cut at its last finished week with no alignment (the cut and the finished week agree).
+    expect(shown([{ period: "2026-03-02", value: 7 }], { today: "2026-03-20" })).toEqual([["2026-03-01", 7, "2026-03-05"]]);
+    // No week of its own yet: the month has no value, the running week not counted.
+    expect(shown([], { today: "2026-03-20" })).toEqual([]);
+    // The last finished week is in February (Thursday 26 Feb): March holds none.
+    expect(shown([{ period: "2026-02-23", value: 7 }], { today: "2026-03-20" })).toEqual([]);
+  });
+  it("has no value for days that hold no whole week counted, and takes a month's days as they are", () => {
+    const r = resolverFrom([rev, net], { rev: days, net: [] });
+    // Friday 6 and Saturday 7 March: the week of 2 March counts by its Thursday, before them; that of 9 March after.
+    expect(valueOver("net", "2026-03-06", "2026-03-07", r, 1)).toBeUndefined();
+    expect(valueOver("net", "2026-03-02", "2026-03-08", r, 1)).toBe(7);
+    // From a Thursday on: its week counts, so the days run from the Monday before (two weeks to the Thursday 12 March).
+    expect(valueOver("net", "2026-03-05", "2026-03-12", r, 1)).toBe(14);
+    // A month Derived Metric over days has the days of the span itself.
+    const month = metric({ id: 3, slug: "m", period: "month", formula: "{rev}", aggregation: "none" });
+    expect(valueOver("m", "2026-03-02", "2026-03-04", resolverFrom([rev, month], { rev: days, m: [] }), 1)).toBe(3);
+  });
+});
