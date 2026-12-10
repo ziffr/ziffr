@@ -139,7 +139,8 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
     offeredGone: sent.filter((s) => !slides.includes(s) && s.metrics.some((m) => off?.gone.has(m))).length,
     // Over the cap of 20 distinct Offered Metrics every slide that lists one is left out whole (all go dark, with this count), as one gone is.
     tooMany: sent.filter((s) => !slides.includes(s) && !s.metrics.some((m) => off?.gone.has(m)) && s.metrics.some((m) => off?.tiles[m]?.state === "too_many")).length,
-    offeredBy: Object.fromEntries(slides.flatMap((s) => {
+    // A file never names the Workspace an offered number comes from (owner decision 2026-12-10): empty for a file read, whoever draws it.
+    offeredBy: opts.forFile === true ? {} : Object.fromEntries(slides.flatMap((s) => {
       const names = [...new Set(s.metrics.flatMap((m) => { const t = off?.tiles[m]; return t?.state === "available" ? [t.metric.source_workspace_name] : []; }))];
       return names.length ? [[s.id, names.join(", ")]] : [];
     })),

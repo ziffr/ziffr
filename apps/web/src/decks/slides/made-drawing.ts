@@ -66,8 +66,8 @@ export function drawMadeDeck(read: Drawable, today: string, { plain, ...file }: 
 const NOT_ON_A_LINK = "Not shown through a View Link.";
 
 /** The drawing of a deck as a file a member saves (PPTX, PDF): the same as the screen's, but no slide names the Workspace an offered number
- * comes from (owner decision 2026-12-10: an Offer is internal, a file goes to outsiders). Nothing is marked and no number is left out: a member may
- * copy what they may see. Who may be shown an offered number is decided in the core's read, never here. */
+ * comes from (owner decision 2026-12-10: an Offer is internal, a file goes to outsiders). Nothing is marked here. Which offered numbers a file carries
+ * (and which slides are left out) is decided in the core's `forFile` read, never here. */
 export function drawMadeDeckFile(read: Drawable, today: string, file: Parameters<typeof drawMadeDeck>[2] = {}): DeckDrawing | null {
   return drawMadeDeck({ ...read, offeredBy: {} }, today, file);
 }
