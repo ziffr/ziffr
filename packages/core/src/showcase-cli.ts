@@ -4,13 +4,15 @@
 // operations as that Installation Admin; the database it reaches is the one SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY name.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, join, resolve, sep } from "node:path";
-import { checkShowcaseText } from "@ziffr/showcase";
+import { checkShowcaseText, doctorLines, peopleToVisit } from "@ziffr/showcase";
 import { db } from "./db";
 import { verifyLines } from "./showcase-verify-compare";
-import { applyShowcase, resetShowcase, teardownShowcase, verifyShowcase, type ApplyReport } from "./showcase-runner";
+import { applyShowcase, resetShowcase, RUNNER_VERSION, teardownShowcase, verifyShowcase, type ApplyReport } from "./showcase-runner";
+import { isInstallationAdmin } from "./installation-admins";
+import { showcasesAreOn } from "./showcase-switch";
 import { makeShowcaseLink } from "./showcase-visit";
 
-const USAGE = ["Usage:", "  showcase apply <folder> --as <admin email> [--id <id>]      build or update the Showcase", "  showcase reset <folder> --as <admin email> [--id <id>]      delete it, then build it again", "  showcase verify <folder> --as <admin email> [--id <id>] [--json] [--today <YYYY-MM-DD>]   read the live Showcase back and compare it with the file (changes nothing; exit 1 on any difference)", "  showcase teardown <folder> --as <admin email> [--id <id>]   delete its Workspaces and Organisation, nothing else", "  showcase signin <folder> <person> --as <admin email> [--workspace <slug>] [--minutes 10] [--id <id>]   print a one-time link that signs in as that made-up person (set ZIFFR_SITE_URL to the app's address)"];
+const USAGE = ["Usage:", "  showcase apply <folder> --as <admin email> [--id <id>]      build or update the Showcase", "  showcase reset <folder> --as <admin email> [--id <id>]      delete it, then build it again", "  showcase verify <folder> --as <admin email> [--id <id>] [--json] [--today <YYYY-MM-DD>]   read the live Showcase back and compare it with the file (changes nothing; exit 1 on any difference)", "  showcase run <folder> --as <admin email> [--id <id>] [--today <YYYY-MM-DD>] [--minutes 10]   check, build, verify, then print a visit link for every made-up person; stops at the first failure", "  showcase doctor [--as <admin email>]   whether Showcases are on, the database is set, the admin is an Installation Admin, the versions", "  showcase teardown <folder> --as <admin email> [--id <id>]   delete its Workspaces and Organisation, nothing else", "  showcase signin <folder> <person> --as <admin email> [--workspace <slug>] [--minutes 10] [--id <id>]   print a one-time link that signs in as that made-up person (set ZIFFR_SITE_URL to the app's address)"];
 
 /** The words after a flag, or undefined. */
 function flag(args: string[], name: string): string | undefined {
@@ -33,11 +35,31 @@ export const folderReader = (root: string) => (p: string): Uint8Array | undefine
   return at.startsWith(root + sep) && existsSync(at) && statSync(at).isFile() ? new Uint8Array(readFileSync(at)) : undefined;
 };
 
+/** The doctor: facts about this machine and Installation, never a key. A database that does not answer gives "unknown", not "no". */
+async function doctor(email: string | undefined): Promise<{ out: string[]; code: number }> {
+  const supabaseUrlSet = Boolean(process.env.SUPABASE_URL);
+  const serviceKeySet = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  let showcasesOn: boolean | null = null;
+  let adminIsInstallationAdmin: boolean | null = null;
+  if (supabaseUrlSet && serviceKeySet) {
+    try { showcasesOn = await showcasesAreOn(); } catch { showcasesOn = null; }
+    if (email) {
+      try {
+        const { data: me } = await db().from("profiles").select("id").eq("email", email.trim().toLowerCase()).limit(1).maybeSingle();
+        adminIsInstallationAdmin = me ? await isInstallationAdmin({ personId: me.id as string }) : false;
+      } catch { adminIsInstallationAdmin = null; }
+    }
+  }
+  const lines = doctorLines({ showcasesOn, supabaseUrlSet, serviceKeySet, adminEmail: email, adminIsInstallationAdmin, runnerVersion: RUNNER_VERSION, conformanceAppBuilt: existsSync(resolve(process.cwd(), "apps/web/.next/BUILD_ID")) });
+  return { out: lines, code: lines[lines.length - 1].startsWith("Something") ? 1 : 0 };
+}
+
 /** Runs the command; returns what to print and the exit code (0 well, 1 a mistake or a refusal, 2 misused). */
 export async function runRunner(argv: string[]): Promise<{ out: string[]; code: number }> {
   const [command, folder] = argv;
   const email = flag(argv, "--as");
-  if (!["apply", "reset", "teardown", "verify", "signin"].includes(command ?? "") || !folder || !email || (command === "signin" && !argv[2]?.match(/^[a-z][a-z0-9-]{0,39}$/))) return { out: USAGE, code: 2 };
+  if (command === "doctor") return doctor(email);
+  if (!["apply", "reset", "teardown", "verify", "signin", "run"].includes(command ?? "") || !folder || !email || (command === "signin" && !argv[2]?.match(/^[a-z][a-z0-9-]{0,39}$/))) return { out: USAGE, code: 2 };
   const root = resolve(folder);
   const text = existsSync(join(root, "showcase.json")) ? readFileSync(join(root, "showcase.json"), "utf8") : null;
   if (text === null) return { out: [`${folder} has no showcase.json.`], code: 2 };
@@ -74,6 +96,22 @@ export async function runRunner(argv: string[]): Promise<{ out: string[]; code: 
     if (command === "verify") {
       const report = await verifyShowcase(actor, showcase, checked.expanded, ctx);
       return { out: argv.includes("--json") ? [JSON.stringify(report, null, 2)] : verifyLines(report), code: report.ok ? 0 : 1 };
+    }
+    if (command === "run") {
+      // check (done above), then apply (which reads the live Showcase back), then verify, then a link for each made-up person: the first
+      // failure ends it with its own plain message. The link is the one `signin` makes, for each person of each Workspace.
+      const built = await applyShowcase(actor, showcase, checked.expanded, ctx);
+      const verified = built.verified ?? (await verifyShowcase(actor, showcase, checked.expanded, ctx));
+      const out = [...reportLines(built), ...verifyLines(verified)];
+      if (!verified.ok) return { out: [...out, "The built Showcase differs from the file, so no visit links are printed."], code: 1 };
+      const minutesText = flag(argv, "--minutes");
+      const site = (process.env.ZIFFR_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+      out.push("Visit links (each opens once; do not share them):");
+      for (const p of peopleToVisit(checked.expanded)) {
+        const link = await makeShowcaseLink(actor, { showcase, workspaceSlug: p.workspace, email: p.email.replace(/\.invalid$/i, `.${showcase}.invalid`), ...(minutesText === undefined ? {} : { minutes: Number(minutesText) }) });
+        out.push(`  ${p.workspace} / ${p.name} (${p.role}): ${site}/showcase/enter?t=${link.token}`);
+      }
+      return { out, code: 0 };
     }
     const report = command === "apply" ? await applyShowcase(actor, showcase, checked.expanded, ctx) : await resetShowcase(actor, showcase, checked.expanded, ctx);
     return { out: [...reportLines(report), ...(report.verified ? verifyLines(report.verified) : [])], code: 0 };

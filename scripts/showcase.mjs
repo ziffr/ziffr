@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 
-if (["apply", "reset", "teardown", "verify", "signin"].includes(args[0] ?? "")) {
+if (["apply", "reset", "teardown", "verify", "signin", "run", "doctor"].includes(args[0] ?? "")) {
   const { createServer } = await import("vite");
   const server = await createServer({
     root, configFile: false, appType: "custom", logLevel: "error",
@@ -23,6 +23,11 @@ if (["apply", "reset", "teardown", "verify", "signin"].includes(args[0] ?? "")) 
     code = c;
   } finally {
     await server.close();
+  }
+  // `run --conformance`: after a clean run, the browser check (needs the app built and running; scripts/showcase-conformance.sh sets it up).
+  if (args[0] === "run" && args.includes("--conformance") && code === 0) {
+    const rest = ["--as", "--id", "--today"].flatMap((f) => (args.includes(f) ? [f, args[args.indexOf(f) + 1]] : []));
+    code = spawnSync("node", ["scripts/showcase-conformance.mjs", args[1], "--skip-apply", ...rest], { cwd: root, stdio: "inherit" }).status ?? 1;
   }
   process.exit(code);
 }

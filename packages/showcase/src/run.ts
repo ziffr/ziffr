@@ -6,11 +6,12 @@ import { join, resolve, sep } from "node:path";
 import { checkShowcaseText, type CheckResult } from "./check.js";
 import { explain } from "./explain.js";
 import { vocabulary } from "./vocabulary.js";
+import { EXAMPLES, newFolder } from "./wrapper.js";
 
 /** What a command printed and how it ended: 0 when all is well, 1 when the file has mistakes, 2 when it was misused. */
 export type RunResult = { out: string[]; code: number };
 
-const USAGE = ["Usage:", "  showcase check <folder> [--json]   every mistake in the folder's showcase.json, at once", "  showcase vocabulary [--json]       every closed list a file may use", "  showcase explain <folder>          what the file will build, in plain words"];
+const USAGE = ["Usage:", "  showcase check <folder> [--json]   every mistake in the folder's showcase.json, at once", "  showcase vocabulary [--json]       every closed list a file may use", "  showcase explain <folder>          what the file will build, in plain words", `  showcase new <folder> [--from ${EXAMPLES.join("|")}]   a new folder made from an example, with a TODO brief`, "  showcase run <folder> --as <admin email> [--id <id>] [--conformance]   check, build, verify, then print each made-up person's visit link (needs the database)", "  showcase doctor [--as <admin email>]   what is ready and what is not (needs the database)"];
 
 /** Reads the folder's showcase.json; logo files are read only from the folder, never from outside it. */
 function readFolder(folder: string): { text: string; readFile: (p: string) => Uint8Array | undefined } | string {
@@ -50,6 +51,12 @@ function mistakeLines(folder: string, result: CheckResult): string[] {
 
 /** Runs the command with its arguments (without `node` and the script). */
 export function run(args: string[]): RunResult {
+  if (args[0] === "new") {
+    const from = args.indexOf("--from") >= 0 ? args[args.indexOf("--from") + 1] : "fund";
+    const folder = args[1];
+    if (!folder || folder.startsWith("--") || args.length > (args.indexOf("--from") >= 0 ? 4 : 2)) return { out: USAGE, code: 2 };
+    return newFolder(folder, from ?? "fund");
+  }
   const json = args.includes("--json");
   const [command, folder, ...rest] = args.filter((a) => a !== "--json");
   if (command === "vocabulary" && folder === undefined) {

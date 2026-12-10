@@ -7,3 +7,4 @@ export { ShowcaseFileSchema, showcaseJsonSchema, type ExpandedShowcase, type Sho
 export { defaultOwner, metricOwner, resolveShares, type ResolvedShare } from "./owners.js";
 export { run,type RunResult } from "./run.js";
 export { LIMITS, SHAPES, SOURCES, SHAPE_MEANING, SHOWCASE_FORMAT, vocabulary, WORKSPACE_LIMIT, type Shape } from "./vocabulary.js";
+export { doctorLines, EXAMPLES, newFolder, peopleToVisit, scaffoldBrief, scaffoldFile, type DoctorFacts, type VisitPerson } from "./wrapper.js";
