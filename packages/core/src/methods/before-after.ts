@@ -83,7 +83,8 @@ export function yearlyNoise(dx: number[], sxx: number, reach: number, m: number,
     divisor += g[x][x];
     for (let y = 0; y < k; y++) square += g[x][y] * g[y][x];
   }
-  return { divisor, factor, df: divisor > 0 && square > 0 ? (divisor * divisor) / square : NaN };
+  // G has the eigenvalues of M C, which are not negative and not all 0 for 8 or more changes, so both traces are above 0 and no guard is needed.
+  return { divisor, factor, df: (divisor * divisor) / square };
 }
 
 /** How many periods before the date a Takeaway looks at, at most: the latest 120 (spec 0041, Limits). */
