@@ -425,6 +425,8 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `suspendPartner` (showcase-service.ts): the Showcase service's ownership layer (spec 0101); its API comes with the admin API tickets, closed here
 - `deletePartner` (showcase-service.ts): the Showcase service's ownership layer (spec 0101); its API comes with the admin API tickets, closed here
 - `writeShowcaseHistory` (showcase-history.ts): called by the Showcase Runner only, and refuses any Workspace that is not a Showcase; never an API route
+- `makeAccessWord` (showcase-word.ts): a command-line step for Installation Admins (`pnpm showcase word`), never an API route
+- `revokeAccessWord` (showcase-word.ts): a command-line step for Installation Admins (`pnpm showcase revoke-word`), never an API route
 - `makeShowcaseLink` (showcase-visit.ts): a command-line step for Installation Admins (`pnpm showcase signin`), never an API route
 - `installLicense` (license.ts): the License page in the Installation admin area (spec 0087); an Installation Admin uploads the file, no program does
 - `tipsResults` (tips-results.ts): counts of Tips sent and done, on the Installation Admin's Usage page (spec 0091); Installation administration, never a key

@@ -102,6 +102,7 @@ const OUTSIDE: readonly string[] = [
   "auth-actions:signOut",
   "auth-actions:switchWorkspace",
   "showcase/actions:switchShowcaseViewer",
+  "showcase/actions:openShowcaseWithWord",
   "first-steps/actions:makeWorkspace",
   "first-steps/actions:saveAnswers",
   "first-steps/actions:savePicks",

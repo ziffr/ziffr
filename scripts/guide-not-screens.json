@@ -1,6 +1,7 @@
 {
   "_kinds": ["internal", "redirect-only", "api", "demo-only"],
   "apps/web/src/app/phone-notice/page.tsx": { "kind": "internal", "reason": "the notice the phone block rewrites to (off by default); the guide describes it in ticket 3 of #1915, which removes this line" },
+  "apps/web/src/app/showcase/page.tsx": { "kind": "internal", "reason": "the Showcase front page where a visitor types an Access Word: only on an Installation set up to show Showcases (off and 404 otherwise), not part of the product people use" },
   "apps/web/src/app/guide/page.tsx": { "kind": "internal", "reason": "the user guide itself" },
   "apps/web/src/app/guide/[chapter]/page.tsx": { "kind": "internal", "reason": "the user guide itself" },
   "apps/web/src/app/use-pack/[ref]/page.tsx": { "kind": "internal", "reason": "the guided Pack set-up is switched off until spec 0068's last ticket (#1347), which describes it in the guide and removes this line" },
