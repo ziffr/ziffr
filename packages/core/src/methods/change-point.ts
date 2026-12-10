@@ -132,8 +132,8 @@ export function changePoint(points: Point[], span: Span): ChangePoint | NoChange
   const lineMisses = rows.map((_r, i) => ({ x: Number(xs[i].num), miss: sub(ys[i], lineAt(i < k ? left : right, xs[i])) }));
   const carry = Math.min(1, Math.max(0, ONE_LINE_WEIGHT * carryOf(misses) + (1 - ONE_LINE_WEIGHT) * carryOf(lineMisses)));
   const effective = 4 + ((n - 4) * (1 - carry)) / (1 + carry);
-  // Where the misses carry over, the gain must also beat the bar on the fewer periods, in logs: -ln(SSE₁ ÷ SSE₀) · (effective − 4) > 2 · ln(20 · tries); with none the exact decision above stands as it is.
-  const found = clears && (carry === 0 || -Math.log(nearest(div(sse, one.sse))) * (effective - 4) > 2 * Math.log(ONE_IN * tries));
+  // Where the misses carry over, the gain must also beat the bar on the fewer periods, in logs: -ln(SSE₁ ÷ SSE₀) · (effective − 4) > 2 · ln(20 · tries); with none (effective = n) it is the plain rule again, so it is only ever stricter than the exact decision above, which still has to hold.
+  const found = clears && -Math.log(nearest(div(sse, one.sse))) * (effective - 4) > 2 * Math.log(ONE_IN * tries);
   const result = {
     carries: carriesOver(misses),
     effective,
