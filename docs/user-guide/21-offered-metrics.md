@@ -42,7 +42,7 @@ Nothing. A Guest of the target, a View Link, an Access Key and a Personal Webhoo
 
 The number goes dark where it was used: Dashboard widgets and Analyses say it is no longer offered, and Heads-ups on it stop. A Snapshot taken earlier keeps its own copy of the number, for the target's members only.
 
-A saved analysis, or a result pinned as a widget on Analyze, keeps working with the inputs that are left and says "n of m inputs used", without naming the one that went. A deck goes dark only on the slides that used the number.
+A saved analysis, or a result pinned as a widget on Analyze, keeps working with the inputs that are left and says "n of m inputs used", without naming the one that went. Guests, View Links and keys get nothing of a pinned analysis over offered numbers, and its title is always the general question, never an offered Metric's name. A deck goes dark only on the slides that used the number.
 
 An Alert set on an offered number works for as long as the Offer stands. When the Offer ends the Alert stops with it.
 

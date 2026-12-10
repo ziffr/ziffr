@@ -63,3 +63,9 @@ describe("a saved run", () => {
     expect(everywhere(/runPicker\([^)]*saved:\s*true/)).toEqual(allowed);
   });
 });
+
+describe("the one reader of a pinned recipe", () => {
+  it("is called by pinned-analysis.ts and the widget body alone, in the core and in the web app", () => {
+    expect(everywhere(/readPinned\(/).map((f) => f.slice(Math.max(f.indexOf("apps/web"), f.indexOf("packages/core")))).sort()).toEqual(["apps/web/src/views/analysis-body.tsx", "packages/core/src/pinned-analysis.ts"]);
+  });
+});

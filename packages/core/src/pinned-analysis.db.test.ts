@@ -5,12 +5,13 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused, type KeyActor } from "./actor";
 import { actorForSecret, createAccessKey } from "./access-keys";
-import { getDashboardWithKey } from "./api-dashboards";
+import { addWidgetWithKey, getDashboardWithKey, listDashboardsWithKey } from "./api-dashboards";
 import { runPicker } from "./analysis-picker";
 import { createViewLink, openViewLink } from "./view-links";
 import { placeWidget, saveToPool, updateWidget } from "./dashboards";
 import { db } from "./db";
 import { offeredTiles } from "./offered-dashboards";
+import { readOfferedMetrics } from "./offered-metrics";
 import { must, offeredSetup, SECRET_NAME, type OfferedSetup } from "./test/offered-fixtures";
 import { openSnapshot, showSnapshot, takeSnapshot } from "./snapshots";
 import { openOne } from "./sealed-columns";
@@ -148,7 +149,7 @@ describe("the title of a pinned analysis", () => {
     const bySource = await row(await placeWidget(s.mine, s.board, { ...spec(mixed(s)), title: "From Source dept" } as never));
     expect(bySource.title).not.toContain("Source dept");
     // Control: words of the person's own that name nothing offered stay.
-    const own = await row(await placeWidget(s.mine, s.board, { ...spec(mixed(s)), title: "Board pack check" } as never));
+    const own = await row(await placeWidget(s.mine, s.board, { ...spec({ entry: "usual", slots: { metric: [s.own.id] }, settings: {} }), title: "Board pack check" } as never));
     expect(own.title).toBe("Board pack check");
     // A rename cannot put the name back.
     await updateWidget(s.mine, placed.id, { title: `Now about ${SECRET_NAME}` });
@@ -184,5 +185,68 @@ describe("a pooled pinned analysis", () => {
     await expect(saveToPool(s.mine, spec({ entry: "matrix", slots: { metrics: ids }, settings: {} }), "Too many")).rejects.toBeInstanceOf(Refused);
     // Control: twelve are fine.
     await saveToPool(s.mine, spec({ entry: "matrix", slots: { metrics: ids.slice(0, 12) }, settings: {} }), "Twelve");
+  });
+});
+
+describe("the title of a pinned analysis, strictly", () => {
+  it("is the generic question for any text over an offered input (accents, other forms, parts of words, spaces), and kept over own inputs only", async () => {
+    const s = await live();
+    const generic = (await row(await placeWidget(s.mine, s.board, { ...spec(mixed(s)), title: SECRET_NAME } as never))).title;
+    for (const typed of ["Zébra pipeline", "Zebra\u00a0pipeline", "ZEBRA   PIPELINE", "Z e b r a", "Alder Revenue", "Source", "dept sales", "Pipeline", "Zeb"]) {
+      const w = await row(await placeWidget(s.mine, s.board, { ...spec(mixed(s)), title: typed } as never));
+      expect(w.title).toBe(generic);
+    }
+    const nfd = await row(await placeWidget(s.mine, s.board, { ...spec(mixed(s)), title: "Zebra pipeline".normalize("NFD") } as never));
+    expect(nfd.title).toBe(generic);
+    const own = await row(await placeWidget(s.mine, s.board, { ...spec({ entry: "usual", slots: { metric: [s.own.id] }, settings: {} }), title: "Zebra pipeline check" } as never));
+    expect(own.title).toBe("Zebra pipeline check");
+  });
+});
+
+describe("the settings of a pinned analysis", () => {
+  it("keep the recipe and the display flags only: text a browser adds is dropped on placing, saving and changing", async () => {
+    const s = await live();
+    const crafted = { analysis: mixed(s), window: 6, headline: "H", footnote: "F", kicker: "K", subline: "S", source: "Zebra", note: "N", panels: [{}], callouts: [{}], highlight: "x", period: "p" };
+    const check = (w: Widget) => {
+      expect(Object.keys(w.settings).sort()).toEqual(["analysis", "window"]);
+      expect(JSON.stringify(w.settings)).not.toContain("Zebra");
+    };
+    const id = await placeWidget(s.mine, s.board, { type: "spec", template: "analysis", metricIds: [], settings: crafted as never });
+    check(await row(id));
+    await updateWidget(s.mine, id, { settings: { ...crafted, headline: "Again" } as never });
+    check(await row(id));
+    await saveToPool(s.mine, { type: "spec", template: "analysis", metricIds: [], settings: crafted as never }, "Pooled");
+    check(await row(await pooled()));
+  });
+});
+
+describe("who reads a pinned analysis", () => {
+  it("is never an Access Key: it places none, and reads none of an offered input, nor its name, through the dashboard calls", async () => {
+    const s = await live();
+    const day = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+    await placeWidget(s.mine, s.board, { ...spec(mixed(s)), title: SECRET_NAME } as never);
+    const secret = (await createAccessKey(s.mine, { name: "K", scopes: ["metrics:read", "dashboards:read", "dashboards:write"], expiresOn: day })).secret;
+    const key = (await actorForSecret(secret)) as KeyActor;
+    await expect(addWidgetWithKey(key, s.board, { view: "analysis", metrics: [], title: "x" } as never)).rejects.toThrow();
+    const seen = JSON.stringify([await getDashboardWithKey(key, s.board), await listDashboardsWithKey(key)]);
+    expect(seen).not.toContain(SECRET_NAME);
+    expect(seen).not.toContain("Source dept");
+    expect(seen).not.toContain(`"id":${s.metric.id},`);
+    expect(seen).not.toContain("takeaway");
+  });
+
+  it("is a Stand-in by its own membership only: a member's reading for a member, nothing for one who is a Guest", async () => {
+    const s = await live();
+    const w = await row(await placeWidget(s.mine, s.board, spec(mixed(s))));
+    const ids = widgetMetricIds(w.metric_ids, w.settings);
+    const standIn = await s.person("member");
+    const outsider = await s.person("guest");
+    for (const id of [standIn, outsider]) {
+      const own = (await must(db().from("metrics").insert({ slug: `m-${id.slice(2, 10)}`, name: "Own", owner_id: s.member, workspace_id: s.target, unit: "", format: "number", decimals: 0, period: "month", submission_rule: "overwrite", polarity: "higher", sources: ["web_form"] }).select("id").single()))! as { id: number };
+      await must(db().from("tokens").insert({ code: `tk-test-${id}`, metric_id: own.id, submitter_id: s.member, stand_in_id: id }));
+    }
+    expect(JSON.stringify(await offeredTiles(s.actor(standIn), ids, "member"))).toBe(JSON.stringify(await offeredTiles(s.mine, ids, "member")));
+    expect((await offeredTiles(s.actor(outsider, "guest"), ids, "member"))![s.metric.id]).toEqual({ state: "not_available" });
+    expect((await readOfferedMetrics(s.actor(outsider, "guest"), ids, "member"))[s.metric.id] ?? null).toBeNull();
   });
 });
