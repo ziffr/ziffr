@@ -13,7 +13,12 @@ import { assertInstallationAdmin, isInstallationAdmin, recordInstallationEvent, 
 import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
 
 /** Who acts: the person, and the Partner they act for (from their key; ignored where the one implicit Partner stands). */
-export type ShowcaseServiceActor = InstallationActor & { partnerId?: string | null };
+export type ShowcaseServiceActor = InstallationActor & {
+  partnerId?: string | null;
+  /** Set only by `showcaseKeyActor` (showcase-keys.ts) for a person who comes with a Showcase Key: the key's scopes, the one
+   * Showcase it is limited to, and that it is a key (which may make no key and manage no person). Never taken from a request. */
+  viaKey?: { scopes: string[]; onlyShowcase: string | null };
+};
 /** A Showcase Partner as its Admins and the Installation's Admins see it. */
 export type ShowcasePartner = { id: string; slug: string; name: string; status: "active" | "suspended"; maxShowcases: number };
 /** A Showcase's record: whose it is is not shown, since only its Partner's people read it. */
@@ -54,6 +59,13 @@ export async function partnersAreHosted(): Promise<boolean> {
   return ["true", "1", "yes"].includes(String(data?.value ?? "").trim().toLowerCase());
 }
 
+/** An Installation Admin; for a person who comes with a key, the plain check (a key carries no second factor, and its maker's
+ * rights are looked up again on every call). */
+async function installationAdminHere(actor: ShowcaseServiceActor): Promise<boolean> {
+  if (actor.viaKey) return isInstallationAdmin(actor);
+  return assertInstallationAdmin(actor).then(() => true, () => false);
+}
+
 async function switchedOn(): Promise<void> {
   if (!(await showcasesAreOn())) throw new ShowcaseRefused("Showcases are switched off on this Installation (ZIFFR_SHOWCASES).");
 }
@@ -74,7 +86,7 @@ async function resolve(actor: ShowcaseServiceActor): Promise<{ partner: PartnerR
   await switchedOn();
   if (!PERSON(actor?.personId)) throw new ShowcaseRefused(NO_ACCESS);
   if (!(await partnersAreHosted())) {
-    await assertInstallationAdmin(actor).catch(() => { throw new ShowcaseRefused(NO_ACCESS); });
+    if (!(await installationAdminHere(actor))) throw new ShowcaseRefused(NO_ACCESS);
     return { partner: await implicitPartner(), roles: new Set<ShowcaseRole>(["admin", "builder"]) };
   }
   if (typeof actor.partnerId !== "string" || !UUID.test(actor.partnerId)) throw new ShowcaseRefused(NO_ACCESS);
@@ -83,10 +95,7 @@ async function resolve(actor: ShowcaseServiceActor): Promise<{ partner: PartnerR
   const { data: held } = await db().from("showcase_partner_people").select("role").eq("partner_id", actor.partnerId).eq("person_id", actor.personId);
   const roles = new Set<ShowcaseRole>((held ?? []).map((r) => r.role as ShowcaseRole));
   // An Installation Admin may administer any Partner (suspend, tear down, add its first Admin) without being its person.
-  if (!roles.size && (await isInstallationAdmin(actor))) {
-    await assertInstallationAdmin(actor).catch(() => { throw new ShowcaseRefused(NO_ACCESS); });
-    roles.add("admin");
-  }
+  if (!roles.size && (await isInstallationAdmin(actor)) && (await installationAdminHere(actor))) roles.add("admin");
   if (!roles.size) throw new ShowcaseRefused(NO_ACCESS);
   // A suspended Partner builds nothing, changes nothing and makes nothing; its people still get this one answer.
   if ((partner as PartnerRow).status !== "active") throw new ShowcaseRefused("This Partner is suspended.");
@@ -94,8 +103,11 @@ async function resolve(actor: ShowcaseServiceActor): Promise<{ partner: PartnerR
 }
 
 /** As `resolve`, and the actor must hold the role (an Admin is a Builder for the Partner's Showcases, so it passes "builder" too). */
-async function gate(actor: ShowcaseServiceActor, need: ShowcaseRole) {
+async function gate(actor: ShowcaseServiceActor, need: ShowcaseRole, scope?: "showcase:read" | "showcase:build" | "showcase:words") {
   const r = await resolve(actor);
+  // A key manages no person and no key (spec 0101 decision 7), and holds only what its scopes say.
+  if (actor.viaKey && need === "admin") throw new ShowcaseRefused("Only a Showcase Admin may do this.");
+  if (actor.viaKey && scope && !actor.viaKey.scopes.includes(scope)) throw new ShowcaseRefused("This key may not do this.");
   if (need === "admin" && !r.roles.has("admin")) throw new ShowcaseRefused("Only a Showcase Admin may do this.");
   if (need === "builder" && !r.roles.has("builder") && !r.roles.has("admin")) throw new ShowcaseRefused("Only a Showcase Builder or Admin may do this.");
   return r;
@@ -226,13 +238,14 @@ export async function listPartnerPeople(actor: ShowcaseServiceActor): Promise<{ 
 
 /** The actor's Partner, for a screen that names it. */
 export async function myPartner(actor: ShowcaseServiceActor): Promise<ShowcasePartner> {
-  return asPartner((await gate(actor, "builder")).partner);
+  return asPartner((await gate(actor, "builder", "showcase:read")).partner);
 }
 
 /** Makes the record of a Showcase for the actor's Partner, within its quota. The name is the Partner's own; the id the database
  * sees is made from it by the database. A name the Partner already uses is refused. Builders and Admins. */
 export async function createShowcase(actor: ShowcaseServiceActor, name: string): Promise<ShowcaseRecord> {
-  const { partner } = await gate(actor, "builder");
+  const { partner } = await gate(actor, "builder", "showcase:build");
+  if (actor.viaKey?.onlyShowcase) throw new ShowcaseRefused("This key is limited to one Showcase and makes no new one.");
   const n = checkedName(name);
   if (partner.slug.length + 1 + n.length > 40) throw new Refused("That name is too long: with the Partner's prefix a Showcase's id may have 40 characters.");
   const { count } = await db().from("showcases").select("id", { count: "exact", head: true }).eq("partner_id", partner.id);
@@ -247,15 +260,18 @@ export async function createShowcase(actor: ShowcaseServiceActor, name: string):
 
 /** The Partner's Showcases, by name. Builders and Admins see all of them. */
 export async function listShowcases(actor: ShowcaseServiceActor): Promise<ShowcaseRecord[]> {
-  const { partner } = await gate(actor, "builder");
-  const { data } = await db().from("showcases").select(COLUMNS).eq("partner_id", partner.id).order("name");
+  const { partner } = await gate(actor, "builder", "showcase:read");
+  let q = db().from("showcases").select(COLUMNS).eq("partner_id", partner.id);
+  // A key limited to one Showcase sees that one only.
+  if (actor.viaKey?.onlyShowcase) q = q.eq("name", actor.viaKey.onlyShowcase);
+  const { data } = await q.order("name");
   return (data ?? []).map(asRecord);
 }
 
 /** One Showcase of the Partner. Another Partner's, or none, is ShowcaseNotFound: the same answer. */
 export async function getShowcase(actor: ShowcaseServiceActor, name: string): Promise<ShowcaseRecord> {
-  const { partner } = await gate(actor, "builder");
-  if (typeof name !== "string" || !NAME.test(name)) throw new ShowcaseNotFound();
+  const { partner } = await gate(actor, "builder", "showcase:read");
+  if (typeof name !== "string" || !NAME.test(name) || (actor.viaKey?.onlyShowcase && actor.viaKey.onlyShowcase !== name)) throw new ShowcaseNotFound();
   const { data } = await db().from("showcases").select(COLUMNS).eq("partner_id", partner.id).eq("name", name).maybeSingle();
   if (!data) throw new ShowcaseNotFound();
   return asRecord(data);
@@ -264,8 +280,8 @@ export async function getShowcase(actor: ShowcaseServiceActor, name: string): Pr
 /** Deletes the record of one Showcase of the Partner, once it is torn down (through the Runner, with the id
  * `showcaseIdForRunner` gives): while Workspaces or an Organisation still carry its id, it is refused. Another Partner's, or none, is ShowcaseNotFound. */
 export async function deleteShowcase(actor: ShowcaseServiceActor, name: string): Promise<void> {
-  const { partner } = await gate(actor, "builder");
-  if (typeof name !== "string" || !NAME.test(name)) throw new ShowcaseNotFound();
+  const { partner } = await gate(actor, "builder", "showcase:build");
+  if (typeof name !== "string" || !NAME.test(name) || (actor.viaKey?.onlyShowcase && actor.viaKey.onlyShowcase !== name)) throw new ShowcaseNotFound();
   const { data, error } = await db().from("showcases").delete().eq("partner_id", partner.id).eq("name", name).select("id");
   const plain = plainRefusal(error);
   if (plain) throw new Refused(plain);
@@ -277,9 +293,15 @@ export async function deleteShowcase(actor: ShowcaseServiceActor, name: string):
 /** The id the Runner and the database know a Showcase of the actor's Partner by, after the Partner check. The only way to it:
  * a Runner call for a Partner's Showcase takes this and nothing the caller typed. ShowcaseNotFound for another's or none. */
 export async function showcaseIdForRunner(actor: ShowcaseServiceActor, name: string): Promise<string> {
-  const { partner } = await gate(actor, "builder");
-  if (typeof name !== "string" || !NAME.test(name)) throw new ShowcaseNotFound();
+  const { partner } = await gate(actor, "builder", "showcase:build");
+  if (typeof name !== "string" || !NAME.test(name) || (actor.viaKey?.onlyShowcase && actor.viaKey.onlyShowcase !== name)) throw new ShowcaseNotFound();
   const { data } = await db().from("showcases").select("showcase_id").eq("partner_id", partner.id).eq("name", name).maybeSingle();
   if (!data) throw new ShowcaseNotFound();
   return data.showcase_id as string;
 }
+
+/** The one gate for the people who make and check Showcase Keys (showcase-keys.ts): switched on, the Partner there and active, the
+ * person's role in it, looked up now. */
+export const resolveShowcaseActor = resolve;
+/** As `resolveShowcaseActor`, and the actor must hold the role; a key's scopes and one-Showcase limit are checked too. */
+export const showcaseGate = gate;
