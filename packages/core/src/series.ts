@@ -30,7 +30,8 @@ export function buildSeries(metrics: Metric[], observations: Observation[], targ
     if (totals?.aims && m.total!.targets === "parts") totals.aims[m.id] = made?.targets ?? [];
   }
   for (const m of metrics.filter((x) => !x.total)) {
-    bySlug[m.slug] = m.formula ? derivedSeries(m, m.formula, metrics, raw, goals) : [...(raw[m.slug] ?? new Map())].map(([period, value]) => ({ period, value })).sort((a, b) => a.period.localeCompare(b.period));
+    // A calculated Metric over offered numbers is not worked out here: its values are stored (calculated-values.ts), so it reads like any other.
+    bySlug[m.slug] = m.formula && !m.uses_offered_inputs ? derivedSeries(m, m.formula, metrics, raw, goals) : [...(raw[m.slug] ?? new Map())].map(([period, value]) => ({ period, value })).sort((a, b) => a.period.localeCompare(b.period));
   }
   return bySlug;
 }

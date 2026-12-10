@@ -5,7 +5,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { assertScope, Forbidden, Refused, type Actor, type KeyActor, type FeedActor } from "./actor";
 import { missingAskedPeriod } from "./asked-periods";
-import { visibleMetricIds } from "./access";
+import { visibleToPrograms } from "./access";
 import { db } from "./db";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
@@ -68,7 +68,7 @@ export type ApiSubmissionResult =
 async function sendingTo(actor: Actor | KeyActor, slug: string) {
   const metrics = await getMetrics(actor.workspaceId);
   const metric = metrics.find((m) => m.slug === String(slug));
-  if (!metric || !(await visibleMetricIds(actor.workspaceId, actor.personId, metrics)).has(metric.id)) throw new Forbidden();
+  if (!metric || !(await visibleToPrograms(actor.workspaceId, actor.personId, metrics)).has(metric.id)) throw new Forbidden();
   // The creator's own Token, not one they hold as a Stand-in: a key acts as its creator only.
   const { data: tokens } = await db().from("tokens").select("code").eq("workspace_id", actor.workspaceId).eq("metric_id", metric.id).eq("submitter_id", actor.personId).is("stands_in_for", null).order("id").limit(1);
   // A key that may only submit learns nothing it could not send: not which Metrics its creator sees, not a value

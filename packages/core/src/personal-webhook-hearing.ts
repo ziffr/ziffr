@@ -6,7 +6,7 @@
 // the Workspace's switch and the person's place again, and answers with the facts the message may be built from.
 // Also here: the Metrics a person picks, stored only after they were seen to be the person's to see.
 import { Forbidden, type Actor } from "./actor";
-import { getGroups, threadReader, visibleMetricIds } from "./access";
+import { getGroups, threadReader, visibleToPrograms } from "./access";
 import { db } from "./db";
 import { personalWebhookMayRun } from "./personal-webhook-state";
 import { openRows } from "./sealed-columns";
@@ -67,7 +67,7 @@ export async function personalWebhookMayHear(person: Actor, event: PersonalEvent
     if (action.assignee_id !== person.personId && action.asker_id !== person.personId) return null;
     const metric = metrics.find((m) => m.id === action.metric_id);
     if (!metric) return null;
-    const visible = await visibleMetricIds(ws, person.personId, metrics);
+    const visible = await visibleToPrograms(ws, person.personId, metrics);
     const can = threadReader(person.personId, await getGroups(ws), (id) => metrics.find((m) => m.id === id)?.owner_id, ws, visible);
     if (!can(action as never)) return null;
     return { kind: "action", action, metric };
@@ -77,7 +77,7 @@ export async function personalWebhookMayHear(person: Actor, event: PersonalEvent
   const metric = metrics.find((m) => m.id === metricId);
   // An Alert may be on a Derived Metric (it fires when its inputs change); the value events are for the Metrics themselves.
   if (!metric || metric.archived_at || (metric.formula && event.type !== "alert.fired")) return null;
-  if (!(await visibleMetricIds(ws, person.personId, metrics)).has(metric.id)) return null;
+  if (!(await visibleToPrograms(ws, person.personId, metrics)).has(metric.id)) return null;
   return { kind: "value", metric, period };
 }
 
@@ -97,7 +97,7 @@ export async function checkedPickedMetrics(person: Actor, raw: unknown, current:
   const fresh = ids.filter((id) => !current.includes(id));
   if (fresh.length) {
     const metrics = await getMetrics(person.workspaceId);
-    const seen = await visibleMetricIds(person.workspaceId, person.personId, metrics);
+    const seen = await visibleToPrograms(person.workspaceId, person.personId, metrics);
     for (const id of fresh) if (!seen.has(id) || !metrics.some((m) => m.id === id && !m.archived_at && !m.formula)) throw new Forbidden("That Metric was not found.");
   }
   return ids;

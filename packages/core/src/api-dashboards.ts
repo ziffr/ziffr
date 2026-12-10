@@ -6,7 +6,7 @@
 // it makes is a Version that names the key, so the owner can see it and restore what came before.
 import { isDisplayPeriod, type DisplayPeriod } from "./display-periods";
 import { assertCan, assertScope, Forbidden, type Actor, type KeyActor, creatorOf } from "./actor";
-import { visibleDashboards, visibleMetricIds } from "./access";
+import { visibleDashboards, visibleToPrograms } from "./access";
 import { audit } from "./audit-log";
 import { createDashboardFromTemplate, listDashboardTemplates } from "./dashboard-templates";
 import { createDashboard, MAX_INTRO, placeWidget, removeWidget, saveDashboardText, updateWidget } from "./dashboards";
@@ -83,7 +83,7 @@ async function asKey<T>(actor: KeyActor, fn: (creator: Actor) => Promise<T>): Pr
 /** The Metrics the creator sees, by slug and by id. */
 async function seenMetrics(actor: Pick<Actor, "workspaceId" | "personId">) {
   const metrics = await getMetrics(actor.workspaceId);
-  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  const seen = await visibleToPrograms(actor.workspaceId, actor.personId, metrics);
   const visible = metrics.filter((m) => seen.has(m.id));
   return { bySlug: new Map(visible.map((m) => [m.slug, m])), byId: new Map(visible.map((m) => [m.id, m])) };
 }

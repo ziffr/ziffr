@@ -10,6 +10,7 @@
 import { hashToken } from "./link-token";
 import { db } from "./db";
 import { randomBytes } from "node:crypto";
+import { assertGuestMayHold, sharesClosedToGuest } from "./derived-offered";
 
 /** What a held invitation keeps of a person of the file. */
 export type ImportPlan = {
@@ -73,8 +74,21 @@ export async function applyImportPlan(workspaceId: string, personId: string, rol
     inWorkspace("metrics", plan.shares.filter((s) => s.type === "metric").map((s) => s.id)),
   ]);
   const chunks = <T>(rows: T[]) => Array.from({ length: Math.ceil(rows.length / 500) }, (_, i) => rows.slice(i * 500, i * 500 + 500));
-  for (const part of chunks(groups.map((g) => ({ group_id: g, user_id: personId, workspace_id: ws })))) await db().from("group_members").upsert(part);
-  const shares = [...dashboards.map((id) => ["dashboard", id] as const), ...decks.map((id) => ["deck", id] as const), ...metricShares.map((id) => ["metric", id] as const)];
+  // A Guest is given no Group and no Share that holds a calculated Metric over offered numbers for members only: those are left out, the rest stays (spec 0104 ticket 5, gate c).
+  // Any doubt leaves a row out.
+  let groupIds = groups;
+  let shareList = [...dashboards.map((id) => ({ type: "dashboard" as const, id })), ...decks.map((id) => ({ type: "deck" as const, id })), ...metricShares.map((id) => ({ type: "metric" as const, id }))];
+  if (role === "guest") {
+    const allowed: number[] = [];
+    for (const g of groups) { try { await assertGuestMayHold(ws, personId, [g]); allowed.push(g); } catch { /* left out */ } }
+    groupIds = allowed;
+    try {
+      const shut = await sharesClosedToGuest(ws, shareList);
+      shareList = shareList.filter((s) => !shut.has(`${s.type}:${s.id}`));
+    } catch { shareList = []; }
+  }
+  for (const part of chunks(groupIds.map((g) => ({ group_id: g, user_id: personId, workspace_id: ws })))) await db().from("group_members").upsert(part);
+  const shares = shareList.map((s) => [s.type, s.id] as const);
   for (const part of chunks(shares.map(([type, id]) => ({ object_type: type, object_id: id, user_id: personId, role: "viewer", workspace_id: ws })))) await db().from("shares").insert(part);
   for (const part of chunks(submits.map((m) => ({ code: `tk-${randomBytes(18).toString("base64url")}`, metric_id: m, submitter_id: personId })))) await db().from("tokens").insert(part);
   // Ownership moves only from the Owner who imported (never from someone who took a Metric over since).
