@@ -18,16 +18,13 @@ const SEASONS: Partial<Record<Span, { length: number; at: number; slope: number 
 // The place in the year of a period given by its first day: the month 0 to 11, or the quarter 0 to 3.
 const placeOf = (period: string, length: number) => (length === 12 ? Number(period.slice(5, 7)) - 1 : Math.floor((Number(period.slice(5, 7)) - 1) / 3));
 
-// Least squares of y on the columns (the design is a list of rows): the residuals, or null where the columns are not independent.
-function residualsOf(rows: number[][], y: number[]): number[] | null {
+// Least squares of y on the columns (the design is a list of rows): the residuals. The columns must be independent: the callers' designs are (see seasonTakenOut).
+function residualsOf(rows: number[][], y: number[]): number[] {
   const p = rows[0].length;
   // The normal equations (X'X) b = X'y, with y appended as the last column of the augmented matrix.
   const m = Array.from({ length: p }, (_, i) => Array.from({ length: p + 1 }, (_, j) => rows.reduce((s, r, k) => s + r[i] * (j < p ? r[j] : y[k]), 0)));
   for (let c = 0; c < p; c++) {
-    let best = c;
-    for (let r = c + 1; r < p; r++) if (Math.abs(m[r][c]) > Math.abs(m[best][c])) best = r;
-    if (!(Math.abs(m[best][c]) > 1e-9)) return null;
-    [m[c], m[best]] = [m[best], m[c]];
+    // No row swap: X'X of independent columns is positive definite, which Gaussian elimination takes in order without losing accuracy.
     for (let r = 0; r < p; r++) {
       if (r === c) continue;
       const f = m[r][c] / m[c][c];
@@ -63,12 +60,12 @@ export function seasonTakenOut(series: Point[][], span: Span): { series: Point[]
   const out: number[][] = [];
   for (const [i, m] of finite.entries()) {
     const y = periods.map((p) => m.get(p)!);
+    // Never singular: the trend column is centred and differs between the periods of one place in the year (at least two each), so neither design is.
     const [flat, left] = [residualsOf(trend, y), residualsOf(full, y)];
-    if (!flat || !left) return null;
     if (i < 2) {
       const [sse0, sse1] = [sumSquares(flat), sumSquares(left)];
-      // A series that is exactly its trend and pattern has nothing left over: its F is not finite, and it has a pattern when the pattern explained something.
-      const f = sse1 === 0 ? (sse0 > 0 ? Infinity : 0) : (sse0 - sse1) / (L - 1) / (sse1 / df);
+      // A series that is exactly its trend and pattern has nothing left over: F is then Infinity (the pattern explained something) or NaN (nothing to explain), which `>=` reads as a pattern or none.
+      const f = (sse0 - sse1) / (L - 1) / (sse1 / df);
       if (!(f >= season.at + season.slope / df)) return null;
     }
     out.push(left);

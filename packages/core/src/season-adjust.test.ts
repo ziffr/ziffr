@@ -10,6 +10,21 @@ const season = (n: number, f: (k: number) => number) => months("2020-01", Array.
 const wave = (k: number) => 8 * Math.sin((2 * Math.PI * k) / 12 + 0.7);
 
 describe("seasonTakenOut", () => {
+  it("reads a pattern that is exact to the last digit as a pattern, and a flat line as none, on quarters", () => {
+    const q = (f: (k: number) => number) => Array.from({ length: 12 }, (_, k) => ({ period: `${2020 + Math.floor(k / 4)}-${String(1 + 3 * (k % 4)).padStart(2, "0")}-01`, value: f(k) }));
+    expect(seasonTakenOut([q((k) => [1, 3, 2, 5][k % 4]), q((k) => [4, 1, 7, 2][k % 4])], "quarter")?.removed).toBe(4);
+    expect(seasonTakenOut([q(() => 4), q(() => 9)], "quarter")).toBeNull();
+  });
+  it("takes the pattern out of a third series too, without asking it to have one", () => {
+    const z = normalsOf(3);
+    const out = seasonTakenOut([season(36, wave), season(36, (k) => 2 * wave(k) + 1), season(36, () => 50 + z())], "month");
+    expect(out?.series).toHaveLength(3);
+  });
+  it("gives null for a constant pair and for a pair of exact patterns without a trend", () => {
+    expect(seasonTakenOut([season(36, () => 7), season(36, () => 7)], "month")).toBeNull();
+    const steps = (k: number) => 3 * (k % 12);
+    expect(seasonTakenOut([season(36, steps), season(36, (k) => 2 * steps(k) + 1)], "month")?.removed).toBe(12);
+  });
   it("leaves nothing of an exact trend plus yearly pattern", () => {
     const out = seasonTakenOut([season(36, (k) => 100 + 0.6 * k + wave(k)), season(36, (k) => 5 - 0.2 * k + 2 * wave(k + 3))], "month");
     expect(out?.removed).toBe(12);
