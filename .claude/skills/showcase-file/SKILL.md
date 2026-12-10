@@ -18,11 +18,25 @@ Use this mode when the person says "interview me" or "grill me", or has no brief
 1. Read the questions (the core ones are listed under "The core questions" below, from `brief-questions.ts` of the package; `showcase questions --json` has the follow-ups, the suggested answers per sector and what to look for in research text). They are in the order to ask. The follow-ups (`askIf`) apply only when an earlier answer says so (more than one Workspace, outside partners, a regulated business).
 2. If the person pastes research text (a website, call notes), read it first and pre-fill every answer it gives (`research` says what to look for). Say what you took from it, ask them to confirm those in one go, and then ask only about the gaps.
 3. Ask one question at a time, in its plain words. With each question, offer the recommended answer for the sector closest to theirs (`suggested`) so they can say "yes" or change a word. Say in a few words why you ask (`why`).
-4. Challenge a vague answer once, with the question's `challenge` or your own: "What range is normal for OEE, and what would a bad month look like?" A number needs a unit, a range and a bad month; a threshold needs a value and a direction.
-5. Skip a follow-up whose condition is not met. Skip a core question the research text already answers fully. Stop when you know enough to write all eight sections; do not ask for the sake of asking.
-6. Play the brief back in about 10 lines (one for each section) and ask the person to confirm or correct it.
-7. Only then write `brief.md` into the folder (`showcase new <folder> --from <closest example>` makes the folder). Use these section headings, in this order: `Who they are`, `Workspaces`, `People`, `Numbers that matter`, `The story`, `Who decides, Alerts and reports`, `Look`, `Connections (intent only)`.
-8. Only after the person confirms the brief, draft `showcase.json` (the Steps above), run `showcase check <folder>` until it is clean, run `showcase explain <folder>`, and hand the folder over to run: `showcase run`.
+4. The dialog is 15 topics, not a count of questions (the list is `BRIEF_TOPICS` in `brief-questions.ts`). Say where you are: "Topic 3 of 15: The key numbers". A topic is done when it has yielded a checkable requirement or a recorded open question. Questions are short, concrete, one idea each. Restate what you heard and ask for a yes. Answer in the person's language and switch when they do. If they say "get this one right", go deeper on that topic.
+5. A vague answer gets at most three follow-ups per topic, never a long loop: (1) a different angle, with an example or a choice; (2) an easier question, a plain A-or-B or one real example from last month; (3) the exits: "not finally decided", "postponed", "waiting on someone", or "use a default for now". The exit the person takes becomes an open question. Then move on.
+6. Skip a follow-up whose condition is not met. Skip a core question the research text already answers fully. Stop when every topic is done; do not ask for the sake of asking.
+7. Theme from the web: look up the company's own site on your side (the server never fetches anything) for its colours, fonts and logo. Show the pick in the dialog (accent, text and background colours, the font set, the logo) and build only after the person agrees. Save the logo into the folder as an image (PNG or JPEG, at most 150 KB). Check the contrast of text on its background (aim for 4.5 to 1), adjust a colour that fails and say so in a one-line comment. Without a logo, use the company's initials. The Showcase carries a real company's trademark, so it stays private behind its Access Word: never share it or put it in a public repository.
+8. Play the brief back in about 10 lines (one per section) and the requirements one by one: each as R1, R2 and so on, with its level (must, should, nice), read back and confirmed. Everything left open becomes O1, O2 and so on, each with a reason (unclear, postponed, waiting-on-someone, decided-later), an owner, an optional date and the assumption the file uses meanwhile, marked as a guess.
+9. Only then write `brief.md` into the folder (`showcase new <folder> --from <closest example>` makes the folder). Use these section headings, in this order: `Who they are`, `Workspaces`, `People`, `Numbers that matter`, `The story`, `Who decides, Alerts and reports`, `Look`, `Connections (intent only)`. End it with the numbered requirements and the numbered open questions.
+10. Only after the person confirms the brief, draft `showcase.json` (the Steps above) with a `brief` block that repeats the requirements, the open questions and a coverage map, run `showcase check <folder>` until it is clean, run `showcase explain <folder>`, and hand the folder over to run: `showcase run`.
+
+### The brief block and the coverage map
+
+`brief` in the file holds `version: 1`, `requirements` (`{id: "R1", text, level}`), `openQuestions` (`{id: "O1", text, reason, owner, date, assumption}`) and `coverage`: one line per requirement `{ref: "R1", results: ["workspaces[0].metrics[2]"]}`, or `{ref: "R7", gap: "the format cannot express this, because ..."}` when the format has no place for it. Name every gap and its reason; do not hide one. Then `check` is an error for a requirement with no coverage line or a result that points at nothing. It is never an error for an open question; it only warns when one names no assumption. An open question's coverage line points at where the file uses its guess.
+
+### How each number arrives
+
+For each group of Metrics, state the channel and the schedule: a Metric's `source` and `submittedBy`, a `connectors` entry with a `schedule`, or a `feeds` entry. All of it is intent in a Showcase: every message stays in the Outbox. In a file with a `brief`, `check` warns (it does not fail) for a Metric of which nothing is said. Calculated Metrics need nothing.
+
+### Calculated Metrics
+
+Make a number that is worked out from others a Derived Metric or a Total, not a plain number with made-up values, so it can never disagree with its inputs. Examples: gross margin `{gross-profit} / {revenue}`; scrap rate `{scrapped-parts} / {produced-parts}`; permit headroom `{permit-limit} - {emissions}`; a fund-wide ARR as a Total of the companies' ARR. `check` does not compare the values of a plain ratio with its inputs (not reliable enough); you do, before you hand over.
 
 Rules of the interview: never invent a real person, company, address or figure (every address ends in `.invalid`; made-up names only); a suggested answer is a suggestion, not an answer, until the person agrees; WhatsApp is not a stored channel, so Telegram stands in; an offered Metric on a widget (`"<workspace>/<metric>"`) passes `check` and `explain`, but the Runner does not build it yet (spec 0100), so say so and keep the chart in the sending Workspace. A person without Claude gets the same questions from `showcase new <folder> --interview` (writes `brief-interview.md`).
 
@@ -88,6 +102,8 @@ Format: `ziffr.showcase/1`. Shapes (what a generated series does): `steady-growt
 - asking days: every-day, weekdays, monday, friday, month-end
 - answer channels: slack, mail, web_form, api, telegram, teams
 - approval outcomes: approved, sent-back, waiting
+- requirement levels: must, should, nice
+- open question reasons: unclear, postponed, waiting-on-someone, decided-later
 
 ## The core questions
 
@@ -103,25 +119,28 @@ Ask them in this order (the follow-ups and the suggested answers: `showcase ques
 **People**
 4. Who is in each Workspace: roles, how many people, who owns what and who sees what? Challenge a vague answer: Who is the Owner, and who must not see the money? A short list of titles is enough: I make up the names.
 5. Who reports each number, and by which channel: Slack, Teams, Telegram, mail, a web form, the API or a spreadsheet import? Challenge a vague answer: If they use WhatsApp: the format has no WhatsApp value, so Telegram stands in. Which channel does each role use most?
-6. Is it internal only, or do outside partners (suppliers, customers, an auditor, a regulator) look at or report numbers?
+6. For each group of numbers: how does each one reach Ziffr (channel) and how often (schedule)? Challenge a vague answer: Who or what knows the number first, and how often does it change? Pick one: a person answers a question, or a system sends it.
+7. Is it internal only, or do outside partners (suppliers, customers, an auditor, a regulator) look at or report numbers?
 
 **Numbers that matter**
-7. What are the three numbers that keep them awake at night? Challenge a vague answer: Name three, not ten. If you say "everything": which one would you check first on a Monday morning?
-8. For each of the three: what range is normal, and what would a bad month look like? Challenge a vague answer: What range is normal for it, and what would a bad month look like? A number with a unit, please: percent, days, minutes, euros.
+8. What are the three numbers that keep them awake at night? Challenge a vague answer: Name three, not ten. If you say "everything": which one would you check first on a Monday morning?
+9. For each of the three: what range is normal, and what would a bad month look like? Challenge a vague answer: What range is normal for it, and what would a bad month look like? A number with a unit, please: percent, days, minutes, euros.
+10. Which of these numbers are worked out from others: margins, rates, ratios, totals? Challenge a vague answer: Which two numbers does it divide, or which numbers does it add up? Name the inputs, not the result.
 
 **The story**
-9. What is the story the numbers tell: a problem site, a partner getting worse, an audit coming, a turnaround? Challenge a vague answer: Who is the problem, who is the benchmark and who is recovering? One sentence each.
+11. What is the story the numbers tell: a problem site, a partner getting worse, an audit coming, a turnaround? Challenge a vague answer: Who is the problem, who is the benchmark and who is recovering? One sentence each.
 
 **Who decides, Alerts and reports**
-10. Which numbers are mission-critical, and at what level should an Alert fire? Challenge a vague answer: At exactly what value, and is it "below" or "above"? A line without a number is not an Alert.
-11. Who has to approve which figures, and who stands in when someone is away? Challenge a vague answer: Is anything stuck or sent back at the moment? One stuck Approval makes the story visible.
-12. Which Dashboards and Decks should exist, and what does the monthly report show?
+12. When should people be reminded for a number that is not in yet, and who is told when it stays late? Challenge a vague answer: How many days before or after the due date, and who is told? A day count and a name or a role, please.
+13. Which numbers are mission-critical, and at what level should an Alert fire? Challenge a vague answer: At exactly what value, and is it "below" or "above"? A line without a number is not an Alert.
+14. Who has to approve which figures, and who stands in when someone is away? Challenge a vague answer: Is anything stuck or sent back at the moment? One stuck Approval makes the story visible.
+15. Which Dashboards and Decks should exist, and what does the monthly report show?
 
 **Look**
-13. What should it look like: colour, font and a logo? (Made up: never a real brand.) Challenge a vague answer: A colour as a hex value, and one of the font sets from `showcase vocabulary`. I draw an original mark.
+16. What should it look like: colour, font and a logo? (Made up: never a real brand.) Challenge a vague answer: A colour as a hex value, and one of the font sets from `showcase vocabulary`. I draw an original mark.
 
 **Connections (intent only)**
-14. What would a person connect by hand, if this were real: chat tools, a spreadsheet, a system, a Feed?
+17. What would a person connect by hand, if this were real: chat tools, a spreadsheet, a system, a Feed?
 
 ## Checklist before you hand over
 

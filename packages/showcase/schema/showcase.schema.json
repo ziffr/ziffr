@@ -78,6 +78,157 @@
       },
       "additionalProperties": false
     },
+    "brief": {
+      "description": "The confirmed requirements and open questions of the brief, and where the file covers each. The Runner ignores it; `check` refuses a requirement the map leaves uncovered.",
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1,
+          "description": "The version of this block; 1."
+        },
+        "requirements": {
+          "description": "The numbered requirements the person confirmed.",
+          "maxItems": 150,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^R[1-9][0-9]{0,2}$",
+                "description": "R1, R2, ...: its number in the brief, never reused."
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 280,
+                "description": "What must be so, in one plain sentence the person confirmed."
+              },
+              "level": {
+                "type": "string",
+                "enum": [
+                  "must",
+                  "should",
+                  "nice"
+                ],
+                "description": "must, should or nice."
+              },
+              "topic": {
+                "description": "The brief topic it came from, such as arrival or alerts.",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,39}$"
+              }
+            },
+            "required": [
+              "id",
+              "text",
+              "level"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "openQuestions": {
+          "description": "The numbered open questions, each with the guess used meanwhile.",
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^O[1-9][0-9]{0,2}$",
+                "description": "O1, O2, ...: its number in the brief, never reused."
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 280,
+                "description": "The question that is still open."
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "unclear",
+                  "postponed",
+                  "waiting-on-someone",
+                  "decided-later"
+                ],
+                "description": "Why it is open: unclear, postponed, waiting-on-someone or decided-later."
+              },
+              "owner": {
+                "description": "Who must answer it, a person or a role.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "date": {
+                "description": "By when it is to be answered.",
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "assumption": {
+                "description": "The guess the file uses until it is answered. A guess, never a fact.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 280
+              },
+              "topic": {
+                "description": "The brief topic it came from.",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,39}$"
+              }
+            },
+            "required": [
+              "id",
+              "text",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "coverage": {
+          "description": "The coverage map: every requirement has a line with results or a named gap; an open question has one naming its assumption.",
+          "maxItems": 250,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string",
+                "pattern": "^[RO][1-9][0-9]{0,2}$",
+                "description": "The requirement (R1) or open question (O1) this line covers."
+              },
+              "results": {
+                "description": "Where in the file it is built: places such as workspaces[0].metrics[2]. Each must exist.",
+                "minItems": 1,
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "pattern": "^[a-z][A-Za-z0-9]{0,39}(\\[[0-9]{1,4}\\]|\\.[a-z][A-Za-z0-9]{0,39})*$"
+                }
+              },
+              "gap": {
+                "description": "Instead of results: what the format cannot express yet, and why. Named, never hidden.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 280
+              }
+            },
+            "required": [
+              "ref"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "additionalProperties": false
+    },
     "mode": {
       "description": "Only showcase (made-up people and numbers) exists for now.",
       "type": "string",

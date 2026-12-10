@@ -6,7 +6,7 @@ import { join, resolve, sep } from "node:path";
 import { buildState } from "./build-state.js";
 import { BRIEF_QUESTIONS, SECTION_HEADINGS } from "./brief-questions.js";
 import { checkShowcaseText, type CheckResult } from "./check.js";
-import { mistakeLines } from "./mistake-lines.js";
+import { mistakeLines, warningLines } from "./mistake-lines.js";
 import { explain } from "./explain.js";
 import { githubAnnotations } from "./github-format.js";
 import { diffPlans, plan, planText, type ShowcasePlan } from "./plan.js";
@@ -119,8 +119,8 @@ export function run(args: string[]): RunResult {
     if (typeof result === "string") return { out: [result], code: 2 };
     if (command === "check") {
       if (github) return { out: githubAnnotations(`${folder}/showcase.json`, result.mistakes), code: result.ok ? 0 : 1 };
-      if (json) return { out: [JSON.stringify({ ok: result.ok, mistakes: result.mistakes }, null, 2)], code: result.ok ? 0 : 1 };
-      return result.ok ? { out: [`${folder}/showcase.json is a valid Showcase File.`], code: 0 } : { out: mistakeLines(`${folder}/showcase.json`, result), code: 1 };
+      if (json) return { out: [JSON.stringify({ ok: result.ok, mistakes: result.mistakes, warnings: result.warnings }, null, 2)], code: result.ok ? 0 : 1 };
+      return result.ok ? { out: [`${folder}/showcase.json is a valid Showcase File.`, ...warningLines(`${folder}/showcase.json`, result)], code: 0 } : { out: mistakeLines(`${folder}/showcase.json`, result), code: 1 };
     }
     if (!result.ok || !result.expanded) return { out: ["The file has mistakes, so it cannot be explained yet. Run showcase check first.", ...mistakeLines(`${folder}/showcase.json`, result)], code: 1 };
     if (command === "handover") {
