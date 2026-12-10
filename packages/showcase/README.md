@@ -11,6 +11,7 @@ pnpm showcase new <folder> [--from fund|kestrel-precision|boreal-chemicals|alpen
 pnpm showcase run <folder> --as <admin email> [--id <id>]     # the drafting loop: check, build, read back, print a visit link for each made-up person; no browser
 pnpm showcase gate <folder> --as <admin email> [--id <id>]    # the last step before sharing: run, then the browser check of the built app (exit 1 on any difference)
 pnpm showcase doctor                                          # why a run would not start: facts only, never a key
+pnpm showcase repo check [<root>] [--json|--format github]   # ziffr-showcase.yml at the repository root: folders exist, ids short and unique, no secret
 pnpm showcase vocabulary                                      # every closed list the file may use
 pnpm showcase explain <folder>                                # what it builds, and the connections only a person can make
 pnpm showcase apply <folder> --as <admin email> [--id <id>]   # build or update it (Installation Admin; needs ZIFFR_SHOWCASES on)

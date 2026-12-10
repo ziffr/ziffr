@@ -7,6 +7,8 @@ import { buildState } from "./build-state.js";
 import { BRIEF_QUESTIONS, SECTION_HEADINGS } from "./brief-questions.js";
 import { checkShowcaseText, type CheckResult } from "./check.js";
 import { explain } from "./explain.js";
+import { githubAnnotations } from "./github-format.js";
+import { checkRepoConfig, folderProblem, REPO_CONFIG_FILE } from "./repo-config.js";
 import { handover } from "./handover.js";
 import { vocabulary } from "./vocabulary.js";
 import { EXAMPLES, newFolder } from "./wrapper.js";
@@ -14,7 +16,7 @@ import { EXAMPLES, newFolder } from "./wrapper.js";
 /** What a command printed and how it ended: 0 when all is well, 1 when the file has mistakes, 2 when it was misused. */
 export type RunResult = { out: string[]; code: number };
 
-const USAGE = ["Usage:", "  showcase check <folder> [--json]   every mistake in the folder's showcase.json, at once", "  showcase vocabulary [--json]       every closed list a file may use", "  showcase handover <folder>         writes handover.md: the customer-facing document, from the verified file (never the brief, seeds or comments)", "  showcase explain <folder>          what the file will build, in plain words", `  showcase new <folder> [--from ${EXAMPLES.join("|")}] [--interview]   a new folder made from an example, with a TODO brief (--interview adds brief-interview.md: the questions as a checklist)`, "  showcase questions [--json]        the interview questions that build a brief, in the order to ask them", "  showcase run <folder> --as <admin email> [--id <id>]   check, build, verify, then print each made-up person's visit link; no browser (needs the database)", "  showcase gate <folder> --as <admin email> [--id <id>]   run, then the browser check of the built app: the last step before a Showcase is shared (exit 1 on any difference)", "  showcase doctor [--as <admin email>]   what is ready and what is not (needs the database)"];
+const USAGE = ["Usage:", "  showcase check <folder> [--json]   every mistake in the folder's showcase.json, at once", "  showcase check <folder> --format github   the same as GitHub annotations", "  showcase repo check [<root>] [--json] [--format github]   ziffr-showcase.yml at the repository root: every folder exists and holds a showcase.json, ids are short and unique, no secret", "  showcase vocabulary [--json]       every closed list a file may use", "  showcase handover <folder>         writes handover.md: the customer-facing document, from the verified file (never the brief, seeds or comments)", "  showcase explain <folder>          what the file will build, in plain words", `  showcase new <folder> [--from ${EXAMPLES.join("|")}] [--interview]   a new folder made from an example, with a TODO brief (--interview adds brief-interview.md: the questions as a checklist)`, "  showcase questions [--json]        the interview questions that build a brief, in the order to ask them", "  showcase run <folder> --as <admin email> [--id <id>]   check, build, verify, then print each made-up person's visit link; no browser (needs the database)", "  showcase gate <folder> --as <admin email> [--id <id>]   run, then the browser check of the built app: the last step before a Showcase is shared (exit 1 on any difference)", "  showcase doctor [--as <admin email>]   what is ready and what is not (needs the database)"];
 
 /** Reads the folder's showcase.json; logo files are read only from the folder, never from outside it. */
 function readFolder(folder: string): { text: string; readFile: (p: string) => Uint8Array | undefined } | string {
@@ -52,6 +54,37 @@ function mistakeLines(folder: string, result: CheckResult): string[] {
   return out;
 }
 
+/** `showcase repo check`: reads ziffr-showcase.yml at the root and asks the disk only whether each named folder holds a plain showcase.json inside the root. */
+function repoCheck(rootArg: string, json: boolean, github: boolean): RunResult {
+  const root = resolve(rootArg);
+  const configPath = join(root, REPO_CONFIG_FILE);
+  const info = lstatSync(configPath, { throwIfNoEntry: false });
+  if (!info || !info.isFile()) return { out: [`${rootArg} has no ${REPO_CONFIG_FILE} (a plain file).`], code: 2 };
+  const result = checkRepoConfig(readFileSync(configPath, "utf8"), {
+    hasShowcase: (folder) => {
+      if (folderProblem(folder)) return false;
+      const dir = resolve(root, folder);
+      if (dir !== root && !dir.startsWith(root + sep)) return false;
+      // A folder or file that is a link could point outside the repository: it does not count.
+      let at = root;
+      for (const part of folder === "." ? [] : folder.split("/")) {
+        at = join(at, part);
+        const st = lstatSync(at, { throwIfNoEntry: false });
+        if (!st || !st.isDirectory()) return false;
+      }
+      const file = lstatSync(join(dir, "showcase.json"), { throwIfNoEntry: false });
+      return !!file && file.isFile();
+    },
+  });
+  if (github) return { out: githubAnnotations(REPO_CONFIG_FILE, result.mistakes), code: result.ok ? 0 : 1 };
+  if (json) return { out: [JSON.stringify({ ok: result.ok, mistakes: result.mistakes }, null, 2)], code: result.ok ? 0 : 1 };
+  if (result.ok) return { out: [`${REPO_CONFIG_FILE} is valid: ${result.config!.showcases.length} Showcase${result.config!.showcases.length === 1 ? "" : "s"}.`], code: 0 };
+  const out: string[] = [];
+  for (const m of result.mistakes) out.push(`${REPO_CONFIG_FILE}${m.line ? `:${m.line}` : ""}  ${m.path}`, `  ${m.message}`, `  Fix: ${m.fix}`);
+  out.push(`${result.mistakes.length} mistake${result.mistakes.length === 1 ? "" : "s"}.`);
+  return { out, code: 1 };
+}
+
 /** Runs the command with its arguments (without `node` and the script). */
 export function run(args: string[]): RunResult {
   if (args[0] === "new") {
@@ -67,7 +100,12 @@ export function run(args: string[]): RunResult {
     return { out: [s.stale ? `stale: ${s.reason}` : `fresh: ${s.reason}`], code: s.stale ? 1 : 0 };
   }
   const json = args.includes("--json");
-  const [command, folder, ...rest] = args.filter((a) => a !== "--json");
+  const fi = args.indexOf("--format");
+  const github = fi >= 0 && args[fi + 1] === "github";
+  if (fi >= 0 && !github) return { out: USAGE, code: 2 };
+  const plain = args.filter((a, i) => a !== "--json" && !(fi >= 0 && (i === fi || i === fi + 1)));
+  if (plain[0] === "repo" && plain[1] === "check" && plain.length <= 3) return repoCheck(plain[2] ?? ".", json, github);
+  const [command, folder, ...rest] = plain;
   if (command === "questions" && folder === undefined) {
     if (json) return { out: [JSON.stringify(BRIEF_QUESTIONS, null, 2)], code: 0 };
     return { out: BRIEF_QUESTIONS.map((q, i) => `${i + 1}. [${SECTION_HEADINGS[q.section]}] ${q.question}${q.askIf ? `  (only if: ${q.askIf.says})` : ""}`), code: 0 };
@@ -80,6 +118,7 @@ export function run(args: string[]): RunResult {
     const result = checkFolder(folder);
     if (typeof result === "string") return { out: [result], code: 2 };
     if (command === "check") {
+      if (github) return { out: githubAnnotations(`${folder}/showcase.json`, result.mistakes), code: result.ok ? 0 : 1 };
       if (json) return { out: [JSON.stringify({ ok: result.ok, mistakes: result.mistakes }, null, 2)], code: result.ok ? 0 : 1 };
       return result.ok ? { out: [`${folder}/showcase.json is a valid Showcase File.`], code: 0 } : { out: mistakeLines(folder, result), code: 1 };
     }
