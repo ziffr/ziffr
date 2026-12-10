@@ -220,7 +220,7 @@ function compareWorking(t: Tally, at: string, e: SideWorking, f: SideWorking | u
   t.keys("Stand-ins", `${at}.standIns`, e.standIns, g.standIns);
   t.keys("Away", `${at}.away`, e.away, g.away);
   t.keys("Alerts", `${at}.alerts`, e.alerts, g.alerts);
-  keyed("History prompts", `${at}.history.prompts`, e.prompts, g.prompts, (p) => p.key, (p) => ({ askedAt: p.askedAt, answeredAt: p.answeredAt, source: p.source, reminders: p.reminders }));
+  keyed("History prompts", `${at}.history.prompts`, e.prompts, g.prompts, (p) => p.key, (p) => ({ askedAt: p.askedAt, answeredAt: p.answeredAt, source: p.source, reminders: [...p.reminders].sort() }));
   keyed("History approvals", `${at}.history.approvals`, e.approvals, g.approvals, (a) => a.key, (a) => ({ approver: a.approver, outcome: a.outcome, askedAt: a.askedAt, decidedAt: a.decidedAt }));
   keyed("History threads", `${at}.history.threads`, e.threads, g.threads, (x) => x.key, (x) => ({ kind: x.kind, by: x.by, to: x.to, madeAt: x.madeAt, dueOn: x.dueOn, replies: x.replies, done: x.done }));
   t.one("Nothing sent", `${at}.deliveriesLeftOutbox`, e.sentOut, g.sentOut);
