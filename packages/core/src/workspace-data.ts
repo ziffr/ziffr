@@ -7,6 +7,7 @@ import { workspaceCipher } from "./workspace-keys";
 import { formulaInputs, targetInputs } from "./formula";
 import { buildSeries } from "./series";
 import { yearStartOf } from "./fiscal-year";
+import { workspaceToday } from "./workspace-clock";
 import { withheldDerived } from "./derived-owner";
 import { asTotals, totalParts } from "./total-parts";
 import type { TotalsRead, TotalsReader } from "./totals";
@@ -179,23 +180,24 @@ export async function getAllSeries(ws: string, opts: { points?: number; reader?:
   const condensed = aimed.length ? await (await import("./condensed-values")).condensedFor(ws, aimed) : {};
   const totals = opts.reader && (await totalParts(ws, metrics, opts.reader));
   const yearStart = await yearStartOf(ws);
-  if (only) return { metrics, series: await seriesOnly(ws, metrics, only, targets, yearStart, totals), targets, condensed };
-  if (!opts.points) return { metrics, series: buildSeries(metrics, await getLatestObservations(ws), targets, totals, yearStart), targets, condensed };
+  const today = await workspaceToday(ws);
+  if (only) return { metrics, series: await seriesOnly(ws, metrics, only, targets, yearStart, today, totals), targets, condensed };
+  if (!opts.points) return { metrics, series: buildSeries(metrics, await getLatestObservations(ws), targets, totals, yearStart, today), targets, condensed };
   const inputs = new Set(withInputs(metrics, metrics.filter((m) => m.formula).map((m) => m.id)));
   const rest = metrics.filter((m) => !m.formula && !inputs.has(m.id)).map((m) => m.id);
   const [recent, full] = await Promise.all([
     rest.length ? getRecentObservations(ws, opts.points, rest) : Promise.resolve([]),
     inputs.size ? getLatestObservations(ws, { metricIds: [...inputs] }) : Promise.resolve([]),
   ]);
-  const series = buildSeries(metrics, [...recent, ...full], targets, totals, yearStart);
+  const series = buildSeries(metrics, [...recent, ...full], targets, totals, yearStart, today);
   for (const slug of Object.keys(series)) series[slug] = series[slug].slice(-opts.points);
   return { metrics, series, targets, condensed };
 }
 
 // The series of the Metrics `ids` (already with their inputs) and of no other. A formula or Total outside them would be
 // worked out from part of its inputs, so its series and added-up targets are taken out again.
-async function seriesOnly(ws: string, metrics: Metric[], ids: number[], targets: Record<number, Point[]>, yearStart: YearStart, totals?: TotalsRead) {
-  const series = buildSeries(metrics, ids.length ? await getLatestObservations(ws, { metricIds: ids }) : [], targets, totals, yearStart);
+async function seriesOnly(ws: string, metrics: Metric[], ids: number[], targets: Record<number, Point[]>, yearStart: YearStart, today: string, totals?: TotalsRead) {
+  const series = buildSeries(metrics, ids.length ? await getLatestObservations(ws, { metricIds: ids }) : [], targets, totals, yearStart, today);
   for (const m of metrics.filter((x) => !ids.includes(x.id))) {
     delete series[m.slug];
     delete totals?.aims?.[m.id];
@@ -210,7 +212,7 @@ export async function getSeriesOf(ws: string, metrics: Metric[], ids: number[], 
   const wanted = withInputs(metrics, ids);
   if (!wanted.length) return buildSeries(metrics, []);
   const [values, targets, totals] = await Promise.all([getLatestObservations(ws, { metricIds: wanted, ...window, withHeld: opts.withHeld }), formulaTargets(ws, metrics, wanted), reader ? totalParts(ws, metrics, reader) : undefined]);
-  return buildSeries(metrics, values, targets, totals, await yearStartOf(ws));
+  return buildSeries(metrics, values, targets, totals, await yearStartOf(ws), await workspaceToday(ws));
 }
 
 /** A workspace's Actions, newest first; who may read them is decided in access.ts. */
