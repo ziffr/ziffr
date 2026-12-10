@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 
-if (["apply", "reset", "teardown", "verify", "signin", "run", "gate", "doctor"].includes(args[0] ?? "")) {
+if (["apply", "reset", "teardown", "verify", "signin", "word", "words", "revoke-word", "run", "gate", "doctor"].includes(args[0] ?? "")) {
   const isGate = args[0] === "gate" || (args[0] === "run" && args.includes("--conformance"));
   const runnerArgs = args[0] === "gate" ? ["run", ...args.slice(1)] : args.filter((a) => a !== "--conformance");
   const { createServer } = await import("vite");
