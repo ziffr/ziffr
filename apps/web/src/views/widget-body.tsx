@@ -8,6 +8,8 @@ import { fillSettings } from "@ziffr/core/placeholders";
 import dynamic from "next/dynamic";
 import { NoteBody } from "./note-view";
 import { OfferedTileBody } from "./offered-tile";
+import { drawsOffered } from "@ziffr/core/offered-limits";
+import { overlayData } from "@ziffr/core/offered-overlay";
 import { useSeriesReady } from "@/canvas/series-store";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import { dataAsOf } from "@ziffr/core/snapshot-periods";
@@ -92,19 +94,36 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   if (widget.template === "canvas") return <p className="p-3 text-sm text-muted-foreground">Ziffr no longer draws free layouts. This one is kept as it is.</p>;
   // A Slide Element draws on a slide only (decks/elements); nothing else places one.
   if (widget.template === "slide") return null;
-  // An Offered Metric has its own block of data (never the Workspace's Metrics), drawn as a plain tile, one per Widget.
-  const offeredId = widget.metric_ids.find((id) => data.offered?.[id]);
-  if (offeredId !== undefined && data.offered) return <OfferedTileBody tile={data.offered[offeredId]} numberStyle={data.numberStyle} />;
-  if (ms.length < widget.metric_ids.length) {
+  // An Offered Metric has its own block of data (never the Workspace's Metrics). It is laid over a copy of the data scoped to this
+  // Widget only (spec 0100 decision 3), so the Metric list, search and every other reader still see nothing offered.
+  const offeredIds = widgetMetricIds(widget.metric_ids, widget.settings).filter((id) => data.offered?.[id]);
+  const over = offeredIds.length ? overlayData(data, offeredIds) : null;
+  if (over && (over.problem || !drawsOffered(widget.template) || !over.shown.length)) {
+    const tile = data.offered![offeredIds[0]];
+    if (over.problem) return <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">{over.problem}</div>;
+    // A View that does not draw an Offered Metric as a series (a saved forecast or correlation, say) keeps what it always showed: one tile.
+    // Where the Offer is gone the tile says so in its own words ("Not available", "No longer available").
+    return <OfferedTileBody tile={drawsOffered(widget.template) && tile.state === "available" ? { state: "not_available" } : tile} numberStyle={data.numberStyle} />;
+  }
+  const d = over ? over.data : data;
+  const mm = over ? widget.metric_ids.map((id) => d.metrics.find((x) => x.id === id)).filter((x): x is Metric => !!x) : ms;
+  if (mm.length + (over?.unavailable ?? 0) < widgetMetricIds(widget.metric_ids, widget.settings).length) {
     return <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">No access to this metric. Ask its owner to share it.</div>;
   }
-  const m = ms[0];
+  // Every tile that draws an offered number names its source; a count (never a name) says how many were not served.
+  const framed = (node: React.ReactNode) => over ? (
+    <div className="flex h-full min-h-0 min-w-0 flex-col">
+      <div className="min-h-0 flex-1">{node}</div>
+      <p className="shrink-0 break-words px-3 pb-1 text-[11px] text-muted-foreground">Offered by {over.sources.join(", ")}{over.unavailable ? `. ${over.unavailable} not available` : ""}</p>
+    </div>
+  ) : node;
+  const m = mm[0];
   // A Derived Metric whose inputs are counted by different periods has no value in any period: it says why. So does one
   // without values because a Metric it reads the target of has none to read.
-  const broken = inputsProblem(m, data.metrics) ?? (data.series[m.slug]?.length ? null : targetProblem(m, data.metrics, data.targets));
+  const broken = inputsProblem(m, d.metrics) ?? (d.series[m.slug]?.length ? null : targetProblem(m, d.metrics, d.targets));
   if (broken) return <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">{broken}</div>;
-  if (isDesignedView(widget.template)) return later(<Design design={BUILT_IN_DESIGNS[widget.template]} widget={widget} metrics={ms} data={data} onPointContext={onPointContext} />);
+  if (isDesignedView(widget.template)) return framed(later(<Design design={BUILT_IN_DESIGNS[widget.template]} widget={widget} metrics={mm} data={d} onPointContext={onPointContext} />));
   // A Workspace's View Design: the widget's own checked copy (the core checks it on every save).
   if (widget.template === "design") return widget.settings.design ? later(<DesignBoundary><Design design={widget.settings.design.body} widget={widget} metrics={ms} data={data} onPointContext={onPointContext} /></DesignBoundary>) : <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">This widget has no View Design.</div>;
-  return later(<Story widget={{ ...widget, settings: fillSettings(widget, data) }} data={data} m={m} onRowContext={onRowContext ? (l, p) => onRowContext(m.id, l, p) : undefined} />);
+  return framed(later(<Story widget={{ ...widget, settings: fillSettings(widget, d) }} data={d} m={m} onRowContext={onRowContext ? (l, p) => onRowContext(m.id, l, p) : undefined} />));
 }

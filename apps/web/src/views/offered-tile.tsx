@@ -3,10 +3,11 @@
 // only what an Offer carries (the block is cut on the server), and is never reached while Offers are switched off.
 import { formatValue } from "@ziffr/core/format";
 import type { NumberStyle } from "@ziffr/core/number-style";
+import { OFFERED_WORDS } from "@ziffr/core/offered-limits";
 import type { OfferedTile } from "@ziffr/core/offered-dashboards";
 
 /** The words of a tile that shows no number. */
-const WORDS = { not_available: "Not available", no_longer_available: "No longer available" } as const;
+const WORDS = { not_available: "Not available", no_longer_available: "No longer available", too_many: OFFERED_WORDS.perDashboard } as const;
 
 /** One Offered Metric tile; text wraps so a narrow phone screen never scrolls sideways. */
 export function OfferedTileBody({ tile, numberStyle }: { tile: OfferedTile; numberStyle: NumberStyle }) {
