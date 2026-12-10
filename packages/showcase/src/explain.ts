@@ -2,7 +2,7 @@
 // read what a model wrote before anything is built, and the to-do list of connections only a person can make (spec
 // 0098 "Later" rules 7 and 9: a Showcase never connects anything; the Runner leaves a named list). Pure.
 import { PACK_CATALOG } from "./catalog.generated.js";
-import type { ExpandedShowcase } from "./format.js";
+import { isOfferedRef, widgetMetricNames, type ExpandedShowcase } from "./format.js";
 import { defaultOwner, resolveShares } from "./owners.js";
 import { CONNECTOR_KINDS } from "./vocabulary.js";
 
@@ -38,6 +38,12 @@ export function explain(file: ExpandedShowcase): string[] {
   lines.push(`${plural(people, "made-up person", "made-up people")} written out${generatedCast ? `, and a generated cast with plain role names in ${plural(generatedCast, "Workspace")}` : ""}.`);
   lines.push(`${plural(metrics.length, "Metric")}: ${fromCatalog} from the Metric Catalog${packs.size ? ` (${[...packs].join(", ")})` : ""}, ${metrics.length - fromCatalog} declared. The numbers are made up: ${metrics.filter((m) => m.values).length} Metrics have literal values, the rest follow a seeded shape, so the same file gives the same numbers every time.`);
   lines.push(`${plural(dashboards, "Dashboard")} and ${plural(decks, "Deck")}.`);
+  // A widget that charts what other Workspaces offer is said out loud, with how many numbers (spec 0100 decision 17).
+  const offeredLines = ws.flatMap((w) => ([["Dashboard", w.dashboards], ["Deck", w.decks]] as const).flatMap(([label, list]) => (list ?? []).flatMap((d) => {
+    const refs = [...new Set((d.widgets ?? []).flatMap((x) => widgetMetricNames(x)).filter(isOfferedRef))];
+    return refs.length ? [`The ${label} “${d.name}” of ${w.name} charts ${plural(refs.length, "offered number")} from ${[...new Set(refs.map((r) => r.split("/")[0]!))].slice(0, 6).join(", ")}.`] : [];
+  })));
+  lines.push(...offeredLines.slice(0, 10), ...(offeredLines.length > 10 ? [`and ${offeredLines.length - 10} more with offered numbers.`] : []));
   // Who owns what and who sees what, with the defaults said out loud (a file that says nothing still shows its people their numbers).
   const sharing = ws.map((w) => ({ w, n: resolveShares(w).length })).filter((x) => (x.w.people?.length ?? 0) > 0);
   const own = (w: (typeof ws)[number]) => defaultOwner(w);
