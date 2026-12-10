@@ -116,7 +116,7 @@
 "Too few months to check the yearly pattern against a plain trend, so a plain trend is used."
 "Worked out with a plain trend, over 24 months."
 "This assumes the pattern of the past carries on."
-"Over the last 12 months, the range for the next month would have held 7 of 12 times."
+"Over the last 12 months, the model's own range for the next month would have held 7 of 12 times."
 "This carries the past forward; it is not a promise."
 "Show the numbers"
 "MethodHolt's linear trend"

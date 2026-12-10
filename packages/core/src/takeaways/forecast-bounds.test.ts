@@ -61,9 +61,9 @@ describe("where a range crosses a bound the history never crossed", () => {
 });
 
 describe("the note never disagrees with the range printed beside it", () => {
-  it("says nothing of 0 for orders whose low end is -0.11, printed as 0 (the series that said \"The range goes below 0\" beside \"0 – 5\")", () => {
+  it("says nothing of 0 for orders whose low end is about -0.2, printed as 0 (the series that said \"The range goes below 0\" beside \"0 – 5\")", () => {
     const orders = metric({ slug: "orders", name: "Orders", unit: "", unit_position: "after", format: "number", decimals: 0, aggregation: "sum", polarity: "higher", target_min: null, target_max: null });
-    const t = answer(forecastTakeaway(orders, months("2022-01", [13, 12, 11, 10, 10, 9, 8, 7, 7, 4, 3, 6]), ctx));
+    const t = answer(forecastTakeaway(orders, months("2022-01", [13, 12, 11, 10, 10, 9, 8, 7, 7, 6, 3, 6]), ctx));
     expect(t.range!.lo).toBeLessThan(0);
     expect(t.range!.lo).toBeGreaterThan(-0.5);
     expect(t.range!.text.startsWith("0 – ")).toBe(true);

@@ -117,7 +117,7 @@ describe("a forecast's Takeaway", () => {
     const t = forecastTakeaway(euro, points36, ctx);
     const record = backtest(points36, "month", 12, "holtWinters", TRACK_PERIODS)!;
     expect(record.tested).toBe(12);
-    expect(t.track).toBe(`Over the last 12 months, the range for the next month would have held ${record.inBand} of 12 times.`);
+    expect(t.track).toBe(`Over the last 12 months, the model's own range for the next month would have held ${record.inBand} of 12 times.`);
     const row = (label: string) => t.numbers.find((n) => n.label === label)?.text;
     expect(row("Periods tested")).toBe("12");
     expect(row("Inside the range")).toBe(String(record.inBand));

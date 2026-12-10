@@ -54,13 +54,16 @@ export function seasonalMisses(fit: SeasonalFit, h: number): number[] {
 
 /**
  * The spreads the 80 % ranges are made with, one per period ahead: where the misses allow it, the 4-in-5 miss divided by `Z80` (so that
- * `Z80` spreads either side is the 4-in-5 miss), never smaller than the one before (a range does not narrow as it looks further); else the model's own.
+ * `Z80` spreads either side is the 4-in-5 miss), never smaller than the one before (a range does not narrow as it looks further); else the model's own, also where the 4-in-5 miss is 0 and the model's is not.
  */
 export function calibratedSpreads(modelSd: readonly number[], missesAt: (h: number) => number[]): number[] {
   let before = 0;
   return modelSd.map((model, i) => {
     const miss = fourInFive(missesAt(i + 1));
-    before = miss === null ? model : Math.max(before, miss / Z80);
+    // No misses to read, or all of them zero while the model still has a spread (a jump after a flat run): the model's own, never a range of nothing.
+    const read = miss === null || (miss === 0 && model > 0) ? model : miss / Z80;
+    // A range does not narrow as it looks further, the model's own included.
+    before = Math.max(before, read);
     return before;
   });
 }

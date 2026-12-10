@@ -9,6 +9,8 @@ import { drawsOf, monthly } from "../nightly/sim";
 import { fitHoltWinters, seasonalAhead } from "./holt-winters";
 import { calibratedSpreads, fourInFive, holtMisses, MIN_MISSES, seasonalMisses, WARM_UP } from "./range-calibration";
 import { Z80 } from "./normal-curve";
+import { bestForecast } from "./forecast-choice";
+import { shiftPeriod } from "../periods";
 import { minus, nearest } from "../exact";
 
 const series = (seed: number, n: number) => {
@@ -102,5 +104,20 @@ describe("the spreads of the ranges", () => {
     expect(out[1]).toBeCloseTo(5 / Z80, 12); // 1 / Z80 would narrow
     expect(out[2]).toBe(12); // too few: the model's
     expect(out[3]).toBeCloseTo(20 / Z80, 12);
+  });
+  it("never narrow where the model's own is the smaller of two distances", () => {
+    const out = calibratedSpreads([1, 2], (h) => (h === 1 ? [8, 8, 8, 8] : [1, 1]));
+    expect(out[0]).toBeCloseTo(8 / Z80, 12);
+    expect(out[1]).toBeCloseTo(8 / Z80, 12);
+  });
+  it("keep the model's where every miss is 0 but the model has a spread, and 0 where it has none", () => {
+    expect(calibratedSpreads([5.6, 6], () => [0, 0, 0, 0, 0])).toEqual([5.6, 6]);
+    expect(calibratedSpreads([0, 0], () => [0, 0, 0, 0])).toEqual([0, 0]);
+  });
+  it("gives a range for 29 values of 100 and then 130, not a range of nothing", () => {
+    const pts = Array.from({ length: 30 }, (_, i) => ({ period: shiftPeriod("2021-01-01", "month", i), value: i === 29 ? 130 : 100 }));
+    const best = bestForecast(pts, "month", 12, { seasonal: false })!;
+    for (const p of best.points) expect(p.sd).toBeGreaterThan(0);
+    expect(best.points.map((p) => p.sd)).toEqual(best.points.map((p) => p.modelSd));
   });
 });
