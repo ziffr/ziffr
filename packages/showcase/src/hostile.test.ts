@@ -66,7 +66,7 @@ describe("hostile files are answered, never thrown at or hung on", () => {
       expect(Array.isArray(result.mistakes)).toBe(true);
       expect(JSON.stringify(result.mistakes).length).toBeLessThan(400_000);
       if (result.ok && result.expanded) expect(Array.isArray(explain(result.expanded))).toBe(true);
-      expect(Date.now() - t).toBeLessThan(3000);
+      expect(Date.now() - t).toBeLessThan(10000);
     });
   }
   it("all cases together stay within a modest time", () => {

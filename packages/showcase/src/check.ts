@@ -146,14 +146,23 @@ function logoProblem(bytes: Uint8Array, path: string): string | undefined {
 /** The `{…}` references of Derived formulas that are not the id of a Metric of the Workspace (the Runner turns each id into the stored
  * slug, so a name or another Workspace's Metric makes `apply` fail), each once per formula, with the id it probably means. */
 function wrongFormulaRefs(metrics: Record<string, unknown>[], ids: Set<string>): { at: number; ref: string; dym?: string }[] {
-  return metrics.flatMap((m, at) => {
-    if (typeof m.formula !== "string" || m.key) return [];
+  const out: { at: number; ref: string; dym?: string }[] = [];
+  const idList = [...ids];
+  const guessed = new Map<string, string | undefined>();
+  for (const [at, m] of metrics.entries()) {
+    if (typeof m.formula !== "string" || m.key) continue;
     const refs = [...new Set([...m.formula.matchAll(/\{([^{}]*)\}/g)].map((x) => x[1]).filter((r) => !ids.has(r)))];
-    return refs.map((ref) => {
-      const byName = metrics.find((x) => typeof x.id === "string" && typeof x.name === "string" && x.name.toLowerCase() === ref.toLowerCase());
-      return { at, ref, dym: (byName?.id as string | undefined) ?? didYouMean(ref, [...ids]) };
-    });
-  });
+    for (const ref of refs) {
+      // Only the first mistakes are listed (MAX_MISTAKES_SHOWN), so later ones are not worked out; a word is guessed once.
+      if (out.length >= MAX_MISTAKES_SHOWN) return out;
+      if (!guessed.has(ref)) {
+        const byName = metrics.find((x) => typeof x.id === "string" && typeof x.name === "string" && x.name.toLowerCase() === ref.toLowerCase());
+        guessed.set(ref, (byName?.id as string | undefined) ?? didYouMean(ref, idList));
+      }
+      out.push({ at, ref, dym: guessed.get(ref) });
+    }
+  }
+  return out;
 }
 
 /** The checks that need more than one field: references, uniqueness, combinations. Tolerates a file that is wrong in shape. */
