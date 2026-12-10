@@ -95,7 +95,7 @@ What belongs to a Workspace carries on while someone is blocked: their Workspace
 
 **Health** shows whether this Ziffr does its own work, from what it records anyway.
 
-- **Release**: which release this server runs. Ziffr does not look for newer releases, so the page links to the list on GitHub.
+- **Release**: which release this server runs, with a link to its release notes. Ziffr does not look for newer releases, so the page links to the list on GitHub; the newest release is also named on docs.ziffr.net, in its small file `version.json`. On Ziffr Cloud the footer of every page says "Ziffr" and the release number, linking the same notes.
 - **Messages**: whether mail, Telegram and Slack work, and how replies by email stand: off, not working, working by mailbox or working by forwarding (Teams messages are counted too), how many messages wait to be sent and since when, and how many failed for good in the last 24 hours and 7 days, by channel. A warning appears when a message has been due for more than 30 minutes: check that the clock runs and that the connection works.
 - **Background jobs**: when each last recorded a run, how often it is called, and failed runs of Workflows and Retention in the last 7 days. A job with nothing to do records nothing, so an old time is not a fault by itself. Trial clean-up, unused Workspaces and the monthly usage email record no run.
 

@@ -46,7 +46,7 @@ A line the operator marked as public is also on the sign-in page, above the form
 
 ## Imprint, Privacy notice and Terms
 
-On hosted Ziffr (the Ziffr you reach at ziffr.net) four links sit at the foot of every page: **Imprint**, **Privacy notice**, **Terms** and **Source code**. They are on the sign-in page, in the app, in the demo and on View Link pages, and each opens in a new tab: the first three Ziffr's own pages, the last Ziffr's source on GitHub. Where an account can be created, the sign-in page also says "By signing up you agree to the Terms and the Privacy notice." under the button. A Ziffr that someone runs themselves shows none of this and has no setting for it.
+On hosted Ziffr (the Ziffr you reach at ziffr.net) four links sit at the foot of every page: **Imprint**, **Privacy notice**, **Terms** and **Source code**. They are on the sign-in page, in the app, in the demo and on View Link pages, and each opens in a new tab: the first three Ziffr's own pages, the last Ziffr's source on GitHub. Next to them the footer names the release this Ziffr runs, as "Ziffr" and its number, and links the notes of that release. Where an account can be created, the sign-in page also says "By signing up you agree to the Terms and the Privacy notice." under the button. A Ziffr that someone runs themselves shows none of this and has no setting for it.
 
 ## The demo
 

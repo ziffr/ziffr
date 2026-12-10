@@ -606,6 +606,10 @@ These variables are read by the Docker files, the installer and the scheduler ra
 
 ## Upgrading
 
+<!-- current-release -->
+
+To hear about each release, watch the repository's releases on GitHub (Watch, then Custom, then Releases) or subscribe to the Atom feed, `https://github.com/ziffr/ziffr/releases.atom`. Ziffr never calls home to tell you, so this is how you find out. A script or monitor of your own can read the newest release number from `https://docs.ziffr.net/version.json` (the number, its day and the link to its notes; nothing else). Read "For self-hosters" in the notes before you upgrade.
+
 With Docker: [docker/README.md](../../docker/README.md#upgrading). With your own Supabase project:
 
 Releases are tagged `vX.Y.Z`, and each has its notes on the [Releases page](https://github.com/ziffr/ziffr/releases) ([ADR 0014](../adr/0014-a-release-is-a-tag-on-main.md); versions up to 0.11.0 are in `CHANGELOG.md`). Notes for you are under "For self-hosters" and come first. To upgrade:
