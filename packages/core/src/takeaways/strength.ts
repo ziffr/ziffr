@@ -16,19 +16,24 @@ export const CHANCE_BY_TRIES = [1.959963984540054, 2.241402727604947, 2.39397979
 /** How much more a rank correlation scatters than Pearson's r under no link: a variance of 1.06 ÷ (n − 3) against 1 ÷ (n − 3). */
 export const RANK_SPREAD = 1.06;
 
+// r as the sentences print it (formatNumber(r, 2)): the same rounding of the exact value, with no grouping.
+const PRINTED_R = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
+
 /** The four words a person reads, as keys: strong, moderate, weak and "can't tell from chance". */
 export type StrengthWord = "strong" | "moderate" | "weak" | "cant-tell";
 
-/** The word for a correlation r over `n` pairs; `capped` (a result with a caution) lowers "strong" to "moderate"; `tries` is how
+/** The word for a correlation r (judged on r as printed, to 2 decimals) over `n` pairs; `capped` (a result with a caution) lowers "strong" to "moderate"; `tries` is how
  * many results were looked at to find this one (the best of several lags), which raises the bar chance has to be cleared by. */
 export function strengthOf(r: number, n: number, capped = false, tries = 1): StrengthWord {
   const a = Math.abs(r);
+  // The sentence prints r to 2 decimals, so the steps are judged on that printed value (0.704 is written 0.70 and is "moderate", as an exact 0.70 is); the chance rule below keeps the unrounded r.
+  const shown = Number.isFinite(a) ? Number(PRINTED_R.format(a)) : a;
   // Not a number, or too few pairs for Fisher's z (n − 3 must be at least 1), is no strength at all.
   if (!Number.isFinite(a) || !(n >= 4)) return "cant-tell";
   // A number of looks that is not a whole number from 1 to 7 has no bar to read: no strength is claimed.
   if (!Number.isInteger(tries) || tries < 1 || tries > CHANCE_BY_TRIES.length) return "cant-tell";
   if (Math.atanh(Math.min(a, 1)) * Math.sqrt(n - 3) < CHANCE_BY_TRIES[tries - 1]) return "cant-tell";
-  if (a > STRENGTH.strong) return capped ? "moderate" : "strong";
-  if (a > STRENGTH.moderate) return "moderate";
-  return a > STRENGTH.weak ? "weak" : "cant-tell";
+  if (shown > STRENGTH.strong) return capped ? "moderate" : "strong";
+  if (shown > STRENGTH.moderate) return "moderate";
+  return shown > STRENGTH.weak ? "weak" : "cant-tell";
 }

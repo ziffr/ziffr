@@ -49,15 +49,31 @@ describe("the strength words", () => {
   it("come from one table: above 0.7 strong, above 0.4 moderate, above 0.2 weak, else can't tell, each one step either side", () => {
     expect(STRENGTH).toEqual({ strong: 0.7, moderate: 0.4, weak: 0.2, chance: 1.959963984540054 });
     const word = (r: number) => strengthOf(r, 1000);
-    const next = (x: number) => x + Number.EPSILON * 4;
+    // The steps are judged on r as printed (2 decimals): the first value that prints above the edge is the first above it, and its negative the same.
     const table: [number, StrengthWord, StrengthWord][] = [[0.7, "moderate", "strong"], [0.4, "weak", "moderate"], [0.2, "cant-tell", "weak"]];
     for (const [edge, below, above] of table) {
       expect(word(edge), String(edge)).toBe(below);
-      expect(word(next(edge)), String(edge)).toBe(above);
+      expect(word(edge + 0.0049), String(edge + 0.0049)).toBe(below);
+      expect(word(edge + 0.0051), String(edge + 0.0051)).toBe(above);
+      expect(word(edge + 0.01), String(edge + 0.01)).toBe(above);
       expect(word(-edge), String(-edge)).toBe(below);
-      expect(word(-next(edge)), String(-edge)).toBe(above);
+      expect(word(-(edge + 0.0049)), String(-(edge + 0.0049))).toBe(below);
+      expect(word(-(edge + 0.0051)), String(-(edge + 0.0051))).toBe(above);
     }
     expect([0, 0.19, 1, -1].map(word)).toEqual(["cant-tell", "cant-tell", "strong", "strong"]);
+  });
+  it("never disagrees with the r a sentence prints: the word is the one the printed r (2 decimals) gets, for 20001 values of r", () => {
+    // Independent of the code: the word is read from the written text of r against the table's three edges.
+    const read = (text: string): StrengthWord => (Number(text) > 0.7 ? "strong" : Number(text) > 0.4 ? "moderate" : Number(text) > 0.2 ? "weak" : "cant-tell");
+    const bad: string[] = [];
+    for (let i = -10000; i <= 10000; i++) {
+      const r = i / 10000;
+      const printed = formatNumber(Math.abs(r), 2, "1,234.5");
+      if (strengthOf(r, 1000) !== read(printed)) bad.push(`${r} prints ${printed}`);
+    }
+    expect(bad).toEqual([]);
+    // The case of the review: 0.704 is written 0.70, and 0.70 is moderate wherever it is written.
+    expect([strengthOf(0.704, 1000), strengthOf(0.7, 1000), strengthOf(0.706, 1000)]).toEqual(["moderate", "moderate", "strong"]);
   });
   it("says nothing for a count of pairs that is not a number or under the 4 Fisher's z needs, including a fraction of a pair", () => {
     expect([NaN, 3.99, 3, 0, -5].map((n) => strengthOf(0.99, n))).toEqual(Array(5).fill("cant-tell"));
@@ -190,7 +206,7 @@ describe("the wording", () => {
     "note-what-if-formula": [SAMPLE, "Left out, as the formula of Visits and Price could not be used here."],
     "numbers-method-what-if": [{}, "Each link read from a straight line through the Metrics' history or from a Derived Metric's formula, one after the other"],
     "numbers-change-in": [SAMPLE, "Visits: the change"], "numbers-effect-on": [SAMPLE, "Visits: change"], "numbers-range-on": [SAMPLE, "Visits: likely between"],
-    "numbers-kind-on": [SAMPLE, "Visits: how it is known"], "numbers-kind-worked": [{}, "worked out from a formula"], "numbers-kind-estimated": [{}, "estimated from what has gone together"],
+    "numbers-kind-on": [SAMPLE, "Visits: how it is known"], "numbers-kind-worked": [{}, "worked out from a formula"], "numbers-kind-guess": [{}, "a guess: outside what has been seen"], "numbers-kind-estimated": [{}, "estimated from what has gone together"],
     "numbers-rests-on": [SAMPLE, "Visits: estimated effects it rests on"],
     "moves-effect": [FIT, "When Visits goes up by 1,000, Revenue has gone up by about 2,400 € (likely between 1,800 € and 3,000 €), with Price held the same."],
     "moves-held": [FIT, ", with Price and Cost held the same"],
@@ -360,6 +376,8 @@ describe("the wording", () => {
     "refuse-by-past": [SAMPLE, "That date is not ahead: the latest value is for March 2025."],
     "refuse-no-target": [SAMPLE, "Visits has no Target to reach."],
     "refuse-target-ends": [SAMPLE, "The Target of Visits cannot be read: its lower end is above its upper end, or an end is not a number."],
+    "fc-range-below": [{ name: "Visits", bound: { value: 0, unit: { decimals: 0, unit: "", unit_position: "after" } } }, "The range goes below 0. Visits has never been below 0."],
+    "fc-range-above": [{ name: "Share", bound: { value: 100, unit: { decimals: 0, unit: "%", unit_position: "after" } } }, "The range goes above 100 %. Share has never been above 100 %."],
     "refuse-huge": [SAMPLE, "The values of Visits are too large to look ahead from."],
     "numbers-method-holt": [{}, "Holt's linear trend"], "numbers-method-holt-winters": [{}, "Holt-Winters, additive"],
     "numbers-smoothing": [{}, "Smoothing (level, trend, pattern)"], "numbers-expected": [{}, "Expected"], "numbers-range": [{}, "Likely between"],

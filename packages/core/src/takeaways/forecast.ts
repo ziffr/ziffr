@@ -9,7 +9,7 @@
 import { readSeries } from "../basis";
 import { formatNumber, formatValue, type ValueUnit } from "../format";
 import { HORIZON } from "../forecast";
-import { bestForecast, LATEST_PERIODS } from "../methods/forecast-choice";
+import { bestForecast, LATEST_PERIODS, rangeCrossings } from "../methods/forecast-choice";
 import { SMOOTHING, type SeasonalPoint } from "../methods/holt-winters";
 import { Z80 } from "../methods/normal-curve";
 import { reachChance, type TargetEnds } from "../methods/reach-chance";
@@ -50,7 +50,7 @@ export const maxAhead = (span: Span): number => Math.max(HORIZON[span], SEASON_L
 export type ForecastAsk = { ends?: TargetEnds; by?: string; /** The work allowance to run under instead of the usual (work-bound.ts), for tests of what happens when it is spent. */ allowance?: number };
 
 /** What a forecast reads of a Metric: its name, its period and its unit. */
-export type ForecastMetric = Pick<Metric, "name" | "period"> & ValueUnit;
+export type ForecastMetric = Pick<Metric, "name" | "period"> & Partial<Pick<Metric, "format">> & ValueUnit;
 
 // The wording of a Metric's forecast: each case in the Metric's period, numbers in its unit and the Workspace's Number Style.
 const wordsFor = (metric: ForecastMetric, ctx: TakeawayContext) => (key: CaseKey, slots: Slots = {}) => say(key, { span: metric.period, ...slots }, { style: ctx.style, language: ctx.language, yearStart: ctx.yearStart, result: (v) => formatValue(metric, v, ctx.style) });
@@ -109,6 +109,11 @@ function fitForecastWithin(metric: ForecastMetric, points: Point[], ctx: Takeawa
     const why = best.choice.why === "holt-only" ? "fc-note-start-gap" : best.choice.why === "too-few" ? "fc-note-too-few" : "fc-note-holt-better";
     notes.push(text(why, { pattern }));
   }
+  // Where the range goes past 0 (or 100 %) and no recorded value ever did, say so; the range itself is not cut, as "never was" is not "cannot".
+  const range = { lo: target.value - Z80 * target.sd, hi: target.value + Z80 * target.sd };
+  const crossings = rangeCrossings(points.map((p) => p.value), range, metric.format === "percent" || metric.unit === "%", metric.decimals);
+  if (crossings.below) notes.push(text("fc-range-below", { name: metric.name, bound: { value: 0, unit: metric } }));
+  if (crossings.above) notes.push(text("fc-range-above", { name: metric.name, bound: { value: 100, unit: metric } }));
   return { rows, season, ahead, best, method, target, cautions, notes };
 }
 

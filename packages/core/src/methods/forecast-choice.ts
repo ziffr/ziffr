@@ -5,6 +5,7 @@
 // What is returned is what forecast.ts returns for Holt (points with a ~95 % band, the trend per period, the spread), now with
 // each point's own spread too (Holt's own model: 1 + Σ c(j)² times the one-step variance, not √h), so a range at another level (80 %) and the chance of reaching a Target can be worked out from it,
 // and the choice with the track record that made it.
+import { writeNumber } from "@ziffr/figures";
 import { nearest, times } from "../exact";
 import { forecast, HORIZON, holtSpreadFactor } from "../forecast";
 import type { Span } from "../periods";
@@ -49,4 +50,20 @@ export function bestForecast(all: Point[], span: Span, season: number, opts: { h
  */
 export function withTakeawayBand<P extends { value: number; sd: number }>(points: readonly P[]): (P & { lo: number; hi: number })[] {
   return points.map((p) => ({ ...p, lo: p.value - Z80 * p.sd, hi: p.value + Z80 * p.sd }));
+}
+
+/**
+ * Where a forecast's range goes past a bound that the recorded values never passed: below 0 (any Metric) or, for a percentage, above 100.
+ * This is only said, never acted on: a Metric has no setting for what it cannot be, and "no value was ever below 0" does not mean none can
+ * be (profit, margins and growth rates go negative; a growth rate passes 100 %). The range itself is left as worked out.
+ * The crossing is decided on the ends as they are printed (`decimals` places, the way a value is written), so a note never contradicts the
+ * range beside it: a low end of -0.11 printed as "0" does not go below 0. Pure.
+ */
+export function rangeCrossings(values: readonly number[], range: { lo: number; hi: number }, percent: boolean, decimals: number): { below: boolean; above: boolean } {
+  let [least, most] = [Infinity, -Infinity];
+  for (const v of values) [least, most] = [Math.min(least, v), Math.max(most, v)];
+  // Written with the same routine as the printed range (its rounding and its places); a minus sign appears only where a digit is not 0.
+  // Stryker disable next-line StringLiteral: a style that is not one of the four is written in the first, which is this one, so the text changes nothing
+  const printed = (v: number) => Number(writeNumber(v, decimals, "1,234.5", { group: false, minus: "-" }));
+  return { below: printed(range.lo) < 0 && least >= 0, above: percent && printed(range.hi) > 100 && most <= 100 };
 }

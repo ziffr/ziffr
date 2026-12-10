@@ -712,6 +712,42 @@ describe("whole Takeaways, word for word (golden: any change to a sentence, a fi
   it("beyond what was seen, and a point with no range", () => {
     expect(JSON.stringify(made([ok("Signups", { lo: null, hi: null, beyond: [{ name: "Visits", side: "below", limit: -5, change: false }, { name: "Revenue", side: "above", limit: 30, change: true }] }), ok("Revenue", { lo: null, hi: null, noRange: true })]), null, 1)).toMatchSnapshot();
   });
+  it("says no strength word for a value outside what was seen (a guess with or without a range), only that it is a guess", () => {
+    const t = made([ok("Signups", { lo: null, hi: null, beyond: [{ name: "Visits", side: "below", limit: -5, change: false }] }), ok("Revenue", { lo: null, hi: null, noRange: true })]);
+    if (t.kind !== "answer") throw new Error("answered");
+    expect(t.rows.map((r) => r.kind)).toEqual(["guess", "guess"]);
+    for (const r of t.rows) expect([r.strength, r.strengthText], r.name).toEqual([null, null]);
+    expect([t.strength, t.strengthText]).toEqual([null, null]);
+    expect(t.rows.every((r) => /treat it as a guess/.test(r.sentence))).toBe(true);
+    // Beside a row with a range, the card has no strength word: it must not read stronger than its weakest row, and a guess has none to give.
+    const mixed = made([ok("Signups", { lo: null, hi: null, beyond: [{ name: "Visits", side: "below", limit: -5, change: false }] }), ok("Revenue", { strength: "moderate" })]);
+    expect(mixed.rows.map((r) => r.strength)).toEqual([null, "moderate"]);
+    expect([mixed.strength, mixed.strengthText]).toEqual([null, null]);
+    const strong = made([ok("Signups", { lo: null, hi: null, noRange: true }), ok("Revenue", { strength: "strong" })]);
+    expect([strong.rows.map((r) => r.strength), strong.strength]).toEqual([[null, "strong"], null]);
+    // Without a guess row the weakest row still gives the card its word.
+    expect(made([ok("Signups", { strength: "strong" }), ok("Revenue", { strength: "moderate" })]).strength).toBe("moderate");
+  });
+  it("labels each row of the picture: a guess says it is a guess, a worked-out formula says so, an estimate gives its strength word", () => {
+    const t = whatIfTakeaway(VISITS, [VISITS, SIGNUPS, REVENUE, RPV, NOISE], { ok: true, start: "Visits", by: 1000, percent: null, span: "month", reached: [
+      ok("Signups", { lo: null, hi: null, beyond: [{ name: "Visits", side: "below", limit: -5, change: false }] }),
+      ok("Revenue", { lo: null, hi: null, noRange: true }),
+      ok("Revenue per visit", { ...exact, effect: -0.25 }),
+      ok("Weather", { strength: "moderate" }),
+    ] as never }, [], { ...ctx, charts: true });
+    if (t.kind !== "answer") throw new Error("answered");
+    const part = t.chart![0];
+    if (part.kind !== "effects") throw new Error("effects chart");
+    const rows = part.rows;
+    expect(rows.map((r) => [r.label, r.note])).toEqual([
+      ["Visits", null],
+      ["Signups", "a guess: outside what has been seen"],
+      ["Revenue", "a guess: outside what has been seen"],
+      ["Revenue per visit", "worked out from a formula"],
+      ["Weather", t.rows[3].strengthText],
+    ]);
+    expect(t.rows[3].strengthText).toBeTruthy();
+  });
   it("the same Takeaways with the Recipe: a chain world, one with a Derived Metric, and one with a Metric left out", () => {
     const w = world();
     const keep = (t: WhatIfTakeaway) => JSON.stringify(t, null, 1);
