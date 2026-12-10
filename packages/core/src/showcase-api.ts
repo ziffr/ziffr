@@ -4,7 +4,7 @@
 // Showcase. What comes back is only what the caller may see: their Partner's Showcases, words the kit prints for anyone.
 // SECURITY: a bundle is outside input. `readBundle` (packages/showcase) bounds it before anything else looks at it, and the answer
 // to a bad one is the kit's own sentences, never a stack, a path of this server or a database message.
-import { BUNDLE_LIMITS, checkShowcaseText, explain, metaLine, readBundle, SHOWCASE_FORMAT, vocabulary, type BundleError, type Mistake } from "@ziffr/showcase";
+import { BUNDLE_LIMITS, checkShowcaseText, explain, metaLine, readBundle, SHOWCASE_FORMAT, vocabulary, type BundleError, type ExpandedShowcase, type Mistake } from "@ziffr/showcase";
 import { db } from "./db";
 import { RUNNER_VERSION } from "./showcase-runner";
 import type { ShowcaseKeyAuth } from "./showcase-keys";
@@ -69,10 +69,9 @@ export async function getShowcaseWithQuota(actor: ShowcaseServiceActor, name: st
   return { showcase: await getShowcase(actor, name), quota: await quotaOf(partner.id, partner.max_showcases) };
 }
 
-/** Reads and checks a bundle body without storing it (`summary` adds the plain-language reading when asked and the file passes).
- * Every mistake comes back at once, each with its path, sentence, allowed values and fix. Never throws for a bad bundle. */
-async function checked(actor: ShowcaseServiceActor, bytes: Uint8Array, contentType: string | undefined, withSummary: boolean): Promise<BundleCheck> {
-  await showcaseGate(actor, "builder", "showcase:read");
+/** Reads and checks a bundle body without any gate: the one check `check`, `explain` and the upload all run, so a file that passes
+ * one passes the others. `expanded` is the file with loops applied, when it passes. Never throws for a bad bundle. */
+export function checkBundleBytes(bytes: Uint8Array, contentType: string | undefined, withSummary = false): BundleCheck & { expanded?: ExpandedShowcase; files?: ReadonlyMap<string, Uint8Array> } {
   const read = readBundle(bytes, contentType);
   if (!read.ok) return { ok: false, errors: read.errors, mistakes: [], ignored: [] };
   const raw = read.files.get("showcase.json");
@@ -82,9 +81,19 @@ async function checked(actor: ShowcaseServiceActor, bytes: Uint8Array, contentTy
     return { ok: false, errors: [{ code: "not_text", path: "showcase.json", message: "showcase.json is not text in UTF-8.", fix: "Save the file as UTF-8 text." }], mistakes: [], ignored: read.ignored };
   }
   const result = checkShowcaseText(text, { readFile: (p) => read.files.get(p) });
-  const out: BundleCheck = { ok: result.ok, errors: [], mistakes: result.mistakes, ignored: read.ignored };
+  const out: BundleCheck & { expanded?: ExpandedShowcase; files?: ReadonlyMap<string, Uint8Array> } = { ok: result.ok, errors: [], mistakes: result.mistakes, ignored: read.ignored, files: read.files };
+  if (result.ok && result.expanded) out.expanded = result.expanded;
   if (withSummary && result.ok && result.expanded) out.summary = [...(metaLine(result.expanded) ? [metaLine(result.expanded) as string] : []), ...explain(result.expanded)];
   return out;
+}
+
+/** Reads and checks a bundle body without storing it (`summary` adds the plain-language reading when asked and the file passes). */
+async function checked(actor: ShowcaseServiceActor, bytes: Uint8Array, contentType: string | undefined, withSummary: boolean): Promise<BundleCheck> {
+  await showcaseGate(actor, "builder", "showcase:read");
+  const answer: BundleCheck & { expanded?: unknown; files?: unknown } = checkBundleBytes(bytes, contentType, withSummary);
+  delete answer.expanded;
+  delete answer.files;
+  return answer;
 }
 
 /** Checks a bundle sent in the request, stores nothing. */

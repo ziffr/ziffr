@@ -32,6 +32,11 @@ export async function showcasePartners() {
     B: { id: B.id, admin: { personId: cy, partnerId: B.id } },
     /** Makes a key count as run out. */
     async expireKey(keyId: string) { await must(db().from("showcase_keys").update({ expires_at: new Date(Date.now() - 60_000).toISOString() }).eq("id", keyId)); },
+    /** Switches the API off or on, or sets one quota column of Partner A (route tests may not touch the database). */
+    async setApi(on: boolean) { await setting("ZIFFR_SHOWCASE_API", on ? "true" : "false"); },
+    async setQuota(column: "max_workspaces_per_showcase", value: number) { await must(db().from("showcase_partners").update({ [column]: value }).eq("id", A.id)); },
+    /** How many stored files the Installation holds. */
+    async storedFiles() { return ((await db().from("showcase_bundles").select("digest")).data ?? []).length; },
     async cleanup() {
       await db().from("showcase_keys").delete().in("person_id", people);
       await db().from("showcase_key_failures").delete().gte("id", 0);
