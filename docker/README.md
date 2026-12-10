@@ -1,6 +1,6 @@
 # Ziffr with Docker
 
-Ziffr is source-available: you can run it yourself, on a laptop to try it or on a server for your team. This folder holds everything for that with Docker Compose ([spec 0015](../docs/specs/0015-docker-self-hosting.md)). [Running Ziffr yourself](../docs/guides/self-hosting.md) covers the same ground in more depth, and the other way: your own Supabase project.
+Ziffr is source-available: you can run it yourself, on a laptop to try it or on a server for your team. This folder holds everything for that with Docker Compose ([spec 0015](../docs/specs/0015-docker-self-hosting.md)). [Running Ziffr yourself](../docs/guides/self-hosting.md) covers the same ground in more depth, and the other way: your own Supabase project. The license (Business Source License 1.1: run it for your own organisation, do not offer it to others as a service) is explained in [The license](../docs/guides/self-hosting.md#the-license).
 
 ## Start
 

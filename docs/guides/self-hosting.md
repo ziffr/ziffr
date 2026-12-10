@@ -7,6 +7,18 @@ Ziffr is source-available: you can run it yourself, for your team, on your own m
 
 Both end with the same [checklist](#before-you-invite-anyone). The [scheduled jobs](jobs.md) and [email](email.md) guides cover those two parts in more depth.
 
+## The license
+
+Ziffr is under the [Business Source License 1.1](../../LICENSE), which makes the code source-available, not open source. In short:
+
+- **You may** run it yourself, change it, and use it in production for your own organisation, also commercially.
+- **You may not** offer it to others as a hosted or managed service. A consultant may set it up and support it for a client who uses it for its own business, but may not run or manage it for the client on an ongoing basis ([ADR 0009](../adr/0009-no-managed-service-by-others.md)).
+- **Each version becomes AGPL-3.0** three years after its release.
+- **The paid features in [`ee/`](../../ee/README.md)** have a license of their own, whose text is still to be written. Until then it grants no right beyond reading that code.
+- The SDK, the MCP server and the other packages for programs are MIT, but the license does not cover the Ziffr name or mark.
+
+The license text decides; this is only the short version. Questions about a use that is not clear: ask before you set it up.
+
 ## With Docker
 
 You need Docker with Compose 2.24 or newer, and about 1 GB of free memory.
