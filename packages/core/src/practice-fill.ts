@@ -22,6 +22,7 @@ import { openRows } from "./sealed-columns";
 import type { Metric, YearStart } from "./types";
 import { settleMadeUpValue } from "./workflow-engine";
 import { workingPeriod } from "./workflow-rules";
+import { readAllowedRange } from "./allowed-range-check";
 import { allRows, getMetrics } from "./workspace-data";
 import { ValueWriter } from "./workspace-import";
 import { workspaceToday } from "./workspace-clock";
@@ -114,7 +115,9 @@ async function fillOne(g: Ground, m: Metric, family: Family = { pack: null, metr
 
 /** Made-up targets written as a Target Series, for periods that have none. */
 async function saveTargets(ws: string, metricId: number, targets: ReadonlyMap<string, number>): Promise<number> {
-  const points = [...targets].map(([period, value]) => ({ period, value }));
+  // Made-up targets stay inside the Metric's allowed range (spec 0107), as every Target Series value must: clamped, not refused.
+  const range = await readAllowedRange(ws, metricId);
+  const points = [...targets].map(([period, value]) => ({ period, value: Math.min(range.max ?? Infinity, Math.max(range.min ?? -Infinity, value)) }));
   for (let i = 0; i < points.length; i += SERIES_BATCH) {
     const saves = await sealedSeriesSaves(ws, metricId, "target", points.slice(i, i + SERIES_BATCH));
     const { error } = await db().rpc("set_series_values", { p_metric: metricId, p_kind: "target", p_saves: saves, p_removes: [], p_note: "Made-up targets" });

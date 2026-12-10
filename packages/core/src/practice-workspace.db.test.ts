@@ -43,7 +43,9 @@ async function demoCounts(): Promise<Record<string, number>> {
   // such a Metric out: it is not a Metric the copy is expected to hold.
   const { data: formulas } = await db().from("metrics").select("formula").eq("workspace_id", DEMO_WORKSPACE_ID).not("formula", "is", null);
   const uncarried = (formulas ?? []).filter((m) => /\b(?:change|prev)\s*\(/.test(String(m.formula))).length;
-  return { ...counts, metrics: counts.metrics - uncarried };
+  // Nor can it carry a deck Ziffr made (a Workspace Export leaves it out); a demo reset leaves every demo deck so.
+  const { count: madeDecks } = await db().from("decks").select("id", { count: "exact", head: true }).eq("workspace_id", DEMO_WORKSPACE_ID).eq("made", true);
+  return { ...counts, decks: counts.decks - (madeDecks ?? 0), metrics: counts.metrics - uncarried };
 }
 const count = async (table: string, ws: string) => (await db().from(table).select("*", { count: "exact", head: true }).eq("workspace_id", ws)).count ?? 0;
 
@@ -91,6 +93,7 @@ describe("making a Practice Workspace", () => {
       const first = async (table: string, ascending: boolean) => (await db().from(table).select("period_start").eq("metric_id", m.id).order("period_start", { ascending }).limit(1)).data?.[0]?.period_start as string | undefined;
       const span = madeUpPeriods(m.period, today, JANUARY);
       if (await first("observations", true)) expect([m.name, (await first("observations", true))! <= span[0]]).toEqual([m.name, true]);
+      if (m.polarity !== "target") if (((await first("series_values", false)) ?? "") < madeUpPeriods(m.period, today, JANUARY, true).at(-1)!) expect([m.name, m.polarity, m.period, String(today), String(await first("series_values", false)), madeUpPeriods(m.period, today, JANUARY, true).at(-1)!, JSON.stringify((await db().from("series_values").select("kind,period_start").eq("metric_id", m.id).order("period_start", { ascending: false }).limit(3)).data)]).toEqual([]);
       if (m.polarity !== "target") expect([m.name, (await first("series_values", false))! >= madeUpPeriods(m.period, today, JANUARY, true).at(-1)!]).toEqual([m.name, true]);
     }
 
