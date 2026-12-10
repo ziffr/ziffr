@@ -12,7 +12,8 @@ import type { Span } from "../periods";
 import type { Point } from "../types";
 import { wideReason } from "../work-bound";
 import { Z80 } from "./normal-curve";
-import { holtWinters, type SeasonalPoint } from "./holt-winters";
+import { fitHoltWinters, holtWintersOf, type CalibratedPoint } from "./holt-winters";
+import { calibratedSpreads, holtMisses, seasonalMisses } from "./range-calibration";
 import { chooseMethod, type Candidate, type Choice } from "./track-record";
 
 /** How many of the latest periods a forecast looks at (spec 0041: the series length used is the latest 120 periods). */
@@ -25,7 +26,7 @@ export const NO_FORECAST_WIDE = "No forecast: the values are too fine or too wid
 export const forecastTooWide = (all: Point[]): boolean => wideReason(all.slice(-LATEST_PERIODS).map((p) => p.value)) !== null;
 
 /** The forecast of the Method chosen, with each point's spread, the trend per period, the one-step spread, and how the Method was chosen. */
-export type Projection = { method: Candidate; choice: Choice; points: SeasonalPoint[]; trendPerPeriod: number; sd: number };
+export type Projection = { method: Candidate; choice: Choice; points: CalibratedPoint[]; trendPerPeriod: number; sd: number };
 
 /** The forecast `horizon` periods ahead (the default of the span) by the Method the rule chooses, or null with fewer than four
  * values, or values that need more than 40 decimal places or span more than 30 orders of magnitude. (One call takes under a fifth of a second for any values inside those limits; `forecastTakeaway`, which calls it for each far-off check, runs under the work budget.) `seasonal: false` rules the seasonal Method out (a check found that the pattern does not repeat). `season` is the length of a season in periods. */
@@ -36,11 +37,17 @@ export function bestForecast(all: Point[], span: Span, season: number, opts: { h
   const horizon = opts.horizon ?? HORIZON[span];
   const choice: Choice = opts.seasonal === false ? { method: "holt", why: "holt-only", holt: null, seasonal: null } : chooseMethod(points, span, season);
   // The seasonal Method was chosen only after a run that worked, on the same points.
-  const run = choice.method === "holtWinters" ? holtWinters(points, span, season, horizon) : null;
-  if (run?.ok) return { method: "holtWinters", choice, points: run.points, trendPerPeriod: run.trendPerPeriod, sd: run.sd };
+  const fit = choice.method === "holtWinters" ? fitHoltWinters(points, span, season) : null;
+  if (fit?.ok) {
+    const run = holtWintersOf(fit.fit, span, horizon);
+    const spreads = calibratedSpreads(run.points.map((p) => p.sd), (h) => seasonalMisses(fit.fit, h));
+    return { method: "holtWinters", choice, points: run.points.map((p, i) => ({ ...p, modelSd: p.sd, sd: spreads[i] })), trendPerPeriod: run.trendPerPeriod, sd: run.sd };
+  }
   const fc = forecast(points, span, horizon);
   if (!fc) return null;
-  return { method: "holt", choice, points: fc.points.map((p, i) => ({ ...p, sd: Math.sqrt(nearest(times(fc.meanSquare, holtSpreadFactor(i + 1)))) })), trendPerPeriod: fc.trendPerPeriod, sd: fc.sd };
+  const model = fc.points.map((_, i) => Math.sqrt(nearest(times(fc.meanSquare, holtSpreadFactor(i + 1)))));
+  const spreads = calibratedSpreads(model, (h) => holtMisses(fc.ys, fc.steps, h));
+  return { method: "holt", choice, points: fc.points.map((p, i) => ({ ...p, modelSd: model[i], sd: spreads[i] })), trendPerPeriod: fc.trendPerPeriod, sd: fc.sd };
 }
 
 /**

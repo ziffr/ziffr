@@ -411,7 +411,7 @@ The result of an Analysis as Ziffr says it: one sentence in the Metrics' own wor
 _Avoid_: Answer (an Answer is what someone replies to a Prompt), insight, verdict
 
 **Likely between**:
-The range a Takeaway gives for a number that has doubt: it holds the true number about four times in five (an 80 % range), and is worked out by the Method, never as a statistical level a person must choose. A number outside what its driver has been has no range, only the number and "treat it as a guess".
+The range a Takeaway gives for a number that has doubt: it holds the true number about four times in five (an 80 % range; a forecast's is read from its own past misses and measured, not assumed), and is worked out by the Method, never as a statistical level a person must choose. A number outside what its driver has been has no range, only the number and "treat it as a guess".
 _Avoid_: Confidence interval, margin of error, error bars
 
 **What-if**:
