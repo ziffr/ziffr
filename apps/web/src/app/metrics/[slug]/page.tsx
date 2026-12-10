@@ -47,7 +47,7 @@ import { mcpAddress } from "@/lib/remote-mcp";
 import { POLARITY_LABEL, RULE_LABEL, SOURCE_LABEL } from "@ziffr/core/format";
 import { ASK_NOTE_DEFAULT, ASK_NOTE_LABEL, ASK_NOTE_SETTING } from "@ziffr/core/ask-note";
 import { FORECAST_MIN_POINTS } from "@ziffr/core/forecast";
-import { bestForecast, forecastTooWide, NO_FORECAST_WIDE, withTakeawayBand } from "@ziffr/core/methods/forecast-choice";
+import { bestForecast, forecastBounds, forecastTooWide, NO_FORECAST_WIDE, withTakeawayBand } from "@ziffr/core/methods/forecast-choice";
 import { SEASON_LENGTH } from "@ziffr/core/suitability";
 import { rankCorrelations } from "@ziffr/core/correlation";
 import { AnalysisTab } from "./analysis-tab";
@@ -144,7 +144,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const points = metric.period === "day" ? all.slice(-DAILY_WINDOW) : all;
   const fc = bestForecast(points, metric.period, SEASON_LENGTH[metric.period]);
   // The band drawn on the chart is the range the forecast Takeaway writes for the same period: one range, in the picture and in the words.
-  const fcBand = fc ? withTakeawayBand(fc.points) : null;
+  const fcBand = fc ? withTakeawayBand(fc.points, forecastBounds(metric, all.map((p) => p.value))) : null;
   const last = all[all.length - 1];
 
   // Show the numbers: `?basis=values` keeps the older comparison on the values as they are (spec 0041).

@@ -18,7 +18,7 @@ import { periodLabel } from "@ziffr/core/periods";
 import { fillWidgetText } from "@ziffr/core/placeholders";
 import type { Flag, Part, Piece, TextShow, TextStyle, ViewDesign } from "@ziffr/core/view-design";
 import type { CanvasData, Metric, Widget } from "@ziffr/core/types";
-import { bestForecast, forecastTooWide, NO_FORECAST_WIDE, withTakeawayBand } from "@ziffr/core/methods/forecast-choice";
+import { bestForecast, forecastBounds, forecastTooWide, NO_FORECAST_WIDE, withTakeawayBand } from "@ziffr/core/methods/forecast-choice";
 import { SEASON_LENGTH } from "@ziffr/core/suitability";
 import { forecastTakeaway, endsOf } from "@ziffr/core/takeaways/forecast";
 import { chargedOnce, drawRecipe, formatOutput, newRecipeBudget, type RecipeBudget, type TableFigures } from "@ziffr/core/design-analysis";
@@ -110,7 +110,7 @@ function designValues(design: ViewDesign, widget: Pick<Widget, "settings">, metr
   const flags: Record<Flag, boolean> = { showTarget: option("showTarget"), showForecast: option("showForecast"), hasForecast: false, hasNote: !!note, manyValues: pts.length > 1 };
   const projection = uses.forecast(flags) ? bestForecast(ahead, by, SEASON_LENGTH[by]) : null;
   // The band drawn is the range the Takeaway writes for the same period (withTakeawayBand).
-  const fc = projection ? withTakeawayBand(projection.points) : null;
+  const fc = projection ? withTakeawayBand(projection.points, forecastBounds(m, ahead.map((p) => p.value))) : null;
   flags.hasForecast = !!fc?.length;
   const { correlation, drivers, matrix } = work;
   // The Takeaways (spec 0041): what the results say in words, after the suitability checks, from the one writer in the core.

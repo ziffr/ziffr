@@ -150,7 +150,7 @@ describe("a forecast's Takeaway", () => {
     expect(forecastTakeaway(quarter, q(7), ctx).notes).toEqual([]);
     const year = metric({ ...euro, period: "year" });
     expect(forecastTakeaway(year, Array.from({ length: 6 }, (_, t) => ({ period: shiftPeriod("2020-01-01", "year", t), value: 100 + 3 * t + (t % 3) })), ctx).notes).toEqual([]);
-    const day = metric({ ...euro, period: "day" });
+    const day = metric({ ...euro, period: "day", aggregation: "average" });
     const d = (n: number) => Array.from({ length: n }, (_, t) => ({ period: shiftPeriod("2025-01-01", "day", t), value: 100 + t + [0, 9, 14, 3, -6, -12, -8][t % 7] + (t % 3) }));
     expect(forecastTakeaway(day, d(14), ctx).notes).toEqual(["Too few days to check the weekly pattern against a plain trend, so a plain trend is used."]);
     expect(forecastTakeaway(day, d(13), ctx).notes).toEqual([]);

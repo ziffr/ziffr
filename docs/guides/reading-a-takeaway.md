@@ -59,7 +59,7 @@ Asking again, or choosing the method yourself, does not turn a refusal into a nu
 
 ## Likely between
 
-A forecast, a what-if and some other results give a range: "expected 150,461 € in September 2026 (likely between 144,969 € and 155,953 €)". The range is where the answer lands about four times in five if the past carries on. It is not a promise and not the worst case: about one time in five it is outside. A wide range says Ziffr is less sure; a range that does not change sign says the direction is clear even where the size is not.
+A forecast, a what-if and some other results give a range: "expected 150,461 € in September 2026 (likely between 144,969 € and 155,953 €)". The range is where the answer lands about four times in five if the past carries on. It is not a promise and not the worst case: about one time in five it is outside. A wide range says Ziffr is less sure; a range that does not change sign says the direction is clear even where the size is not. A range never reaches below 0 for a count or an amount that has never been negative, nor outside 0 to 100 % for a percentage; where it would, it stops there and a line says so ("Tickets cannot go below 0, so the range stops there."). If the expected value itself would be below 0 or above 100 %, Ziffr gives no forecast for that date and says why; ask for an earlier date.
 
 Under a forecast, a line says how it did on the periods already known: "Over the last 12 months, the range for the next month would have held 10 of 12 times." The range is meant to hold about 10 of 12 times; a record far below that means it was often too narrow, so lean on it less.
 

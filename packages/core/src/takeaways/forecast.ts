@@ -9,9 +9,8 @@
 import { readSeries } from "../basis";
 import { formatNumber, formatValue, type ValueUnit } from "../format";
 import { HORIZON } from "../forecast";
-import { bestForecast, LATEST_PERIODS } from "../methods/forecast-choice";
+import { bandOf, bestForecast, beyond, forecastBounds, LATEST_PERIODS, type ForecastBounds } from "../methods/forecast-choice";
 import { SMOOTHING, type SeasonalPoint } from "../methods/holt-winters";
-import { Z80 } from "../methods/normal-curve";
 import { reachChance, type TargetEnds } from "../methods/reach-chance";
 import { forecastChart } from "../result-charts";
 import { backtest, type Candidate } from "../methods/track-record";
@@ -50,14 +49,14 @@ export const maxAhead = (span: Span): number => Math.max(HORIZON[span], SEASON_L
 export type ForecastAsk = { ends?: TargetEnds; by?: string; /** The work allowance to run under instead of the usual (work-bound.ts), for tests of what happens when it is spent. */ allowance?: number };
 
 /** What a forecast reads of a Metric: its name, its period and its unit. */
-export type ForecastMetric = Pick<Metric, "name" | "period"> & ValueUnit;
+export type ForecastMetric = Pick<Metric, "name" | "period"> & Partial<Pick<Metric, "aggregation" | "format">> & ValueUnit;
 
 // The wording of a Metric's forecast: each case in the Metric's period, numbers in its unit and the Workspace's Number Style.
 const wordsFor = (metric: ForecastMetric, ctx: TakeawayContext) => (key: CaseKey, slots: Slots = {}) => say(key, { span: metric.period, ...slots }, { style: ctx.style, language: ctx.language, yearStart: ctx.yearStart, result: (v) => formatValue(metric, v, ctx.style) });
 
 /** What a forecast works out before any words go round it: the latest periods, the Method chosen, the point for the period asked about
  * (`ahead` periods after the last value) and the plain lines that go with the answer. */
-type Fit = { rows: Point[]; season: number; ahead: number; best: NonNullable<ReturnType<typeof bestForecast>>; method: Candidate; target: SeasonalPoint; cautions: string[]; notes: string[] };
+type Fit = { rows: Point[]; season: number; ahead: number; best: NonNullable<ReturnType<typeof bestForecast>>; method: Candidate; target: SeasonalPoint; bounds: ForecastBounds; cautions: string[]; notes: string[] };
 
 // A forecast, or the lines that say why there is none. The one place the checks, the Method's choice and the period asked about are decided,
 // for the Takeaway and for the Heads-up about a Target (reachOf) alike.
@@ -94,6 +93,11 @@ function fitForecastWithin(metric: ForecastMetric, points: Point[], ctx: Takeawa
   const target = best.points[ahead - 1];
   if (!Number.isFinite(target.value) || !Number.isFinite(target.sd)) return refuse(text("refuse-huge", { name: metric.name }));
 
+  // What the Metric cannot be (a count below 0, a share above 100 %): where the expected value itself is beyond it there is no forecast to give.
+  const bounds = forecastBounds(metric, points.map((p) => p.value));
+  const crossed = beyond(target.value, bounds);
+  if (crossed) return refuse(text(crossed === "below" ? "refuse-below-bound" : "refuse-above-bound", { name: metric.name, bound: { value: (crossed === "below" ? bounds.lo : bounds.hi)!, unit: metric } }));
+
   // The far-off check asks what the forecast reads without some periods: the same rule, on what is left.
   const rerun = (left: ReadonlySet<string>): Rerun => {
     const p = bestForecast(rows.filter((r) => !left.has(r.period)), span, season, options)?.points[ahead - 1];
@@ -109,7 +113,12 @@ function fitForecastWithin(metric: ForecastMetric, points: Point[], ctx: Takeawa
     const why = best.choice.why === "holt-only" ? "fc-note-start-gap" : best.choice.why === "too-few" ? "fc-note-too-few" : "fc-note-holt-better";
     notes.push(text(why, { pattern }));
   }
-  return { rows, season, ahead, best, method, target, cautions, notes };
+  // A range that was cut at a bound says so, in plain words.
+  const cut = bandOf(target.value, target.sd);
+  const ended = bandOf(target.value, target.sd, bounds);
+  if (ended.lo > cut.lo) notes.push(text("fc-cut-low", { name: metric.name, bound: { value: bounds.lo!, unit: metric } }));
+  if (ended.hi < cut.hi) notes.push(text("fc-cut-high", { name: metric.name, bound: { value: bounds.hi!, unit: metric } }));
+  return { rows, season, ahead, best, method, target, bounds, cautions, notes };
 }
 
 /** How likely a Metric is to reach its Target `by` a period, as the forecast says it and with none of its words: the chance (0 to 1), the
@@ -130,9 +139,9 @@ export function forecastTakeaway(metric: Metric, points: Point[], ctx: TakeawayC
   const text = wordsFor(metric, ctx);
   const refuse = (...lines: string[]) => refusalTakeaway(text("numbers-method-holt"), lines);
   if ("refuse" in fit) return refuse(...fit.refuse);
-  const { rows, season, best, method, target, cautions, notes } = fit;
+  const { rows, season, best, method, target, bounds, cautions, notes } = fit;
   const value = (v: number) => ({ value: v, unit: metric });
-  const [lo, hi] = [target.value - Z80 * target.sd, target.value + Z80 * target.sd];
+  const { lo, hi } = bandOf(target.value, target.sd, bounds);
   const written = (v: number) => formatValue(metric, v, ctx.style);
   const figure = (label: string, v: number) => ({ label, value: v, text: written(v) });
   const [expected, range] = [text("numbers-expected"), text("numbers-range")];
@@ -186,6 +195,6 @@ export function forecastTakeaway(metric: Metric, points: Point[], ctx: TakeawayC
     figures,
     numbers,
     // The picture is drawn from the points the sentence is written from: the same `best.points` and the same band (withTakeawayBand), so one range in the picture and in the words.
-    ...(ctx.charts ? { chart: [forecastChart({ name: metric.name, unit: metric, span, rows, ahead: best.points, ends: ask.ends, asked: target.period })] } : {}),
+    ...(ctx.charts ? { chart: [forecastChart({ name: metric.name, unit: metric, span, rows, ahead: best.points, bounds, ends: ask.ends, asked: target.period })] } : {}),
   };
 }

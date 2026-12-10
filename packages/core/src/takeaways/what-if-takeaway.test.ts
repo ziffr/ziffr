@@ -712,6 +712,18 @@ describe("whole Takeaways, word for word (golden: any change to a sentence, a fi
   it("beyond what was seen, and a point with no range", () => {
     expect(JSON.stringify(made([ok("Signups", { lo: null, hi: null, beyond: [{ name: "Visits", side: "below", limit: -5, change: false }, { name: "Revenue", side: "above", limit: 30, change: true }] }), ok("Revenue", { lo: null, hi: null, noRange: true })]), null, 1)).toMatchSnapshot();
   });
+  it("says no strength word for a value outside what was seen (a guess with or without a range), only that it is a guess", () => {
+    const t = made([ok("Signups", { lo: null, hi: null, beyond: [{ name: "Visits", side: "below", limit: -5, change: false }] }), ok("Revenue", { lo: null, hi: null, noRange: true })]);
+    if (t.kind !== "answer") throw new Error("answered");
+    expect(t.rows.map((r) => r.kind)).toEqual(["guess", "guess"]);
+    for (const r of t.rows) expect([r.strength, r.strengthText], r.name).toEqual([null, null]);
+    expect([t.strength, t.strengthText]).toEqual([null, null]);
+    expect(t.rows.every((r) => /treat it as a guess/.test(r.sentence))).toBe(true);
+    // Beside a row with a range, the takeaway's word is the one of the rows that have a range, never of a guess.
+    const mixed = made([ok("Signups", { lo: null, hi: null, beyond: [{ name: "Visits", side: "below", limit: -5, change: false }] }), ok("Revenue", { strength: "moderate" })]);
+    expect(mixed.rows.map((r) => r.strength)).toEqual([null, "moderate"]);
+    expect(mixed.strength).toBe("moderate");
+  });
   it("the same Takeaways with the Recipe: a chain world, one with a Derived Metric, and one with a Metric left out", () => {
     const w = world();
     const keep = (t: WhatIfTakeaway) => JSON.stringify(t, null, 1);

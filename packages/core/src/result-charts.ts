@@ -6,7 +6,7 @@
 import type { Basis } from "./basis";
 import type { Pair } from "./correlation";
 import type { ValueUnit } from "./format";
-import { withTakeawayBand } from "./methods/forecast-choice";
+import { withTakeawayBand, type ForecastBounds } from "./methods/forecast-choice";
 import type { SeasonalPoint } from "./methods/holt-winters";
 import type { TargetEnds } from "./methods/reach-chance";
 import { periodsBetween, type Span } from "./periods";
@@ -23,13 +23,13 @@ export function pairsOn(periods: readonly string[], x: readonly Point[], y: read
 }
 
 /** The forecast of a Metric: the periods it was worked from, the expected values with the range the Takeaway writes (the very `withTakeawayBand` of the widget and the Metric page), and the Target ends where asked. */
-export function forecastChart(o: { name: string; unit: ValueUnit; span: Span; rows: readonly Point[]; ahead: readonly SeasonalPoint[]; ends?: TargetEnds; asked: string }): ForecastChart {
+export function forecastChart(o: { name: string; unit: ValueUnit; span: Span; rows: readonly Point[]; ahead: readonly SeasonalPoint[]; bounds?: ForecastBounds; ends?: TargetEnds; asked: string }): ForecastChart {
   return {
     kind: "forecast",
     span: o.span,
     unit: chartUnit(o.name, o.unit),
     history: o.rows.map((p) => ({ period: p.period, value: p.value })),
-    ahead: withTakeawayBand(o.ahead).map((p) => ({ period: p.period, value: p.value, lo: p.lo, hi: p.hi })),
+    ahead: withTakeawayBand(o.ahead, o.bounds).map((p) => ({ period: p.period, value: p.value, lo: p.lo, hi: p.hi })),
     target: o.ends ? { min: o.ends.min, max: o.ends.max } : null,
     asked: o.asked,
   };

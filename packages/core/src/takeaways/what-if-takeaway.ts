@@ -117,8 +117,9 @@ export function whatIfTakeaway(start: Metric, metrics: Metric[], result: WhatIf,
       const kinds = beyonds.map((o) => (o.change ? (o.side === "above" ? "whatif-beyond-rise" : "whatif-beyond-fall") : o.side === "above" ? "whatif-beyond-above" : "whatif-beyond-below") as CaseKey);
       const outside = [...outs.map((o) => outsideText(o, metricOf(o.name), span, ctx)), ...beyonds.map((o, i) => text(kinds[i], ctx, { name: o.name, limit: written(metricOf(o.name), limitOf(o), ctx), span }))].join(". ");
       for (const o of [...outs, ...beyonds]) figures.push(figure(o.name, limitOf(o), written(metricOf(o.name), limitOf(o), ctx)));
-      if (r.noRange) return { ...base, kind: "guess", effect: r.effect, lo: null, hi: null, strength: lowest, strengthText, sentence: text("whatif-row-norange", ctx, { name: r.name, moves, effect: shown, through }) };
-      return { ...base, kind: "guess", effect: r.effect, lo: null, hi: null, strength: lowest, strengthText, sentence: text("whatif-row-guess", ctx, { name: r.name, moves, effect: shown, through, outside }) };
+      // A value outside what has been seen is a guess with no range, so no strength word is given either (it would read as a claim the data cannot back).
+      if (r.noRange) return { ...base, kind: "guess", effect: r.effect, lo: null, hi: null, strength: null, strengthText: null, sentence: text("whatif-row-norange", ctx, { name: r.name, moves, effect: shown, through }) };
+      return { ...base, kind: "guess", effect: r.effect, lo: null, hi: null, strength: null, strengthText: null, sentence: text("whatif-row-guess", ctx, { name: r.name, moves, effect: shown, through, outside }) };
     }
     const top = hi as number;
     // Where the range reaches 0 or crosses it, each end says which way it goes; else both are sizes in the direction of the effect.
@@ -169,7 +170,7 @@ export function whatIfTakeaway(start: Metric, metrics: Metric[], result: WhatIf,
     numbers,
     rows,
     // The change asked for and what each Metric it reaches does, in its own unit with its range, from the rows the sentences are written from: the Metrics are not on one scale, so each row has its own.
-    ...(ctx.charts ? { chart: [{ kind: "effects" as const, rows: [{ label: start.name, unit: chartUnit(start.name, start), effect: result.by, lo: null, hi: null, note: null }, ...said.map((r) => ({ label: r.name, unit: chartUnit(r.name, metricOf(r.name)), effect: r.effect, lo: r.lo, hi: r.hi, note: r.strengthText ?? text("numbers-kind-worked", ctx) }))] }] } : {}),
+    ...(ctx.charts ? { chart: [{ kind: "effects" as const, rows: [{ label: start.name, unit: chartUnit(start.name, start), effect: result.by, lo: null, hi: null, note: null }, ...said.map((r) => ({ label: r.name, unit: chartUnit(r.name, metricOf(r.name)), effect: r.effect, lo: r.lo, hi: r.hi, note: r.strengthText ?? text(r.kind === "guess" ? "numbers-kind-guess" : "numbers-kind-worked", ctx) }))] }] } : {}),
   };
 }
 

@@ -646,11 +646,26 @@ describe("level shifts", () => {
           expect(found!.index).toBe(best.k);
           nearestTo(found!.step, best.f.c);
           const lhs = timesExact(fraction(BigInt(vs.length - 3), 1n), timesExact(best.f.c, best.f.c));
-          expect(found!.big).toBe(compareExact(lhs, timesExact(fraction(9n, 1n), best.f.sse)) >= 0);
+          // Big: the step is 3 typical misses or more, and larger than the last digit the values are written to (1 for whole numbers).
+          const bySize = compareExact(lhs, timesExact(fraction(9n, 1n), best.f.sse)) >= 0;
+          expect(found!.big).toBe(bySize && compareExact(timesExact(best.f.c, best.f.c), fraction(1n, 1n)) > 0);
         }
       }),
       { numRuns, seed },
     );
+  });
+  it("does not call a step of the last digit big: a straight line written in whole numbers (issue #2489)", () => {
+    // 40 falling to 6 in n steps, each value rounded: some values repeat, a line plus a step of 1 fits exactly, and the misses were counted as none.
+    for (const n of [12, 14, 34, 36]) {
+      const line = Array.from({ length: n }, (_, i) => Math.round(40 - (34 * i) / (n - 1)));
+      const found = levelShift(at(line), "month")!;
+      expect(Math.abs(found.step), `n=${n}`).toBeLessThanOrEqual(1);
+      expect(found.big, `n=${n}`).toBe(false);
+    }
+    // The same line to one decimal has a last digit of 0.1: a step of 1 is then large, and still found.
+    expect(levelShift(at([...Array.from({ length: 8 }, (_, i) => 10 + 0.1 * (i % 2)), ...Array.from({ length: 8 }, (_, i) => 11 + 0.1 * (i % 2))]), "month")!.big).toBe(true);
+    // A step of 5 in whole numbers is larger than the last digit and big against the scatter.
+    expect(levelShift(at([0, 1, 0, 1, 0, 1, 0, 1, 5, 6, 5, 6, 5, 6, 5, 6]), "month")!.big).toBe(true);
   });
   it("reads positions, so a missing period leaves a gap in the line, and is the same for a series given unsorted", () => {
     const pts = at([10, 11, 12, 13, 24, 25, 26, 27], [0, 1, 2, 3, 6, 7, 8, 9]);

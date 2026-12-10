@@ -8,8 +8,8 @@ exports[`how the Recipe chooses what to follow > fits again without the driver t
  "method": "Each link read from a straight line through the Metrics' history or from a Derived Metric's formula, one after the other",
  "sentence": "If Base goes up by 10: Mid is estimated to go up by about 5.7. This is higher than Base has ever been (highest 132), so treat it as a guess. End is estimated to go up by about 12, through Mid. This is higher than Base has ever been (highest 132). This is higher than Mid has ever been (highest 90), so treat it as a guess.",
  "refusal": null,
- "strength": "strong",
- "strengthText": "strong",
+ "strength": null,
+ "strengthText": null,
  "range": null,
  "basis": "compared by value",
  "assumptions": [
@@ -97,8 +97,8 @@ exports[`how the Recipe chooses what to follow > fits again without the driver t
    "effect": 5.6522699928794164,
    "lo": null,
    "hi": null,
-   "strength": "strong",
-   "strengthText": "strong",
+   "strength": null,
+   "strengthText": null,
    "sentence": "Mid is estimated to go up by about 5.7. This is higher than Base has ever been (highest 132), so treat it as a guess."
   },
   {
@@ -111,8 +111,8 @@ exports[`how the Recipe chooses what to follow > fits again without the driver t
    "effect": 11.733332881770375,
    "lo": null,
    "hi": null,
-   "strength": "strong",
-   "strengthText": "strong",
+   "strength": null,
+   "strengthText": null,
    "sentence": "End is estimated to go up by about 12, through Mid. This is higher than Base has ever been (highest 132). This is higher than Mid has ever been (highest 90), so treat it as a guess."
   }
  ]
@@ -387,8 +387,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
    "effect": 100,
    "lo": null,
    "hi": null,
-   "strength": "strong",
-   "strengthText": "strong",
+   "strength": null,
+   "strengthText": null,
    "sentence": "Revenue is estimated to go up by about 100 €. This is higher than Visits has ever been (highest 51,000), so treat it as a guess."
   },
   {
@@ -580,8 +580,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
  "method": "Each link read from a straight line through the Metrics' history or from a Derived Metric's formula, one after the other",
  "sentence": "If Visits goes up by 1,000: Signups is estimated to go up by about 100. A change this size could take Visits lower than it has ever been (lowest −5.0). A change this size could be a bigger rise in one month than Revenue has ever had (its largest was 30 €), so treat it as a guess. Revenue is estimated to go up by about 100 €: how far that could be off cannot be said here, so treat it as a guess.",
  "refusal": null,
- "strength": "strong",
- "strengthText": "strong",
+ "strength": null,
+ "strengthText": null,
  "range": null,
  "basis": null,
  "assumptions": [
@@ -661,8 +661,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
    "effect": 100,
    "lo": null,
    "hi": null,
-   "strength": "strong",
-   "strengthText": "strong",
+   "strength": null,
+   "strengthText": null,
    "sentence": "Signups is estimated to go up by about 100. A change this size could take Visits lower than it has ever been (lowest −5.0). A change this size could be a bigger rise in one month than Revenue has ever had (its largest was 30 €), so treat it as a guess."
   },
   {
@@ -673,8 +673,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
    "effect": 100,
    "lo": null,
    "hi": null,
-   "strength": "strong",
-   "strengthText": "strong",
+   "strength": null,
+   "strengthText": null,
    "sentence": "Revenue is estimated to go up by about 100 €: how far that could be off cannot be said here, so treat it as a guess."
   }
  ]
@@ -1162,8 +1162,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
  "method": "Each link read from a straight line through the Metrics' history or from a Derived Metric's formula, one after the other",
  "sentence": "If Visits goes down by 1,500: Signups is estimated to go down by about 30. This is lower than Visits has ever been (lowest 40,544), so treat it as a guess. Revenue is estimated to go down by about 1,430 €, through Signups. This is lower than Visits has ever been (lowest 40,544). This is lower than Signups has ever been (lowest 786), so treat it as a guess.",
  "refusal": null,
- "strength": "strong",
- "strengthText": "strong",
+ "strength": null,
+ "strengthText": null,
  "range": null,
  "basis": "compared by value",
  "assumptions": [
@@ -1254,8 +1254,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
    "effect": -29.71183991290204,
    "lo": null,
    "hi": null,
-   "strength": "strong",
-   "strengthText": "strong",
+   "strength": null,
+   "strengthText": null,
    "sentence": "Signups is estimated to go down by about 30. This is lower than Visits has ever been (lowest 40,544), so treat it as a guess."
   },
   {
@@ -1268,8 +1268,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
    "effect": -1430.1880213768213,
    "lo": null,
    "hi": null,
-   "strength": "strong",
-   "strengthText": "strong",
+   "strength": null,
+   "strengthText": null,
    "sentence": "Revenue is estimated to go down by about 1,430 €, through Signups. This is lower than Visits has ever been (lowest 40,544). This is lower than Signups has ever been (lowest 786), so treat it as a guess."
   }
  ]
@@ -1282,8 +1282,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
  "method": "Each link read from a straight line through the Metrics' history or from a Derived Metric's formula, one after the other",
  "sentence": "If Visits goes down by 3 % (1,216): Revenue is estimated to go down by about 1,164 €. This is lower than Visits has ever been (lowest 40,544), so treat it as a guess. Revenue per visit is estimated to go up by about 0.0019 €, through Revenue. This is lower than Visits has ever been (lowest 40,544), so treat it as a guess.",
  "refusal": null,
- "strength": "strong",
- "strengthText": "strong",
+ "strength": null,
+ "strengthText": null,
  "range": null,
  "basis": "compared by value",
  "assumptions": [
@@ -1370,8 +1370,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
    "effect": -1164.0817651533027,
    "lo": null,
    "hi": null,
-   "strength": "strong",
-   "strengthText": "strong",
+   "strength": null,
+   "strengthText": null,
    "sentence": "Revenue is estimated to go down by about 1,164 €. This is lower than Visits has ever been (lowest 40,544), so treat it as a guess."
   },
   {
@@ -1384,8 +1384,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
    "effect": 0.001941590117868565,
    "lo": null,
    "hi": null,
-   "strength": "strong",
-   "strengthText": "strong",
+   "strength": null,
+   "strengthText": null,
    "sentence": "Revenue per visit is estimated to go up by about 0.0019 €, through Revenue. This is lower than Visits has ever been (lowest 40,544), so treat it as a guess."
   }
  ]

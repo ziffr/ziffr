@@ -237,6 +237,8 @@ Functions: `holtWinters`, `fitHoltWinters` in `packages/core/src/methods/holt-wi
 
 **Don't use it when.** You have fewer than 4 values, or the level jumped (the checks caution). A forecast can be wrong in ways its range does not show: the track record says how often the range held on the past.
 
+**What it cannot be.** A forecast never shows a value the Metric cannot take. A percentage (format percent, or the unit %) lies from 0 to 100; a Metric added up over a period (aggregation sum) is 0 or more. Each end holds only where no recorded value ever broke it, so a Metric that can be negative is never cut. The "likely between" range is cut at the end and a line says so ("cannot go below 0, so the range stops there"); the cut removes only what cannot happen, so the range still holds about four times in five. Where the expected value itself is beyond the end, there is no forecast for that date and the Takeaway says so in words. The chart on a Metric page and in a widget draws the same cut range (`forecastBounds`, `withTakeawayBand`).
+
 **Minimums and checks.** Two seasons (24 months, 8 quarters, 14 days, 104 weeks); to be chosen over the plain trend, 3 more periods. Checks: enough periods, enough that vary, gaps, far-off values (the forecast without them is run again), seasonality that does not repeat.
 
 **Worked example.** Two values per season, 10, 20, 12, 24, 14, 28. Means 15 and 18, trend starts at 1.5, level at 15.75, pattern −4.25 and +4.25. The misses are −1, 1.55, −1.9525 and 2.328875; the level ends at 22.1205625, the trend at 1.54631875, the pattern at −5.13575 and 5.4136625. One ahead is 22.1205625 + 1.54631875 − 5.13575 = 18.53113125. The spread is √(12.638415015625 ÷ 4) = 1.7777; two ahead it is √(4.1153838894628906) because 1 + 0.55² = 1.3025.
@@ -540,7 +542,7 @@ Every Method calls `checkSuitability(method, inputs)` in `packages/core/src/suit
 | Skew and ties | skewness above 2, or more than half the values repeat | Ranks instead of values where the Method can, else a caution |
 | Not a straight line | the misses, ordered by the fitted value, change sign too rarely (runs test at 5 %) | Caution |
 | Changing relationship | the link in the first and last half differs: a flip, or a drop below half | Caution naming the latest half |
-| Level shifts | a step in level of 3 typical misses or more | The data after it where the Method can and its minimum remains, else a caution |
+| Level shifts | a step in level of 3 typical misses or more, and larger than the last digit the values are written to | The data after it where the Method can and its minimum remains, else a caution |
 | Seasonality that does not repeat | the yearly patterns of the two halves differ by more than half of their size | A plain trend where the Method can, else a caution |
 | Spread that grows | rank correlation of level and size of miss above 1/2 | Ranges as a share of the level where positive, else a caution |
 | Too many Metrics for the history | more than one driver per 6 periods, or 6 | A first pass where the Method has one, else a refusal |
