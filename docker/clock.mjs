@@ -79,6 +79,9 @@ setInterval(() => {
   // Workspace Keys (spec 0028): every five minutes, two past, the rows still in clear are sealed a little at a time; a
   // turn with nothing to do is a few counts, and without ZIFFR_SECRETS_KEY it only answers that it waits.
   if (now.getUTCMinutes() % 5 === 2) void call("workspace-keys");
+  // Calculated Metrics over offered numbers (spec 0104): every five minutes, three past; a run with nothing new is a few counts, and
+  // without Offers switched on it writes nothing.
+  if (now.getUTCMinutes() % 5 === 3) void call("calculated");
   if (now.getUTCMinutes() === 0) void call("workflows");
   // Account and Workspace deletions (spec 0071): every five minutes, four past. Only requests whose day has come run;
   // without this call they wait for ever.

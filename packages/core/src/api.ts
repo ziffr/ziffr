@@ -5,7 +5,7 @@ import { ASK_NOTE_DEFAULT, type AskNote } from "./ask-note";
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { isPeriodWord } from "./period-words";
 import { wordedPeriod } from "./worded-period";
-import { getGroups, peopleFor, systemTextFor, threadReader, visibleMetricIds } from "./access";
+import { getGroups, peopleFor, systemTextFor, threadReader, visibleToPrograms } from "./access";
 import { inCondensed, partOfCondensed, valueOfParts, type CondensedPoint } from "./condensed-parts";
 import { condensedFor } from "./condensed-values";
 import { restsOnTotal } from "./totals";
@@ -78,7 +78,7 @@ export async function listMetrics(actor: Actor | KeyActor, page: { after?: numbe
   const limit = clampLimit(page.limit);
   const after = Number.isInteger(page.after) ? (page.after as number) : 0;
   const metrics = await getMetrics(actor.workspaceId);
-  const visible = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  const visible = await visibleToPrograms(actor.workspaceId, actor.personId, metrics);
   const archived = page.archived === true;
   // The filter is untrusted text, compared in memory over the Tags the creator sees: never a query filter.
   const asked = [...new Set((page.tags ?? []).slice(0, TAG_FILTERS_MAX).map(normaliseTagName).map(tagKey))];
@@ -109,7 +109,7 @@ const clampLimit = (limit: number) => Math.min(Math.max(Math.trunc(limit) || 1, 
 async function visibleMetric(actor: Actor | KeyActor, slug: string): Promise<{ metric: Metric; metrics: Metric[] }> {
   const metrics = await getMetrics(actor.workspaceId);
   const metric = metrics.find((m) => m.slug === slug);
-  if (!metric || !(await visibleMetricIds(actor.workspaceId, actor.personId, metrics)).has(metric.id)) throw new Forbidden();
+  if (!metric || !(await visibleToPrograms(actor.workspaceId, actor.personId, metrics)).has(metric.id)) throw new Forbidden();
   return { metric, metrics };
 }
 
@@ -151,7 +151,7 @@ export type ApiMetricDeletion = {
 async function calculated(actor: Actor | KeyActor, metric: Metric): Promise<Pick<ApiMetricDetail, "formula" | "total">> {
   if (!metric.formula) return { formula: null };
   const metrics = await getMetrics(actor.workspaceId);
-  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  const seen = await visibleToPrograms(actor.workspaceId, actor.personId, metrics);
   const loaded = metrics.find((m) => m.id === metric.id);
   if (loaded?.total) {
     const parts = (await readParts(actor.workspaceId))[metric.id] ?? [];
@@ -212,7 +212,7 @@ export async function listObservations(actor: Actor | KeyActor, slug: string, ra
   const window = { from: lower, to: isDay(range.to) ? range.to : null };
   const observations = await getLatestObservations(ws, { metricIds: withInputs(metrics, [metric.id]), ...window });
   // A Total, and a formula that reads one, is worked out for what the key's creator sees (spec 0058).
-  const seen = restsOnTotal(metric) ? await visibleMetricIds(ws, actor.personId, metrics) : null;
+  const seen = restsOnTotal(metric) ? await visibleToPrograms(ws, actor.personId, metrics) : null;
   const totals = seen ? await totalParts(ws, metrics, { sees: (id) => seen.has(id) }) : undefined;
   const inRange = (p: { period: string }) => (!range.from || p.period >= range.from) && (!range.to || p.period <= range.to) && (!range.after || p.period > range.after);
   // The Condensed Values of a Metric the key's creator sees stand among its values as the span they were made for.

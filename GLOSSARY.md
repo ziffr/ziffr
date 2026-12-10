@@ -69,6 +69,10 @@ _Avoid_: Direction, trend preference
 The band of values a metric should stay within.
 _Avoid_: Threshold, goal, limits, expected range
 
+**Allowed range**:
+The lowest and the highest value a Metric can hold: two optional numbers the Metric Owner sets (spec 0107). A value outside them is recorded as waiting for Approval with the reason "outside the allowed range"; nothing already recorded changes. It is what the Metric can hold, where a Target Range is what its owner wants; a Target Range may not lie outside it. A Derived Metric has none.
+_Avoid_: Limit, bounds, threshold, valid range
+
 **Metric Owner**:
 The Member responsible for a Metric's description and for accepting Corrections to its observations; the Corrections, unlocking a Lock, Retention notices and the Escalation that "tells the Metric Owner" all follow whoever owns it now. Whoever creates a Metric owns it first. The Metric Owner can hand it over to another Member who already sees it, and an Owner or Admin can hand any Metric to any Member who can own things: never to a Guest, a Contact or an Access Key, and never by a program. The new owner is told through their Delivery Preference, after Quiet Hours; the previous owner stays on as Editor (told too, when an Owner or Admin did it), so they keep seeing and filling in the Metric until its new owner changes that, and if that Share ends their Derived Metrics, Alerts and Personal Webhooks on it stop; the Metric's Workflow stays with the Workflow's owner, and the open Questions waiting on the old owner as owner move to the new one; the Audit Log records from, to and by whom. A Metric never stays with someone who is no longer a Member: removing someone hands everything they own to the person picked in the removal screen (the Workspace's Owner is offered first), and a Member who owns Metrics cannot be made a Guest before they are handed over.
 _Avoid_: Admin, maintainer
@@ -514,7 +518,7 @@ The act, by the Metric Owner (or an Owner of the source Workspace, or an Admin f
 _Avoid_: Publish, link, copy, import, sync
 
 **Offered Metric**:
-A Metric as it appears in the Workspace it was offered to: its name, unit, values and history, its Metric Owner's name and the source Workspace's name, read-only and never a copy. It has no page of its own and no Workflow, Submitters, Threads or Findings in the target; those stay in the source. Counts once, in the source. It can be drawn in widgets, in Decks and in analyses (also when an analysis is pinned as a widget), read live each time, and nowhere else: not in a formula, a Value Note, a Correction, a Thread, a Total or a Workflow.
+A Metric as it appears in the Workspace it was offered to: its name, unit, values and history, its Metric Owner's name and the source Workspace's name, read-only and never a copy. It has a read-only page of its own in the target (`/metrics/offered/<id>`, marked "Offered by <Workspace>", for members only) but no Workflow, Submitters, Threads or Findings there; those stay in the source. Counts once, in the source. It can be drawn in widgets, in Decks and in analyses (also when an analysis is pinned as a widget), read live each time, and nowhere else: not in a formula, a Value Note, a Correction, a Thread, a Total or a Workflow.
 _Avoid_: Shared Metric, linked Metric, imported Metric, copied Metric
 
 **Accepts Offers**:

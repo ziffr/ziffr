@@ -28,6 +28,7 @@
   "ZIFFR_OFFERS": "Build gate for spec 0088 (Offered Metrics), set in installation_settings and not on the settings page: shows the Accepts Offers switch until Offers can be made; removed when the feature is switched on for everyone.",
   "ZIFFR_PPTX_OUT": "CI only: a folder the deck file test writes its sample files to, which scripts/pptx-validate.sh then checks.",
   "ZIFFR_RELEASE_PUBLISHED_TAGS": "Test only: stands in for GitHub's list of published tags in the release script's tests.",
+  "ZIFFR_SHOWCASE_WRONG_KEYS_PER_HOUR": "Not an environment variable: a name in the Installation settings table, how many wrong Showcase Keys one network address may send in an hour before every key from it is refused (spec 0101, default 20); it gets a place in the settings page when Partners are offered.",
   "ZIFFR_SHOWCASE_PARTNERS": "Not an environment variable: a name in the Installation settings table that only a hosting operator sets (Showcase Partners, spec 0101); it gets a place in the settings page when Partners are offered.",
   "ZIFFR_SLIDES_PART": "CI only: runs one part (such as 2/3) of the slide design checks.",
   "ZIFFR_SLIDE_FAULTS": "Dev only: a file the slide check appends every fault found with hard numbers to.",

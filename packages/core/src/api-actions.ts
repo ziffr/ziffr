@@ -8,7 +8,7 @@
 // one of another Workspace, answers like one that does not exist (Forbidden, so the API says 404). Every change
 // is written through changeActionState with the source "api" or "mcp", so each sends one Webhook event.
 import { assertScope, Forbidden, type KeyActor, creatorOf } from "./actor";
-import { getGroups, peopleFor, systemTextFor, threadReader, visibleMetricIds } from "./access";
+import { getGroups, peopleFor, systemTextFor, threadReader, visibleToPrograms } from "./access";
 import { db } from "./db";
 import { markTaskDone, reply, setActionStatus } from "./questions";
 import { openRows } from "./sealed-columns";
@@ -73,7 +73,7 @@ async function shape(actor: KeyActor, rows: Row[]): Promise<ApiAction[]> {
   if (!rows.length) return [];
   const ws = actor.workspaceId;
   const metrics = await getMetrics(ws);
-  const seen = await visibleMetricIds(ws, actor.personId, metrics);
+  const seen = await visibleToPrograms(ws, actor.personId, metrics);
   const byId = new Map(metrics.map((m) => [m.id, m]));
   const hideSystem = await systemTextFor(actor);
   const about = await checklistAbout(ws, rows);
@@ -97,7 +97,7 @@ async function readable(actor: KeyActor, rows: Row[]): Promise<Row[]> {
   const ws = actor.workspaceId;
   const [groups, metrics] = await Promise.all([getGroups(ws), getMetrics(ws)]);
   const owners = new Map(metrics.map((m) => [m.id, m.owner_id]));
-  const can = threadReader(actor.personId, groups, (id) => owners.get(id), ws, await visibleMetricIds(ws, actor.personId, metrics), actor.role);
+  const can = threadReader(actor.personId, groups, (id) => owners.get(id), ws, await visibleToPrograms(ws, actor.personId, metrics), actor.role);
   return rows.filter((a) => can(a));
 }
 

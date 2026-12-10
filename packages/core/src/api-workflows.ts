@@ -16,7 +16,7 @@
 // others and is checked by the same function as in the editor; it names nobody, so it needs no scope of its own.
 import { openWorkflowRow } from "./workflow-rows";
 import { assertCan, assertScope, Forbidden, type KeyActor, creatorOf } from "./actor";
-import { visibleMetricIds } from "./access";
+import { visibleToPrograms } from "./access";
 import { db } from "./db";
 import { getMetrics } from "./workspace-data";
 import { auditedAsKey } from "./audit-log";
@@ -118,7 +118,7 @@ async function detail(actor: KeyActor, id: number): Promise<ApiWorkflowDetail> {
   // Only the Metrics the creator sees are counted, so a program learns nothing of hidden ones.
   const { data: users } = await db().from("metrics").select("id").eq("workspace_id", actor.workspaceId).eq("workflow_id", id);
   const all = await getMetrics(actor.workspaceId);
-  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, all);
+  const seen = await visibleToPrograms(actor.workspaceId, actor.personId, all);
   const mine = (users ?? []).filter((u) => seen.has(u.id as number)).map((u) => all.find((m) => m.id === u.id)).filter((m) => m !== undefined);
   return { id: w.id, name: w.name, due_working_days: w.config.dueWorkingDays, lock_summary: w.config.lockSummary === true, steps: w.config.steps.flatMap((x) => { const step = fromStep(x); return step ? [step] : []; }), asking: w.config.asking ?? null, metrics: mine.length, used_by: mine.slice(0, 50).map((m) => ({ slug: m.slug, name: m.name })), updated_at: w.updated_at };
 }

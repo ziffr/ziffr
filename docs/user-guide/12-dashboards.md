@@ -172,6 +172,8 @@ When a style or template that needs Metrics is added, a panel beside the page, n
 
 ### Numbers offered by another Workspace
 
+In a widget that shows an offered number, its name is a link for members: it opens the number's [own read-only page](21-offered-metrics.md#its-page).
+
 Where [Offers](21-offered-metrics.md) are on and your Workspace accepts them, the **Show** picker in the Add widget panel also lists the Metrics another Workspace of your Organisation offers to you, grouped under the Workspace that owns them. A widget can draw one or several of them, alone or beside your own Metrics, in every view that can show them. The widget says "Offered by" and the name of that Workspace. They are read live and never copied.
 
 - When the Offer ends, the widget says "No longer available" to the members of your Workspace. In a widget of several Metrics, the ones still offered are drawn and the widget says how many "are not available", never which.

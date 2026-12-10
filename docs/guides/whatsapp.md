@@ -10,7 +10,7 @@ If your Connectors page has no WhatsApp box, the preview is not switched on for 
 
 ### Who pays
 
-- **Ziffr provides the connection only.** Each Workspace brings its own Meta business account, its own WhatsApp Business account and its own phone number. **Meta charges that account** for the messages. Ziffr resells nothing, adds nothing and holds no number or credential of its own, hosted or self-hosted, so nobody running an Installation pays for a Workspace's messages.
+- **Ziffr provides the connection only.** Each Workspace brings its own Meta business account, its own WhatsApp Business account and its own phone number. **Meta charges your WhatsApp Business account** for the messages. Ziffr resells nothing, adds nothing and holds no number or credential of its own, hosted or self-hosted, so nobody running an Installation pays for a Workspace's messages.
 - **Ziffr states no prices**, because Meta changes them. See [Meta's pricing page](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing). The Connectors page says: "Meta charges your WhatsApp Business account for these messages. Ziffr adds nothing."
 - **A monthly cap per Workspace** keeps a mistake from becoming a bill. The default is 500 messages a calendar month; an Owner or Admin changes it. Every message Ziffr sends counts, hints and confirmations too. At the cap messages wait in the Outbox, and the Owners and Admins are emailed once a month.
 - **WhatsApp is never a fallback.** A Prompt goes by WhatsApp only where the person chose it, or the team default did. When another way fails, Ziffr does not turn to WhatsApp.

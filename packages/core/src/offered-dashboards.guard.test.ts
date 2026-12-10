@@ -15,7 +15,9 @@ const ALLOWED = new Set([
   "packages/core/src/webhook-offered-alert.ts", // what a Personal Webhook hears of an offered Alert (spec 0088 ticket 11): read as `beyond`, after the member check
   "packages/core/src/offered-dashboards.ts",
   "packages/core/src/offered-overlay.ts", // type of an Offered Metric only (spec 0100); the overlay has its own guard
+  "packages/core/src/calculated-values.ts", // reads the offered inputs as a member of the target to store the calculated values (spec 0104 ticket 3); the only writer of them
   "packages/core/src/derived-offered.ts", // calculations over offered inputs (spec 0104 ticket 2): the acting person first, `member` only, only ids kept; no values yet
+  "packages/core/src/offered-metric-page.ts", // the page of one Offered Metric (spec 0100 ticket 12): acting person first, `member` only, one refusal
   "packages/core/src/offered-picker.ts", // the picker list (spec 0100 ticket 3): the acting person first, `member` only, a cut list of names and ids
   "packages/core/src/templates.ts", // saving a template that holds an Offered Metric (spec 0100): member read, Beyond members must be on
   "packages/core/src/template-offered.ts", // the Beyond members check of templates and Pack paths, read as `beyond` (spec 0100)
@@ -81,16 +83,19 @@ describe("who may read Offered Metrics", () => {
       "packages/core/src/deck-read.ts", // the read itself
       "packages/core/src/demo-role-packs.ts", // reads a demo Deck as the demo's own lead, to check it, never sent
       "apps/web/src/decks/slides/made-drawing.ts", // the drawing and the link drawing (no offered block on a link)
-      "apps/web/src/app/deck-file-actions.ts", // the member's own PPTX download: marked offered, audited
-      "apps/web/src/app/decks/[id]/print/page.tsx", // the member's own PDF print page: marked offered
+      "apps/web/src/app/deck-file-actions.ts", // the member's own PPTX download: names no source, audited
+      "apps/web/src/app/decks/[id]/print/page.tsx", // the member's own PDF print page: names no source
       "apps/web/src/app/decks/[id]/present/made-present.tsx", // the member's own presentation, on screen
       "apps/web/src/app/decks/[id]/slides/page.tsx", // the member's own deck page, on screen
     ].includes(f))).toEqual([]);
   });
 
-  it("every saved file of a Deck is drawn with the offered marker", () => {
+  it("every saved file of a Deck is read as beyond members and drawn without the source Workspace's name (owner decision 2026-12-10)", () => {
     for (const f of ["apps/web/src/app/deck-file-actions.ts", "apps/web/src/app/decks/[id]/print/page.tsx"]) {
-      expect(readFileSync(join(root, f), "utf8")).toMatch(/drawMadeDeck\(.*offeredExport: true/);
+      const code = readFileSync(join(root, f), "utf8");
+      expect(code).toMatch(/drawMadeDeckFile\(/);
+      expect(code).toMatch(/readDeck\(.*forFile: true/); // a file is read as beyond members
+      expect(code).not.toMatch(/drawMadeDeck\(/);
     }
   });
 
