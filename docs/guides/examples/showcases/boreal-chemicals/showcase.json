@@ -569,6 +569,18 @@
             {
               "metric": "tier1-group",
               "view": "number"
+            },
+            {
+              "metrics": [
+                "bsc-plant/batch-yield",
+                "bsc-plant/ftr-rate",
+                "bsc-qa/coa-ontime"
+              ],
+              "view": "line"
+            },
+            {
+              "metric": "bsc-plant/production",
+              "view": "bars"
             }
           ]
         },
@@ -610,6 +622,21 @@
             {
               "metric": "trir",
               "view": "line"
+            },
+            {
+              "metrics": [
+                "bsc-plant/capa-overdue",
+                "bsc-qa/lab-capa-overdue"
+              ],
+              "view": "bars"
+            },
+            {
+              "metric": "bsc-plant/deviations-overdue",
+              "view": "number"
+            },
+            {
+              "metric": "bsc-qa/oos-rate",
+              "view": "number"
             }
           ]
         }

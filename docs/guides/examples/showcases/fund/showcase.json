@@ -158,6 +158,45 @@
               "view": "number"
             }
           ]
+        },
+        {
+          "name": "Fund Portfolio",
+          "widgets": [
+            {
+              "metrics": [
+                "alder-software/arr",
+                "birch-analytics/arr",
+                "elm-care/arr",
+                "cedar-ledger/arr",
+                "dune-payments/arr"
+              ],
+              "view": "line"
+            },
+            {
+              "metrics": [
+                "alder-software/nrr",
+                "birch-analytics/nrr",
+                "elm-care/nrr",
+                "cedar-ledger/nrr",
+                "dune-payments/nrr"
+              ],
+              "view": "line"
+            },
+            {
+              "metrics": [
+                "alder-software/headcount",
+                "birch-analytics/headcount",
+                "elm-care/headcount",
+                "cedar-ledger/headcount",
+                "dune-payments/headcount"
+              ],
+              "view": "bars"
+            },
+            {
+              "metric": "portfolio-arr",
+              "view": "line"
+            }
+          ]
         }
       ],
       "decks": [
@@ -178,6 +217,10 @@
         },
         {
           "dashboard": "Portfolio overview",
+          "group": "Investment team"
+        },
+        {
+          "dashboard": "Fund Portfolio",
           "group": "Investment team"
         }
       ],

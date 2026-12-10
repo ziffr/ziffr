@@ -34,7 +34,8 @@ export type WantedPerson = { id: string; name: string; email: string; role: stri
 /** One Workspace of the file, with its people and the look. `numberStyle` is how its numbers are written. */
 export type WantedWorkspace = {
   slug: string; id: string; name: string; people: WantedPerson[]; metrics: WantedMetric[];
-  dashboards: { name: string; widgets: { view: string; metrics: string[] }[] }[];
+  /** Own widgets by Metric name; `offered` are the widgets that draw Metrics of other Workspaces (spec 0100), each Metric as its source has it. */
+  dashboards: { name: string; widgets: { view: string; metrics: string[] }[]; offered?: { view: string; metrics: WantedMetric[] }[] }[];
   groups: { name: string; members: string[] }[];
   look: ShowcaseLook;
   numberStyle?: string;
@@ -124,6 +125,45 @@ function compareMetric(t: BrowserTally, path: string, want: WantedMetric, got: F
   }
 }
 
+/** What the app writes as a Metric's newest value; null where it works the number out itself and the file holds none to compare. */
+function latestWords(want: WantedMetric, words: Words): string | null {
+  if (want.totalLatest !== undefined) return want.totalLatest === null ? null : words.format(want, want.totalLatest);
+  if (want.derived) return null;
+  const last = want.values.at(-1);
+  return last ? words.format(want, last.value) : "No values yet";
+}
+
+/** The offered tiles of one dashboard page (spec 0100 ticket 11). `lines` is the page's text, one entry per line. Someone who may take in
+ * Offered Metrics sees, for a widget of one Metric, its name, its newest value as the app writes it and "Offered by <source>"; for a widget
+ * of several the footer naming every source. A Guest without the Beyond-members switch sees "Not available" and NOTHING of the number, the
+ * name or the source. A dashboard with no offered widget shows no "Offered by" line at all. */
+function compareOfferedTiles(t: BrowserTally, at: string, d: WantedWorkspace["dashboards"][number], lines: readonly string[], guest: boolean, words: Words): void {
+  const path = `${at} dashboard ${d.name}`;
+  const offeredLines = lines.filter((l) => /^Offered by /.test(l));
+  const widgets = d.offered ?? [];
+  if (!widgets.length) { t.one("offered tiles", `${path}: no offered tile`, 0, offeredLines.length); return; }
+  if (guest) {
+    t.one("offered tiles", `${path}: a Guest sees "Not available"`, "there", lines.includes("Not available") ? "there" : "not there");
+    t.one("offered tiles", `${path}: a Guest sees no source`, 0, offeredLines.length);
+    for (const w of widgets) for (const m of w.metrics) {
+      t.one("offered tiles", `${path}: a Guest sees no name of ${m.name}`, "not there", lines.includes(m.name) ? "there" : "not there");
+      const latest = latestWords(m, words);
+      if (latest !== null && latest !== "No values yet") t.one("offered tiles", `${path}: a Guest sees no number of ${m.name}`, "not there", lines.includes(latest) ? "there" : "not there");
+    }
+    return;
+  }
+  for (const w of widgets) {
+    if (w.metrics.length === 1) {
+      const m = w.metrics[0]!, latest = latestWords(m, words);
+      t.one("offered tiles", `${path}: ${m.name} name`, "there", lines.includes(m.name) ? "there" : "not there");
+      if (latest !== null) t.one("offered tiles", `${path}: ${m.name} newest value`, latest, lines.includes(latest) ? latest : "not there");
+      t.one("offered tiles", `${path}: ${m.name} source`, "there", offeredLines.some((l) => l.startsWith(`Offered by ${m.offeredBy}`)) ? "there" : "not there");
+    } else {
+      for (const from of new Set(w.metrics.map((m) => m.offeredBy))) t.one("offered tiles", `${path}: ${w.metrics.map((m) => m.name).join(" + ")} source ${from}`, "there", offeredLines.some((l) => l.includes(String(from))) ? "there" : "not there");
+    }
+  }
+}
+
 /** Compares the frame's colours, fonts and logo with what the Theme of the file makes of them. */
 function compareLook(t: BrowserTally, path: string, want: ShowcaseLook, got: FoundVisit["look"]): void {
   if (!got) { t.unreadable("theme", `${path} theme`); return; }
@@ -160,6 +200,7 @@ function compareVisit(t: BrowserTally, ws: WantedWorkspace, person: WantedPerson
       const f = got.dashboards.find((x) => x.name === d.name);
       if (!f) continue;
       for (const wd of d.widgets) for (const m of wd.metrics) t.one("widgets", `${at} dashboard ${d.name}: ${m}`, "there", f.metrics.includes(m) ? "there" : "not there");
+      compareOfferedTiles(t, at, d, f.metrics, person.role === "guest", words);
     }
   }
   const mayList = person.role !== "guest";

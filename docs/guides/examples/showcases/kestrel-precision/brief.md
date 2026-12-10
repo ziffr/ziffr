@@ -4,7 +4,7 @@ Who they are: Kestrel Precision Components, a made-up maker of machined and inje
 
 Workspaces: one Organisation with five.
 
-- **Group HQ**: sees every plant's key numbers (each plant offers them), owns the Group dashboard and the monthly board pack.
+- **Group HQ**: sees every plant's key numbers (each plant offers them), owns the Group dashboard and the monthly board pack. It also owns a "Plants side by side" dashboard that charts the three plants' offered OEE, scrap rate and OTIF next to each other.
 - **One for each plant**: a floor-level cast (plant manager, quality engineer, maintenance lead, two shift leads), shift-based.
 - **Supplier Quality**: four supplier firms report their own deliveries and defect rates; every plant and headquarters accepts those figures. Each supplier sees only its own Metrics.
 
