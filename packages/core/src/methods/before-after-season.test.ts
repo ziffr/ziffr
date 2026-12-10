@@ -163,3 +163,28 @@ describe("a yearly reading whose spread is too large to be a number", () => {
     expect(afterDate(series(values), "month", monthStart(34))).toEqual({ ok: false, why: "huge" });
   });
 });
+
+describe("too little history for a Metric with a season: no claim, whether or not the misses carry over", () => {
+  // Misses that swing up and down every period do not carry over, so the old rule (a claim held back only where they carry over) would
+  // have called a rise of 20 a change; a season cannot be told from a change with 20 weeks (under 52 and 3) before the date, so nothing is claimed.
+  const swing = (i: number) => (i % 2 === 0 ? 1 : -1) * 2;
+  const weekAt = (i: number) => new Date(Date.UTC(2025, 0, 6 + 7 * i)).toISOString().slice(0, 10);
+  const weeks = Array.from({ length: 24 }, (_, i) => ({ period: weekAt(i), value: 100 + swing(i) + (i >= 20 ? 20 : 0) }));
+  it("weekly: 20 weeks before the date and a rise of 20 says the range, the caution and no claim", () => {
+    const t = afterDateTakeaway("Visits", weeks, "week", weekAt(20), unit, ctx);
+    expect(ok(afterDate(weeks, "week", weekAt(20))).short).toBe(true);
+    expect(t.sentence).toMatch(/but a yearly pattern may be the whole reason, so this is no sign that anything changed\.$/);
+    expect(t.sentence).not.toMatch(/leaves out zero/);
+    expect(t.cautions[0]).toMatch(/^There is too little history to separate a yearly pattern from a change: Visits needs more than a year of values before/);
+  });
+  it("monthly: 12 months before the date and a rise of 20 says the same", () => {
+    const values = Array.from({ length: 14 }, (_, i) => 100 + swing(i) + (i >= 12 ? 20 : 0));
+    const t = afterDateTakeaway("Sales", series(values), "month", monthStart(12), unit, ctx);
+    expect(t.sentence).toMatch(/no sign that anything changed\.$/);
+    expect(t.cautions[0]).toBe("There is too little history to separate a yearly pattern from a change: Sales needs more than a year of values before 1 Jan 2025.");
+  });
+  it("a year and 3 periods before the date: read like with like again", () => {
+    const values = Array.from({ length: 17 }, (_, i) => 100 + swing(i) + (i >= 15 ? 20 : 0));
+    expect(ok(afterDate(series(values), "month", monthStart(15))).short).toBe(false);
+  });
+});

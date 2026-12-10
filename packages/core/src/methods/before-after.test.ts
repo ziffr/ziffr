@@ -357,13 +357,14 @@ describe("the Takeaway of a before-and-after look", () => {
   it("says a planted rise, with the range around it, as a share of where the trend pointed, and carries no strength word and the footer of its own", () => {
     const t = afterDateTakeaway("Signups", series(planted(24, 12, 150)), "month", monthStart(12), euro, ctx);
     expect(t.kind).toBe("answer");
-    expect(t.sentence).toBe("After 1 Jan 2025, Signups ran about 12.0 % above where its trend pointed (likely between +8.1 % and +16.2 %; that range leaves out zero).");
+    // 12 months before the date is under a year and 3 periods: a yearly pattern cannot be told from a change, so the range is said and no claim is made.
+    expect(t.sentence).toBe("After 1 Jan 2025, Signups ran about 12.0 % above where its trend pointed (likely between +8.1 % and +16.2 %), but a yearly pattern may be the whole reason, so this is no sign that anything changed.");
     expect(t.range).toEqual({ lo: expect.closeTo(8.0586, 3), hi: expect.closeTo(16.1599, 3), text: "+8.1 % – +16.2 %" });
     expect([t.strength, t.strengthText]).toEqual([null, null]);
     expect(t.footer).toBe(FOOTER);
     expect(t.basis).toBe("from a straight line through the 12 months before 1 Jan 2025, compared with the 12 months since");
     expect(t.assumptions).toEqual(["This assumes the trend before 1 Jan 2025 would have carried on, and that the ups and downs since are as large as those before and do not carry over from one period to the next."]);
-    expect(t.cautions).toEqual([]);
+    expect(t.cautions).toEqual(["There is too little history to separate a yearly pattern from a change: Signups needs more than a year of values before 1 Jan 2025."]);
     expect(t.numbers.map((n) => [n.label, n.text])).toEqual([
       ["Method", "Before and after"], ["Date", "1 Jan 2025"], ["Periods before", "12"], ["Periods after", "12"], ["Trend before (per period)", "11 €"],
       ["Where the trend pointed (average)", "1,183 €"], ["What it was (average)", "1,324 €"], ["Difference", "142 €"], ["Likely between", "99 € – 185 €"],
@@ -382,12 +383,12 @@ describe("the Takeaway of a before-and-after look", () => {
     const rise = afterDateTakeaway("Signups", series(planted(24, 12, 150)), "month", monthStart(12), euro, ctx);
     expect(rise.range!.lo).toBeGreaterThan(0);
     const fall = afterDateTakeaway("Signups", series(planted(24, 12, -150)), "month", monthStart(12), euro, ctx);
-    expect(fall.sentence).toMatch(/ran about [\d.]+ % below where its trend pointed \(likely between −[\d.]+ % and −[\d.]+ %; that range leaves out zero\)\.$/);
+    expect(fall.sentence).toMatch(/ran about [\d.]+ % below where its trend pointed \(likely between −[\d.]+ % and −[\d.]+ %\), but a yearly pattern may be the whole reason/);
     expect(fall.range!.hi).toBeLessThan(0);
     const none = afterDateTakeaway("Signups", series(planted(24, 12, 0)), "month", monthStart(12), euro, ctx);
     expect(none.range!.lo).toBeLessThan(0);
     expect(none.range!.hi).toBeGreaterThan(0);
-    expect(none.sentence).toContain("that range includes zero");
+    expect(none.sentence).toContain("no sign that anything changed");
   });
   it("says the gap in the Metric's unit when the trend points to 0 or below, and exactly where it is exactly on the trend", () => {
     const f = fixture.after["falling-trend-below-zero"];
@@ -396,7 +397,7 @@ describe("the Takeaway of a before-and-after look", () => {
     expect(t.numbers.map((n) => n.label)).not.toContain("Difference as a share of the trend");
     const level = afterDateTakeaway("Debt", series(Array.from({ length: 16 }, (_, i) => 100 + 5 * i)), "month", monthStart(12), euro, ctx);
     expect(level.sentence).toBe("After 1 Jan 2025, Debt ran exactly where its trend pointed (likely between ±0.0 % and ±0.0 %; that range includes zero).");
-    expect(level.cautions).toEqual(["The values before 1 Jan 2025 lie exactly on a straight line, so the range has no spread to go by and may be too sure."]);
+    expect(level.cautions).toEqual(["There is too little history to separate a yearly pattern from a change: Debt needs more than a year of values before 1 Jan 2025.", "The values before 1 Jan 2025 lie exactly on a straight line, so the range has no spread to go by and may be too sure."]);
   });
   it("never writes a size that is not zero as zero, or loses its sign: a gap of 0.3 € is written 0.3 €, one of −0.004 € −0.004 €, in the range too", () => {
     const base = Array.from({ length: 12 }, (_, i) => 10 + 2 * i + (i % 3) * 0.01);
@@ -414,22 +415,23 @@ describe("the Takeaway of a before-and-after look", () => {
     const flat = series(Array.from({ length: 24 }, (_, i) => 500 + 5 * i + 6 * noise(i + 3)));
     const t = afterDateTakeaway("Signups", own, "month", monthStart(12), euro, ctx, { name: "Visits", points: flat, unit: euro });
     expect(t.sentence).toMatch(/^After 1 Jan 2025, Signups ran about 12\.0 % above .* Set beside it, Visits ran .* where its trend pointed/);
-    expect(t.cautions).toEqual([]);
+    expect(t.cautions).toEqual(["There is too little history to separate a yearly pattern from a change: Signups needs more than a year of values before 1 Jan 2025.", "There is too little history to separate a yearly pattern from a change: Visits needs more than a year of values before 1 Jan 2025."]);
     expect(t.numbers.filter((n) => n.label.startsWith("Visits: ")).length).toBe(9);
     const moved = series(Array.from({ length: 24 }, (_, i) => 500 + 5 * i + 6 * noise(i + 3) + (i >= 12 ? 120 : 0)));
     const t2 = afterDateTakeaway("Signups", own, "month", monthStart(12), euro, ctx, { name: "Visits", points: moved, unit: euro });
-    expect(t2.cautions).toEqual(["Visits, set beside it, also ran outside the same range around its own trend, which chance alone gives about 1 time in 5, so something else may have moved both, or it may be chance."]);
+    expect(t2.cautions).toEqual(["There is too little history to separate a yearly pattern from a change: Signups needs more than a year of values before 1 Jan 2025.", "There is too little history to separate a yearly pattern from a change: Visits needs more than a year of values before 1 Jan 2025."]);
+    // With 12 months of history no claim is made about Visits either, so it is not said to have moved: the "moved both" caution has its own test with a long history.
     expect(t2.footer).toBe(FOOTER);
   });
   it("says nothing of a Metric set beside it that ran exactly where its trend pointed, and carries the notes and cautions of the Metric set beside it", () => {
     const own = series(planted(24, 12, 150));
     const online = afterDateTakeaway("Signups", own, "month", monthStart(12), euro, ctx, { name: "Visits", points: series(Array.from({ length: 24 }, (_, i) => 500 + 5 * i)), unit: euro });
     expect(online.sentence).toMatch(/Set beside it, Visits ran exactly where its trend pointed \(likely between ±0.0 % and ±0.0 %; that range includes zero\)\.$/);
-    expect(online.cautions).toEqual(["The values before 1 Jan 2025 lie exactly on a straight line, so the range has no spread to go by and may be too sure."]);
+    expect(online.cautions).toEqual(["There is too little history to separate a yearly pattern from a change: Signups needs more than a year of values before 1 Jan 2025.", "There is too little history to separate a yearly pattern from a change: Visits needs more than a year of values before 1 Jan 2025.", "The values before 1 Jan 2025 lie exactly on a straight line, so the range has no spread to go by and may be too sure."]);
     // A date inside a month: both leave that month out, and the Metric set beside it has two months without a value.
     const gappy = series(Array.from({ length: 24 }, (_, i): number | null => (i === 3 || i === 7 ? null : 500 + 5 * i + 6 * noise(i + 3))));
     const t = afterDateTakeaway("Signups", own, "month", "2025-01-15", euro, ctx, { name: "Visits", points: gappy, unit: euro });
-    expect(t.cautions).toEqual(["Visits: no value for 2 of 24 months, left out."]);
+    expect(t.cautions).toEqual(["There is too little history to separate a yearly pattern from a change: Signups needs more than a year of values before 15 Jan 2025.", "Visits: no value for 2 of 24 months, left out.", "There is too little history to separate a yearly pattern from a change: Visits needs more than a year of values before 15 Jan 2025."]);
     expect(t.notes).toEqual(["The month of January 2025 began before 15 Jan 2025, so it is left out.", "The month of January 2025 began before 15 Jan 2025, so it is left out."]);
   });
   it("says when the comparison cannot be set beside it, and still gives the answer for the Metric asked about", () => {
@@ -504,11 +506,14 @@ describe("the Takeaway of a before-and-after look", () => {
       if (t.kind === "refusal") continue;
       if (t.range!.lo > 0 || t.range!.hi < 0) {
         outside++;
+        // With 12 months of history before the date, no claim is made at all (a yearly pattern cannot be told from a change).
         if (t.sentence!.includes("leaves out zero")) said++;
-      } else expect(t.sentence).toContain("that range includes zero");
+      }
+      expect(t.sentence).toContain("no sign that anything changed");
       expect(t.sentence).not.toMatch(/clear/i);
     }
-    expect(said).toBe(outside);
+    expect(said).toBe(0);
+    expect(outside).toBeGreaterThan(0);
     expect(outside / 1500).toBeGreaterThan(0.15);
     expect(outside / 1500).toBeLessThan(0.25);
   });
@@ -519,7 +524,7 @@ describe("the Takeaway of a before-and-after look", () => {
     expect(with6.kind).toBe("answer");
     expect(with6.notes).toEqual(["The month of July 2024 began before 15 Jul 2024, so it is left out."]);
     // The period that holds the date has a value, which the checks count: it is not a gap.
-    expect(with6.cautions).toEqual([]);
+    expect(with6.cautions).toEqual(["There is too little history to separate a yearly pattern from a change: A needs more than a year of values before 15 Jul 2024."]);
     expect(with6.basis).toBe("from a straight line through the 6 months before 15 Jul 2024, compared with the 3 months since");
     expect(with6.numbers.filter((n) => n.label === "Periods before" || n.label === "Periods after").map((n) => n.text)).toEqual(["6", "3"]);
     const with5 = afterDateTakeaway("A", series(v), "month", "2024-06-15", euro, ctx);

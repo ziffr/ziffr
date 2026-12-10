@@ -312,10 +312,12 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   const gapText = text(values.gap > 0 ? "ba-gap-above" : "ba-gap-below", { size });
   // A yearly pattern the straight line cannot follow is read like with like: the gap is to where the change from the same periods a year
   // before pointed (a week before, for days), said so in the sentence (the straight line would call every peak a change, issue 2489),
-  // and the periods without a value then are said. Where there is too little history for that, no claim is made where the misses of the line carry over.
+  // and the periods without a value then are said. Where there is too little history for that, no claim is made.
   const yearly = result.yearly;
-  // the misses of the line carry over from one period to the next, as the hump of a season does (a peak made of several months).
-  const shown = result.short && result.carries;
+  // Too little history (under a season and 3 periods before the date) cannot tell a yearly hump from a change, however the misses of the
+  // line look: a 52-week hump seen over 24 to 36 weeks almost never carries over by the test, and was called a change in 40 to 78 % of runs.
+  // So where the Metric has a season (`short` is only set then) no claim is made.
+  const shown = result.short;
   const noClaim = shown || result.maybe;
   const key = values.gap === 0 ? "ba-level" : noClaim ? "ba-short" : clear ? "ba-clear" : "ba-unclear";
   const [cycle, pattern] = SEASON_LENGTH[span] === 7 ? ["week", "weekly"] : ["year", "yearly"];
