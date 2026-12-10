@@ -13,7 +13,7 @@
       "typeVersion": 1,
       "position": [
         -60,
-        -60
+        -420
       ]
     },
     {
@@ -355,6 +355,96 @@
       "position": [
         1760,
         500
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Settings\n\nYour Ziffr address (the address you open Ziffr at) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.",
+        "width": 210,
+        "height": 190
+      },
+      "id": "ffd0643c-ff55-560e-98ea-81315261d1c5",
+      "name": "Note Settings",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        210,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "What is filled\n\nAsks Ziffr which periods already hold a value, so that a past period is never sent twice. Leave it as it is.",
+        "width": 210,
+        "height": 190
+      },
+      "id": "db0221eb-8eef-50da-9697-7117750c1c62",
+      "name": "Note What is filled",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        430,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "What it reads\n\nThe rows of one Excel table in a workbook on OneDrive or SharePoint: a column metric (the Metric's slug), a column value, and optionally a column period (the period's first day, a date cell).\n\nCredential: Microsoft Excel.",
+        "width": 430,
+        "height": 190
+      },
+      "id": "290b8706-49df-5b4f-9111-020fa7f6ab16",
+      "name": "Note What it reads",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        650,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Shape values\n\nChecks every row and leaves out a filled past period. A row Ziffr would refuse is skipped and reported, not sent. Do not edit it.",
+        "width": 210,
+        "height": 190
+      },
+      "id": "aa32df47-df3d-5813-ac9b-c2f72184ca43",
+      "name": "Note Shape values",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1090,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. Put the Header Auth credential with the Feed Key here.",
+        "width": 660,
+        "height": 190
+      },
+      "id": "8879779a-cecb-5d4a-9a2a-ad3584159159",
+      "name": "Note Send to Ziffr",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1310,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Ziffr did not take the values\n\nThe one place a failed delivery ends: it fails the run with the reason. Wire it on to Slack or mail, or use an n8n Error Trigger.",
+        "width": 300,
+        "height": 120
+      },
+      "id": "adf1a2b8-8861-5753-8030-2efdd5a757f7",
+      "name": "Note Ziffr did not take the values",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1970,
+        300
       ]
     }
   ],

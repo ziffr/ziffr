@@ -308,7 +308,9 @@ const withSettings = (name) => fill(code(name), { SETTINGS: code("feed-settings"
 function feedFlow(s, reads) {
   const when = s.schedule ?? DAILY;
   const w = new WF(`${s.key}-feed`, `${s.label} to Ziffr (values)`);
-  w.note(s.readMe ?? `${s.label} to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and ${s.fillIn ?? "where the figures are"}.\n2. Add the credentials: ${s.credLabel ?? s.label} on the read node${s.readNames?.length > 1 ? "s" : ""}, and a Header Auth credential named "Ziffr Feed Key" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs ${when.when} (UTC).\n\n${s.reads}${s.extraNote ? `\n\n${s.extraNote}` : ""}`, s.extraNote ? 420 : 340);
+  const readMe = w.note(s.readMe ?? `${s.label} to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and ${s.fillIn ?? "where the figures are"}.\n2. Add the credentials: ${s.credLabel ?? s.label} on the read node${s.readNames?.length > 1 ? "s" : ""}, and a Header Auth credential named "Ziffr Feed Key" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs ${when.when} (UTC).\n\n${s.reads}${s.extraNote ? `\n\n${s.extraNote}` : ""}`, s.extraNote ? 420 : 340);
+  // The Read me sits above the row of notes below, clear of every node and of those notes.
+  readMe.position = [-60, -80 - readMe.parameters.height];
   w.add(when.name, "n8n-nodes-base.scheduleTrigger", { rule: when.rule }, 0, 300, 1.2);
   w.timezone = "UTC"; // "at 9" and "the month that has just ended" are both read in UTC, whatever zone the n8n server is set to
   w.settings(s.settings, 220, 300);
@@ -328,6 +330,14 @@ function feedFlow(s, reads) {
   // The one place a delivery that cannot succeed ends: it fails the run with the reason, for n8n's Error Trigger, or wire it on to Slack or mail.
   w.code("Ziffr did not take the values", code("feed-gave-up"), x + 1100, 440);
   w.add("Wait to try again", "n8n-nodes-base.wait", { resume: "timeInterval", amount: "={{ $json.waitSeconds }}", unit: "seconds" }, x + 880, 500, 1.1);
+  // One yellow note over each part, so a person sees what each node is for. They hold no Feed Key and no address.
+  const note = (name, text, nx, width, height = 190, ny = 80) => w.add(`Note ${name}`, "n8n-nodes-base.stickyNote", { content: text, width, height }, nx, ny);
+  note("Settings", "Settings\n\nYour Ziffr address (the address you open Ziffr at) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.", 210, 210);
+  note("What is filled", "What is filled\n\nAsks Ziffr which periods already hold a value, so that a past period is never sent twice. Leave it as it is.", 430, 210);
+  note(s.readNoteTitle ?? "What it reads", s.readNoteText ?? `What it reads\n\n${s.reads}\n\nCredential: ${s.credLabel ?? s.label}.`, 650, 220 * (names.length + 1) - 10);
+  note("Shape values", "Shape values\n\nChecks every row and leaves out a filled past period. A row Ziffr would refuse is skipped and reported, not sent. Do not edit it.", x + 210, 210);
+  note("Send to Ziffr", "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. Put the Header Auth credential with the Feed Key here.", x + 430, 660);
+  note("Ziffr did not take the values", "Ziffr did not take the values\n\nThe one place a failed delivery ends: it fails the run with the reason. Wire it on to Slack or mail, or use an n8n Error Trigger.", x + 1090, 300, 120, 300);
   const chain = [when.name, "Settings", "What is filled", ...names, "Figures", "Shape values", "Send to Ziffr", "What now", "Route"];
   for (let i = 0; i + 1 < chain.length; i++) w.link(chain[i], chain[i + 1]);
   w.link("Route", "Check the answers", 0);
@@ -587,24 +597,15 @@ Four things to do:
 4. Press Execute workflow once, then turn on the schedule.
 
 What it never does: hold your system's login for Ziffr, or send anything but rows (a metric, a value and a period).`;
-const anyNote = (w, name, text, x, y, width, height) => w.add(name, "n8n-nodes-base.stickyNote", { content: text, width, height }, x, y);
 const anyFeed = () => {
   const w = feedFlow({
-    ...ANY, readMe: ANY_READ_ME, fillIn: "the Metric slug",
+    ...ANY, readMe: ANY_READ_ME, readNoteTitle: "Put your system here", readNoteText: "Put your system here\n\nReplace this node with your own nodes. Read only, and keep your system's login in an n8n credential, never in a node.\nThe node Figures after them must hand over plain rows: metric (the Metric's slug), value (a number) and, if you like, period (the period's first day, YYYY-MM-DD; without it the row is for the current period). At most 500 rows. Nothing else is sent.", fillIn: "the Metric slug",
     settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["metric", "REPLACE-WITH-THE-METRIC-SLUG"]],
     figures: code("any-figures"),
   }, (w, x, y) => {
     w.add("Put your system here", "n8n-nodes-base.noOp", {}, x, y, 1);
     return ["Put your system here"];
   });
-  w.nodes.find((n) => n.name === "Read me").position = [-60, -480];
-  w.nodes.find((n) => n.name === "Read me").parameters.height = 400;
-  anyNote(w, "Note Settings", "Settings\n\nYour Ziffr address (the address you open Ziffr at) and the slug of the Metric (the last part of the Metric's address). Add a line here for each further Metric.", 210, 80, 210, 190);
-  anyNote(w, "Note What is filled", "What is filled\n\nAsks Ziffr which periods already hold a value, so that a past period is never sent twice. Leave it as it is.", 430, 80, 210, 190);
-  anyNote(w, "Note Put your system here", "Put your system here\n\nReplace this node with your own nodes. Read only, and keep your system's login in an n8n credential, never in a node.\nThe node Figures after them must hand over plain rows: metric (the Metric's slug), value (a number) and, if you like, period (the period's first day, YYYY-MM-DD; without it the row is for the current period). At most 500 rows. Nothing else is sent.", 650, 80, 440, 190);
-  anyNote(w, "Note Shape values", "Shape values\n\nChecks every row and leaves out a filled past period. A row Ziffr would refuse is skipped and reported, not sent. Do not edit it.", 1090, 80, 210, 190);
-  anyNote(w, "Note Send to Ziffr", "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. Put the Header Auth credential with the Feed Key here.", 1310, 80, 660, 190);
-  anyNote(w, "Note Ziffr did not take the values", "Ziffr did not take the values\n\nThe one place a failed delivery ends: it fails the run with the reason. Wire it on to Slack or mail, or use an n8n Error Trigger.", 1970, 300, 300, 120);
   return w;
 };
 
