@@ -5,6 +5,7 @@
 // over. A key never shows, deletes or rewrites a Snapshot: that stays with people.
 import { assertCan, assertScope, Forbidden, Refused, type KeyActor, creatorOf } from "./actor";
 import { noteOf, Unusable, type ApiNote } from "./api-dashboards";
+import { stillExisting } from "./deleted-metrics";
 import { closedForOutsiders } from "./derived-offered";
 import { listSnapshots, openSnapshot, takeSnapshot, type SnapshotSummary } from "./snapshots";
 import { SNAPSHOT_PERIOD_KINDS, type SnapshotPeriodKind } from "./snapshot-periods";
@@ -48,8 +49,12 @@ export async function getSnapshotWithKey(actor: KeyActor, snapshotId: number): P
   assertScope(actor, "dashboards:read");
   const s = await openSnapshot(creatorOf(actor), Number(snapshotId));
   // A program is an outsider (spec 0104 decision 4): a Metric calculated over offered numbers whose Offers lack Beyond members is judged live
-  // and left out as if it never existed: its values and name, and any widget that draws it, uncounted. A failed check throws, never "open".
-  const closed = await closedForOutsiders(creatorOf(actor).workspaceId, s.data.metrics.map((m) => m.id));
+  // and left out as if it never existed, and so is every Metric deleted since (people keep a deleted one in a Snapshot; a program never does).
+  // The check covers the saved Metrics and every id a widget draws, so a widget with no saved entry is dropped too. A failed check throws, never "open".
+  const ws = creatorOf(actor).workspaceId;
+  const wanted = [...new Set([...s.data.metrics.map((m) => m.id), ...s.widgets.flatMap((w) => widgetMetricIds(w.metric_ids ?? [], w.settings))])];
+  const existing = await stillExisting(ws, wanted);
+  const closed = new Set([...wanted.filter((id) => !existing.includes(id)), ...(await closedForOutsiders(ws, existing))]);
   const open = s.data.metrics.filter((m) => !closed.has(m.id));
   const openSlugs = new Set(open.map((m) => m.slug));
   const slugOf = new Map(open.map((m) => [m.id, m.slug]));
