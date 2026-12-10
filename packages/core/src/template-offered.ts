@@ -24,9 +24,12 @@ export async function offersReachBeyond(actor: Pick<Actor, "personId" | "workspa
   return ids.every((n) => tiles?.[n]?.state === "available");
 }
 
+/** The one answer for every refusal here; it names no Offer, Metric or Workspace. */
+export const OFFERS_STAY_MESSAGE = "This holds numbers that are for the members of this Workspace only, so it cannot be saved as a template or put in a Pack.";
+
 /** Refuses, naming nothing, when one of these Offers does not reach beyond the members: a template or Pack would carry the number past them. */
 export async function assertOffersReachBeyond(actor: Pick<Actor, "personId" | "workspaceId">, ids: readonly number[]): Promise<void> {
-  if (!(await offersReachBeyond(actor, ids))) throw new Refused("This holds numbers that are for the members of this Workspace only, so it cannot be saved as a template or put in a Pack.");
+  if (!(await offersReachBeyond(actor, ids))) throw new Refused(OFFERS_STAY_MESSAGE);
 }
 
 /** The rows of `team_templates` a Pack may take: a template made from an offered number stays only while its Offers still reach beyond the members. */

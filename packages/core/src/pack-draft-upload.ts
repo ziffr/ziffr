@@ -8,6 +8,7 @@ import { type Actor, Refused } from "./actor";
 import { canonical } from "./api-submissions";
 import type { Problem } from "./json-check";
 import { checkPack, type Pack } from "./pack";
+import { assertDraftOffersStay } from "./pack-draft-offered";
 import { assertMayHaveDrafts, createPackDraft, draftTextFault, PACK_DRAFT_CHANGED, readPackDraft, replacePackDraft, type PackDraftSources } from "./pack-drafts";
 
 /** One thing the uploaded file does to a draft. `takesOut` names what a changed item no longer has beside its own
@@ -120,7 +121,10 @@ function checkUpload(text: unknown): { ok: true; text: string; pack: Pack } | { 
 
 /** A draft's file as it is to be saved: exactly the stored text, named after the Pack's id. */
 export async function downloadPackDraft(actor: Actor, id: string): Promise<{ document: string; fileName: string }> {
-  const { document } = await readPackDraft(actor, id);
+  const draft = await readPackDraft(actor, id);
+  // An item made from an offered number leaves only while its Offer still has Beyond members on.
+  await assertDraftOffersStay(actor, draft);
+  const { document } = draft;
   const slug = String(object(JSON.parse(document)).id ?? "").split("/").pop()!.replace(/[^a-z0-9-]+/gi, "").slice(0, 80);
   return { document, fileName: `${slug || "pack"}.pack.json` };
 }

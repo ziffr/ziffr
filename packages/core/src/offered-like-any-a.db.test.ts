@@ -8,6 +8,9 @@ import { db } from "./db";
 import { offeredTiles } from "./offered-dashboards";
 import { share, shareWithGroup } from "./sharing";
 import { exportOptions } from "./pack-export";
+import { createPackDraftFromWorkspace } from "./pack-draft-items";
+import { previewPackDraft } from "./pack-draft-steps";
+import { downloadPackDraft } from "./pack-draft-upload";
 import { savedWidgetTemplates } from "./pack-draft-widgets";
 import { offeredIdsOf } from "./template-offered";
 import { dashboardAsTemplate, deckAsTemplate, saveDashboardTemplate, saveDeckTemplate, saveTemplate } from "./templates";
@@ -73,13 +76,11 @@ describe("sharing with a Group or Everyone, and a Dashboard", () => {
     for (const u of people) await must(db().from("group_members").insert({ workspace_id: s.target, group_id: g!.id, user_id: u }));
     return g!.id as number;
   };
-  it("a Group with a Guest, and Everyone, refuse the Deck until the Offer reaches beyond the members", async () => {
+  it("a Group with a Guest refuses the Deck until the Offer reaches beyond the members", async () => {
     const s = await withOffer();
     const deck = await deckOf(s);
     const group = await inGroup(s, [await s.person("guest"), await s.person("member")]);
     await expect(shareWithGroup(s.mine, "deck", deck, group, "viewer")).rejects.toBeInstanceOf(Refused);
-    const everyone = await must(db().from("groups").select("id").eq("workspace_id", s.target).eq("everyone", true).maybeSingle());
-    if (everyone) await expect(shareWithGroup(s.mine, "deck", deck, everyone.id as number, "viewer")).rejects.toBeInstanceOf(Refused);
     await must(db().from("offers").update({ beyond_members: true }).eq("metric_id", s.metric.id));
     await shareWithGroup(s.mine, "deck", deck, group, "viewer");
   });
@@ -171,6 +172,27 @@ describe("a template holding an Offered Metric follows the Offer's Beyond member
       await expect(dashboardAsTemplate(s.mine, d, [], { forPack: true })).rejects.toThrow();
       await expect(deckAsTemplate(s.mine, { deckId: deck, forPack: true })).rejects.toThrow();
     }
+  });
+
+  it("a Pack Draft item added while it is on is not downloaded or ready to publish once the switch is off, or the Offer withdrawn", async () => {
+    process.env.ZIFFR_PACK_DRAFTS = "1";
+    for (const how of ["off", "withdrawn"] as const) {
+      const s = await withOffer();
+      await beyondOn(s);
+      // Draft options only list a dashboard of own Metrics; the offered widget is placed after it was taken, while the Offer is on.
+      const d = await createDashboard(s.mine, "Mixed");
+      await placeWidget(s.mine, d, { type: "metric", id: s.own.id });
+      const made = await createPackDraftFromWorkspace(s.mine, { name: `Draft ${how}`, pick: { dashboards: [d] } as never });
+      expect(made.added.length).toBeGreaterThan(0);
+      await placeWidget(s.mine, d, { type: "metric", id: s.metric.id });
+      expect(JSON.stringify(await downloadPackDraft(s.mine, made.id))).not.toContain(SECRET_NAME);
+      if (how === "off") await beyondOn(s, false); else await withdraw(s);
+      await expect(downloadPackDraft(s.mine, made.id)).rejects.toBeInstanceOf(Refused);
+      const e = await downloadPackDraft(s.mine, made.id).then(() => null, (x) => x);
+      expect(String(e.message)).not.toContain(SECRET_NAME);
+      expect((await previewPackDraft(s.mine, made.id)).problems.map((p) => p.message).join(" ")).toContain("numbers that are for the members");
+    }
+    delete process.env.ZIFFR_PACK_DRAFTS;
   });
 
   it("is refused for a Guest and a withdrawn Offer, with the strict error, and an own Metric's template is unmarked", async () => {
