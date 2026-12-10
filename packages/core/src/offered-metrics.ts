@@ -162,8 +162,10 @@ export async function memberRoles(ws: string, people: (string | null)[]): Promis
 /** Whether a Metric's numbers can be carried by an Offer at all: not a Total (its numbers depend on who reads), not a Derived Metric
  * that reads a Total or shows no values because its owner may no longer share an input. Archived is separate: an archived Metric's
  * Offer only pauses. One rule for the read function and for making an Offer (offers.ts). */
-export function carriesInOffer(m: Pick<Metric, "total" | "reads_total" | "inputs_withheld">): boolean {
-  return !(m.total || m.reads_total || m.inputs_withheld);
+export function carriesInOffer(m: Pick<Metric, "total" | "reads_total" | "inputs_withheld"> & { uses_offered_inputs?: boolean | null }): boolean {
+  // Spec 0104 D3, no chains: a calculated Metric over offered inputs is never offered on (the column arrives with ticket 2; an Offered
+  // Metric itself is not a Metric of the target at all, so `offerable` never finds one). Checked here on every read and at making.
+  return !(m.total || m.reads_total || m.inputs_withheld || m.uses_offered_inputs);
 }
 
 /** Who may offer a Metric: a Workspace Owner, or its current Metric Owner (an Admin only for a Metric they own). Pure; exported for tests. */

@@ -52,6 +52,7 @@ const screenLink = (d: Record<string, unknown>) => `${String(d.screen ?? "")}${t
 /** Offers (spec 0088): the other Workspace's name and, in the target's log, the Metric's name: what an Offered Metric shows its members anyway. */
 function offerDetail(kind: string, d: Record<string, unknown>): string {
   if (kind === "offer.beyond_changed" || kind === "offer.received_beyond_changed") return `${d.beyond === "on" ? "on" : "off"}${d.to ? `, ${kind === "offer.beyond_changed" ? "to" : "from"} ${String(d.to)}` : ""}`;
+  if (kind === "offer.calculations_changed") return `${d.calculations === "on" ? "on" : "off"}${d.to ? `, to ${String(d.to)}` : ""}`;
   return kind === "offer.received" || kind === "offer.received_ended" ? `${String(d.metric ?? "a Metric")}, from ${String(d.from ?? "another Workspace")}` : d.to ? `to ${String(d.to)}` : "";
 }
 
