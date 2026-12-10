@@ -19,6 +19,39 @@ const all = [calories, arr, weight, churn];
 const read = (message: string, figures: CaptureFigure[] = all, over: Partial<CaptureContext> = {}) => readCapture(message, figures, { ...ctx, ...over });
 const value = (f: CaptureFigure, v: number, period: string | null = null) => ({ kind: "value", figure: f.id, value: v, period });
 
+describe("a currency written as a word (#2531)", () => {
+  const flowers = figure("Flowers", { unit: "€", format: "currency", period: "day" });
+  const rent = figure("Rent", { unit: "£", format: "currency", period: "day" });
+  const kilos = figure("Mass", { unit: "kg" });
+  it.each([
+    ["flowers 450 euros", 450],
+    ["flowers 450 euro", 450],
+    ["flowers 450 EUR", 450],
+    ["flowers 450 €", 450],
+    ["flowers €450", 450],
+    ["flowers 450,50 euros", 450.5],
+    ["flowers 1.234,50 euros", 1234.5],
+    ["flowers 1 234,50 euros", 1234.5],
+    ["euros 450 flowers", 450],
+  ])("reads %s", (message, v) => {
+    const style = message.includes(",") ? "1.234,5" : "1,234.5";
+    expect(read(message, [flowers], { style })).toEqual(value(flowers, v));
+  });
+  it("reads pounds for a pound sign", () => {
+    expect(read("rent 900 pounds", [rent])).toEqual(value(rent, 900));
+  });
+  it("still asks about a currency word the Metric does not carry", () => {
+    expect(read("flowers 450 dollars", [flowers])).toMatchObject({ kind: "unclear" });
+    expect(read("mass 450 euros", [kilos])).toMatchObject({ kind: "unclear" });
+  });
+  it("asks, and records nothing, for two values dictated without a comma", () => {
+    const mood = figure("Mood");
+    const energy = figure("Energy");
+    expect(read("mood 4 energy 3", [mood, energy])).toMatchObject({ kind: "unclear" });
+    expect(read("mood 4, energy 3", [mood, energy])).toMatchObject({ kind: "unclear" });
+  });
+});
+
 describe("naming a Metric", () => {
   it.each([
     ["1233 kcal", calories, 1233],
