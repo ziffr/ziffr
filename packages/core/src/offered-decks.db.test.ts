@@ -64,10 +64,19 @@ describe("a Deck that shows an Offered Metric", () => {
     expect(offer?.usedOnDecks).toBe(1);
   });
 
-  it("is not changed by the slide-type rules when it was saved before: a definitions slide keeps its offered Metric", async () => {
+  it("keeps a saved definitions slide, but a Guest gets none of the words meant for people inside, and `data` never holds the overlay", async () => {
     const s = await withOffer();
+    await must(db().from("metrics").update({ description: "INSIDE ONLY WORDS" }).eq("id", s.metric.id));
+    await must(db().from("offers").update({ beyond_members: true }).eq("metric_id", s.metric.id));
     const deck = await deckOf(s, [slide(1, "definitions", [s.metric.id])]);
-    expect((await readDeck(s.mine, deck)).deck.id).toBe(deck);
+    const member = await readDeck(s.mine, deck);
+    expect(member.offered?.metrics[0]?.description).toBe("INSIDE ONLY WORDS");
+    expect(member.data.metrics.some((m) => m.id === s.metric.id)).toBe(false);
+    const guest = await s.person("guest");
+    await must(db().from("shares").insert({ workspace_id: s.target, object_type: "deck", object_id: deck, user_id: guest, role: "viewer" }));
+    const seen = await readDeck(s.actor(guest, "guest"), deck);
+    expect(seen.offered?.metrics.length).toBe(1);
+    expect(JSON.stringify(seen)).not.toContain("INSIDE ONLY WORDS");
   });
 
   it("holds back the slides when the Deck lists more than 20 offered Metrics, and says how many", async () => {

@@ -269,8 +269,9 @@ export async function makeDeckFromTemplate(actor: Actor, input: { template: numb
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
   // An Offered Metric may fill a Slot only where every slide that reads the Slot can draw one (spec 0100 decision 4): refused in words that name nothing.
   const others = [...new Set(fills.flat())].filter((m) => !seen.has(m));
-  if (others.length && fills.some((f, i) => slotsRefusingOffered(file ? file.value : null, slots.length)[i] && f.some((m) => others.includes(m)))) throw new Refused(DECK_OFFERED_REFUSED);
+  // The visibility check comes first (a Metric they may not see is the same Forbidden as ever); only then the slide-type refusal.
   const offered = others.length ? await offeredFillSources(actor, others) : [];
+  if (others.length && fills.some((f, i) => slotsRefusingOffered(file ? file.value : null, slots.length)[i] && f.some((m) => others.includes(m)))) throw new Refused(DECK_OFFERED_REFUSED);
   const sees = (m: number) => seen.has(m) || offered.some((o) => o.id === m);
   if (!fills.every((f) => f.every(sees))) throw new Forbidden();
   if (!file && !fills.some((f) => f.length)) throw new NothingInTemplate();

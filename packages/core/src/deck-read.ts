@@ -11,8 +11,9 @@ import { themeFor } from "./themes";
 import { oldDeckWords, oldSlidesFor, type OldDeckSlide } from "./old-deck";
 import { withoutUnseenInputs } from "./formula";
 import { seenList } from "./total-lists";
-import type { CanvasData, Theme } from "./types";
+import type { CanvasData, Metric, Theme } from "./types";
 import { offeredForDeck } from "./offered-copies";
+import { insideOnly } from "./outsider-cut";
 import { deckMetricIds } from "./visibility";
 import { getMetrics } from "./workspace-data";
 
@@ -25,6 +26,8 @@ export type ReadDeck = {
   /** `fontSet` is the deck's own pick, for the picker of whoever may change the deck: a Viewer is never told it. */
   deck: { id: number; name: string; role: DeckAccess["role"]; themeId: number | null; fontSet?: string | null; footer: string | null; description: DeckDescription };
   data: CanvasData;
+  /** The Offered Metrics the drawn slides list, kept apart from `data` (spec 0100 decision 3); only `drawMadeDeck` lays it over. */
+  offered?: { metrics: Metric[]; series: CanvasData["series"]; breakdowns: CanvasData["breakdowns"] };
   leftOut: number;
   /** How many of the left-out slides list an Offered Metric that is no longer available to this person: they read "No longer available" (spec 0088 D5). */
   offeredGone: number;
@@ -80,14 +83,15 @@ function cutTo(full: CanvasData, ids: ReadonlySet<number>, themeId: number | nul
   };
 }
 
-/** The data with the Offered Metrics the slides list drawn like any Metric (their own slug, so none mixes with the Workspace's). */
-function withOffered(data: CanvasData, off: Awaited<ReturnType<typeof offeredForDeck>>, listed: ReadonlySet<number>): CanvasData {
-  const used = (off?.metrics ?? []).filter((m) => listed.has(m.id));
-  if (!off || !used.length) return data;
+/** The Offered Metrics the slides list, as their own block (spec 0100 decision 3): never merged into `data`, which stays the Workspace's
+ * own Metrics. Only the drawing lays it over. For a Guest (beyond members) the words meant for people inside are cut, as on every link. */
+function offeredBlock(off: Awaited<ReturnType<typeof offeredForDeck>>, listed: ReadonlySet<number>, beyond: boolean): ReadDeck["offered"] {
+  const used = (off?.metrics ?? []).filter((m) => listed.has(m.id)).map((m) => (beyond ? insideOnly(m) : m));
+  if (!off || !used.length) return undefined;
   return {
-    ...data, metrics: [...data.metrics, ...used],
-    series: { ...data.series, ...Object.fromEntries(used.map((m) => [m.slug, off.series[m.slug] ?? []])) },
-    breakdowns: { ...data.breakdowns, ...Object.fromEntries(used.map((m) => [m.id, off.breakdowns[m.id] ?? {}])) },
+    metrics: used,
+    series: Object.fromEntries(used.map((m) => [m.slug, off.series[m.slug] ?? []])),
+    breakdowns: Object.fromEntries(used.map((m) => [m.id, off.breakdowns[m.id] ?? {}])),
   };
 }
 
@@ -115,6 +119,7 @@ export async function readDeck(actor: Actor, id: number): Promise<ReadDeck> {
   const parts = await readKeptSlides(actor, sent);
   const slides = sent.filter((s) => (s.type === "snapshot" ? parts.has(s.id) : s.metrics.every((m) => seen.has(m) || offeredNow.has(m))));
   const kept = { ...description, slides };
+  const offered = offeredBlock(off, new Set(describedMetricIds(kept)), actor.role === "guest");
   const themeId = (row.theme_id as number | null) ?? null;
   const fontPick = (row.font_set as string | null) ?? null;
   const drawn = Object.fromEntries([...parts].flatMap(([slideId, p]) => (p.deleted || !slides.some((s) => s.id === slideId) ? [] : [[slideId, {
@@ -124,10 +129,11 @@ export async function readDeck(actor: Actor, id: number): Promise<ReadDeck> {
     ...(Object.keys(drawn).length ? { kept: drawn } : {}),
     deck: { id, name: String(row.name), role, themeId, ...(role === "viewer" ? {} : { fontSet: fontPick }), footer: (row.footer as string | null) ?? null, description: kept },
     // Drawn in the Font Set picked now: the Themes sent carry its fonts, so screen, print and downloads follow them.
-    data: inFontSet(withOffered(cutTo(full, new Set(describedMetricIds(kept)), themeId), off, new Set(describedMetricIds(kept))), fontPick, full.teamFontSet),
+    data: inFontSet(cutTo(full, new Set(describedMetricIds(kept)), themeId), fontPick, full.teamFontSet),
+    ...(offered ? { offered } : {}),
     leftOut: sent.length - slides.length,
     offeredGone: sent.filter((s) => !slides.includes(s) && s.metrics.some((m) => off?.gone.has(m))).length,
-    // Over the cap of 20 distinct Offered Metrics (read live, in slide order) the slides past it are left out whole, as one gone is.
+    // Over the cap of 20 distinct Offered Metrics every slide that lists one is left out whole (all go dark, with this count), as one gone is.
     tooMany: sent.filter((s) => !slides.includes(s) && !s.metrics.some((m) => off?.gone.has(m)) && s.metrics.some((m) => off?.tiles[m]?.state === "too_many")).length,
     offeredBy: Object.fromEntries(slides.flatMap((s) => {
       const names = [...new Set(s.metrics.flatMap((m) => { const t = off?.tiles[m]; return t?.state === "available" ? [t.metric.source_workspace_name] : []; }))];
