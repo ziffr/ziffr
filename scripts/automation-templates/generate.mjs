@@ -374,6 +374,21 @@ const excelFeed = () => feedFlow({ ...EXCEL, figures: fill(code("excel-figures")
   return ["Read the table"];
 });
 
+const NOTION = {
+  key: "notion", id: "notion", system: "notion", label: "Notion", file: "notion-feed.json", guide: "notion-feed.md",
+  reads: "The rows of one Notion database: a property metric (the Metric's slug), a property value (a number), and optionally a property period (a date property holding the period's first day).",
+  needs: "A Notion integration (internal) with read access, shared with that one database, stored as an n8n credential.",
+};
+const notionFeed = () => feedFlow({ ...NOTION, figures: fill(code("notion-figures"), { LABEL: NOTION.label }), settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["databaseId", "REPLACE-WITH-THE-DATABASE-ID"]], fillIn: "which database holds the figures", readNames: ["Read the database"] }, (w, x, y) => {
+  // Not simplified: the raw page properties keep their type, so a number is told from text. At most 500 pages, as many as Ziffr takes in one run.
+  w.add("Read the database", "n8n-nodes-base.notion", {
+    resource: "databasePage", operation: "getAll",
+    databaseId: { __rl: true, value: "={{ $('Settings').first().json.databaseId }}", mode: "id" },
+    returnAll: false, limit: 500, simple: false, filterType: "none", options: {},
+  }, x, y, 2.2, { credentials: { notionApi: { name: "Notion account" } } });
+  return ["Read the database"];
+});
+
 const STRIPE = {
   key: "stripe", id: "stripe", system: "stripe", label: "Stripe", file: "stripe-feed.json", guide: "stripe-feed.md",
   reads: "Your subscriptions, read only: monthly recurring revenue, customers with a subscription and customers who cancelled, for the month that has just ended.",
@@ -609,7 +624,7 @@ const anyFeed = () => {
   return w;
 };
 
-const FEED_TEMPLATES = [SHEETS, EXCEL, STRIPE, HUBSPOT, BIGQUERY, SNOWFLAKE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ANY];
+const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, HUBSPOT, BIGQUERY, SNOWFLAKE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ANY];
 
 export function generate() {
   const [todo, google, asana] = SYSTEMS_LIST;
@@ -621,7 +636,7 @@ export function generate() {
     "planner-from-ziffr.json": plannerFrom(), "planner-to-ziffr.json": plannerTo(),
     "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
   };
-  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "stripe-feed.json": stripeFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "any-feed.json": anyFeed() };
+  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "any-feed.json": anyFeed() };
   const index = { templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows }) => ({ id, label, file, guide, reads, needs, ...(rows ? { rows } : {}) })) };
   return {
     ...Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"])),

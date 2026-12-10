@@ -19,6 +19,14 @@
       "rows": true
     },
     {
+      "id": "notion",
+      "label": "Notion",
+      "file": "notion-feed.json",
+      "guide": "notion-feed.md",
+      "reads": "The rows of one Notion database: a property metric (the Metric's slug), a property value (a number), and optionally a property period (a date property holding the period's first day).",
+      "needs": "A Notion integration (internal) with read access, shared with that one database, stored as an n8n credential."
+    },
+    {
       "id": "stripe",
       "label": "Stripe",
       "file": "stripe-feed.json",
