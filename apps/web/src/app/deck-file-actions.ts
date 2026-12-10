@@ -21,7 +21,7 @@ export async function readDeckForFile(id: number, kind: DeckFileKind) {
     if (!MADE_DECKS_ON || !Number.isSafeInteger(id) || typeof kind !== "string" || !Object.hasOwn(FONT_SET, kind)) throw new Forbidden();
     const actor = await currentActor();
     const read = await readDeck(actor, id);
-    const drawing = drawMadeDeck(read, await getToday(), { fonts: FONT_SET[kind], address: SITE_URL, plain: kind === "plain" });
+    const drawing = drawMadeDeck(read, await getToday(), { fonts: FONT_SET[kind], address: SITE_URL, plain: kind === "plain", offeredExport: true });
     if (!drawing) throw new Forbidden();
     await recordDeckExport(actor, id, "pptx");
     return { name: read.deck.name, drawing, address: SITE_URL };

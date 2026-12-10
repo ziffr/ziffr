@@ -6,7 +6,7 @@ import type { Metric, Theme } from "@ziffr/core/types";
 import type { ViewPayload } from "@ziffr/core/view-links";
 
 import { Presenter } from "@/app/decks/[id]/present/presenter";
-import { DECK, slideOf, THEMES } from "./check/samples";
+import { DECK, SAMPLES, slideOf, THEMES } from "./check/samples";
 import { drawLinkDeck, drawMadeDeck } from "./made-drawing";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -62,6 +62,22 @@ describe("a deck Ziffr made, drawn for the screen", () => {
     expect(JSON.stringify(drawMadeDeck(shown, "2026-11-30"))).toContain("downloaded");
     const view = { type: "deck", id: 1, name: "Review", themeId: null, data: shown.data, footer: null, asOf: "2026-11-30T08:00:00Z", document: shown.deck.description } as ViewPayload;
     expect(JSON.stringify(drawLinkDeck(view, "2026-11-30"))).not.toContain("downloaded");
+  });
+
+  it("marks an exported slide that shows offered numbers, keeps the source name, and marks nothing on the screen or on a slide without them (spec 0100 ticket 5)", () => {
+    const sample = SAMPLES.summary![0]!;
+    const own = { ...slideOf("summary", { id: "sl_own" }), hidden: false, answers: [] } as ReadDeck["deck"]["description"]["slides"][number];
+    const offeredSlide = { ...slideOf("summary", { ...sample.slide, id: "sl_off" }), hidden: false, answers: [] } as ReadDeck["deck"]["description"]["slides"][number];
+    const base = read([theme]);
+    const shown: ReadDeck = { ...base, deck: { ...base.deck, description: { ...base.deck.description, slides: [own, offeredSlide] } }, data: { ...base.data, ...sample.data, themes: [theme] } as ReadDeck["data"], offeredBy: { sl_off: "Alder, Birch" } };
+    const sources = (d: ReturnType<typeof drawMadeDeck>) => d!.slides.map((s) => JSON.stringify(s));
+    const exported = sources(drawMadeDeck(shown, "2026-11-30", { offeredExport: true }));
+    expect(exported[1]).toContain("Offered by Alder, Birch");
+    expect(exported[1]).toContain("may be withdrawn");
+    expect(exported[0]).not.toContain("Offered");
+    const onScreen = sources(drawMadeDeck(shown, "2026-11-30"));
+    expect(onScreen[1]).toContain("Offered by Alder, Birch");
+    expect(onScreen[1]).not.toContain("withdrawn");
   });
 
   it("presents the slide it starts at, with its place named for those who cannot see it", () => {

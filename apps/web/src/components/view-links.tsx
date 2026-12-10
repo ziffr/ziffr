@@ -11,8 +11,9 @@ import { Alert } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { createViewLink, deletedInLink, emptyInLink, fixListsForLink, listViewLinks, revokeViewLink, setViewLinkNames, shownSnapshots, tagListsToFix } from "@/app/view-link-actions";
+import { createViewLink, deletedInLink, emptyInLink, fixListsForLink, listViewLinks, offeredInLink, revokeViewLink, setViewLinkNames, shownSnapshots, tagListsToFix } from "@/app/view-link-actions";
 import { formatDate } from "@ziffr/core/format";
+import { offeredInLinkWords } from "@ziffr/core/offered-export-words";
 
 type Link = Awaited<ReturnType<typeof listViewLinks>>[number];
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
@@ -51,6 +52,8 @@ function ViewLinksBody({ type, id, snapshot, leftOut }: { type: "dashboard" | "d
   const [toFix, setToFix] = useState(0);
   // Totals the link would show with no number, said before it is made (spec 0058).
   const [empty, setEmpty] = useState<string[]>([]);
+  // How many numbers on it are offered by other Workspaces: a count, said before the link is made (spec 0100).
+  const [offered, setOffered] = useState(0);
   // Metrics deleted since the picked Snapshot, which a link leaves out, said before it is made (spec 0065).
   const [deleted, setDeleted] = useState<string[]>([]);
   const [pending, start] = useTransition();
@@ -61,6 +64,7 @@ function ViewLinksBody({ type, id, snapshot, leftOut }: { type: "dashboard" | "d
   const today = inDays(0);
   useEffect(() => {
     load();
+    offeredInLink(type, id).then(setOffered).catch(() => {});
     if (type === "dashboard") { shownSnapshots(id).then(setSnapshots).catch(() => {}); tagListsToFix(id).then(setToFix).catch(() => {}); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, when opened
   useEffect(() => {
@@ -106,6 +110,11 @@ function ViewLinksBody({ type, id, snapshot, leftOut }: { type: "dashboard" | "d
                 </Alert>
               )}
               {deleted.length > 0 && <DeletedLeftOut names={deleted} />}
+              {offered > 0 && (
+                <Alert role="status" className="bg-muted/40 text-xs">
+                  <p>{offeredInLinkWords(offered, type)}</p>
+                </Alert>
+              )}
               {empty.length > 0 && (
                 <Alert role="status" className="bg-muted/40 text-xs [overflow-wrap:anywhere]">
                   <p>Shown with no number: {empty.join(", ")}. A link shows a Total&rsquo;s numbers only while the Total is open, or where the link shows every Metric it adds up.</p>

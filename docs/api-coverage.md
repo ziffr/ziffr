@@ -34,6 +34,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `totalChoices` (total-page.ts): the list in the "Add up Metrics" form; a program lists Metrics through the API
 - `totalPage` (total-page.ts): what a Total's page draws besides its values; a program reads those through the API
 - `totalsCounting` (total-page.ts): what the archive dialog in the app asks about a Metric that Totals add up
+- `offeredInLink` (view-links.ts): the count in the View links panel of numbers offered by other Workspaces, owner only; no key makes View Links by hand (spec 0100)
 - `emptyInLink` (view-links.ts): the note in the View links panel before a link is made; a program's preview of a Share Proposal carries the data itself
 - `createDashboardFromBody` (dashboard-templates.ts): the same as making a dashboard from a template, for a template that is not stored; only a Workspace import uses it
 - `writeFormula` (pack-setup.ts): sets the formula of a Derived Metric made from a Pack entry or a Workspace Export; a program writes a formula through the API's

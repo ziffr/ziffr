@@ -40,6 +40,10 @@ The number goes dark where it was used: Dashboard widgets and Analyses say it is
 
 An Alert set on an offered number works for as long as the Offer stands. When the Offer ends the Alert stops with it.
 
+## Exports and links
+
+A member can download a Deck as PDF or PowerPoint for themselves. Every slide that shows an offered number says "Offered by Alder, Birch · offered numbers, may be withdrawn" in its source line, so a copy is never mistaken for your own figures. Where a Deck or Dashboard is turned into a View Link, the screen says how many offered numbers it holds, without naming them; the link shows them only where the Offer reaches people beyond the members.
+
 ## What Offers do not stop
 
 A person who may see an offered number can still read it out, take a screenshot or copy it into another document, and its owner can send a Snapshot of it by hand. The card and the setting say so in one sentence. Offers also appear in a Workspace Export as names only, never as values.

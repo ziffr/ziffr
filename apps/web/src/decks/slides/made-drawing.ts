@@ -32,7 +32,7 @@ function periodOf(read: Drawable, data: ReadDeck["data"]): string {
  * `today` is the day it is in the Workspace (yyyy-mm-dd): it decides which periods run and is the date on the slides,
  * so that the server's or UTC's day never stands there. A file asks for its own fonts and for links at the
  * Installation's address; a plain file is drawn without the Theme's logo and words. */
-export function drawMadeDeck(read: Drawable, today: string, { plain, ...file }: Pick<DeckDrawingInput, "fonts" | "address" | "viewLink"> & { plain?: boolean } = {}): DeckDrawing | null {
+export function drawMadeDeck(read: Drawable, today: string, { plain, ...file }: Pick<DeckDrawingInput, "fonts" | "address" | "viewLink" | "offeredExport"> & { plain?: boolean } = {}): DeckDrawing | null {
   const theme = themeFor(read.data.themes, read.deck.themeId);
   if (!theme) return null;
   // The one place the Offered Metrics are laid over the Workspace's own data (spec 0100 decision 3): for this drawing only, never stored or returned.
