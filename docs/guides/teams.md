@@ -20,10 +20,10 @@ Ziffr looks for people only among those of the connected organisation who have t
 
 ### Say it instead of typing it
 
-You can speak a number instead of typing it, with the **microphone on your phone's keyboard** (dictation). The phone turns your words into text, and Ziffr reads that text like anything you typed.
+You can speak a number instead of typing it, with the microphone on your phone's keyboard (dictation). The phone turns your words into text, and Ziffr reads that text like anything you typed.
 
 1. Open your private chat with the Ziffr app.
-2. Tap the **microphone on the keyboard** (iPhone: the mic key; Android: the mic on Gboard), say the Metric and the number, for example "Flowers 450", and send.
+2. Tap the microphone on the keyboard (iPhone: the mic key; Android: the mic on Gboard), say the Metric and the number, for example "Flowers 450", and send.
 3. **Do not use the hold-to-record voice message button in Teams.** That sends a sound clip, and Ziffr does not read sound clips.
 4. Say the number as digits where you can, and read the text before you send it. Ziffr answers with what it recorded, so you see a mistake at once, and **Undo** takes it back.
 

@@ -937,7 +937,7 @@ A message that records nothing, because no Metric fits or a choice is missing, i
 
 ## Say it instead of typing it
 
-You can speak a number instead of typing it, in any of the ways above, with the **microphone on your phone's keyboard** (dictation; iPhone: the mic key, Android: the mic on Gboard). The phone turns your words into text and Ziffr reads that text like anything you typed. The hold-to-record **voice message** button in WhatsApp, Telegram, Slack or Teams sends a sound clip instead, and Ziffr does not read sound clips; neither does it read a recording attached to an email.
+You can speak a number instead of typing it, in any of the ways above, with the microphone on your phone's keyboard (dictation; iPhone: the mic key, Android: the mic on Gboard). The phone turns your words into text and Ziffr reads that text like anything you typed. The hold-to-record voice message button in WhatsApp, Telegram, Slack or Teams sends a sound clip instead, and Ziffr does not read sound clips; neither does it read a recording attached to an email.
 
 What Ziffr reads from dictated text:
 

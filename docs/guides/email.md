@@ -149,10 +149,10 @@ Check the forwarder sends the message as received: changing it would break the p
 
 ## Say it instead of typing it
 
-You can speak a number instead of typing it, with the **microphone on your phone's keyboard** (dictation). The phone turns your words into text, and Ziffr reads that text like anything you typed. Ziffr does not read voice recordings or sound clips attached to an email.
+You can speak a number instead of typing it, with the microphone on your phone's keyboard (dictation). The phone turns your words into text, and Ziffr reads that text like anything you typed. Ziffr does not read voice recordings or sound clips attached to an email.
 
 1. Open a new email to your own Quick add address (see [Your channels](../user-guide/17-your-settings.md#send-a-value-by-email)), or reply to the Prompt you received.
-2. Tap the **microphone on the keyboard** (iPhone: the mic key; Android: the mic on Gboard), say the Metric and the number in the body, for example "Flowers 450", and send.
+2. Tap the microphone on the keyboard (iPhone: the mic key; Android: the mic on Gboard), say the Metric and the number in the body, for example "Flowers 450", and send.
 3. Do not attach a recording: Ziffr does not read it.
 4. Say the number as digits where you can, and read the text before you send it. Ziffr answers by email with what it recorded, so you see a mistake at once, with a link to the Metric where you can undo.
 
