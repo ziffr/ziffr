@@ -730,6 +730,10 @@ _Avoid_: Scenario file, seed script, fixture
 A made-up person's session in one Showcase, started with a one-time link that someone with access to the server printed (`showcase signin`). The link works once, for minutes, for one person of one Showcase; it and the session are kept only as hashes and every use is in the Audit Log. A visit is not a sign-in account (a made-up person can never have one): it shows a thin line "Showcase: name, signed in as person", lists only that Showcase's Workspaces and people, and opens no Settings that could change who may sign in, no Access Keys and no way into a real Workspace.
 _Avoid_: Impersonation, login as, magic link
 
+**Access Word**:
+The twenty random characters (five groups of four, no letters easily mixed up) a visitor types on a Showcase Installation's front page (`/showcase`) to open one Showcase without an account. It belongs to one Showcase, opens as one made-up person of it and expires (30 days unless set); an Installation Admin makes it (`showcase word`, shown once, kept only as a hash) and can revoke it at once, which ends the visits it opened. Every word that fails gets the same answer, repeated wrong tries from one address are refused for longer, and the use is in the Audit Log without the word. Not a password (it belongs to a Showcase, not a person) and not an Access Key (that is for programs).
+_Avoid_: Passcode, invite code, demo password
+
 **Showcase Partner**:
 A business that runs Showcases on an Installation: Ziffr itself (the staff Partner) or a consulting firm, agency or reseller. It owns Showcases and nothing else. It is not a Workspace and not an Organisation (a Showcase's made-up Organisation is the story; the Partner is who tells it), and not an Installation Admin.
 _Avoid_: Reseller, tenant, client, customer

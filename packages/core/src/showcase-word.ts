@@ -13,6 +13,7 @@ import { Refused } from "./actor";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
 import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
+import { wrongTryGate } from "./showcase-keys";
 import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
 import { SESSION_HOURS, type ShowcaseEntry } from "./showcase-visit";
 
@@ -125,10 +126,8 @@ export async function openWithWord(typed: unknown, opts: { address: string | nul
     if (typeof opts?.address !== "string" || opts.address.length === 0) return null;
     const limit = await wrongWordLimit();
     const addressKey = hashOf(`address:${opts.address.slice(0, 64)}`);
-    const noteWrong = async () => { await db().rpc("showcase_key_wrong", { p_address_key: addressKey, p_limit: limit }); return null; };
-    // Over the limit: not even looked at; the try renews the wait.
-    const { data: blocked, error: blockedError } = await db().rpc("showcase_key_blocked", { p_address_key: addressKey, p_limit: limit });
-    if (blockedError || blocked !== false) return await noteWrong();
+    const { refused, noteWrong } = await wrongTryGate(addressKey, limit);
+    if (refused) return await noteWrong();
     if (!(await showcasesAreOn())) return null;
     const word = normaliseAccessWord(typed);
     const given = hashOf(word ?? "");
