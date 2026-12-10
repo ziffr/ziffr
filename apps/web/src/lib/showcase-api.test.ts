@@ -17,9 +17,11 @@ vi.mock("@ziffr/core/showcase-switch", async () => {
 vi.mock("@ziffr/core/showcase-keys", () => ({
   SHOWCASE_KEY_DOES_NOT_WORK: "The key does not work.",
   authenticateShowcaseKey: async (secret: unknown, opts: { address: string | null }) => { core.calls.push(`auth:${String(secret)}:${opts.address}`); return core.auth; },
+  noteShowcaseKeyWrite: async () => { core.calls.push("note"); },
   showcaseKeyActor: (a: { personId: string; partnerId: string }) => ({ personId: a.personId, partnerId: a.partnerId }),
 }));
 vi.mock("@ziffr/core/showcase-api", () => ({ admitShowcaseKeyCall: async () => { core.calls.push("admit"); return core.admit; } }));
+vi.mock("@ziffr/core/showcase-upload", () => ({ ShowcaseConflict: class ShowcaseConflict extends Error {}, ShowcaseSlowDown: class ShowcaseSlowDown extends Error {}, ShowcaseBadDigest: class ShowcaseBadDigest extends Error {} }));
 vi.mock("@ziffr/core/showcase-service", () => ({ ShowcaseNotFound: class ShowcaseNotFound extends Error { constructor() { super("No such Showcase."); } } }));
 vi.mock("@ziffr/core/actor", () => ({ Refused: class Refused extends Error {} }));
 vi.mock("@ziffr/core/installation-address", () => ({ connectingAddress: (h: { get(n: string): string | null }) => h.get("x-forwarded-for")?.split(",").at(-1)?.trim() ?? null }));

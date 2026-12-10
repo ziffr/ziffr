@@ -198,3 +198,8 @@ export async function authenticateShowcaseKey(secret: unknown, opts: { address: 
     return null;
   }
 }
+
+/** Records in the Installation audit that a key was used with a write scope; a route calls it once the key is right AND holds the scope. */
+export async function noteShowcaseKeyWrite(auth: ShowcaseKeyAuth): Promise<void> {
+  await recordInstallationEvent(auth.personId, "showcase.key_used_write", auditWords(`${auth.partnerSlug}/${auth.prefix}`));
+}

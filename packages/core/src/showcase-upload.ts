@@ -1,0 +1,176 @@
+// The Showcase service's write side before any building (GLOSSARY: Showcase File, Showcase Partner; spec 0101 ticket 6 part A and
+// decisions 16, 20, 21 and 23): a Showcase File is stored for a Showcase, the jobs that build, check, reset or tear it down are
+// queued, and a job is looked at or cancelled. Nothing here builds anything: the job route (a later part) runs the Runner, in steps.
+// SECURITY: the bytes are outside input. They pass the SAME check as `check` (checkBundleBytes) before anything is stored; the
+// digest the caller names must match the files; the Partner's quotas are checked here, before anything is queued or stored, and the
+// last place is taken by the database under a lock. Every function goes through the Partner gate first, so another Partner's
+// Showcase and a missing one get the same answer (ShowcaseNotFound), and an error says which limit, never a path or database text.
+import { digestOf } from "@ziffr/showcase";
+import { Refused } from "./actor";
+import { db } from "./db";
+import { recordInstallationEvent } from "./installation-admins";
+import { checkBundleBytes, type BundleCheck } from "./showcase-api";
+import { ShowcaseNotFound, showcaseGate, type ShowcaseServiceActor } from "./showcase-service";
+import { ShowcaseRefused } from "./showcase-switch";
+
+/** A second job (or a new file) for a Showcase that has a job not finished: HTTP 409. */
+export class ShowcaseConflict extends ShowcaseRefused {
+  constructor(message: string) {
+    super(message);
+    this.name = "ShowcaseConflict";
+  }
+}
+/** A digest that is badly written or does not match the files: HTTP 400 (decision 16). */
+export class ShowcaseBadDigest extends Refused {
+  constructor(message: string) {
+    super(message);
+    this.name = "ShowcaseBadDigest";
+  }
+}
+/** A limit of calls an hour: HTTP 429, with the plain words of which one. */
+export class ShowcaseSlowDown extends ShowcaseRefused {
+  constructor(message: string) {
+    super(message);
+    this.name = "ShowcaseSlowDown";
+  }
+}
+
+/** The kinds of job: build from the stored file, check what stands, build again from nothing, tear down and delete. */
+export type ShowcaseJobKind = "apply" | "verify" | "reset" | "delete";
+/** One job as its Partner sees it: no cursor, no internals. */
+export type ShowcaseJobView = {
+  id: string; showcase: string; kind: ShowcaseJobKind; state: "queued" | "running" | "done" | "failed" | "cancelled";
+  progress: { done: number; total: number; step: string }; report: unknown; error: string | null;
+  cancelRequested: boolean; createdAt: string; startedAt: string | null; finishedAt: string | null;
+};
+/** What storing a file answers: stored or unchanged, the digest of its files and the number of Workspaces. */
+export type ShowcaseUploadResult =
+  | { ok: true; status: "stored" | "unchanged"; digest: string; workspaces: number }
+  | { ok: false; check: BundleCheck };
+
+/** The most Workspaces all Showcases of this Installation may hold (decision 23; the setting ZIFFR_SHOWCASE_MAX_WORKSPACES_TOTAL). */
+export const SHOWCASE_WORKSPACES_TOTAL = 2000;
+const NAME = /^[a-z][a-z0-9-]{0,38}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const DIGEST = /^(?:sha256:)?([0-9a-f]{64})$/;
+const KINDS: readonly string[] = ["apply", "verify", "reset", "delete"];
+
+type Held = { partner: { id: string; slug: string; max_workspaces: number; max_workspaces_per_showcase: number; max_uploads_per_hour: number; max_builds_per_hour: number }; showcase: { id: string; showcaseId: string } };
+
+/** The Partner's limits and the Showcase (its uuid and id), after the gate for building. The one door of this file. */
+async function held(actor: ShowcaseServiceActor, name: string): Promise<Held> {
+  const { partner } = await showcaseGate(actor, "builder", "showcase:build");
+  if (typeof name !== "string" || !NAME.test(name) || (actor.viaKey?.onlyShowcase && actor.viaKey.onlyShowcase !== name)) throw new ShowcaseNotFound();
+  const { data: showcase } = await db().from("showcases").select("id, showcase_id").eq("partner_id", partner.id).eq("name", name).maybeSingle();
+  if (!showcase) throw new ShowcaseNotFound();
+  const { data: limits, error } = await db().from("showcase_partners").select("max_workspaces, max_workspaces_per_showcase, max_uploads_per_hour, max_builds_per_hour").eq("id", partner.id).single();
+  if (error || !limits) throw new Error("The Partner's limits could not be read.");
+  return { partner: { id: partner.id, slug: partner.slug, ...limits } as Held["partner"], showcase: { id: showcase.id as string, showcaseId: showcase.showcase_id as string } };
+}
+
+async function installationWorkspaceCap(): Promise<number> {
+  const { data } = await db().from("installation_settings").select("value").eq("name", "ZIFFR_SHOWCASE_MAX_WORKSPACES_TOTAL").maybeSingle();
+  const n = Number(String(data?.value ?? "").trim());
+  return Number.isInteger(n) && n >= 1 && n <= 1_000_000 ? n : SHOWCASE_WORKSPACES_TOTAL;
+}
+
+/** The sentence for a database refusal of the upload or the queue; never the database's own words. */
+function refusal(error: { message?: string } | null, workspaces?: number, h?: Held, cap?: number): Error | null {
+  if (!error) return null;
+  const m = String(error.message ?? "");
+  if (m.includes("showcase_job_active")) return new ShowcaseConflict("A job of this Showcase is still running or waiting. Wait for it to finish, or cancel it, and try again.");
+  if (m.includes("showcase_upload_quota")) return new ShowcaseSlowDown("Your Partner has uploaded too many files this hour. Try again later.");
+  if (m.includes("showcase_build_quota")) return new ShowcaseSlowDown("Your Partner has started too many builds this hour. Try again later.");
+  const mine = /showcase_partner_quota (\d+)/.exec(m);
+  if (mine && h) return new ShowcaseRefused(`Your Partner may have ${h.partner.max_workspaces} Workspaces in all; its other Showcases have ${mine[1]}${workspaces ? ` and this file makes ${workspaces}` : " and this one makes more"}. Tear one down or ask for more.`);
+  if (m.includes("showcase_total_quota")) return new ShowcaseRefused(`This Installation may hold ${cap ?? SHOWCASE_WORKSPACES_TOTAL} Showcase Workspaces in all, and there is no room for ${workspaces ?? "these"} more now. Try again later or ask Ziffr.`);
+  if (m.includes("showcase_gone") || m.includes("showcase_job_gone")) return new ShowcaseNotFound();
+  return new Error("The request could not be stored.");
+}
+
+/** Stores the Showcase File of one Showcase, after the same checks `check` runs. `claimedDigest` is the digest the caller says the
+ * files have (sha256 of the sorted paths and bytes, as the kit writes it); when given, it must match. The same files again answer
+ * `unchanged` and change nothing. A file with mistakes is not stored (`ok: false`, with each mistake in the kit's own sentences). */
+export async function uploadShowcase(actor: ShowcaseServiceActor, name: string, bytes: Uint8Array, contentType: string | undefined, claimedDigest?: string | null): Promise<ShowcaseUploadResult> {
+  const h = await held(actor, name);
+  const asked = claimedDigest == null ? null : DIGEST.exec(String(claimedDigest).trim().toLowerCase());
+  if (claimedDigest != null && !asked) throw new ShowcaseBadDigest("The digest is sha256: and 64 hexadecimal digits.");
+  const result = checkBundleBytes(bytes, contentType);
+  const { expanded, files } = result;
+  const check: BundleCheck = { ...result };
+  delete (check as { expanded?: unknown }).expanded;
+  delete (check as { files?: unknown }).files;
+  delete (check as { shape?: unknown }).shape;
+  if (!result.ok || !expanded || !files) return { ok: false, check };
+  const digest = (await digestOf(files)).replace(/^sha256:/, "");
+  if (asked && asked[1] !== digest) throw new ShowcaseBadDigest("The digest does not match the files. Send the digest of the files in this bundle.");
+  const workspaces = expanded.workspaces.length;
+  // The counts in the file against the Partner's limits, before anything is stored (decision 23).
+  if (workspaces > h.partner.max_workspaces_per_showcase) throw new ShowcaseRefused(`A Showcase of your Partner may have ${h.partner.max_workspaces_per_showcase} Workspaces; this file makes ${workspaces}. Take some out or ask for more.`);
+  const cap = await installationWorkspaceCap();
+  // The shape the check actually read, never a guess from the first bytes.
+  const type = result.shape === "zip" ? "application/zip" : "application/json";
+  const { data, error } = await db().rpc("showcase_bundle_put", { p_showcase: h.showcase.id, p_bytes: `\\x${Buffer.from(bytes).toString("hex")}`, p_type: type, p_digest: digest, p_workspaces: workspaces, p_by: actor.personId, p_uploads_per_hour: h.partner.max_uploads_per_hour, p_max_workspaces: h.partner.max_workspaces, p_max_total: cap });
+  const plain = refusal(error, workspaces, h, cap);
+  if (plain) throw plain;
+  const status = data === "unchanged" ? "unchanged" : "stored";
+  if (status === "stored") await recordInstallationEvent(actor.personId, "showcase.file_stored", h.showcase.showcaseId);
+  return { ok: true, status, digest: `sha256:${digest}`, workspaces };
+}
+
+const asJob = (r: Record<string, unknown>, showcase: string): ShowcaseJobView => ({
+  id: r.id as string, showcase, kind: r.kind as ShowcaseJobKind, state: r.state as ShowcaseJobView["state"], progress: r.progress as ShowcaseJobView["progress"],
+  report: r.report ?? null, error: (r.error as string | null) ?? null, cancelRequested: r.cancel_requested_at != null,
+  createdAt: r.created_at as string, startedAt: (r.started_at as string | null) ?? null, finishedAt: (r.finished_at as string | null) ?? null,
+});
+const JOB_COLUMNS = "id, kind, state, progress, report, error, cancel_requested_at, created_at, started_at, finished_at";
+
+/** Queues a job for one Showcase: `apply` builds from the stored file, `verify` checks what stands, `reset` builds again from nothing,
+ * `delete` tears the Workspaces down and then the record. A job of this Showcase that is not finished answers 409; so does a
+ * Partner past its builds an hour (429). Refused when there is no file to build from. */
+export async function queueShowcaseJob(actor: ShowcaseServiceActor, name: string, kind: ShowcaseJobKind): Promise<ShowcaseJobView> {
+  if (!KINDS.includes(kind)) throw new Refused("That job is not one of apply, verify, reset or delete.");
+  const h = await held(actor, name);
+  if (kind === "apply" || kind === "reset") {
+    const { data } = await db().from("showcase_bundles").select("digest").eq("showcase_uuid", h.showcase.id).maybeSingle();
+    if (!data) throw new Refused("This Showcase has no file yet. Upload the Showcase File first.");
+  }
+  const { data: id, error } = await db().rpc("showcase_job_queue", { p_showcase: h.showcase.id, p_kind: kind, p_by: actor.personId, p_builds_per_hour: h.partner.max_builds_per_hour, p_max_workspaces: h.partner.max_workspaces, p_max_total: await installationWorkspaceCap() });
+  const plain = refusal(error, undefined, h);
+  if (plain) throw plain;
+  await recordInstallationEvent(actor.personId, `showcase.job_${kind}`, h.showcase.showcaseId);
+  const { data: row } = await db().from("showcase_jobs").select(JOB_COLUMNS).eq("id", id as string).single();
+  return asJob(row as Record<string, unknown>, name);
+}
+
+/** One job of the actor's Partner. Another Partner's job, a missing one and a badly written id are the same 404. */
+export async function getShowcaseJob(actor: ShowcaseServiceActor, jobId: string): Promise<ShowcaseJobView> {
+  const { partner } = await showcaseGate(actor, "builder", "showcase:read");
+  if (typeof jobId !== "string" || !UUID.test(jobId)) throw new ShowcaseNotFound();
+  const { data } = await db().from("showcase_jobs").select(`${JOB_COLUMNS}, showcases(name)`).eq("id", jobId).eq("partner_id", partner.id).maybeSingle();
+  const name = (data?.showcases as unknown as { name?: string } | null)?.name;
+  if (!data || !name || (actor.viaKey?.onlyShowcase && actor.viaKey.onlyShowcase !== name)) throw new ShowcaseNotFound();
+  return asJob(data as unknown as Record<string, unknown>, name);
+}
+
+/** The newest job of one Showcase, for its status; null when none ever ran. */
+export async function latestShowcaseJob(actor: ShowcaseServiceActor, name: string): Promise<ShowcaseJobView | null> {
+  const { partner } = await showcaseGate(actor, "builder", "showcase:read");
+  if (typeof name !== "string" || !NAME.test(name) || (actor.viaKey?.onlyShowcase && actor.viaKey.onlyShowcase !== name)) throw new ShowcaseNotFound();
+  const { data: s } = await db().from("showcases").select("id").eq("partner_id", partner.id).eq("name", name).maybeSingle();
+  if (!s) throw new ShowcaseNotFound();
+  const { data } = await db().from("showcase_jobs").select(JOB_COLUMNS).eq("showcase_uuid", s.id as string).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  return data ? asJob(data as Record<string, unknown>, name) : null;
+}
+
+/** Cancels a job: one that waits ends at once; one that runs is asked to stop, and the job route then tears down what it built, so
+ * no half-built Workspace is left. A finished job is left as it is. */
+export async function cancelShowcaseJob(actor: ShowcaseServiceActor, jobId: string): Promise<ShowcaseJobView> {
+  const { partner } = await showcaseGate(actor, "builder", "showcase:build");
+  const job = await getShowcaseJob(actor, jobId);
+  const { error } = await db().rpc("showcase_job_cancel", { p_job: jobId, p_partner: partner.id });
+  const plain = refusal(error);
+  if (plain) throw plain;
+  await recordInstallationEvent(actor.personId, "showcase.job_cancel", job.showcase);
+  return getShowcaseJob(actor, jobId);
+}
