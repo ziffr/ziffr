@@ -37,12 +37,54 @@ import { LIKELY, tQuantile } from "./t-curve";
  * acted on. The bar is the one-sided-by-sign test: |gap| > t(0.975) · s · √(1/m + 1/n + (x̄ₐ − x̄)² ÷ Sxx), the two-sided 5 % test of "no change". */
 export const CLAIM = 0.975;
 
-/** The degrees of freedom of the line's misses. A plain line has n − 2. A year-on-year line has fewer than its n − 2 rows say: each change
- * is a value less the one a season before, so each value sits in two changes, with correlation −1/2 between them. The sum of squared changes
- * of N values then has variance about 12·N·σ⁴ for a mean of 2·N·σ² (σ the noise of a value: the values count twice in the sum, 8Nσ⁴, and their
- * cross products 4Nσ⁴), which is that of a chi-square with 2/3 of the rows' degrees of freedom (2·mean² ÷ variance = 2·4N² ÷ 12N = 2N/3). Reading
- * the misses on n − 2 degrees made both the range and the claim too narrow (false claims up to 27 %); on ⌊2(n − 2)/3⌋ they hold their level. */
-const degreesOf = (n: number, yearly: boolean): number => (yearly ? Math.max(1, Math.floor((2 * (n - 2)) / 3)) : n - 2);
+/** The fewest year-on-year changes before the date that a Metric with a season is read on (issue 2504, 2559). With 3 changes (15 months of
+ * values, say) the claim rate measured 7.5 to 14 % in a Metric with no change (the gap and the misses are too far from independent, and the
+ * choice between the readings is made on the same few values); from 8 it is 1.7 to 5.5 %. Below it no claim is made, and the Takeaway says so. */
+export const MIN_CHANGES = 8;
+
+/** Which values each year-on-year change is made of, by place in the values before the date: change `i` is value `cur[i]` less value
+ * `prev[i]`; `afterPrev` are the values a year before each period since the date; `size` is the number of values before the date. */
+export type Links = { cur: number[]; prev: number[]; afterPrev: number[]; size: number };
+
+/** What the noise of a year-on-year gap is made of, from the weights of the values (issue 2504, where the first rule, 2/3 of the rows'
+ * degrees of freedom, was right only for a long history). Let σ² be the noise of one value (a fixed yearly pattern is gone from the
+ * changes). A change is `c = D v`, with D one row per change (+1 at its value, −1 at the value a year before). The line fitted to the k
+ * changes has the residual matrix M = I − H (H the hat matrix of the positions), so its squared misses are SSE = cᵀ M c and
+ *   E[SSE] = σ² · tr(M C), with C = D Dᵀ the covariance of the changes in units of σ²,
+ * so σ̂² = SSE ÷ tr(M C) is unbiased (for a plain line C = I and tr(M) = k − 2, the usual divisor). The gap is the mean of the m periods since
+ * (each their own noise σ², independent of the values before) less the mean of their values a year before, less the line read at the mean
+ * position, Σ hᵢ cᵢ with hᵢ = 1/k + (x̄ₐ − x̄)(xᵢ − x̄) ÷ Sxx. That is a sum of the noise of the periods since and a weighted sum of the
+ * values before, a = −(1/m)·[a value a year before a period since] − Σ hᵢ ([curᵢ] − [prevᵢ]), so its variance is σ² · (1/m + aᵀa) exactly,
+ * which counts that a value a year before a period since also sits in a change before the date (the assumption of independent changes
+ * did not, and was too small by a factor of 1.26 to 1.44 at 36 months). SSE is a sum of squares with weights the eigenvalues of M C, so
+ * Satterthwaite's degrees of freedom are tr(M C)² ÷ tr(M C M C) (for a plain line k − 2). The gap and SSE are not exactly independent
+ * here (the plain line has them so), which is why the claim rate is measured in before-after-claim-rate.test.ts and not taken from this.
+ * `divisor` is tr(M C), `factor` is 1/m + aᵀa, `df` the degrees of freedom (a double: the caller rounds it down). All NaN if a trace is 0. */
+export function yearlyNoise(dx: number[], sxx: number, reach: number, m: number, links: Links): { divisor: number; factor: number; df: number } {
+  const k = dx.length;
+  const h = dx.map((d) => 1 / k + (reach * d) / sxx);
+  const a = new Array<number>(links.size).fill(0);
+  for (const j of links.afterPrev) a[j] -= 1 / m;
+  for (let i = 0; i < k; i++) {
+    a[links.cur[i]] -= h[i];
+    a[links.prev[i]] += h[i];
+  }
+  const factor = 1 / m + a.reduce((s, v) => s + v * v, 0);
+  // G = M C, with M = I − H and C[a][b] the shared values of change a and b (+1 for the same position, −1 for one's value being the other's year before).
+  const c = (x: number, y: number) => Number(links.cur[x] === links.cur[y]) + Number(links.prev[x] === links.prev[y]) - Number(links.cur[x] === links.prev[y]) - Number(links.prev[x] === links.cur[y]);
+  const cc = Array.from({ length: k }, (_, x) => Array.from({ length: k }, (_, y) => c(x, y)));
+  const g = Array.from({ length: k }, (_, x) => Array.from({ length: k }, (_, y) => {
+    let s = 0;
+    for (let z = 0; z < k; z++) s += (Number(x === z) - 1 / k - (dx[x] * dx[z]) / sxx) * cc[z][y];
+    return s;
+  }));
+  let [divisor, square] = [0, 0];
+  for (let x = 0; x < k; x++) {
+    divisor += g[x][x];
+    for (let y = 0; y < k; y++) square += g[x][y] * g[y][x];
+  }
+  return { divisor, factor, df: divisor > 0 && square > 0 ? (divisor * divisor) / square : NaN };
+}
 
 /** How many periods before the date a Takeaway looks at, at most: the latest 120 (spec 0041, Limits). */
 export const MAX_PERIODS = 120;
@@ -84,8 +126,8 @@ export type AfterDate = {
   unmatched: number;
   /** The span has a yearly (for days, weekly) pattern but there are too few periods before the date to set the periods since against the
    * same period a year before (under a year and 3 periods, or none since with a value then): the plain reading stands, and it cannot
-   * tell the pattern from a change. The Takeaway cautions and makes no claim (issue 2559): monthly under 15 months before the date, quarterly
-   * under 7 quarters, weekly under 55 weeks, daily under 10 days, or fewer than 3 periods before the date with a value a season earlier. */
+   * tell the pattern from a change. The Takeaway cautions and makes no claim (issue 2559): fewer than `MIN_CHANGES` (8) periods before the date with a value a season earlier
+   * (monthly under 20 months of values before the date, quarterly under 12 quarters, weekly under 60 weeks, daily under 15 days). */
   short: boolean;
   /** The values before the date have a yearly pattern that is faint (`SEASON_MAYBE`) but not clear enough to read year on year: the plain reading stands. */
   maybe: boolean;
@@ -181,7 +223,7 @@ export function seasonTold(before: Row[], span: Span, bar: number): boolean {
  * since, or the straight line of the changes not clearly closer than the line of the values (`YEARLY_BAR`). `base` is the mean of the
  * values a year before the periods since the date. A yearly pattern that stays the same is gone from the changes; a level that moved
  * since the date is not, which is the point of it. */
-function yearOnYear(before: Row[], after: Row[], span: Span): { before: Row[]; after: Row[]; base: Fraction; unmatched: number } | "short" | null {
+function yearOnYear(before: Row[], after: Row[], span: Span): { before: Row[]; after: Row[]; base: Fraction; unmatched: number; links: Links } | "short" | null {
   const length = SEASON_LENGTH[span];
   if (length < 2) return null;
   const past = new Map(before.map((r) => [r.period, r.y]));
@@ -191,7 +233,7 @@ function yearOnYear(before: Row[], after: Row[], span: Span): { before: Row[]; a
     return year === undefined ? [] : [{ period: r.period, y: sub(r.y, year) }];
   };
   const [changesBefore, changesAfter] = [before.flatMap(change), after.flatMap(change)];
-  if (changesBefore.length < 3 || changesAfter.length === 0) return "short";
+  if (changesBefore.length < MIN_CHANGES || changesAfter.length === 0) return "short";
   // The squared miss is the squared misses over the degrees of freedom left (n − 2); compared without dividing:
   // 2 · SSE_year ÷ (n_year − 2) < SSE ÷ (n − 2), the denominators being positive.
   const lhs = mul(mul(whole(YEARLY_BAR), lineMisses(changesBefore, span)), whole(before.length - 2));
@@ -199,7 +241,14 @@ function yearOnYear(before: Row[], after: Row[], span: Span): { before: Row[]; a
   // Either the changes are clearly the closer line or the values before the date have a yearly pattern of their own (`SEASON_BAR`).
   if (!(lhs.num * rhs.den < rhs.num * lhs.den) && !seasonTold(before, span, SEASON_BAR)) return null;
   const years = after.flatMap((r) => yearBefore(r) ?? []);
-  return { before: changesBefore, after: changesAfter, base: div(total(years), whole(years.length)), unmatched: after.length - changesAfter.length };
+  const at = new Map(before.map((r, i) => [r.period, i]));
+  const links: Links = {
+    cur: changesBefore.map((r) => at.get(r.period)!),
+    prev: changesBefore.map((r) => at.get(shiftPeriod(r.period, span, -length))!),
+    afterPrev: changesAfter.map((r) => at.get(shiftPeriod(r.period, span, -length))!),
+    size: before.length,
+  };
+  return { before: changesBefore, after: changesAfter, base: div(total(years), whole(years.length)), unmatched: after.length - changesAfter.length, links };
 }
 
 /** The gap of the values on or after `date` to the straight-line trend of the values before it, and the 80 % range it is likely
@@ -214,23 +263,23 @@ export function afterDate(points: Point[], span: Span, date: string): AfterDate 
   if (after.length === 0) return { ok: false, why: "after" };
   const year = yearOnYear(before, after, span);
   if (year === "short") {
-    const fit = line(before, after, span, null);
+    const fit = line(before, after, span, null, null);
     return fit.ok ? { ...fit, short: true } : fit;
   }
   if (!year) {
-    const fit = line(before, after, span, null);
+    const fit = line(before, after, span, null, null);
     // A pattern too faint to read year on year but too plain to ignore: the plain reading stands, with no claim (`SEASON_MAYBE`).
     // (A span of one period a year has one position in the year, which `seasonTold` never tells a pattern by.)
     return fit.ok && seasonTold(before, span, SEASON_MAYBE) ? { ...fit, maybe: true } : fit;
   }
-  const fit = line(year.before, year.after, span, year.base);
+  const fit = line(year.before, year.after, span, year.base, year.links);
   return fit.ok ? { ...fit, unmatched: year.unmatched } : fit;
 }
 
 // The line before the date and the gap of the values after it. With `base` (year on year) the rows are changes against a year before: the
 // gap and its range are those of the changes, `expected` and `actual` are lifted back to levels by the mean of the values a year before,
 // and no share is said (a share of a year-on-year change has no meaning).
-function line(before: Row[], after: Row[], span: Span, base: Fraction | null): AfterDate | NoAfterDate {
+function line(before: Row[], after: Row[], span: Span, base: Fraction | null, links: Links | null): AfterDate | NoAfterDate {
   const n = before.length;
   const first = before[0].period;
   const [xs, ys] = [before.map((p) => whole(periodsBetween(first, p.period, span))), before.map((p) => p.y)];
@@ -252,14 +301,17 @@ function line(before: Row[], after: Row[], span: Span, base: Fraction | null): A
   // The spread of a mean of m new values about a line that was fitted to n: 1/m + 1/n + (x̄ₐ − x̄ᵦ)² ÷ Sxx, times the squared miss.
   const factor = add(add(div(whole(1), whole(after.length)), div(whole(1), whole(n))), div(mul(reach, reach), sxx));
   // Past the most degrees of freedom the curve is worked out for, the point is NaN, which the check below turns into "huge".
-  const df = degreesOf(n, base !== null);
-  const spreadOfGap = Math.sqrt(nearest(mul(variance, factor)));
+  // Year on year the noise of a value and of the gap come from the weights of the values (`yearlyNoise`), not from n − 2 rows.
+  const noise = links ? yearlyNoise(dx.map(nearest), nearest(sxx), nearest(reach), after.length, links) : null;
+  const df = noise ? Math.max(1, Math.floor(noise.df)) : n - 2;
+  const valueVariance = noise ? nearest(sse) / noise.divisor : nearest(variance);
+  const spreadOfGap = Math.sqrt(noise ? valueVariance * noise.factor : nearest(mul(variance, factor)));
   const half = tQuantile(LIKELY, df) * spreadOfGap;
   // The bar for a claim (`CLAIM`): the gap's range at 95 %, of which only the half-width is kept.
   const bar = tQuantile(CLAIM, df) * spreadOfGap;
   const [gapNumber, expectedNumber] = [nearest(gap), nearest(base ? add(expected, base) : expected)];
   const [lo, hi] = [gapNumber - half, gapNumber + half];
-  const spread = Math.sqrt(nearest(variance));
+  const spread = Math.sqrt(valueVariance);
   if (![gapNumber, expectedNumber, half, bar, lo, hi, spread].every(Number.isFinite)) return { ok: false, why: "huge" };
   // A share of where the trend pointed is only said where that is above 0: a share of 0 or of a negative level means nothing. Its range counts
   // the uncertainty of the level it is a share of (Fieller's interval for the ratio ρ of the mean after to the trend's level: the ρ with
@@ -321,6 +373,7 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   if (decimals === null) return refuse(text("refuse-tiny", { name }));
   const [lo, hi] = [signedText(values.lo, unitUsed, decimals, style), signedText(values.hi, unitUsed, decimals, style)];
   // A claim is made on the 95 % bar, not on the 80 % range that is printed (`CLAIM`): the gap is further from 0 than the bar.
+  // Stryker disable next-line EqualityOperator: `>` and `>=` differ only where the gap equals the bar to the last digit; a bar from a t quantile times a measured spread never does (0 of 36,000 seeded runs, issue 2504), and a bar of 0 is the `fits` case, which claims nothing.
   const clear = Math.abs(result.gap) > result.bar;
   const size = sizeText(values.gap, unitUsed, decimals, style);
   // Stryker disable next-line EqualityOperator: a gap of exactly 0 is said by "ba-level", which has no place for the gap's words.
@@ -331,14 +384,18 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   const yearly = result.yearly;
   // Too little history (under a season and 3 periods before the date) cannot tell a yearly hump from a change, however the misses of the
   // line look: a 52-week hump seen over 24 to 36 weeks almost never carries over by the test, and was called a change in 40 to 78 % of runs.
-  // So where the Metric has a season (`short` is only set then: monthly under 15 months, quarterly under 7 quarters, weekly under 55
-  // weeks, daily under 10 days, issue 2559) no claim is made.
+  // So where the Metric has a season (`short` is only set then: fewer than `MIN_CHANGES` periods before the date with a value a season
+  // earlier, issue 2559) no claim is made.
   const shown = result.short;
   const noClaim = shown || result.maybe;
-  const key = values.gap === 0 ? "ba-level" : noClaim ? "ba-short" : clear ? "ba-clear" : "ba-unclear";
+  // No claim either where the values before the date lie exactly on their line (the bar is 0, and any gap would pass it) or where their
+  // misses carry over from one period to the next (the bar assumes they do not: measured, a Metric with no change and a carry-over of 0.5
+  // was told it changed in 19 to 24 % of runs, and in 10 to 19 % where this stops it, the test seeing the carry-over in 28 to 59 %).
+  const claims = clear && !noClaim && !result.fits && !result.carries;
+  const key = values.gap === 0 ? "ba-level" : noClaim ? "ba-short" : result.fits ? "ba-straight" : result.carries ? "ba-carry" : clear ? "ba-clear" : "ba-unclear";
   const [cycle, pattern] = SEASON_LENGTH[span] === 7 ? ["week", "weekly"] : ["year", "yearly"];
   const back = `a ${cycle} before`;
-  const sentence = text(yearly ? (`${key}-year` as CaseKey) : key, { lead: text(main ? "ba-lead-main" : "ba-lead-beside", { since }), name, gap: gapText, lo, hi, n: result.after, back, cycle, pattern });
+  const sentence = text(yearly ? (`${key}-year` as CaseKey) : key, { lead: text(main ? "ba-lead-main" : "ba-lead-beside", { since }), name, since, gap: gapText, lo, hi, n: result.after, back, cycle, pattern });
   if (yearly) notes.push(text("ba-note-year", { name, cycle, back }));
   if (result.unmatched > 0) notes.push(text("ba-note-year-left", { n: result.unmatched, since, back }));
   if (result.maybe) cautions.push(text("caution-ba-maybe", { name, since, pattern, back }));
@@ -351,7 +408,7 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   const row = (label: CaseKey, value: string): NumberRow => ({ label: main ? text(label) : `${name}: ${text(label)}`, text: value });
   return {
     sentence,
-    clear: clear && !noClaim,
+    clear: claims,
     // Only the Metric asked about is drawn: its values with the day marked, and the two levels the sentence compares since that day.
     ...(main && ctx.charts ? { chart: afterChart(name, unit, span, whole, later, date, result, split.straddle) } : {}),
     counts: { before: result.before, after: result.after },

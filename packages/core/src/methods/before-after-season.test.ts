@@ -149,7 +149,7 @@ describe("the words of a Takeaway read year on year, or short of history", () =>
     // A cosine of amplitude 20 peaking in December, 14 months before 1 Mar 2025 (2 changes), with a small unevenness.
     const values = Array.from({ length: 16 }, (_, i) => Math.round((100 + 20 * Math.cos((2 * Math.PI * ((i % 12) - 11)) / 12) + wobble[i % wobble.length] * 4) * 10) / 10);
     const t = afterDateTakeaway("Sales", series(values), "month", "2025-03-01", unit, ctx);
-    expect(t.cautions[0]).toBe("There is too little history to separate a yearly pattern from a change: Sales needs a year and 3 more periods of values before 1 Mar 2025, and until then no change is claimed.");
+    expect(t.cautions[0]).toBe("There is too little history to separate a yearly pattern from a change: Sales needs a year and 8 more periods of values before 1 Mar 2025, and until then no change is claimed.");
     expect(t.sentence).toMatch(/but a yearly pattern may be the whole reason, so this is no sign that anything changed\.$/);
   });
 });
@@ -175,13 +175,13 @@ describe("too little history for a Metric with a season: no claim, whether or no
     expect(ok(afterDate(weeks, "week", weekAt(20))).short).toBe(true);
     expect(t.sentence).toMatch(/but a yearly pattern may be the whole reason, so this is no sign that anything changed\.$/);
     expect(t.sentence).not.toMatch(/about 1 case in 20/);
-    expect(t.cautions[0]).toMatch(/^There is too little history to separate a yearly pattern from a change: Visits needs a year and 3 more periods of values before/);
+    expect(t.cautions[0]).toMatch(/^There is too little history to separate a yearly pattern from a change: Visits needs a year and 8 more periods of values before/);
   });
   it("monthly: 12 months before the date and a rise of 20 says the same", () => {
     const values = Array.from({ length: 14 }, (_, i) => 100 + swing(i) + (i >= 12 ? 20 : 0));
     const t = afterDateTakeaway("Sales", series(values), "month", monthStart(12), unit, ctx);
     expect(t.sentence).toMatch(/no sign that anything changed\.$/);
-    expect(t.cautions[0]).toBe("There is too little history to separate a yearly pattern from a change: Sales needs a year and 3 more periods of values before 1 Jan 2025, and until then no change is claimed.");
+    expect(t.cautions[0]).toBe("There is too little history to separate a yearly pattern from a change: Sales needs a year and 8 more periods of values before 1 Jan 2025, and until then no change is claimed.");
   });
   it("a year and 3 periods before the date: read like with like again", () => {
     const values = Array.from({ length: 17 }, (_, i) => 100 + swing(i) + (i >= 15 ? 20 : 0));
