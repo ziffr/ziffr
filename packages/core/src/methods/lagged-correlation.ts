@@ -7,6 +7,7 @@
 // rule at the higher bar for the number of lags tried (takeaways/strength.ts) and never takes a lag with too few pairs.
 import { readSeries, type Basis } from "../basis";
 import { pearson } from "../correlation";
+import { chanceCount } from "../effective-count";
 import { formatNumber } from "../format";
 import { shiftPeriod, type Span } from "../periods";
 import { checkSuitability } from "../suitability";
@@ -80,17 +81,22 @@ function laggedWithin(aName: string, bName: string, a: Point[], b: Point[], span
       return r ? { value: r.r } : null;
     },
   });
-  const lines = verdictLines(verdict, ctx, found.best?.n ?? 0, (r, n) => strengthOf(r, n, false, tries));
+  // Months follow their own past, so the pairs of the best delay are worth fewer independent ones: the chance rule is read on that count (effective-count.ts), as for plain correlation, and at the bar for the delays tried.
+  const nEff = chanceCount(paired.x.map((p) => p.value), paired.y.map((p) => p.value));
+  const bestN = found.best?.n ?? 0;
+  const lines = verdictLines(verdict, ctx, bestN, (r, left) => strengthOf(r, left * (nEff / bestN), false, tries));
   if (lines.refusals.length > 0) return refusalTakeaway(method, lines.refusals);
   // Past the checks there are 12 shared periods and a series that varies, so some delay has a number.
   const { lag, r, n } = found.best!;
-  const strength = strengthOf(r, n, lines.cautions.length > 0, tries);
+  const capped = lines.cautions.length > 0;
+  const strength = strengthOf(r, nEff, capped, tries);
+  const allowed = strength !== strengthOf(r, n, capped, tries);
   const strengthText = strengthWordIn(strength, ctx);
   // Stryker disable next-line EqualityOperator: an r of 0 is "can't tell from chance" before the sign is looked at, so `<` and `<=` never differ.
   const opposite = r < 0;
   const key = strength === "cant-tell" ? "lag-cant-tell" : lag === 0 ? (opposite ? "lag-same-opposite" : "lag-same") : opposite ? "lag-leads-opposite" : "lag-leads";
   const basisPhrase = sayIn(basis === "changes" ? "basis-changes" : "basis-values", {}, ctx);
-  const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: aName, b: bName, lag, longest: MAX_LAG, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: basisPhrase, n, span }, ctx), lines, n });
+  const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: aName, b: bName, lag, longest: MAX_LAG, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: basisPhrase, n, span }, ctx), lines, n, ...(allowed ? { allowed: { a: aName, b: bName, eff: nEff, span } } : {}) });
   return {
     ...answer,
     figures: [{ label: sayIn("numbers-lag", {}, ctx), value: lag, text: formatNumber(lag, 0, ctx.style) }, ...answer.figures],

@@ -9,7 +9,7 @@
 import { basisText } from "../basis";
 import type { ResultChart } from "../result-chart";
 import { chartUnit, pairCharts } from "../result-charts";
-import { autocorrelations, effectiveCount } from "../effective-count";
+import { chanceCount } from "../effective-count";
 import { pearson, type Correlation, type Ranked } from "../correlation";
 import { formatNumber } from "../format";
 import type { NumberStyle } from "../number-style";
@@ -158,9 +158,7 @@ export function correlationTakeaway(a: Metric, b: Metric, c: Correlation, ctx: T
   // Monthly Metrics follow their own past, so n pairs are worth fewer independent ones (effective-count.ts): the chance rule is judged on
   // that count, over as many delays as the Heads-ups allow for and up to a third of the pairs (a year of months and more where there are
   // more months). The sentence and the basis still say the real number of periods.
-  // Stryker disable next-line ArithmeticOperator: effectiveCount reads only the first n / 3 of the delays given, so asking for more changes nothing but work.
-  const delays = Math.floor(c.n / 3);
-  const nEff = effectiveCount(c.n, autocorrelations(c.pairs.map((p) => p.x), delays), autocorrelations(c.pairs.map((p) => p.y), delays));
+  const nEff = chanceCount(c.pairs.map((p) => p.x), c.pairs.map((p) => p.y));
   const lines = verdictLines(verdict, ctx, c.n, (r, left) => strengthOf(r, left * (nEff / c.n)));
   if (lines.refusals.length > 0) return refusalTakeaway(method, lines.refusals);
   const capped = lines.cautions.length > 0;
@@ -200,7 +198,7 @@ export function correlationTakeaway(a: Metric, b: Metric, c: Correlation, ctx: T
 
 /** The answer of a Method that compares periods in pairs: the sentence, the strength, what it was compared on over how many
  * pairs, the lines of the suitability checks and the footer once. The caller adds its own `numbers` for Show the numbers. */
-export function pairsAnswer(method: string, ctx: TakeawayContext, o: { sentence: string; strength: StrengthWord; basis: string; lines: ReturnType<typeof verdictLines>; n: number }): Takeaway {
+export function pairsAnswer(method: string, ctx: TakeawayContext, o: { sentence: string; strength: StrengthWord; basis: string; lines: ReturnType<typeof verdictLines>; n: number; allowed?: { a: string; b: string; eff: number; span: Span } }): Takeaway {
   return {
     ...emptyTakeaway(method),
     kind: "answer",
@@ -209,7 +207,8 @@ export function pairsAnswer(method: string, ctx: TakeawayContext, o: { sentence:
     strengthText: word(o.strength, ctx),
     basis: o.basis,
     cautions: o.lines.cautions,
-    notes: o.lines.notes,
+    // Where allowing for Metrics that follow their own past changed the word, it says so (the same note as the plain correlation's).
+    notes: o.allowed ? [...o.lines.notes, say("note-effective", { a: o.allowed.a, b: o.allowed.b, n: o.n, eff: formatNumber(o.allowed.eff, 1, ctx.style), span: o.allowed.span }, ctxOf(ctx))] : o.lines.notes,
     footer: footerText(ctx),
     figures: [{ label: say("numbers-pairs", {}, ctxOf(ctx)), value: o.n, text: formatNumber(o.n, 0, ctx.style) }],
   };
