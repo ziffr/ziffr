@@ -29,6 +29,8 @@ ask() { # question default -> answer
 }
 
 say "Ziffr installer (version ${ZIFFR_VERSION})"
+say "Ziffr is source-available under the Business Source License 1.1: you may run it for your own organisation,"
+say "but not offer it to others as a hosted or managed service. Details: https://github.com/ziffr/ziffr/blob/v${ZIFFR_VERSION}/docs/guides/self-hosting.md#the-license"
 
 command -v docker > /dev/null 2>&1 || fail "Docker is needed: https://docs.docker.com/get-docker/"
 docker compose version > /dev/null 2>&1 || fail "Docker Compose 2.24 or newer is needed (docker compose version)."
