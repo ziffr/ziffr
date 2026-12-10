@@ -203,10 +203,10 @@ async function seriesOnly(ws: string, metrics: Metric[], ids: number[], targets:
 /** The plotted series of some Metrics only, read with what the Derived ones among them are computed from; optionally
  * of some periods only (period starts, both included). `reader` says what the reader of these series sees: without it
  * no Total has a value, nor a formula that reads one. */
-export async function getSeriesOf(ws: string, metrics: Metric[], ids: number[], window: { from?: string | null; to?: string | null } = {}, reader?: TotalsReader) {
+export async function getSeriesOf(ws: string, metrics: Metric[], ids: number[], window: { from?: string | null; to?: string | null } = {}, reader?: TotalsReader, opts: { withHeld?: boolean } = {}) {
   const wanted = withInputs(metrics, ids);
   if (!wanted.length) return buildSeries(metrics, []);
-  const [values, targets, totals] = await Promise.all([getLatestObservations(ws, { metricIds: wanted, ...window }), formulaTargets(ws, metrics, wanted), reader ? totalParts(ws, metrics, reader) : undefined]);
+  const [values, targets, totals] = await Promise.all([getLatestObservations(ws, { metricIds: wanted, ...window, withHeld: opts.withHeld }), formulaTargets(ws, metrics, wanted), reader ? totalParts(ws, metrics, reader) : undefined]);
   return buildSeries(metrics, values, targets, totals);
 }
 

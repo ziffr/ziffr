@@ -165,12 +165,14 @@ export async function latestView(ctx: Ctx, m: Metric, person?: string): Promise<
   return finishView(ctx, m, latest, found.previous?.period === before ? found.previous.value : null, aims);
 }
 
-// A Metric's series as a message about it may use it. A number that rests on a Total is worked out for the one person it
+// A Metric's series as a message about it may use it. SECURITY (AGENTS.md rule 3, spec 0107): this read includes a period waiting for
+// approval, because an Alert that includes values not approved yet fires on it (spec 0107 "unchanged firing"); who is told is
+// decided below by `include_unapproved` and `mayPeekWaitingValue`, never by this read. A number that rests on a Total is worked out for the one person it
 // goes to, and for no one where none is named; `aims` are then the targets added up for them.
 async function seriesAsRead(ctx: Ctx, m: Metric, person: string | undefined) {
   const sight = restsOnTotal(m) && person !== undefined ? await seen(ctx, person) : null;
   const aims: Record<number, Point[]> = {};
-  const series = await getSeriesOf(ctx.ws, ctx.metrics, [m.id], {}, sight ? { sees: (id) => sight.has(id), aims } : undefined);
+  const series = await getSeriesOf(ctx.ws, ctx.metrics, [m.id], {}, sight ? { sees: (id) => sight.has(id), aims } : undefined, { withHeld: true });
   return { series: series[m.slug] ?? [], aims };
 }
 

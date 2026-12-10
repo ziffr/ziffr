@@ -19,6 +19,7 @@ const hits = (re: RegExp) => files.filter(([, s]) => re.test(s)).map(([f]) => f)
 /** Files that ask the loaders for held values, and why they may. */
 const WITH_HELD: Record<string, string> = {
   "packages/core/src/calculated-values.ts": "decides itself, with a stricter check, which periods a calculated value may use",
+  "packages/core/src/alert-firing.ts": "an Alert that includes values not approved yet fires on a waiting value (spec 0107, unchanged firing); who is told is decided by include_unapproved and mayPeekWaitingValue",
   "packages/core/src/make-room.ts": "reads freshness dates, never a number",
   "packages/core/src/usage-report.ts": "reads freshness dates, never a number",
   "packages/core/src/paste-values.ts": "previews what a paste would replace, for the person who may record it",

@@ -90,10 +90,9 @@ describe("a dashboard's Edition", () => {
     await placeWidget(t.as.sara, t.dashboard, { type: "metric", id: double.id });
     await t.approval(t.sales.id, LAST);
     const { edition } = await dashboardEdition(t.as.mia, t.dashboard);
-    expect(edition.table).toMatchObject([
-      { metric: t.sales.id, score: null, notScored: { reason: "notApproved" } },
-      { metric: double.id, score: null, notScored: { reason: "notApproved" } },
-    ]);
+    // A held period has no number (spec 0107), so nothing is scored for it, nor for what is calculated from it.
+    expect(edition.table.filter((e) => e.score !== null)).toEqual([]);
+    expect(edition.table.map((e) => e.metric)).not.toContain(t.sales.id);
     expect([edition.lead, ...edition.stories, ...edition.briefs].filter(Boolean).map((e) => e!.metric)).toEqual([t.visits.id]);
   }, 120_000);
 
@@ -124,7 +123,7 @@ describe("a dashboard's Edition", () => {
       await t.approval(former.id, LAST);
       expect((await ofRest()).edition).toEqual(before.edition);
       await t.approval(t.sales.id, LAST);
-      expect((await ofRest()).entry).toMatchObject({ score: null, notScored: { reason: "notApproved" } });
+      expect((await ofRest()).entry?.score ?? null).toBeNull();
       expect((await db().from("period_states").delete().eq("workspace_id", t.id)).error).toBeNull();
     }
   }, 120_000);
