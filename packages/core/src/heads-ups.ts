@@ -146,7 +146,7 @@ async function finalValues(ws: string, day: string, sees?: (metricId: number) =>
   const observations = all.filter((o) => !unapproved.has(`${o.metric_id}:${o.period_start}`));
   const targets = await formulaTargets(ws, metrics, metrics.map((m) => m.id));
   // A Total is worked out only for one person (`sees`), from values that are final: never for the scan all share.
-  const series = buildSeries(metrics, observations, targets, sees && (await totalParts(ws, metrics, { sees })));
+  const series = buildSeries(metrics, observations, targets, sees && (await totalParts(ws, metrics, { sees })), yearStart);
   const resolve = resolverFrom(metrics, series, { targets, yearStart });
   const byId = new Map(metrics.map((m) => [m.id, m]));
   const levels = (id: number, span: Span): Point[] | null => {
