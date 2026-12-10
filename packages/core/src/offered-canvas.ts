@@ -31,7 +31,7 @@ const NOT_CHANGED = "The canvas could not be changed.";
 type StoredRow = { metric_id: number; position: number; explains: boolean; offer_id: string };
 
 /** A person for themselves: not a key, not a Guest. */
-const forThemselves = (actor: Actor) => actor.key === undefined && actor.role !== "guest";
+const forThemselves = (actor: Actor) => actor.key === undefined && actor.viaKey === undefined && actor.role !== "guest";
 
 /** The actor's offered canvas rows in order, as stored (live or not). Empty while Offers are off or for anyone but a non-Guest person. */
 export async function offeredCanvasRows(actor: Actor): Promise<StoredRow[]> {

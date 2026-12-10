@@ -1,6 +1,7 @@
 // The pure parts of the analysis adapter for Offered Metrics (spec 0100 ticket 6; GLOSSARY: Offered Metric, Method).
 import { describe, expect, it } from "vitest";
-import { cutOffered, isOfferedInput, offeredRefusal, windowNotes } from "./offered-canvas";
+import { ENTRIES } from "./method-picker";
+import { cutOffered, isOfferedInput, OFFERED_INPUT_REFUSED, offeredRefusal, windowNotes } from "./offered-canvas";
 import { OFFERED_WINDOW } from "./offered-limits";
 
 describe("the analysis adapter's rules", () => {
@@ -21,5 +22,12 @@ describe("the analysis adapter's rules", () => {
     expect(cut).toBe(1);
     expect(windowNotes(cut)[0]).toContain(`latest ${OFFERED_WINDOW} values only`);
     expect(windowNotes(0)).toEqual([]);
+  });
+  it("classifies every Method of the picker as taking an offered input or refusing it, so a new Method must be sorted", () => {
+    // The refusals are a deny-list: a new Method is allowed by default. Adding one fails here until it is listed on one side.
+    const allowed = ["forecast", "reach-target", "correlation", "matrix", "rank", "partial", "lag", "moves", "needs", "after-date", "change-point", "bridge", "usual", "top-share", "pareto"];
+    const refused = ["what-if"];
+    expect(Object.keys(OFFERED_INPUT_REFUSED).sort()).toEqual([...refused].sort());
+    expect(ENTRIES.map((e) => e.id).sort()).toEqual([...allowed, ...refused].sort());
   });
 });

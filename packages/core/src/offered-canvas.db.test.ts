@@ -260,20 +260,21 @@ describe("saved Analysis widgets on an Offered Metric", () => {
   it("follow the dashboard rules: a member saves and places one, a Guest, a stranger and a gate that is off refuse, and an ended Offer refuses", async () => {
     const s = await live();
     const spec = { type: "spec" as const, template: "forecast" as const, metricIds: [s.metric.id] };
-    await saveToPool(s.mine, spec, "Forecast"); // the same call works for a member
+    const pool = { ...spec, template: "line" as const }; // a forecast is no longer saved over an offered id (spec 0100 decision 4), a line is
+    await saveToPool(s.mine, pool, "Line"); // the same call works for a member
     expect((await s.rows("widgets", s.target)).filter((w: Record<string, unknown>) => w.saved === true).length).toBe(1);
     const board = await createDashboard(s.mine, "Board");
     await placeWidget(s.mine, board, spec);
     const stranger = `t-${randomUUID()}`;
     await must(db().from("profiles").insert({ id: stranger, name: "Stranger", role: "", color: "#000" }));
     cleanups.push(async () => { await db().from("profiles").delete().eq("id", stranger); });
-    await expect(saveToPool(s.actor(stranger), spec, "X")).rejects.toBeInstanceOf(Forbidden);
+    await expect(saveToPool(s.actor(stranger), pool, "X")).rejects.toBeInstanceOf(Forbidden);
     await expect(placeWidget(s.actor(await s.person("guest"), "guest"), board, spec)).rejects.toBeInstanceOf(Forbidden);
     await gate(false);
-    await expect(saveToPool(s.mine, spec, "Off")).rejects.toBeInstanceOf(Forbidden);
+    await expect(saveToPool(s.mine, pool, "Off")).rejects.toBeInstanceOf(Forbidden);
     await gate(true);
     await withdraw(s);
-    await expect(saveToPool(s.mine, spec, "Ended")).rejects.toBeInstanceOf(Forbidden);
+    await expect(saveToPool(s.mine, pool, "Ended")).rejects.toBeInstanceOf(Forbidden);
   });
 });
 
@@ -324,5 +325,22 @@ describe("analyses over an Offered Metric (spec 0100 ticket 6)", () => {
     // A Guest reads nothing offered, in the words for a Metric that does not exist.
     const guest = s.actor(await s.person("guest"), "guest");
     expect(await runPicker(guest, { entry: "usual", slots: { metric: [s.metric.id] } })).toEqual({ ok: false, message: NOT_AVAILABLE });
+  });
+
+  it("gives no widget to save for a run over an offered input, refuses to save one by a crafted call, and treats a key's creator as nobody for offered numbers", async () => {
+    const s = await live();
+    await canvasAdd(s.mine, [s.metric.id]);
+    const run = await runPicker(s.mine, { entry: "forecast", slots: { metric: [s.metric.id] } });
+    expect(run.ok && run.widget).toBeNull();
+    const own = await s.ownMetric();
+    const pair = await runPicker(s.mine, { entry: "correlation", slots: { first: [s.metric.id], second: [own.id] } });
+    expect(pair.ok && pair.widget).toBeNull();
+    await expect(saveToPool(s.mine, { type: "spec", template: "forecast", metricIds: [s.metric.id], settings: {} }, "Mine")).rejects.toThrow(/assumptions of its own/);
+    await expect(saveToPool(s.mine, { type: "spec", template: "correlation", metricIds: [own.id, s.metric.id], settings: {} }, "Mine")).rejects.toThrow();
+    // Control: an own Metric still saves, and so does an offered one in a View that may draw it.
+    await saveToPool(s.mine, { type: "spec", template: "forecast", metricIds: [own.id], settings: {} }, "Own forecast");
+    await saveToPool(s.mine, { type: "spec", template: "line", metricIds: [s.metric.id], settings: {} }, "Line");
+    // The creator of an Access Key is marked: the adapter reads nothing offered for it.
+    expect(await runPicker({ ...s.mine, viaKey: true }, { entry: "usual", slots: { metric: [s.metric.id] } })).toEqual({ ok: false, message: NOT_AVAILABLE });
   });
 });

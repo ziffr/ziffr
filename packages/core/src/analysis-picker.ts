@@ -240,7 +240,7 @@ export async function runPicker(actor: Actor, request: unknown): Promise<PickerR
     entry: entry.id,
     takeaway: { ...takeaway, notes: [...takeaway.notes, ...windowNotes(cutOffered(used, lengths))] },
     recipe: recipeFileOf(entry, slots.held?.length, slots.drivers?.length),
-    widget: entry.widget && settings.settings.ahead === undefined ? { template: entry.widget, metricIds: main, showTarget: entry.id === "reach-target" } : null,
+    widget: entry.widget && settings.settings.ahead === undefined && !used.some(isOfferedInput) ? { template: entry.widget, metricIds: main, showTarget: entry.id === "reach-target" } : null,
   };
 }
 

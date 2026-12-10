@@ -31,7 +31,7 @@ export type ApiMethodList = { metrics: (AnalysisMetric & { period: Span })[]; no
 export type ApiHeadsUp = { key: string; kind: HeadsUp["kind"]; metrics: AnalysisMetric[]; span: Span; through: string; takeaway: Takeaway };
 
 /** The creator of the key: analyses are always theirs, whatever the key. */
-const creatorOf = (actor: KeyActor): Actor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role });
+const creatorOf = (actor: KeyActor): Actor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role, viaKey: true });
 
 const NOT_FOUND = "That Metric was not found.";
 
