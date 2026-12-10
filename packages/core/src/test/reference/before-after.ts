@@ -189,3 +189,26 @@ export function referenceTQuantile(p: number, nu: number): number {
 export function referenceHalf(variance: Exact, nu: number): number {
   return referenceTQuantile(0.9, nu) * Math.sqrt(nearestDoubleOf(variance));
 }
+
+/** Before and after read year on year (issue 2489, point 1), worked out from the definition and sharing nothing with src/methods/: the
+ * rows are positions in the calendar (months, say) with exact values, `start` the position the date falls on, `length` the periods in
+ * a year. The change of a period is its value less the value `length` positions earlier, which must lie before `start`. The straight
+ * line is fitted to the changes before `start` (`referenceAfter`), and the changes are read year on year only where
+ * 2 · SSE_changes ÷ (n_changes − 2) < SSE_values ÷ (n − 2) (the squared miss of the changes is under half that of the values), by
+ * cross-multiplying the two. The levels are put back by the mean of the values a year before the periods since. Null where the changes
+ * are not read, with the plain `referenceAfter` the answer then. */
+export function referenceYearOnYear(rows: { x: number; y: Exact }[], start: number, length: number) {
+  const [before, after] = [rows.filter((r) => r.x < start), rows.filter((r) => r.x >= start)];
+  const yearAgo = (r: { x: number }) => before.find((b) => b.x === r.x - length);
+  const changes = (of: { x: number; y: Exact }[]) => of.flatMap((r) => { const y = yearAgo(r); return y ? [{ x: r.x, y: minus(r.y, y.y) }] : []; });
+  const [dBefore, dAfter] = [changes(before), changes(after)];
+  if (dBefore.length < 3 || dAfter.length === 0) return null;
+  const plain = referenceLine(before.map((r) => r.x), before.map((r) => r.y));
+  const moved = referenceLine(dBefore.map((r) => r.x), dBefore.map((r) => r.y));
+  const lhs = times(times(whole(2), moved.sse), whole(before.length - 2));
+  const rhs = times(plain.sse, whole(dBefore.length - 2));
+  if (compareExact(lhs, rhs) >= 0) return null;
+  const base = divide(sumOf(dAfter.map((r) => yearAgo(r)!.y)), whole(dAfter.length));
+  const ref = referenceAfter(dBefore, dAfter);
+  return { ref, base, expected: plus(ref.expected, base), actual: plus(ref.actual, base), unmatched: after.length - dAfter.length };
+}

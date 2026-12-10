@@ -16,10 +16,10 @@
 import { readSeries } from "../basis";
 import { fractionOf, nearest, type Fraction } from "../exact";
 import { formatDate, formatNumber, type ValueUnit } from "../format";
-import { periodEnd, periodsBetween, type Span } from "../periods";
+import { periodEnd, periodsBetween, shiftPeriod, type Span } from "../periods";
 import type { ChartPart } from "../result-chart";
 import { afterChart } from "../result-charts";
-import { checkSuitability, type Finding } from "../suitability";
+import { checkSuitability, SEASON_LENGTH, type Finding } from "../suitability";
 import { decimalsApart, plainValue, SHARE_UNIT, signedText, sizeText } from "../takeaways/sizes";
 import { answerTakeaway, refusalTakeaway, sayIn, type Figure, type NumberRow, withinBudget, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import type { CaseKey, Slots } from "../takeaways/wording";
@@ -58,6 +58,12 @@ export type AfterDate = {
   fits: boolean;
   /** The misses of the line before the date carry over from one period to the next (carry-over.ts): the range takes them as independent. */
   carries: boolean;
+  /** The gap is read year on year: each period since the date against the same period a year before, and the trend is the one of that
+   * year-on-year change (see `YEARLY_BAR`). `slope` and `spread` are then those of the year-on-year change, `expected` and `actual`
+   * are still levels of the Metric, and `share` is null. */
+  yearly: boolean;
+  /** How many periods since the date had no value a year before (before the date) and were left out; 0 unless `yearly`. */
+  unmatched: number;
 };
 
 /** Why there is no gap: the date is not a day, fewer than 3 values before it or none after it, or a number too large to work out. */
@@ -89,19 +95,79 @@ export function splitAt(points: Point[], span: Span, date: string): Split | null
   return out;
 }
 
+/** A period's value held exactly, for the straight line. */
+type Row = { period: string; y: Fraction };
+
+/** A yearly pattern is read year on year only where the typical miss of the year-on-year change is well below the plain trend's: twice
+ * the squared miss of the year-on-year line is less than the squared miss of the straight line. Why 2: a Metric with no pattern has a
+ * year-on-year change twice as uneven as the values themselves (each change holds two ups and downs), so its two squared misses stand at
+ * about 2 to 1 the other way; a bar of 1 would switch to year on year on a chance dip, and 2 asks the pattern to be at least three times
+ * as large as the ups and downs it hides in before the values are set against the year before. */
+export const YEARLY_BAR = 2;
+
+const fractionsOf = (points: Point[]): Row[] => points.map((p) => ({ period: p.period, y: fractionOf(p.value) }));
+
+/** The squared misses of the straight line through the rows (by their position in the calendar), exact. */
+function lineMisses(rows: Row[], span: Span): Fraction {
+  const first = rows[0].period;
+  const xs = rows.map((r) => whole(periodsBetween(first, r.period, span)));
+  const mean = (fs: Fraction[]) => div(total(fs), whole(fs.length));
+  const [mx, my] = [mean(xs), mean(rows.map((r) => r.y))];
+  const dx = xs.map((x) => sub(x, mx));
+  const dy = rows.map((r) => sub(r.y, my));
+  const [sxx, sxy, syy] = [total(dx.map((d) => mul(d, d))), total(dx.map((d, i) => mul(d, dy[i]))), total(dy.map((d) => mul(d, d)))];
+  return sub(syy, mul(div(sxy, sxx), sxy));
+}
+
+/** The year-on-year change of the periods before and since the date (each against the period a season before, which must be before the
+ * date), or null where the Metric is not read that way: no season (a year has one period), fewer than 3 changes before the date, none
+ * since, or the straight line of the changes not clearly closer than the line of the values (`YEARLY_BAR`). `base` is the mean of the
+ * values a year before the periods since the date. A yearly pattern that stays the same is gone from the changes; a level that moved
+ * since the date is not, which is the point of it. */
+function yearOnYear(before: Row[], after: Row[], span: Span): { before: Row[]; after: Row[]; base: Fraction; unmatched: number } | null {
+  const length = SEASON_LENGTH[span];
+  if (length < 2) return null;
+  const past = new Map(before.map((r) => [r.period, r.y]));
+  const yearBefore = (r: Row) => past.get(shiftPeriod(r.period, span, -length));
+  const change = (r: Row): Row[] => {
+    const year = yearBefore(r);
+    return year === undefined ? [] : [{ period: r.period, y: sub(r.y, year) }];
+  };
+  const [changesBefore, changesAfter] = [before.flatMap(change), after.flatMap(change)];
+  if (changesBefore.length < 3 || changesAfter.length === 0) return null;
+  // The squared miss is the squared misses over the degrees of freedom left (n − 2); compared without dividing:
+  // 2 · SSE_year ÷ (n_year − 2) < SSE ÷ (n − 2), the denominators being positive.
+  const lhs = mul(mul(whole(YEARLY_BAR), lineMisses(changesBefore, span)), whole(before.length - 2));
+  const rhs = mul(lineMisses(before, span), whole(changesBefore.length - 2));
+  if (!(lhs.num * rhs.den < rhs.num * lhs.den)) return null;
+  const years = after.flatMap((r) => yearBefore(r) ?? []);
+  return { before: changesBefore, after: changesAfter, base: div(total(years), whole(years.length)), unmatched: after.length - changesAfter.length };
+}
+
 /** The gap of the values on or after `date` to the straight-line trend of the values before it, and the 80 % range it is likely
- * between, as described above. */
+ * between, as described above. Where the Metric has a yearly pattern that the straight line cannot follow, the gap is read like with
+ * like instead (`yearly`): each period since the date against the same period a year before. */
 export function afterDate(points: Point[], span: Span, date: string): AfterDate | NoAfterDate {
   const split = splitAt(points, span, date);
   if (!split) return { ok: false, why: "date" };
-  const { before, after } = split;
-  const n = before.length;
+  const [before, after] = [fractionsOf(split.before), fractionsOf(split.after)];
   // A line needs 3 values to have a miss to judge by (n − 2 degrees of freedom).
-  if (n < 3) return { ok: false, why: "before" };
+  if (before.length < 3) return { ok: false, why: "before" };
   if (after.length === 0) return { ok: false, why: "after" };
+  const year = yearOnYear(before, after, span);
+  if (!year) return line(before, after, span, null);
+  const fit = line(year.before, year.after, span, year.base);
+  return fit.ok ? { ...fit, unmatched: year.unmatched } : fit;
+}
+
+// The line before the date and the gap of the values after it. With `base` (year on year) the rows are changes against a year before: the
+// gap and its range are those of the changes, `expected` and `actual` are lifted back to levels by the mean of the values a year before,
+// and no share is said (a share of a year-on-year change has no meaning).
+function line(before: Row[], after: Row[], span: Span, base: Fraction | null): AfterDate | NoAfterDate {
+  const n = before.length;
   const first = before[0].period;
-  const [xs, ys] = [before.map((p) => whole(periodsBetween(first, p.period, span))), before.map((p) => fractionOf(p.value))];
-  const [xa, ya] = [after.map((p) => whole(periodsBetween(first, p.period, span))), after.map((p) => fractionOf(p.value))];
+  const [xs, ys] = [before.map((p) => whole(periodsBetween(first, p.period, span))), before.map((p) => p.y)];
+  const [xa, ya] = [after.map((p) => whole(periodsBetween(first, p.period, span))), after.map((p) => p.y)];
   const mean = (fs: Fraction[]) => div(total(fs), whole(fs.length));
   const [mx, my, mxa, mya] = [mean(xs), mean(ys), mean(xa), mean(ya)];
   const dx = xs.map((x) => sub(x, mx));
@@ -120,7 +186,7 @@ export function afterDate(points: Point[], span: Span, date: string): AfterDate 
   const factor = add(add(div(whole(1), whole(after.length)), div(whole(1), whole(n))), div(mul(reach, reach), sxx));
   // Past the most degrees of freedom the curve is worked out for, the point is NaN, which the check below turns into "huge".
   const half = tQuantile(LIKELY, n - 2) * Math.sqrt(nearest(mul(variance, factor)));
-  const [gapNumber, expectedNumber] = [nearest(gap), nearest(expected)];
+  const [gapNumber, expectedNumber] = [nearest(gap), nearest(base ? add(expected, base) : expected)];
   const [lo, hi] = [gapNumber - half, gapNumber + half];
   const spread = Math.sqrt(nearest(variance));
   if (![gapNumber, expectedNumber, half, lo, hi, spread].every(Number.isFinite)) return { ok: false, why: "huge" };
@@ -130,7 +196,7 @@ export function afterDate(points: Point[], span: Span, date: string): AfterDate 
   // ρ = (u ± √(u²g + h(1 − g))) ÷ (1 − g). It holds 0 exactly where the range of the gap does. Where the level is not clearly above 0
   // (g ≥ 1) the ratio has no finite range, and no share is said.
   let share: AfterDate["share"] = null;
-  if (expected.num > ZERO) {
+  if (!base && expected.num > ZERO) {
     const [t2, level2] = [tQuantile(LIKELY, n - 2) ** 2, mul(expected, expected)];
     const [u, g, h] = [nearest(div(mya, expected)), t2 * nearest(div(mul(variance, add(div(whole(1), whole(n)), div(mul(reach, reach), sxx))), level2)), t2 * nearest(div(variance, mul(whole(after.length), level2)))];
     // Stryker disable next-line EqualityOperator: g is t² times a fraction and is never exactly 1, where the range would have no end.
@@ -142,12 +208,13 @@ export function afterDate(points: Point[], span: Span, date: string): AfterDate 
     }
   }
   const misses = before.map((p, i) => ({ x: Number(xs[i].num), miss: sub(dy[i], mul(slope, dx[i])) }));
-  return { ok: true, before: n, after: after.length, slope: nearest(slope), expected: expectedNumber, actual: nearest(mya), gap: gapNumber, half, lo, hi, spread, share, fits: sse.num === ZERO, carries: carriesOver(misses) };
+  const actual = nearest(base ? add(mya, base) : mya);
+  return { ok: true, before: n, after: after.length, slope: nearest(slope), expected: expectedNumber, actual, gap: gapNumber, half, lo, hi, spread, share, fits: sse.num === ZERO, carries: carriesOver(misses), yearly: base !== null, unmatched: 0 };
 }
 
 /** One series said in words for `afterDateTakeaway`: the lines that refuse, or the sentence and the lines that go with it. */
 type Refused = { refusals: string[] };
-type Piece = { chart?: ChartPart; sentence: string; clear: boolean; counts: { before: number; after: number }; cautions: string[]; notes: string[]; numbers: NumberRow[]; figures: Figure[]; range: NonNullable<Takeaway["range"]> };
+type Piece = { chart?: ChartPart; sentence: string; clear: boolean; counts: { before: number; after: number }; yearly: boolean; cautions: string[]; notes: string[]; numbers: NumberRow[]; figures: Figure[]; range: NonNullable<Takeaway["range"]> };
 const refused = (x: Refused | Piece): x is Refused => "refusals" in x;
 
 // One series' Takeaway pieces: the date, the checks, the gap and its range written in the unit (or as a share of the trend).
@@ -186,9 +253,14 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   const size = sizeText(values.gap, unitUsed, decimals, style);
   // Stryker disable next-line EqualityOperator: a gap of exactly 0 is said by "ba-level", which has no place for the gap's words.
   const gapText = text(values.gap > 0 ? "ba-gap-above" : "ba-gap-below", { size });
+  // A yearly pattern the straight line cannot follow is read like with like: the gap is to the same periods a year before, said so in
+  // the sentence (the straight line would call every peak a change, issue 2489), and the periods without a value a year before are said.
+  const yearly = result.yearly;
   const key = values.gap === 0 ? "ba-level" : clear ? "ba-clear" : "ba-unclear";
-  const sentence = text(key, { lead: text(main ? "ba-lead-main" : "ba-lead-beside", { since }), name, gap: gapText, lo, hi });
-  if (result.fits) cautions.push(text("caution-ba-fits", { since }));
+  const sentence = text(yearly ? (`${key}-year` as CaseKey) : key, { lead: text(main ? "ba-lead-main" : "ba-lead-beside", { since }), name, gap: gapText, lo, hi, n: result.after });
+  if (yearly) notes.push(text("ba-note-year", { name }));
+  if (result.unmatched > 0) notes.push(text("ba-note-year-left", { n: result.unmatched, since }));
+  if (result.fits) cautions.push(text(yearly ? "caution-ba-fits-year" : "caution-ba-fits", { since }));
   if (result.carries) cautions.push(text("caution-carry-over", { name }));
   // Show the numbers: every figure in the Metric's unit, with as many decimals as keep it from reading as 0.
   const written = (v: number) => plainValue(v, unit, unit.decimals, style);
@@ -200,6 +272,7 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
     // Only the Metric asked about is drawn: its values with the day marked, and the two levels the sentence compares since that day.
     ...(main && ctx.charts ? { chart: afterChart(name, unit, span, whole, later, date, result, split.straddle) } : {}),
     counts: { before: result.before, after: result.after },
+    yearly,
     cautions,
     notes,
     // The numbers in the sentence, as they are written there: the size of the gap (its word says above or below) and the two ends.
@@ -212,7 +285,7 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
     numbers: [
       row("numbers-before", formatNumber(result.before, 0, style)),
       row("numbers-after", formatNumber(result.after, 0, style)),
-      row("numbers-trend", written(result.slope)),
+      ...(yearly ? [] : [row("numbers-trend", written(result.slope))]),
       row("numbers-trend-level", written(result.expected)),
       row("numbers-actual", written(result.actual)),
       row("numbers-gap", written(result.gap)),
@@ -259,8 +332,8 @@ function afterDateTakeawayWithin(name: string, points: Point[], span: Span, date
     ...answerTakeaway(method),
     sentence: sentences.join(" "),
     range: main.range,
-    basis: sayIn("ba-basis", { n: main.counts.before, m: main.counts.after, since, span }, ctx),
-    assumptions: [sayIn("ba-assumes", { since }, ctx)],
+    basis: sayIn(main.yearly ? "ba-basis-year" : "ba-basis", { n: main.counts.before, m: main.counts.after, since, span }, ctx),
+    assumptions: [sayIn(main.yearly ? "ba-assumes-year" : "ba-assumes", { since }, ctx)],
     cautions,
     notes,
     footer: sayIn("footer-before-after", {}, ctx),
