@@ -218,7 +218,7 @@ export async function deckAsTemplate(actor: Actor, input: { deckId: number; labe
   /** How many shapes the stored slides have, so a caller can say that some were not kept. */
   const shapes = slides.reduce((n, s) => n + s.length, 0);
   const fonts = fontSet(deck.font_set)?.key;
-  return { name: String(deck.name), slots: ownExamples(t.slots, prep.foreign), body: { ...t.body, ...(input.forPack ? {} : prep.mark), themeId: deck.theme_id ?? null, ...(fonts ? { fontSet: fonts } : {}) }, notices: t.notices, shapes };
+  return { name: String(deck.name), slots: ownExamples(t.slots, prep.foreign), body: { ...t.body, ...(input.forPack ? {} : prep.mark), themeId: deck.theme_id ?? null, ...(fonts ? { fontSet: fonts } : {}) }, notices: t.notices, shapes, offered: [...prep.foreign] };
 }
 
 /** The made deck's side of `deckAsTemplate`: a Deck Template that lists Slide Types, built from the stored slides.
@@ -239,7 +239,7 @@ async function madeDeckAsTemplate(actor: Actor, deck: { name: unknown; theme_id:
   if (!checkDescribedDeckTemplateFileValue(t.made).ok) throw new Refused("This deck holds more than a Deck Template can keep.");
   const fonts = fontSet(deck.font_set)?.key;
   const body: DeckTemplateBody = { slides: [], made: t.made, themeId: deck.theme_id ?? null, ...(fonts ? { fontSet: fonts } : {}), ...(input.forPack ? {} : prep.mark) };
-  return { name: String(deck.name), slots: ownExamples(t.slots, prep.foreign), body, notices: t.notices, shapes: 0 };
+  return { name: String(deck.name), slots: ownExamples(t.slots, prep.foreign), body, notices: t.notices, shapes: 0, offered: [...prep.foreign] };
 }
 
 /** Saves a Workflow of the actor's Workspace as a team Workflow Template, new or replacing one of the actor's own. Its
@@ -302,7 +302,7 @@ export async function widgetAsTemplate(actor: Actor, widgetId: number) {
   const t = toTemplate(widget, prep.metrics, {});
   // A widget drawn by a View Design is nothing without it. The design names no Metric: it draws what fills the Slots.
   const settings = widget.template === "design" && widget.settings.design ? { ...t.body.settings, design: widget.settings.design } : t.body.settings;
-  return { widget, slots: ownExamples(t.slots, prep.foreign), body: { ...t.body, settings, view: widget.template, w: widget.w, h: widget.h }, notices: t.notices };
+  return { widget, slots: ownExamples(t.slots, prep.foreign), body: { ...t.body, settings, view: widget.template, w: widget.w, h: widget.h }, notices: t.notices, offered: [...prep.foreign] };
 }
 
 /** Most widgets and bytes a Dashboard Template keeps, so one cannot fill the database. */
@@ -345,7 +345,7 @@ export async function dashboardAsTemplate(actor: Actor, dashboardId: number, lab
   const t = toDashboardTemplate(widgets, prep.metrics, cleanLabels(actor, labels), await tagNamesFor(actor));
   if (!t.body.widgets.length) throw new Refused("This dashboard has nothing a template can keep.");
   if (t.body.widgets.length > MAX_DASHBOARD_TEMPLATE.widgets || JSON.stringify(t.body).length > MAX_DASHBOARD_TEMPLATE.bytes) throw new Refused("This dashboard is too large to save as a template.");
-  return { name, slots: ownExamples(t.slots, prep.foreign), body: { ...t.body, ...(opts.forPack ? {} : prep.mark), ...(fonts ? { fontSet: fonts } : {}) }, leftOut: t.leftOut, notices: t.notices };
+  return { name, slots: ownExamples(t.slots, prep.foreign), body: { ...t.body, ...(opts.forPack ? {} : prep.mark), ...(fonts ? { fontSet: fonts } : {}) }, leftOut: t.leftOut, notices: t.notices, offered: [...prep.foreign] };
 }
 
 /** Renames a template the actor created. */

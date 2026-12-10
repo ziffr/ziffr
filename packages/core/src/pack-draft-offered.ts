@@ -1,40 +1,18 @@
 // Pack Draft (GLOSSARY: Pack, Offered Metric, Offer, Beyond members): the check that a draft's items made from an offered number still may leave the
-// members. An item added while its Offer had Beyond members on stays in the draft's file, which carries no mark, so the Offers are asked again from the
-// thing it was taken from whenever the draft is downloaded, previewed for publishing or handed over: switched off or withdrawn since, the draft is refused
-// until the item is taken out. Nothing is read from the file itself, and the answer names no Offer, Metric or Workspace.
-import { Forbidden, Refused, type Actor } from "./actor";
-import { db } from "./db";
-import { OFFERS_STAY_MESSAGE } from "./template-offered";
-import { dashboardAsTemplate, deckAsTemplate } from "./templates";
-import { draftWidgetRow, type PackWidgetSource } from "./pack-draft-widgets";
-import { seenMetrics } from "./pack-export";
+// members. When an item is taken into a draft, the ids of the Offers it was made from are recorded in the draft's record on the server (never in the
+// Pack file, which carries no mark). Whenever the draft is downloaded, previewed for publishing or handed over, those recorded ids are asked again: an
+// Offer switched off or withdrawn since refuses the draft until the item is taken out. What the item was taken from is not read, so a source that
+// changed, went or is no longer the actor's cannot let an item through. An item that records no Offer is not this check's concern. The answer
+// names no Offer, Metric or Workspace.
+import { Refused, type Actor } from "./actor";
+import { offersReachBeyond } from "./template-offered";
 import type { PackDraft } from "./pack-drafts";
 
-async function stillTheirs(actor: Actor, kind: "dashboard" | "deck", id: number): Promise<boolean> {
-  const { data } = await db().from(kind === "deck" ? "decks" : "dashboards").select("owner_id").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
-  return !!data && (data as { owner_id: string }).owner_id === actor.personId;
-}
-
-/** The keys of the draft's items whose Offers no longer reach beyond the members. Items taken from something gone, or no longer the actor's, are not this check's to judge. */
+/** The keys of the draft's items whose recorded Offers no longer reach beyond the members. Fails closed: an Offer that is not live and on counts as gone. */
 export async function itemsWithOffersGone(actor: Actor, draft: PackDraft): Promise<string[]> {
-  const refs = Object.entries(draft.takenFrom).flatMap(([key, from]) => {
-    const [kind, id] = String(from).split(":");
-    return ["dashboard", "deck", "widget", "saved-widget"].includes(kind) && Number.isSafeInteger(Number(id)) ? [{ key, kind, id: Number(id) }] : [];
-  });
-  if (!refs.length) return [];
-  let seen: Awaited<ReturnType<typeof seenMetrics>> | undefined;
   const gone: string[] = [];
-  for (const r of refs) {
-    try {
-      if (r.kind === "dashboard") await dashboardAsTemplate(actor, r.id, [], { forPack: true });
-      else if (r.kind === "deck") await deckAsTemplate(actor, { deckId: r.id, forPack: true });
-      else await draftWidgetRow(actor, r.kind as PackWidgetSource, r.id, (seen ??= await seenMetrics(actor)));
-    } catch (e) {
-      if (e instanceof Refused && e.message === OFFERS_STAY_MESSAGE) gone.push(r.key);
-      // A withdrawn Offer is a Forbidden from the build: when the Dashboard or Deck itself is still the actor's, that is what stopped it.
-      else if (e instanceof Forbidden && (r.kind === "dashboard" || r.kind === "deck") && (await stillTheirs(actor, r.kind, r.id))) gone.push(r.key);
-      else if (!(e instanceof Forbidden || e instanceof Refused)) throw e;
-    }
+  for (const [key, ids] of Object.entries(draft.offered)) {
+    if (ids.length && !(await offersReachBeyond(actor, ids))) gone.push(key);
   }
   return gone;
 }

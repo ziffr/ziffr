@@ -9,7 +9,7 @@ import { canonical } from "./api-submissions";
 import type { Problem } from "./json-check";
 import { checkPack, type Pack } from "./pack";
 import { assertDraftOffersStay } from "./pack-draft-offered";
-import { assertMayHaveDrafts, createPackDraft, draftTextFault, PACK_DRAFT_CHANGED, readPackDraft, replacePackDraft, type PackDraftSources } from "./pack-drafts";
+import { assertMayHaveDrafts, createPackDraft, draftTextFault, offeredKept, PACK_DRAFT_CHANGED, readPackDraft, replacePackDraft, type PackDraftSources } from "./pack-drafts";
 
 /** One thing the uploaded file does to a draft. `takesOut` names what a changed item no longer has beside its own
  * description, such as its Repeat. */
@@ -165,7 +165,9 @@ export async function replacePackDraftFromUpload(actor: Actor, id: string, text:
   if (typeof seen !== "string" || !MOMENT.test(seen) || seen !== draft.updatedAt) throw new Refused(PACK_DRAFT_CHANGED);
   if (upload.text !== draft.document) {
     const takenFrom = stillTaken(draft.document, upload.text, draft.takenFrom);
-    await replacePackDraft(actor, id, upload.text, { takenFrom, ifUpdatedAt: seen, changed: PACK_DRAFT_CHANGED });
+    // The Offers an item was made from stay with it however its words change here: only an item taken out of the file drops its record.
+    const keys = new Set(Object.values(upload.pack.contents as Record<string, { key: string }[] | undefined>).flatMap((entries) => (entries ?? []).map((e) => e.key)));
+    await replacePackDraft(actor, id, upload.text, { takenFrom, offered: offeredKept(draft.offered, keys), ifUpdatedAt: seen, changed: PACK_DRAFT_CHANGED });
   }
   return { kind: "replaced" };
 }

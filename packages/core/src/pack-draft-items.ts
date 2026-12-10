@@ -14,7 +14,7 @@ import { visibleDashboards } from "./access";
 import { canonical } from "./api-submissions";
 import { db } from "./db";
 import { checkPack, PACK_LIMITS, type Pack } from "./pack";
-import { assertMayHaveDrafts, checkedDraftDocument, createPackDraft, readPackDraft, replacePackDraft, type PackDraft, type PackDraftSources } from "./pack-drafts";
+import { assertMayHaveDrafts, checkedDraftDocument, createPackDraft, offeredKept, readPackDraft, replacePackDraft, type PackDraft, type PackDraftOffered, type PackDraftSources } from "./pack-drafts";
 import { draftWidgetOptions, draftWidgetRow, savedWidgetTemplates } from "./pack-draft-widgets";
 import { gatherPack, holdToContent, seenMetrics, type ExportResult, type PackTemplateRow } from "./pack-export";
 import { NOT_IN_DASHBOARD_TEMPLATES } from "./team-templates";
@@ -154,6 +154,8 @@ async function take(actor: Actor, head: { id: string; name: string; version: str
   });
 
   const templates: PackTemplateRow[] = [];
+  /** The Offers each template taken here was made from, by its source (“dashboard:12”): kept in the draft's record on the server, never in the file. */
+  const offeredBy = new Map<string, number[]>();
   const shapesOfDeck = new Map<number, { name: string; shapes: number }>();
   const needed = new Set<number>();
   const push = (row: Omit<PackTemplateRow, "pack_key">) => {
@@ -173,11 +175,13 @@ async function take(actor: Actor, head: { id: string; name: string; version: str
   for (const id of wanted("dashboards")) await build("dashboards", id, async () => {
     const t = await dashboardAsTemplate(actor, id, [], { forPack: true });
     add("dashboard", id, t.name, t.slots, t.body);
+    offeredBy.set(`dashboard:${id}`, t.offered);
     notKept(t.name, [...t.leftOut.map((w) => `Left out: ${w}.`), ...t.notices], leftOut);
   });
   for (const id of wanted("decks")) await build("decks", id, async () => {
     const t = await deckAsTemplate(actor, { deckId: id, forPack: true });
     add("deck", id, t.name, t.slots, t.body);
+    offeredBy.set(`deck:${id}`, t.offered);
     shapesOfDeck.set(id, { name: t.name, shapes: t.shapes });
     notKept(t.name, t.notices, leftOut);
   });
@@ -195,6 +199,7 @@ async function take(actor: Actor, head: { id: string; name: string; version: str
   for (const k of ["widgets", "savedWidgets"] as const) for (const id of wanted(k)) await build(k, id, async () => {
     const t = await draftWidgetRow(actor, KIND[k].source, id, seen);
     push(t.row);
+    offeredBy.set(`${KIND[k].source}:${id}`, t.offered);
     notKept(t.row.name, t.notices, leftOut);
   });
 
@@ -248,6 +253,7 @@ async function take(actor: Actor, head: { id: string; name: string; version: str
     if (entry && !isDescribedDeckTemplate(entry.template) && entry.template.slides.reduce((n, s) => n + s.shapes.length, 0) < deck.shapes) leftOut.push({ name: deck.name, why: "Pictures, drawings and other shapes a template cannot hold stay out." });
   }
   const contents = made.pack.contents as Doc["contents"];
+  const offered: PackDraftOffered = Object.fromEntries(Object.entries(sources).flatMap(([key, from]) => (offeredBy.get(String(from))?.length ? [[key, offeredBy.get(String(from))!]] : [])));
   const nameOf = (k: PackDraftKind, e: Entry) => String((e[KIND[k].field] as { name?: unknown }).name ?? e.key);
   // A widget without a title is named by its Metric, so the list of what went in says which names are widgets.
   const said = (k: PackDraftKind, e: Entry) => (KIND[k].list === "widgets" ? `${nameOf(k, e)} (widget)` : nameOf(k, e));
@@ -257,7 +263,7 @@ async function take(actor: Actor, head: { id: string; name: string; version: str
     const [from, id] = String(sources[e.key]).split(":");
     if (from === KIND[k].source) (pick[k].includes(Number(id)) ? added : cameAlong).push(said(k, e));
   }
-  return { pack: made.pack, contents, sources, added, cameAlong, leftOut };
+  return { pack: made.pack, contents, sources, offered, added, cameAlong, leftOut };
 }
 
 const nothing = (leftOut: ExportResult["leftOut"]) => new Refused(`Nothing could go into the Pack, so nothing was saved. ${leftOut.slice(0, 5).map((l) => `${l.name}: ${l.why}`).join(" ")}`.trim());
@@ -281,7 +287,7 @@ export async function createPackDraftFromWorkspace(actor: Actor, input: { name: 
   const head = { id: `unpublished/${slugOf(name)}`, name, version: "1.0.0", summary: PACK_DRAFT_SUMMARY, author: PACK_DRAFT_NO_AUTHOR, license: "CC-BY-4.0" };
   const t = await take(actor, head, null, new Map(), pick, new Map());
   if (!Object.keys(t.contents).length) throw nothing(t.leftOut);
-  const { id } = await createPackDraft(actor, written(t.pack), t.sources);
+  const { id } = await createPackDraft(actor, written(t.pack), t.sources, undefined, t.offered);
   return { id, added: t.added, cameAlong: t.cameAlong, leftOut: t.leftOut };
 }
 
@@ -299,7 +305,8 @@ export async function addToPackDraft(actor: Actor, draftId: string, pick: PackDr
   holdToContent(doc);
   const keys = new Set(allEntries(doc).map((e) => e.key));
   const takenFrom = Object.fromEntries(Object.entries({ ...draft.takenFrom, ...t.sources }).filter(([key]) => keys.has(key)));
-  await replacePackDraft(actor, draft.id, written(doc), { takenFrom, ifUpdatedAt: draft.updatedAt });
+  const offered = offeredKept({ ...draft.offered, ...t.offered }, keys);
+  await replacePackDraft(actor, draft.id, written(doc), { takenFrom, offered, ifUpdatedAt: draft.updatedAt });
   return { id: draft.id, added: t.added, cameAlong: t.cameAlong, leftOut: t.leftOut };
 }
 
@@ -397,6 +404,8 @@ async function retaken(actor: Actor, draftId: string, key: string) {
   holdToContent(doc);
   const keys = new Set(allEntries(doc).map((e) => e.key));
   const takenFrom = Object.fromEntries(Object.entries({ ...draft.takenFrom, ...t.sources }).filter(([k]) => keys.has(k)));
+  // The item now holds what was copied anew, so its record is made anew too; every other item keeps its own.
+  const offered = offeredKept({ ...Object.fromEntries(Object.entries(draft.offered).filter(([k]) => k !== key)), ...t.offered }, keys);
   const text = written(doc);
   checkedDraftDocument(text);
   const result: PackDraftRetake = {
@@ -407,7 +416,7 @@ async function retaken(actor: Actor, draftId: string, key: string) {
     leftOut: t.leftOut,
     stamp: createHash("sha256").update(draft.document).update("\0").update(text).digest("hex"),
   };
-  return { draft, text, takenFrom, result };
+  return { draft, text, takenFrom, offered, result };
 }
 
 /** What taking one item of the actor's draft again would change. Refused, with why, when the Pack would no longer pass
@@ -419,8 +428,8 @@ export async function previewPackDraftRetake(actor: Actor, draftId: string, key:
 /** Takes one item of the actor's draft again from the thing it came from, replacing that item and nothing else. The
  * `stamp` of the preview comes back: when the draft or the thing changed since, nothing is saved. */
 export async function retakePackDraftItem(actor: Actor, draftId: string, key: string, stamp: string): Promise<PackDraftRetake> {
-  const { draft, text, takenFrom, result } = await retaken(actor, draftId, key);
+  const { draft, text, takenFrom, offered, result } = await retaken(actor, draftId, key);
   if (stamp !== result.stamp) throw new Refused("The draft, or the thing in your Workspace, changed since you looked. Nothing was saved: look again.");
-  await replacePackDraft(actor, draft.id, text, { takenFrom, ifUpdatedAt: draft.updatedAt });
+  await replacePackDraft(actor, draft.id, text, { takenFrom, offered, ifUpdatedAt: draft.updatedAt });
   return result;
 }

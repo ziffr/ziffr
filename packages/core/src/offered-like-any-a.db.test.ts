@@ -10,7 +10,11 @@ import { share, shareWithGroup } from "./sharing";
 import { exportOptions } from "./pack-export";
 import { createPackDraftFromWorkspace } from "./pack-draft-items";
 import { previewPackDraft } from "./pack-draft-steps";
-import { downloadPackDraft } from "./pack-draft-upload";
+import { downloadPackDraft, replacePackDraftFromUpload } from "./pack-draft-upload";
+import { assertDraftOffersStay } from "./pack-draft-offered";
+import { previewPackDraftRemoval, removePackDraftItem } from "./pack-draft-remove";
+import { readPackDraft } from "./pack-drafts";
+import { offeredKey } from "./offered-overlay";
 import { savedWidgetTemplates } from "./pack-draft-widgets";
 import { offeredIdsOf } from "./template-offered";
 import { dashboardAsTemplate, deckAsTemplate, saveDashboardTemplate, saveDeckTemplate, saveTemplate } from "./templates";
@@ -174,25 +178,89 @@ describe("a template holding an Offered Metric follows the Offer's Beyond member
     }
   });
 
-  it("a Pack Draft item added while it is on is not downloaded or ready to publish once the switch is off, or the Offer withdrawn", async () => {
-    process.env.ZIFFR_PACK_DRAFTS = "1";
-    for (const how of ["off", "withdrawn"] as const) {
+  describe("a Pack Draft item taken while it was on", () => {
+    // The draft records the Offers an item was made from when the item is taken; later changes to what it was taken from decide nothing.
+    const drafted = async (how: "saved widget" | "deck", after: (s: OfferedSetup, source: number) => Promise<void> = async () => {}) => {
       const s = await withOffer();
       await beyondOn(s);
-      // Draft options only list a dashboard of own Metrics; the offered widget is placed after it was taken, while the Offer is on.
-      const d = await createDashboard(s.mine, "Mixed");
-      await placeWidget(s.mine, d, { type: "metric", id: s.own.id });
-      const made = await createPackDraftFromWorkspace(s.mine, { name: `Draft ${how}`, pick: { dashboards: [d] } as never });
+      const { w } = await dashboardWith(s);
+      const source = how === "deck" ? await deckOf(s) : await saveTemplate(s.mine, { widgetId: w, name: "One", description: "", labels: [], choices: {} });
+      const pick = how === "deck" ? { decks: [source] } : { savedWidgets: [source] };
+      const made = await createPackDraftFromWorkspace(s.mine, { name: `Draft ${how}`, pick: pick as never });
       expect(made.added.length).toBeGreaterThan(0);
-      await placeWidget(s.mine, d, { type: "metric", id: s.metric.id });
+      const read = await readPackDraft(s.mine, made.id);
+      expect(Object.values(read.offered).flat()).toEqual([s.metric.id]);
+      expect(read.document).not.toContain(SECRET_NAME);
+      expect(read.document).not.toContain(offeredKey(s.metric.id));
       expect(JSON.stringify(await downloadPackDraft(s.mine, made.id))).not.toContain(SECRET_NAME);
-      if (how === "off") await beyondOn(s, false); else await withdraw(s);
-      await expect(downloadPackDraft(s.mine, made.id)).rejects.toBeInstanceOf(Refused);
-      const e = await downloadPackDraft(s.mine, made.id).then(() => null, (x) => x);
+      await after(s, source);
+      return { s, id: made.id };
+    };
+    const refused = async (s: OfferedSetup, id: string) => {
+      const e = await downloadPackDraft(s.mine, id).then(() => null, (x) => x);
+      expect(e).toBeInstanceOf(Refused);
       expect(String(e.message)).not.toContain(SECRET_NAME);
-      expect((await previewPackDraft(s.mine, made.id)).problems.map((p) => p.message).join(" ")).toContain("numbers that are for the members");
-    }
-    delete process.env.ZIFFR_PACK_DRAFTS;
+      expect((await previewPackDraft(s.mine, id)).problems.map((p) => p.message).join(" ")).toContain("numbers that are for the members");
+      await expect(assertDraftOffersStay(s.mine, await readPackDraft(s.mine, id))).rejects.toBeInstanceOf(Refused);
+    };
+
+    it("is refused at download and preview once the switch is off or the Offer withdrawn, for a saved Widget Template and a Deck", async () => {
+      process.env.ZIFFR_PACK_DRAFTS = "1";
+      for (const how of ["saved widget", "deck"] as const) for (const off of ["off", "withdrawn"] as const) {
+        const { s, id } = await drafted(how);
+        if (off === "off") await beyondOn(s, false); else await withdraw(s);
+        await refused(s, id);
+      }
+      delete process.env.ZIFFR_PACK_DRAFTS;
+    });
+
+    it("is refused when what it was taken from is deleted, or is no longer the actor's, after the switch is off", async () => {
+      process.env.ZIFFR_PACK_DRAFTS = "1";
+      const deleted = await drafted("deck", async (s, deck) => { await must(db().from("decks").delete().eq("id", deck)); });
+      await beyondOn(deleted.s, false);
+      await refused(deleted.s, deleted.id);
+      const gone = await drafted("saved widget", async (s, template) => { await must(db().from("team_templates").delete().eq("id", template)); });
+      await beyondOn(gone.s, false);
+      await refused(gone.s, gone.id);
+      const moved = await drafted("deck", async (s, deck) => { await must(db().from("decks").update({ owner_id: s.maker }).eq("id", deck)); });
+      await beyondOn(moved.s, false);
+      await refused(moved.s, moved.id);
+      delete process.env.ZIFFR_PACK_DRAFTS;
+    });
+
+    it("keeps its record through an upload that rewrites the item, and is let go only when the item is taken out", async () => {
+      process.env.ZIFFR_PACK_DRAFTS = "1";
+      const { s, id } = await drafted("saved widget");
+      const before = await readPackDraft(s.mine, id);
+      const doc = JSON.parse(before.document);
+      doc.summary = `${doc.summary} (edited)`;
+      const text = `${JSON.stringify(doc, null, 2)}\n`;
+      expect(await replacePackDraftFromUpload(s.mine, id, text, before.updatedAt)).toEqual({ kind: "replaced" });
+      expect((await readPackDraft(s.mine, id)).offered).toEqual(before.offered);
+      await beyondOn(s, false);
+      await refused(s, id);
+      const key = Object.keys(before.offered)[0];
+      const preview = await previewPackDraftRemoval(s.mine, id, key);
+      await removePackDraftItem(s.mine, id, key, preview.stamp).catch(() => {});
+      delete process.env.ZIFFR_PACK_DRAFTS;
+    });
+
+    it("leaves an item that holds no offered number alone when the switch goes off", async () => {
+      process.env.ZIFFR_PACK_DRAFTS = "1";
+      const s = await withOffer();
+      await beyondOn(s);
+      const d = await createDashboard(s.mine, "Own only");
+      await placeWidget(s.mine, d, { type: "metric", id: s.own.id });
+      const made = await createPackDraftFromWorkspace(s.mine, { name: "Own draft", pick: { dashboards: [d] } as never });
+      expect((await readPackDraft(s.mine, made.id)).offered).toEqual({});
+      // An offered widget placed afterwards is not in what the draft stored.
+      await placeWidget(s.mine, d, { type: "metric", id: s.metric.id });
+      await beyondOn(s, false);
+      expect(JSON.stringify(await downloadPackDraft(s.mine, made.id))).not.toContain(SECRET_NAME);
+      await must(db().from("dashboards").delete().eq("id", d));
+      expect((await downloadPackDraft(s.mine, made.id)).fileName).toContain(".pack.json");
+      delete process.env.ZIFFR_PACK_DRAFTS;
+    });
   });
 
   it("is refused for a Guest and a withdrawn Offer, with the strict error, and an own Metric's template is unmarked", async () => {
