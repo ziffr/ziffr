@@ -10,7 +10,8 @@
   },
   "type": "module",
   "bin": {
-    "ziffr-showcase": "./dist/cli.js"
+    "ziffr-showcase": "./dist/cli.js",
+    "ziffr-showcase-mcp": "./dist/mcp.js"
   },
   "exports": {
     ".": "./src/index.ts",
@@ -19,7 +20,8 @@
   "publishConfig": {
     "access": "public",
     "bin": {
-      "ziffr-showcase": "./dist/cli.js"
+      "ziffr-showcase": "./dist/cli.js",
+      "ziffr-showcase-mcp": "./dist/mcp.js"
     },
     "exports": {
       ".": {
@@ -35,6 +37,7 @@
   "files": [
     "dist",
     "schema",
+    "skill",
     "README.md",
     "LICENSE"
   ],
@@ -49,6 +52,7 @@
     "generate": "node scripts/generate.mjs"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@ziffr/pack": "workspace:*",
     "fflate": "^0.8.3",
     "yaml": "2.9.1",

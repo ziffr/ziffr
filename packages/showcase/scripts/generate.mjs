@@ -1,6 +1,6 @@
 // Writes the two generated files of the Showcase kit (GLOSSARY: Showcase File): the list of what the Packs in packs/
 // offer (src/catalog.generated.ts) and the JSON Schema (schema/showcase.schema.json, written from the types by the
-// test that guards it). Never edit either by hand; run `pnpm --filter @ziffr/showcase generate`.
+// test that guards it) and the skill (skill/showcase-file/SKILL.md, copied to .claude/skills by its test). Never edit them by hand; run `pnpm --filter @ziffr/showcase generate`.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -29,6 +29,6 @@ ${rows.join("\n")}
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeFileSync(join(here, "..", "src", "catalog.generated.ts"), catalogText());
-  const r = spawnSync("pnpm", ["exec", "vitest", "run", "src/schema.test.ts"], { cwd: join(here, ".."), stdio: "inherit", env: { ...process.env, SHOWCASE_WRITE_SCHEMA: "1" } });
+  const r = spawnSync("pnpm", ["exec", "vitest", "run", "src/schema.test.ts", "src/skill.test.ts"], { cwd: join(here, ".."), stdio: "inherit", env: { ...process.env, SHOWCASE_WRITE_SCHEMA: "1", SHOWCASE_WRITE_SKILL: "1" } });
   process.exit(r.status ?? 1);
 }
