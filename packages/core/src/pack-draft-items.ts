@@ -171,7 +171,7 @@ async function take(actor: Actor, head: { id: string; name: string; version: str
     }
   };
   for (const id of wanted("dashboards")) await build("dashboards", id, async () => {
-    const t = await dashboardAsTemplate(actor, id);
+    const t = await dashboardAsTemplate(actor, id, [], { forPack: true });
     add("dashboard", id, t.name, t.slots, t.body);
     notKept(t.name, [...t.leftOut.map((w) => `Left out: ${w}.`), ...t.notices], leftOut);
   });
