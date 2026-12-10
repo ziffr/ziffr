@@ -947,7 +947,7 @@ What Ziffr reads from dictated text:
 - **Decimals.** "12,50" and "12.50" are both read as twelve and a half. Only a mark followed by exactly three digits ("1,500") depends on your Workspace's Number Style.
 - **A full stop at the end and a capital first letter** change nothing.
 - **Currency.** In an answer to a Prompt, "euros", "dollars" and "about" beside the number are ignored. Sent unasked, a word Ziffr cannot place, such as "euros" when the Metric's unit is "€", is asked about and nothing is recorded: leave the word out.
-- **Several values in one message**, such as "mood 4, energy 3", up to ten, each with its own number. Keep the comma between them; if the phone leaves it out, add it before you send. Where Ziffr cannot tell which number belongs where, it records nothing and asks.
+- **Several values in one message**, such as "mood 4, energy 3", up to ten, each with its own number. Put the Metric's name before each number. If the phone leaves out the commas, "mood 4 energy 3" still works: Ziffr cuts the message where each Metric's name starts and answers for each value on its own. It does this only when every Metric is named once, no period such as "yesterday" is in the message and each name has exactly one number; a number written with a comma, like `4,5`, needs a comma or a line break between values. Where Ziffr cannot tell which number belongs where, it records nothing and asks.
 
 Ziffr answers with what it recorded and **Undo**; a value it could not read is never guessed. An Apple Shortcut or Siri phrase for this is not part of Ziffr yet.
 
