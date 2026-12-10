@@ -53,9 +53,16 @@ export async function wantedOf(showcase: string, file: ExpandedShowcase, ctx: Co
     const c = compiled[i]!;
     const id = idOf.get(side.slug);
     if (!id) throw new Error(`Workspace “${side.slug}” of the file is not built: run showcase apply first.`);
+    // A Total has no values of its own: its newest value is the add-up of its parts' newest values (the parts share one period and aggregation).
+    const totalLatestOf = (name: string): number | null | undefined => {
+      const t = c.metrics.find((x) => x.name === name);
+      if (!t?.totalOf) return undefined;
+      const parts = c.metrics.filter((x) => t.totalOf!.includes(x.id)).map((x) => x.values.at(-1));
+      return t.aggregation === "sum" && parts.length === t.totalOf.length && parts.every((v) => v && v.period === parts[0]!.period) ? parts.reduce((a, v) => a + v!.value, 0) : null;
+    };
     const toWanted = (m: (typeof side.metrics)[number], from: string | null): WantedMetric => ({
       name: m.name, unit: m.unit, format: m.format, decimals: m.decimals, unitPosition: m.unitPosition, period: m.period, polarity: m.polarity, aggregation: m.aggregation, values: m.values,
-      sources: m.sources ?? {}, targets: m.targets ?? {}, offeredBy: from, derived: Boolean(m.formula),
+      sources: m.sources ?? {}, targets: m.targets ?? {}, offeredBy: from, derived: Boolean(m.formula), totalLatest: totalLatestOf(m.name),
     });
     // An Offer makes the Metric a person of the receiving Workspace's may see (the Metric of another Workspace, marked as that Workspace's).
     const offered = offers.filter((o) => o.target === side.slug).flatMap((o) => {
