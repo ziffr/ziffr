@@ -6,6 +6,8 @@ import { checkShowcase, checkShowcaseText } from "./check.js";
 
 const exampleDir = fileURLToPath(new URL("../../../docs/guides/examples/showcases/fund/", import.meta.url));
 const example = readFileSync(`${exampleDir}showcase.json`, "utf8");
+// The example holds `//` comment lines (the comments rule); plain JSON for the tests that edit it as data.
+const plain = example.split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
 const png = new Uint8Array(readFileSync(`${exampleDir}logo/fund.png`));
 const readFile = (p: string) => (p === "logo/fund.png" ? png : undefined);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -20,7 +22,7 @@ describe("the neutral example", () => {
     expect(r.expanded?.workspaces).toHaveLength(6);
   });
   it("tells the story: one in decline, one recovering", () => {
-    const traits = JSON.parse(example).workspaces.slice(1).flatMap((w: { forEach: { in: unknown[] } }) => w.forEach.in).map((c: { trend: string }) => c.trend);
+    const traits = JSON.parse(plain).workspaces.slice(1).flatMap((w: { forEach: { in: unknown[] } }) => w.forEach.in).map((c: { trend: string }) => c.trend);
     expect(traits).toContain("declining");
     expect(traits).toContain("recovering");
   });
@@ -30,7 +32,7 @@ describe("the neutral example", () => {
     expect(m.filter((x) => !x.key).map((x) => x.id)).toEqual(expect.arrayContaining(["grr", "ltv-cac", "burn-multiple", "rule-of-40"]));
   });
   it("says 40 companies with the same template, and stops at the limit", () => {
-    const f = JSON.parse(example);
+    const f = JSON.parse(plain);
     const one = f.workspaces[1].forEach.in[0];
     f.workspaces[1].forEach.in = Array.from({ length: 40 }, (_, i) => ({ ...one, ...(i === 0 ? {} : { slug: `co-${i}`, name: `Co ${i}` }) }));
     expect(checkShowcase(f, { readFile }).mistakes).toEqual([]);
@@ -146,7 +148,7 @@ describe("rules for a file that is untrusted input", () => {
     expect(paths(f)).toContain("workspaces[0].script");
   });
   it("tells a loop's mistakes where the template says them", () => {
-    const f = JSON.parse(example);
+    const f = JSON.parse(plain);
     f.workspaces[1].workspace.metrics[0].shape = "swirly";
     const m = checkShowcase(f, { readFile }).mistakes;
     expect(m.map((x) => x.path)).toContain("workspaces[1].workspace.metrics[0].shape");

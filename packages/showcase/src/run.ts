@@ -1,19 +1,20 @@
 // The Showcase kit's command (GLOSSARY: Showcase File): `showcase check <folder> [--json]`, `showcase vocabulary` and
 // `showcase explain <folder>`. Reads a folder (showcase.json and the logo files it names), never anything else, and
 // never runs anything in it. Returns its output and exit code so tests need no process.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { closeSync, constants, existsSync, lstatSync, openSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { buildState } from "./build-state.js";
 import { BRIEF_QUESTIONS, SECTION_HEADINGS } from "./brief-questions.js";
 import { checkShowcaseText, type CheckResult } from "./check.js";
 import { explain } from "./explain.js";
+import { handover } from "./handover.js";
 import { vocabulary } from "./vocabulary.js";
 import { EXAMPLES, newFolder } from "./wrapper.js";
 
 /** What a command printed and how it ended: 0 when all is well, 1 when the file has mistakes, 2 when it was misused. */
 export type RunResult = { out: string[]; code: number };
 
-const USAGE = ["Usage:", "  showcase check <folder> [--json]   every mistake in the folder's showcase.json, at once", "  showcase vocabulary [--json]       every closed list a file may use", "  showcase explain <folder>          what the file will build, in plain words", `  showcase new <folder> [--from ${EXAMPLES.join("|")}] [--interview]   a new folder made from an example, with a TODO brief (--interview adds brief-interview.md: the questions as a checklist)`, "  showcase questions [--json]        the interview questions that build a brief, in the order to ask them", "  showcase run <folder> --as <admin email> [--id <id>]   check, build, verify, then print each made-up person's visit link; no browser (needs the database)", "  showcase gate <folder> --as <admin email> [--id <id>]   run, then the browser check of the built app: the last step before a Showcase is shared (exit 1 on any difference)", "  showcase doctor [--as <admin email>]   what is ready and what is not (needs the database)"];
+const USAGE = ["Usage:", "  showcase check <folder> [--json]   every mistake in the folder's showcase.json, at once", "  showcase vocabulary [--json]       every closed list a file may use", "  showcase handover <folder>         writes handover.md: the customer-facing document, from the verified file (never the brief, seeds or comments)", "  showcase explain <folder>          what the file will build, in plain words", `  showcase new <folder> [--from ${EXAMPLES.join("|")}] [--interview]   a new folder made from an example, with a TODO brief (--interview adds brief-interview.md: the questions as a checklist)`, "  showcase questions [--json]        the interview questions that build a brief, in the order to ask them", "  showcase run <folder> --as <admin email> [--id <id>]   check, build, verify, then print each made-up person's visit link; no browser (needs the database)", "  showcase gate <folder> --as <admin email> [--id <id>]   run, then the browser check of the built app: the last step before a Showcase is shared (exit 1 on any difference)", "  showcase doctor [--as <admin email>]   what is ready and what is not (needs the database)"];
 
 /** Reads the folder's showcase.json; logo files are read only from the folder, never from outside it. */
 function readFolder(folder: string): { text: string; readFile: (p: string) => Uint8Array | undefined } | string {
@@ -75,7 +76,7 @@ export function run(args: string[]): RunResult {
     const v = vocabulary();
     return { out: json ? [JSON.stringify(v, null, 2)] : Object.entries(v).map(([k, words]) => `${k}: ${words.join(", ")}`), code: 0 };
   }
-  if ((command === "check" || command === "explain") && folder && rest.length === 0) {
+  if ((command === "check" || command === "explain" || command === "handover") && folder && rest.length === 0) {
     const result = checkFolder(folder);
     if (typeof result === "string") return { out: [result], code: 2 };
     if (command === "check") {
@@ -83,6 +84,20 @@ export function run(args: string[]): RunResult {
       return result.ok ? { out: [`${folder}/showcase.json is a valid Showcase File.`], code: 0 } : { out: mistakeLines(folder, result), code: 1 };
     }
     if (!result.ok || !result.expanded) return { out: ["The file has mistakes, so it cannot be explained yet. Run showcase check first.", ...mistakeLines(folder, result)], code: 1 };
+    if (command === "handover") {
+      const text = `${handover(result.expanded).join("\n")}\n`;
+      // A folder cloned from elsewhere may hold handover.md as a link to another file: never write through it.
+      const target = join(resolve(folder), "handover.md");
+      const notPlain = { out: [`${folder}/handover.md is not a plain file (a link or a folder); remove it and run again.`], code: 1 };
+      const there = lstatSync(target, { throwIfNoEntry: false });
+      if (there && !there.isFile()) return notPlain;
+      try {
+        // O_NOFOLLOW also refuses a link made between the check and the write, and a dangling link.
+        const fd = openSync(target, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW, 0o644);
+        try { writeFileSync(fd, text); } finally { closeSync(fd); }
+      } catch { return notPlain; }
+      return { out: [`Wrote ${folder}/handover.md. Read it before it goes to the customer; it holds no seed, comment or brief text.`], code: 0 };
+    }
     return { out: explain(result.expanded), code: 0 };
   }
   return { out: USAGE, code: 2 };

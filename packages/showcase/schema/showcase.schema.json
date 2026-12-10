@@ -40,6 +40,34 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 280
+        },
+        "tour": {
+          "description": "The guided tour of the handover document: 5 to 8 steps written for the customer. Printed by `showcase handover`; never put sales intent in it.",
+          "minItems": 5,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "The step's heading, such as Open the Group dashboard."
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 280,
+                "description": "What to do and what to notice, in plain words."
+              }
+            },
+            "required": [
+              "title",
+              "text"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": false

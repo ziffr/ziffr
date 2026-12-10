@@ -1,5 +1,19 @@
 {
   "format": "ziffr.showcase/1",
+  // File facts: the handover document prints the name, author and licence; everything is made up, every address ends in .invalid
+  "meta": {
+    "name": "Example Fund (Showcase example)",
+    "version": "1.0",
+    "author": "Ziffr",
+    "licence": "MIT",
+    "tour": [
+      { "title": "Open the Fund Portfolio dashboard", "text": "As the Managing Partner, see five companies' ARR, retention and headcount side by side." },
+      { "title": "Find the weakest company", "text": "One company's numbers fall month after month; its retention line is the one to watch." },
+      { "title": "See who owns a number", "text": "Open a Metric and look at its Owner and who may see it." },
+      { "title": "Sign in as a company's finance lead", "text": "Notice that this person sees their own company's numbers and nothing of the other companies." },
+      { "title": "Look at an unanswered request", "text": "In the weakest company, a monthly request is still waiting, with reminders already sent." }
+    ]
+  },
   "organisation": {
     "name": "Example Fund"
   },
@@ -16,6 +30,7 @@
   ],
   "workspaces": [
     {
+      // brief: Workspaces: the fund's own Workspace; one more for each portfolio company follows (loops below)
       "slug": "fund",
       "name": "Example Fund",
       "industry": "financial_services",
@@ -23,6 +38,7 @@
       "currency": "EUR",
       "timeZone": "Europe/Berlin",
       "theme": "Example Fund",
+      // structure: the fund accepts Offers so each company can offer it key figures (brief: the fund sees every company's key figures)
       "acceptsOffers": true,
       "people": [
         {
@@ -33,6 +49,7 @@
           "source": "mail"
         },
         {
+          // structure: the analyst is an Admin who fills in ARR; channel mix 60% Slack, 40% web form so values arrive by more than one channel
           "id": "analyst",
           "name": "Portfolio Analyst",
           "email": "analyst@example-fund.invalid",
@@ -67,6 +84,7 @@
       ],
       "metrics": [
         {
+          // numbers: steady growth 9m to 16m over the period; late: 20 makes one in five values late; point 17 is the restated ARR (a correction with a note)
           "id": "portfolio-arr",
           "name": "Portfolio ARR",
           "unit": "currency",
@@ -160,6 +178,7 @@
           ]
         },
         {
+          // structure: one widget of Metrics from five Workspaces: only possible through Offers, hence the offered references
           "name": "Fund Portfolio",
           "widgets": [
             {
@@ -242,6 +261,7 @@
         "as": "company",
         "in": [
           {
+            // brief story: one company clearly ahead (fast growth, steady health)
             "slug": "alder-software",
             "name": "Alder Software",
             "trend": "fast-growth",
@@ -507,6 +527,7 @@
         "as": "company",
         "in": [
           {
+            // brief story: one company steady
             "slug": "birch-analytics",
             "name": "Birch Analytics",
             "trend": "steady-growth",
@@ -520,6 +541,7 @@
             "headcount": 80
           },
           {
+            // brief story: one company that fell and is now recovering
             "slug": "elm-care",
             "name": "Elm Care",
             "trend": "recovering",
@@ -755,6 +777,7 @@
         "as": "company",
         "in": [
           {
+            // brief story: the weakest company, in decline; its Prompt is unanswered, an Approval is stuck and the CEO set an Alert on NRR below 92
             "slug": "cedar-ledger",
             "name": "Cedar Ledger",
             "trend": "declining",
@@ -1037,6 +1060,7 @@
         "as": "company",
         "in": [
           {
+            // brief story: one company up and down (volatile)
             "slug": "dune-payments",
             "name": "Dune Payments",
             "trend": "volatile",
@@ -1255,6 +1279,7 @@
             }
           }
         ],
+        // structure: brief: its chief executive covered the finance lead during a holiday month
         "standIns": [
           {
             "metric": "arr",

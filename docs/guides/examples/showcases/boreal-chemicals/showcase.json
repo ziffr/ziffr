@@ -1,5 +1,12 @@
 {
   "format": "ziffr.showcase/1",
+  // File facts: the handover document prints the name, author and licence; everything is made up, every address ends in .invalid
+  "meta": {
+    "name": "Boreal Specialty Chemicals (Showcase example)",
+    "version": "1.0",
+    "author": "Ziffr",
+    "licence": "MIT"
+  },
   "organisation": {
     "name": "Boreal Specialty Chemicals"
   },
@@ -16,6 +23,7 @@
   ],
   "workspaces": [
     {
+      // brief: Workspaces: HQ and Compliance sees plant and laboratory numbers through Offers; the external audit is next month
       "slug": "bsc-hq",
       "name": "Boreal HQ and Compliance",
       "industry": "manufacturing",
@@ -65,6 +73,7 @@
           "id": "extaudit",
           "name": "External Auditor (Nordcert Services)",
           "email": "external-auditor@nordcert.boreal-chemicals.invalid",
+          // structure: the external auditor is a Guest, who sees the compliance dashboard and nothing else
           "role": "guest",
           "source": "web_form"
         }
@@ -978,6 +987,7 @@
       }
     },
     {
+      // brief story: the batch plant struggles with a reactor line
       "slug": "bsc-plant",
       "name": "Boreal Batch Plant Operations",
       "industry": "manufacturing",
@@ -1172,6 +1182,7 @@
           ]
         },
         {
+          // numbers: batch yield is the figure that shows the reactor line struggling
           "id": "batch-yield",
           "name": "Batch yield",
           "unit": "percent",
@@ -2093,6 +2104,7 @@
       }
     },
     {
+      // brief story: the laboratory is the benchmark; the QA head is on holiday, so the second releaser covers as Stand-in
       "slug": "bsc-qa",
       "name": "Boreal QA Laboratory",
       "industry": "manufacturing",
@@ -2263,6 +2275,7 @@
           ]
         },
         {
+          // numbers: out-of-specification rate; few results is the point of the benchmark
           "id": "oos-rate",
           "name": "OOS rate (per 1,000 samples)",
           "unit": "number",
@@ -2824,6 +2837,7 @@
       }
     },
     {
+      // brief story: one carrier is getting worse; partners see only their own Metrics
       "slug": "bsc-partners",
       "name": "Boreal Partners",
       "industry": "manufacturing",
