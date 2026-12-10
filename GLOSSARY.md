@@ -70,7 +70,7 @@ The band of values a metric should stay within.
 _Avoid_: Threshold, goal, limits, expected range
 
 **Allowed range**:
-The lowest and the highest value a Metric can hold: two optional numbers the Metric Owner sets (spec 0105). A value outside them is recorded as waiting for Approval with the reason "outside the allowed range"; nothing already recorded changes. It is what the Metric can hold, where a Target Range is what its owner wants; a Target Range may not lie outside it. A Derived Metric has none.
+The lowest and the highest value a Metric can hold: two optional numbers the Metric Owner sets (spec 0107). A value outside them is recorded as waiting for Approval with the reason "outside the allowed range"; nothing already recorded changes. It is what the Metric can hold, where a Target Range is what its owner wants; a Target Range may not lie outside it. A Derived Metric has none.
 _Avoid_: Limit, bounds, threshold, valid range
 
 **Metric Owner**:

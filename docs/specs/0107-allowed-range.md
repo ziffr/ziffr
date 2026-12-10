@@ -1,4 +1,4 @@
-# 0105 Allowed range on a Metric
+# 0107 Allowed range on a Metric
 
 **Status:** draft. **Tracking issue:** #2512 (Spec: an allowed range on a Metric, lowest and highest value it can hold). No security review yet; the tickets marked Opus below are the review list. One independent Opus review of this spec is asked for by the issue before it is called done.
 
