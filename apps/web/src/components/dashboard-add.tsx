@@ -134,6 +134,7 @@ export function useAddWidget({ dashboardId, mayChange, widgets, complete, put }:
         onClose={close}
         data={data}
         saved={saved}
+        dashboardId={dashboardId}
         metricId={picked.current ?? notShown(data, widgets)}
         onPick={(id) => { picked.current = id; }}
         onAdd={(source, from) => adder.current(source, from)}

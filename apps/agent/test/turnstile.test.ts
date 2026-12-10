@@ -38,6 +38,6 @@ describe("the two configs are separate", () => {
     expect(() => loadConfig({ SESSION_SECRET: "s", IP_SALT: "i", ZIFFR_TURNSTILE_SECRET: "t" })).not.toThrow();
   });
   it("the digest loads without the Turnstile or session secret", () => {
-    expect(loadDigestConfig({ ZIFFR_SMTP_URL: "smtps://u:p@h", AGENT_DIGEST_TO: "a@b.example" }).from).toBe("hello@ziffr.net");
+    expect(loadDigestConfig({ ZIFFR_SMTP_URL: "smtps://u:p@h", AGENT_DIGEST_TO: "a@b.example" }).from).toBe("agent@ziffr.net");
   });
 });

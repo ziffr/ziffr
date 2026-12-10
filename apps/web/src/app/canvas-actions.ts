@@ -6,6 +6,7 @@ import { attempt } from "@/lib/action-result";
 import { attemptAsVisitor } from "@/lib/demo-write";
 import { share as coreShare, shareWithGroup as coreShareWithGroup } from "@ziffr/core/sharing";
 import * as dash from "@ziffr/core/dashboards";
+import { listOfferedForPicker } from "@ziffr/core/offered-picker";
 import * as questions from "@ziffr/core/questions";
 import type { DropSource } from "@ziffr/core/dashboards";
 import type { ConnectorId } from "@ziffr/core/connectors/index";
@@ -137,6 +138,12 @@ export async function canvasExplain(metricId: number) {
     await dash.canvasExplain(await currentActor(), Number(metricId));
     done();
   });
+}
+
+/** The Offered Metrics the person may place, for a picker: names and ids of what the core serves to them as a member, or null.
+ * The core decides who gets a list (not a Guest, not a key, only an owner or Editor of the Dashboard); nothing else is sent. */
+export async function offeredPick(dashboardId?: number) {
+  return listOfferedForPicker(await currentActor(), dashboardId === undefined ? {} : { dashboardId: Number(dashboardId) });
 }
 
 /** History popover: every Observation plus Actions for one metric. */

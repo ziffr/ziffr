@@ -163,7 +163,8 @@ async function fromTeamTemplate(actor: Actor, id: number, fills: number[][] | un
   const w = fromTemplate(t as WidgetTemplate, fills);
   // A team template keeps the checked copy of its widget's View Design, also after the design left the Workspace.
   w.settings = visitorSettings(actor, settings(w.settings));
-  await assertSeesMetrics(actor, widgetMetricIds(w.metric_ids, w.settings));
+  // A Metric offered to this Workspace may fill a Slot too; placeWidget runs assertOfferedFit on the result (spec 0100 ticket 3).
+  await assertSeesMetricsOrOffered(actor, widgetMetricIds(w.metric_ids, w.settings));
   return { ...w, w: t.w, h: t.h };
 }
 

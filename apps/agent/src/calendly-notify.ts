@@ -4,24 +4,30 @@
 // (one missed mark over a duplicate mail). The table holds only Calendly URIs and times. Logs hold no name, no address and no token.
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import { mailSender, type MailSender } from "./lead-digest.ts";
+import { validEmail } from "./leads.ts";
 import { logoAttachment, renderBookingMail, type Booking } from "./booking-mail.ts";
 
 /** A mail with a calendar file attached; nodemailer's transport accepts it as is. */
-export interface BookingMail { from: string; to: string; subject: string; text: string; html: string; attachments: Array<{ filename: string; content: string | Buffer; contentType: string; cid?: string; contentDisposition?: "inline" | "attachment" }> }
+export interface BookingMail { from: string | MailSender; replyTo?: string; to: string; subject: string; text: string; html: string; attachments: Array<{ filename: string; content: string | Buffer; contentType: string; cid?: string; contentDisposition?: "inline" | "attachment" }> }
 /** The part of a mail transport the poller uses. */
 export interface BookingTransport { sendMail(mail: BookingMail): Promise<unknown> }
 
 /** Settings; null token means the feature is off. */
-export interface CalendlySettings { token: string; pollMs: number; eventName: string; maxPerHour: number; from: string }
+export interface CalendlySettings { token: string; pollMs: number; eventName: string; maxPerHour: number; from: string; fromName?: string; /** One address that customers' replies go to; absent means no Reply-To. */ replyTo?: string }
 
 const HOUR = 3_600_000, API = "https://api.calendly.com";
 
-/** Reads CALENDLY_TOKEN, CALENDLY_POLL_SECONDS (60, min 30), CALENDLY_EVENT_TYPE_NAME ("Ziffr intro call"), CALENDLY_MAX_MAIL_PER_HOUR (20). Null without a token. */
-export function loadCalendlySettings(env: Record<string, string | undefined>, from: string): CalendlySettings | null {
+/** Reads BOOKING_MAIL_FROM (@ziffr.net, hello@ziffr.net), BOOKING_MAIL_FROM_NAME ("Stefan at Ziffr"), BOOKING_REPLY_TO (default AGENT_DIGEST_TO), CALENDLY_TOKEN, CALENDLY_POLL_SECONDS (60, min 30), CALENDLY_EVENT_TYPE_NAME ("Ziffr intro call"), CALENDLY_MAX_MAIL_PER_HOUR (20). Null without a token. */
+export function loadCalendlySettings(env: Record<string, string | undefined>): CalendlySettings | null {
   const token = env.CALENDLY_TOKEN?.trim();
   if (!token) return null;
+  const from = (env.BOOKING_MAIL_FROM?.trim() || "hello@ziffr.net").toLowerCase();
+  if (!validEmail(from) || !from.endsWith("@ziffr.net")) throw new Error("BOOKING_MAIL_FROM must be one @ziffr.net address.");
+  const reply = env.BOOKING_REPLY_TO?.trim() || env.AGENT_DIGEST_TO?.trim() || "";
+  if (reply && !validEmail(reply)) throw new Error("BOOKING_REPLY_TO must be one valid address.");
   const n = (v: string | undefined, d: number, min: number): number => { const x = Number(v); return Number.isFinite(x) && x >= min ? x : d; };
-  return { token, pollMs: n(env.CALENDLY_POLL_SECONDS, 60, 30) * 1000, eventName: env.CALENDLY_EVENT_TYPE_NAME?.trim() || "Ziffr intro call", maxPerHour: Math.floor(n(env.CALENDLY_MAX_MAIL_PER_HOUR, 20, 1)), from };
+  return { token, pollMs: n(env.CALENDLY_POLL_SECONDS, 60, 30) * 1000, eventName: env.CALENDLY_EVENT_TYPE_NAME?.trim() || "Ziffr intro call", maxPerHour: Math.floor(n(env.CALENDLY_MAX_MAIL_PER_HOUR, 20, 1)), from, fromName: env.BOOKING_MAIL_FROM_NAME, ...(reply ? { replyTo: reply } : {}) };
 }
 
 /** The API answered with a status other than 2xx. */
@@ -89,7 +95,7 @@ export function createCalendlyPoller(db: DatabaseSync, transport: BookingTranspo
           rescheduleUrl: str(i.reschedule_url) || null, cancelUrl: str(i.cancel_url) || null };
         if (Number.isNaN(Date.parse(b.startIso)) || Number.isNaN(Date.parse(b.endIso))) { mark.run("skipped", nowMs, evUri, invUri); continue; }
         const { subject, text, html, ics } = renderBookingMail(b, nowMs);
-        try { await transport.sendMail({ from: cfg.from, to, subject, text, html, attachments: [logoAttachment(), { filename: "invite.ics", content: ics, contentType: "text/calendar; charset=utf-8; method=PUBLISH" }] }); }
+        try { await transport.sendMail({ from: mailSender(cfg.from, cfg.fromName, "Stefan at Ziffr"), ...(cfg.replyTo ? { replyTo: cfg.replyTo } : {}), to, subject, text, html, attachments: [logoAttachment(), { filename: "invite.ics", content: ics, contentType: "text/calendar; charset=utf-8; method=PUBLISH" }] }); }
         catch (e) { try { db.prepare("UPDATE bookings SET state = 'retry' WHERE event_uri = ? AND invitee_uri = ? AND state = 'sending'").run(evUri, invUri); } catch { /* stale claim is freed below */ } throw e; }
         res.sent++;
         try { mark.run("sent", nowMs, evUri, invUri); } catch { log("calendly: mail sent but could not be marked; the claim stays to avoid a duplicate"); }
