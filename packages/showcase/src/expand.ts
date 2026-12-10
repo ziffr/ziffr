@@ -79,7 +79,7 @@ export function expandLoops(workspaces: unknown): Expansion {
     if (seenMistakes.has(k)) return;
     seenMistakes.add(k);
     if (out.mistakes.length < MISTAKE_CAP) out.mistakes.push(m);
-    else if (!moreMistakes) { moreMistakes = true; out.mistakes.push({ path: "workspaces", message: "There are more mistakes in the loops than are listed here.", fix: "Fix the ones listed and check again." }); }
+    else if (!moreMistakes) { moreMistakes = true; stopped = true; out.mistakes.push({ path: "workspaces", message: "There are more mistakes in the loops than are listed here.", fix: "Fix the ones listed and check again." }); }
   };
   workspaces.forEach((entry, source) => {
     if (!looksLikeLoop(entry)) {
