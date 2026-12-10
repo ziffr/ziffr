@@ -13,6 +13,8 @@ import { currentValueNotes } from "./value-notes";
 import { assertSeesMetrics } from "./sharing";
 import { assertOfferedFit, assertSeesMetricsOrOffered, notOwn } from "./offered-dashboards";
 import { offeredViewRefusal } from "./offered-limits";
+import { entryOf } from "./method-picker";
+import { readRecipe, recipeMetricIds } from "./pinned-analysis";
 import { assertOfferedForCanvas, clearOfferedCanvas, markOfferedExplained, offeredCanvasRows, removeOfferedFromCanvas, writeOfferedCanvas } from "./offered-canvas";
 import { fillsComplete, fromTemplate } from "./team-templates";
 import { widgetMetricIds } from "./widget-metrics";
@@ -50,6 +52,26 @@ export type DropSource =
 /** The largest settings a widget may store, so a browser cannot fill the database. */
 const MAX_SETTINGS = 200_000;
 const title = (t: unknown) => (t === null || t === undefined ? null : String(t).slice(0, 200));
+
+/** The title a pinned analysis may keep (spec 0100 ticket 7b). A title is stored apart from the recipe and is not looked at again on
+ * read, so it must not carry what an Offer shows only to members. Strict rule, no name matching to get wrong (accents, partial words,
+ * spacing): an analysis over any offered input keeps only the Method's generic question; one over the Workspace's own Metrics keeps
+ * what it was given. Never names the Metric. */
+async function analysisTitle(actor: Actor, template: string, metricIds: number[], settings: WidgetSettings | undefined, text: string | null): Promise<string | null> {
+  if (template !== "analysis" || text === null) return text;
+  const recipe = readRecipe(settings?.analysis);
+  if (!recipe) return text;
+  if (!(await notOwn(actor.workspaceId, [...new Set([...metricIds, ...recipeMetricIds(recipe)])])).length) return text;
+  return title(entryOf(recipe.entry)?.name ?? "Analysis");
+}
+/** The settings a pinned analysis keeps: its recipe and the plain display flags, never text a browser could add (headline, footnote,
+ * kicker, subline, source, note, panels, callouts). A pinned analysis over Offered Metrics shows only what the Method computes. */
+const ANALYSIS_KEEPS = ["analysis", "asOf", "display", "window", "rows", "showTarget", "compareTarget", "fullPeriods"] as const;
+function analysisOnly(v: WidgetSettings): WidgetSettings {
+  const out: Record<string, unknown> = {};
+  for (const k of ANALYSIS_KEEPS) if (v[k] !== undefined) out[k] = v[k];
+  return out as WidgetSettings;
+}
 const ids = (v: unknown) => (Array.isArray(v) ? v.map(Number).filter(Number.isInteger).slice(0, 50) : []);
 function settings(s: unknown): WidgetSettings {
   const v = (s && typeof s === "object" && !Array.isArray(s) ? s : {}) as WidgetSettings;
@@ -62,6 +84,12 @@ function settings(s: unknown): WidgetSettings {
   if (v.slope !== undefined && !(SLOPE_CHOICES as readonly unknown[]).includes(v.slope)) throw new Error("A slope chart compares rows against the period before or a year earlier, or several Metrics.");
   // Whether the Comparison strip shows the target: yes or no, never other text.
   if (v.compareTarget !== undefined && typeof v.compareTarget !== "boolean") throw new Error("A widget shows its target or hides it.");
+  // A pinned analysis (spec 0100 ticket 7b) is only a recipe the one reader rebuilds: a Method, Metric ids, numbers; nothing else is kept.
+  if (v.analysis !== undefined) {
+    const recipe = readRecipe(v.analysis);
+    if (!recipe) throw new Refused("That analysis can't be pinned.");
+    v.analysis = recipe;
+  }
   // A free layout keeps a drawing document: nothing in it may load from another site (spec 0009).
   assertNoOutsideContent((v as { canvas?: { document?: unknown } | null }).canvas?.document, "layout");
   // A Snapshot Part is shown to who may open its Snapshot, which only a deck's slides ask (spec 0061).
@@ -190,7 +218,7 @@ async function droppedSpec(actor: Actor, source: DropSource) {
     if (w.dashboard_id === null ? w.owner_id !== actor.personId : !(await dashboardRole(actor, w.dashboard_id))) throw new Forbidden();
     // A copy may only draw Metrics the actor sees, even from a dashboard shared with them.
     const s = settings(w.settings);
-    await assertSeesMetrics(actor, widgetMetricIds(w.metric_ids ?? [], s));
+    await assertSeesMetricsOrOffered(actor, widgetMetricIds(w.metric_ids ?? [], s));
     // A widget that shows a Tag stays one in the copy, for a Tag the copier sees too.
     if (await checkTagSource(actor, w.template, s)) return { template: w.template, metric_ids: [], settings: s, title: w.title, w: w.w, h: w.h };
     return { template: w.template, metric_ids: w.metric_ids, settings: s, title: w.title, w: w.w, h: w.h };
@@ -202,16 +230,24 @@ async function droppedSpec(actor: Actor, source: DropSource) {
     return { template: source.template, metric_ids: [] as number[], settings: noteSettings(actor, source.settings), title: noteHeading(actor, source.title), ...TEMPLATES.note.size };
   }
   let metricIds = ids(source.metricIds);
-  const s = visitorSettings(actor, fromBrowser(source.settings ?? TEMPLATES[source.template].settings));
+  let s = visitorSettings(actor, fromBrowser(source.settings ?? TEMPLATES[source.template].settings));
   // "All Metrics tagged X" (spec 0038) replaces the list: nothing is stored of the Metrics the person sees now.
   if (await checkTagSource(actor, source.template, s)) metricIds = [];
   // A widget of a Workspace's View Design draws the design as the Workspace keeps it, never one the browser made up.
   if (source.template === "design") s.design = await allowedDesign(actor, s.design);
   else delete s.design;
   if (source.template === "design" && !s.design) throw new Forbidden();
+  // A pinned analysis names its Metrics in its recipe, kept in the list too so every reader of the list sees them; any other view keeps none.
+  if (source.template === "analysis") {
+    const recipe = readRecipe(s.analysis);
+    if (!recipe) throw new Forbidden();
+    s.analysis = recipe;
+    metricIds = recipeMetricIds(recipe);
+    s = analysisOnly(s);
+  } else delete s.analysis;
   await assertSeesMetricsOrOffered(actor, widgetMetricIds(metricIds, s));
   const t = templateOf({ template: source.template, settings: s });
-  return { template: source.template, metric_ids: metricIds, settings: s, title: title(visitorOptionalText(actor, source.title, "name")), w: t.size.w, h: t.size.h };
+  return { template: source.template, metric_ids: metricIds, settings: s, title: await analysisTitle(actor, source.template, metricIds, s, title(visitorOptionalText(actor, source.title, "name"))), w: t.size.w, h: t.size.h };
 }
 
 /** Creates a dashboard owned by the actor; Guests create nothing. */
@@ -288,10 +324,18 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   // Where a Free Layout cannot be drawn it is kept as it is: not changed, and not turned into another view.
   if (cur.template === "canvas" || patch.template === "canvas") refuseFreeLayout();
   if (cur.template === "note" || patch.template === "note") return updateNote(actor, cur, patch);
-  const metricIds = patch.metricIds ? ids(patch.metricIds) : undefined;
+  let metricIds = patch.metricIds ? ids(patch.metricIds) : undefined;
   const newSettings = patch.settings !== undefined ? visitorSettings(actor, fromBrowser(patch.settings, cur.settings?.canvasSeed)) : undefined;
   // A View Design of the Workspace, or the one the widget has; any other view keeps none (spec 0024).
   const template = patch.template ?? cur.template;
+  // A pinned analysis stays one, and no other view becomes one: pin the result again instead (spec 0100 ticket 7b).
+  if ((cur.template === "analysis") !== (template === "analysis")) throw new Refused("A pinned analysis stays one. Pin another result as a new widget instead.");
+  if (template === "analysis" && newSettings) {
+    newSettings.analysis ??= cur.settings?.analysis;
+    const keep = analysisOnly(newSettings);
+    for (const k of Object.keys(newSettings)) if (!(k in keep)) delete (newSettings as Record<string, unknown>)[k];
+  } else if (newSettings) delete newSettings.analysis;
+  if (template === "analysis" && newSettings?.analysis && !metricIds) { const r = readRecipe(newSettings.analysis); if (!r) throw new Refused("That analysis can't be pinned."); metricIds = recipeMetricIds(r); }
   if (newSettings && template === "design") newSettings.design = await allowedDesign(actor, newSettings.design, cur.settings?.design);
   else if (newSettings) delete newSettings.design;
   if (patch.template === "design" && !(newSettings?.design ?? cur.settings?.design)) throw new Forbidden();
@@ -307,6 +351,11 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   if (newSettings) await assertVisitorRoom(actor, cur.dashboard_id, newSettings, id);
   const update: Record<string, unknown> = {};
   if (patch.title !== undefined) update.title = title(visitorOptionalText(actor, patch.title, "name"));
+  // A pinned analysis's title is looked at again whenever its title or its recipe changes (see analysisTitle).
+  if (template === "analysis" && (patch.title !== undefined || newSettings)) {
+    const text = patch.title !== undefined ? (update.title as string | null) : cur.title;
+    update.title = await analysisTitle(actor, template, metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings, text ?? null);
+  }
   if (metricIdsNow) update.metric_ids = metricIdsNow;
   if (newSettings) update.settings = newSettings;
   if (patch.template) {
@@ -379,7 +428,9 @@ export async function saveToPool(actor: Actor, source: DropSource, name: string)
   const refusal = offeredViewRefusal(spec.template);
   if (refusal && (await notOwn(actor.workspaceId, spec.metric_ids ?? [])).length) throw new Refused(refusal);
   await assertVisitorRoom(actor, null, spec.settings);
-  const named = title(visitorOptionalText(actor, name, "name"));
+  // The 12-per-widget cap holds for a saved widget too, not only when it is placed.
+  await assertOfferedFit(actor, widgetMetricIds(spec.metric_ids ?? [], spec.settings), null);
+  const named = await analysisTitle(actor, spec.template, spec.metric_ids ?? [], spec.settings, title(visitorOptionalText(actor, name, "name")));
   // A note's name is also its heading, so it keeps to a heading's length.
   await insertSealed("widgets", actor.workspaceId, [{ ...spec, title: spec.template === "note" ? named?.slice(0, NOTE_HEADING_MAX) ?? null : named, owner_id: actor.personId, dashboard_id: null, saved: true }]);
 }

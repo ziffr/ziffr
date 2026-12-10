@@ -1,0 +1,36 @@
+// Guard for the peer-standing Method over Offered Metrics (spec 0097 ticket 4, spec 0100 ticket 8; GLOSSARY: Method, Offered Metric).
+// The Method `standing` is not built yet; `rank` (the rank correlation) is the closest Method that orders values, so it stands in
+// for the rule every Method follows: it reads an Offered Metric only through the analysis adapter, never by a read of its own.
+import { readdirSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { ENTRIES } from "./method-picker";
+
+const read = (p: string) => readFileSync(`${__dirname}/${p}`, "utf8");
+const methodFiles = readdirSync(`${__dirname}/methods`).filter((f) => f.endsWith(".ts") && !/\.test\.ts$/.test(f));
+const analysisFiles = readdirSync(__dirname).filter((f) => f.endsWith(".ts") && !/\.test\.ts$/.test(f));
+const OFFERED_READS = /readOfferedMetrics|offeredForPicker|offeredCanvasRows|offered_canvas|offered-metrics|offered-canvas/;
+
+describe("a Method over Offered Metrics (rank now, the peer standing when built)", () => {
+  it("is pure: no Method file reads an Offered Metric, so it can only be handed inputs by the adapter", () => {
+    expect(methodFiles.filter((f) => OFFERED_READS.test(read(`methods/${f}`)))).toEqual([]);
+  });
+  it("is reached through the Method picker, which gets its offered inputs from the adapter and from nowhere else", () => {
+    expect(ENTRIES.some((e) => e.id === "rank")).toBe(true);
+    expect(analysisFiles.filter((f) => f !== "offered-canvas.ts" && read(f).includes("offeredForPicker(") && !f.startsWith("offered-"))).toEqual(["analysis-picker.ts"]);
+    expect(read("analysis-picker.ts")).not.toContain("readOfferedMetrics(");
+  });
+  it("gets nothing for a Guest, a key or a link: the adapter answers only a person for themselves, and reads as a member", () => {
+    const src = read("offered-canvas.ts");
+    const at = src.indexOf("export async function offeredForPicker");
+    expect(at).toBeGreaterThan(0);
+    const body = src.slice(at, at + 1500);
+    expect(body).toContain("!forThemselves(actor)");
+    expect(body).toContain('"member"');
+    expect(body).not.toMatch(/beyond/i);
+  });
+  it("has one reduced-result function, so a result is whole or \"Not available\", never the result with an input left out", () => {
+    // Spec 0100 decision 13; the floor and the bands of spec 0097 Part B are the only reduction and are written once.
+    // The pinned analysis (spec 0100 ticket 7b) calls the same function for a member's own pinned result; it adds no reduction of its own.
+    expect(analysisFiles.filter((f) => read(f).includes("reduceSlots(")).sort()).toEqual(["analysis-picker.ts", "offered-saved-analysis.ts", "pinned-analysis.ts"]);
+  });
+});

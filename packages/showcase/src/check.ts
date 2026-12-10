@@ -115,7 +115,8 @@ const SECRET_VALUES: [RegExp, string][] = [
   [/\b[A-Za-z0-9_-]{40,}\b/, "a long unbroken string that looks like a key"],
 ];
 
-function secrets(v: unknown, path: string, out: Mistake[]): void {
+/** Adds a mistake for every credential-named key and every secret-shaped text inside a value (also used for the repository config). */
+export function secrets(v: unknown, path: string, out: Mistake[]): void {
   if (typeof v === "string") {
     for (const [re, what] of SECRET_VALUES) {
       if (re.test(v)) { out.push({ path, message: `“${path}” looks like ${what}. A Showcase File never holds a secret.`, fix: "Remove it. Say only which connection is wanted (a Connector's `kind`); a person makes the connection and keys stay out of the folder." }); return; }

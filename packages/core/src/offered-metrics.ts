@@ -134,7 +134,8 @@ export async function readOfferedMetrics(actor: Actor | KeyActor, ids: unknown, 
 async function workspaceRow(id: string): Promise<Row | null> {
   return (await workspaceRows([id])).get(id) ?? null;
 }
-async function workspaceRows(ids: string[]): Promise<Map<string, Row>> {
+/** The Workspace columns that decide, as stored, for several ids at once. */
+export async function workspaceRows(ids: string[]): Promise<Map<string, Row>> {
   const { data, error } = await db().from("workspaces").select("id, name, organisation_id, accepts_offers, practice_for, trial_ends_at").in("id", ids);
   if (error) throw new Error(READ_FAILED);
   return new Map((data ?? []).map((w) => [w.id as string, w as Row]));
@@ -162,8 +163,10 @@ export async function memberRoles(ws: string, people: (string | null)[]): Promis
 /** Whether a Metric's numbers can be carried by an Offer at all: not a Total (its numbers depend on who reads), not a Derived Metric
  * that reads a Total or shows no values because its owner may no longer share an input. Archived is separate: an archived Metric's
  * Offer only pauses. One rule for the read function and for making an Offer (offers.ts). */
-export function carriesInOffer(m: Pick<Metric, "total" | "reads_total" | "inputs_withheld">): boolean {
-  return !(m.total || m.reads_total || m.inputs_withheld);
+export function carriesInOffer(m: Pick<Metric, "total" | "reads_total" | "inputs_withheld"> & { uses_offered_inputs?: boolean | null }): boolean {
+  // Spec 0104 D3, no chains: a calculated Metric over offered inputs is never offered on (the column arrives with ticket 2; an Offered
+  // Metric itself is not a Metric of the target at all, so `offerable` never finds one). Checked here on every read and at making.
+  return !(m.total || m.reads_total || m.inputs_withheld || m.uses_offered_inputs);
 }
 
 /** Who may offer a Metric: a Workspace Owner, or its current Metric Owner (an Admin only for a Metric they own). Pure; exported for tests. */

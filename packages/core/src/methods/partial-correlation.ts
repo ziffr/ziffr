@@ -9,6 +9,7 @@
 // the Method says so, and gives no number.
 import { readSeries } from "../basis";
 import { fractionOf, lowestTerms, minus, nearest, over, plus, times, type Fraction } from "../exact";
+import { chanceCount } from "../effective-count";
 import { formatNumber, type ValueUnit } from "../format";
 import { chartUnit, pairCharts, pairsOn } from "../result-charts";
 import { MIN_PAIRS } from "../correlation";
@@ -127,17 +128,21 @@ function partialWithin(names: { a: string; b: string; held: string[] }, a: Point
       return r.ok ? { value: r.r } : null;
     },
   });
-  const lines = verdictLines(verdict, ctx, common.length, (r, n) => partialStrength(r, n, controls.length));
+  // Months follow their own past, so the periods are worth fewer independent ones: the chance rule is read on that count (effective-count.ts), as for plain correlation, less the Metrics held.
+  const nEff = chanceCount(xs.map((p) => p.value), ys.map((p) => p.value));
+  const lines = verdictLines(verdict, ctx, common.length, (r, left) => partialStrength(r, left * (nEff / common.length), controls.length));
   if (lines.refusals.length > 0) return refusalTakeaway(method, lines.refusals);
   // Past the checks there are enough periods, so the only refusals left are the two the numbers themselves find.
   if (!result.ok) return refuse(result.why === "collinear" ? "refuse-collinear" : "refuse-explained");
   const { r, n, held } = result;
-  const strength = partialStrength(r, n, held, lines.cautions.length > 0);
+  const capped = lines.cautions.length > 0;
+  const strength = partialStrength(r, nEff, held, capped);
+  const allowed = strength !== partialStrength(r, n, held, capped);
   const strengthText = strengthWordIn(strength, ctx);
   // Stryker disable next-line EqualityOperator: an r of 0 is "can't tell from chance" before this, so `<` and `<=` never differ.
   const key = strength === "cant-tell" ? "partial-cant-tell" : r < 0 ? "partial-opposite" : "partial-together";
   const listed = listOf(names.held, ctx);
-  const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: names.a, b: names.b, held: listed, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: sayIn("basis-held", { held: listed }, ctx), n, span }, ctx), lines, n });
+  const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: names.a, b: names.b, held: listed, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: sayIn("basis-held", { held: listed }, ctx), n, span }, ctx), lines, n, ...(allowed ? { allowed: { a: names.a, b: names.b, eff: nEff, span } } : {}) });
   return {
     ...answer,
     numbers: [

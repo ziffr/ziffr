@@ -236,6 +236,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `showSnapshot` (snapshots.ts): a Snapshot's words, showing it and deleting it stay with people (programs take and read Snapshots)
 - `deleteSnapshot` (snapshots.ts): a Snapshot's words, showing it and deleting it stay with people (programs take and read Snapshots)
 - `snapshotChoices` (snapshots.ts): what the Take a Snapshot dialog offers; programs name a period, and a taken one is refused
+- `resolveOfferedInputs` (derived-offered.ts): checks the offered inputs of a calculation inside making or changing a Derived Metric, for a signed-in member only; a key and a Guest are refused (spec 0104 ticket 2)
 - `offeredToKeep` (offered-copies.ts): offered numbers a copy keeps for people only; a program never takes a copy that holds them (spec 0088 D5)
 - `offeredForDeck` (offered-copies.ts): a Deck reads Offered Metrics live for a signed-in member; programs read no Decks that hold them (spec 0088 D5)
 - `writeOfferedCanvas` (offered-canvas.ts): puts an Offered Metric on a person's own Analysis Canvas; a canvas is for a person, a key and a Guest are refused (spec 0088 ticket 9)
@@ -411,6 +412,9 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `teardownShowcase` (showcase-runner.ts): a command-line step for Installation Admins (`pnpm showcase`), never an API route
 - `verifyShowcase` (showcase-runner.ts): a command-line step for Installation Admins (`pnpm showcase`), never an API route
 - `resetShowcase` (showcase-runner.ts): a command-line step for Installation Admins (`pnpm showcase`), never an API route
+- `createPartner` (showcase-service.ts): the Showcase service's ownership layer (spec 0101); its API comes with the admin API tickets, closed here
+- `suspendPartner` (showcase-service.ts): the Showcase service's ownership layer (spec 0101); its API comes with the admin API tickets, closed here
+- `deletePartner` (showcase-service.ts): the Showcase service's ownership layer (spec 0101); its API comes with the admin API tickets, closed here
 - `writeShowcaseHistory` (showcase-history.ts): called by the Showcase Runner only, and refuses any Workspace that is not a Showcase; never an API route
 - `makeShowcaseLink` (showcase-visit.ts): a command-line step for Installation Admins (`pnpm showcase signin`), never an API route
 - `installLicense` (license.ts): the License page in the Installation admin area (spec 0087); an Installation Admin uploads the file, no program does
@@ -533,6 +537,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `makeOffer` (offers.ts): Offered Metrics, a person at the screen only (not a key), not switched on yet (spec 0088 ticket 4)
 - `withdrawOffer` (offers.ts): Offered Metrics, a person at the screen only (not a key), not switched on yet (spec 0088 ticket 4)
 - `setOfferBeyondMembers` (offers.ts): Offered Metrics, the beyond-members switch of an Offer, a person at the screen only (not a key), not switched on yet (spec 0088 ticket 7)
+- `setOfferAllowCalculations` (offers.ts): Offered Metrics, the "Allow use in calculated Metrics" switch of an Offer, a person at the screen only (not a key), API and MCP stay closed (spec 0104 ticket 1)
 - `listOfferTargets` (offers.ts): Offered Metrics, feeds the picker on the Metric page only, not switched on yet (spec 0088 ticket 4)
 - `listOffersOfMetric` (offers.ts): Offered Metrics, feeds the Offers list on the Metric page only, not switched on yet (spec 0088 ticket 4)
 - `setWorkspaceSettableLimit` (limits.ts): Workspace settings, Limits (#518)

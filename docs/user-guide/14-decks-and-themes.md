@@ -38,6 +38,8 @@ A Deck Template saved from a deck drawn in the old editor still works: Ziffr mak
 
 Ziffr makes a deck named after the dashboard with these slides: a cover, a summary of up to four Metrics, one chart for each Metric while there is room, a table of all of them, their definitions, and **About these slides**.
 
+**Offered numbers in a deck.** A deck can use Metrics another Workspace of your Organisation offers to you, up to 20 in one deck, in the slides that can carry them. A slide that needs more than an offer carries says so when you pick it. If an Offer ends, only the slides that used it go dark, and say "No longer available"; the other slides stay. A Snapshot keeps its numbers for the members of your Workspace only. When you download the deck as PDF or PowerPoint for yourself, every slide with an offered number says so in its source line (see [Offered Metrics](21-offered-metrics.md)). A deck shared with someone outside the members shows no offered number unless the Offer was switched on for people beyond the members.
+
 **You must see every Metric of the dashboard.** If it shows one you cannot see, Ziffr makes no deck and says "This dashboard shows a Metric you cannot see, so no slides are made from it." Ask the Metric's owner to share it with you, or ask someone who sees them all to make the deck and share it.
 
 A Widget added to the dashboard later does not appear in the deck: make the deck again.
@@ -155,7 +157,7 @@ People you shared the deck with as Viewers always open it this way.
 
 ## Downloading and printing a made deck
 
-Whoever may open the deck, Viewers included, can download and print it. The file holds the slides and numbers you may see, without hidden slides, as they are at that moment. Each download and print is noted in the Workspace's Audit Log. A slide that shows numbers offered by another Workspace says "Offered numbers, may be withdrawn" first in its source line; see [Offered Metrics](21-offered-metrics.md).
+Whoever may open the deck, Viewers included, can download and print it. The file holds the slides and numbers you may see, without hidden slides, as they are at that moment. Each download and print is noted in the Workspace's Audit Log. A slide that shows numbers offered by another Workspace, one made from a pinned analysis included, says "Offered numbers, may be withdrawn" first in its source line; see [Offered Metrics](21-offered-metrics.md).
 
 **Download** offers:
 

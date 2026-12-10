@@ -67,7 +67,7 @@ function column(content: CoverContent, region: Region): Obj[] {
     if (y + pitch > 704) break;
     objects.push(pen.rect({ x: ix, y, w: 264, h: 1 }, "panelmark", { opacity: 0.4 }));
     objects.push(pen.text({ x: ix, y: y + 14, w: 44, h: 34 }, [number(i)], { size: 22, color: "panelmark", face: "head", wrap: false }));
-    objects.push(pen.text({ x: ix + 48, y: y + 18, w: 216, h: tall + 4 }, [para(entry.section), para(headline, { size: 12, bold: false })], { color: "paneltext", bold: true, line: 1.4 }));
+    objects.push(pen.text({ x: ix + 48, y: y + 18, w: 216, h: tall + 4 }, [para(entry.section), ...(headline ? [para(headline, { size: 12, bold: false })] : [])], { color: "paneltext", bold: true, line: 1.4 }));
     y += pitch;
   }
   objects.push(title(region, content.title, { x, y: 116, w: 808, h: 256 }, "ink"));
@@ -92,7 +92,7 @@ function band(content: CoverContent, region: Region): Obj[] {
     objects.push(pen.rect({ x, y: 476, w: 270, h: 4 }, "coveraccent"));
     objects.push(pen.text({ x, y: 492, w: 270, h: 42 }, [number(i)], { size: 32, color: "accent", face: "head", wrap: false }));
     const headline = measure.fit(entry.headline, 270, { size: 12 }, 5);
-    objects.push(pen.text({ x, y: 540, w: 270, h: 112 }, [para(entry.section), para(headline, { size: 12, color: "muted", bold: false })], { bold: true, line: 1.4 }));
+    objects.push(pen.text({ x, y: 540, w: 270, h: 112 }, [para(entry.section), ...(headline ? [para(headline, { size: 12, color: "muted", bold: false })] : [])], { bold: true, line: 1.4 }));
   });
   objects.push(...footer(region, content.footer));
   return objects;
@@ -115,7 +115,7 @@ function open(content: CoverContent, region: Region): Obj[] {
     const x = 64 + i * 294;
     objects.push(pen.line([x + 40, 492], [x + 270, 492]), badge(pen, x + 16, 492, number(i), 16, "accent", "onaccent", design.badge));
     const headline = measure.fit(entry.headline, 270, { size: 12 }, 5);
-    objects.push(pen.text({ x, y: 524, w: 270, h: 126 }, [para(entry.section), para(headline, { size: 12, color: "muted", bold: false })], { bold: true, line: 1.4 }));
+    objects.push(pen.text({ x, y: 524, w: 270, h: 126 }, [para(entry.section), ...(headline ? [para(headline, { size: 12, color: "muted", bold: false })] : [])], { bold: true, line: 1.4 }));
   });
   objects.push(...footer(region, content.footer));
   return objects;
@@ -144,7 +144,7 @@ function bar(content: CoverContent, region: Region): Obj[] {
     const left = 232 + i * 250;
     objects.push(pen.text({ x: left, y: y + 24, w: 80, h: 40 }, [number(i)], { size: 26, color: "panelmark", face: "head", wrap: false }));
     const headline = measure.fit(entry.headline, 234, { size: 12 }, 5);
-    objects.push(pen.text({ x: left, y: y + 72, w: 234, h: 126 }, [para(entry.section), para(headline, { size: 12, bold: false })], { color: "paneltext", bold: true, line: 1.4 }));
+    objects.push(pen.text({ x: left, y: y + 72, w: 234, h: 126 }, [para(entry.section), ...(headline ? [para(headline, { size: 12, bold: false })] : [])], { color: "paneltext", bold: true, line: 1.4 }));
   });
   return objects;
 }
@@ -168,7 +168,7 @@ function editorial(content: CoverContent, region: Region): Obj[] {
     // Whole entries only: one that does not fit is left out, never cut.
     if (y + pitch > 648) break;
     objects.push(pen.line([left, y], [left + 264, y]));
-    objects.push(pen.text({ x: left, y: y + 12, w: 216, h: tall + 4 }, [para(entry.section, { size: 18, face: "head" }), para(headline, { color: "muted" })], { size: 12, line: 1.4 }));
+    objects.push(pen.text({ x: left, y: y + 12, w: 216, h: tall + 4 }, [para(entry.section, { size: 18, face: "head" }), ...(headline ? [para(headline, { color: "muted" })] : [])], { size: 12, line: 1.4 }));
     objects.push(pen.text({ x: left + 224, y: y + 12, w: 40, h: 30 }, [number(i)], { size: 22, color: "accent", face: "head", align: "right", wrap: false }));
     y += pitch;
   }

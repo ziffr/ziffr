@@ -24,7 +24,7 @@ function todo(kind: (typeof CONNECTOR_KINDS)[number], workspace: string, program
 export function metaLine(file: Pick<ExpandedShowcase, "meta">): string | null {
   const m = file.meta;
   if (!m) return null;
-  const parts = [m.name, m.version ? `version ${m.version}` : undefined, m.author ? `by ${m.author}` : undefined, m.licence ? `licence ${m.licence}` : undefined].filter(Boolean);
+  const parts = [m.name, m.version ? `version ${m.version}` : undefined, m.label ? `“${m.label}”` : undefined, m.author ? `by ${m.author}` : undefined, m.licence ? `licence ${m.licence}` : undefined].filter(Boolean);
   return parts.length ? `File: ${parts.join(", ")}.` : null;
 }
 

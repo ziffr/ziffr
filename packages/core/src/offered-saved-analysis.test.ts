@@ -28,7 +28,7 @@ describe("the words", () => {
     expect(() => assertFindingKeepable([{ offered: false }, { offered: true }])).toThrow(FINDING_OFFERED_REFUSED);
     expect(() => assertFindingKeepable([{ offered: true }])).toThrow(Refused);
     expect(() => assertFindingKeepable([{ offered: false }])).not.toThrow();
-    expect(FINDING_OFFERED_REFUSED).toBe("This uses numbers offered by another Workspace. Pin it as a Widget instead, or add it to a Snapshot.");
+    expect(FINDING_OFFERED_REFUSED).toBe("This uses numbers offered by another Workspace, so it can't be kept as a Finding. Pin the analysis as a Widget instead, or run it again here.");
   });
 });
 

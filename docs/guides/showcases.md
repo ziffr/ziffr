@@ -93,7 +93,8 @@ Who made the file, its version and licence. The Runner ignores it; `explain`, `r
 | Field | Holds | What it means |
 | --- | --- | --- |
 | `name` | text, 1 to 80 characters | What this file is called, for people. |
-| `version` | text, 1 to 30 characters | Your own version of the file, such as 1.2. |
+| `version` | text, 1 to 32 characters | Your own version of the file, such as 1.2. Any scheme; only a label. |
+| `label` | text, 1 to 80 characters | A short name for this state of the file, such as Orion fund, second round. Shown next to the commit; changes nothing that is built. |
 | `author` | text, 1 to 80 characters | Who wrote it: a person or a firm. |
 | `licence` | text, 1 to 80 characters | The licence of this file, such as Proprietary or CC-BY-4.0. The file is the author's own. |
 | `note` | text, 1 to 280 characters | A word to whoever opens the file. |
@@ -496,7 +497,7 @@ A Metric, Dashboard or Deck may name an `owner` (a person of the Workspace). A W
 
 An `offers` entry offers some of a Workspace's Metrics to other Workspaces of the Organisation. The receiving Workspace sets `acceptsOffers: true`. Offers are built.
 
-Using an offered Metric inside a Dashboard, Deck or analysis of the receiving Workspace is specified in spec 0100. The Runner builds it on a Dashboard widget (see the Fund example); Decks and analyses are not built yet, so show those numbers in the sending Workspace.
+Using an offered Metric inside a Dashboard, Deck or analysis of the receiving Workspace is specified in spec 0100. The Showcase File names an offered reference in a Dashboard widget and the Runner builds it (see the Fund example). Decks and analyses over offered Metrics are made by the app itself, not described in the file: open them in the built Workspace. The Offer's switch to allow calculation by the receiver is a future part of the format (spec 0104, draft, #2451).
 
 ## Known limits
 

@@ -7,6 +7,7 @@ import type { CanvasData, Metric, Widget } from "@ziffr/core/types";
 import { fillSettings } from "@ziffr/core/placeholders";
 import dynamic from "next/dynamic";
 import { NoteBody } from "./note-view";
+import { AnalysisBody } from "./analysis-body";
 import { OfferedTileBody } from "./offered-tile";
 import { drawsOffered } from "@ziffr/core/offered-limits";
 import { overlayData } from "@ziffr/core/offered-overlay";
@@ -97,6 +98,8 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   if (widget.template === "canvas") return <p className="p-3 text-sm text-muted-foreground">Ziffr no longer draws free layouts. This one is kept as it is.</p>;
   // A Slide Element draws on a slide only (decks/elements); nothing else places one.
   if (widget.template === "slide") return null;
+  // A pinned analysis works its own result out, own and offered inputs alike (spec 0100 ticket 7b).
+  if (widget.template === "analysis") return later(<AnalysisBody widget={widget} data={data} />);
   // An Offered Metric has its own block of data (never the Workspace's Metrics). It is laid over a copy of the data scoped to this
   // Widget only (spec 0100 decision 3), so the Metric list, search and every other reader still see nothing offered.
   const offeredIds = widgetMetricIds(widget.metric_ids, widget.settings).filter((id) => data.offered?.[id]);

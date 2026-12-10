@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { fit, fitBasis, fitNumbers, groupOf, importance, needs, partialPeriods, predict, MOST_PERIODS, type Fit, type FitInput, type FitRow } from "./fit";
+import { driverPeriods, fit, fitBasis, fitNumbers, groupOf, importance, needs, partialPeriods, predict, MOST_PERIODS, type Fit, type FitInput, type FitRow } from "./fit";
 import { tQuantile } from "./distributions";
 import { SUITABILITY } from "../suitability";
 import { strengthOf } from "../takeaways/strength";
@@ -1516,5 +1516,21 @@ describe("the t quantile in a fit is the one for its degrees of freedom", () => 
     const half = d.hi - d.effect;
     const se = (d.hi - d.lo) / 2 / tQuantile(0.9, 24);
     expect(half).toBeCloseTo(tQuantile(0.9, 24) * se, 12);
+  });
+});
+
+describe("driverPeriods: the periods a driver's link is judged on, whatever the size of the values", () => {
+  const y = [3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5, 8];
+  const x = [2, 7, 1, 8, 2, 8, 1, 8, 2, 8, 4, 5];
+  it("is the same in other units, even where the values are too large to square", () => {
+    const base = driverPeriods(y, x, 1);
+    expect(driverPeriods(y, x.map((v) => v * 1e200), 1)).toBe(base);
+    expect(driverPeriods(y.map((v) => v * 1e200), x, 1)).toBe(base);
+  });
+  it("leaves a list of zeros as it is: there is no size to divide by, and it follows no past", () => {
+    expect(driverPeriods(y, x.map(() => 0), 1)).toBe(partialPeriods(y.length, 1));
+  });
+  it("leaves a list with an infinite value as it is rather than dividing by infinity", () => {
+    expect(() => driverPeriods(y, [...x.slice(1), Infinity], 1)).not.toThrow();
   });
 });

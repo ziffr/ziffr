@@ -366,6 +366,10 @@ _Avoid_: Score in the UI, importance, news value
 Where an Edition puts a Metric: lead, story, brief, table or awaited.
 _Avoid_: Slot, position, rank
 
+**Pinned Analysis**:
+A Widget that keeps only the recipe of an analysis result (the Method, the Metrics it ran over, own or offered, and its settings) and works the answer out again whenever it is shown, drawn like the result on the Analysis Canvas. At most 12 offered Metrics per Widget, 60 per Dashboard and 50 inputs. If an Offer ends, the Metric drops out and the Widget says how many inputs remain; a Guest, a View Link or a key sees "Not available". Not a Finding, which keeps words and cannot hold offered numbers.
+_Avoid_: Saved result, frozen analysis
+
 **Pinned Dashboard**:
 A Dashboard a person keeps in the sidebar under Dashboards, for the ones they open every day. Pins are the person's own, per Workspace, at most eight, in the order they chose (by drag, or Move up and Move down). A pin never gives sight: a Dashboard that is no longer shared with the person drops out of their sidebar without a word. In the demo nothing can be pinned, except where visitors may change it: there a pin is kept in the visitor's own browser.
 _Avoid_: Favorite, bookmark, starred
@@ -510,7 +514,7 @@ The act, by the Metric Owner (or an Owner of the source Workspace, or an Admin f
 _Avoid_: Publish, link, copy, import, sync
 
 **Offered Metric**:
-A Metric as it appears in the Workspace it was offered to: its name, unit, values and history, its Metric Owner's name and the source Workspace's name, read-only and never a copy. It has no page of its own and no Workflow, Submitters, Threads or Findings in the target; those stay in the source. Counts once, in the source.
+A Metric as it appears in the Workspace it was offered to: its name, unit, values and history, its Metric Owner's name and the source Workspace's name, read-only and never a copy. It has no page of its own and no Workflow, Submitters, Threads or Findings in the target; those stay in the source. Counts once, in the source. It can be drawn in widgets, in Decks and in analyses (also when an analysis is pinned as a widget), read live each time, and nowhere else: not in a formula, a Value Note, a Correction, a Thread, a Total or a Workflow.
 _Avoid_: Shared Metric, linked Metric, imported Metric, copied Metric
 
 **Accepts Offers**:
@@ -721,6 +725,42 @@ _Avoid_: Scenario file, seed script, fixture
 **Showcase Visit**:
 A made-up person's session in one Showcase, started with a one-time link that someone with access to the server printed (`showcase signin`). The link works once, for minutes, for one person of one Showcase; it and the session are kept only as hashes and every use is in the Audit Log. A visit is not a sign-in account (a made-up person can never have one): it shows a thin line "Showcase: name, signed in as person", lists only that Showcase's Workspaces and people, and opens no Settings that could change who may sign in, no Access Keys and no way into a real Workspace.
 _Avoid_: Impersonation, login as, magic link
+
+**Showcase Partner**:
+A business that runs Showcases on an Installation: Ziffr itself (the staff Partner) or a consulting firm, agency or reseller. It owns Showcases and nothing else. It is not a Workspace and not an Organisation (a Showcase's made-up Organisation is the story; the Partner is who tells it), and not an Installation Admin.
+_Avoid_: Reseller, tenant, client, customer
+
+**Showcase Admin**:
+A person who manages one Showcase Partner: adds and removes its Showcase Builders, makes and revokes their Showcase Keys and sees every Showcase of the Partner. One person may be both Showcase Admin and Showcase Builder.
+_Avoid_: Partner admin, admin key, Installation Admin (that runs the whole Installation)
+
+**Showcase Builder**:
+A person who builds and runs a Showcase Partner's Showcases with a Showcase Key. A Builder sees all Showcases of the Partner but cannot manage keys or other Builders.
+_Avoid_: Demo maker, sandbox user, seller
+
+**Showcase Key**:
+The secret a Showcase Builder's program (the command, a script, a CI job) sends to the Showcase service. It is shown once, kept only as a hash, limited to what its scopes allow and bound to one Partner. It is not an Access Key (that is bound to a Workspace and acts inside one) and never the database service key.
+_Avoid_: Admin key, API token, demo key
+
+**Showcase Version**:
+One stored, applied state of a Showcase: the bundle (while it is kept), where it came from (repository, commit, branch, who), its digest, when and how it was applied, and what `verify` and `explain` said. Not a Version of a dashboard or widget (those are saved states of things people build in a Workspace; the glossary keeps both, and the Showcase Version says "Showcase" every time).
+_Avoid_: Release (that is Ziffr's own tag on `main`, ADR 0014), revision, snapshot (that is a dashboard's fixed week), deployment, backup
+
+**Showcase Trust**:
+The Showcase Partner's statement that one repository, from named branches and one named workflow, may update one Showcase, and by which proof (a short-lived token from the CI system, or a Showcase Key). It is set by a Showcase Admin, not by a Showcase Builder. Not a Share, not a Connector.
+_Avoid_: Link, integration, deploy key, webhook
+
+**Preview Showcase**:
+A temporary Showcase made for one pull request, with a short expiry and its own Access Word, torn down when the pull request closes. Not a Practice Workspace, not a Trial Workspace.
+_Avoid_: Staging, preview environment, test Showcase
+
+**Linked Showcase**:
+A Showcase that has a Showcase Trust. Its file comes from the repository, and a push from anywhere else is refused until a Showcase Admin unlinks it.
+_Avoid_: Connected Showcase, synced Showcase, GitOps
+
+**Showcase-only Installation**:
+An Installation that holds Showcases and nothing else (`ZIFFR_SHOWCASE_ONLY`), like the demo-only Installation of ADR 0016. It has no sign-up and no trial, makes no Workspace except through the Showcase Runner, sends every mail to the Outbox and makes no call to the outside.
+_Avoid_: Demo server, sandbox, staging
 
 **Position**:
 A named place in a Pack that people fill when it is set up, such as "Sales lead" or "Salesperson": who submits, approves, stands in, ticks off a Checklist Task, is told, gets a Snapshot or is shared with. It grants nothing by itself: filling it writes the people into those ordinary places. Not a Workspace Role, not a Viewer or Editor, not a Group, not a Business Function, and not a Slot, which takes a Metric. It stays Position in the file and here; a screen for making a Pack may call it a "role" where "Position" would confuse.

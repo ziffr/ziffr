@@ -14,12 +14,16 @@ export const OFFERED_WINDOW = 120;
 
 /** The Views that need only what an Offer carries (name, unit, format, period, polarity, Target, final values, Breakdown): these
  * draw an Offered Metric. The Comparison (QoQ, YoY) of a View is computed on the read from the final values and stored nowhere.
- * Forecast and what-if keep assumptions, Findings of a Breakdown read more than an Offer carries, and a Workspace's own View
- * Design may read anything: all of them refuse an offered id. */
-export const OFFERED_VIEWS: readonly TemplateId[] = ["number", "line", "bars", "gauge", "table", "progress", "slope", "heatmap", "pareto", "scoreboard", "story"];
+ * "analysis" is a pinned analysis (spec 0100 ticket 7b): its result is worked out again from the same series, never stored. Forecast
+ * and what-if as Views of their own keep assumptions, Findings of a Breakdown read more than an Offer carries, and a Workspace's own
+ * View Design may read anything: all of them refuse an offered id. */
+export const OFFERED_VIEWS: readonly TemplateId[] = ["number", "line", "bars", "gauge", "table", "progress", "slope", "heatmap", "pareto", "scoreboard", "story", "analysis"];
 
 /** Whether this View may draw an Offered Metric. */
 export const drawsOffered = (template: string): boolean => (OFFERED_VIEWS as readonly string[]).includes(template);
+
+/** The words under a result that read Offered Metrics for their latest OFFERED_WINDOW values only; names nothing. Pure, so a browser draws the same. */
+export const windowNote = (cut: number): string => `${cut === 1 ? "An offered Metric is" : "Offered Metrics are"} read for the latest ${OFFERED_WINDOW} values only, so this answer does not look at older history.`;
 
 /** The words said at the refusal or on the tile; none names a Metric, a Workspace or an id. */
 export const OFFERED_WORDS = {

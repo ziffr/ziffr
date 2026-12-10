@@ -19,7 +19,7 @@ import { Forbidden, type Actor } from "./actor";
 import { offersAreOn } from "./accepts-offers";
 import { db } from "./db";
 import { MAX_OFFERED_METRICS, readOfferedMetrics, type OfferedMetric } from "./offered-metrics";
-import { OFFERED_WINDOW } from "./offered-limits";
+import { OFFERED_WINDOW, windowNote } from "./offered-limits";
 import { isOfferedKey, overlayMetric } from "./offered-overlay";
 import type { BreakdownRow, Metric, Point } from "./types";
 
@@ -141,11 +141,9 @@ const asMetric = (o: OfferedMetric, ws: string): Metric => ({ ...overlayMetric(o
 export const isOfferedInput = (m: Pick<Metric, "slug">): boolean => isOfferedKey(m.slug);
 
 /** Why a Method cannot take an Offered Metric, said at the Slot; it names no Metric, Workspace or id (spec 0100 decisions 4 and 12).
- * What-if keeps assumptions of its own and an Offer does not carry them. Every other Method of the picker reads only series, a Target
- * and a Breakdown, which an Offer carries, so it takes one. */
-export const OFFERED_INPUT_REFUSED: Readonly<Record<string, string>> = {
-  "what-if": "Numbers offered by another Workspace cannot be used here: this Method keeps assumptions of its own, and an offer does not carry them.",
-};
+ * Since the owner's decision of 2026-12-10 (spec 0100 decision 4, amended) none is refused: what-if keeps its assumptions in the
+ * settings of the run, not in the Offer, so it reads an Offered Metric as any Method does (series, a Target and a Breakdown). */
+export const OFFERED_INPUT_REFUSED: Readonly<Record<string, string>> = {};
 
 /** The refusal for running `entry` over these Metrics, or null: it applies when one of them is an Offered Metric. */
 export function offeredRefusal(entry: string, metrics: Pick<Metric, "slug">[]): string | null {
@@ -154,7 +152,7 @@ export function offeredRefusal(entry: string, metrics: Pick<Metric, "slug">[]): 
 
 /** The words under a result that read Offered Metrics for their latest OFFERED_WINDOW values only, or none when nothing was cut.
  * Said so the result is never taken for the whole history; names nothing. */
-export const windowNotes = (cut: number): string[] => cut > 0 ? [`${cut === 1 ? "An offered Metric is" : "Offered Metrics are"} read for the latest ${OFFERED_WINDOW} values only, so this answer does not look at older history.`] : [];
+export const windowNotes = (cut: number): string[] => cut > 0 ? [windowNote(cut)] : [];
 
 /** How many of these Metrics are Offered Metrics whose history was longer than the window (`full` has the length before the cut, by key). */
 export const cutOffered = (metrics: Pick<Metric, "slug">[], full: Record<string, number>): number => metrics.filter((m) => isOfferedInput(m) && (full[m.slug] ?? 0) > OFFERED_WINDOW).length;

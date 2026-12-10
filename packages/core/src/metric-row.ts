@@ -14,6 +14,8 @@ export function normalizeMetric(m: Metric): Metric {
   // The cap holds the confirmation's id and counts; it is the job's alone.
   delete (rest as Record<string, unknown>).retention_cap;
   delete rest.inputs_checked;
+  // Which Offers a calculation rests on is the core's alone: browsers, links and Snapshots are given only whether it uses offered inputs.
+  delete rest.offered_inputs;
   // Other Names are read on their own (submitted-names.ts), by those who may see the Metric: never on a View Link or in a
   // Snapshot, which are made of what this returns.
   delete rest.other_names;

@@ -3,11 +3,13 @@
 // their own things, only with members of the same Workspace, and Guests share nothing.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { db } from "./db";
+import { assertOutsidersMayReceive } from "./derived-offered";
 import { track } from "./analytics";
 import { openOne } from "./sealed-columns";
 import { assertCan, Forbidden, type Actor } from "./actor";
-import { audience, visibleDashboards, visibleDecks, visibleMetricIds, type ObjectType } from "./access";
+import { audience, getGroups, visibleDashboards, visibleDecks, visibleMetricIds, type ObjectType } from "./access";
 import { deckMetricIds } from "./visibility";
+import { widgetMetricIds } from "./widget-metrics";
 import { getMetrics } from "./workspace-data";
 import type { ShareRole } from "./types";
 import { deliverNotice } from "./deliveries";
@@ -91,11 +93,36 @@ async function ownedForSharing(actor: Actor, type: ObjectType, id: number, role:
   return obj;
 }
 
+/** Refuses a Share that would put a calculation over offered numbers, for members only (spec 0104 decision 4), in front of a Guest: of the Metric
+ * itself, or of a Dashboard or Deck that shows it. */
+async function assertNotOutsideForOffered(ws: string, type: ObjectType, id: number, obj: { document?: unknown; made?: unknown }, people: string[]) {
+  if (!people.length) return;
+  const guests = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("role", "guest").in("user_id", people);
+  if (guests.error) throw new Error("This could not be checked. Nothing was shared.");
+  if (!(guests.data ?? []).length) return;
+  let ids: number[] = [id];
+  if (type === "deck") ids = deckMetricIds(obj.document as never, obj.made as never);
+  else if (type === "dashboard") {
+    const found = await db().from("widgets").select("id, metric_ids, settings").eq("workspace_id", ws).eq("dashboard_id", id);
+    if (found.error) throw new Error("This could not be checked. Nothing was shared.");
+    ids = [];
+    for (const r of found.data ?? []) { const w = (await openOne("widgets", ws, r)) as { metric_ids?: number[]; settings?: never }; ids.push(...widgetMetricIds(w.metric_ids ?? [], w.settings)); }
+  }
+  await assertOutsidersMayReceive(ws, ids);
+}
+
+/** The people in a Group of the Workspace (Everyone: every member). */
+async function groupPeople(ws: string, groupId: number): Promise<string[]> {
+  return (await getGroups(ws)).find((g) => g.id === groupId)?.members ?? [];
+}
+
 /** Shares something the actor owns with a member as Viewer or Editor; null takes the Share away. */
 export async function share(actor: Actor, type: ObjectType, id: number, personId: string, role: ShareRole | null) {
   const obj = await ownedForSharing(actor, type, id, role);
   if (personId === actor.personId) throw new Forbidden();
   await assertMembersIn(actor, [personId]);
+  // A calculation over offered numbers that are for members only goes to no Guest (spec 0104 decision 4).
+  if (role) await assertNotOutsideForOffered(actor.workspaceId, type, id, obj, [personId]);
   // In the demo a Share may only show the recipient Metrics they see already (spec 0051, ticket 11).
   if (role) await visitorShowsOnlySeen(actor, type, id, [personId]);
   // Changed in place, so a refusal (a full cap) leaves the Share as it was.
@@ -118,6 +145,7 @@ export async function shareWithGroup(actor: Actor, type: ObjectType, id: number,
   const obj = await ownedForSharing(actor, type, id, role);
   const { data: g } = await db().from("groups").select("id, name").eq("id", groupId).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!g) throw new Forbidden();
+  if (role) await assertNotOutsideForOffered(actor.workspaceId, type, id, obj, await groupPeople(actor.workspaceId, groupId));
   if (role) await visitorShowsOnlySeen(actor, type, id, await visitorGroupPeople(actor, groupId));
   const { data: was } = await db().from("shares").select("role").eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("group_id", groupId);
   if (!role) { if (was?.length) await db().from("shares").delete().eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("group_id", groupId); }

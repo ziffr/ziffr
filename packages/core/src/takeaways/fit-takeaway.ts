@@ -11,7 +11,7 @@ import { changePct } from "../exact";
 import { formatNumber, formatValue, type ValueUnit } from "../format";
 import { builtFrom, commonPeriod, pearson } from "../correlation";
 import { seriesBy, type Resolver } from "../display-periods";
-import { fit, fitBasis, needs, partialPeriods, type Fit, type Needed, type Outside, type Predicted, type Refused } from "../methods/fit";
+import { fit, fitBasis, needs, fitDriverPeriods, type Fit, type Needed, type Outside, type Predicted, type Refused } from "../methods/fit";
 import { basisText, changes } from "../basis";
 import { fitLines, importanceBars } from "../result-charts";
 import { periodLabel, type Span, type YearStart } from "../periods";
@@ -135,7 +135,7 @@ export function movesTakeaway(target: Named, drivers: Named[], f: Fit | Refused,
   const byShare = (a: Fit["drivers"][number], b: Fit["drivers"][number]) => b.share - a.share || (a.name < b.name ? -1 : 1);
   const sorted = [...f.drivers].sort(byShare);
   const rows: DriverRow[] = sorted.map((d) => {
-    const strength = strengthOf(d.partial, partialPeriods(f.n, f.drivers.length), capped);
+    const strength = strengthOf(d.partial, fitDriverPeriods(f, f.drivers.indexOf(d)), capped);
     const m = metricOf(d.name);
     const step = stepFor(d.name);
     const [effect, lo, hi] = [d.effect * step, d.lo * step, d.hi * step];
@@ -246,7 +246,7 @@ export function needsTakeaway(target: Metric, driver: Metric, model: Fit, goal: 
   // Stryker disable next-line EqualityOperator: a change of exactly 0 is the line before
   const compared = pct === null ? text("compared-zero", ctx) : pct === 0 ? text("compared-same", ctx) : text(pct > 0 ? "compared-above" : "compared-below", ctx, { pct: `${formatNumber(Math.abs(pct), 0, ctx.style)} %` });
   const d = model.drivers.find((x) => x.name === driver.name)!;
-  const strength = strengthOf(d.partial, partialPeriods(model.n, model.drivers.length), said.cautions.length > 0);
+  const strength = strengthOf(d.partial, fitDriverPeriods(model, model.drivers.indexOf(d)), said.cautions.length > 0);
   const slots = { goal: written(target, goal, ctx), driver: driver.name, value: shown(n.value), compared, span: model.span };
   const sentence = n.lo !== null ? text(next("needs-range", model), ctx, { ...slots, lo: shown(n.lo), hi: shown(n.hi!) }) : n.outside.length > 0 ? text(next("needs-guess", model), ctx, { ...slots, outside: outsideText(n.outside[0], all.find((m) => m.name === n.outside[0].name)!, model.span, ctx) }) : text(next("needs-point", model), ctx, slots);
   return {
