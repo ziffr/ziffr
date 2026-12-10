@@ -8,7 +8,7 @@ import { fillSettings } from "@ziffr/core/placeholders";
 import dynamic from "next/dynamic";
 import { NoteBody } from "./note-view";
 import { OfferedTileBody } from "./offered-tile";
-import { drawsOffered, OFFERED_WORDS } from "@ziffr/core/offered-limits";
+import { drawsOffered } from "@ziffr/core/offered-limits";
 import { overlayData } from "@ziffr/core/offered-overlay";
 import { useSeriesReady } from "@/canvas/series-store";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
@@ -100,13 +100,14 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   const over = offeredIds.length ? overlayData(data, offeredIds) : null;
   if (over && (over.problem || !drawsOffered(widget.template) || !over.shown.length)) {
     const tile = data.offered![offeredIds[0]];
-    // A View that cannot draw one, or too many of them, says so; otherwise the tile's own words ("Not available", "No longer available").
-    const say = over.problem ?? (over.shown.length && !drawsOffered(widget.template) ? OFFERED_WORDS.view : null);
-    return say ? <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">{say}</div> : <OfferedTileBody tile={tile.state === "available" ? { state: "not_available" } : tile} numberStyle={data.numberStyle} />;
+    if (over.problem) return <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">{over.problem}</div>;
+    // A View that does not draw an Offered Metric as a series (a saved forecast or correlation, say) keeps what it always showed: one tile.
+    // Where the Offer is gone the tile says so in its own words ("Not available", "No longer available").
+    return <OfferedTileBody tile={drawsOffered(widget.template) && tile.state === "available" ? { state: "not_available" } : tile} numberStyle={data.numberStyle} />;
   }
   const d = over ? over.data : data;
   const mm = over ? widget.metric_ids.map((id) => d.metrics.find((x) => x.id === id)).filter((x): x is Metric => !!x) : ms;
-  if (mm.length + (over?.unavailable ?? 0) < widget.metric_ids.length) {
+  if (mm.length + (over?.unavailable ?? 0) < widgetMetricIds(widget.metric_ids, widget.settings).length) {
     return <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">No access to this metric. Ask its owner to share it.</div>;
   }
   // Every tile that draws an offered number names its source; a count (never a name) says how many were not served.

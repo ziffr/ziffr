@@ -18,9 +18,10 @@ import { Forbidden, Refused, type Actor } from "./actor";
 import { offersAreOn } from "./accepts-offers";
 import { db } from "./db";
 import { readOfferedMetrics, MAX_OFFERED_METRICS, type OfferAudience, type OfferedMetric } from "./offered-metrics";
-import { drawsOffered, MAX_OFFERED_PER_DASHBOARD, MAX_OFFERED_PER_WIDGET, OFFERED_WORDS } from "./offered-limits";
+import { MAX_OFFERED_PER_DASHBOARD, MAX_OFFERED_PER_WIDGET, OFFERED_WINDOW, OFFERED_WORDS } from "./offered-limits";
 import { assertSeesMetrics } from "./sharing";
-import type { TemplateId } from "./types";
+import type { WidgetSettings } from "./types";
+import { widgetMetricIds } from "./widget-metrics";
 
 /** One tile of an Offered Metric as a Dashboard draws it. Words on screen: "Not available", "No longer available". */
 export type OfferedTile =
@@ -69,8 +70,9 @@ export async function offeredTiles(actor: Actor, widgetIds: number[], audience: 
   const foreign = await notOwn(actor.workspaceId, widgetIds);
   if (!foreign.length) return undefined;
   // Checked on every read, not only when placing: what is stored is never trusted to be within the limit. Nothing is read.
-  if (foreign.length > limit) return Object.fromEntries(foreign.map((id) => [id, { state: "too_many" } as OfferedTile]));
   const person = actor.key === undefined && actor.role !== "guest";
+  // Only a member looking on their own is told why; everyone else gets the one wording, so nobody outside learns that Offers exist.
+  if (foreign.length > limit) return Object.fromEntries(foreign.map((id) => [id, (audience === "member" && person ? { state: "too_many" } : { state: "not_available" }) as OfferedTile]));
   const tiles: Record<number, OfferedTile> = {};
   for (let i = 0; i < foreign.length; i += MAX_OFFERED_METRICS) {
     const chunk = foreign.slice(i, i + MAX_OFFERED_METRICS);
@@ -78,26 +80,24 @@ export async function offeredTiles(actor: Actor, widgetIds: number[], audience: 
     for (const id of chunk) {
       const metric = read[id];
       // One wording for everyone who never sees it; "No longer available" only for a member of the target looking on their own.
-      tiles[id] = metric ? { state: "available", metric } : audience === "member" && person ? { state: "no_longer_available" } : { state: "not_available" };
+      tiles[id] = metric ? { state: "available", metric: { ...metric, series: metric.series.slice(-OFFERED_WINDOW) } } : audience === "member" && person ? { state: "no_longer_available" } : { state: "not_available" };
     }
   }
   return tiles;
 }
 
-/** Refuses, in words, a Widget that cannot hold the Offered Metrics it names (spec 0100 decisions 4 and 6): a View that cannot draw
- * one, more than MAX_OFFERED_PER_WIDGET in one Widget, or more than MAX_OFFERED_PER_DASHBOARD distinct ones on the Dashboard. Used only
+/** Refuses, in words, a Widget that cannot hold the Offered Metrics it names (spec 0100 decisions 4 and 6): more than MAX_OFFERED_PER_WIDGET in one Widget, or more than MAX_OFFERED_PER_DASHBOARD distinct ones on the Dashboard. Used only
  * where a Widget is placed or changed, after `assertSeesMetricsOrOffered`; reads the Widgets' Metric lists as stored (the read
  * applies the limit again, with the settings). Nothing is said about which Metric or Workspace. */
-export async function assertOfferedFit(actor: Actor, template: TemplateId, ids: number[], dashboardId: number | null, exceptWidget?: number): Promise<void> {
+export async function assertOfferedFit(actor: Actor, ids: number[], dashboardId: number | null, exceptWidget?: number): Promise<void> {
   if (!(await offersAreOn())) return;
   const foreign = await notOwn(actor.workspaceId, ids);
   if (!foreign.length) return;
-  if (!drawsOffered(template)) throw new Refused(OFFERED_WORDS.view);
   if (foreign.length > MAX_OFFERED_PER_WIDGET) throw new Refused(OFFERED_WORDS.perWidget);
   if (dashboardId === null) return;
-  const { data, error } = await db().from("widgets").select("id, metric_ids").eq("dashboard_id", dashboardId).eq("workspace_id", actor.workspaceId);
+  const { data, error } = await db().from("widgets").select("id, metric_ids, settings").eq("dashboard_id", dashboardId).eq("workspace_id", actor.workspaceId);
   if (error) throw new Error(READ_FAILED);
-  const others = (data ?? []).filter((w) => w.id !== exceptWidget).flatMap((w) => (Array.isArray(w.metric_ids) ? (w.metric_ids as number[]) : []));
+  const others = (data ?? []).filter((w) => w.id !== exceptWidget).flatMap((w) => widgetMetricIds(Array.isArray(w.metric_ids) ? (w.metric_ids as number[]) : [], w.settings as WidgetSettings | undefined));
   const distinct = new Set([...foreign, ...(await notOwn(actor.workspaceId, others))]);
   if (distinct.size > MAX_OFFERED_PER_DASHBOARD) throw new Refused(OFFERED_WORDS.perDashboard);
 }

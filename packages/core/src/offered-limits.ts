@@ -23,7 +23,6 @@ export const drawsOffered = (template: string): boolean => (OFFERED_VIEWS as rea
 
 /** The words said at the refusal or on the tile; none names a Metric, a Workspace or an id. */
 export const OFFERED_WORDS = {
-  view: "This view cannot show a Metric another Workspace offers. Pick another view, or one of your own Metrics.",
   perWidget: `Too many offered Metrics in this widget. Pick at most ${MAX_OFFERED_PER_WIDGET}.`,
   perDashboard: "Too many offered Metrics on this Dashboard",
   perDeck: "Too many offered Metrics in this Deck",

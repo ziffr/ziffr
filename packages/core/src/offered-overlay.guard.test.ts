@@ -40,11 +40,16 @@ describe("where the overlay of an Offered Metric may be used", () => {
   });
 
   it("the Workspace's own readers never import the overlay: the loaders and the Metric lists stay clean", () => {
-    const loaders = ["workspace-data.ts", "access.ts", "metrics.ts", "search.ts", "canvas-data.ts"].map((n) => join(root, "packages/core/src", n));
+    const loaders = ["workspace-data.ts", "access.ts", "metrics.ts", "search.ts"].map((n) => join(root, "packages/core/src", n));
     for (const f of loaders) {
-      let text = "";
-      try { text = readFileSync(f, "utf8"); } catch { continue; }
-      expect(text).not.toMatch(/offered-overlay/);
+      // A name that no longer exists must fail the test, not be skipped.
+      expect(readFileSync(f, "utf8")).not.toMatch(/offered-overlay/);
     }
+  });
+
+  it("only these files call the Deck's offered readers, whose result carries the overlay Metrics", () => {
+    const CALLERS = new Set(["offered-beyond.ts", "offered-copies.ts", "deck-read.ts", "snapshots.ts"].map((n) => `packages/core/src/${n}`));
+    const users = files().filter(({ text }) => /\b(offeredForDeck|offeredToKeep)\b/.test(text)).map(({ f }) => f);
+    expect(users.filter((f) => !CALLERS.has(f))).toEqual([]);
   });
 });

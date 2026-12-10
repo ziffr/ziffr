@@ -78,19 +78,17 @@ describe("the caps and the views", () => {
   it("refuses more than 12 offered Metrics in one Widget, in words, naming no Metric", async () => {
     const s = await withOffer();
     const ids = Array.from({ length: 13 }, (_, i) => 900_000_000 + i);
-    await expect(assertOfferedFit(s.mine, "number", ids, s.board)).rejects.toBeInstanceOf(Refused);
-    await expect(assertOfferedFit(s.mine, "number", ids.slice(0, 12), s.board)).resolves.toBeUndefined();
-  });
-
-  it("refuses a View that cannot draw an offered Metric", async () => {
-    const s = await withOffer();
-    await expect(assertOfferedFit(s.mine, "text" as never, [900_000_001], s.board)).rejects.toBeInstanceOf(Refused);
+    await expect(assertOfferedFit(s.mine, ids, s.board)).rejects.toBeInstanceOf(Refused);
+    await expect(assertOfferedFit(s.mine, ids.slice(0, 12), s.board)).resolves.toBeUndefined();
   });
 
   it("gives a too_many tile for every foreign id once a read exceeds its limit, without reading", async () => {
     const s = await withOffer();
     const tiles = await offeredTiles(s.mine, [s.metric.id], "member", 0);
     expect(tiles![s.metric.id]).toEqual({ state: "too_many" });
+    // Nobody outside the members is told that Offers exist: a Guest gets the one wording.
+    const guest = await s.person("guest");
+    expect((await offeredTiles(s.actor(guest, "guest"), [s.metric.id], "beyond", 0))![s.metric.id]).toEqual({ state: "not_available" });
   });
 
   it("refuses a Widget with more than 12 offered ids on read: no data, only a problem", async () => {

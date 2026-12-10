@@ -248,7 +248,7 @@ export async function saveDashboardText(actor: Actor, dashboardId: number, text:
 export async function placeWidget(actor: Actor, dashboardId: number, source: DropSource, pos?: { x: number; y: number }): Promise<number> {
   await assertCanEditDashboard(actor, dashboardId);
   const spec = await specFrom(actor, source);
-  await assertOfferedFit(actor, spec.template, widgetMetricIds(spec.metric_ids ?? [], spec.settings), dashboardId);
+  await assertOfferedFit(actor, widgetMetricIds(spec.metric_ids ?? [], spec.settings), dashboardId);
   await assertVisitorRoom(actor, dashboardId, spec.settings);
   // A dashboard that is shared shows only Metrics its recipients see (spec 0051, ticket 11).
   await visitorSharedStaysSeen(actor, "dashboard", dashboardId, widgetMetricIds(spec.metric_ids ?? [], spec.settings));
@@ -300,7 +300,7 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   if (patch.template && !newSettings && tagSourceId(cur.settings) && !takesTagSource({ template, settings: cur.settings })) throw new Refused("A widget that shows a Tag changes only to a view of a list of Metrics. Fix its list first.");
   if (tagged || (patch.template && !newSettings && tagSourceId(cur.settings))) metricIdsNow = [];
   if (metricIdsNow || newSettings) await assertSeesMetricsOrOffered(actor, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings));
-  if (metricIdsNow || newSettings || patch.template) await assertOfferedFit(actor, template, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings), cur.dashboard_id, cur.id);
+  if (metricIdsNow || newSettings || patch.template) await assertOfferedFit(actor, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings), cur.dashboard_id, cur.id);
   if (metricIdsNow || newSettings) await visitorSharedStaysSeen(actor, "dashboard", cur.dashboard_id, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings));
   if (newSettings) await assertVisitorRoom(actor, cur.dashboard_id, newSettings, id);
   const update: Record<string, unknown> = {};
