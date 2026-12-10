@@ -366,6 +366,10 @@ _Avoid_: Score in the UI, importance, news value
 Where an Edition puts a Metric: lead, story, brief, table or awaited.
 _Avoid_: Slot, position, rank
 
+**Pinned Analysis**:
+A Widget that keeps only the recipe of an analysis result (the Method, the Metrics it ran over, own or offered, and its settings) and works the answer out again whenever it is shown, drawn like the result on the Analysis Canvas. At most 12 offered Metrics per Widget, 60 per Dashboard and 50 inputs. If an Offer ends, the Metric drops out and the Widget says how many inputs remain; a Guest, a View Link or a key sees "Not available". Not a Finding, which keeps words and cannot hold offered numbers.
+_Avoid_: Saved result, frozen analysis
+
 **Pinned Dashboard**:
 A Dashboard a person keeps in the sidebar under Dashboards, for the ones they open every day. Pins are the person's own, per Workspace, at most eight, in the order they chose (by drag, or Move up and Move down). A pin never gives sight: a Dashboard that is no longer shared with the person drops out of their sidebar without a word. In the demo nothing can be pinned, except where visitors may change it: there a pin is kept in the visitor's own browser.
 _Avoid_: Favorite, bookmark, starred

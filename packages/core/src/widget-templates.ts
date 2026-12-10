@@ -55,6 +55,8 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
   story: { id: "story", label: "Finding: composed", blurb: "A frame around one or more panels: period bars, bridges, small multiples.", kind: "story", slots: one, size: { w: 8, h: 10 }, settings: { panels: [] } },
   // A View Design of the Workspace: its name, Slots and settings come from the design the widget carries (designTemplate).
   design: { id: "design", label: "View Design", blurb: "A View your Workspace added as a View Design.", kind: "metric", slots: one, size: { w: 6, h: 6 }, settings: {} },
+  // A pinned analysis (spec 0100 ticket 7b): made only by "Save as widget" on a result, which fills its recipe; it has no Slot to fill by hand.
+  analysis: { id: "analysis", label: "Pinned analysis", blurb: "The result of an analysis, worked out again each time it is opened.", kind: "analysis", slots: [], size: { w: 6, h: 9 }, settings: {} },
   canvas: { id: "canvas", label: "Free layout", blurb: "Place widgets, text, arrows and shapes freely, like on a slide.", kind: "layout", slots: [], size: { w: 8, h: 10 }, settings: {} },
   // A Note Widget: the person's own words (note-widget.ts). It reads no Metric, so it has no Slot.
   note: { id: "note", label: "Note widget", blurb: "Your own words, to explain your numbers.", kind: "note", slots: [], size: { w: 4, h: 5 }, settings: {} },
@@ -76,7 +78,8 @@ export const templatesFor = (hasBreakdown: boolean) => [...METRIC_TEMPLATES, ...
 /** The built-in templates offered to choose from to draw Metrics: every one but the stand-in for a Workspace's View
  * Design, which is offered by its own name (GLOSSARY: View Design), and the Note Widget, which draws none and is
  * offered by itself. */
-export const OFFERED_TEMPLATES = Object.values(TEMPLATES).filter((t) => t.id !== "design" && t.kind !== "slide" && t.kind !== "note" && t.kind !== "layout");
+// A pinned analysis is not offered here either: it is made from a result ("Save as widget" on the Analysis Canvas), with its recipe filled.
+export const OFFERED_TEMPLATES = Object.values(TEMPLATES).filter((t) => t.id !== "design" && t.id !== "analysis" && t.kind !== "slide" && t.kind !== "note" && t.kind !== "layout");
 
 /** Whether a view of this name exists. Only the list's own entries count: the name may come from a browser, and
  * "constructor" is `in` every object. */

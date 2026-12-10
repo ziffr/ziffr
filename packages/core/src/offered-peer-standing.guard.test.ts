@@ -30,6 +30,7 @@ describe("a Method over Offered Metrics (rank now, the peer standing when built)
   });
   it("has one reduced-result function, so a result is whole or \"Not available\", never the result with an input left out", () => {
     // Spec 0100 decision 13; the floor and the bands of spec 0097 Part B are the only reduction and are written once.
-    expect(analysisFiles.filter((f) => read(f).includes("reduceSlots(")).sort()).toEqual(["analysis-picker.ts", "offered-saved-analysis.ts"]);
+    // The pinned analysis (spec 0100 ticket 7b) calls the same function for a member's own pinned result; it adds no reduction of its own.
+    expect(analysisFiles.filter((f) => read(f).includes("reduceSlots(")).sort()).toEqual(["analysis-picker.ts", "offered-saved-analysis.ts", "pinned-analysis.ts"]);
   });
 });

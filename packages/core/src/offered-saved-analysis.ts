@@ -19,6 +19,9 @@ export const inputsUsedNote = (used: number, picked: number): string => `${used}
 /** Said at "Keep as a Finding" over a result that reads an Offered Metric (spec 0100 decision 14). */
 export const FINDING_OFFERED_REFUSED = "This uses numbers offered by another Workspace, so it can't be kept as a Finding. Pin the analysis as a Widget instead, or run it again here.";
 
+/** What a saved or pinned analysis says when too few inputs remain: the same words for a withdrawn Offer, a deleted Metric and one never served (spec 0100 decision 14). */
+export const NOT_AVAILABLE_SAVED = "Not available";
+
 /** The words that say a result cannot be kept as a Finding, or null: it applies when any input is an Offered Metric. */
 export const findingRefusal = (inputs: { offered: boolean }[]): string | null => (inputs.some((i) => i.offered) ? FINDING_OFFERED_REFUSED : null);
 

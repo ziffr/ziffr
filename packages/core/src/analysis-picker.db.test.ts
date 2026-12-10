@@ -150,9 +150,14 @@ describe("running a picked Method", () => {
     expect(moves.ok && moves.recipe?.steps[0].fn).toBe("fit");
     const reach = await runPicker(t.as, { entry: "reach-target", slots: { metric: [t.revenue.id] } });
     expect(reach.ok && reach.widget).toEqual({ template: "forecast", metricIds: [t.revenue.id], showTarget: true });
-    // A look ahead the widget does not take is not saved as one that shows a different Takeaway.
+    // A look ahead the forecast widget does not take is kept with the pin as an Analysis Widget that runs the Method again (spec 0100).
     const ahead = await runPicker(t.as, { entry: "reach-target", slots: { metric: [t.revenue.id] }, settings: { ahead: 2 } });
-    expect(ahead.ok && ahead.widget).toBeNull();
+    expect(ahead.ok && ahead.widget).toEqual({
+      template: "analysis",
+      metricIds: [t.revenue.id],
+      showTarget: false,
+      analysis: { entry: "reach-target", settings: { ahead: 2 }, slots: { metric: [t.revenue.id] } },
+    });
   });
 
   it("refuses a Metric the person may not see in the very words it uses for one that does not exist", async () => {

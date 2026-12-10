@@ -8,7 +8,7 @@ import type { Actor } from "./actor";
 import { track } from "./analytics";
 import { seriesFor, visibleMetricIds } from "./access";
 import { explainedFirst } from "./canvas-roles";
-import { FINDING_OFFERED_REFUSED, findingRefusal, inputsUsedNote, reduceSlots } from "./offered-saved-analysis";
+import { FINDING_OFFERED_REFUSED, NOT_AVAILABLE_SAVED, findingRefusal, inputsUsedNote, reduceSlots } from "./offered-saved-analysis";
 import { NO_LONGER_AVAILABLE, OFFERED_INPUT_REFUSED, cutOffered, isOfferedInput, offeredForPicker, offeredOnMyCanvas, offeredRefusal, windowNotes } from "./offered-canvas";
 import { yearStartOf } from "./fiscal-year";
 import { questionFor, sentenceFor, type Picked } from "./method-picker-names";
@@ -18,6 +18,7 @@ import { exampleRun, type Example } from "./method-picker-example";
 import { shortWords, type History } from "./method-picker-short";
 import { readSettings, readSlotIds, recipeFileOf, runEntry, type PickWorld } from "./method-picker-run";
 import { pasteMetrics } from "./paste-values";
+import type { PinnedRecipe } from "./pinned-analysis";
 import { endsOf } from "./takeaways/forecast";
 import type { AnalysisRecipe2 } from "./analysis-recipe";
 import { seriesBy, type Resolver } from "./display-periods";
@@ -36,8 +37,7 @@ export const MOST_POINTS = 1000;
 /** What a person is told for an id that is not theirs to use: the same words whether the Metric is hidden or does not exist. */
 export const NOT_AVAILABLE = "One of those Metrics is not available to you.";
 
-/** What a saved analysis says when too few inputs remain: the same words for a withdrawn Offer, a deleted Metric and one never served (spec 0100 decision 14). */
-export const NOT_AVAILABLE_SAVED = "Not available";
+export { NOT_AVAILABLE_SAVED };
 
 /** A Metric on the canvas as the list shows it: its name and period, nothing else. */
 export type CanvasMetric = { id: number; name: string; period: Span };
@@ -74,9 +74,14 @@ export type ShortView = { words: string; metric: { id: number; name: string; slu
 /** The list: the canvas Metrics the person sees, and the groups of entries. */
 export type PickerList = { canvas: CanvasMetric[]; /** Why there is no list, in words, where there is a reason. */ notice?: string; groups: { want: string; question: string; entries: EntryView[] }[] };
 
+/** The Widget that keeps a result: the forecast or correlation View where one draws the very same Takeaway over own Metrics, else a pinned
+ * analysis (spec 0100 ticket 7b), which stores only the recipe and works the result out again on every read, for any Method and any
+ * Metric, own or offered. `analysis` is present for the second kind. */
+export type PinnableWidget = { template: "forecast" | "correlation" | "analysis"; metricIds: number[]; showTarget: boolean; analysis?: PinnedRecipe; /** True when an input is an Offered Metric: the screen then names the widget by the generic question, never by a Metric's name. */ offered?: true };
+
 /** The result of running an entry: a Takeaway, or why it could not be asked for. */
 export type PickerRun =
-  | { ok: true; entry: EntryId; takeaway: Takeaway; recipe: AnalysisRecipe2 | null; widget: { template: "forecast" | "correlation"; metricIds: number[]; showTarget: boolean } | null; /** Why this result cannot be kept as a Finding, said at the Save button; absent when it can (spec 0100 decision 14). */ keepRefused?: string }
+  | { ok: true; entry: EntryId; takeaway: Takeaway; recipe: AnalysisRecipe2 | null; widget: PinnableWidget | null; /** Why this result cannot be kept as a Finding, said at the Save button; absent when it can (spec 0100 decision 14). */ keepRefused?: string }
   | { ok: false; message: string };
 
 // The ids a browser sent for a canvas: whole positive numbers, at most MOST_PICKED, each once, in the order sent.
@@ -254,8 +259,17 @@ export async function runPicker(actor: Actor, request: unknown, opts: { /** A sa
     recipe: recipeFileOf(entry, slots.held?.length, slots.drivers?.length),
     // Judged on the inputs picked, not only on those left after a reduction: a result that dropped an offered input is no less offered.
     ...(usedNotes.length > 0 || findingRefusal(used.map((m) => ({ offered: isOfferedInput(m) }))) ? { keepRefused: FINDING_OFFERED_REFUSED } : {}),
-    widget: entry.widget && settings.settings.ahead === undefined && !used.some(isOfferedInput) ? { template: entry.widget, metricIds: main, showTarget: entry.id === "reach-target" } : null,
+    widget: pinnable(entry, slotIds.ids, settings.settings, main, used.some(isOfferedInput)),
   };
+}
+
+// The Widget that keeps this result. The built-in forecast and correlation Views keep their own for a run over own Metrics with nothing
+// they cannot show; every other run, and every run over an Offered Metric, is a pinned analysis. The recipe is what was picked, not what
+// a saved run reduced it to.
+function pinnable(entry: PickerEntry, slots: Record<string, number[]>, settings: Record<string, number | string>, main: number[], offered: boolean): PinnableWidget {
+  if (entry.widget && settings.ahead === undefined && !offered) return { template: entry.widget, metricIds: main, showTarget: entry.id === "reach-target" };
+  const ids = [...new Set(Object.values(slots).flat())];
+  return { template: "analysis", metricIds: ids, showTarget: false, analysis: { entry: entry.id, slots, settings }, ...(offered ? { offered: true as const } : {}) };
 }
 
 /** An example of one question, or why there is none. */

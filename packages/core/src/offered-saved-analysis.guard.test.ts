@@ -22,8 +22,8 @@ const mentioning = (needle: string) => files.filter((f) => read(f).includes(need
 
 describe("the one function that may return a reduced result", () => {
   it("is reduceSlots, called only by the Method picker, and only its own file words the count", () => {
-    expect(mentioning("reduceSlots(")).toEqual(["analysis-picker.ts", "offered-saved-analysis.ts"]);
-    expect(mentioning("inputsUsedNote(")).toEqual(["analysis-picker.ts"]);
+    expect(mentioning("reduceSlots(")).toEqual(["analysis-picker.ts", "offered-saved-analysis.ts", "pinned-analysis.ts"]);
+    expect(mentioning("inputsUsedNote(")).toEqual(["analysis-picker.ts", "pinned-analysis.ts"]);
     expect(mentioning("inputs used.")).toEqual(["offered-saved-analysis.ts"]);
   });
   it("is reached in the picker only after the person's own canvas rows were checked, and only for a saved run", () => {
@@ -31,6 +31,17 @@ describe("the one function that may return a reduced result", () => {
     const at = src.indexOf("reduceSlots(entry.slots");
     expect(at).toBeGreaterThan(src.indexOf("offeredOnMyCanvas(actor, missing)"));
     expect(src.slice(at - 400, at)).toContain("opts.saved");
+  });
+});
+
+describe("a pinned analysis", () => {
+  it("drops an input only when its own tile says the Offer ended, which offeredTiles sets for a member alone (never a Guest, key, link or Snapshot copy)", () => {
+    // readPinned reduces slots only for the ids it is given; the screen builds that set from `no_longer_available` tiles and nothing else.
+    const body = readFileSync(`${__dirname}/../../../apps/web/src/views/analysis-body.tsx`, "utf8");
+    const at = body.indexOf("droppable");
+    expect(at).toBeGreaterThan(-1);
+    expect(body.match(/new Set\(/g)?.length).toBe(1);
+    expect(body.slice(body.indexOf("new Set(") - 300, body.indexOf("new Set(") + 200)).toContain('state === "no_longer_available"');
   });
 });
 

@@ -16,6 +16,8 @@ const ALLOWED = new Set([
   "packages/core/src/offered-copies.ts", // the Deck draw
   "packages/core/src/offered-canvas.ts", // the Analysis input adapter
   "apps/web/src/views/widget-body.tsx", // the Widget body
+  "apps/web/src/views/analysis-body.tsx", // the Widget body of a pinned Analysis: overlays the same scoped copy
+  "packages/core/src/pinned-analysis.ts", // runs a pinned Analysis on that copy; only tells an offered key from an own one
 ]);
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {

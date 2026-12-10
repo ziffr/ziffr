@@ -305,7 +305,7 @@ describe("the foreign keys of offered_canvas leave every other embed unambiguous
 });
 
 describe("analyses over an Offered Metric (spec 0100 ticket 6)", () => {
-  it("reads it through one adapter: named by its source, cut to 120 values with a note, what-if refused in words that name nothing, a Guest gets nothing", async () => {
+  it("reads it through one adapter: named by its source, cut to 120 values with a note, what-if runs too, a Guest gets nothing", async () => {
     const s = await live();
     for (let i = 0; i < 130; i++) await s.src.value(s.metric.id, new Date(Date.UTC(2015, i, 1)).toISOString().slice(0, 10), 100 + i);
     await canvasAdd(s.mine, [s.metric.id]);
@@ -315,26 +315,23 @@ describe("analyses over an Offered Metric (spec 0100 ticket 6)", () => {
     expect(list.groups.flatMap((g) => g.entries).find((e) => e.id === "what-if")!.fit.ok).toBe(false);
     const run = await runPicker(s.mine, { entry: "usual", slots: { metric: [s.metric.id] } });
     expect(run.ok && run.takeaway.notes.join(" ")).toContain("latest 120 values only");
-    // Refused for what-if, by words that name neither the Metric nor the Workspace.
+    // What-if is no longer refused for an offered input (spec 0100 decision 4, amended 2026-12-10): it keeps its assumptions in the run.
     const own = await s.ownMetric();
-    const refused = await runPicker(s.mine, { entry: "what-if", slots: { metric: [s.metric.id], others: [own.id] }, settings: { percent: 10 } });
-    expect(refused.ok).toBe(false);
-    expect(JSON.stringify(refused)).toContain("assumptions of its own");
-    expect(JSON.stringify(refused)).not.toContain(SECRET_NAME);
-    expect(JSON.stringify(refused)).not.toContain("Canvas source dept");
+    const whatIf = await runPicker(s.mine, { entry: "what-if", slots: { metric: [s.metric.id], others: [own.id] }, settings: { percent: 10 } });
+    expect(JSON.stringify(whatIf)).not.toContain("assumptions of its own");
     // A Guest reads nothing offered, in the words for a Metric that does not exist.
     const guest = s.actor(await s.person("guest"), "guest");
     expect(await runPicker(guest, { entry: "usual", slots: { metric: [s.metric.id] } })).toEqual({ ok: false, message: NOT_AVAILABLE });
   });
 
-  it("gives no widget to save for a run over an offered input, refuses to save one by a crafted call, and treats a key's creator as nobody for offered numbers", async () => {
+  it("gives a pinned analysis to save for a run over an offered input, refuses a View that keeps assumptions by a crafted call, and treats a key's creator as nobody for offered numbers", async () => {
     const s = await live();
     await canvasAdd(s.mine, [s.metric.id]);
     const run = await runPicker(s.mine, { entry: "forecast", slots: { metric: [s.metric.id] } });
-    expect(run.ok && run.widget).toBeNull();
+    expect(run.ok && run.widget?.template).toBe("analysis"); // the recipe, not a forecast View, over an offered input
     const own = await s.ownMetric();
     const pair = await runPicker(s.mine, { entry: "correlation", slots: { first: [s.metric.id], second: [own.id] } });
-    expect(pair.ok && pair.widget).toBeNull();
+    expect(pair.ok && pair.widget?.template).toBe("analysis");
     await expect(saveToPool(s.mine, { type: "spec", template: "forecast", metricIds: [s.metric.id], settings: {} }, "Mine")).rejects.toThrow(/assumptions of its own/);
     await expect(saveToPool(s.mine, { type: "spec", template: "correlation", metricIds: [own.id, s.metric.id], settings: {} }, "Mine")).rejects.toThrow(/needs more than an offer carries/);
     // Control: an own Metric still saves, and so does an offered one in a View that may draw it.
