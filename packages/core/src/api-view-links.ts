@@ -4,7 +4,7 @@
 // creator's role may share. A key makes, lists and revokes View Links to dashboards its creator owns, through the same
 // functions the web app uses, so only Metrics the creator sees go out. The secret of a link is in the one answer that
 // makes it and nowhere else: lists carry ids, labels and ends, never the link or its token. Decks are not reachable.
-import { assertCan, assertScope, Forbidden, Refused, type Actor, type KeyActor, creatorOf } from "./actor";
+import { assertCan, assertScope, Forbidden, Refused, type KeyActor, creatorOf } from "./actor";
 import { Unusable } from "./api-dashboards";
 import { db } from "./db";
 import { hashToken } from "./link-token";

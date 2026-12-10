@@ -15,7 +15,7 @@
 // The Asking Schedule (spec 0035, when the Workflow asks: an hour and the days) is a field of the Workflow like the
 // others and is checked by the same function as in the editor; it names nobody, so it needs no scope of its own.
 import { openWorkflowRow } from "./workflow-rows";
-import { assertCan, assertScope, Forbidden, type Actor, type KeyActor, creatorOf } from "./actor";
+import { assertCan, assertScope, Forbidden, type KeyActor, creatorOf } from "./actor";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
 import { getMetrics } from "./workspace-data";

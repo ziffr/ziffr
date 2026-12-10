@@ -7,7 +7,7 @@
 // the Approver the Workflow names approves. A key acts only for its creator; an Action the creator may not read, or
 // one of another Workspace, answers like one that does not exist (Forbidden, so the API says 404). Every change
 // is written through changeActionState with the source "api" or "mcp", so each sends one Webhook event.
-import { assertScope, Forbidden, type Actor, type KeyActor, creatorOf } from "./actor";
+import { assertScope, Forbidden, type KeyActor, creatorOf } from "./actor";
 import { getGroups, peopleFor, systemTextFor, threadReader, visibleMetricIds } from "./access";
 import { db } from "./db";
 import { markTaskDone, reply, setActionStatus } from "./questions";
