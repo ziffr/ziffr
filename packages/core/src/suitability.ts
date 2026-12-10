@@ -410,8 +410,9 @@ function lastDigit(values: readonly number[]): Fraction {
  * line, so c = Σ s·y ÷ Σ s² on what is left), and the split with the smallest sum of squared misses wins (the earliest on a
  * tie). `big` says the step is `SUITABILITY.shift.misses` typical misses or more, decided exactly as (n − 3) · c² ≥ 9 · SSE
  * (the typical miss is s = √(SSE ÷ (n − 3))); `misses` is the step in typical misses. A step no larger than the last digit the
- * values are written to is never `big`: it is what rounding does to a straight line (whole numbers falling from 40 to 6 repeat a value
- * now and then, so a line and a step of 1 fit them exactly, which would count the misses as none at all). Null for fewer than 8
+ * values are written to is not `big` where the line moves at least two digits over the series: it is what rounding does to a straight
+ * line (whole numbers falling from 40 to 6 repeat a value now and then, so a line and a step of 1 fit them exactly, which would count the
+ * misses as none at all). A flat count that goes from 1 to 2 has no such line and stays `big`. Null for fewer than 8
  * values or a best split with no step (c = 0). */
 export function levelShift(points: Point[], span: Span): { index: number; period: string; step: number; misses: number; big: boolean } | null {
   const rows = read(points);
@@ -432,7 +433,13 @@ export function levelShift(points: Point[], span: Span): { index: number; period
   if (best.c.num === ZERO) return null;
   const [c2, sse] = [mul(best.c, best.c), best.sse];
   const digit = lastDigit(rows.map((r) => nearest(r.value)));
-  const big = cmp(mul(whole(n - 3), c2), mul(whole(SUITABILITY.shift.misses ** 2), sse)) >= 0 && cmp(c2, mul(digit, digit)) > 0;
+  // Rounding only where the step is no larger than the last digit and the straight line moves at least two digits over the series
+  // (|slope| · span ≥ 2 digits): there the values repeat and jump by a digit now and then. A flat count that goes from 1 to 2 is a real step.
+  const [mx, my] = [div(total(xs), whole(n)), div(total(rows.map((r) => r.value)), whole(n))];
+  const dx = xs.map((x) => sub(x, mx));
+  const drift = mul(div(total(dx.map((d, i) => mul(d, sub(rows[i].value, my)))), total(dx.map((d) => mul(d, d)))), sub(xs[n - 1], xs[0]));
+  const onlyRounding = cmp(c2, mul(digit, digit)) <= 0 && cmp(mul(drift, drift), mul(whole(4), mul(digit, digit))) >= 0;
+  const big = cmp(mul(whole(n - 3), c2), mul(whole(SUITABILITY.shift.misses ** 2), sse)) >= 0 && !onlyRounding;
   // The typical miss is 0 for a perfect step on a line: the step is then beyond any count of misses.
   const misses = sse.num === ZERO ? Infinity : Math.sqrt(nearest(div(mul(whole(n - 3), c2), sse)));
   return { index: best.index, period: rows[best.index].period, step: nearest(best.c), misses, big };

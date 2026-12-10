@@ -7,7 +7,7 @@ import { forecastTakeaway } from "../takeaways/forecast";
 import { SEASON_LENGTH } from "../suitability";
 import { metric } from "../test/fixtures";
 import type { Point } from "../types";
-import { bestForecast, forecastBounds, withTakeawayBand } from "./forecast-choice";
+import { bestForecast, withTakeawayBand } from "./forecast-choice";
 
 const fixture = JSON.parse(readFileSync(new URL("../test/reference/fixtures/forecast.json", import.meta.url), "utf8"));
 const euro = metric({ slug: "revenue", name: "Revenue", unit: "€", unit_position: "after", decimals: 0, period: "month" });
@@ -21,8 +21,7 @@ describe("the band of a forecast chart", () => {
       const take = forecastTakeaway(euro, points, ctx);
       const best = bestForecast(points, "month", SEASON_LENGTH.month);
       if (take.kind !== "answer" || !best) continue;
-      // The bounds the Metric has (an added-up amount that never went below 0) are part of the range the words state.
-      const band = withTakeawayBand(best.points, forecastBounds(euro, points.map((p) => p.value)));
+      const band = withTakeawayBand(best.points);
       const last = band[band.length - 1];
       expect(last.lo, name).toBe(take.range!.lo);
       expect(last.hi, name).toBe(take.range!.hi);

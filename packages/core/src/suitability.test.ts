@@ -11,9 +11,10 @@ import { SEASON_LENGTH, SUITABILITY, checkSuitability, driversAllowed, levelShif
 import { fractionOf } from "./exact";
 import { metric } from "./test/fixtures";
 import { referencePearson } from "./test/reference/analyses";
+import { referenceRoundingOnly } from "./test/reference/forecast";
 import { dayOf, monthsLater, textOf } from "./test/reference/calendar";
 import { runs } from "./test/reference/check";
-import { compareExact, exactOf, fraction, type Exact } from "./test/reference/exact";
+import { compareExact, exactOf, fraction, placesOf, type Exact } from "./test/reference/exact";
 import { referenceFarOff, referenceGaps, referenceMad, referenceMedian, referenceRuns, referenceRunsTail, referenceSeasonDifference, referenceSkewSquared, referenceSpearman, referenceStep, referenceTooFlat } from "./test/reference/suitability";
 import type { Point } from "./types";
 
@@ -646,9 +647,15 @@ describe("level shifts", () => {
           expect(found!.index).toBe(best.k);
           nearestTo(found!.step, best.f.c);
           const lhs = timesExact(fraction(BigInt(vs.length - 3), 1n), timesExact(best.f.c, best.f.c));
-          // Big: the step is 3 typical misses or more, and larger than the last digit the values are written to (1 for whole numbers).
+          // Big: the step is 3 typical misses or more, unless it is only rounding: no larger than the last digit the values are written
+          // to (read from the values) while the line moves two digits or more over the series (the reference's rule, written apart).
           const bySize = compareExact(lhs, timesExact(fraction(9n, 1n), best.f.sse)) >= 0;
-          expect(found!.big).toBe(bySize && compareExact(timesExact(best.f.c, best.f.c), fraction(1n, 1n)) > 0);
+          const places = Math.max(...vs.map((v) => placesOf(exactOf(v)) ?? 0));
+          const [n, mx, my] = [vs.length, (vs.length - 1) / 2, vs.reduce((a, b) => a + b, 0) / vs.length];
+          const [sxy, sxx] = [vs.reduce((a, v, i) => a + (i - mx) * (v - my), 0), vs.reduce((a, _v, i) => a + (i - mx) ** 2, 0)];
+          const drift = (sxy / sxx) * (n - 1);
+          const stepSq = Number(best.f.c.num * best.f.c.num) / Number(best.f.c.den * best.f.c.den);
+          expect(found!.big).toBe(bySize && !referenceRoundingOnly(Math.sqrt(stepSq), drift, places));
         }
       }),
       { numRuns, seed },
@@ -664,6 +671,8 @@ describe("level shifts", () => {
     }
     // The same line to one decimal has a last digit of 0.1: a step of 1 is then large, and still found.
     expect(levelShift(at([...Array.from({ length: 8 }, (_, i) => 10 + 0.1 * (i % 2)), ...Array.from({ length: 8 }, (_, i) => 11 + 0.1 * (i % 2))]), "month")!.big).toBe(true);
+    // A real step in a small count is not rounding: six months of 1, then six of 2, nothing else on it, is big (the line has no slope to make rounding).
+    expect(levelShift(at([...Array(6).fill(1), ...Array(6).fill(2)]), "month")).toMatchObject({ step: 1, big: true, misses: Infinity });
     // A step of 5 in whole numbers is larger than the last digit and big against the scatter.
     expect(levelShift(at([0, 1, 0, 1, 0, 1, 0, 1, 5, 6, 5, 6, 5, 6, 5, 6]), "month")!.big).toBe(true);
   });

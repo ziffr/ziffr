@@ -2,4 +2,4 @@
 "@ziffr/web": patch
 ---
 
-A forecast no longer shows a value the Metric cannot take: the range of a count or an amount that has never been negative stops at 0, a percentage stays within 0 to 100 %, and a line says "cannot go below 0, so the range stops there". Where the expected value itself would be impossible, Ziffr says there is no forecast for that date. The chart draws the same cut range. A straight falling line written in whole numbers is also no longer said to have "changed level" because of rounding.
+A forecast whose range goes below 0 (or above 100 % for a percentage) now says so in a plain line when the Metric has never been there ("The range goes below 0. Profit has never been below 0."). The range itself is shown as worked out and the forecast is never refused for it, because a Metric that has not been negative can become so. A flat count that really doubles (six months of 1, then six of 2) is again said to have changed level, while a straight falling line in whole numbers is not.

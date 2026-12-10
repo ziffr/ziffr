@@ -42,42 +42,22 @@ export function bestForecast(all: Point[], span: Span, season: number, opts: { h
   return { method: "holt", choice, points: fc.points.map((p, i) => ({ ...p, sd: Math.sqrt(nearest(times(fc.meanSquare, holtSpreadFactor(i + 1)))) })), trendPerPeriod: fc.trendPerPeriod, sd: fc.sd };
 }
 
-/** What a forecast cannot go beyond: the lowest and the highest value the Metric can take, or null where it has no such end. */
-export type ForecastBounds = { lo: number | null; hi: number | null };
-
 /**
- * What a Metric cannot be, read from how it is kept and what it has been (a Metric has no "cannot be negative" setting): a percentage
- * (format percent, or the unit %) lies from 0 to 100, a Metric added up over a period (aggregation sum) is 0 or more. Each end holds
- * only where no recorded value ever broke it, so a Metric that can be negative, or can pass 100, is never cut. An average or a last
- * value says nothing about what it cannot be. Pure.
+ * The forecast's points with the band the Takeaway states: the value and the range it is likely between (80 %, `Z80` spreads either side),
+ * the very range forecastTakeaway writes for the same period. A chart draws this band, so that no screen shows one range in the picture and
+ * another in the words. (The points' own `lo` and `hi` are a wider 95 % band, kept for the checks that compare ranges with each other.)
  */
-export function forecastBounds(metric: { format?: string; unit?: string; aggregation?: string }, values: readonly number[]): ForecastBounds {
-  const none: ForecastBounds = { lo: null, hi: null };
-  if (values.length === 0) return none;
-  const [least, most] = [Math.min(...values), Math.max(...values)];
-  if (metric.format === "percent" || metric.unit === "%") return { lo: least >= 0 ? 0 : null, hi: most <= 100 ? 100 : null };
-  if (metric.aggregation === "sum") return { lo: least >= 0 ? 0 : null, hi: null };
-  return none;
-}
-
-/** Whether a value is beyond a bound (below its lowest or above its highest). */
-export const beyond = (value: number, bounds: ForecastBounds): "below" | "above" | null => (bounds.lo !== null && value < bounds.lo ? "below" : bounds.hi !== null && value > bounds.hi ? "above" : null);
-
-/**
- * The range a forecast states for one value: `Z80` spreads either side (the 80 % range), cut at the bounds, and never leaving the value out.
- * The Takeaway's sentence and every chart take it from here, so one range in the picture and in the words.
- */
-export function bandOf(value: number, sd: number, bounds: ForecastBounds = { lo: null, hi: null }): { lo: number; hi: number } {
-  const [lo, hi] = [value - Z80 * sd, value + Z80 * sd];
-  return { lo: bounds.lo === null ? lo : Math.min(value, Math.max(lo, bounds.lo)), hi: bounds.hi === null ? hi : Math.max(value, Math.min(hi, bounds.hi)) };
+export function withTakeawayBand<P extends { value: number; sd: number }>(points: readonly P[]): (P & { lo: number; hi: number })[] {
+  return points.map((p) => ({ ...p, lo: p.value - Z80 * p.sd, hi: p.value + Z80 * p.sd }));
 }
 
 /**
- * The forecast's points with the band the Takeaway states: the value and the range it is likely between (80 %, `Z80` spreads either side,
- * cut at the `bounds` the Metric has), the very range forecastTakeaway writes for the same period. A chart draws this band, so that no
- * screen shows one range in the picture and another in the words. (The points' own `lo` and `hi` are a wider 95 % band, kept for the
- * checks that compare ranges with each other.)
+ * Where a forecast's range goes past a bound that the recorded values never passed: below 0 (any Metric) or, for a percentage, above 100.
+ * This is only said, never acted on: a Metric has no setting for what it cannot be, and "no value was ever below 0" does not mean none can
+ * be (profit, margins and growth rates go negative; a growth rate passes 100 %). The range itself is left as worked out. Pure.
  */
-export function withTakeawayBand<P extends { value: number; sd: number }>(points: readonly P[], bounds?: ForecastBounds): (P & { lo: number; hi: number })[] {
-  return points.map((p) => ({ ...p, ...bandOf(p.value, p.sd, bounds) }));
+export function rangeCrossings(values: readonly number[], range: { lo: number; hi: number }, percent: boolean): { below: boolean; above: boolean } {
+  let [least, most] = [Infinity, -Infinity];
+  for (const v of values) [least, most] = [Math.min(least, v), Math.max(most, v)];
+  return { below: range.lo < 0 && least >= 0, above: percent && range.hi > 100 && most <= 100 };
 }

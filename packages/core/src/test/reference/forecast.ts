@@ -216,27 +216,18 @@ export function referenceHoltFactorClosed(h: number): Exact {
   return factor;
 }
 
-// What a forecast cannot go beyond (issue #2489), derived apart from methods/forecast-choice.ts: the rule is written as the walk a person
-// would do on paper (look at what was recorded, then at where the range ends), not as the code's clamps.
-/** The ends a Metric cannot pass, from how it is kept and the values ever recorded: a share (percent) 0 and 100, an added-up count 0, each only if no value ever broke it. */
-export function referenceEnds(kind: "share" | "sum" | "other", recorded: readonly number[]): { floor: number | null; ceiling: number | null } {
-  if (kind === "other" || recorded.length === 0) return { floor: null, ceiling: null };
-  const brokeFloor = recorded.some((v) => v < 0);
-  const brokeCeiling = recorded.some((v) => v > 100);
-  if (kind === "sum") return { floor: brokeFloor ? null : 0, ceiling: null };
-  return { floor: brokeFloor ? null : 0, ceiling: brokeCeiling ? null : 100 };
+// Where a forecast's range crosses a bound its history never crossed (issue #2489), derived apart from methods/forecast-choice.ts: the
+// walk a person would do on paper, looking at every recorded value in turn. Nothing is a bound the Metric "cannot" pass; this only names a crossing.
+/** What a note says of a range from `low` to `high`: it goes below 0 (any Metric), or above 100 (a percentage), where no recorded value did. */
+export function referenceCrossings(recorded: readonly number[], low: number, high: number, isShare: boolean): { below: boolean; above: boolean } {
+  let everBelow = false;
+  let everAbove = false;
+  for (const v of recorded) {
+    if (v < 0) everBelow = true;
+    if (v > 100) everAbove = true;
+  }
+  return { below: low < 0 && !everBelow, above: isShare && high > 100 && !everAbove };
 }
 
-/** The range stated for a forecast value: 1.2816 spreads either side, then cut where it passes an end. A value beyond an end has no range (null): the forecast is refused. */
-export function referenceRange(value: number, spread: number, ends: { floor: number | null; ceiling: number | null }): { low: number; high: number } | null {
-  if (ends.floor !== null && value < ends.floor) return null;
-  if (ends.ceiling !== null && value > ends.ceiling) return null;
-  let low = value - Z80 * spread;
-  let high = value + Z80 * spread;
-  if (ends.floor !== null && low < ends.floor) low = ends.floor;
-  if (ends.ceiling !== null && high > ends.ceiling) high = ends.ceiling;
-  return { low, high };
-}
-
-/** The step of a straight line written to a last digit: a step is only a step if it is larger than the place the values are rounded to (here the digit is given, from the number of decimals). */
-export const referenceBigEnough = (step: number, decimals: number): boolean => Math.abs(step) > 10 ** -decimals + 1e-12;
+/** Whether a step of a line is only what rounding does: no larger than the last digit (from the number of decimals), on a line that moves at least two digits over the whole series. */
+export const referenceRoundingOnly = (step: number, drift: number, decimals: number): boolean => Math.abs(step) <= 10 ** -decimals + 1e-12 && Math.abs(drift) >= 2 * 10 ** -decimals - 1e-12;

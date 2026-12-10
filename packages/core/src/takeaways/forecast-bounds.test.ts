@@ -1,17 +1,16 @@
-// A forecast's expected value and range respect what the Metric cannot be (GLOSSARY: Takeaway; issue #2489): a count or an amount added up
-// over a period never shows below 0 when none of its values ever did, a percentage never outside 0 to 100 when none of its values ever was.
-// The range is cut at the bound and says so, or the forecast is refused where the expected value itself crosses. Seeded, no database.
+// A forecast's range is never cut and never refused on the evidence that no recorded value broke a bound (GLOSSARY: Takeaway; issue #2489,
+// review of PR #2510): "never was below 0" is not "cannot be". The range is shown as worked out, and a plain note says where it crosses
+// 0 (or 100 for a percentage) that the history never crossed. Seeded, no database.
 import { describe, expect, it } from "vitest";
-import { Z80 } from "../methods/normal-curve";
-import { bandOf, beyond, forecastBounds, withTakeawayBand } from "../methods/forecast-choice";
-import { referenceBigEnough, referenceEnds, referenceRange } from "../test/reference/forecast";
+import { rangeCrossings } from "../methods/forecast-choice";
+import { referenceCrossings, referenceRoundingOnly } from "../test/reference/forecast";
 import { levelShift } from "../suitability";
 import { metric, months } from "../test/fixtures";
 import type { Point } from "../types";
 import { forecastTakeaway } from "./forecast";
 
 const ctx = { style: "1,234.5" as const };
-const count = metric({ slug: "tickets", name: "Tickets", unit: "", unit_position: "after", format: "number", decimals: 0, aggregation: "sum", polarity: "lower", target_min: null, target_max: 5 });
+const count = metric({ slug: "profit", name: "Profit", unit: "", unit_position: "after", format: "number", decimals: 0, aggregation: "sum", polarity: "higher", target_min: null, target_max: null });
 const share = metric({ slug: "share", name: "Share", unit: "%", unit_position: "after", format: "percent", decimals: 1, aggregation: "average", polarity: "higher", target_min: 90, target_max: null });
 const free = metric({ slug: "margin", name: "Margin", unit: "€", unit_position: "after", format: "currency", decimals: 0, aggregation: "average", polarity: "higher", target_min: null, target_max: null });
 
@@ -29,11 +28,6 @@ function seeded(seed: number) {
   return { uniform, normal };
 }
 
-/** Falling counts, 40 down to 6 over 26 months with a little noise (the series of the review). */
-const falling = (seed: number): Point[] => {
-  const r = seeded(seed);
-  return months("2022-01", Array.from({ length: 26 }, (_, i) => Math.max(0, Math.round(40 - (34 * i) / 25 + r.normal() * 1.5))));
-};
 /** A share rising to 99.8 % over 26 months. */
 const rising = (seed: number): Point[] => {
   const r = seeded(seed);
@@ -43,89 +37,98 @@ const answer = (t: ReturnType<typeof forecastTakeaway>) => {
   expect(t.kind).toBe("answer");
   return t;
 };
+const NOTE_BELOW = /The range goes below 0\. Profit has never been below 0\./;
+const noteOf = (t: ReturnType<typeof forecastTakeaway>) => t.notes.join(" ");
 
-describe("what a Metric cannot be", () => {
-  it("is 0 for an added-up count or amount that never was below it, 0 and 100 for a percentage that never left them, else nothing", () => {
-    expect(forecastBounds(count, [40, 6, 0])).toEqual({ lo: 0, hi: null });
-    expect(forecastBounds(count, [40, 6, -1])).toEqual({ lo: null, hi: null });
-    expect(forecastBounds(share, [0, 50, 99.8])).toEqual({ lo: 0, hi: 100 });
-    expect(forecastBounds(share, [-5, 50, 99.8])).toEqual({ lo: null, hi: 100 });
-    expect(forecastBounds(share, [0, 50, 112])).toEqual({ lo: 0, hi: null });
-    expect(forecastBounds({ ...count, format: "number", unit: "%", aggregation: "last" }, [1, 2])).toEqual({ lo: 0, hi: 100 });
-    // An average, a last value or a Metric with no unit of its own says nothing about what it cannot be.
-    expect(forecastBounds(free, [3, 4, 5])).toEqual({ lo: null, hi: null });
-    expect(forecastBounds(count, [])).toEqual({ lo: null, hi: null });
-  });
-  it("cuts the band at a bound and never moves the expected value", () => {
-    const band = withTakeawayBand([{ value: 2, sd: 3 }, { value: 50, sd: 3 }], { lo: 0, hi: null });
-    expect(band.map((p) => [p.value, p.lo, p.hi])).toEqual([[2, 0, 2 + Z80 * 3], [50, 50 - Z80 * 3, 50 + Z80 * 3]]);
-    expect(withTakeawayBand([{ value: 98, sd: 3 }], { lo: 0, hi: 100 })[0].hi).toBe(100);
-    expect(withTakeawayBand([{ value: 98, sd: 3 }])[0].hi).toBe(98 + Z80 * 3);
-  });
-});
-
-describe("the range and the bounds, against the reference written apart", () => {
-  it("agree on a grid of values, spreads and recorded histories", () => {
-    const histories = [[], [0, 5], [3, 9], [-1, 4], [0, 50, 100], [0, 50, 101], [-2, 120]];
-    const kinds = [["sum", count], ["share", share], ["other", free]] as const;
-    for (const [kind, m] of kinds) {
-      for (const recorded of histories) {
-        const ends = referenceEnds(kind, recorded);
-        const bounds = forecastBounds(m, recorded);
-        expect(bounds, `${kind} ${recorded}`).toEqual({ lo: ends.floor, hi: ends.ceiling });
-        for (const value of [-5, -0.5, 0, 0.4, 3, 50, 99.6, 100, 100.5, 130]) {
-          for (const spread of [0, 0.3, 2, 40]) {
-            const want = referenceRange(value, spread, ends);
-            if (want === null) expect(beyond(value, bounds), `${kind} ${recorded} ${value}`).not.toBeNull();
-            else {
-              expect(beyond(value, bounds)).toBeNull();
-              const got = bandOf(value, spread, bounds);
-              expect(got.lo).toBeCloseTo(want.low, 12);
-              expect(got.hi).toBeCloseTo(want.high, 12);
-            }
-          }
+describe("where a range crosses a bound the history never crossed", () => {
+  it("is found for 0 on any Metric and for 100 only on a percentage, and only where no recorded value crossed it (against the reference written apart)", () => {
+    const grid = [[], [0, 5], [3, 9], [-1, 4], [0, 50, 100], [0, 50, 101], [-2, 120]];
+    for (const isShare of [false, true]) {
+      for (const recorded of grid) {
+        for (const [low, high] of [[-3, 4], [0.5, 4], [10, 99], [10, 130], [-3, 130], [101, 140]]) {
+          expect(rangeCrossings(recorded, { lo: low, hi: high }, isShare), `${isShare} ${recorded} ${low}..${high}`).toEqual(referenceCrossings(recorded, low, high, isShare));
         }
       }
     }
   });
-  it("calls a step only a step if it is larger than the last digit", () => {
-    expect([referenceBigEnough(1, 0), referenceBigEnough(1.01, 0), referenceBigEnough(-0.1, 1), referenceBigEnough(-0.2, 1)]).toEqual([false, true, false, true]);
+  it("calls a step only rounding if it is no larger than the last digit and the line moves at least two digits over the series", () => {
+    expect([referenceRoundingOnly(1, 34, 0), referenceRoundingOnly(1, 0.9, 0), referenceRoundingOnly(1.01, 34, 0), referenceRoundingOnly(0.1, 0.1, 1), referenceRoundingOnly(0.1, 3, 1)]).toEqual([true, false, false, false, true]);
   });
 });
 
-describe("a forecast of falling counts", () => {
-  it("never shows a range below 0, in the sentence, the figures or the numbers, and says where it is cut", () => {
-    let cut = 0;
+describe("a forecast of falling added-up amounts (profit per month, 60 down to 9)", () => {
+  it("is never refused and never cut, and says in a note where the range crosses 0", () => {
+    let crossed = 0;
+    let clear = 0;
     for (let seed = 1; seed <= 200; seed++) {
-      const t = forecastTakeaway(count, falling(seed), ctx);
-      if (t.kind !== "answer") continue;
-      expect(t.range!.lo, `seed ${seed}: ${t.sentence}`).toBeGreaterThanOrEqual(0);
-      expect(t.figures.every((f) => f.value >= 0), t.sentence ?? "").toBe(true);
-      expect(t.sentence, `seed ${seed}`).not.toMatch(/[-−]\d/);
-      if (/cannot go below 0/.test(t.notes.join(" "))) cut++;
+      const r = seeded(seed);
+      const values = Array.from({ length: 24 }, (_, i) => Math.round(60 - (51 * i) / 23 + r.normal() * 2));
+      const t = answer(forecastTakeaway(count, months("2022-01", values), ctx));
+      expect(t.sentence, `seed ${seed}`).not.toMatch(/cannot/);
+      expect(noteOf(t), `seed ${seed}`).not.toMatch(/cannot|stops there|no forecast/);
+      if (t.range!.lo < 0) {
+        crossed++;
+        expect(noteOf(t), `seed ${seed}: ${t.sentence}`).toMatch(NOTE_BELOW);
+      } else {
+        clear++;
+        expect(noteOf(t)).not.toMatch(/The range goes/);
+      }
     }
-    // The review's series reach the bound within the usual look ahead for a good share of the noise, so the cut is really exercised.
-    expect(cut).toBeGreaterThan(20);
+    // Both kinds of series occur, so the note and its absence are both exercised.
+    expect(crossed).toBeGreaterThan(20);
+    expect(clear).toBeGreaterThan(20);
   });
-  it("refuses, in plain words, where the expected value itself is below 0 when asked far ahead", () => {
-    const t = forecastTakeaway(count, falling(7), ctx, { by: "2024-10-01" });
-    expect(t.kind).toBe("refusal");
-    expect(t.refusal).toMatch(/cannot go below 0/);
-    expect(t.sentence).toBeNull();
+  it("gives a forecast, with the note, for a date where the expected value itself is below 0", () => {
+    const r = seeded(7);
+    const values = Array.from({ length: 26 }, (_, i) => Math.round(40 - (34 * i) / 25 + r.normal() * 1.5));
+    const t = answer(forecastTakeaway(count, months("2022-01", values), ctx, { by: "2024-10-01" }));
+    expect(t.range!.lo).toBeLessThan(0);
+    expect(noteOf(t)).toMatch(NOTE_BELOW);
   });
-  it("keeps a range that does not reach 0 as it was, with no note", () => {
-    const flat = months("2022-01", Array.from({ length: 24 }, (_, i) => 100 + ((i * 7) % 5)));
-    const t = answer(forecastTakeaway(count, flat, ctx));
-    expect(t.notes.join(" ")).not.toMatch(/cannot go/);
+});
+
+describe("a forecast of a growth rate in percent that falls from 9 to 1.5", () => {
+  it("is not refused: the range goes below 0 % and the note says the history never did", () => {
+    const growth = metric({ slug: "growth", name: "Revenue growth", unit: "%", unit_position: "after", format: "percent", decimals: 1, aggregation: "average", polarity: "higher", target_min: null, target_max: null });
+    const r = seeded(11);
+    const values = Array.from({ length: 24 }, (_, i) => Math.round((9 - (7.5 * i) / 23 + r.normal() * 0.3) * 10) / 10);
+    const t = answer(forecastTakeaway(growth, months("2022-01", values), ctx, { by: "2024-12-01" }));
+    expect(t.range!.lo).toBeLessThan(0);
+    expect(noteOf(t)).toContain("The range goes below 0.0 %. Revenue growth has never been below 0.0 %.");
+    expect(t.sentence).not.toMatch(/cannot/);
   });
-  it("keeps a Metric that may be negative as it was", () => {
+});
+
+describe("a forecast of a percentage rising towards 100", () => {
+  it("is never cut or refused and notes where the range goes above 100 %", () => {
+    let noted = 0;
+    for (let seed = 1; seed <= 100; seed++) {
+      const t = answer(forecastTakeaway(share, rising(seed), ctx));
+      expect(noteOf(t)).not.toMatch(/cannot|stops there/);
+      if (t.range!.hi > 100) {
+        noted++;
+        expect(noteOf(t), `seed ${seed}`).toContain("The range goes above 100.0 %. Share has never been above 100.0 %.");
+      } else expect(noteOf(t)).not.toMatch(/above 100/);
+    }
+    expect(noted).toBeGreaterThan(30);
+  });
+  it("says nothing of 100 for a Metric that is not a percentage", () => {
+    const t = answer(forecastTakeaway(free, months("2022-01", Array.from({ length: 24 }, (_, i) => 50 + 2 * i + (i % 3))), ctx));
+    expect(noteOf(t)).not.toMatch(/The range goes/);
+  });
+});
+
+describe("a Metric that has been below 0", () => {
+  it("gets no note where the range goes below 0", () => {
     const r = seeded(3);
-    const t = forecastTakeaway(free, months("2022-01", Array.from({ length: 26 }, (_, i) => Math.round(40 - 2 * i + r.normal() * 1.5))), ctx, { by: "2024-10-01" });
-    expect(t.kind).toBe("answer");
-    expect(t.sentence).toMatch(/[-−]/);
+    const t = answer(forecastTakeaway(free, months("2022-01", Array.from({ length: 26 }, (_, i) => Math.round(40 - 2 * i + r.normal() * 1.5))), ctx, { by: "2024-10-01" }));
+    expect(t.range!.lo).toBeLessThan(0);
+    expect(noteOf(t)).not.toMatch(/The range goes/);
   });
-  it("holds the range about four times in five where the values stay inside the bound (the cut removes only what cannot happen)", () => {
-    // The same process the review used: a level that falls with noise, next value drawn from it, kept at 0 or above, as a count is.
+});
+
+describe("how often the range holds", () => {
+  it("is about four times in five on a falling level kept at 0 or above, the next value included even where it is below 0 (nothing is cut)", () => {
     let inside = 0;
     let tried = 0;
     for (let seed = 1; seed <= 400; seed++) {
@@ -134,32 +137,13 @@ describe("a forecast of falling counts", () => {
       const values = Array.from({ length: 24 }, (_, i) => Math.max(0, Math.round(level(i) + r.normal() * 3)));
       const next = Math.round(level(24) + r.normal() * 3);
       const t = forecastTakeaway(count, months("2022-01", values), ctx, { by: "2024-01-01" });
-      if (t.kind !== "answer" || next < 0) continue;
+      if (t.kind !== "answer") continue;
       tried++;
       if (next >= t.range!.lo && next <= t.range!.hi) inside++;
     }
-    expect(tried).toBeGreaterThan(150);
+    expect(tried).toBe(400);
     expect(inside / tried).toBeGreaterThan(0.72);
     expect(inside / tried).toBeLessThan(0.92);
-  });
-});
-
-describe("a forecast of a share", () => {
-  it("never expects more than 100 % or shows a range above it, and says where it is cut", () => {
-    let cut = 0;
-    let refused = 0;
-    for (let seed = 1; seed <= 100; seed++) {
-      const t = forecastTakeaway(share, rising(seed), ctx);
-      if (t.kind !== "answer") {
-        refused++;
-        expect(t.refusal).toMatch(/cannot go above 100/);
-        continue;
-      }
-      expect(t.range!.hi, `seed ${seed}: ${t.sentence}`).toBeLessThanOrEqual(100);
-      expect(t.range!.lo).toBeGreaterThanOrEqual(0);
-      if (/cannot go above 100/.test(t.notes.join(" "))) cut++;
-    }
-    expect(cut + refused).toBeGreaterThan(30);
   });
 });
 
@@ -167,14 +151,17 @@ describe("the straight falling line that was said to have changed level", () => 
   it("is not said to have changed its level when a step is only the rounding of the values", () => {
     let said = 0;
     for (let seed = 1; seed <= 200; seed++) {
-      const r = seeded(seed);
       // 40 down to 6, each value rounded to a whole number, nothing else on it.
-      const n = 24 + (seed % 7) + (r.uniform() < 0 ? 1 : 0);
+      const n = 24 + (seed % 7);
       const line = months("2022-01", Array.from({ length: n }, (_, i) => Math.round(40 - (34 * i) / (n - 1))));
       const t = forecastTakeaway(count, line, ctx);
       if (t.kind === "answer" && t.cautions.some((c) => /level of .* changed/.test(c))) said++;
     }
     expect(said).toBe(0);
+  });
+  it("still flags a real step in a small count: six months of 1, then six of 2", () => {
+    const doubling = months("2022-01", [...Array(6).fill(1), ...Array(6).fill(2)]);
+    expect(levelShift(doubling, "month")?.big).toBe(true);
   });
   it("still finds a step that is large against the line's own scatter", () => {
     const r = seeded(5);
