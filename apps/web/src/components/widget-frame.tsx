@@ -37,6 +37,7 @@ import { formatValue, SOURCE_LABEL } from "@ziffr/core/format";
 import type { Action, ActionKind, CanvasData, Observation, TemplateId, Widget, WidgetSettings, WidgetTemplate } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
 import { isArchived } from "@ziffr/core/metric-row";
+import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import { StatusDot } from "@/components/status";
 import { SaveTemplateDialog } from "@/components/save-template-dialog";
 import { WidgetKeepMenu, type KeepMenuKit } from "@/components/widget-keep-menu";
@@ -119,6 +120,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
   const [pending, start] = useTransition();
   const ms = widgetMetrics(widget, data);
   const m = ms[0];
+  const offeredPages = widgetMetricIds(widget.metric_ids, widget.settings).flatMap((id) => { const t = data.offered?.[id]; return t?.state === "available" && t.page ? [{ id, name: t.metric.name }] : []; });
   // A Note Widget is words, written in its own card.
   const isNote = widget.template === "note";
   const [writing, setWriting] = useState(false);
@@ -302,6 +304,8 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
         onSaveDesign={() => ownDesign && downloadDesign(duplicateAsDesign(widget, ownDesign))}
         onDownloadDesign={() => ownDesign && downloadDesign(ownDesign)}
       />}
+      {/* An Offered Metric's page (read-only) holds this Workspace's own notes and questions about it; only a live tile read as `member` has a page. */}
+      {offeredPages.map((o) => <K.Item key={`o${o.id}`} onClick={() => router.push(`/metrics/offered/${o.id}#notes`)}><MessageCircleQuestion /> Notes and questions{offeredPages.length > 1 ? ` on ${o.name}` : ""}…</K.Item>)}
       {ms.map((x) => <K.Item key={`q${x.id}`} onClick={() => openQuickLook(x.slug)}><PanelRightOpen /> Quick look{ms.length > 1 ? ` at ${x.name}` : ""}</K.Item>)}
       {ms.map((x) => <K.Item key={x.id} onClick={() => router.push(`/metrics/${x.slug}`)}><ExternalLink /> Open {ms.length > 1 ? x.name : "metric"}</K.Item>)}
       {editable && widget.id && (

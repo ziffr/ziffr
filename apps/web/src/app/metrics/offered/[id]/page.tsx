@@ -14,6 +14,8 @@ import { formatValue, POLARITY_LABEL, targetText } from "@ziffr/core/format";
 import { offeredMetricPage, OFFERED_PAGE_CAP, pageMetric } from "@ziffr/core/offered-metric-page";
 import { PERIOD_LABEL, periodLabel } from "@ziffr/core/periods";
 import { OfferedActions } from "./offered-actions";
+import { OfferedNotesCard } from "./offered-notes-card";
+import { offeredNotes } from "@ziffr/core/offered-notes";
 import { Row, SettingsGroup } from "../../[slug]/settings-rows";
 
 /** A number offered to this Workspace; `notFound` for anything the core does not give this person. */
@@ -24,6 +26,8 @@ export default async function OfferedMetricRoute({ params }: { params: Promise<{
   const actor = await currentActor();
   const page = await offeredMetricPage(actor, Number(raw));
   if (!page) notFound();
+  // This Workspace's own words about the number (never the source's); null reads as no card.
+  const notes = await offeredNotes(actor, page.id);
   const [numberStyle, yearStart, mine] = await Promise.all([getNumberStyle(), getYearStart(), viewerId().then(visibleDashboards)]);
   const metric = pageMetric(page);
   const last = page.series.at(-1);
@@ -72,6 +76,11 @@ export default async function OfferedMetricRoute({ params }: { params: Promise<{
         <OfferedActions id={page.id} dashboards={editable} />
         <p className="mt-3 text-xs text-muted-foreground">{used.length ? `Used in your ${used.join(", ")}.` : "Not used in your Workspace yet."}</p>
       </PageCard>
+      {notes && (
+        <PageCard title="Notes and questions">
+          <div id="notes"><OfferedNotesCard id={page.id} notes={notes} periods={page.series.map((p) => p.period)} period={page.period} yearStart={yearStart} /></div>
+        </PageCard>
+      )}
       <PageCard title="About this number">
         <SettingsGroup title="Details" first>
           <Row k="Offered by">{from}</Row>

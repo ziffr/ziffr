@@ -17,7 +17,7 @@ export const OFFERED_WINDOW = 120;
  * "analysis" is a pinned analysis (spec 0100 ticket 7b): its result is worked out again from the same series, never stored. Forecast
  * and what-if as Views of their own keep assumptions, Findings of a Breakdown read more than an Offer carries, and a Workspace's own
  * View Design may read anything: all of them refuse an offered id. */
-export const OFFERED_VIEWS: readonly TemplateId[] = ["number", "line", "bars", "gauge", "table", "progress", "slope", "heatmap", "pareto", "scoreboard", "story", "analysis"];
+export const OFFERED_VIEWS: readonly TemplateId[] = ["number", "line", "bars", "gauge", "table", "progress", "stacked", "slope", "bump", "heatmap", "ranked", "share", "pictogram", "pareto", "scoreboard", "story", "analysis"];
 
 /** Whether this View may draw an Offered Metric. */
 export const drawsOffered = (template: string): boolean => (OFFERED_VIEWS as readonly string[]).includes(template);
