@@ -20,7 +20,7 @@ vi.mock("@ziffr/core/made-decks-on", () => ({
 }));
 vi.mock("@ziffr/core/deck-read", () => ({ readDeck: calls.read }));
 vi.mock("@ziffr/core/audit-log", () => ({ recordDeckExport: calls.record }));
-vi.mock("@/decks/slides/made-drawing", () => ({ drawMadeDeck: calls.draw }));
+vi.mock("@/decks/slides/made-drawing", () => ({ drawMadeDeckFile: calls.draw }));
 vi.mock("@/lib/data", () => ({ getToday: async () => "2026-11-30" }));
 vi.mock("@/lib/viewer", () => ({ currentActor: async () => calls.actor }));
 vi.mock("@/lib/sign-in", () => ({ SITE_URL: "https://ziffr.example.com" }));
@@ -41,8 +41,8 @@ describe("the download of a made deck", () => {
     ["plain", "office"],
   ] as const)("draws the %s file from this person's answer and notes it in the Audit Log", async (kind, fonts) => {
     expect(await readDeckForFile(7, kind)).toEqual({ name: "Review", drawing: { slides: [] }, address: "https://ziffr.example.com" });
-    expect(calls.read).toHaveBeenCalledWith(calls.actor, 7);
-    expect(calls.draw).toHaveBeenCalledWith(read, "2026-11-30", { fonts, address: "https://ziffr.example.com", plain: kind === "plain", offeredExport: true });
+    expect(calls.read).toHaveBeenCalledWith(calls.actor, 7, { forFile: true });
+    expect(calls.draw).toHaveBeenCalledWith(read, "2026-11-30", { fonts, address: "https://ziffr.example.com", plain: kind === "plain" });
     expect(calls.record).toHaveBeenCalledExactlyOnceWith(calls.actor, 7, "pptx");
   });
 

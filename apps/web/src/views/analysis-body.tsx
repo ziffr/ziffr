@@ -35,7 +35,7 @@ export function AnalysisBody({ widget, data }: { widget: Pick<Widget, "settings"
     <div className="h-full min-h-0 space-y-2 overflow-y-auto p-3">
       <div data-result-chart><ResultCharts chart={takeaway.chart} describedBy={words} style={read.data.numberStyle} yearStart={read.data.yearStart} /></div>
       <TakeawayView id={words} takeaway={takeaway} />
-      {read.sources.length > 0 && <p className="break-words text-[11px] text-muted-foreground">Offered by {read.sources.join(", ")}</p>}
+      {read.sources.length > 0 && <p className="break-words text-[11px] text-muted-foreground print:hidden">Offered by {read.sources.join(", ")}</p>}
     </div>
   );
 }

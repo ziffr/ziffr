@@ -32,7 +32,7 @@ function periodOf(read: Drawable, data: ReadDeck["data"]): string {
  * `today` is the day it is in the Workspace (yyyy-mm-dd): it decides which periods run and is the date on the slides,
  * so that the server's or UTC's day never stands there. A file asks for its own fonts and for links at the
  * Installation's address; a plain file is drawn without the Theme's logo and words. */
-export function drawMadeDeck(read: Drawable, today: string, { plain, ...file }: Pick<DeckDrawingInput, "fonts" | "address" | "viewLink" | "offeredExport"> & { plain?: boolean } = {}): DeckDrawing | null {
+export function drawMadeDeck(read: Drawable, today: string, { plain, ...file }: Pick<DeckDrawingInput, "fonts" | "address" | "viewLink"> & { plain?: boolean } = {}): DeckDrawing | null {
   const theme = themeFor(read.data.themes, read.deck.themeId);
   if (!theme) return null;
   // The one place the Offered Metrics are laid over the Workspace's own data (spec 0100 decision 3): for this drawing only, never stored or returned.
@@ -64,6 +64,13 @@ export function drawMadeDeck(read: Drawable, today: string, { plain, ...file }: 
 
 /** What a definitions slide says in place of words a View Link never carries. */
 const NOT_ON_A_LINK = "Not shown through a View Link.";
+
+/** The drawing of a deck as a file a member saves (PPTX, PDF): the same as the screen's, but no slide names the Workspace an offered number
+ * comes from (owner decision 2026-12-10: an Offer is internal, a file goes to outsiders). Nothing is marked and no number is left out: a member may
+ * copy what they may see. Who may be shown an offered number is decided in the core's read, never here. */
+export function drawMadeDeckFile(read: Drawable, today: string, file: Parameters<typeof drawMadeDeck>[2] = {}): DeckDrawing | null {
+  return drawMadeDeck({ ...read, offeredBy: {} }, today, file);
+}
 
 /** The drawing of the slides a View Link shows (spec 0069; GLOSSARY: View Link). `today` is the Workspace's day when
  * its numbers are from: the slides are dated that day, and a period that was running then is drawn as running.

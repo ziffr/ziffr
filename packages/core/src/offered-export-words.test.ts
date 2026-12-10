@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { offeredExportLine, offeredInLinkWords, offeredLeftOutWords } from "./offered-export-words";
+import { offeredInLinkWords, offeredLeftOutWords } from "./offered-export-words";
 
 describe("the words around offered numbers that leave Ziffr", () => {
-  it("keeps the source line and adds that the numbers may be withdrawn", () => {
-    expect(offeredExportLine("Alder, Birch")).toBe("Offered numbers, may be withdrawn · Offered by Alder, Birch");
-  });
   it("counts what a link shows, names nothing, and says nothing for none or a bad count", () => {
     expect(offeredInLinkWords(1)).toBe("This dashboard shows 1 number offered by other Workspaces. The link shows it only where the Offer allows it.");
     expect(offeredInLinkWords(3, "deck")).toContain("This deck shows 3 numbers");

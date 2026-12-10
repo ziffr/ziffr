@@ -97,8 +97,11 @@ function offeredBlock(off: Awaited<ReturnType<typeof offeredForDeck>>, listed: R
 
 /** A made deck as the actor may read it. A slide goes out whole or not at all: unless the actor sees every Metric it
  * lists, none of its headline, answers or title leaves here. Hidden slides go only to the owner and Editors, whose form
- * shows them again. Refused for anyone without a role on the deck, and for a deck whose slides Ziffr does not read. */
-export async function readDeck(actor: Actor, id: number): Promise<ReadDeck> {
+ * shows them again. Refused for anyone without a role on the deck, and for a deck whose slides Ziffr does not read.
+ * `forFile`: the answer a PDF or PowerPoint is made from. A file leaves Ziffr, so an Offered Metric is read as `beyond` (the Offer's
+ * beyond-members switch must be on), whoever asks, and carries only what an Offer carries: where it is off, a slide that lists it is
+ * left out whole and counted, exactly as for a View Link (owner decision 2026-12-10). The screen's own read never sets it. */
+export async function readDeck(actor: Actor, id: number, opts: { forFile?: boolean } = {}): Promise<ReadDeck> {
   if (!Number.isSafeInteger(id)) throw new Forbidden();
   const role = (await visibleDecks(actor.workspaceId, actor.personId)).find((d) => d.id === id)?.role;
   if (!role) throw new Forbidden();
@@ -113,13 +116,14 @@ export async function readDeck(actor: Actor, id: number): Promise<ReadDeck> {
   // A Deck is live: an Offered Metric a slide lists is read now, as a member, through the one read function; once the Offer ended
   // (or never reached this person) the slide is left out whole, as for a Metric they do not see.
   // A Guest of the target is beyond members (D1): they read it only while the Offer's beyond-members switch is on.
-  const off = await offeredForDeck(actor, listed, actor.role === "guest" ? "beyond" : "member");
+  const outward = actor.role === "guest" || opts.forFile === true;
+  const off = await offeredForDeck(actor, listed, outward ? "beyond" : "member");
   const offeredNow = new Set((off?.metrics ?? []).map((m) => m.id));
   // A Snapshot Part is asked for by the rules of opening its Snapshot: the deck's role opens nothing of it (spec 0061).
   const parts = await readKeptSlides(actor, sent);
   const slides = sent.filter((s) => (s.type === "snapshot" ? parts.has(s.id) : s.metrics.every((m) => seen.has(m) || offeredNow.has(m))));
   const kept = { ...description, slides };
-  const offered = offeredBlock(off, new Set(describedMetricIds(kept)), actor.role === "guest");
+  const offered = offeredBlock(off, new Set(describedMetricIds(kept)), outward);
   const themeId = (row.theme_id as number | null) ?? null;
   const fontPick = (row.font_set as string | null) ?? null;
   const drawn = Object.fromEntries([...parts].flatMap(([slideId, p]) => (p.deleted || !slides.some((s) => s.id === slideId) ? [] : [[slideId, {
