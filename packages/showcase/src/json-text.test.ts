@@ -130,4 +130,23 @@ describe("loops are cut off by size, not only by count", () => {
     const out = expandLoops([{ forEach: { as: "c", in: items(1) }, workspace: { slug: "{c.slug}", rows: new Array(700000).fill(1) } }]);
     expect(JSON.stringify(out.mistakes)).toContain("more than this check reads");
   });
+
+  it("a template with a 900 KB field name is refused before it is copied", () => {
+    const text = JSON.stringify({ format: "ziffr.showcase/1", organisation: { name: "X" }, workspaces: [{ forEach: { as: "c", in: items(50) }, workspace: { slug: "{c.slug}", ["x".repeat(900000)]: 1 } }] });
+    const t = Date.now();
+    const r = checkShowcaseText(text);
+    expect(Date.now() - t).toBeLessThan(8000);
+    expect(r.ok).toBe(false);
+    expect(JSON.stringify(r.mistakes)).toContain("field name longer than");
+    expect(JSON.stringify(r.mistakes).length).toBeLessThan(20000);
+  });
+
+  it("a plain file with one 900 KB unknown field is answered fast, without echoing it", () => {
+    const text = JSON.stringify({ format: "ziffr.showcase/1", organisation: { name: "X" }, ["y".repeat(900000)]: 1, workspaces: [{ slug: "a", name: "A" }] });
+    const t = Date.now();
+    const r = checkShowcaseText(text);
+    expect(Date.now() - t).toBeLessThan(8000);
+    expect(r.ok).toBe(false);
+    expect(JSON.stringify(r.mistakes).length).toBeLessThan(20000);
+  });
 });

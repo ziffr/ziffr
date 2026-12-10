@@ -23,20 +23,23 @@ const MISTAKE_CAP = 200;
 const CHAR_BUDGET = 5_000_000;
 /** The longest text a Showcase File may hold anywhere; a longer one in a template is refused before it is copied. */
 const MAX_TEXT = Math.max(LIMITS.text, LIMITS.formula);
+/** The longest key a template may hold anywhere. */
+const MAX_KEY = 64;
 
 /** How many values, keys and entries a template holds (given up past `stop`), and whether a text in it is longer than any legal one. */
-function scanTemplate(root: unknown, stop: number): { nodes: number; tooLong: boolean } {
+function scanTemplate(root: unknown, stop: number): { nodes: number; tooLong: boolean; keyChars: number } {
   let nodes = 0;
   let tooLong = false;
+  let keyChars = 0;
   const todo: unknown[] = [root];
   while (todo.length && nodes <= stop) {
     const v = todo.pop();
     nodes++;
     if (typeof v === "string") { if (v.length > MAX_TEXT) tooLong = true; }
     else if (Array.isArray(v)) { for (const x of v) todo.push(x); }
-    else if (isObject(v)) { for (const x of Object.values(v)) todo.push(x); }
+    else if (isObject(v)) { for (const [k, x] of Object.entries(v)) { keyChars += k.length; if (k.length > MAX_KEY) tooLong = true; todo.push(x); } }
   }
-  return { nodes, tooLong };
+  return { nodes, tooLong, keyChars };
 }
 const WHOLE = /^\{([a-z][a-z0-9-]*)\.([A-Za-z0-9_.-]+)\}$/;
 const INLINE = /\{([a-z][a-z0-9-]*)\.([A-Za-z0-9_.-]+)\}/g;
@@ -96,7 +99,7 @@ export function expandLoops(workspaces: unknown): Expansion {
     const scan = scanTemplate(parsed.data.workspace, NODE_BUDGET);
     const templateNodes = scan.nodes;
     if (scan.tooLong) {
-      push({ path: `workspaces[${source}].workspace`, message: `The template holds a text longer than ${MAX_TEXT} characters.`, limit: `texts up to ${MAX_TEXT} characters`, fix: "Shorten the long text." });
+      push({ path: `workspaces[${source}].workspace`, message: `The template holds a text longer than ${MAX_TEXT} characters or a field name longer than ${MAX_KEY}.`, limit: `texts up to ${MAX_TEXT} characters, field names up to ${MAX_KEY}`, fix: "Shorten the long text or field name." });
       return;
     }
     const stop = () => {
@@ -113,6 +116,8 @@ export function expandLoops(workspaces: unknown): Expansion {
       if (stopped) return;
       if (nodes + templateNodes > NODE_BUDGET) { stop(); return; }
       nodes += templateNodes;
+      chars += scan.keyChars;
+      if (chars > CHAR_BUDGET) { stop(); return; }
       const at = `workspaces[${source}].forEach.in[${j}]`;
       if (!traitsOk(item, 0)) {
         push({ path: at, message: `The entry for “${item.slug}” holds a trait that is too long, too deep or not text, a number or true or false.`, limit: `texts up to ${LIMITS.text} characters, objects up to 3 levels and 40 keys`, fix: "Shorten the trait or leave it out." });

@@ -15,9 +15,14 @@ export function distance(a: string, b: string): number {
   return row[b.length];
 }
 
+/** The longest written word that is compared with the allowed ones. */
+const MAX_WORD = 64;
+
 /** The allowed word closest to what was written, when it is close enough to be a slip of the pen; else undefined. */
 export function didYouMean(written: unknown, allowed: readonly string[]): string | undefined {
   if (typeof written !== "string" || written === "" || allowed.length === 0) return undefined;
+  // A long word is no slip of the pen, and measuring it costs its length times the allowed word's: no suggestion.
+  if (written.length > MAX_WORD) return undefined;
   const w = written.toLowerCase();
   let best: string | undefined;
   let bestD = Infinity;

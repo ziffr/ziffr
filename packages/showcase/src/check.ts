@@ -33,7 +33,7 @@ const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is
 
 /** A zod path as written in this kit: workspaces[2].metrics[0].shape. */
 function pathText(path: readonly (string | number | symbol)[]): string {
-  return path.map((p, i) => (typeof p === "number" ? `[${p}]` : `${i === 0 ? "" : "."}${String(p)}`)).join("");
+  return path.map((p, i) => (typeof p === "number" ? `[${p}]` : `${i === 0 ? "" : "."}${s80(p)}`)).join("");
 }
 
 function getAt(root: unknown, path: readonly (string | number | symbol)[]): unknown {
@@ -69,13 +69,13 @@ function fromIssue(issue: Issue, here: unknown, schema: ZodType, shown: readonly
     case "invalid_value": {
       const allowed = ((issue.values as unknown[]) ?? []).map(String);
       const dym = didYouMean(here, allowed);
-      return [{ path, message: `${where} is ${typeof here === "string" ? `“${here}”` : "not a value"}, which is not one of the allowed values.`, allowed, ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${dym}”.` : `Use one of: ${quoted(allowed)}.` }];
+      return [{ path, message: `${where} is ${typeof here === "string" ? `“${s80(here)}”` : "not a value"}, which is not one of the allowed values.`, allowed, ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${dym}”.` : `Use one of: ${quoted(allowed)}.` }];
     }
     case "unrecognized_keys": {
       const known = keysAt(schema, issue.path);
-      return ((issue.keys as string[]) ?? []).map((k) => {
+      return ((issue.keys as string[]) ?? []).slice(0, 50).map((k) => {
         const dym = didYouMean(k, known);
-        return { path: path ? `${path}.${k}` : k, message: `“${k}” is not a field ${path === "" ? "of a Showcase File" : `of ${path}`}.`, allowed: known, ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Rename it to “${dym}”, or remove it.` : "Remove it; the format has no such field." };
+        return { path: path ? `${path}.${s80(k)}` : s80(k), message: `“${s80(k)}” is not a field ${path === "" ? "of a Showcase File" : `of ${path}`}.`, allowed: known, ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Rename it to “${dym}”, or remove it.` : "Remove it; the format has no such field." };
       });
     }
     case "invalid_type": {
