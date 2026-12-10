@@ -91,7 +91,7 @@ export type PackSetupResult = { metrics: { id: number; slug: string; name: strin
   /** The Tags of an entry that a limit kept off its Metric (the Metric is made either way), by Metric: the page says so. */
   tagsLeftOut: { metric: string; tags: string[] }[];
   /** The Other Names an entry brings that another Metric of the Workspace answers to already (left out, never taken over), by Metric. */
-  otherNamesLeftOut: { metric: string; names: string[] }[] };
+  otherNamesLeftOut: { metric: string; names: string[]; hidden: number }[] };
 
 /** An error's words when they are Ziffr's own, written for people: a plain Error, a refusal or a limit. */
 export const wordsForPeople = (e: unknown): string | null =>
@@ -179,7 +179,7 @@ export async function makeMetrics(actor: Actor, b: Blueprint, todo: PlannedMetri
     });
     // The entry's Tags were put on it by createMetric, as this person; a limit leaves words out, never the Metric.
     if (m.tagsLeftOut.length) done.tagsLeftOut.push({ metric: planned.name, tags: m.tagsLeftOut });
-    if (m.otherNamesLeftOut.length) done.otherNamesLeftOut.push({ metric: planned.name, names: m.otherNamesLeftOut });
+    if (m.otherNamesLeftOut.length || m.otherNamesHidden) done.otherNamesLeftOut.push({ metric: planned.name, names: m.otherNamesLeftOut, hidden: m.otherNamesHidden });
     // Its inputs are made before it, in its own line or outside every Repeat, so the formula names them by their slugs.
     if (e.formula) {
       const slug = (key: string) => [...done.metrics.values()].find((x) => x.key === key && (x.line === planned.line?.name || x.line === null))?.slug ?? b.given.get(key)!;

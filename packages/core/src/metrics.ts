@@ -115,7 +115,7 @@ export class TooManyMetrics extends Error {
 /** Creates a Metric owned by the actor, with a random Token and a first Prompt for each submitter. Guests create
  * nothing; every field is checked against what Ziffr knows, never passed through. `accessKeyId` names the key a
  * program created it with (spec 0003); the database then holds the key to its daily limit. */
-export async function createMetric(actor: Actor, input: MetricInput, effects: MetricEffects = metricEffects, origin: { accessKeyId?: number } = {}): Promise<{ id: number; slug: string; submitters: number; asked: FirstAsk[]; tagsLeftOut: string[]; otherNamesLeftOut: string[] }> {
+export async function createMetric(actor: Actor, input: MetricInput, effects: MetricEffects = metricEffects, origin: { accessKeyId?: number } = {}): Promise<{ id: number; slug: string; submitters: number; asked: FirstAsk[]; tagsLeftOut: string[]; otherNamesLeftOut: string[]; otherNamesHidden: number }> {
   assertCan(actor, "create");
   // A visitor of the demo (spec 0051, ticket 11): every text passes the text rules, the people asked are the demo's made-up Members, no
   // Workflow takes the Metric (the showcase Workflow's period stays as it is), and a target is a reasonable number. Nothing outside a visit.
@@ -141,7 +141,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   const fromCatalog = catalogId === null ? null : (await db().from("catalog_metrics").select("id, workspace_id, tags, other_names").eq("id", catalogId).maybeSingle()).data;
   const fromCatalogId = fromCatalog && (fromCatalog.workspace_id === null || fromCatalog.workspace_id === actor.workspaceId) ? catalogId : null;
   // The words a Pack's author gave the entry (#2507): taken unless another Metric of the Workspace answers to them already.
-  const fromEntry = fromCatalog && fromCatalogId !== null ? await otherNamesFromEntry(actor.workspaceId, name, fromCatalog.other_names) : { names: [], leftOut: [] };
+  const fromEntry = fromCatalog && fromCatalogId !== null ? await otherNamesFromEntry(actor, name, fromCatalog.other_names) : { names: [], leftOut: [], hidden: 0 };
   const otherNames = storedOtherNames([...ownOtherNames, ...fromEntry.names.filter((n) => !ownOtherNames.some((o) => otherNameKey(o) === otherNameKey(n)))].slice(0, OTHER_NAMES_MAX));
   let slug = slugify(name) || "metric";
   if (inDemoVisit(actor)) slug = visitorSlug(slug, randomBytes(3).toString("hex"));
@@ -211,7 +211,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   // A Metric made from a Pack's entry gets the entry's Tags; a limit leaves words out and says which (spec 0038).
   const tagsLeftOut = fromCatalog && fromCatalogId !== null ? await tagMetricFromEntry(actor, metric.id, fromCatalog.tags) : [];
   track(actor, "metric_created", { how: origin.accessKeyId ? "access_key" : "app" });
-  return { id: metric.id, slug: metric.slug, submitters: submitters.length, asked, tagsLeftOut, otherNamesLeftOut: fromEntry.leftOut };
+  return { id: metric.id, slug: metric.slug, submitters: submitters.length, asked, tagsLeftOut, otherNamesLeftOut: fromEntry.leftOut, otherNamesHidden: fromEntry.hidden };
 }
 
 /** What a duplicate of a Metric starts from (GLOSSARY: Metric Description): its description, Workflow and Submitters. */

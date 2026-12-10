@@ -31,6 +31,24 @@ describe("Other Names from a Pack", () => {
     expect((await otherNamesOfMetrics(owner, [made.id])).get(made.id)).toEqual(["flowers", "deco"]);
   });
 
+  it("name a left-out word only when the person sees the Metric that holds it, else only count it", async () => {
+    const w = await ws();
+    const owner = w.actor(await w.person("owner"));
+    const memberId = await w.person("member");
+    const member = w.actor(memberId);
+    const hidden = await createMetric(owner, { name: "Secret deals", otherNames: ["florist"], period: "month" });
+    const seen = await createMetric(owner, { name: "Open deals", otherNames: ["deco"], period: "month" });
+    await w.share(seen.id, memberId);
+    expect(hidden.id).not.toBe(seen.id);
+    const install = await installPackFile(owner, JSON.stringify(PACK), { unsigned: true, assistantTexts: true });
+    const { data: entry } = await db().from("catalog_metrics").select("id").eq("pack_install_id", install).single();
+    const made = await createMetric(member, { name: "Flowers and decoration", period: "month", fromCatalogId: entry!.id });
+    // Both words are kept off the Metric, but the hidden one is only counted, never named.
+    expect(made.otherNamesLeftOut).toEqual(["deco"]);
+    expect(made.otherNamesHidden).toBe(1);
+    expect((await otherNamesOfMetrics(member, [made.id])).get(made.id)).toEqual(["flowers"]);
+  });
+
   it("never reach another Workspace's Metric, and the entry of one Workspace is not read by another", async () => {
     const a = await ws();
     const b = await ws();

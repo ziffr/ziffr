@@ -21,3 +21,10 @@ describe("a Pack made from a Workspace", () => {
     expect(readFileSync(new URL("./pack-export.ts", import.meta.url), "utf8")).not.toMatch(/other_?names/i);
   });
 });
+
+describe("otherNameKey and final sigma", () => {
+  it("folds a final sigma as the matcher does, so a capital-letter word clashes with its Pack-written form", async () => {
+    const { otherNameKey } = await import("./other-names");
+    expect(otherNameKey("ΟΔΟΣ")).toBe(otherNameKey("οδος"));
+  });
+});
