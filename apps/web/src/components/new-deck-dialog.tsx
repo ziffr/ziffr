@@ -19,8 +19,6 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { SlotFills } from "./slot-fills";
-import { useOfferedPick } from "./offered-pick";
-import { MAX_OFFERED_PER_DECK, OFFERED_PICK_WORDS } from "@ziffr/core/offered-limits";
 
 /** A button that opens the dialog for a new deck from one of the team's Deck Templates. */
 export function NewDeckFromTemplate({ templates, metrics, people }: { templates: DeckTemplateSummary[]; metrics: { id: number; name: string }[]; people: Record<string, { name: string }> }) {
@@ -28,8 +26,8 @@ export function NewDeckFromTemplate({ templates, metrics, people }: { templates:
   const nameId = useId();
   const templateId = useId();
   const [open, setOpen] = useState(false);
-  // Offered Metrics beside the Workspace's own, asked of the core once the dialog is open (it answers nothing to a Guest).
-  const offer = useOfferedPick(undefined, open);
+  // No Offered Metrics here yet: deck pickers come with ticket 4 of spec 0100 (Decks), which also refuses them for a slide that
+  // cannot take one (forecast, what-if, Findings). Until then a deck is filled with the Workspace's own Metrics only.
   const [pending, start] = useTransition();
   const [picked, setPicked] = useState<number | null>(null);
   const [name, setName] = useState("");
@@ -107,7 +105,7 @@ export function NewDeckFromTemplate({ templates, metrics, people }: { templates:
             {t && (
               <div className="space-y-3">
                 {t.slots.length > 0 && <h3 className="text-sm font-medium">Metrics for its places</h3>}
-                <SlotFills slots={t.slots} metrics={metrics} fills={fills} onChange={setFills} offered={offer ? { pick: { ...offer, used: 0, limit: MAX_OFFERED_PER_DECK }, view: null, full: OFFERED_PICK_WORDS.deckFull } : undefined} />
+                <SlotFills slots={t.slots} metrics={metrics} fills={fills} onChange={setFills} />
                 {!metrics.length && t.slots.length > 0 && <p className="text-sm text-muted-foreground">You see no Metrics yet to fill it with.</p>}
               </div>
             )}

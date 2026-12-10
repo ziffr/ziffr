@@ -3,15 +3,13 @@
 // that fills a Slot must be one the actor sees. Saving a deck as a template is in templates.ts.
 import { revokeViewLinksOf } from "./view-links";
 import { db } from "./db";
-import { assertCan, can, Forbidden, Refused, type Actor } from "./actor";
+import { assertCan, can, Forbidden, type Actor } from "./actor";
 import { visibleMetricIds } from "./access";
 import { createDeck, setDeckFontSet, setDeckTheme } from "./decks";
 import { fontSet } from "./font-sets";
 import { MADE_DECKS_ON } from "./made-decks-on";
 import { metricChoices } from "./dashboard-templates";
-import { assertSeesForCopy } from "./offered-copies";
-import { MAX_OFFERED_PER_DECK, OFFERED_WORDS } from "./offered-limits";
-import { notOwn } from "./offered-dashboards";
+import { assertSeesMetrics } from "./sharing";
 import { fillsComplete, fromSlideLayout } from "./team-templates";
 import { widgetMetricIds } from "./widget-metrics";
 import { textMetricIds } from "./slide-text";
@@ -82,10 +80,7 @@ async function checkedFills(actor: Actor, t: DeckTemplate, fills: number[][]) {
     try { settings = JSON.parse(String(sh.props.settings ?? "{}")); } catch { /* a template's own settings are written by the core */ }
     return widgetMetricIds((sh.props.metricIds as number[]) ?? [], settings);
   }));
-  // A Metric offered to this Workspace may fill a Slot of a member who reads it now (spec 0100 ticket 3); at most MAX_OFFERED_PER_DECK
-  // distinct ones. The deck reads them live and keeps nothing of them. A Guest and a key get the plain refusal.
-  await assertSeesForCopy(actor, ids);
-  if ((await notOwn(actor.workspaceId, ids)).length > MAX_OFFERED_PER_DECK) throw new Refused(OFFERED_WORDS.perDeck);
+  await assertSeesMetrics(actor, ids);
 }
 
 /** Makes an empty deck owned by the actor for a Deck Template, its Slots filled; it starts with the template's Theme

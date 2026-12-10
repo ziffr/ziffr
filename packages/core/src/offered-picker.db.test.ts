@@ -1,6 +1,7 @@
 // The Offered Metrics a picker lists (spec 0100 ticket 3; GLOSSARY: Offered Metric, Offer, Guest): who gets the list, what it carries,
 // and that a withdrawn Offer, another Organisation and a Deck's cap behave as the spec says.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { Forbidden } from "./actor";
 import { placeWidget } from "./dashboards";
 import { db } from "./db";
 import { MAX_OFFERED_PER_DASHBOARD } from "./offered-limits";
@@ -57,6 +58,16 @@ describe("the picker list", () => {
     const s = await withOffer();
     await must(db().from("offers").update({ withdrawn_at: new Date().toISOString() }).eq("metric_id", s.metric.id));
     expect((await listOfferedForPicker(s.mine))?.groups ?? []).toEqual([]);
+  });
+
+  it("lets a member fill a team Widget Template's Slot with an Offered Metric, and still refuses a Guest", async () => {
+    const s = await withOffer();
+    const tpl = await must(db().from("team_templates").insert({ workspace_id: s.target, owner_id: s.member, kind: "widget", name: "One number", description: "", view: "number", slots: [{ label: "The number", multiple: false }], body: { metricSlots: [0], settings: {} }, w: 3, h: 4 }).select("id").single()) as { id: number };
+    const w = await placeWidget(s.mine, s.board, { type: "template", id: tpl.id, fills: [[s.metric.id]] });
+    expect(w).toBeGreaterThan(0);
+    const guest = await s.person("guest");
+    await must(db().from("shares").insert({ workspace_id: s.target, object_type: "dashboard", object_id: s.board, user_id: guest, role: "editor" }));
+    await expect(placeWidget(s.actor(guest, "guest"), s.board, { type: "template", id: tpl.id, fills: [[s.metric.id]] })).rejects.toBeInstanceOf(Forbidden);
   });
 
   it("counts the offered Metrics a Dashboard already holds", async () => {
