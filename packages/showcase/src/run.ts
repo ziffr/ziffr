@@ -1,7 +1,7 @@
 // The Showcase kit's command (GLOSSARY: Showcase File): `showcase check <folder> [--json]`, `showcase vocabulary` and
 // `showcase explain <folder>`. Reads a folder (showcase.json and the logo files it names), never anything else, and
 // never runs anything in it. Returns its output and exit code so tests need no process.
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, lstatSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { buildState } from "./build-state.js";
 import { BRIEF_QUESTIONS, SECTION_HEADINGS } from "./brief-questions.js";
@@ -86,7 +86,10 @@ export function run(args: string[]): RunResult {
     if (!result.ok || !result.expanded) return { out: ["The file has mistakes, so it cannot be explained yet. Run showcase check first.", ...mistakeLines(folder, result)], code: 1 };
     if (command === "handover") {
       const text = `${handover(result.expanded).join("\n")}\n`;
-      writeFileSync(join(resolve(folder), "handover.md"), text);
+      // A folder cloned from elsewhere may hold handover.md as a link to another file: never write through it.
+      const target = join(resolve(folder), "handover.md");
+      if (existsSync(target) && !lstatSync(target).isFile()) return { out: [`${folder}/handover.md is not a plain file (a link or a folder); remove it and run again.`], code: 1 };
+      writeFileSync(target, text);
       return { out: [`Wrote ${folder}/handover.md. Read it before it goes to the customer; it holds no seed, comment or brief text.`], code: 0 };
     }
     return { out: explain(result.expanded), code: 0 };

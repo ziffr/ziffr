@@ -1,6 +1,6 @@
 // The handover document and the comments rule (GLOSSARY: Showcase File): the examples carry comments and still parse to the same
 // file; the handover is customer-facing and never leaks a seed, a comment, `meta.note` or brief text.
-import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,6 +60,20 @@ describe("the handover document", () => {
       const written = readFileSync(join(dir, "handover.md"), "utf8");
       expect(written).toBe(`${text}\n`);
       expect(written).not.toContain("What the demo must show");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses to write through a link", () => {
+    const dir = mkdtempSync(join(tmpdir(), "handover-"));
+    try {
+      cpSync(join(root, "fund"), dir, { recursive: true });
+      const victim = join(dir, "victim.txt");
+      writeFileSync(victim, "keep");
+      symlinkSync(victim, join(dir, "handover.md"));
+      expect(run(["handover", dir]).code).toBe(1);
+      expect(readFileSync(victim, "utf8")).toBe("keep");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
