@@ -115,6 +115,17 @@ WhatsApp lets a business answer with free text for 24 hours after the person las
 - **No Approvals by WhatsApp.** An approval task arrives with a link and is decided in Ziffr. See [Trust and privacy](#trust-and-privacy) for why.
 - A Metric takes values by WhatsApp only if its Sources include **WhatsApp**; new Metrics do. Where it does not, the answer is the form link instead.
 
+### Say it instead of typing it
+
+You can speak a number instead of typing it, with the **microphone on your phone's keyboard** (dictation). The phone turns your words into text, and Ziffr reads that text like anything you typed.
+
+1. Open your chat with Ziffr's WhatsApp number.
+2. Tap the **microphone on the keyboard** (iPhone: the mic key; Android: the mic on Gboard), say the Metric and the number, for example "Flowers 450", and send.
+3. **Do not use the hold-to-record voice message button in WhatsApp.** That sends a sound clip, and Ziffr does not read sound clips.
+4. Say the number as digits where you can, and read the text before you send it. Ziffr answers with what it recorded, so you see a mistake at once, and **Undo** takes it back. To answer a Prompt, quote it as you would a typed reply, or send the number alone when only one Prompt is waiting.
+
+More on what Ziffr can read, such as decimals, currency words and several values in one message: [Say it instead of typing it](../user-guide/10-metrics.md#say-it-instead-of-typing-it).
+
 ### Trust and privacy
 
 - **Meta reads what is sent.** Messages go through Meta's servers. Turn WhatsApp on only for numbers you are willing to share with Meta.

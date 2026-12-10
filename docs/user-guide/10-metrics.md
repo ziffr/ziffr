@@ -935,6 +935,20 @@ There is no offer for a Guest or a Contact, after a trial or at the Metric limit
 
 A message that records nothing, because no Metric fits or a choice is missing, is kept for you alone for 7 days (at most 50), whichever way you sent it. It waits on that page under **Kept messages**, until you **Finish** or **Discard** it. Once part of it was sent, write only the rest. Under **Remembered choices**, **Remove** makes Ziffr ask again.
 
+## Say it instead of typing it
+
+You can speak a number instead of typing it, in any of the ways above, with the **microphone on your phone's keyboard** (dictation; iPhone: the mic key, Android: the mic on Gboard). The phone turns your words into text and Ziffr reads that text like anything you typed. The hold-to-record **voice message** button in WhatsApp, Telegram, Slack or Teams sends a sound clip instead, and Ziffr does not read sound clips; neither does it read a recording attached to an email.
+
+What Ziffr reads from dictated text:
+
+- **Digits, not number words.** "Flowers 450" works. "Flowers four hundred fifty" does not: Ziffr finds no number and says so, and nothing is recorded. Phones often write digits for you; read the text before you send, and say the digits if they did not.
+- **Decimals.** "12,50" and "12.50" are both read as twelve and a half. Only a mark followed by exactly three digits ("1,500") depends on your Workspace's Number Style.
+- **A full stop at the end and a capital first letter** change nothing.
+- **Currency.** In an answer to a Prompt, "euros", "dollars" and "about" beside the number are ignored. Sent unasked, a word Ziffr cannot place, such as "euros" when the Metric's unit is "€", is asked about and nothing is recorded: leave the word out.
+- **Several values in one message**, such as "mood 4, energy 3", up to ten, each with its own number. Keep the comma between them; if the phone leaves it out, add it before you send. Where Ziffr cannot tell which number belongs where, it records nothing and asks.
+
+Ziffr answers with what it recorded and **Undo**; a value it could not read is never guessed. An Apple Shortcut or Siri phrase for this is not part of Ziffr yet.
+
 ## The personal form link
 
 Every Submitter who is a person or a Contact has a personal form link for each Metric they submit. It arrives with the first request and with every **Prompt**, and it opens without signing in: the link itself says who is sending. Keep it to yourself: anyone with it can submit.
