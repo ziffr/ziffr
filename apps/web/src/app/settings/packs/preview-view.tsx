@@ -235,7 +235,7 @@ export function PackItems({ items, drawn, pack, viewer, numberStyle, width }: { 
                     <p className="font-medium">{i.name}</p>
                     {"description" in i && i.description && <p className="text-xs text-muted-foreground">{i.description}</p>}
                     {i.kind === "metric" && i.calculationNote && <p className="text-xs text-muted-foreground"><span className="font-medium">{CALCULATION_NOTE_LABEL}:</span> {i.calculationNote}</p>}
-                    {i.kind === "metric" && i.otherNames.length > 0 && <p className="text-xs text-muted-foreground"><span className="font-medium">{OTHER_NAMES_LABEL}:</span> {i.otherNames.join(", ")}</p>}
+                    {i.kind === "metric" && (i.otherNames ?? []).length > 0 && <p className="text-xs text-muted-foreground"><span className="font-medium">{OTHER_NAMES_LABEL}:</span> {(i.otherNames ?? []).join(", ")}</p>}
                     <p className="text-xs text-muted-foreground">{detail(i)}</p>
                   </div>
                 </li>
