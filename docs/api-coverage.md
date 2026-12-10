@@ -742,6 +742,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `typedNameMatches` (installation-typed-name.ts): the typed-name check of the Installation admin pages, which no API or MCP route reaches (spec 0084)
 - `othersOwedOnMyMetrics` (schedule.ts): the read behind Home's "Stuck with others" (home-stuck.ts), values others owe on Metrics the actor owns as Owner or Admin (spec 0080, #1678)
 - `othersValuesDue` (schedule.ts): the Metrics list chip "asked of someone else" for a Metric's owner and Owners and Admins; a program that may read a teammate's Schedule reads the same there (spec 0080, #1764)
+- `listOfferedForPicker` (offered-picker.ts): the Offered Metrics a person may pick in the widget and deck pickers (spec 0100 ticket 3); a key gets none, so no API or MCP route reaches it
 - `offeredTiles` (offered-dashboards.ts): the offered block of a person's own Dashboard page (audience member); no API or MCP route reaches it, a key never sees an Offered Metric until spec 0088 ticket 7 (#1994)
 - `bulkContentAction` (content-bulk.ts): revokes the View Links ticked on the Content page, for Owners and Admins (spec 0084 ticket C3); a person's change that no API or MCP route reaches and a key never may
 - `bulkCreateViewLinks` (content-bulk.ts): makes a live View Link for each ticked Dashboard or Deck the person owns, from the Content page (ticket #2083); a person's change that no API or MCP route reaches and a key never may
