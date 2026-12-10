@@ -192,8 +192,12 @@ describe("an Access Key", () => {
     expect((created as Error).message).not.toContain("Zebra");
     const own = await make(s.member, "{offered:" + s.metric.id + "} + 1", "Mine");
     const changed = await updateMetricWithKey(key, (await must(db().from("metrics").select("slug").eq("id", own.id).single()) as { slug: string }).slug, { formula: "{offered:" + s.metric.id + "} * 5" }).catch((e) => e);
+    // A Metric that already reads offered numbers is hidden from every key (a key is outside the members), so the change is refused
+    // earlier than the formula check, with the one plain answer that names nothing; either way the formula stays as it was.
     expect(changed).toBeInstanceOf(Error);
-    expect((changed as Error).message).toContain("cannot be used in a calculation");
+    expect((changed as Error).name === "Forbidden" || (changed as Error).message.includes("cannot be used in a calculation")).toBe(true);
+    expect((changed as Error).message).not.toMatch(/Zebra|Alder|Mine/);
+    expect(((await must(db().from("metrics").select("formula").eq("id", own.id).single())) as { formula: string }).formula).toBe("{offered:" + s.metric.id + "} + 1");
   });
 });
 
