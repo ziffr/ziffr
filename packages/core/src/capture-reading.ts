@@ -68,8 +68,14 @@ const REST = /^[\s\u0000:=,;.!。、،؛]*$/u;
 const UNSPACED = /[\p{Script_Extensions=Han}\p{Script_Extensions=Hiragana}\p{Script_Extensions=Katakana}\p{Script_Extensions=Thai}\p{Script_Extensions=Lao}\p{Script_Extensions=Khmer}\p{Script_Extensions=Myanmar}]/u;
 const WORDLY = /[\p{L}\p{M}\p{N}]/u;
 const DIGIT = /\p{N}/u;
-/** Units written two ways. A dollar sign is left alone: it names more than one currency. */
-const SAME_UNIT: Record<string, string> = { "€": "eur", eur: "€", "£": "gbp", gbp: "£" };
+/** Units written other ways too: the sign, the code and the word people say aloud ("450 euros", dictated). A dollar
+ * sign is left alone: it names more than one currency. Only the Metric's own unit opens these ways, never another's. */
+const SAME_UNIT: Record<string, string[]> = {
+  "€": ["eur", "euro", "euros"],
+  eur: ["€", "euro", "euros"],
+  "£": ["gbp", "pound", "pounds"],
+  gbp: ["£", "pound", "pounds"],
+};
 
 /** A text folded for comparing (compatibility forms and capitals aside, white space as one space), with the stretch of
  * the text each folded unit came from. */
@@ -153,7 +159,7 @@ function named(message: Folded, figure: Pick<CaptureFigure, "name" | "otherNames
 function unitsOf(figure: CaptureFigure): string[] {
   const unit = fold(figure.unit.normalize("NFC")).text.trim();
   const units = unit ? [unit] : [];
-  if (Object.hasOwn(SAME_UNIT, unit)) units.push(SAME_UNIT[unit]);
+  if (Object.hasOwn(SAME_UNIT, unit)) units.push(...SAME_UNIT[unit]);
   if (figure.format === "percent" && unit !== "%") units.push("%");
   return units;
 }
