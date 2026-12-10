@@ -10,6 +10,10 @@ In code, not by good habit, `ZIFFR_SHOWCASE_ONLY` makes three things impossible:
 
 It has its own domain, so a session of a Showcase can never be sent to the real app and the real app's cookies never reach it. It is pinned to a release and needs no backup: everything on it can be rebuilt from the Partners' folders. A warning a Builder needs (expiry, key expiry) is shown on the screen or printed by the command, never mailed.
 
+## The one allowed outbound call
+
+Spec 0102 (Showcases from git) adds one narrow exception, confirmed by the owner on 2026-12-10. To check a GitHub OIDC token, the Installation fetches GitHub's published signing keys: one function, one `GET` of the fixed address `https://token.actions.githubusercontent.com/.well-known/jwks`, with no request data, a timeout, a size cap of 64 KB and a cache. The host is written in code, not in a setting, and the function is the single named entry in the test of every send and fetch function. Nothing else leaves the Installation, and no secret, token, Showcase Key or Showcase data is sent. Where an Installation does not allow this call, OIDC is off and Showcase Keys are the only way in.
+
 ## Considered Options
 
 - **Showcases beside real Workspaces on the production Installation:** rejected. Showcases create people and Workspaces on request of outside programs; a mistake or an abuse would sit in the same database as real customers' numbers, and a made-up address could be mailed.

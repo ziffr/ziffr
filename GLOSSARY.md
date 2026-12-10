@@ -742,6 +742,22 @@ _Avoid_: Demo maker, sandbox user, seller
 The secret a Showcase Builder's program (the command, a script, a CI job) sends to the Showcase service. It is shown once, kept only as a hash, limited to what its scopes allow and bound to one Partner. It is not an Access Key (that is bound to a Workspace and acts inside one) and never the database service key.
 _Avoid_: Admin key, API token, demo key
 
+**Showcase Version**:
+One stored, applied state of a Showcase: the bundle (while it is kept), where it came from (repository, commit, branch, who), its digest, when and how it was applied, and what `verify` and `explain` said. Not a Version of a dashboard or widget (those are saved states of things people build in a Workspace; the glossary keeps both, and the Showcase Version says "Showcase" every time).
+_Avoid_: Release (that is Ziffr's own tag on `main`, ADR 0014), revision, snapshot (that is a dashboard's fixed week), deployment, backup
+
+**Showcase Trust**:
+The Showcase Partner's statement that one repository, from named branches and one named workflow, may update one Showcase, and by which proof (a short-lived token from the CI system, or a Showcase Key). It is set by a Showcase Admin, not by a Showcase Builder. Not a Share, not a Connector.
+_Avoid_: Link, integration, deploy key, webhook
+
+**Preview Showcase**:
+A temporary Showcase made for one pull request, with a short expiry and its own Access Word, torn down when the pull request closes. Not a Practice Workspace, not a Trial Workspace.
+_Avoid_: Staging, preview environment, test Showcase
+
+**Linked Showcase**:
+A Showcase that has a Showcase Trust. Its file comes from the repository, and a push from anywhere else is refused until a Showcase Admin unlinks it.
+_Avoid_: Connected Showcase, synced Showcase, GitOps
+
 **Showcase-only Installation**:
 An Installation that holds Showcases and nothing else (`ZIFFR_SHOWCASE_ONLY`), like the demo-only Installation of ADR 0016. It has no sign-up and no trial, makes no Workspace except through the Showcase Runner, sends every mail to the Outbox and makes no call to the outside.
 _Avoid_: Demo server, sandbox, staging
