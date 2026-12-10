@@ -5,6 +5,7 @@
 // is on, every other id gets one answer that names nothing; (2) the audience of the result is the strictest of its inputs (`calculatedAudience`,
 // pure); (3) a Share beyond the target's members, a View Link, is refused while an offered input lacks Beyond members
 // (`assertOutsidersMayReceive`). This ticket stores no values: a calculated Metric over offered inputs holds none until ticket 3.
+import { offeredKey } from "./offered-overlay";
 import { Refused, type Actor } from "./actor";
 import { offersAreOn } from "./accepts-offers";
 import { db } from "./db";
@@ -74,7 +75,7 @@ export async function resolveOfferedInputs(actor: Actor, formula: string, except
 
 /** An offered input in the shape `checkFormula` takes: its key is {offered:12}, its period the offered one. "last" so it never counts as
  * Aggregation none; a formula over offered numbers is checked as for any Metric that has values. */
-export const asFormulaInput = (i: OfferedInput): FormulaInput => ({ slug: `offered:${i.id}`, name: i.name, period: i.period, aggregation: "last", formula: null, total: undefined });
+export const asFormulaInput = (i: OfferedInput): FormulaInput => ({ slug: offeredKey(i.id), name: i.name, period: i.period, aggregation: "last", formula: null, total: undefined });
 
 /** What is stored on the Derived Metric: the flag and one `{ metric, offer }` entry per offered input. */
 export const offeredColumns = (inputs: readonly OfferedInput[]) => ({ uses_offered_inputs: inputs.length > 0, offered_inputs: inputs.map((i) => ({ metric: i.id, offer: i.offerId })) });

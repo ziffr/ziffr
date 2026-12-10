@@ -3,6 +3,7 @@
 // through createMetric (Workspace Limit, trial cap, Audit Log); this module adds what only a Derived Metric needs.
 // Who may use which input is decided here and nowhere else: the inputs are looked up among the Metrics the actor
 // sees, so a Metric they may not see answers exactly as one that does not exist.
+import { offeredKey } from "./offered-overlay";
 import { assertCan, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { getShares, visibleMetricIds } from "./access";
@@ -47,7 +48,7 @@ export type DerivedMetricMade = { id: number; slug: string; name: string; period
 
 /** An offered input as the Metric-shaped record the defaults read (period, unit, decimals): its key is {offered:12}. */
 function offeredAsMetric(offered: readonly OfferedInput[], slug: string): Metric | undefined {
-  const o = offered.find((i) => `offered:${i.id}` === slug);
+  const o = offered.find((i) => offeredKey(i.id) === slug);
   return o ? ({ ...asFormulaInput(o), unit: o.unit, unit_position: o.unit_position, decimals: o.decimals } as unknown as Metric) : undefined;
 }
 
