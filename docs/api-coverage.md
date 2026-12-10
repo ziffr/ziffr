@@ -533,6 +533,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `makeOffer` (offers.ts): Offered Metrics, a person at the screen only (not a key), not switched on yet (spec 0088 ticket 4)
 - `withdrawOffer` (offers.ts): Offered Metrics, a person at the screen only (not a key), not switched on yet (spec 0088 ticket 4)
 - `setOfferBeyondMembers` (offers.ts): Offered Metrics, the beyond-members switch of an Offer, a person at the screen only (not a key), not switched on yet (spec 0088 ticket 7)
+- `setOfferAllowCalculations` (offers.ts): Offered Metrics, the "Allow use in calculated Metrics" switch of an Offer, a person at the screen only (not a key), API and MCP stay closed (spec 0104 ticket 1)
 - `listOfferTargets` (offers.ts): Offered Metrics, feeds the picker on the Metric page only, not switched on yet (spec 0088 ticket 4)
 - `listOffersOfMetric` (offers.ts): Offered Metrics, feeds the Offers list on the Metric page only, not switched on yet (spec 0088 ticket 4)
 - `setWorkspaceSettableLimit` (limits.ts): Workspace settings, Limits (#518)

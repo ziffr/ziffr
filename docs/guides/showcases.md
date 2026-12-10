@@ -93,7 +93,8 @@ Who made the file, its version and licence. The Runner ignores it; `explain`, `r
 | Field | Holds | What it means |
 | --- | --- | --- |
 | `name` | text, 1 to 80 characters | What this file is called, for people. |
-| `version` | text, 1 to 30 characters | Your own version of the file, such as 1.2. |
+| `version` | text, 1 to 32 characters | Your own version of the file, such as 1.2. Any scheme; only a label. |
+| `label` | text, 1 to 80 characters | A short name for this state of the file, such as Orion fund, second round. Shown next to the commit; changes nothing that is built. |
 | `author` | text, 1 to 80 characters | Who wrote it: a person or a firm. |
 | `licence` | text, 1 to 80 characters | The licence of this file, such as Proprietary or CC-BY-4.0. The file is the author's own. |
 | `note` | text, 1 to 280 characters | A word to whoever opens the file. |

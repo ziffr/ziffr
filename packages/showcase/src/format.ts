@@ -284,7 +284,8 @@ export const LoopSchema = z.strictObject({
 /** Who made the file and under what licence: plain words for people, ignored by the Runner (it changes nothing that is built). */
 export const MetaSchema = z.strictObject({
   name: z.string().min(1).max(LIMITS.name).optional().describe("What this file is called, for people."),
-  version: z.string().min(1).max(30).optional().describe("Your own version of the file, such as 1.2."),
+  version: z.string().min(1).max(32).optional().describe("Your own version of the file, such as 1.2. Any scheme; only a label."),
+  label: z.string().min(1).max(LIMITS.name).optional().describe("A short name for this state of the file, such as Orion fund, second round. Shown next to the commit; changes nothing that is built."),
   author: z.string().min(1).max(LIMITS.name).optional().describe("Who wrote it: a person or a firm."),
   licence: z.string().min(1).max(LIMITS.name).optional().describe("The licence of this file, such as Proprietary or CC-BY-4.0. The file is the author's own."),
   note: z.string().min(1).max(LIMITS.text).optional().describe("A word to whoever opens the file."),

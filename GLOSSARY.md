@@ -726,6 +726,26 @@ _Avoid_: Scenario file, seed script, fixture
 A made-up person's session in one Showcase, started with a one-time link that someone with access to the server printed (`showcase signin`). The link works once, for minutes, for one person of one Showcase; it and the session are kept only as hashes and every use is in the Audit Log. A visit is not a sign-in account (a made-up person can never have one): it shows a thin line "Showcase: name, signed in as person", lists only that Showcase's Workspaces and people, and opens no Settings that could change who may sign in, no Access Keys and no way into a real Workspace.
 _Avoid_: Impersonation, login as, magic link
 
+**Showcase Partner**:
+A business that runs Showcases on an Installation: Ziffr itself (the staff Partner) or a consulting firm, agency or reseller. It owns Showcases and nothing else. It is not a Workspace and not an Organisation (a Showcase's made-up Organisation is the story; the Partner is who tells it), and not an Installation Admin.
+_Avoid_: Reseller, tenant, client, customer
+
+**Showcase Admin**:
+A person who manages one Showcase Partner: adds and removes its Showcase Builders, makes and revokes their Showcase Keys and sees every Showcase of the Partner. One person may be both Showcase Admin and Showcase Builder.
+_Avoid_: Partner admin, admin key, Installation Admin (that runs the whole Installation)
+
+**Showcase Builder**:
+A person who builds and runs a Showcase Partner's Showcases with a Showcase Key. A Builder sees all Showcases of the Partner but cannot manage keys or other Builders.
+_Avoid_: Demo maker, sandbox user, seller
+
+**Showcase Key**:
+The secret a Showcase Builder's program (the command, a script, a CI job) sends to the Showcase service. It is shown once, kept only as a hash, limited to what its scopes allow and bound to one Partner. It is not an Access Key (that is bound to a Workspace and acts inside one) and never the database service key.
+_Avoid_: Admin key, API token, demo key
+
+**Showcase-only Installation**:
+An Installation that holds Showcases and nothing else (`ZIFFR_SHOWCASE_ONLY`), like the demo-only Installation of ADR 0016. It has no sign-up and no trial, makes no Workspace except through the Showcase Runner, sends every mail to the Outbox and makes no call to the outside.
+_Avoid_: Demo server, sandbox, staging
+
 **Position**:
 A named place in a Pack that people fill when it is set up, such as "Sales lead" or "Salesperson": who submits, approves, stands in, ticks off a Checklist Task, is told, gets a Snapshot or is shared with. It grants nothing by itself: filling it writes the people into those ordinary places. Not a Workspace Role, not a Viewer or Editor, not a Group, not a Business Function, and not a Slot, which takes a Metric. It stays Position in the file and here; a screen for making a Pack may call it a "role" where "Position" would confuse.
 _Avoid_: Role (except so on such a screen), seat, persona, job title

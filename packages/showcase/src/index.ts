@@ -12,3 +12,5 @@ export { defaultOwner, metricOwner, resolveShares, type ResolvedShare } from "./
 export { run,type RunResult } from "./run.js";
 export { LIMITS, SHAPES, SOURCES, SHAPE_MEANING, SHOWCASE_FORMAT, vocabulary, WORKSPACE_LIMIT, type Shape } from "./vocabulary.js";
 export { doctorLines, EXAMPLES, OFFERS_OFF_MESSAGE, newFolder, peopleToVisit, scaffoldBrief, scaffoldFile, type DoctorFacts, type VisitPerson } from "./wrapper.js";
+export { escapeData, escapeMarkdown, escapeProperty, githubAnnotations } from "./github-format.js";
+export { checkRepoConfig, folderProblem, REPO_CONFIG_FILE, REPO_ID_MAX, type RepoCheckResult, type RepoConfig, type RepoShowcase } from "./repo-config.js";
