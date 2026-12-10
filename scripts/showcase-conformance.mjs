@@ -127,8 +127,13 @@ try {
           visit.dashboards = [];
           for (const d of dlinks) {
             await go(d.href);
+            // Tiles far down the page draw only when they come near the screen: a tall window brings them all near, then wait for them.
+            await page.setViewportSize({ width: 1280, height: 4000 });
+            await page.waitForTimeout(1500);
+            await page.waitForLoadState("networkidle");
             visit.dashboards.push({ name: lines(d.text)[0], metrics: lines(await page.locator("main").first().innerText()) });
             if (first) await page.screenshot({ path: `${shots}/${ws.slug}-dashboard-${d.href.split("/").pop()}-1280.png`, fullPage: true });
+            await page.setViewportSize({ width: 1280, height: 900 });
           }
           // The People and Groups tabs, for a person who may see them.
           if (person.role !== "guest") {

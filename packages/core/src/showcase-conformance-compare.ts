@@ -143,12 +143,13 @@ function compareOfferedTiles(t: BrowserTally, at: string, d: WantedWorkspace["da
   const widgets = d.offered ?? [];
   if (!widgets.length) { t.one("offered tiles", `${path}: no offered tile`, 0, offeredLines.length); return; }
   if (guest) {
-    t.one("offered tiles", `${path}: a Guest sees "Not available"`, "there", lines.includes("Not available") ? "there" : "not there");
+    // One "Not available" for each widget; a bare short number is not looked for below, since an own tile may show the same digits.
+    t.one("offered tiles", `${path}: a Guest sees "Not available" in each offered widget`, widgets.length, lines.filter((l) => l === "Not available").length);
     t.one("offered tiles", `${path}: a Guest sees no source`, 0, offeredLines.length);
     for (const w of widgets) for (const m of w.metrics) {
       t.one("offered tiles", `${path}: a Guest sees no name of ${m.name}`, "not there", lines.includes(m.name) ? "there" : "not there");
       const latest = latestWords(m, words);
-      if (latest !== null && latest !== "No values yet") t.one("offered tiles", `${path}: a Guest sees no number of ${m.name}`, "not there", lines.includes(latest) ? "there" : "not there");
+      if (latest !== null && latest !== "No values yet" && latest.length >= 4) t.one("offered tiles", `${path}: a Guest sees no number of ${m.name}`, "not there", lines.includes(latest) ? "there" : "not there");
     }
     return;
   }
@@ -156,7 +157,8 @@ function compareOfferedTiles(t: BrowserTally, at: string, d: WantedWorkspace["da
     if (w.metrics.length === 1) {
       const m = w.metrics[0]!, latest = latestWords(m, words);
       t.one("offered tiles", `${path}: ${m.name} name`, "there", lines.includes(m.name) ? "there" : "not there");
-      if (latest !== null) t.one("offered tiles", `${path}: ${m.name} newest value`, latest, lines.includes(latest) ? latest : "not there");
+      // Only the number and gauge views write the newest value as text; a bar or line chart shows axes, so those are held to the name and source.
+      if (latest !== null && (w.view === "number" || w.view === "gauge")) t.one("offered tiles", `${path}: ${m.name} newest value`, latest, lines.includes(latest) ? latest : "not there");
       t.one("offered tiles", `${path}: ${m.name} source`, "there", offeredLines.some((l) => l.startsWith(`Offered by ${m.offeredBy}`)) ? "there" : "not there");
     } else {
       for (const from of new Set(w.metrics.map((m) => m.offeredBy))) t.one("offered tiles", `${path}: ${w.metrics.map((m) => m.name).join(" + ")} source ${from}`, "there", offeredLines.some((l) => l.includes(String(from))) ? "there" : "not there");

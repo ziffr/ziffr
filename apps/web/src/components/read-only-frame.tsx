@@ -34,7 +34,10 @@ export function frameTitle(widget: FrameWidget, ms: Metric[], data: CanvasData):
   if (kind === "story" || kind === "layout") return "";
   // A Workspace's analysis design is titled by its name and what it compares.
   if (kind === "analysis") return ANALYSIS_TITLE[widget.template]?.(ms) ?? `${templateOf(widget).label}: ${ms.map((m) => m.name).join(" vs. ")}`;
-  return ms[0]?.name ?? "";
+  if (ms[0]) return ms[0].name;
+  // An Offered Metric is titled by its name when the Offer serves it; a tile that is not available carries no name, so a Guest's card has none.
+  const tile = widget.metric_ids.length ? data.offered?.[widget.metric_ids[0]] : undefined;
+  return tile?.state === "available" ? tile.metric.name : "";
 }
 
 /** A note's heading wraps: it is a sentence the person wrote, not a name to cut short. */
