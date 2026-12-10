@@ -96,6 +96,12 @@ describe("before and after read year on year, the edges", () => {
     const three = ok(afterDate(series(seasonal(17)), "month", monthStart(15)));
     expect([three.short, three.yearly]).toEqual([false, true]);
   });
+  it("says it is short of history where no period since the date has a value a year before, however long the history before", () => {
+    // 36 months, the date at month 34; months 34 and 35 are set against months 22 and 23, which have no value: no change since the date.
+    const values = Array.from({ length: 36 }, (_, i) => (i === 22 || i === 23 ? null : Number((100 + [-5, -8, -4, 0, 2, 0, -6, -3, 2, 3, 10, 40][i % 12] + (i % 5) * 0.1).toFixed(1))));
+    const got = ok(afterDate(series(values), "month", monthStart(34)));
+    expect([got.short, got.yearly, got.after]).toEqual([true, false, 2]);
+  });
 });
 
 describe("a pattern too faint to read year on year", () => {
