@@ -8,7 +8,7 @@
 export const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 /** The font stack of the app's mails (web fonts do not load in mail apps). */
-export const FONT = "-apple-system,'Segoe UI','Roboto','Helvetica','Arial',sans-serif";
+const FONT = "-apple-system,'Segoe UI','Roboto','Helvetica','Arial',sans-serif";
 
 /** A small upper-case label above a block. */
 export const label = (t: string): string => `<p class="muted" style="margin:0 0 6px;font-size:12px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:#625f55">${esc(t)}</p>`;
