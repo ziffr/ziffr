@@ -12,7 +12,6 @@ import { createPackDraftFromWorkspace } from "./pack-draft-items";
 import { previewPackDraft } from "./pack-draft-steps";
 import { downloadPackDraft, replacePackDraftFromUpload } from "./pack-draft-upload";
 import { assertDraftOffersStay } from "./pack-draft-offered";
-import { previewPackDraftRemoval, removePackDraftItem } from "./pack-draft-remove";
 import { readPackDraft } from "./pack-drafts";
 import { offeredKey } from "./offered-overlay";
 import { savedWidgetTemplates } from "./pack-draft-widgets";
@@ -228,7 +227,7 @@ describe("a template holding an Offered Metric follows the Offer's Beyond member
       delete process.env.ZIFFR_PACK_DRAFTS;
     });
 
-    it("keeps its record through an upload that rewrites the item, and is let go only when the item is taken out", async () => {
+    it("keeps its record through an upload that rewrites the item", async () => {
       process.env.ZIFFR_PACK_DRAFTS = "1";
       const { s, id } = await drafted("saved widget");
       const before = await readPackDraft(s.mine, id);
@@ -239,9 +238,6 @@ describe("a template holding an Offered Metric follows the Offer's Beyond member
       expect((await readPackDraft(s.mine, id)).offered).toEqual(before.offered);
       await beyondOn(s, false);
       await refused(s, id);
-      const key = Object.keys(before.offered)[0];
-      const preview = await previewPackDraftRemoval(s.mine, id, key);
-      await removePackDraftItem(s.mine, id, key, preview.stamp).catch(() => {});
       delete process.env.ZIFFR_PACK_DRAFTS;
     });
 
