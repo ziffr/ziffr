@@ -41,7 +41,7 @@ Rules of the interview: never invent a real person, company, address or figure (
 - Never write a secret, key, token or password. Feeds and Connectors are intent only; the file holds no key.
 - A Derived Metric's formula names Metrics by `id`: `{gross-profit}`.
 - Metrics owned and shared: say nothing and everyone sees their Workspace; write `shares` only for exceptions.
-- Offers between Workspaces are built. An offered Metric on a widget (`"<workspace>/<metric>"`) passes `check` and `explain`, but the Runner does not build it yet (spec 0100): do not write one unless the guide says the Runner builds it.
+- Offers between Workspaces are built. An offered Metric on a widget (`"<workspace>/<metric>"`) is built by the Runner on a Dashboard widget (spec 0100): the Offer must exist and the receiving Workspace must be a member; see the Fund example. Decks and analyses are not built yet.
 - Workflows, Alerts and `history` are records; nothing is sent.
 - Use GLOSSARY words: Workspace, Organisation, Metric, Offer, Share, Owner, Approver, Stand-in, Prompt, Theme, Pack.
 - Limits: file at most 1,000,000 bytes, logo at most 150 KB (PNG or JPEG), at most 50 Workspaces, 5,000 Metrics in all.

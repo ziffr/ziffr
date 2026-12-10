@@ -476,7 +476,7 @@ A Metric, Dashboard or Deck may name an `owner` (a person of the Workspace). A W
 
 An `offers` entry offers some of a Workspace's Metrics to other Workspaces of the Organisation. The receiving Workspace sets `acceptsOffers: true`. Offers are built.
 
-Using an offered Metric inside a Dashboard, Deck or analysis of the receiving Workspace is **specified (spec 0100) but not yet built in the Runner**. A file cannot yet place an offered Metric on a widget; write the Offer, and show the numbers in the sending Workspace until it is.
+Using an offered Metric inside a Dashboard, Deck or analysis of the receiving Workspace is specified in spec 0100. The Runner builds it on a Dashboard widget (see the Fund example); Decks and analyses are not built yet, so show those numbers in the sending Workspace.
 
 ## Known limits
 
