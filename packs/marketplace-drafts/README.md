@@ -4,7 +4,7 @@ Pack files written for the Marketplace (spec 0072, Packs from the Marketplace) t
 
 | File | What it holds |
 | --- | --- |
-| [`daily-check-in.pack.json`](daily-check-in.pack.json) | Five daily numbers for one person (mood, energy, stress, sleep, exercise), an evening Workflow, a trend dashboard. |
+| [`daily-check-in.pack.json`](daily-check-in.pack.json) | Eight daily numbers for one person (mood, energy, stress, sleep, exercise, water, weight, something good), an evening Workflow, a trend dashboard. |
 | [`project-budget-wedding.pack.json`](project-budget-wedding.pack.json) | Eight spending categories that add up as costs arrive, Total spent as a Derived Metric, guests confirmed, a dashboard. Rename the categories for a renovation, a trip or a move. |
 
 Check a file with `pnpm --filter @ziffr/pack build`, then `node packages/pack/dist/cli.js check packs/marketplace-drafts/<file>`.

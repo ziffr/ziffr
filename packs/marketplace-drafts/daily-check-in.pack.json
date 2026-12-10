@@ -3,14 +3,14 @@
   "id": "unpublished/daily-check-in",
   "name": "Daily check-in",
   "version": "0.1.0",
-  "summary": "Five numbers about your day (mood, energy, stress, sleep and exercise), asked each evening. Private to you.",
+  "summary": "Eight numbers about your day (mood, energy, stress, sleep, exercise, water, weight and something good), asked each evening. Private to you.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
   "ziffr": ">=0.34",
   "setUp": {
-    "line": "Five numbers about your day, asked once in the evening. Only you see them.",
+    "line": "Eight numbers about your day, asked once in the evening. Only you see them.",
     "happens": [
       "Each evening Ziffr asks you for the day's numbers in one message",
       "You answer in one message, by chat or email",
@@ -18,7 +18,7 @@
     ],
     "needs": [
       "A chat app or email you already use with Ziffr",
-      "Room for 5 Metrics (the Free plan holds 10)"
+      "Room for 8 Metrics (the Free plan holds 10)"
     ],
     "next": [
       {
@@ -39,7 +39,7 @@
     "whatItsFor": [
       {
         "type": "text",
-        "text": "Five numbers about your day, asked once in the evening, so you can see how mood, sleep and energy move over weeks. They are your own numbers: only you see them, unless you share them."
+        "text": "Eight numbers about your day, asked once in the evening, so you can see how mood, sleep and energy move over weeks. The five scores average into weeks wherever Ziffr shows a week. They are your own numbers: only you see them, unless you share them."
       }
     ],
     "beforeYouStart": [
@@ -47,7 +47,7 @@
         "type": "list",
         "items": [
           "A chat app or email you use with Ziffr.",
-          "Room for 5 Metrics."
+          "Room for 8 Metrics."
         ]
       }
     ],
@@ -57,7 +57,7 @@
         "items": [
           "Mood, Energy and Stress are whole numbers from 1 to 5. Mood and Energy: 5 is very good. Stress: 5 is very high, 1 is none.",
           "Write digits, with a comma or a new line between numbers: mood 4, energy 3, sleep 7.",
-          "You can add more, such as Water or Weight, as Metrics of your own."
+          "Something good happened: 1 for yes, 0 for no. Water is in glasses, Weight in kg."
         ],
         "numbered": true
       }
@@ -224,6 +224,96 @@
             "api"
           ]
         }
+      },
+      {
+        "key": "water",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Water",
+          "description": "Glasses of water you drank today.",
+          "calculationNote": "Glasses of water on the day, counted by you.",
+          "category": "Check-in",
+          "period": "day",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "glasses",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "weight",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Weight",
+          "description": "Your weight, when you weigh yourself.",
+          "calculationNote": "Your weight on the day, as the scale shows it. The last weighing of a week counts for the week.",
+          "category": "Check-in",
+          "period": "day",
+          "aggregation": "last",
+          "polarity": "target",
+          "unit": "kg",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 1,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "good-thing",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Something good happened",
+          "description": "Whether something good happened today: 1 for yes, 0 for no.",
+          "calculationNote": "1 if something good happened on the day, 0 if not. A week adds up the good days.",
+          "category": "Check-in",
+          "period": "day",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
       }
     ],
     "dashboards": [
@@ -232,7 +322,7 @@
         "template": {
           "format": "ziffr.dashboard-template/1",
           "name": "Check-in trends",
-          "description": "Mood, energy and stress side by side, then sleep and exercise.",
+          "description": "Mood, energy and stress side by side, then sleep, exercise, water, weight and the good days.",
           "slots": [
             {
               "label": "Mood",
@@ -253,6 +343,18 @@
             {
               "label": "Exercise",
               "suggests": "exercise"
+            },
+            {
+              "label": "Water",
+              "suggests": "water"
+            },
+            {
+              "label": "Weight",
+              "suggests": "weight"
+            },
+            {
+              "label": "Good days",
+              "suggests": "good-thing"
             }
           ],
           "widgets": [
@@ -292,6 +394,45 @@
               "x": 6,
               "y": 6,
               "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 14
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                5
+              ],
+              "x": 0,
+              "y": 12,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 14
+              }
+            },
+            {
+              "view": "line",
+              "slots": [
+                6
+              ],
+              "x": 6,
+              "y": 12,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 60
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                7
+              ],
+              "x": 0,
+              "y": 18,
+              "w": 12,
               "h": 6,
               "settings": {
                 "window": 14
