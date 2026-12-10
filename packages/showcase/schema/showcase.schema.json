@@ -18,10 +18,16 @@
           "maxLength": 80
         },
         "version": {
-          "description": "Your own version of the file, such as 1.2.",
+          "description": "Your own version of the file, such as 1.2. Any scheme; only a label.",
           "type": "string",
           "minLength": 1,
-          "maxLength": 30
+          "maxLength": 32
+        },
+        "label": {
+          "description": "A short name for this state of the file, such as Orion fund, second round. Shown next to the commit; changes nothing that is built.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
         },
         "author": {
           "description": "Who wrote it: a person or a firm.",
