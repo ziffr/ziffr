@@ -1,0 +1,2245 @@
+{
+  "format": "ziffr.showcase/1",
+  "organisation": {
+    "name": "Alpenflug Rescue"
+  },
+  "themes": [
+    {
+      "name": "Alpenflug",
+      "base": "ziffr-light",
+      "colors": {
+        "accent": "#B5122B",
+        "ink": "#1E1E24"
+      },
+      "fontSet": "editorial",
+      "logo": "logo/alpenflug.png"
+    }
+  ],
+  "workspaces": [
+    {
+      "slug": "alpenflug-rescue",
+      "name": "Alpenflug Rescue",
+      "industry": "healthcare",
+      "country": "CH",
+      "currency": "CHF",
+      "numberStyle": "1'234.5",
+      "timeZone": "Europe/Zurich",
+      "theme": "Alpenflug",
+      "people": [
+        {
+          "id": "ed",
+          "name": "Magdalena Oberhauser",
+          "email": "executive-director@alpenflug-rescue.invalid",
+          "role": "owner",
+          "source": "teams"
+        },
+        {
+          "id": "md",
+          "name": "Dr. Florian Egger",
+          "email": "medical-director@alpenflug-rescue.invalid",
+          "role": "admin",
+          "source": "telegram"
+        },
+        {
+          "id": "cp",
+          "name": "Bruno Zimmermann",
+          "email": "chief-pilot@alpenflug-rescue.invalid",
+          "role": "admin",
+          "source": "telegram"
+        },
+        {
+          "id": "ops",
+          "name": "Silvia Tschanz",
+          "email": "operations-lead@alpenflug-rescue.invalid",
+          "role": "admin",
+          "source": "web_form"
+        },
+        {
+          "id": "bm1",
+          "name": "Lukas Huber",
+          "email": "base-manager-north@alpenflug-rescue.invalid",
+          "role": "member",
+          "source": "telegram"
+        },
+        {
+          "id": "bm2",
+          "name": "Elena Ferrari",
+          "email": "base-manager-south@alpenflug-rescue.invalid",
+          "role": "member",
+          "source": "telegram"
+        },
+        {
+          "id": "ml",
+          "name": "Matthias Brunner",
+          "email": "maintenance-lead@alpenflug-rescue.invalid",
+          "role": "member",
+          "source": "mail"
+        },
+        {
+          "id": "qs",
+          "name": "Corinne Hofer",
+          "email": "quality-safety@alpenflug-rescue.invalid",
+          "role": "admin",
+          "source": "mail"
+        },
+        {
+          "id": "fin",
+          "name": "Reto Waldvogel",
+          "email": "finance-lead@alpenflug-rescue.invalid",
+          "role": "admin",
+          "source": "slack"
+        },
+        {
+          "id": "fr",
+          "name": "Nadine Gartner",
+          "email": "fundraising@alpenflug-rescue.invalid",
+          "role": "member",
+          "source": "mail"
+        },
+        {
+          "id": "comms",
+          "name": "Sandro Keller",
+          "email": "communications@alpenflug-rescue.invalid",
+          "role": "member",
+          "source": "slack"
+        },
+        {
+          "id": "spilot",
+          "name": "Jonas Riedi",
+          "email": "senior-pilot@alpenflug-rescue.invalid",
+          "role": "member",
+          "source": "telegram"
+        },
+        {
+          "id": "p1",
+          "name": "Katharina Moser",
+          "email": "pilot-1@alpenflug-rescue.invalid",
+          "role": "member",
+          "mix": [
+            {
+              "source": "telegram",
+              "percent": 100
+            }
+          ]
+        },
+        {
+          "id": "p2",
+          "name": "David Stalder",
+          "email": "pilot-2@alpenflug-rescue.invalid",
+          "role": "member",
+          "source": "telegram"
+        },
+        {
+          "id": "p3",
+          "name": "Ines Bonetti",
+          "email": "pilot-3@alpenflug-rescue.invalid",
+          "role": "member",
+          "mix": [
+            {
+              "source": "telegram",
+              "percent": 80
+            },
+            {
+              "source": "mail",
+              "percent": 20
+            }
+          ]
+        },
+        {
+          "id": "pm1",
+          "name": "Tobias Nigg",
+          "email": "paramedic-1@alpenflug-rescue.invalid",
+          "role": "member",
+          "source": "telegram"
+        },
+        {
+          "id": "pm2",
+          "name": "Laura Cavelti",
+          "email": "paramedic-2@alpenflug-rescue.invalid",
+          "role": "member",
+          "source": "telegram"
+        },
+        {
+          "id": "pm3",
+          "name": "Marco Ritter",
+          "email": "paramedic-3@alpenflug-rescue.invalid",
+          "role": "member",
+          "source": "telegram"
+        },
+        {
+          "id": "hc1",
+          "name": "Selina Arnold",
+          "email": "hems-crew-1@alpenflug-rescue.invalid",
+          "role": "member",
+          "source": "web_form"
+        },
+        {
+          "id": "hc2",
+          "name": "Pascal Lenz",
+          "email": "hems-crew-2@alpenflug-rescue.invalid",
+          "role": "member",
+          "source": "telegram"
+        },
+        {
+          "id": "disp1",
+          "name": "Gian Caduff",
+          "email": "dispatcher@alpenflug-rescue.invalid",
+          "role": "member",
+          "source": "web_form"
+        },
+        {
+          "id": "tech1",
+          "name": "Mirjam Sutter",
+          "email": "technician@alpenflug-rescue.invalid",
+          "role": "member",
+          "source": "mail"
+        }
+      ],
+      "groups": [
+        {
+          "name": "Leadership",
+          "members": [
+            "ed",
+            "md",
+            "cp",
+            "ops",
+            "bm1",
+            "bm2",
+            "ml",
+            "qs",
+            "fin",
+            "fr",
+            "comms"
+          ]
+        },
+        {
+          "name": "Crew",
+          "members": [
+            "spilot",
+            "p1",
+            "p2",
+            "p3",
+            "pm1",
+            "pm2",
+            "pm3",
+            "hc1",
+            "hc2",
+            "disp1",
+            "tech1"
+          ]
+        }
+      ],
+      "metrics": [
+        {
+          "id": "missions-rescue",
+          "name": "Rescue missions",
+          "unit": "number",
+          "aggregation": "sum",
+          "values": [
+            165,
+            157,
+            160,
+            139,
+            137,
+            166,
+            205,
+            218,
+            162,
+            141,
+            133,
+            179,
+            172,
+            101,
+            149,
+            144,
+            143,
+            161,
+            213,
+            226,
+            168,
+            147,
+            138,
+            174
+          ],
+          "owner": "ops",
+          "source": "import",
+          "submittedBy": "Dispatch export",
+          "tags": [
+            "Mission type Rescue"
+          ]
+        },
+        {
+          "id": "missions-transfer",
+          "name": "Interhospital transfers",
+          "unit": "number",
+          "aggregation": "sum",
+          "values": [
+            102,
+            95,
+            110,
+            99,
+            106,
+            130,
+            161,
+            170,
+            128,
+            108,
+            100,
+            124,
+            105,
+            61,
+            104,
+            103,
+            109,
+            127,
+            167,
+            177,
+            132,
+            112,
+            104,
+            121
+          ],
+          "owner": "ops",
+          "source": "import",
+          "submittedBy": "Dispatch export",
+          "tags": [
+            "Mission type Transfer"
+          ]
+        },
+        {
+          "id": "missions-avalanche",
+          "name": "Avalanche missions",
+          "unit": "number",
+          "aggregation": "sum",
+          "values": [
+            51,
+            51,
+            37,
+            10,
+            2,
+            0,
+            0,
+            0,
+            0,
+            3,
+            5,
+            41,
+            53,
+            33,
+            34,
+            10,
+            3,
+            0,
+            0,
+            0,
+            0,
+            3,
+            5,
+            40
+          ],
+          "owner": "ops",
+          "source": "import",
+          "submittedBy": "Dispatch export",
+          "tags": [
+            "Mission type Avalanche"
+          ]
+        },
+        {
+          "id": "missions-flown",
+          "name": "Missions flown",
+          "unit": "number",
+          "aggregation": "sum",
+          "owner": "ops",
+          "totalOf": [
+            "missions-rescue",
+            "missions-transfer",
+            "missions-avalanche"
+          ]
+        },
+        {
+          "id": "alarm-takeoff-emergency",
+          "name": "Alarm to take-off, emergency missions (minutes)",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "values": [
+            4.4,
+            4.5,
+            4.6,
+            4.7,
+            4.3,
+            4.4,
+            4.8,
+            4.9,
+            4.6,
+            4.7,
+            4.3,
+            4.4,
+            4.5,
+            6.8,
+            5.6,
+            4.2,
+            4.3,
+            4.4,
+            4.8,
+            4.9,
+            4.6,
+            4.5,
+            4.6,
+            4.7
+          ],
+          "owner": "ops",
+          "source": "import",
+          "submittedBy": "Dispatch export",
+          "targets": [
+            {
+              "at": 23,
+              "value": 5
+            }
+          ]
+        },
+        {
+          "id": "alarm-takeoff-urgent",
+          "name": "Alarm to take-off, urgent transfers (minutes)",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "values": [
+            7.6,
+            7.8,
+            7.1,
+            7.2,
+            7.4,
+            7.5,
+            8.1,
+            8.2,
+            7.1,
+            7.2,
+            7.4,
+            7.6,
+            7.7,
+            9.4,
+            7.2,
+            7.3,
+            7.5,
+            7.6,
+            8.2,
+            7.5,
+            7.2,
+            7.9,
+            8.0,
+            8.2
+          ],
+          "owner": "ops",
+          "source": "import",
+          "submittedBy": "Dispatch export",
+          "targets": [
+            {
+              "at": 23,
+              "value": 8
+            }
+          ]
+        },
+        {
+          "id": "flight-hours",
+          "name": "Flight hours",
+          "unit": "hours",
+          "aggregation": "sum",
+          "values": [
+            177.9,
+            172.1,
+            177.2,
+            145.2,
+            145.9,
+            178.6,
+            206.0,
+            221.9,
+            168.0,
+            148.6,
+            142.2,
+            191.5,
+            186.6,
+            111.9,
+            167.1,
+            152.1,
+            152.8,
+            161.3,
+            215.9,
+            232.6,
+            176.0,
+            121.4,
+            116.1,
+            146.8
+          ],
+          "owner": "ops",
+          "source": "import",
+          "submittedBy": "Dispatch export"
+        },
+        {
+          "id": "mission-readiness",
+          "name": "Mission readiness 24/7",
+          "unit": "percent",
+          "aggregation": "last",
+          "values": [
+            98.3,
+            98.5,
+            98.7,
+            98.9,
+            98.0,
+            98.2,
+            97.6,
+            97.8,
+            98.8,
+            97.9,
+            98.1,
+            98.3,
+            98.5,
+            95.5,
+            98.8,
+            98.0,
+            98.2,
+            98.3,
+            97.7,
+            97.9,
+            98.9,
+            94.2,
+            91.6,
+            89.2
+          ],
+          "owner": "ops",
+          "source": "web_form",
+          "submittedBy": "ops",
+          "submitters": [
+            "ops",
+            "disp1"
+          ],
+          "workflow": "close",
+          "late": 15,
+          "points": [
+            {
+              "at": 13,
+              "note": "Feb 2026: storms closed the northern passes for ten days; two shifts could not be staffed."
+            }
+          ],
+          "targets": [
+            {
+              "at": 23,
+              "value": 98
+            }
+          ]
+        },
+        {
+          "id": "weather-aborts",
+          "name": "Weather-related aborts",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "sum",
+          "values": [
+            8,
+            8,
+            6,
+            2,
+            3,
+            4,
+            3,
+            0,
+            2,
+            3,
+            3,
+            8,
+            8,
+            19,
+            6,
+            3,
+            3,
+            4,
+            4,
+            1,
+            2,
+            3,
+            4,
+            8
+          ],
+          "owner": "ops",
+          "source": "web_form",
+          "submittedBy": "ops",
+          "submitters": [
+            "ops"
+          ],
+          "workflow": "close",
+          "points": [
+            {
+              "at": 13,
+              "value": 17,
+              "note": "Corrected from 16: one abort was logged twice by the dispatch system."
+            }
+          ]
+        },
+        {
+          "id": "crew-duty-hours",
+          "name": "Highest pilot duty hours of the month",
+          "unit": "hours",
+          "polarity": "lower",
+          "aggregation": "last",
+          "values": [
+            82.5,
+            84.2,
+            83.0,
+            76.8,
+            77.5,
+            81.0,
+            91.8,
+            95.5,
+            82.2,
+            77.0,
+            77.8,
+            82.2,
+            83.0,
+            84.8,
+            83.5,
+            77.2,
+            78.0,
+            81.5,
+            95.8,
+            98.4,
+            82.8,
+            77.5,
+            74.0,
+            82.8
+          ],
+          "owner": "cp",
+          "source": "telegram",
+          "submittedBy": "cp",
+          "submitters": [
+            "cp",
+            "spilot"
+          ],
+          "late": 10,
+          "points": [
+            {
+              "at": 19,
+              "note": "August: the summer peak; two pilots stayed on duty swaps to cover a colleague's sick leave."
+            }
+          ],
+          "targets": [
+            {
+              "at": 23,
+              "value": 100
+            }
+          ]
+        },
+        {
+          "id": "training-currency",
+          "name": "Crew with all training current",
+          "unit": "percent",
+          "aggregation": "last",
+          "values": [
+            96.5,
+            97.0,
+            97.4,
+            95.3,
+            95.8,
+            96.2,
+            96.7,
+            97.1,
+            97.5,
+            95.5,
+            95.9,
+            96.3,
+            96.8,
+            97.2,
+            97.7,
+            95.6,
+            96.0,
+            96.5,
+            97.0,
+            97.4,
+            95.3,
+            93.5,
+            92.0,
+            91.0
+          ],
+          "owner": "md",
+          "source": "web_form",
+          "submittedBy": "hc1",
+          "submitters": [
+            "hc1"
+          ],
+          "workflow": "close",
+          "targets": [
+            {
+              "at": 23,
+              "value": 95
+            }
+          ]
+        },
+        {
+          "id": "patient-handover-time",
+          "name": "Patient handover time at hospital (minutes)",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "values": [
+            12.0,
+            11.1,
+            11.2,
+            11.4,
+            11.5,
+            11.7,
+            12.6,
+            11.7,
+            11.0,
+            11.2,
+            11.3,
+            11.5,
+            11.7,
+            10.7,
+            10.9,
+            11.0,
+            11.2,
+            11.3,
+            11.2,
+            11.4,
+            10.7,
+            10.9,
+            11.0,
+            11.2
+          ],
+          "owner": "md",
+          "source": "telegram",
+          "submittedBy": "pm1",
+          "submitters": [
+            "pm1",
+            "pm2",
+            "pm3"
+          ],
+          "late": 20,
+          "targets": [
+            {
+              "at": 23,
+              "value": 10
+            }
+          ]
+        },
+        {
+          "id": "fuel-reserve-days",
+          "name": "Fuel reserve (days of flying)",
+          "unit": "days",
+          "aggregation": "last",
+          "values": [
+            16.4,
+            17.1,
+            17.7,
+            18.4,
+            19.1,
+            15.9,
+            16.6,
+            17.3,
+            17.9,
+            18.6,
+            19.3,
+            16.1,
+            16.8,
+            17.5,
+            18.2,
+            18.9,
+            15.7,
+            16.4,
+            17.1,
+            17.7,
+            18.4,
+            19.1,
+            12.5,
+            15.5
+          ],
+          "owner": "bm2",
+          "source": "telegram",
+          "submittedBy": "bm2",
+          "submitters": [
+            "bm2"
+          ],
+          "targets": [
+            {
+              "at": 23,
+              "value": 14
+            }
+          ]
+        },
+        {
+          "id": "airframe-days-ready",
+          "name": "Airframe-days ready for missions",
+          "unit": "number",
+          "aggregation": "sum",
+          "values": [
+            121,
+            110,
+            123,
+            115,
+            120,
+            117,
+            121,
+            122,
+            119,
+            119,
+            116,
+            121,
+            122,
+            107,
+            119,
+            116,
+            120,
+            117,
+            122,
+            123,
+            115,
+            112,
+            105,
+            110
+          ],
+          "owner": "ml",
+          "source": "api",
+          "submittedBy": "CAMO maintenance system"
+        },
+        {
+          "id": "airframe-days-required",
+          "name": "Airframe-days required",
+          "unit": "number",
+          "aggregation": "sum",
+          "values": [
+            124,
+            112,
+            124,
+            120,
+            124,
+            120,
+            124,
+            124,
+            120,
+            124,
+            120,
+            124,
+            124,
+            112,
+            124,
+            120,
+            124,
+            120,
+            124,
+            124,
+            120,
+            124,
+            120,
+            124
+          ],
+          "owner": "ml",
+          "source": "api",
+          "submittedBy": "CAMO maintenance system"
+        },
+        {
+          "id": "aircraft-availability",
+          "name": "Aircraft availability",
+          "unit": "percent",
+          "aggregation": "last",
+          "formula": "{airframe-days-ready} / {airframe-days-required} * 100",
+          "owner": "ml"
+        },
+        {
+          "id": "overdue-maintenance-tasks",
+          "name": "Overdue maintenance tasks",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "values": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            1,
+            2,
+            3
+          ],
+          "owner": "ml",
+          "source": "api",
+          "submittedBy": "CAMO maintenance system",
+          "targets": [
+            {
+              "at": 23,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "id": "unscheduled-maintenance",
+          "name": "Unscheduled maintenance events",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "sum",
+          "values": [
+            5,
+            2,
+            3,
+            3,
+            4,
+            4,
+            6,
+            4,
+            3,
+            4,
+            4,
+            4,
+            2,
+            3,
+            3,
+            4,
+            4,
+            5,
+            4,
+            4,
+            3,
+            7,
+            7,
+            5
+          ],
+          "owner": "ml",
+          "source": "mail",
+          "submittedBy": "ml",
+          "submitters": [
+            "ml",
+            "tech1"
+          ],
+          "points": [
+            {
+              "at": 22,
+              "note": "Falke 3 inspection found corrosion on a tail rotor fitting; the part is on order."
+            }
+          ]
+        },
+        {
+          "id": "falke-1-hours",
+          "name": "Falke 1: flight hours since inspection",
+          "unit": "hours",
+          "polarity": "lower",
+          "aggregation": "last",
+          "values": [
+            44.3,
+            80.3,
+            2.4,
+            32.0,
+            63.3,
+            96.4,
+            6.9,
+            39.1,
+            67.5,
+            97.7,
+            5.0,
+            38.7,
+            74.2,
+            2.0,
+            31.0,
+            61.8,
+            94.3,
+            6.5,
+            50.1,
+            83.8,
+            3.5,
+            34.8,
+            68.0,
+            6.9
+          ],
+          "owner": "ml",
+          "source": "api",
+          "submittedBy": "CAMO maintenance system",
+          "tags": [
+            "Airframe Falke 1"
+          ],
+          "targets": [
+            {
+              "at": 23,
+              "value": 100
+            }
+          ]
+        },
+        {
+          "id": "falke-2-hours",
+          "name": "Falke 2: flight hours since inspection",
+          "unit": "hours",
+          "polarity": "lower",
+          "aggregation": "last",
+          "values": [
+            88.1,
+            7.6,
+            34.3,
+            62.7,
+            92.9,
+            5.8,
+            46.5,
+            89.5,
+            2.8,
+            31.7,
+            62.5,
+            95.0,
+            7.2,
+            43.3,
+            71.1,
+            4.2,
+            35.6,
+            68.7,
+            7.6,
+            39.9,
+            68.3,
+            98.5,
+            5.8,
+            39.5
+          ],
+          "owner": "ml",
+          "source": "api",
+          "submittedBy": "CAMO maintenance system",
+          "tags": [
+            "Airframe Falke 2"
+          ],
+          "targets": [
+            {
+              "at": 23,
+              "value": 100
+            }
+          ]
+        },
+        {
+          "id": "falke-3-hours",
+          "name": "Falke 3: flight hours since inspection",
+          "unit": "hours",
+          "polarity": "lower",
+          "aggregation": "last",
+          "values": [
+            61.7,
+            85.9,
+            2.4,
+            29.8,
+            58.8,
+            89.5,
+            6.9,
+            36.8,
+            63.2,
+            91.2,
+            5.0,
+            36.2,
+            68.9,
+            94.2,
+            3.1,
+            31.6,
+            61.7,
+            93.4,
+            7.6,
+            38.9,
+            98.7,
+            99.5,
+            99.5,
+            99.5
+          ],
+          "owner": "ml",
+          "source": "api",
+          "submittedBy": "CAMO maintenance system",
+          "tags": [
+            "Airframe Falke 3"
+          ],
+          "targets": [
+            {
+              "at": 23,
+              "value": 100
+            }
+          ]
+        },
+        {
+          "id": "safety-reports-filed",
+          "name": "Safety reports filed",
+          "unit": "number",
+          "aggregation": "sum",
+          "values": [
+            7,
+            8,
+            9,
+            6,
+            6,
+            7,
+            10,
+            10,
+            5,
+            6,
+            7,
+            7,
+            8,
+            8,
+            6,
+            6,
+            7,
+            7,
+            10,
+            11,
+            6,
+            9,
+            10,
+            8
+          ],
+          "owner": "qs",
+          "source": "mail",
+          "submittedBy": "qs",
+          "submitters": [
+            "qs"
+          ],
+          "workflow": "safety",
+          "late": 10
+        },
+        {
+          "id": "safety-reports-open",
+          "name": "Safety reports open",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "values": [
+            4,
+            2,
+            3,
+            3,
+            4,
+            4,
+            2,
+            2,
+            3,
+            3,
+            4,
+            4,
+            2,
+            3,
+            3,
+            4,
+            4,
+            4,
+            2,
+            3,
+            3,
+            5,
+            6,
+            7
+          ],
+          "owner": "qs",
+          "source": "mail",
+          "submittedBy": "qs",
+          "submitters": [
+            "qs"
+          ],
+          "workflow": "safety",
+          "targets": [
+            {
+              "at": 23,
+              "value": 4
+            }
+          ]
+        },
+        {
+          "id": "near-miss-reports",
+          "name": "Near-miss reports",
+          "unit": "number",
+          "aggregation": "sum",
+          "values": [
+            3,
+            3,
+            4,
+            4,
+            2,
+            2,
+            4,
+            5,
+            4,
+            4,
+            2,
+            3,
+            3,
+            4,
+            4,
+            4,
+            2,
+            3,
+            5,
+            5,
+            4,
+            2,
+            2,
+            3
+          ],
+          "owner": "qs",
+          "source": "mail",
+          "submittedBy": "qs",
+          "submitters": [
+            "qs"
+          ]
+        },
+        {
+          "id": "monthly-donations",
+          "name": "Monthly donations (CHF)",
+          "unit": "currency",
+          "aggregation": "sum",
+          "values": [
+            93786,
+            79930,
+            74807,
+            95362,
+            77782,
+            86179,
+            80796,
+            82318,
+            77061,
+            78574,
+            130594,
+            239567,
+            99446,
+            84725,
+            79334,
+            101098,
+            82432,
+            91299,
+            85568,
+            80062,
+            81627,
+            83202,
+            138238,
+            253506
+          ],
+          "owner": "fin",
+          "source": "slack",
+          "submittedBy": "fin",
+          "submitters": [
+            "fin"
+          ],
+          "workflow": "close",
+          "late": 20
+        },
+        {
+          "id": "members",
+          "name": "Supporting members",
+          "unit": "people",
+          "aggregation": "last",
+          "values": [
+            18360,
+            18483,
+            18606,
+            18729,
+            18852,
+            18975,
+            19013,
+            19136,
+            19259,
+            19382,
+            19505,
+            19628,
+            19666,
+            19789,
+            19912,
+            20035,
+            20158,
+            20196,
+            20319,
+            20442,
+            20565,
+            20688,
+            20811,
+            20849
+          ],
+          "owner": "fr",
+          "source": "mail",
+          "submittedBy": "fr",
+          "submitters": [
+            "fr"
+          ]
+        },
+        {
+          "id": "sponsor-renewals",
+          "name": "Sponsor renewals",
+          "unit": "number",
+          "aggregation": "sum",
+          "values": [
+            1,
+            2,
+            6,
+            1,
+            2,
+            4,
+            1,
+            2,
+            5,
+            1,
+            2,
+            7,
+            1,
+            2,
+            6,
+            1,
+            2,
+            3,
+            1,
+            2,
+            5,
+            1,
+            2,
+            4
+          ],
+          "owner": "fr",
+          "source": "mail",
+          "submittedBy": "fr",
+          "submitters": [
+            "fr"
+          ]
+        },
+        {
+          "id": "operating-cost",
+          "name": "Operating cost (CHF)",
+          "unit": "currency",
+          "polarity": "lower",
+          "aggregation": "sum",
+          "values": [
+            1339825,
+            1346368,
+            1357776,
+            1353761,
+            1321218,
+            1343860,
+            1376467,
+            1392175,
+            1378036,
+            1379443,
+            1344015,
+            1379754,
+            1391894,
+            1398267,
+            1409675,
+            1362624,
+            1372533,
+            1395564,
+            1428901,
+            1444755,
+            1429740,
+            1538306,
+            1545232,
+            1521799
+          ],
+          "owner": "fin",
+          "source": "slack",
+          "submittedBy": "fin",
+          "submitters": [
+            "fin"
+          ],
+          "workflow": "close",
+          "points": [
+            {
+              "at": 22,
+              "value": 1583000,
+              "note": "Corrected after the hangar invoice for Falke 3 arrived late."
+            }
+          ]
+        },
+        {
+          "id": "budget-variance",
+          "name": "Cost above budget (percent)",
+          "unit": "percent",
+          "polarity": "lower",
+          "aggregation": "last",
+          "values": [
+            1.9,
+            2.5,
+            -0.1,
+            0.4,
+            1.0,
+            1.6,
+            2.1,
+            2.7,
+            0.1,
+            0.6,
+            1.2,
+            1.8,
+            2.3,
+            3.4,
+            0.3,
+            0.8,
+            1.4,
+            1.9,
+            2.5,
+            3.9,
+            0.4,
+            5.8,
+            6.4,
+            5.1
+          ],
+          "owner": "fin",
+          "source": "slack",
+          "submittedBy": "fin",
+          "submitters": [
+            "fin"
+          ],
+          "workflow": "close",
+          "targets": [
+            {
+              "at": 23,
+              "value": 3
+            }
+          ]
+        },
+        {
+          "id": "cost-per-flight-hour",
+          "name": "Cost per flight hour (CHF)",
+          "unit": "currency",
+          "polarity": "lower",
+          "aggregation": "last",
+          "formula": "{operating-cost} / {flight-hours}",
+          "owner": "fin"
+        },
+        {
+          "id": "cost-per-mission",
+          "name": "Cost per mission (CHF)",
+          "unit": "currency",
+          "polarity": "lower",
+          "aggregation": "last",
+          "formula": "{operating-cost} / {missions-flown}",
+          "owner": "fin"
+        }
+      ],
+      "dashboards": [
+        {
+          "name": "Operations",
+          "widgets": [
+            {
+              "metric": "missions-flown",
+              "view": "bars"
+            },
+            {
+              "metric": "alarm-takeoff-emergency",
+              "view": "line"
+            },
+            {
+              "metric": "alarm-takeoff-urgent",
+              "view": "line"
+            },
+            {
+              "metric": "mission-readiness",
+              "view": "gauge"
+            },
+            {
+              "metric": "weather-aborts",
+              "view": "bars"
+            },
+            {
+              "metric": "crew-duty-hours",
+              "view": "line"
+            }
+          ]
+        },
+        {
+          "name": "Fleet and maintenance",
+          "widgets": [
+            {
+              "metric": "aircraft-availability",
+              "view": "gauge"
+            },
+            {
+              "metric": "overdue-maintenance-tasks",
+              "view": "number"
+            },
+            {
+              "metric": "unscheduled-maintenance",
+              "view": "bars"
+            },
+            {
+              "metric": "falke-1-hours",
+              "view": "gauge"
+            },
+            {
+              "metric": "falke-2-hours",
+              "view": "gauge"
+            },
+            {
+              "metric": "falke-3-hours",
+              "view": "gauge"
+            }
+          ]
+        },
+        {
+          "name": "Safety and crew",
+          "widgets": [
+            {
+              "metric": "safety-reports-open",
+              "view": "number"
+            },
+            {
+              "metric": "safety-reports-filed",
+              "view": "bars"
+            },
+            {
+              "metric": "near-miss-reports",
+              "view": "line"
+            },
+            {
+              "metric": "training-currency",
+              "view": "gauge"
+            },
+            {
+              "metric": "crew-duty-hours",
+              "view": "line"
+            },
+            {
+              "metric": "patient-handover-time",
+              "view": "line"
+            },
+            {
+              "metric": "fuel-reserve-days",
+              "view": "line"
+            }
+          ]
+        },
+        {
+          "name": "Funding and cost",
+          "widgets": [
+            {
+              "metric": "monthly-donations",
+              "view": "bars"
+            },
+            {
+              "metric": "members",
+              "view": "line"
+            },
+            {
+              "metric": "sponsor-renewals",
+              "view": "number"
+            },
+            {
+              "metric": "operating-cost",
+              "view": "line"
+            },
+            {
+              "metric": "cost-per-flight-hour",
+              "view": "line"
+            },
+            {
+              "metric": "cost-per-mission",
+              "view": "line"
+            },
+            {
+              "metric": "budget-variance",
+              "view": "line"
+            }
+          ]
+        }
+      ],
+      "decks": [
+        {
+          "name": "Monthly operations report",
+          "owner": "ops",
+          "widgets": [
+            {
+              "metric": "missions-flown",
+              "view": "bars"
+            },
+            {
+              "metric": "alarm-takeoff-emergency",
+              "view": "line"
+            },
+            {
+              "metric": "mission-readiness",
+              "view": "line"
+            },
+            {
+              "metric": "aircraft-availability",
+              "view": "line"
+            },
+            {
+              "metric": "overdue-maintenance-tasks",
+              "view": "number"
+            },
+            {
+              "metric": "crew-duty-hours",
+              "view": "line"
+            },
+            {
+              "metric": "safety-reports-open",
+              "view": "number"
+            }
+          ]
+        },
+        {
+          "name": "Board pack",
+          "owner": "ed",
+          "widgets": [
+            {
+              "metric": "missions-flown",
+              "view": "bars"
+            },
+            {
+              "metric": "mission-readiness",
+              "view": "line"
+            },
+            {
+              "metric": "aircraft-availability",
+              "view": "line"
+            },
+            {
+              "metric": "safety-reports-open",
+              "view": "number"
+            },
+            {
+              "metric": "monthly-donations",
+              "view": "bars"
+            },
+            {
+              "metric": "members",
+              "view": "line"
+            },
+            {
+              "metric": "budget-variance",
+              "view": "line"
+            },
+            {
+              "metric": "cost-per-mission",
+              "view": "line"
+            }
+          ]
+        }
+      ],
+      "shares": [
+        {
+          "metric": "missions-rescue",
+          "group": "Leadership"
+        },
+        {
+          "metric": "missions-rescue",
+          "group": "Crew"
+        },
+        {
+          "metric": "missions-transfer",
+          "group": "Leadership"
+        },
+        {
+          "metric": "missions-transfer",
+          "group": "Crew"
+        },
+        {
+          "metric": "missions-avalanche",
+          "group": "Leadership"
+        },
+        {
+          "metric": "missions-avalanche",
+          "group": "Crew"
+        },
+        {
+          "metric": "missions-flown",
+          "group": "Leadership"
+        },
+        {
+          "metric": "missions-flown",
+          "group": "Crew"
+        },
+        {
+          "metric": "alarm-takeoff-emergency",
+          "group": "Leadership"
+        },
+        {
+          "metric": "alarm-takeoff-emergency",
+          "group": "Crew"
+        },
+        {
+          "metric": "alarm-takeoff-urgent",
+          "group": "Leadership"
+        },
+        {
+          "metric": "alarm-takeoff-urgent",
+          "group": "Crew"
+        },
+        {
+          "metric": "flight-hours",
+          "group": "Leadership"
+        },
+        {
+          "metric": "flight-hours",
+          "group": "Crew"
+        },
+        {
+          "metric": "mission-readiness",
+          "group": "Leadership"
+        },
+        {
+          "metric": "mission-readiness",
+          "group": "Crew"
+        },
+        {
+          "metric": "weather-aborts",
+          "group": "Leadership"
+        },
+        {
+          "metric": "weather-aborts",
+          "group": "Crew"
+        },
+        {
+          "metric": "crew-duty-hours",
+          "group": "Leadership"
+        },
+        {
+          "metric": "crew-duty-hours",
+          "group": "Crew"
+        },
+        {
+          "metric": "training-currency",
+          "group": "Leadership"
+        },
+        {
+          "metric": "training-currency",
+          "group": "Crew"
+        },
+        {
+          "metric": "patient-handover-time",
+          "group": "Leadership"
+        },
+        {
+          "metric": "patient-handover-time",
+          "group": "Crew"
+        },
+        {
+          "metric": "fuel-reserve-days",
+          "group": "Leadership"
+        },
+        {
+          "metric": "fuel-reserve-days",
+          "group": "Crew"
+        },
+        {
+          "metric": "airframe-days-ready",
+          "group": "Leadership"
+        },
+        {
+          "metric": "airframe-days-ready",
+          "group": "Crew"
+        },
+        {
+          "metric": "airframe-days-required",
+          "group": "Leadership"
+        },
+        {
+          "metric": "airframe-days-required",
+          "group": "Crew"
+        },
+        {
+          "metric": "aircraft-availability",
+          "group": "Leadership"
+        },
+        {
+          "metric": "aircraft-availability",
+          "group": "Crew"
+        },
+        {
+          "metric": "overdue-maintenance-tasks",
+          "group": "Leadership"
+        },
+        {
+          "metric": "overdue-maintenance-tasks",
+          "group": "Crew"
+        },
+        {
+          "metric": "unscheduled-maintenance",
+          "group": "Leadership"
+        },
+        {
+          "metric": "unscheduled-maintenance",
+          "group": "Crew"
+        },
+        {
+          "metric": "falke-1-hours",
+          "group": "Leadership"
+        },
+        {
+          "metric": "falke-1-hours",
+          "group": "Crew"
+        },
+        {
+          "metric": "falke-2-hours",
+          "group": "Leadership"
+        },
+        {
+          "metric": "falke-2-hours",
+          "group": "Crew"
+        },
+        {
+          "metric": "falke-3-hours",
+          "group": "Leadership"
+        },
+        {
+          "metric": "falke-3-hours",
+          "group": "Crew"
+        },
+        {
+          "metric": "safety-reports-filed",
+          "group": "Leadership"
+        },
+        {
+          "metric": "safety-reports-filed",
+          "group": "Crew"
+        },
+        {
+          "metric": "safety-reports-open",
+          "group": "Leadership"
+        },
+        {
+          "metric": "safety-reports-open",
+          "group": "Crew"
+        },
+        {
+          "metric": "near-miss-reports",
+          "group": "Leadership"
+        },
+        {
+          "metric": "near-miss-reports",
+          "group": "Crew"
+        },
+        {
+          "metric": "monthly-donations",
+          "group": "Leadership"
+        },
+        {
+          "metric": "members",
+          "group": "Leadership"
+        },
+        {
+          "metric": "sponsor-renewals",
+          "group": "Leadership"
+        },
+        {
+          "metric": "operating-cost",
+          "group": "Leadership"
+        },
+        {
+          "metric": "budget-variance",
+          "group": "Leadership"
+        },
+        {
+          "metric": "cost-per-flight-hour",
+          "group": "Leadership"
+        },
+        {
+          "metric": "cost-per-mission",
+          "group": "Leadership"
+        },
+        {
+          "dashboard": "Operations",
+          "group": "Leadership"
+        },
+        {
+          "dashboard": "Operations",
+          "group": "Crew"
+        },
+        {
+          "dashboard": "Fleet and maintenance",
+          "group": "Leadership"
+        },
+        {
+          "dashboard": "Fleet and maintenance",
+          "group": "Crew"
+        },
+        {
+          "dashboard": "Safety and crew",
+          "group": "Leadership"
+        },
+        {
+          "dashboard": "Safety and crew",
+          "group": "Crew"
+        },
+        {
+          "dashboard": "Funding and cost",
+          "group": "Leadership"
+        },
+        {
+          "deck": "Monthly operations report",
+          "group": "Leadership"
+        },
+        {
+          "deck": "Board pack",
+          "group": "Leadership"
+        }
+      ],
+      "connectors": [
+        {
+          "kind": "spreadsheet-link",
+          "note": "The dispatch system's monthly export: missions, take-off times and flight hours.",
+          "schedule": "monthly",
+          "metrics": [
+            "missions-rescue",
+            "missions-transfer",
+            "missions-avalanche",
+            "alarm-takeoff-emergency",
+            "alarm-takeoff-urgent",
+            "flight-hours"
+          ]
+        },
+        {
+          "kind": "email",
+          "note": "The maintenance lead and the quality and safety officer answer by email reply.",
+          "schedule": "monthly"
+        },
+        {
+          "kind": "slack",
+          "note": "Finance answers in Slack and the monthly operations report goes to the leadership channel.",
+          "schedule": "monthly"
+        },
+        {
+          "kind": "teams",
+          "note": "The executive director approves the monthly close and receives the board pack in Teams.",
+          "schedule": "monthly"
+        }
+      ],
+      "feeds": [
+        {
+          "name": "CAMO maintenance system (simulated)",
+          "system": "The continuing-airworthiness system, as a demo: nothing arrives from it.",
+          "metrics": [
+            "airframe-days-ready",
+            "airframe-days-required",
+            "overdue-maintenance-tasks",
+            "falke-1-hours",
+            "falke-2-hours",
+            "falke-3-hours"
+          ]
+        }
+      ],
+      "workflows": [
+        {
+          "id": "close",
+          "name": "Monthly close",
+          "template": "monthly-close",
+          "approvers": [
+            "ed"
+          ],
+          "dueWorkingDays": 5,
+          "asking": {
+            "days": "month-end",
+            "hour": 8
+          }
+        },
+        {
+          "id": "safety",
+          "name": "Safety report approval",
+          "template": "approval",
+          "approvers": [
+            "md"
+          ],
+          "dueWorkingDays": 3
+        }
+      ],
+      "standIns": [
+        {
+          "metric": "crew-duty-hours",
+          "submitter": "cp",
+          "standIn": "spilot",
+          "awayFromDay": -9,
+          "awayToDay": 21
+        }
+      ],
+      "alerts": [
+        {
+          "metric": "mission-readiness",
+          "by": "ed",
+          "kind": "below",
+          "value": 90
+        },
+        {
+          "metric": "overdue-maintenance-tasks",
+          "by": "ml",
+          "kind": "at_or_above",
+          "value": 1
+        },
+        {
+          "metric": "crew-duty-hours",
+          "by": "cp",
+          "kind": "at_or_above",
+          "value": 95
+        },
+        {
+          "metric": "falke-1-hours",
+          "by": "ml",
+          "kind": "at_or_above",
+          "value": 95
+        },
+        {
+          "metric": "falke-2-hours",
+          "by": "ml",
+          "kind": "at_or_above",
+          "value": 95
+        },
+        {
+          "metric": "alarm-takeoff-emergency",
+          "by": "ops",
+          "kind": "at_or_above",
+          "value": 6
+        },
+        {
+          "metric": "safety-reports-open",
+          "by": "qs",
+          "kind": "at_or_above",
+          "value": 6
+        },
+        {
+          "metric": "budget-variance",
+          "by": "fin",
+          "kind": "at_or_above",
+          "value": 5
+        }
+      ],
+      "history": {
+        "prompts": [
+          {
+            "metric": "mission-readiness",
+            "person": "ops",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 4,
+            "source": "web_form",
+            "reminders": [
+              {
+                "afterDays": 2,
+                "state": "sent"
+              },
+              {
+                "afterDays": 3,
+                "state": "sent"
+              }
+            ]
+          },
+          {
+            "metric": "crew-duty-hours",
+            "person": "cp",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 2,
+            "source": "telegram",
+            "reminders": [
+              {
+                "afterDays": 1,
+                "state": "sent"
+              }
+            ]
+          },
+          {
+            "metric": "patient-handover-time",
+            "person": "pm1",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 2,
+            "answeredAfterDays": 6,
+            "source": "telegram",
+            "reminders": [
+              {
+                "afterDays": 2,
+                "state": "sent"
+              },
+              {
+                "afterDays": 4,
+                "state": "sent"
+              }
+            ]
+          },
+          {
+            "metric": "fuel-reserve-days",
+            "person": "bm2",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 1,
+            "source": "telegram"
+          },
+          {
+            "metric": "unscheduled-maintenance",
+            "person": "ml",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 3,
+            "source": "mail"
+          },
+          {
+            "metric": "safety-reports-filed",
+            "person": "qs",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "reminders": [
+              {
+                "afterDays": 3,
+                "state": "sent"
+              },
+              {
+                "afterDays": 6,
+                "state": "sent"
+              }
+            ]
+          },
+          {
+            "metric": "monthly-donations",
+            "person": "fin",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 5,
+            "source": "slack",
+            "reminders": [
+              {
+                "afterDays": 3,
+                "state": "sent"
+              }
+            ]
+          },
+          {
+            "metric": "members",
+            "person": "fr",
+            "periodsAgo": 0,
+            "askedDaysAfterEnd": 1,
+            "reminders": [
+              {
+                "afterDays": 2,
+                "state": "skipped"
+              }
+            ]
+          },
+          {
+            "metric": "training-currency",
+            "person": "hc1",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 2,
+            "answeredAfterDays": 3,
+            "source": "web_form"
+          }
+        ],
+        "approvals": [
+          {
+            "metric": "mission-readiness",
+            "periodsAgo": 1,
+            "approver": "ed",
+            "outcome": "approved",
+            "askedDaysAfterEnd": 6,
+            "decidedAfterDays": 1
+          },
+          {
+            "metric": "operating-cost",
+            "periodsAgo": 2,
+            "approver": "ed",
+            "outcome": "sent-back",
+            "askedDaysAfterEnd": 7,
+            "decidedAfterDays": 2,
+            "comment": "Please show the hangar invoice for Falke 3 as its own line."
+          },
+          {
+            "metric": "monthly-donations",
+            "periodsAgo": 1,
+            "approver": "ed",
+            "outcome": "approved",
+            "askedDaysAfterEnd": 8,
+            "decidedAfterDays": 1
+          },
+          {
+            "metric": "safety-reports-open",
+            "periodsAgo": 2,
+            "approver": "md",
+            "outcome": "approved",
+            "askedDaysAfterEnd": 4,
+            "decidedAfterDays": 2
+          },
+          {
+            "metric": "safety-reports-open",
+            "periodsAgo": 0,
+            "approver": "md",
+            "outcome": "waiting",
+            "askedDaysAfterEnd": 6
+          }
+        ],
+        "threads": [
+          {
+            "metric": "mission-readiness",
+            "periodsAgo": 0,
+            "kind": "question",
+            "by": "ed",
+            "to": "ops",
+            "text": "Why is readiness below 90 this month?",
+            "daysAfterEnd": 3,
+            "replies": [
+              {
+                "by": "ops",
+                "text": "Two night shifts had no paramedic while Falke 3 is in the hangar; we hired two relief crew.",
+                "afterDays": 1
+              }
+            ],
+            "done": false
+          },
+          {
+            "metric": "safety-reports-open",
+            "periodsAgo": 0,
+            "kind": "todo",
+            "by": "qs",
+            "to": "md",
+            "text": "Review the overdue report on the hoist cable incident, so the Approval can be decided",
+            "daysAfterEnd": 4,
+            "dueInDays": 3,
+            "done": false
+          },
+          {
+            "metric": "overdue-maintenance-tasks",
+            "periodsAgo": 0,
+            "kind": "question",
+            "by": "cp",
+            "to": "ml",
+            "text": "Which tasks are overdue, and does any of them ground an aircraft?",
+            "daysAfterEnd": 2,
+            "replies": [
+              {
+                "by": "ml",
+                "text": "Three tasks, all on Falke 3 while it is in the hangar. None affects the other aircraft.",
+                "afterDays": 1
+              }
+            ],
+            "done": true
+          },
+          {
+            "metric": "crew-duty-hours",
+            "periodsAgo": 4,
+            "kind": "question",
+            "by": "ed",
+            "to": "cp",
+            "text": "Is the summer duty roster sustainable?",
+            "daysAfterEnd": 3,
+            "replies": [
+              {
+                "by": "cp",
+                "text": "Just. We need two more pilots before next summer.",
+                "afterDays": 2
+              }
+            ],
+            "done": true
+          },
+          {
+            "metric": "budget-variance",
+            "periodsAgo": 1,
+            "kind": "todo",
+            "by": "ed",
+            "to": "fin",
+            "text": "Prepare the variance explanation for the board pack",
+            "daysAfterEnd": 5,
+            "dueInDays": 10,
+            "done": false
+          }
+        ]
+      }
+    }
+  ]
+}
