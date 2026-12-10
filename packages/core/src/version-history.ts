@@ -17,7 +17,9 @@ import { withoutUnaskedMetrics } from "./slide-text";
 import { isDashboardView, isView } from "./widget-templates";
 import { getMetrics } from "./workspace-data";
 import { diffSummary, openVersionSnapshot, recordVersion, VERSION_TYPES, type VersionType } from "./versions";
-import { sealedPatch } from "./sealed-columns";
+import { openOne, sealedPatch } from "./sealed-columns";
+import { cleanAllowedRange, rangeOf } from "./allowed-range";
+import { assertRangeFitsTargets, assertTargetRangeInside } from "./allowed-range-check";
 import { replaceDashboard } from "./dashboard-restore";
 import { ServerFault } from "./server-fault";
 import type { Format, ThemeSlides, ThemeTokens, WidgetSettings, WorkflowConfig } from "./types";
@@ -256,13 +258,13 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
       break;
     }
     case "metric": {
-      const fields = ["name", "description", "unit", "unit_position", "format", "decimals", "period", "submission_rule", "polarity", "target_min", "target_max", "attainment_method", "sources", "aggregation", "formula"];
+      const fields = ["name", "description", "unit", "unit_position", "format", "decimals", "period", "submission_rule", "polarity", "target_min", "target_max", "allowed_min", "allowed_max", "attainment_method", "sources", "aggregation", "formula"];
       // A version from before units had a side gets the unit its format used to add, so it shows as it did then.
       const kept: Record<string, unknown> = "format" in s && "unit" in s && !("unit_position" in s) ? keptUnit({ ...s, unit: String(s.unit ?? ""), format: s.format as Format }) : s;
       // A restore never turns a Derived Metric into a plain one or back: the kind stays what it is now, with its Sources.
       // A formula it brings back goes through the checks of changing one, so an old formula cannot reach what a change
       // would be refused (an input the Editor or the owner may not share, a Metric that is Derived since, itself).
-      const { data: now } = await db().from("metrics").select("slug, period, owner_id, formula, total_targets").eq("id", id).eq("workspace_id", ws).single();
+      const { data: now } = await db().from("metrics").select("slug, period, owner_id, formula, total_targets, allowed_min, allowed_max, allowed_min_sealed, allowed_max_sealed, target_min, target_max, target_min_sealed, target_max_sealed").eq("id", id).eq("workspace_id", ws).single();
       const patch = Object.fromEntries(fields.filter((f) => f in kept).map((f) => [f, kept[f]]));
       // A Version without a Calculation Note had none, so a restore takes today's away (spec 0060).
       patch.calculation_note = calculationNoteFrom(kept.calculation_note);
@@ -283,6 +285,9 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
         delete patch.formula;
         if (s.formula) { delete patch.sources; delete patch.period; delete patch.aggregation; }
       }
+      // An allowed range (spec 0107) is the Metric Owner's alone, so a restore by anyone else leaves it as it is; a Derived
+      // Metric has none; and a Version never brings back a range that today's targets lie outside, nor a target outside today's range.
+      await keepAllowedRange(actor, id, now, patch);
       mustRestore(await db().from("metrics").update(await sealedPatch("metrics", ws, id, patch)).eq("id", id).eq("workspace_id", ws));
       // Versions from before Tags were kept have none: the Tags then stay as they are.
       if (Array.isArray(s.tags)) await restoreMetricTags(actor, id, s.tags);
@@ -290,4 +295,36 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
     }
   }
   await recordVersion(v.object_type, id, actor.personId, { message: `Restored version ${v.version}${v.name ? ` (${v.name})` : ""}` });
+}
+
+/** One end of the range a Version carries, or null for none. */
+const patchedEnd = (patch: Record<string, unknown>, k: string): unknown => patch[k] ?? null;
+
+/** Settles the allowed range of a Metric Version being restored (spec 0107), in the patch about to be written. The range is
+ * the Metric Owner's alone, so a restore by anyone else leaves it as it is; a Derived Metric or Total has none; a Version
+ * that does not carry a range (older, or none was set) leaves today's alone. A Version is never restored if its range
+ * excludes today's targets or its targets lie outside today's range. */
+async function keepAllowedRange(actor: Actor, id: number, nowRaw: Record<string, unknown> | null, patch: Record<string, unknown>): Promise<void> {
+  const carries = "allowed_min" in patch || "allowed_max" in patch;
+  const owner = nowRaw?.owner_id === actor.personId;
+  const computed = Boolean(nowRaw?.formula) || Boolean(nowRaw?.total_targets);
+  delete patch.allowed_min;
+  delete patch.allowed_max;
+  const now = nowRaw ? await openOne("metrics", actor.workspaceId, nowRaw) : null;
+  const today = rangeOf(now);
+  let next = today;
+  if (carries && owner && !computed) {
+    const sent = cleanAllowedRange(patchedEnd(patch, "allowed_min"), patchedEnd(patch, "allowed_max"));
+    if (sent.problem !== undefined) throw new Refused(`This version cannot be restored: ${sent.problem}`);
+    next = sent.range;
+  }
+  const lo = "target_min" in patch ? patch.target_min : now?.target_min;
+  const hi = "target_max" in patch ? patch.target_max : now?.target_max;
+  try {
+    assertTargetRangeInside(next, lo == null ? null : Number(lo), hi == null ? null : Number(hi));
+    if (next !== today) await assertRangeFitsTargets(actor.workspaceId, { id, target_min: lo, target_max: hi }, next);
+  } catch (e) {
+    throw e instanceof Refused ? new Refused(`This version cannot be restored: ${e.message}`) : e;
+  }
+  if (next !== today) { patch.allowed_min = next.min; patch.allowed_max = next.max; }
 }
