@@ -160,7 +160,15 @@ export async function setMetricFormula(actor: Actor, metricId: number, formula: 
   // Offered numbers that are for members only must not reach someone outside through a Share or link the Metric already has.
   await assertFormulaMayStayShared(actor.workspaceId, m.id, offered);
   const next = await checkedFormula(actor, m, formula, offered);
-  const { error } = await db().from("metrics").update({ formula: next, inputs_checked: true, ...offeredColumns(offered) }).eq("id", m.id).eq("workspace_id", actor.workspaceId);
+  // Once calculated values are stored the flag stays, also when the formula turns to own numbers only: the history keeps its audience
+  // (members only) and cannot be offered on (spec 0104, ticket 3). Without stored values the Metric is an ordinary Derived Metric again.
+  let keepFlag = false;
+  if (offered.length === 0 && m.uses_offered_inputs) {
+    const held = await db().from("observations").select("id").eq("metric_id", m.id).eq("workspace_id", actor.workspaceId).limit(1);
+    if (held.error) throw new Error("The formula could not be saved.");
+    keepFlag = (held.data ?? []).length > 0;
+  }
+  const { error } = await db().from("metrics").update({ formula: next, inputs_checked: true, ...(keepFlag ? {} : offeredColumns(offered)) }).eq("id", m.id).eq("workspace_id", actor.workspaceId);
   if (error) throw new Error("The formula could not be saved.");
   await recordVersion("metric", m.id, actor.personId, { message: "Changed its formula" });
   await audit(actor, { kind: "metric.details_changed", object: { type: "metric", id: m.id, name: m.name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null, details: { fields: ["formula"] } });

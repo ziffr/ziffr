@@ -40,6 +40,7 @@ import { SLOPE_CHOICES } from "./view-design";
 import type { TeamTemplate, TemplateId, Widget, WidgetSettings, WidgetTemplate } from "./types";
 import { cleanNoteHeading, cleanNoteText, NOTE_HEADING_MAX, type NoteWords } from "./note-widget";
 import { explainedOf, markAfterRemoval } from "./canvas-roles";
+import { assertSharedMayShow } from "./derived-offered";
 
 /** What can be dropped onto a dashboard or saved to the Pool. */
 export type DropSource =
@@ -290,6 +291,8 @@ export async function placeWidget(actor: Actor, dashboardId: number, source: Dro
   await assertVisitorRoom(actor, dashboardId, spec.settings);
   // A dashboard that is shared shows only Metrics its recipients see (spec 0051, ticket 11).
   await visitorSharedStaysSeen(actor, "dashboard", dashboardId, widgetMetricIds(spec.metric_ids ?? [], spec.settings));
+  // A Dashboard a Guest holds takes no calculated Metric over offered numbers that are for members only (spec 0104 ticket 5, gate a).
+  await assertSharedMayShow(actor.workspaceId, { type: "dashboard", id: dashboardId }, widgetMetricIds(spec.metric_ids ?? [], spec.settings));
   await ensureBaseline("dashboard", dashboardId, actor.personId);
   let x = 0;
   let y = 0;
@@ -348,6 +351,7 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   if (metricIdsNow || newSettings) await assertSeesMetricsOrOffered(actor, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings));
   if (metricIdsNow || newSettings || patch.template) await assertOfferedFit(actor, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings), cur.dashboard_id, cur.id);
   if (metricIdsNow || newSettings) await visitorSharedStaysSeen(actor, "dashboard", cur.dashboard_id, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings));
+  if ((metricIdsNow || newSettings) && cur.dashboard_id !== null) await assertSharedMayShow(actor.workspaceId, { type: "dashboard", id: cur.dashboard_id }, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings));
   if (newSettings) await assertVisitorRoom(actor, cur.dashboard_id, newSettings, id);
   const update: Record<string, unknown> = {};
   if (patch.title !== undefined) update.title = title(visitorOptionalText(actor, patch.title, "name"));

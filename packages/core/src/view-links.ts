@@ -16,6 +16,7 @@ import { inFontSet } from "./font-sets";
 import { workspaceCipher } from "./workspace-keys";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { getCanvasData } from "./access";
+import { hiddenFromOutsiders } from "./derived-offered";
 import { DELETED_MARK, deletedAmong, stillExisting } from "./deleted-metrics";
 import { assertSeesMetrics } from "./sharing";
 import { deckMetricIds } from "./visibility";
@@ -173,7 +174,10 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
   // Only the series this link can show are read; it filters them further below.
   const full = await getCanvasData(ws, obj.owner_id, { seriesOf: metricIds });
   // Only Metrics the owner sees and, for a live link, agreed to when making it; added ones stay out.
-  const ids = new Set(metricIds.filter((m) => full.metrics.some((x) => x.id === m) && (!allowed || allowed.includes(m))));
+  // A calculated Metric over offered numbers that lack Beyond members never goes out through a link (spec 0104 ticket 5).
+  // While a link is being made (`allowed` unset) the Metric stays in, so the check at creation refuses it with its reason.
+  const closed = allowed ? await hiddenFromOutsiders(ws, full.metrics) : new Set<number>();
+  const ids = new Set(metricIds.filter((m) => full.metrics.some((x) => x.id === m) && !closed.has(m) && (!allowed || allowed.includes(m))));
   // A slide naming a Metric the link does not show is left out whole, before anything on it is cut away: its typed
   // words are written around that number.
   if (type === "deck") slides = oldSlidesFor(slides, (m) => ids.has(m), false).document;
@@ -221,7 +225,9 @@ async function madeDeckView(obj: DeckRow, allowed?: number[], allowedSlides?: st
   // Metric, so the rule below would let it pass: it is left out by name here.
   const asked = description.slides.filter((s) => s.type !== "snapshot" && !s.hidden && (!allowedSlides || allowedSlides.includes(s.id)));
   const full = await getCanvasData(ws, obj.owner_id, { seriesOf: [...new Set(asked.flatMap((s) => s.metrics))] });
-  const seen = new Set(full.metrics.map((m) => m.id).filter((m) => !allowed || allowed.includes(m)));
+  // While a link is being made (`allowed` unset) the Metric stays in, so the check at creation refuses it with its reason.
+  const closed = allowed ? await hiddenFromOutsiders(ws, full.metrics) : new Set<number>();
+  const seen = new Set(full.metrics.map((m) => m.id).filter((m) => !closed.has(m) && (!allowed || allowed.includes(m))));
   // Offered Metrics a slide lists: only while the Offer's beyond-members switch is on (spec 0088 D1), as `beyond`, and only those the link was made with.
   const off = await offeredDeckForLink(ws, obj.owner_id, new Set(asked.flatMap((s) => s.metrics).filter((m) => !allowed || allowed.includes(m))));
   const offeredNow = new Set((off?.metrics ?? []).map((m) => m.id));

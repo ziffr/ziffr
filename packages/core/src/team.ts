@@ -16,6 +16,7 @@ import { visitorJoinShowsOnlySeen } from "./demo-visitor-sharing";
 import { sendingLimit } from "./sending-limit";
 import { assertMayLeave } from "./practice";
 import { sendingLimitDefault } from "./sending-limits";
+import { assertGuestMayHold } from "./derived-offered";
 
 /** The demo workspace (ADR 0005): shared by every visitor, so it keeps no Contacts. */
 export const DEMO_WORKSPACE_ID = "d3e00000-0000-4000-8000-000000000001";
@@ -88,6 +89,12 @@ export async function setGroupMember(actor: Actor, groupId: number, personId: st
   // In the demo a person joins a Group only if what it was given shows them nothing they do not see (spec 0051, ticket 11); one who is in
   // already is left alone, so a full cap changes nothing.
   if (member && !was) await visitorJoinShowsOnlySeen(actor, groupId, personId);
+  // A Guest joining a Group that holds a calculated Metric over offered numbers for members only would see it: refused, naming nothing (spec 0104 ticket 5, gate c).
+  if (member && !was) {
+    const role = await db().from("memberships").select("role").eq("workspace_id", actor.workspaceId).eq("user_id", personId).maybeSingle();
+    if (role.error) throw new Error("This could not be checked. Nothing was changed.");
+    if (role.data?.role === "guest") await assertGuestMayHold(actor.workspaceId, personId, [groupId]);
+  }
   if (member && !was) await db().from("group_members").insert({ group_id: groupId, user_id: personId, workspace_id: actor.workspaceId });
   else if (!member && was) await db().from("group_members").delete().eq("group_id", groupId).eq("user_id", personId).eq("workspace_id", actor.workspaceId);
   // Only a real change is an event: ticking a box that was ticked records nothing.

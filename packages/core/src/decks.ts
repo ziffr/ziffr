@@ -19,6 +19,7 @@ import { fontSet } from "./font-sets";
 import { visitorDeckDocument } from "./demo-visitor-deck";
 import { visitorSharedStaysSeen } from "./demo-visitor-sharing";
 import { visitorOptionalText } from "./demo-visitor-words";
+import { assertSharedMayShow } from "./derived-offered";
 
 /** The largest deck document stored, so a browser cannot fill the database. */
 const MAX_DOCUMENT = 8_000_000;
@@ -100,6 +101,8 @@ export async function saveDeck(actor: Actor, id: number, document: unknown) {
   await assertSeesMetrics(actor, added);
   // A deck that is shared shows only Metrics its recipients see (spec 0051, ticket 11).
   await visitorSharedStaysSeen(actor, "deck", id, deckMetricIds(document, false));
+  // A Deck a Guest holds takes no calculated Metric over offered numbers that are for members only; only Metrics added now are asked (spec 0104 ticket 5, gate b).
+  await assertSharedMayShow(actor.workspaceId, { type: "deck", id }, added);
   await ensureBaseline("deck", id, actor.personId);
   await db().from("decks").update({ document, updated_at: touch() }).eq("id", id).eq("workspace_id", actor.workspaceId);
   await recordVersion("deck", id, actor.personId);

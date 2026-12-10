@@ -30,6 +30,7 @@ import { signInvitationStopToken } from "./invitation-stop";
 import { refuseInDemo } from "./demo";
 import { recordPersonalWebhookEnds } from "./personal-webhooks";
 import { applyImportPlan } from "./workspace-import-people";
+import { assertGuestMayHold } from "./derived-offered";
 
 const ROLES: WorkspaceRoleName[] = ["owner", "admin", "member", "guest"];
 const DAY = 86_400_000;
@@ -362,6 +363,8 @@ export async function setRole(actor: Actor, personId: string, role: WorkspaceRol
   const promoted = current.role === "guest" && role !== "guest";
   const demoted = current.role !== "guest" && role === "guest";
   if (promoted || demoted) await assertPeopleRoomInWorkspace(actor.workspaceId, { personId }, role);
+  // A member turned Guest must not end up holding a calculated Metric over offered numbers for members only (spec 0104 ticket 5, gate c).
+  if (demoted) await assertGuestMayHold(actor.workspaceId, personId, "all");
   // The Audit Log's role history decides who was a Guest when an Offer ended (the kept offered numbers of a copy), so a change from or to
   // Guest must never stand without its event, and the log is add-only. Hence such a change goes through one database function that
   // updates the role and inserts the event in the same transaction (sealing stays here: the event row arrives sealed). Other changes
