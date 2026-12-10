@@ -8,6 +8,7 @@ import type { DeckTemplateSummary } from "@ziffr/core/deck-templates";
 
 const calls = vi.hoisted(() => ({ push: vi.fn(), create: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: calls.push }) }));
+vi.mock("@/app/canvas-actions", () => ({ offeredPick: async () => null }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 vi.mock("@/app/deck-workflow-template-actions", () => ({ createDeckFromTemplate: calls.create }));
 vi.mock("@/components/from-a-pack", () => ({ FromAPack: () => null }));

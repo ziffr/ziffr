@@ -1,5 +1,6 @@
 // Reads a Showcase File's text as JSON and remembers on which line each part sits (GLOSSARY: Showcase File), so a
-// mistake can say "line 12" as well as `workspaces[2].metrics[0].shape` (spec 0098 A4). Strict JSON, nothing else.
+// mistake can say "line 12" as well as `workspaces[2].metrics[0].shape` (spec 0098 A4). Strict JSON, except that `//` line and `/* */` block comments are
+// ignored (a comment inside a text stays text); no trailing commas.
 
 /** A parsed file: the value, and the line (from 1) of each path such as `workspaces[0].name`. */
 export type JsonText = { ok: true; value: unknown; lines: Map<string, number> } | { ok: false; message: string; line: number };
@@ -10,7 +11,19 @@ export function readJsonText(text: string): JsonText {
   const lines = new Map<string, number>();
   const lineAt = (pos: number) => { let n = 1; for (let k = 0; k < pos && k < text.length; k++) if (text[k] === "\n") n++; return n; };
   class Fail extends Error { constructor(m: string, public at: number) { super(m); } }
-  const ws = () => { while (i < text.length && " \t\r\n".includes(text[i])) i++; };
+  // Blanks and comments (`//` to the line end, `/* */`) are skipped in place, so every position, and so every line number, stays true.
+  const ws = () => {
+    for (;;) {
+      while (i < text.length && " \t\r\n".includes(text[i])) i++;
+      if (text[i] === "/" && text[i + 1] === "/") { while (i < text.length && text[i] !== "\n") i++; continue; }
+      if (text[i] === "/" && text[i + 1] === "*") {
+        const end = text.indexOf("*/", i + 2);
+        if (end < 0) throw new Fail("a comment is not closed", i);
+        i = end + 2; continue;
+      }
+      return;
+    }
+  };
   const str = (): string => {
     const start = i;
     i++;

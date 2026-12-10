@@ -43,6 +43,13 @@ describe("generated files", () => {
   it("the copied lists are the ones @ziffr/pack has", () => {
     expect(readFileSync(listsFile, "utf8")).toBe(listsText);
   });
+  it("every field of the file has a description (the guide's field reference is written from them)", async () => {
+    const { undescribedFields, referenceMarkdown } = await import("../scripts/reference.mjs");
+    expect(undescribedFields(JSON.parse(schemaText))).toEqual([]);
+    // And the guide holds the reference as it is written now (scripts/generate-reference-docs.mjs rewrites the block).
+    const guide = readFileSync(fileURLToPath(new URL("../../../docs/guides/showcases.md", import.meta.url)), "utf8");
+    expect(guide).toContain(`<!-- generated:showcase-fields -->\n${referenceMarkdown(JSON.parse(schemaText))}\n<!-- /generated:showcase-fields -->`);
+  });
   it("the schema names the format and the loop", () => {
     expect(schemaText).toContain("ziffr.showcase/1");
     expect(schemaText).toContain("forEach");
