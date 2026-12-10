@@ -15,8 +15,11 @@ export function formulaInputs(formula: string): string[] {
 
 /** The ids, in their source, of the offered inputs a formula reads ({offered:12}), each once, in the order written. Pure. */
 export function offeredInputIds(formula: string): number[] {
-  // formulaInputs has already fixed the shape of an offered input, so the id is what follows the prefix.
-  return formulaInputs(formula).flatMap((s) => (s.startsWith("offered:") && Number.isSafeInteger(Number(s.slice(8))) ? [Number(s.slice(8))] : []));
+  // formulaInputs has already fixed the shape; no slug has a colon, so only an offered input has something after it.
+  return formulaInputs(formula).flatMap((s) => {
+    const id = s.split(":")[1];
+    return id !== undefined && Number.isSafeInteger(Number(id)) ? [Number(id)] : [];
+  });
 }
 
 /** Whether a formula reaches back to the previous period (prev or change): such a Derived Metric has a value for a
