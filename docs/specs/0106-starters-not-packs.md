@@ -1,4 +1,4 @@
-# 0105 Starters, not Packs: one word wherever people read it
+# 0106 Starters, not Packs: one word wherever people read it
 
 Status: draft. Tracking issue: #2516 (Spec: call a Pack a starter everywhere people read it). Nothing is built. No security review needed: the spec changes words and, later, saved-link redirects only; the redirect ticket is marked.
 
@@ -69,7 +69,7 @@ Read-only, from `origin/main` (2026-12-10), `git grep -w -i "packs\?"`. The firs
 | Marketplace (repo `ziffr/ziffr-marketplace`) | 162 lines in `src/pages` (browse 38, catalogue 27, window 22, account 18, preview 15, setup 13, moderate 8, report 7, others); the rest in `src/domain`, signer, tests and README (about 800 more lines, almost all identifiers and test text) | A separate repository with its own release. The pages are the shop window, so they are the point of the work |
 | Demo | 73 lines in `demo-*` core files and the demo seed | Texts inside add-only migrations cannot be edited (101 lines in 36 migrations name Packs, about 52 of them text); if a seeded demo row shows "Pack", one new migration with `ziffr.demo_seed` on changes it |
 | Release notes | 143 pending files in `.changeset/` name Packs; `CHANGELOG.md` and the published GitHub releases name them too | Released notes are history and are never edited (AGENTS.md rule 12). Pending notes are reworded in the same pull request as the text they describe |
-| Specs and ADRs | docs/specs 1,010 lines in 56 files; docs/adr 12 lines in 3 files (ADR 0018 has "packs" in its title) | History. Not rewritten. Spec 0105 states the rule once; the Vale check does not apply to ADRs (documentation.md) |
+| Specs and ADRs | docs/specs 1,010 lines in 56 files; docs/adr 12 lines in 3 files (ADR 0018 has "packs" in its title) | History. Not rewritten. Spec 0106 states the rule once; the Vale check does not apply to ADRs (documentation.md) |
 | Audit labels, search entries, settings links | `audit-kinds.ts` 6 labels, `search-entries.ts`, `settings-links.ts` | Texts reworded; the stored kinds (`pack.installed` and the like) stay |
 
 Website (`ziffr/ziffr-website`, not this repository): about 51 lines in 9 files: `PackPopover.astro` 16, `FrontStyle.astro` 11 (class names, not text), `index.astro` 6, `solutions.ts` 5, `packs.ts` 5, `solutions.astro` 4, `terms.astro` 2, `Base.astro` 1, README 1. The image folder `public/front/packs/` and component names stay.
