@@ -6,7 +6,7 @@ Workspaces: one Organisation with four.
 
 - **HQ and Compliance**: executive and regulatory affairs. Owns the board dashboard, the compliance dashboard and the monthly EHS and QA pack; sees plant and laboratory numbers through Offers. An external auditor is a Guest who sees the compliance dashboard and nothing else.
 - **Batch Plant Operations**: plant manager, process engineer, two shift supervisors, a reactor-line engineer and the EHS lead.
-- **QA Laboratory**: the QA head, a deputy and three analysts.
+- **QA Laboratory**: the QA head, a second releaser and three analysts.
 - **Partners**: a tolling manufacturer, two carriers, a raw-material supplier and the external auditor report their own figures. Each partner sees only its own Metrics.
 
 Channels: shift supervisors answer in Telegram, analysts in Teams, the QA head by email, the plant's control-system historian posts yield and emissions as a simulated Feed, the laboratory system's sheet arrives as a Spreadsheet Link, carriers reply by email, the auditor uses a web form and finance uses Slack.
@@ -26,11 +26,11 @@ Tags: Site (Batch Plant, QA Laboratory, HQ, Warehouse, Group), Regulation (GMP, 
 The story, in one sentence: the batch plant struggles with a reactor line, the laboratory is the benchmark, one carrier is getting worse, and the external audit is next month.
 
 - Batch plant: off-spec batches climbing from 3 to 11, yield sliding from 96.6 to 93.4, six overdue CAPAs, a deviation release waiting for the plant manager, VOC emissions near the permit limit so that its Alert fires, a turnaround shutdown in April and a summer peak.
-- Laboratory: turnaround falling to about 21 hours, few OOS results; the QA release lead time climbs past 5 days because the QA head is on holiday and the deputy covers as Stand-in, and a two-stage QA release Approval waits for the QA head.
+- Laboratory: turnaround falling to about 21 hours, few OOS results; the QA release lead time climbs past 5 days because the QA head is on holiday and the second releaser covers as Stand-in, and a two-stage QA release Approval waits for the QA head.
 - Delta Tank Logistics: on-time-in-full from 95 down to 81, damage claims from 1 to 6, answers coming late, an overdue Prompt and a sent-back figure.
 - Compliance: open audit findings from 8 to 15 and overdue findings from 0 to 4.
 
-Who decides: the plant manager approves the monthly close and deviation releases; the QA head and the deputy approve the QA release in two stages; the chief executive approves the board figures.
+Who decides: the plant manager approves the monthly close and deviation releases; the QA head and the second releaser approve the QA release in two stages; the chief executive approves the board figures.
 
 Alerts: VOC at or above 90 percent of the permit, any Tier 1 event, CAPA overdue at 4 or more, QA release lead time above 5 days, wastewater COD at 90 percent of its limit, a carrier below 88 percent on-time-in-full.
 
