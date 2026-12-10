@@ -439,6 +439,34 @@ const notionFeed = () => feedFlow({ ...NOTION, figures: fill(code("notion-figure
   return ["Read the database"];
 });
 
+const SHOPIFY = {
+  key: "shopify", id: "shopify", system: "shopify", label: "Shopify", file: "shopify-feed.json", guide: "shopify-feed.md",
+  reads: "Your shop, read only, for the month that has just ended: orders and total sales from Shopify's own sales report (ShopifyQL), and new customers from Shopify's own customer count. Shopify does the counting; nothing is added up or filtered here.",
+  needs: "A Shopify custom app with the read_reports and read_customers scopes, its Admin API access token kept in an n8n credential, on a plan whose Admin API answers ShopifyQL.",
+};
+// The month that has just ended (UTC), as n8n expressions (made here, never from data): its first and last day for ShopifyQL, and
+// its first instant and the first instant after it for the customer count.
+const SHOPIFY_ISO = (back) => `new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - ${back}, 1)).toISOString()`;
+const SHOPIFY_RANGE = "created_at:>='${" + SHOPIFY_ISO(1) + ".slice(0, 19) + 'Z'}' created_at:<'${" + SHOPIFY_ISO(0) + ".slice(0, 19) + 'Z'}'";
+const SHOPIFY_DAYS = "SINCE ${" + SHOPIFY_ISO(1) + ".slice(0, 10)} UNTIL ${new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 0)).toISOString().slice(0, 10)}";
+// Only the shop's name is typed, never an address, so the access token can only go to a myshopify.com shop.
+const SHOPIFY_URL = "={{ /^[a-z0-9][a-z0-9-]{0,60}$/.test($('Settings').first().json.shopName.trim()) ? 'https://' + $('Settings').first().json.shopName.trim() + '.myshopify.com/admin/api/2026-07/graphql.json' : '' }}";
+const shopifyFeed = () => feedFlow({
+  ...SHOPIFY, fillIn: "your shop's name and which Metric each figure is for",
+  credLabel: "Shopify (a Header Auth credential, name X-Shopify-Access-Token, value your Admin API access token)",
+  settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["shopName", "REPLACE-WITH-THE-NAME-BEFORE-.myshopify.com"], ["ordersMetric", "REPLACE-WITH-THE-ORDERS-METRIC-SLUG-OR-EMPTY"], ["salesMetric", "REPLACE-WITH-THE-TOTAL-SALES-METRIC-SLUG-OR-EMPTY"], ["customersMetric", "REPLACE-WITH-THE-NEW-CUSTOMERS-METRIC-SLUG-OR-EMPTY"]],
+  schedule: MONTHLY, readNames: ["Read sales", "Count new customers"],
+  figures: withSettings("shopify-figures"),
+  extraNote: "Not tried against a real shop yet. The sales figure is Shopify's own total sales, in the shop's own currency.",
+}, (w, x, y) => {
+  const cred = ["generic", "httpHeaderAuth", "Shopify Access Token"];
+  // One question to Shopify's sales report for the whole month: Shopify gives the month's orders and total sales; this flow adds nothing up.
+  w.http("Read sales", "POST", SHOPIFY_URL, cred, x, y, { body: "={{ JSON.stringify({ query: `{ shopifyqlQuery(query: \"FROM sales SHOW orders, total_sales " + SHOPIFY_DAYS + "\") { parseErrors tableData { columns { name } rows } } }` }) }}" });
+  const customers = w.http("Count new customers", "POST", SHOPIFY_URL, cred, x + 220, y, { body: "={{ JSON.stringify({ query: `{ customersCount(limit: null, query: \"" + SHOPIFY_RANGE + "\") { count precision } }` }) }}" });
+  customers.executeOnce = true; // asked once
+  return ["Read sales", "Count new customers"];
+});
+
 const STRIPE = {
   key: "stripe", id: "stripe", system: "stripe", label: "Stripe", file: "stripe-feed.json", guide: "stripe-feed.md",
   reads: "Your subscriptions, read only: monthly recurring revenue, customers with a subscription and customers who cancelled, for the month that has just ended.",
@@ -674,7 +702,7 @@ const anyFeed = () => {
   return w;
 };
 
-const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ANY];
+const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ANY];
 
 export function generate() {
   const [todo, google, asana] = SYSTEMS_LIST;
@@ -686,7 +714,7 @@ export function generate() {
     "planner-from-ziffr.json": plannerFrom(), "planner-to-ziffr.json": plannerTo(),
     "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
   };
-  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "any-feed.json": anyFeed() };
+  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "any-feed.json": anyFeed() };
   const index = { templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows }) => ({ id, label, file, guide, reads, needs, ...(rows ? { rows } : {}) })) };
   return {
     ...Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"])),

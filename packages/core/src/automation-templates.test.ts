@@ -481,6 +481,47 @@ describe("notion-feed.json: from the pages of a Notion database to plain rows", 
   });
 });
 
+describe("shopify-feed.json: figures Shopify already worked out, passed on as they are", () => {
+  const wf = load("shopify-feed.json");
+  const settings = (o: Param = {}) => ({ ziffrUrl: "https://z.example", shopName: "my-shop", ordersMetric: "orders", salesMetric: "sales", customersMetric: "new-customers", ...o });
+  const report = (row: unknown, parseErrors: unknown[] = []) => [{ json: { data: { shopifyqlQuery: { parseErrors, tableData: { columns: [{ name: "orders" }, { name: "total_sales" }], rows: [row] } } } } }];
+  const count = (n: unknown, precision = "EXACT") => [{ json: { data: { customersCount: { count: n, precision } } } }];
+  const run = (s: Param, sales: { json: Param }[], customers: { json: Param }[] = count(4)) => shaped(wf, { nodes: { Settings: [{ json: s }], "Read sales": sales, "Count new customers": customers } }, []).then((x) => x[0].json as { items: Param[]; key: string });
+
+  it("only reads: two POST queries to the shop's own address, no mutation, the token in n8n's credential", () => {
+    const reads = wf.nodes.filter((n) => n.name === "Read sales" || n.name === "Count new customers");
+    expect(reads.length).toBe(2);
+    for (const n of reads) {
+      expect(JSON.stringify(n.parameters)).not.toMatch(/mutation/i);
+      expect(String(n.parameters.url)).toContain(".myshopify.com/admin/api/");
+      expect(n.parameters).toMatchObject({ authentication: "genericCredentialType", genericAuthType: "httpHeaderAuth" });
+    }
+    expect(JSON.stringify(reads[0].parameters)).toContain("shopifyqlQuery");
+    expect((reads[1] as unknown as { executeOnce?: boolean }).executeOnce).toBe(true);
+    expect(JSON.stringify(wf)).not.toMatch(/shpat_[A-Za-z0-9]{8,}/);
+  });
+  it("does not read orders and does not calculate: no order query, no summing, no currency check", () => {
+    const text = JSON.stringify(wf);
+    expect(text).not.toMatch(/orders\(first|currentTotalPrice|cancelledAt|currencyCode|reduce\(/);
+  });
+  it("passes on Shopify's orders, total sales and customer count as they are", async () => {
+    const out = await run(settings(), report({ orders: "42", total_sales: "1234.5" }));
+    expect(out.items).toEqual([{ metric: "orders", period: "2025-10-01", value: 42 }, { metric: "sales", period: "2025-10-01", value: 1234.5 }, { metric: "new-customers", period: "2025-10-01", value: 4 }]);
+    const list = await run(settings(), report([7, 99.25]));
+    expect(list.items.slice(0, 2).map((r) => r.value)).toEqual([7, 99.25]);
+  });
+  it("sends no figure rather than a wrong one: a refused report, no line, no number, a graphql error or an inexact count", async () => {
+    await expect(run(settings(), report({ orders: 1, total_sales: 1 }, ["bad"]))).rejects.toThrow(/refused the sales report/);
+    await expect(run(settings(), report({ orders: "x", total_sales: 1 }))).rejects.toThrow(/no number for orders/);
+    await expect(run(settings(), [{ json: { errors: [{ message: "Access denied" }] } }])).rejects.toThrow(/Access denied/);
+    await expect(run(settings(), report({ orders: 1, total_sales: 1 }), count(10000, "AT_LEAST"))).rejects.toThrow(/exact count/);
+  });
+  it("an empty slug leaves that figure out", async () => {
+    const out = await run(settings({ ordersMetric: "", salesMetric: "" }), report({ orders: 1, total_sales: 1 }));
+    expect(out.items.map((r) => r.metric)).toEqual(["new-customers"]);
+  });
+});
+
 describe("bigquery-feed.json and snowflake-feed.json: the rows of one query", () => {
   const SETUP = { bigquery: ["n8n-nodes-base.googleBigQuery", "sqlQuery", "googleBigQueryOAuth2Api"], snowflake: ["n8n-nodes-base.snowflake", "query", "snowflake"] } as const;
   for (const [id, [type, field, cred]] of Object.entries(SETUP)) {
@@ -670,6 +711,14 @@ describe("every Feed template meets the same contract", () => {
         Settings: [{ json: { mrrMetric: "m-a", customersMetric: "m-b", churnedMetric: "", currency: "eur" } }],
         "Read current subscriptions": [{ json: { data: [{ status: "active", customer: "c1", items: { data: [{ price: { unit_amount: 1000, currency: "eur", recurring: { interval: "month", interval_count: 1 } } }] } }], has_more: false } }],
         "Read cancelled subscriptions": [{ json: { data: [], has_more: false } }],
+      },
+      past: "2025-10-01",
+    },
+    shopify: {
+      nodes: {
+        Settings: [{ json: { ordersMetric: "m-a", salesMetric: "m-b", customersMetric: "" } }],
+        "Read sales": [{ json: { data: { shopifyqlQuery: { parseErrors: [], tableData: { columns: [{ name: "orders" }, { name: "total_sales" }], rows: [{ orders: "3", total_sales: "10.50" }] } } } } }],
+        "Count new customers": [{ json: { data: { customersCount: { count: 3, precision: "EXACT" } } } }],
       },
       past: "2025-10-01",
     },

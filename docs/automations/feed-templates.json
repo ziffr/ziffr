@@ -35,6 +35,14 @@
       "needs": "A Stripe restricted key that can read subscriptions and nothing else."
     },
     {
+      "id": "shopify",
+      "label": "Shopify",
+      "file": "shopify-feed.json",
+      "guide": "shopify-feed.md",
+      "reads": "Your shop, read only, for the month that has just ended: orders and total sales from Shopify's own sales report (ShopifyQL), and new customers from Shopify's own customer count. Shopify does the counting; nothing is added up or filtered here.",
+      "needs": "A Shopify custom app with the read_reports and read_customers scopes, its Admin API access token kept in an n8n credential, on a plan whose Admin API answers ShopifyQL."
+    },
+    {
       "id": "hubspot",
       "label": "HubSpot",
       "file": "hubspot-feed.json",
