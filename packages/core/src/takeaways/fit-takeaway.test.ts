@@ -920,10 +920,12 @@ describe("the Recipes", () => {
     expect(tooShort.refusal).toBe("Not enough months yet: 8 of 12 needed.");
   });
   it("puts drivers with exactly the same share in name order, whatever order they are listed in, and gives an effect of 0 a step", () => {
-    // Two orthogonal drivers of equal size and y their sum: exactly half each.
+    // Orthogonal drivers of equal size and y their sum. The months are put in a scrambled order (the same one for all three Metrics, which
+    // keeps them orthogonal) so that no Metric follows its own past and the months count in full as far as the chance rule goes.
     const blocks = [[1, 2], [3, 4], [5, 6], [7, 8]];
-    const x1 = blocks.flatMap(([a, b]) => [a, b, -a, -b]);
-    const x2 = blocks.flatMap(([a, b]) => [b, -a, -b, a]);
+    const scramble = <T,>(v: T[]) => v.map((_, i) => v[(i * 13 + 5) % v.length]);
+    const x1 = scramble(blocks.flatMap(([a, b]) => [a, b, -a, -b]).concat(blocks.flatMap(([a, b]) => [a + 2, b + 2, -a - 2, -b - 2])));
+    const x2 = scramble(blocks.flatMap(([a, b]) => [b, -a, -b, a]).concat(blocks.flatMap(([a, b]) => [b + 2, -a - 2, -b - 2, a + 2])));
     const y = x1.map((v, i) => v + x2[i]);
     const res = resolverFrom([R, V, P], { revenue: months("2024-01", y), visits: months("2024-01", x1), price: months("2024-01", x2) });
     const [a, b] = [whatMoves(R, [V, P], res, opts), whatMoves(R, [P, V], res, opts)];
