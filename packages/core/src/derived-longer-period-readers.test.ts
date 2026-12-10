@@ -129,3 +129,34 @@ describe("a week Derived Metric over days, running week", () => {
     expect(aligned.ok && aligned.points).toEqual([]);
   });
 });
+
+describe("target() over a longer period, an input without a Target Series", () => {
+  const rev = metric({ id: 1, slug: "rev", period: "day", aggregation: "sum" });
+  const hit = metric({ id: 2, slug: "hit", period: "week", formula: "{rev} / target({rev})", aggregation: "none" });
+  it("gives no value where the input has no Targets (the reader still runs)", () => {
+    const built = buildSeries([rev, hit], daily(rev, "2026-03-02", 14, 1), { 9: [] }, undefined, 1, TODAY);
+    expect(built.hit).toEqual([]);
+  });
+});
+
+describe("widenedWindow", () => {
+  const day1 = metric({ id: 1, slug: "d", period: "day", aggregation: "sum" });
+  const week1 = metric({ id: 2, slug: "w", period: "week", aggregation: "sum" });
+  const overWeek = metric({ id: 3, slug: "ow", period: "week", formula: "{d}", aggregation: "none" });
+  const overMonth = metric({ id: 4, slug: "om", period: "month", formula: "{w}", aggregation: "none" });
+  const all = [day1, week1, overWeek, overMonth];
+  it("leaves the window as it is without a Derived Metric over a longer period, or without a window", () => {
+    expect(widenedWindow([day1, week1], { from: "2026-03-10", to: "2026-03-20" }, 1)).toEqual({ from: "2026-03-10", to: "2026-03-20" });
+    expect(widenedWindow(all, {}, 1)).toEqual({});
+    expect(widenedWindow(all, { from: null, to: null }, 1)).toEqual({ from: null, to: null });
+  });
+  it("widens each end to the longest period asked for, a week more, and leaves an end that is not given", () => {
+    expect(widenedWindow(all, { from: "2026-03-10", to: "2026-03-20" }, 1)).toEqual({ from: "2026-02-22", to: "2026-04-07" });
+    expect(widenedWindow(all, { from: "2026-03-10" }, 1)).toEqual({ from: "2026-02-22" });
+    expect(widenedWindow(all, { to: "2026-03-20" }, 1)).toEqual({ to: "2026-04-07" });
+    // The longest wins whichever order the Metrics come in.
+    expect(widenedWindow([overMonth, week1, overWeek, day1], { from: "2026-03-10" }, 1)).toEqual({ from: "2026-02-22" });
+    expect(widenedWindow([overWeek, day1, overMonth, week1], { from: "2026-03-10" }, 1)).toEqual({ from: "2026-02-22" });
+    expect(widenedWindow([day1, overWeek], { from: "2026-03-10", to: "2026-03-20" }, 1)).toEqual({ from: "2026-03-02", to: "2026-03-29" });
+  });
+});
