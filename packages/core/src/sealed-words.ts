@@ -148,7 +148,7 @@ function mapMetricVersion(snapshot: Obj, change: Change): Obj {
     const text = out[column];
     if (typeof text === "string") out[column] = change(`snapshot.${column}`, text) ?? "";
   }
-  for (const column of ["target_min", "target_max"]) {
+  for (const column of ["target_min", "target_max", "allowed_min", "allowed_max"]) {
     const v = out[column];
     if (typeof v !== "number" && typeof v !== "string") continue;
     const text = String(v);
