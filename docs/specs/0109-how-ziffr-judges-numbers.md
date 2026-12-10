@@ -1,6 +1,6 @@
 # 0109 How Ziffr judges numbers: states, how sure, what would help
 
-**Status:** draft. **Tracking issue:** to be opened when the owner has read this (no build tickets are opened with this spec). No security review needed: the spec changes words, a small pure calculation and screens that show text the person may already see; nothing about who sees what. Wording and screens need the owner's look, marked in the ticket list.
+**Status:** draft, all questions decided (see "Decisions by the main session"; the owner judges them in the morning). **Tracking issue:** to be opened when the owner has read this (no build tickets are opened with this spec). No security review needed: the spec changes words, a small pure calculation and screens that show text the person may already see; nothing about who sees what. Wording and screens need the owner's look, marked in the ticket list.
 
 Written after the owner's decisions of 2026-12-10 and the issues #2506 (Analyze: explain every question, Method and result in the plain words of a person who knows nothing about statistics) and #2485 (Takeaway wording: replace "can't tell from chance"; option A, "can't tell from these numbers", decided). It builds nothing. Builds on spec 0041 (Analysis and Takeaways, rule 10: one writer for every Takeaway), the Methods guide (`docs/guides/methods.md`), [Reading a Takeaway](../guides/reading-a-takeaway.md) and the Analyze chapter (`docs/user-guide/13-analyze.md`).
 
@@ -92,9 +92,9 @@ Every claim-type result carries exactly one **result state**. The phrase is fixe
 | Nothing | **Nothing stands out** | The history is long enough for the check to see a clear step, and none is there. | That nothing happened. A smaller step than the check can see may be there. |
 | Too early | **Too early to tell** | The history is too short for the check to see a clear step, and none was seen. | That the answer will be "yes" later. |
 
-Where the question is not about a change, the first phrase takes the question's own verb and the other two stay exactly as written: for a link between Metrics, **Yes, they move together**; for a spread, **Yes, one stands out**. (Open question 1.) A forecast and a what-if make no yes or no claim, so they show no state, only how sure and what would help.
+Where the question is not about a change, the first phrase takes the question's own verb and the other two stay exactly as written: for a link between Metrics, **Yes, they move together**; for a spread, **Yes, one stands out**. A forecast and a what-if make no yes or no claim, so they show no state, only how sure and what would help.
 
-"Nothing stands out" and "Too early to tell" are told apart by one rule, written once and computed by the same function that computes "what would help": the check can see a **clear step** most of the time (the smallest step it finds in at least 4 of 5 series is no more than about 3 times the usual ups and downs; the bar is fixed in ticket 2 by simulation and recorded in the Methods guide). With a history shorter than that, a result that claims nothing reads "Too early to tell". (Open question 2.)
+"Nothing stands out" and "Too early to tell" are told apart by one rule, written once and computed by the same function that computes "what would help": the check can see a **clear step** most of the time (the smallest step it finds in at least 4 of 5 series is no more than about 3 times the usual ups and downs; the bar is fixed in ticket 2 by simulation and recorded in the Methods guide). With a history shorter than that, a result that claims nothing reads "Too early to tell".
 
 ### How sure: a three-step scale
 
@@ -305,18 +305,18 @@ No other open pull request touches `wording.ts` except these; builders rebase on
 
 Builders work in this order; each is one pull request. "Owner look" means the owner reads the text or sees the screen before the next ticket starts.
 
-| # | Ticket | Needs | Agent hours | Owner look |
-| --- | --- | --- | --- | --- |
-| 0 | #2485 as written (the fourth strength word: "can't tell from these numbers") | PRs #2540, #2564 and #2561 merged (they edit `wording.ts`) | 2, already a ticket | no |
-| 1 | The shape in the core: `ResultState`, `Sureness`, one `judging.ts` of pure functions (state rule, sureness per Method), added structured fields `state` and `sureness` on the API and MCP answer (additive; the text stays) | 0 | 4 | no |
-| 2 | Detectability tables and the "what would help" functions: from the seeded simulations of the change point, Did it work, correlation and the link Methods, one committed table (smallest step seen 4 times in 5, by number of periods) and the closed form for Did it work; fix the "clear step" bar and the cut points of sureness; the nightly check | 1 | 6 | owner reads the table and the bar in the PR |
-| 3 | Wording: the state row, sureness, "what the check can see" and "what would help" lines for the change point, Did it work, correlation and the link Methods; the "nothing stands out" split; rewrite `cp-assumes` and the other stale lines (closes #2541) | 1, 2 | 5 | **yes: the eight mock-up texts as built** |
-| 4 | The banned-word test and its list: one list, every key, one rendering per Method and state, the guide parts; rewrite every hit (`numbers-chance`, `numbers-hu-luck`, "chance alone gives about 1 time in 5", and the rest the test finds) | 0 | 4 | no |
-| 5 | Screens: the state row and the "How sure are we?" sheet on the Analysis Canvas, a Widget's Takeaway, the Heads-ups block, a View Link, and the plain-text form in an email and a deck; phone check at 390 and 320, light and dark | 3 | 6 | **yes: the screen on a phone** |
-| 6 | Docs and glossary: the section "How Ziffr judges your numbers" in `13-analyze.md`, the top of `methods.md`, `reading-a-takeaway.md` rewritten around the three lines, the four terms in `GLOSSARY.md`, the stance text key | 3 | 3 | **yes: the stance statement** |
-| 7 | The Method picker and the names, in the shared form (this is #2506's text work): the question as the title, "Use it when", "Don't use it when", the technical name in small type, the stance link | 4, 6 | 6 | **yes: the picker on a phone** |
-| 8 | The rest: Heads-ups (the five kinds), Drivers, What moves B, Needs, What-if and the forecast's sureness from its track record; the forecast "what would help" for the yearly pattern | 3, 5 | 5 | no |
-| 9 | Finish: release note, user guide pages that show a changed screen, the one browser check, the MCP and API reference regenerated | 5 to 8 | 2 | no |
+| # | Ticket | Needs | Agent hours | Owner look | Changes a screen |
+| --- | --- | --- | --- | --- | --- |
+| 0 | #2485 as written (the fourth strength word: "can't tell from these numbers") | PRs #2540, #2564 and #2561 merged (they edit `wording.ts`) | 2, already a ticket | no | no |
+| 1 | The shape in the core: `ResultState`, `Sureness`, one `judging.ts` of pure functions (state rule, sureness per Method), added structured fields `state` and `sureness` on the API and MCP answer (additive; the text stays) | 0 | 4 | no | no |
+| 2 | Detectability tables and the "what would help" functions: from the seeded simulations of the change point, Did it work, correlation and the link Methods, one committed table (smallest step seen 4 times in 5, by number of periods) and the closed form for Did it work; fix the "clear step" bar and the cut points of sureness; the nightly check | 1 | 6 | owner reads the table and the bar in the PR | no |
+| 3 | Wording: the state row, sureness, "what the check can see" and "what would help" lines for the change point, Did it work, correlation and the link Methods; the "nothing stands out" split; rewrite `cp-assumes` and the other stale lines (closes #2541) | 1, 2 | 5 | **yes: the eight mock-up texts as built** | no (words only; may merge) |
+| 4 | The banned-word test and its list: one list, every key, one rendering per Method and state, the guide parts; rewrite every hit (`numbers-chance`, `numbers-hu-luck`, "chance alone gives about 1 time in 5", and the rest the test finds) | 0 | 4 | no | no |
+| 5 | Screens: the state row and the "How sure are we?" sheet on the Analysis Canvas, a Widget's Takeaway, the Heads-ups block, a View Link, and the plain-text form in an email and a deck; phone check at 390 and 320, light and dark | 3 | 6 | **yes: the screen on a phone** | **yes: PR stays open for the owner's look** |
+| 6 | Docs and glossary: the section "How Ziffr judges your numbers" in `13-analyze.md`, the top of `methods.md`, `reading-a-takeaway.md` rewritten around the three lines, the four terms in `GLOSSARY.md`, the stance text key | 3 | 3 | **yes: the stance statement** | no (docs; may merge) |
+| 7 | The Method picker and the names, in the shared form (this is #2506's text work): the question as the title, "Use it when", "Don't use it when", the technical name in small type, the stance link | 4, 6 | 6 | **yes: the picker on a phone** | **yes: PR stays open for the owner's look** |
+| 8 | The rest: Heads-ups (the five kinds), Drivers, What moves B, Needs, What-if and the forecast's sureness from its track record; the forecast "what would help" for the yearly pattern | 3, 5 | 5 | no | **yes, the Heads-ups block: PR stays open for the owner's look** |
+| 9 | Finish: release note, user guide pages that show a changed screen, the one browser check, the MCP and API reference regenerated | 5 to 8 | 2 | no | no (guide pages follow the screens; merges after them) |
 
 **About 43 agent hours in all** (ticket 0 is already open and counted, 41 new). With two builders and the shared file `wording.ts` taken in turns, about two to three calendar days; tickets 2 and 4 can run side by side after 1 and 0, and ticket 5 and 6 side by side after 3.
 
@@ -343,8 +343,11 @@ Builders work in this order; each is one pull request. "Owner look" means the ow
 - **A rating of a person's data quality** (a score for how good the Metric is).
 - **Telling the person what to do about the business.** The lines say what Ziffr sees and what more months would add, nothing more.
 
-## Open questions for the owner (three)
+## Decisions by the main session
 
-1. **The first state phrase for questions that are not about a change.** Proposed: "Yes, something changed" for Did it work, Change point and a turned-around Heads-up; "Yes, they move together" for links; "Yes, one stands out" for a spread. The other two phrases never vary. The alternative is one phrase everywhere ("Yes, something stands out"), simpler and less exact.
-2. **The rule that tells "Nothing stands out" from "Too early to tell".** Proposed: the check can see a clear step (about 3 times the usual ups and downs) most of the time at this history length. The alternative is a fixed length per Method (for example 36 months for the change point), simpler to explain, rougher in practice.
-3. **The sureness words and look.** Proposed: "Quite sure / Fairly sure / Not very sure" with three dots, one hue. The alternative is words only, or a bar. Do the strength words (strong, moderate, weak) stay beside it on link results, as proposed, or does sureness replace them?
+Decided by the main session overnight 2026-12-10, owner to judge in the morning (the owner is asleep and delegated the open questions). These replace the three open questions of the earlier draft.
+
+1. **One first state phrase per kind of result.** "Yes, something changed" for changes (change point, before and after, a turned-around Heads-up), "Yes, they move together" for links between Metrics, "Yes, one stands out" for spreads. "Nothing stands out" and "Too early to tell" never vary.
+2. **"Nothing stands out" versus "Too early to tell" is decided by a rule, not a fixed length.** Can the check, at this history length, see a step of about 3 times the usual ups and downs most of the time (at least 4 series in 5)? If yes, "Nothing stands out". If not, "Too early to tell", with the line of what would help.
+3. **Sureness is shown as three dots with "Quite sure / Fairly sure / Not very sure", in one color.** The strength words (strong, moderate, weak) stay beside it on link results: they say how close the link is, sureness says whether to believe it is there.
+4. **Screens that change a screen are built tonight, but their pull requests stay open** for the owner's look in the morning (tickets 5, 7 and 8 in the list above). Pull requests that only change wording, tests or docs may merge.
