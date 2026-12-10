@@ -13,6 +13,8 @@ export type Origin = { source: number; item?: number; slug?: string; as?: string
 /** The Workspaces with loops applied, where each came from, and what was wrong with a loop itself. */
 export type Expansion = { workspaces: unknown[]; origins: Origin[]; mistakes: Mistake[]; loopIssues: { path: (string | number)[]; issue: unknown }[] };
 
+/** Most Workspaces the loops are expanded to, whatever an Installation allows: a file is read from outside, so the work is bounded. */
+const EXPANSION_CAP = 500;
 const WHOLE = /^\{([a-z][a-z0-9-]*)\.([A-Za-z0-9_.-]+)\}$/;
 const INLINE = /\{([a-z][a-z0-9-]*)\.([A-Za-z0-9_.-]+)\}/g;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -41,6 +43,7 @@ function traitsOk(v: unknown, depth: number): boolean {
 export function expandLoops(workspaces: unknown): Expansion {
   const out: Expansion = { workspaces: [], origins: [], mistakes: [], loopIssues: [] };
   if (!Array.isArray(workspaces)) return out;
+  let capped = false;
   workspaces.forEach((entry, source) => {
     if (!looksLikeLoop(entry)) {
       out.workspaces.push(entry);
@@ -54,6 +57,10 @@ export function expandLoops(workspaces: unknown): Expansion {
     }
     const { as, in: list } = parsed.data.forEach;
     list.forEach((item, j) => {
+      if (out.workspaces.length >= EXPANSION_CAP) {
+        if (!capped) { capped = true; out.mistakes.push({ path: `workspaces[${source}]`, message: `The loops make more than ${EXPANSION_CAP} Workspaces; they are not read further.`, limit: `at most ${EXPANSION_CAP}`, fix: "Cut the lists the loops go through." }); }
+        return;
+      }
       const at = `workspaces[${source}].forEach.in[${j}]`;
       if (!traitsOk(item, 0)) {
         out.mistakes.push({ path: at, message: `The entry for “${item.slug}” holds a trait that is too long, too deep or not text, a number or true or false.`, limit: `texts up to ${LIMITS.text} characters, objects up to 3 levels and 40 keys`, fix: "Shorten the trait or leave it out." });

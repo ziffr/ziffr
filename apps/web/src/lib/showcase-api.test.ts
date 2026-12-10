@@ -68,6 +68,9 @@ describe("showcaseRoute", () => {
     expect((await call(route, { authorization: "Bearer zsk_x", "x-forwarded-proto": "http" })).status).toBe(401);
     expect(core.calls.some((c) => c.startsWith("auth:"))).toBe(false);
     expect((await call(route, { authorization: "Bearer zsk_x", "x-forwarded-proto": "https" })).status).toBe(200);
+    // The leftmost entry is the client's to write; the one the own proxy appended counts.
+    expect((await call(route, { authorization: "Bearer zsk_x", "x-forwarded-proto": "https, http" })).status).toBe(401);
+    expect((await call(route, { authorization: "Bearer zsk_x", "x-forwarded-proto": "http, https" })).status).toBe(200);
   });
 
   it("refuses a key without the scope (403) before it counts or reads anything", async () => {

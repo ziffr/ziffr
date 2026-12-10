@@ -5,7 +5,7 @@
 //   then only reach the demo workspace and its made-up people (viewer.ts), so the cookie grants nothing else.
 // - The API (/api/v1/, spec 0002): programs sign in with an Access Key in each request, never with a session or the
 //   demo cookie, so nothing here applies to it; the route handlers check the key. The same for the jobs a scheduler
-//   calls (/api/jobs/, spec 0004), the Showcase service's admin API (/api/showcase/v1/, spec 0101), which takes a Showcase Key and checks it on every call,, which check ZIFFR_JOB_SECRET themselves, and the inbound mail webhook
+//   calls (/api/jobs/, spec 0004), which check ZIFFR_JOB_SECRET themselves, the Showcase service's admin API (/api/showcase/v1/, spec 0101), which takes a Showcase Key and checks it on every call, and the inbound mail webhook
 //   (/api/inbound/), which checks its signature, a Webhook's status back (/api/webhooks/{id}/in), signed with that Webhook's own secret, the Ziffr Cloud API (/api/cloud/, spec 0029), which checks its own, the one-click unsubscribe link (/api/unsubscribe/), the link that confirms a held reply by email (/api/confirm-reply/), the ones with which a Contact confirms a Telegram or Teams connection (/api/confirm-telegram/, /api/confirm-teams/) and the one that disconnects a chat account (/api/disconnect-chat/), which are
 //   each their own token, and the health check (/api/health), which says only "ok", and Slack's events and button
 //   presses (/api/slack/events, /api/slack/interactions), which Slack signs, Telegram's webhook

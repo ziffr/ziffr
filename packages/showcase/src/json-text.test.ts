@@ -36,3 +36,43 @@ describe("comments in a Showcase File", () => {
     expect(checkShowcaseText(JSON.stringify({ ...base, meta: { secret: "x" } })).ok).toBe(false);
   });
 });
+
+describe("a big file is read in linear time", () => {
+  it("reads a 1 MB flat array of about 500k values, on one line or many, well under a second", () => {
+    const flat = `[${Array.from({ length: 500_000 }, (_, i) => i % 10).join(",")}]`;
+    const lined = `[\n${Array.from({ length: 250_000 }, (_, i) => i % 10).join(",\n")}\n]`;
+    for (const text of [flat, lined]) {
+      const t = Date.now();
+      const r = readJsonText(text);
+      expect(r.ok).toBe(true);
+      expect(Date.now() - t).toBeLessThan(1500);
+    }
+  });
+  it("checks such a file as a file with mistakes, quickly", () => {
+    const t = Date.now();
+    const r = checkShowcaseText(`[${Array.from({ length: 500_000 }, (_, i) => i % 10).join(",")}]`);
+    expect(r.ok).toBe(false);
+    expect(Date.now() - t).toBeLessThan(2000);
+  });
+  it("checks a file of many small Workspaces and Metrics, wrong in every one, quickly", () => {
+    const ws = Array.from({ length: 3000 }, (_, i) => ({ slug: `w${i}`, name: 5, metrics: Array.from({ length: 5 }, () => ({ name: 1, period: "decade" })) }));
+    const text = JSON.stringify({ format: "ziffr.showcase/1", organisation: { name: "X" }, workspaces: ws }, null, 1).slice(0, 1_900_000);
+    const t = Date.now();
+    checkShowcaseText(text);
+    checkShowcaseText(text.replace(/\s+/g, " "));
+    expect(Date.now() - t).toBeLessThan(4000);
+  });
+});
+
+describe("loops are cut off at a bound", () => {
+  it("expands many loops of a big template only up to the cap and says so", () => {
+    const item = (i: number) => ({ slug: `c${i}`, name: `C${i}` });
+    const loop = { forEach: { as: "company", in: Array.from({ length: 50 }, (_, i) => item(i)) }, workspace: { slug: "{company.slug}", name: "{company.name}", metrics: Array.from({ length: 40 }, (_, k) => ({ id: `m${k}`, name: "{company.name}" })) } };
+    const text = JSON.stringify({ format: "ziffr.showcase/1", organisation: { name: "X" }, workspaces: Array.from({ length: 150 }, () => loop) });
+    const t = Date.now();
+    const r = checkShowcaseText(text);
+    expect(r.ok).toBe(false);
+    expect(JSON.stringify(r.mistakes)).toContain("not read further");
+    expect(Date.now() - t).toBeLessThan(4000);
+  });
+});

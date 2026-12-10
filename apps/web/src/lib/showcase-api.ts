@@ -20,11 +20,15 @@ export function showcaseError(status: number, code: string, message: string, ext
 /** The bare answer where the API is off: it is not even known to be there. */
 const notFound = () => new Response(null, { status: 404, headers: HEADERS });
 
-/** Whether the request came over TLS. Behind the server's own proxy that says so in X-Forwarded-Proto; only in production is plain HTTP refused. */
+/** Whether the request came over TLS. Only plain HTTP in production is refused. Behind the server's own proxy the answer is the
+ * entry of X-Forwarded-Proto that proxy wrote (ZIFFR_PROXY_HOPS entries from the right, one by default, as for the connecting
+ * address); entries further left are whatever the client sent and are never believed. */
 function overTls(req: Request): boolean {
   if (process.env.NODE_ENV !== "production") return true;
-  const forwarded = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
-  return (forwarded ?? new URL(req.url).protocol.replace(":", "")) === "https";
+  const hops = Number(process.env.ZIFFR_PROXY_HOPS ?? 1);
+  const chain = (req.headers.get("x-forwarded-proto") ?? "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
+  const own = Number.isInteger(hops) && hops >= 1 && hops <= 5 && chain.length >= hops ? chain[chain.length - hops] : undefined;
+  return (own ?? new URL(req.url).protocol.replace(":", "")) === "https";
 }
 
 export { readBytesLimited } from "./limited-body";
