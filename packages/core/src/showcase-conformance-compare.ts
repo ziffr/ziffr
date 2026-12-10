@@ -24,6 +24,8 @@ export type ShowcaseLook = {
 export type WantedMetric = {
   name: string; unit: string; format: string; decimals: number | null; unitPosition: string | null; period: string; polarity: string; aggregation: string;
   values: WantedValue[]; sources: Record<string, string>; targets: Record<string, number>; offeredBy: string | null;
+  /** A Derived Metric: the app works its numbers out from a formula, so the file holds no values for it and the download no rows. */
+  derived?: boolean;
 };
 /** One made-up person, and what the file lets them see. */
 export type WantedPerson = { id: string; name: string; email: string; role: string; metrics: WantedMetric[]; offered: WantedMetric[]; dashboards: string[] };
@@ -94,7 +96,8 @@ class BrowserTally extends Tally {
 /** The Metric a found row stands for, matched by name (names are unique in a Workspace). */
 function compareMetric(t: BrowserTally, path: string, want: WantedMetric, got: FoundMetric, words: Words): void {
   const last = want.values.at(-1);
-  t.one("latest value", `${path} latest`, last ? words.format(want, last.value) : "–", got.latest === null ? "nothing" : squash(got.latest));
+  // A Derived Metric's latest value is computed by the app, not stored: there is no stored number to compare it with.
+  if (!want.derived) t.one("latest value", `${path} latest`, last ? words.format(want, last.value) : "–", got.latest === null ? "nothing" : squash(got.latest));
   if (got.unit !== null) t.one("unit", `${path} unit`, want.unit, got.unit);
   if (got.period !== null) t.one("period", `${path} period`, want.period, got.period);
   // The target: only where the file gives one for the latest period, as "≥" (higher is better) or "≤" (lower is better); a target the

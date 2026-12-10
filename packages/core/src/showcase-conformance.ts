@@ -55,7 +55,7 @@ export async function wantedOf(showcase: string, file: ExpandedShowcase, ctx: Co
     if (!id) throw new Error(`Workspace “${side.slug}” of the file is not built: run showcase apply first.`);
     const toWanted = (m: (typeof side.metrics)[number], from: string | null): WantedMetric => ({
       name: m.name, unit: m.unit, format: m.format, decimals: m.decimals, unitPosition: m.unitPosition, period: m.period, polarity: m.polarity, aggregation: m.aggregation, values: m.values,
-      sources: m.sources ?? {}, targets: m.targets ?? {}, offeredBy: from,
+      sources: m.sources ?? {}, targets: m.targets ?? {}, offeredBy: from, derived: Boolean(m.formula),
     });
     // An Offer makes the Metric a person of the receiving Workspace's may see (the Metric of another Workspace, marked as that Workspace's).
     const offered = offers.filter((o) => o.target === side.slug).flatMap((o) => {
