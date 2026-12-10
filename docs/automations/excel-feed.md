@@ -24,7 +24,7 @@ A row Ziffr would refuse (a name that is not a slug, a value that is not a numbe
 
 1. In Ziffr, **Connectors → Coming in → Feeds**: make a Feed, and make a Feed Key for it with an end date within a year. Copy the key (shown once).
 2. On each Metric the table should fill, open **Who submits** and add the Feed.
-3. In n8n, import `excel-feed.json` (**Workflows → Import from file**), or get it from Ziffr with your address already in it (**Fill from n8n** on a Metric or after **Set up from a Pack**).
+3. In n8n, import `excel-feed.json` (**Workflows → Import from file**), or get it from Ziffr with your address already in it (**Fill from n8n** on a Metric or after **Set up from a Pack**). The same page offers a **starter workbook**: an .xlsx with the table `ZiffrValues` on a sheet `Values`, the columns `metric`, `value` and `period`, and a row for each Metric you picked.
 4. Open the **Settings** node and fill in your Ziffr address, the workbook's id (OneDrive or SharePoint item id), the name of the sheet and the name of the table.
 5. Add the credential **Microsoft Excel OAuth2 API** in n8n and choose it in **Read the table**. n8n's credential needs an app registration in Microsoft Entra (a client id and secret); n8n's [Microsoft credentials guide](https://docs.n8n.io/integrations/builtin/credentials/microsoft/) says how. Ask for the least access you can: the template only reads, but the credential allows what you grant it, so grant read access to files if n8n lets you choose.
 6. Add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
