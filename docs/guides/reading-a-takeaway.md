@@ -5,7 +5,7 @@ When Ziffr looks at your numbers (which Metrics move together, what a Metric is 
 ## What a Takeaway holds
 
 - **A sentence**, such as "Visits and Revenue tend to move together over 18 months (strong)."
-- **A strength word** in brackets: strong, moderate, weak, or can't tell from chance.
+- **A strength word** in brackets: strong, moderate, weak, or can't tell from these numbers.
 - **What it is based on**: how many months (or weeks, or days) it looked at, and whether it compared the numbers themselves or how much they changed from one period to the next.
 - **A plain line under the sentence and what it is based on** when something about your data makes the reading rough. This is a caution. The sentence always comes first.
 - **A footer**: for a link between Metrics, "This shows what has gone together, not what caused what."; for a forecast, "This carries the past forward; it is not a promise."; for a change point, "This shows when the numbers changed, not what made them change."; for a before-and-after look, "This compares what happened with where the earlier trend pointed; it does not show what made the difference."; for a value that is unusual for the time of year, "This compares the value with the earlier ones at this time of year; it does not show what made it differ." A Takeaway about one Metric's own values read as they are (what is usual, a share of a whole) or a sum worked out exactly has none.
@@ -18,7 +18,7 @@ When Ziffr looks at your numbers (which Metrics move together, what a Metric is 
 | **Strong** | The two clearly moved together, much more than luck would give. | Worth acting on, and worth asking why. |
 | **Moderate** | They moved together noticeably, but with a lot of other things going on. | Worth a look. Do not lean on it alone. |
 | **Weak** | A little of a link, which could be real or could be luck. | Treat it as a hint, not a finding. |
-| **Can't tell from chance** | What Ziffr sees is no clearer than what luck alone could produce. | Do not read anything into it. This is an answer too: it says there is nothing to see, or not enough to see it. |
+| **Can't tell from these numbers** | The recorded numbers are too few or too mixed to show a link either way. | Do not read anything into it. This is an answer too: it says there is nothing to see in these numbers, or not enough to see it. |
 
 The last word appears as often as the others, on purpose. Two numbers that happen to wander the same way for a while are common, and it is better to be told so than to be shown a number that looks meaningful.
 
@@ -26,7 +26,7 @@ A result that comes with a caution is never called strong, however close the num
 
 ## Growth removed
 
-Two Metrics that both grow over time, such as revenue and the number of employees, look closely related even when nothing links them. So where both grow in a clear trend, Ziffr compares how much each changed from one period to the next instead, and says "compared by change, growth removed". Two Metrics that only share a trend then come out as "can't tell from chance", which is the honest answer.
+Two Metrics that both grow over time, such as revenue and the number of employees, look closely related even when nothing links them. So where both grow in a clear trend, Ziffr compares how much each changed from one period to the next instead, and says "compared by change, growth removed". Two Metrics that only share a trend then come out as "can't tell from these numbers", which is the honest answer.
 
 ## A range, not a verdict
 

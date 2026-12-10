@@ -140,7 +140,7 @@ export function movesTakeaway(target: Named, drivers: Named[], f: Fit | Refused,
     const step = stepFor(d.name);
     const [effect, lo, hi] = [d.effect * step, d.lo * step, d.hi * step];
     const stepText = written(m, step, ctx);
-    // An effect is said only where it can be told from chance and its range stays on one side of 0.
+    // An effect is said only where it can be told from these numbers and its range stays on one side of 0.
     // Stryker disable next-line ArithmeticOperator,ConditionalExpression,EqualityOperator: a link that clears the chance rule (about t ≥ 1.9) has an 80 % range (t ≤ 1.42 from 7 degrees on) that excludes 0, so the second test only guards the first; a product and a quotient have the same sign; a range edge of exactly 0 is the knife-edge of that
     const clear = strength !== "cant-tell" && lo * hi > 0;
     const others = sorted.filter((o) => o.name !== d.name).map((o) => o.name);
@@ -149,7 +149,7 @@ export function movesTakeaway(target: Named, drivers: Named[], f: Fit | Refused,
     const shown = { effect: written(target, Math.abs(effect), ctx, like), lo: written(target, mag1, ctx, like), hi: written(target, mag2, ctx, like) };
     // Stryker disable next-line EqualityOperator: an effect of exactly 0 is never said (its range holds 0)
     const direction = text(effect > 0 ? "word-up" : "word-down", ctx);
-    // Stryker disable next-line ArithmeticOperator,ConditionalExpression,EqualityOperator: as above, a link that cannot be told from chance has a range that holds 0 or sits clear of it; a clear one never has a range holding 0
+    // Stryker disable next-line ArithmeticOperator,ConditionalExpression,EqualityOperator: as above, a link that cannot be told from these numbers has a range that holds 0 or sits clear of it; a clear one never has a range holding 0
     const straddles = lo * hi <= 0 && strength === "cant-tell";
     const sentence = clear
       ? say("moves-effect", { driver: d.name, step: stepText, target: target.name, direction, ...shown, held: others.length > 0 ? text("moves-held", ctx, { others: listOf(others, ctx) }) : "" }, ctxOf(ctx))
@@ -234,7 +234,7 @@ export function predictTakeaway(target: Metric, drivers: Metric[], model: Fit, v
 }
 
 /** The Takeaway of what a driver would need to be to reach a goal: the value, its range, how far it is from today; where the value
- * is outside what the driver has been, or the effect cannot be told from chance, only the point and "treat it as a guess". */
+ * is outside what the driver has been, or the effect cannot be told from these numbers, only the point and "treat it as a guess". */
 export function needsTakeaway(target: Metric, driver: Metric, model: Fit, goal: number, n: Needed, ctx: TakeawayContext, all: Metric[]): Takeaway {
   const method = text("numbers-method-needs", ctx);
   if (!n.ok) return refusalTakeaway(method, lines({ refusals: n.refusals, cautions: [], switches: [] }, ctx).refusals);

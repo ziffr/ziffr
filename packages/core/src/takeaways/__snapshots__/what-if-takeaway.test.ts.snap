@@ -2,7 +2,7 @@
 
 exports[`how the Recipe chooses what to follow > does not fit a Metric on one that is made of it 1`] = `"[["Signups",1,[]],["Triple signups",2,["Signups"]]]"`;
 
-exports[`how the Recipe chooses what to follow > fits again without the driver that cannot be told from chance: T moves with B, not with A once B is held, so it is reached through B alone 1`] = `
+exports[`how the Recipe chooses what to follow > fits again without the driver that cannot be told from these numbers: T moves with B, not with A once B is held, so it is reached through B alone 1`] = `
 "{
  "kind": "answer",
  "method": "Each link read from a straight line through the Metrics' history or from a Derived Metric's formula, one after the other",
@@ -270,7 +270,7 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
 "{
  "kind": "answer",
  "method": "Each link read from a straight line through the Metrics' history or from a Derived Metric's formula, one after the other",
- "sentence": "If Visits goes down by 7.50 % (1,500): Signups is estimated to go down by about 20 (likely between 80 down and 40 up). Revenue is estimated to go up by about 100 €. This is higher than Visits has ever been (highest 51,000), so treat it as a guess. Revenue per visit: it cannot be told from chance how it moves when Visits changes.",
+ "sentence": "If Visits goes down by 7.50 % (1,500): Signups is estimated to go down by about 20 (likely between 80 down and 40 up). Revenue is estimated to go up by about 100 €. This is higher than Visits has ever been (highest 51,000), so treat it as a guess. Revenue per visit: it cannot be told from these numbers how it moves when Visits changes.",
  "refusal": null,
  "strength": null,
  "strengthText": null,
@@ -400,8 +400,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
    "lo": null,
    "hi": null,
    "strength": "cant-tell",
-   "strengthText": "can't tell from chance",
-   "sentence": "Revenue per visit: it cannot be told from chance how it moves when Visits changes."
+   "strengthText": "can't tell from these numbers",
+   "sentence": "Revenue per visit: it cannot be told from these numbers how it moves when Visits changes."
   },
   {
    "name": "Weather",
