@@ -27,3 +27,31 @@ export const OFFERED_WORDS = {
   perDashboard: "Too many offered Metrics on this Dashboard",
   perDeck: "Too many offered Metrics in this Deck",
 } as const;
+
+/** Why a View cannot take an Offered Metric, in plain words for the picker (spec 0100 decision 4); null when it can. A View that
+ * keeps assumptions of its own (forecast, what-if) says so; any other says what an Offer lacks. Saved Widgets are not touched by
+ * this: it only decides what the picker offers. */
+export function offeredViewRefusal(template: string): string | null {
+  if (drawsOffered(template)) return null;
+  if (template === "forecast" || template === "whatif") return "Offered Metrics cannot be used here: this view keeps assumptions of its own, and an offer does not carry them.";
+  return "Offered Metrics cannot be used in this view: it needs more than an offer carries.";
+}
+
+/** The Views that draw several series on one scale, where an offered Metric must share the unit and period of what is already picked. */
+const SAME_SCALE_VIEWS: readonly string[] = ["line", "bars", "slope", "heatmap"];
+
+/** Whether an Offered Metric fits a Slot of this View that already holds `chosen` (the first of them sets the unit and period).
+ * `null` when it fits, else the words. Views that draw a series alone, or beside others without a shared scale, always fit. */
+export function offeredFitRefusal(template: string, chosen: { unit: string; period: string }[], candidate: { unit: string; period: string }): string | null {
+  if (!SAME_SCALE_VIEWS.includes(template) || !chosen.length) return null;
+  const first = chosen[0];
+  if (first.unit === candidate.unit && first.period === candidate.period) return null;
+  return "Does not fit: this view needs the same unit and period as the Metrics already picked.";
+}
+
+/** Said in the picker when a limit is reached. */
+export const OFFERED_PICK_WORDS = {
+  dashboardFull: `This Dashboard already shows ${MAX_OFFERED_PER_DASHBOARD} offered Metrics, the most it can.`,
+  widgetFull: `A widget shows at most ${MAX_OFFERED_PER_WIDGET} offered Metrics.`,
+  deckFull: `A Deck shows at most ${MAX_OFFERED_PER_DECK} offered Metrics.`,
+} as const;

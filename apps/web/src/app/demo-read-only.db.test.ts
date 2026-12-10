@@ -181,6 +181,7 @@ const CASES: Record<string, Case> = {
   "canvas-actions:canvasSet": { blocked: (i) => [[i.metric]] },
   "canvas-actions:canvasExplain": { nothing: "nothing is on the demo's analysis canvas to mark", blocked: (i) => [i.metric] },
   "canvas-actions:getHistory": { reads: (i) => [i.metric] },
+  "canvas-actions:offeredPick": { reads: (i) => [i.dashboard] },
   "picker-actions:pickerExample": { reads: () => ["forecast", "month"] },
   "picker-actions:pickerList": { reads: (i) => [[i.metric]] },
   "picker-actions:pickerRun": { reads: (i) => [{ entry: "forecast", slots: { metric: [i.metric] } }] },

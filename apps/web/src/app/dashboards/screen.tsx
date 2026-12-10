@@ -191,7 +191,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
   // The Read view and the Front page only read; changes are made in the grid.
   const onlyReads = reading || !!front;
   const mayChange = editable && !onlyReads;
-  const slotFill = useSlotFill(data);
+  const slotFill = useSlotFill(data, current?.id);
   // The message stands on the left: on the right it would lie over the Add widget panel's buttons.
   const add = useAddWidget({ dashboardId: current?.id, mayChange, widgets, complete: slotFill.complete, put: (id, s, at) => act(() => placeWidget(id, s, at), "Widget added", { position: "bottom-left" }) });
   // Beside the Add widget panel widgets can be moved too, to make room for the new one.
