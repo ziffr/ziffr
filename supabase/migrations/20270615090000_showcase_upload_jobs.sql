@@ -136,7 +136,7 @@ begin
   if p_kind in ('apply', 'reset') then
     claimed := showcase_claimed(part, null);
     if claimed > p_max_workspaces then
-      raise exception using errcode = 'ZF4S2', message = 'showcase_partner_quota ' || (claimed - showcase_claimed(part, p_showcase));
+      raise exception using errcode = 'ZF4S2', message = 'showcase_partner_quota ' || showcase_claimed(part, p_showcase);
     end if;
     perform pg_advisory_xact_lock(hashtext('showcase_workspaces_total'));
     if showcase_claimed(null, null) > p_max_total then

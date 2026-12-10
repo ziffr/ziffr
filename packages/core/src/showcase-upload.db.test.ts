@@ -95,6 +95,10 @@ describe("the Partner's Workspaces in all", () => {
     await db().from("showcase_partners").update({ max_workspaces: 6 }).eq("id", fx.A.id);
     const both = await Promise.allSettled([queueShowcaseJob(fx.A.admin, "fund", "apply"), queueShowcaseJob(fx.A.admin, "second", "apply")]);
     expect(both.every((r) => r.status === "rejected")).toBe(true);
+    // The figure in the sentence is what the Partner's OTHER Showcases claim: fund 3, second 2 and one of third and fourth 2 stand (7): fund sees 4 others, second 5.
+    const words = both.map((r) => (r.status === "rejected" ? String((r.reason as Error).message) : ""));
+    expect(words.some((w) => /may have 6 Workspaces in all; its other Showcases have 4 and this one makes more/.test(w))).toBe(true);
+    expect(words.some((w) => /its other Showcases have 5 and this one makes more/.test(w))).toBe(true);
     expect((await db().from("showcase_jobs").select("id").eq("partner_id", fx.A.id)).data ?? []).toHaveLength(0);
     await db().from("showcase_partners").update({ max_workspaces: 100 }).eq("id", fx.A.id);
   });
