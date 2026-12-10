@@ -4,11 +4,11 @@
 // looks like a token, key, password or webhook address is accepted anywhere; nothing in it is run. Pure: files such as
 // logos are read through a function the caller gives.
 import type { ZodType } from "zod";
-import { ExpandedFileSchema, type ExpandedShowcase } from "./format.js";
+import { ExpandedFileSchema, isOfferedRef, widgetMetricNames, type ExpandedShowcase } from "./format.js";
 import { expandLoops, type Mistake, type Origin } from "./expand.js";
 import { lineOfPath, readJsonText } from "./json-text.js";
 import { PACK_CATALOG } from "./catalog.generated.js";
-import { CATALOG_KEYS, LIMITS, PACK_IDS, STANDARD_THEMES, WORKSPACE_LIMIT } from "./vocabulary.js";
+import { CATALOG_KEYS, LIMITS, OFFERED_WIDGET_VIEWS, PACK_IDS, STANDARD_THEMES, WORKSPACE_LIMIT } from "./vocabulary.js";
 import { defaultOwner, resolveShares } from "./owners.js";
 import { didYouMean, quoted } from "./words.js";
 
@@ -186,6 +186,9 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
   const slugs = workspaces.map((w) => (typeof w.slug === "string" ? w.slug : ""));
   const slugSet = new Set(slugs.filter(Boolean));
   let totalMetrics = 0;
+  // What each Workspace of the file holds and offers, for the offered references of widgets (spec 0100 decision 17).
+  const metricIdsOf = new Map(workspaces.map((x) => [String(x.slug), new Set(list(x.metrics, LIMITS.metricsPerWorkspace).map((m) => String(m.id)))]));
+  const offeredTo = (from: string, to: string): Set<string> => new Set(list(workspaces.find((x) => x.slug === from)?.offers, LIMITS.offersPerWorkspace).filter((o) => strings(o.to).includes(to)).flatMap((o) => strings(o.metrics)));
 
   workspaces.forEach((w, k) => {
     if (slugs[k] && slugs.indexOf(slugs[k]) !== k) add(k, ".slug", { message: `Two Workspaces have the slug “${s80(slugs[k])}”.`, fix: "Give each Workspace its own slug." });
@@ -244,7 +247,9 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
     }));
 
     const metricRef = (id: unknown, rest: string) => {
-      if (typeof id === "string" && !ids.has(id)) {
+      if (typeof id === "string" && isOfferedRef(id)) {
+        add(k, rest, { message: `“${s80(id)}” is an offered reference, which only a widget of a Dashboard or Deck may use here.`, fix: "Name a Metric id of this Workspace's `metrics`." });
+      } else if (typeof id === "string" && !ids.has(id)) {
         const dym = didYouMean(id, [...ids]);
         add(k, rest, { message: `“${s80(id)}” is not a Metric of this Workspace.`, allowed: [...ids], ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${s80(dym)}”.` : "Name a Metric id of this Workspace's `metrics`." });
       }
@@ -253,7 +258,19 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
       list(w[field], field === "dashboards" ? LIMITS.dashboardsPerWorkspace : LIMITS.decksPerWorkspace).forEach((d, i) => {
         const hasT = d.template !== undefined, hasW = d.widgets !== undefined;
         if (hasT === hasW) add(k, `.${field}[${i}]`, { message: hasT ? `A ${label} has both a \`template\` and \`widgets\`.` : `A ${label} has neither a \`template\` nor \`widgets\`.`, fix: "Give exactly one: a template name, or a list of widgets." });
-        list(d.widgets, LIMITS.widgetsPerDashboard).forEach((x, j) => metricRef(x.metric, `.${field}[${i}].widgets[${j}].metric`));
+        const offered = new Set<string>();
+        list(d.widgets, LIMITS.widgetsPerDashboard).forEach((x, j) => {
+          const wat = `.${field}[${i}].widgets[${j}]`;
+          if ((x.metric === undefined) === (x.metrics === undefined)) add(k, wat, { message: x.metric === undefined ? `A widget of the ${label} “${s80(d.name)}” names no Metric.` : "A widget has both `metric` and `metrics`.", fix: "Give exactly one: `metric` for one Metric, `metrics` for a list." });
+          const names = [...(typeof x.metric === "string" ? [[x.metric, `${wat}.metric`] as const] : []), ...strings(x.metrics).map((n, q) => [n, `${wat}.metrics[${q}]`] as const)];
+          for (const [name, where] of names) {
+            if (!isOfferedRef(name)) { metricRef(name, where); continue; }
+            offered.add(name);
+            for (const pr of offeredProblems(name, typeof x.view === "string" ? x.view : "number", { here: String(slugs[k]), slugSet, metricIdsOf, offeredTo, accepts: w.acceptsOffers === true })) add(k, pr.on === "view" ? `${wat}.view` : where, pr.m);
+          }
+        });
+        const cap = field === "dashboards" ? LIMITS.offeredPerDashboard : LIMITS.offeredPerDeck;
+        if (offered.size > cap) add(k, `.${field}[${i}]`, { message: `The ${label} “${s80(d.name)}” draws ${offered.size} different offered Metrics.`, limit: `at most ${cap}`, fix: `Draw ${cap} or fewer offered Metrics, or split it into two ${label === "Deck" ? "Decks" : "Dashboards"}.` });
       });
     }
 
@@ -515,6 +532,20 @@ function tooManyShares(file: ExpandedShowcase, origins: Origin[], out: Mistake[]
   });
 }
 
+/** What is wrong with one offered reference of a widget (spec 0100 decision 17), each on the name or on the widget's view. */
+function offeredProblems(name: string, view: string, env: { here: string; slugSet: Set<string>; metricIdsOf: Map<string, Set<string>>; offeredTo: (from: string, to: string) => Set<string>; accepts: boolean }): { on: "name" | "view"; m: Omit<Mistake, "path"> }[] {
+  const [from = "", key = ""] = name.split("/");
+  if (from === env.here) return [{ on: "name", m: { message: `“${s80(name)}” names this Workspace itself.`, fix: `Use the Metric id “${s80(key)}” without the Workspace slug.` } }];
+  if (!env.slugSet.has(from)) { const dym = didYouMean(from, [...env.slugSet]); return [{ on: "name", m: { message: `“${s80(from)}” in the offered reference “${s80(name)}” is not a Workspace of this file.`, allowed: [...env.slugSet].slice(0, 60), ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${s80(dym)}”.` : "Name a Workspace slug of the file." } }]; }
+  const theirs = env.metricIdsOf.get(from) ?? new Set<string>();
+  if (!theirs.has(key)) { const dym = didYouMean(key, [...theirs]); return [{ on: "name", m: { message: `The Workspace “${s80(from)}” has no Metric “${s80(key)}”.`, allowed: [...theirs].slice(0, 60), ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${s80(from)}/${s80(dym)}”.` : "Name a Metric id of that Workspace." } }]; }
+  const out: { on: "name" | "view"; m: Omit<Mistake, "path"> }[] = [];
+  if (!env.accepts) out.push({ on: "name", m: { message: `This Workspace does not accept Offers, so “${s80(name)}” cannot be drawn.`, fix: "Set `acceptsOffers` to true on this Workspace." } });
+  else if (!env.offeredTo(from, env.here).has(key)) out.push({ on: "name", m: { message: `The Workspace “${s80(from)}” does not offer the Metric “${s80(key)}” to this Workspace.`, fix: `Add “${s80(key)}” to an entry of ${s80(from)}'s \`offers\` whose \`to\` names “${s80(env.here)}”.` } });
+  if (!(OFFERED_WIDGET_VIEWS as readonly string[]).includes(view)) out.push({ on: "view", m: { message: `The view “${s80(view)}” cannot draw an offered Metric (“${s80(name)}”).`, allowed: [...OFFERED_WIDGET_VIEWS], fix: "Choose one of these views, or use a Metric of this Workspace." } });
+  return out;
+}
+
 /** A deck's owner must already see every Metric the deck shows, or handing the deck over would show them a number they could not
  * see. An Owner or Admin sees everything; a Member sees what they own, are asked for, or were shared (to them or a Group of theirs).
  * A deck built from a Deck Template is judged at build time, when its Metrics are known. */
@@ -526,7 +557,7 @@ function deckOwnersSeeTheirMetrics(file: ExpandedShowcase, origins: Origin[], ou
     (w.decks ?? []).forEach((d, i) => {
       if (d.owner === undefined || role.get(d.owner) === "owner" || role.get(d.owner) === "admin") return;
       if (d.template !== undefined && d.widgets === undefined) return;
-      const shown = d.widgets ? d.widgets.map((x) => x.metric) : w.metrics.slice(0, 8).map((m) => m.id);
+      const shown = d.widgets ? d.widgets.flatMap((x) => widgetMetricNames(x).filter((n) => !isOfferedRef(n))) : w.metrics.slice(0, 8).map((m) => m.id);
       for (const id of new Set(shown)) {
         const m = w.metrics.find((x) => x.id === id);
         if (!m) continue;

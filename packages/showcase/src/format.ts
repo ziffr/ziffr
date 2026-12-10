@@ -73,8 +73,25 @@ export const MetricSchema = z.strictObject({
   workflow: slug.optional().describe("The id of one of the Workspace's `workflows` the Metric goes through. Values already in count as through it: no Approval is started."),
 });
 
-/** One widget of a declared Dashboard or Deck. */
-export const WidgetSchema = z.strictObject({ metric: slug.describe("A Metric id of this Workspace."), view: oneOf(WIDGET_VIEWS).optional().describe("Default number.") });
+/** An offered reference: `"<workspace-slug>/<metric-key>"`, the Metric id of the Workspace that offers it (spec 0100 decision 17). */
+const offeredRef = z.string().regex(/^[a-z][a-z0-9-]{0,39}\/[a-z][a-z0-9-]{0,39}$/, "an offered reference such as alder/arr: the Workspace's slug, a slash, the Metric's id");
+
+/** The Metric names of a widget (spec 0100 decision 17): `metric`, or `metrics` for a view of several series. Each is an id of this
+ * Workspace or an offered reference. */
+export const WidgetMetricName = z.union([slug, offeredRef]);
+
+/** One widget of a declared Dashboard or Deck. It names `metric` or `metrics` (not both): each name is a Metric id of this Workspace
+ * or, when it holds a slash, a Metric another Workspace of the file offers to this one. */
+export const WidgetSchema = z.strictObject({
+  metric: WidgetMetricName.optional().describe("A Metric id of this Workspace, or an offered reference `<workspace-slug>/<metric-id>` for a Metric another Workspace offers to this one. Instead of `metrics`."),
+  metrics: z.array(WidgetMetricName).min(1).max(LIMITS.seriesPerWidget).optional().describe("Several Metrics for a view of several series (at most 12): ids of this Workspace or offered references. Instead of `metric`."),
+  view: oneOf(WIDGET_VIEWS).optional().describe("Default number. A widget with an offered reference must use a view that can draw an offered Metric."),
+});
+
+/** The Metric names a widget holds, in order. */
+export const widgetMetricNames = (w: { metric?: string | undefined; metrics?: string[] | undefined }): string[] => [...(w.metric !== undefined ? [w.metric] : []), ...(w.metrics ?? [])];
+/** Whether a widget's Metric name is an offered reference rather than an id of the own Workspace. */
+export const isOfferedRef = (name: string): boolean => name.includes("/");
 
 /** A Dashboard: from a Pack's Dashboard Template, or declared widgets. */
 export const DashboardSchema = z.strictObject({

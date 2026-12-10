@@ -1268,12 +1268,38 @@
                         "type": "object",
                         "properties": {
                           "metric": {
-                            "type": "string",
-                            "pattern": "^[a-z][a-z0-9-]{0,39}$",
-                            "description": "A Metric id of this Workspace."
+                            "description": "A Metric id of this Workspace, or an offered reference `<workspace-slug>/<metric-id>` for a Metric another Workspace offers to this one. Instead of `metrics`.",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9-]{0,39}\\/[a-z][a-z0-9-]{0,39}$"
+                              }
+                            ]
+                          },
+                          "metrics": {
+                            "description": "Several Metrics for a view of several series (at most 12): ids of this Workspace or offered references. Instead of `metric`.",
+                            "minItems": 1,
+                            "maxItems": 12,
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9-]{0,39}\\/[a-z][a-z0-9-]{0,39}$"
+                                }
+                              ]
+                            }
                           },
                           "view": {
-                            "description": "Default number.",
+                            "description": "Default number. A widget with an offered reference must use a view that can draw an offered Metric.",
                             "type": "string",
                             "enum": [
                               "number",
@@ -1301,9 +1327,6 @@
                             ]
                           }
                         },
-                        "required": [
-                          "metric"
-                        ],
                         "additionalProperties": false
                       }
                     },
@@ -1361,12 +1384,38 @@
                         "type": "object",
                         "properties": {
                           "metric": {
-                            "type": "string",
-                            "pattern": "^[a-z][a-z0-9-]{0,39}$",
-                            "description": "A Metric id of this Workspace."
+                            "description": "A Metric id of this Workspace, or an offered reference `<workspace-slug>/<metric-id>` for a Metric another Workspace offers to this one. Instead of `metrics`.",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9-]{0,39}\\/[a-z][a-z0-9-]{0,39}$"
+                              }
+                            ]
+                          },
+                          "metrics": {
+                            "description": "Several Metrics for a view of several series (at most 12): ids of this Workspace or offered references. Instead of `metric`.",
+                            "minItems": 1,
+                            "maxItems": 12,
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9-]{0,39}\\/[a-z][a-z0-9-]{0,39}$"
+                                }
+                              ]
+                            }
                           },
                           "view": {
-                            "description": "Default number.",
+                            "description": "Default number. A widget with an offered reference must use a view that can draw an offered Metric.",
                             "type": "string",
                             "enum": [
                               "number",
@@ -1394,9 +1443,6 @@
                             ]
                           }
                         },
-                        "required": [
-                          "metric"
-                        ],
                         "additionalProperties": false
                       }
                     },

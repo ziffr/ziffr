@@ -62,6 +62,10 @@ export const NUMBER_STYLES = ["1,234.5", "1.234,5", "1 234,5", "1'234.5"] as con
 export const CURRENCIES = ["EUR", "USD", "GBP", "CHF", "SEK", "NOK", "DKK", "PLN", "CZK", "CAD", "AUD", "NZD", "JPY", "SGD", "HKD", "AED", "ZAR", "BRL", "MXN", "INR"] as const;
 /** The Views a declared widget may use. */
 export const WIDGET_VIEWS = TEMPLATE_VIEWS.filter((v) => v !== "design");
+/** The Views that can draw an Offered Metric (spec 0100 decision 4): they need only name, unit, format, period, polarity, Target, final
+ * series and Breakdown. The one list the checker uses and the app can share; "comparison" and a Story's panels are not Views of a
+ * declared widget here, so they are not named. */
+export const OFFERED_WIDGET_VIEWS = ["number", "line", "bars", "gauge", "table", "progress", "slope", "heatmap", "pareto", "story"] as const;
 /** The Themes Ziffr delivers, which a Showcase's Theme may start from. */
 export const STANDARD_THEMES = ["ziffr-light", "ziffr-dark", "tokyo", "paris", "oslo", "print", "survey"] as const;
 /** The Font Sets Ziffr delivers (three fonts at once). */
@@ -99,6 +103,9 @@ export const LIMITS = {
   groupsPerWorkspace: 50,
   dashboardsPerWorkspace: 50,
   widgetsPerDashboard: 24,
+  seriesPerWidget: 12,
+  offeredPerDashboard: 60,
+  offeredPerDeck: 20,
   decksPerWorkspace: 50,
   offersPerWorkspace: 200,
   sharesPerWorkspace: 5000,
@@ -146,6 +153,7 @@ export function vocabulary(): Record<string, readonly string[]> {
     "industries": INDUSTRY_KEYS,
     "countries": COUNTRY_CODES,
     "widget views": WIDGET_VIEWS,
+    "views that can draw an offered Metric": OFFERED_WIDGET_VIEWS,
     "standard themes": STANDARD_THEMES,
     "font sets": FONT_SETS,
     "fonts": FONTS,
