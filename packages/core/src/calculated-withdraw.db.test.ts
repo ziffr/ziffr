@@ -147,10 +147,41 @@ describe("telling, resuming and what the source sees", () => {
     expect((await stoppedRow(s.made.id)).calculation_stopped_at).toBeNull();
   });
 
+  it("the writer locks the Offers before the Metric, and withdrawing works while a Metric cannot be marked", async () => {
+    const dir = new URL("../../../supabase/migrations/", import.meta.url);
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(new URL("20270612120000_calculation_stop_lock_order.sql", dir), "utf8");
+    const writer = src.slice(src.indexOf("function write_calculated_values"));
+    expect(writer.indexOf("from offers o where o.target_workspace_id = p_workspace for share")).toBeGreaterThan(-1);
+    expect(writer.indexOf("for share")).toBeLessThan(writer.indexOf("from metrics where id = p_metric and workspace_id = p_workspace for update"));
+    expect(src).toMatch(/exception when others then\s+raise warning/);
+    const s = await setup();
+    await recomputeCalculatedMetric(s.made.id);
+    expect(await withdrawOffer(s.srcActor, s.offerRow.id)).toEqual({ withdrawn: true });
+    expect(await valueCount(s.made.id)).toBe(2);
+  });
+
+  it("Resume puts the mark back when an Offer ended right after it", async () => {
+    const s = await setup();
+    await recomputeCalculatedMetric(s.made.id);
+    await withdrawOffer(s.srcActor, s.offerRow.id);
+    const again = await makeOffer(s.srcActor, { metricId: s.metric.id, targetWorkspaceId: s.targetId });
+    await setOfferAllowCalculations(s.srcActor, again.offerId, true);
+    expect(await resumeCalculatedMetric(s.member, s.made.id)).toEqual({ resumed: true });
+    await withdrawOffer(s.srcActor, again.offerId);
+    expect((await stoppedRow(s.made.id)).calculation_stopped_at).not.toBeNull();
+  });
+
+  it("the kept count leaves out values written after the Offer ended", async () => {
+    const s = await setup();
+    await recomputeCalculatedMetric(s.made.id);
+    expect((await keptValuesByOffer([{ id: s.offerRow.id, endedAt: new Date(Date.now() - 3_600_000).toISOString() }])).get(s.offerRow.id)).toBe(0);
+  });
+
   it("the source sees only a count of kept values once the Offer ended, and learns no name", async () => {
     const s = await setup();
     await recomputeCalculatedMetric(s.made.id);
-    expect((await keptValuesByOffer([s.offerRow.id])).get(s.offerRow.id)).toBe(2);
+    expect((await keptValuesByOffer([{ id: s.offerRow.id, endedAt: new Date(Date.now() + 60_000).toISOString() }])).get(s.offerRow.id)).toBe(2);
     expect((await listOffersOfMetric(s.srcActor, s.metric.id))[0].keptValues).toBeNull();
     await withdrawOffer(s.srcActor, s.offerRow.id);
     const listed = await listOffersOfMetric(s.srcActor, s.metric.id);

@@ -4,6 +4,7 @@
 // Who may use which input is decided here and nowhere else: the inputs are looked up among the Metrics the actor
 // sees, so a Metric they may not see answers exactly as one that does not exist.
 import { offeredKey } from "./offered-overlay";
+import { markCalculationStopped } from "./calculated-stop";
 import { assertCan, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { getShares, visibleMetricIds } from "./access";
@@ -237,6 +238,13 @@ export async function resumeCalculatedMetric(actor: Actor, metricId: number): Pr
     }
   }
   if (!saved) throw new Error("The calculation could not be resumed. Try again in a moment.");
+  // An Offer may have ended between the check and the clearing (its trigger found the Metric not yet cleared): put the mark back, so nothing runs on it.
+  const offerIds = offered.map((o) => o.offerId);
+  const live = await db().from("offers").select("id").in("id", offerIds).is("withdrawn_at", null).eq("allow_calculations", true);
+  if (live.error || offered.some((o) => !(live.data ?? []).some((l) => String(l.id) === o.offerId))) {
+    await markCalculationStopped(m.id);
+    throw new Refused("This Metric has no stopped calculation to resume.");
+  }
   await audit(actor, { kind: "metric.details_changed", object: { type: "metric", id: m.id, name: m.name }, details: { fields: ["calculation"] } });
   return { resumed: true };
 }

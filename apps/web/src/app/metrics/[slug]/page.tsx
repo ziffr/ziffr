@@ -232,7 +232,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // Its owner and its Editors change targets, description and Sources; deleting and sharing stay the owner's.
   const canEdit = await canEditP;
   // A calculation whose Offer ended (spec 0104 decision 2): read on its own, only for a Metric that reads offered numbers.
-  const calculationStopped = metric.uses_offered_inputs ? Boolean(await calculationStoppedAt(actor.workspaceId, metric.id)) : false;
+  const calculationStopped = metric.uses_offered_inputs && actor.role !== "guest" ? Boolean(await calculationStoppedAt(actor.workspaceId, metric.id)) : false;
   // Where each submitter's next Prompt goes and why (owner and Editors see everyone's, others only their own).
   // A Derived Metric's formula by its inputs' names, only for someone who sees every one of them.
   // Says nothing of the inputs but that their periods differ: it may be read by someone who cannot see them.

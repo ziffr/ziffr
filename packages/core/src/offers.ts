@@ -315,7 +315,7 @@ export async function listOffersOfMetric(actor: Actor, metricId: number): Promis
   const used = new Map<string, number>();
   for (const o of data) if (o.withdrawn_at === null) used.set(o.id as string, shown.get(o.target_workspace_id as string) ?? 0);
   // Only for what ended: the count of values the targets kept, which the source cannot remove (nothing here writes to a target's Metric).
-  const kept = ended.length ? await keptValuesByOffer(ended.map((o) => o.id as string)) : new Map<string, number>();
+  const kept = ended.length ? await keptValuesByOffer(ended.filter((o) => o.withdrawn_at).map((o) => ({ id: o.id as string, endedAt: String(o.withdrawn_at) }))) : new Map<string, number>();
   return data.map((o): OfferOfMetric => {
     const target = targets.get(o.target_workspace_id as string);
     const base = { id: o.id as string, targetName: String(target?.name ?? ""), madeAt: String(o.created_at), usedOn: null, usedOnDecks: null, keptValues: null, beyond: o.withdrawn_at === null && o.beyond_members === true, allowCalculations: o.withdrawn_at === null && o.allow_calculations === true };

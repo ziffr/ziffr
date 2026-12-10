@@ -53,24 +53,34 @@ export async function tellStoppedCalculations(limit = 200): Promise<number> {
   return told;
 }
 
-/** For the source's Offer screen: how many values the targets kept per Offer that ended, as numbers only. Counts the calculated values of the
- * Metrics that rested on each Offer; no Metric is named, no value shown. Fails closed: an error is thrown, never a made-up number. */
-export async function keptValuesByOffer(offerIds: readonly string[]): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
-  for (const id of offerIds) {
-    const metrics = await db().from("metrics").select("id").eq("uses_offered_inputs", true).contains("offered_inputs", JSON.stringify([{ offer: id }]));
-    if (metrics.error) throw new Error("This could not be read.");
-    const ids = (metrics.data ?? []).map((r) => r.id as number);
-    if (!ids.length) { out.set(id, 0); continue; }
-    // One value per period and Metric (a recalculation writes a later row for the same period), counted from pages of 1000.
-    const periods = new Set<string>();
-    for (let from = 0; ; from += 1000) {
-      const { data, error } = await db().from("observations").select("metric_id, period_start").in("metric_id", ids).eq("source", "calculated").order("id").range(from, from + 999);
-      if (error) throw new Error("This could not be read.");
-      for (const r of data ?? []) periods.add(`${r.metric_id}|${r.period_start}`);
-      if ((data ?? []).length < 1000) break;
+/** For the source's Offer screen: how many values the targets kept per Offer that ended, as numbers only. Counts the calculated values written while
+ * the Offer stood (created up to its end) of the Metrics that rested on it; no Metric is named, no value shown. One read of the Metrics and one
+ * paged read of their values for all Offers together. Fails closed: an error is thrown, never a made-up number. */
+export async function keptValuesByOffer(ended: readonly { id: string; endedAt: string }[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>(ended.map((e) => [e.id, 0]));
+  if (!ended.length) return out;
+  // The ids are uuids read from our own table, never browser text.
+  const metrics = await db().from("metrics").select("id, offered_inputs").eq("uses_offered_inputs", true).or(ended.map((e) => `offered_inputs.cs.${JSON.stringify([{ offer: e.id }])}`).join(","));
+  if (metrics.error) throw new Error("This could not be read.");
+  const offersOf = new Map<number, string[]>();
+  for (const r of metrics.data ?? []) offersOf.set(r.id as number, ((r.offered_inputs ?? []) as { offer?: string }[]).map((e) => String(e.offer)));
+  if (!offersOf.size) return out;
+  const end = new Map(ended.map((e) => [e.id, Date.parse(e.endedAt)]));
+  // One value per period, Metric and Offer (a recalculation writes a later row for the same period).
+  const seen = new Set<string>();
+  const ids = [...offersOf.keys()];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db().from("observations").select("metric_id, period_start, created_at").in("metric_id", ids).eq("source", "calculated").order("id").range(from, from + 999);
+    if (error) throw new Error("This could not be read.");
+    for (const r of data ?? []) {
+      const at = Date.parse(String(r.created_at));
+      for (const offer of offersOf.get(r.metric_id as number) ?? []) {
+        const until = end.get(offer);
+        const key = `${offer}|${r.metric_id}|${r.period_start}`;
+        if (until !== undefined && at <= until && !seen.has(key)) { seen.add(key); out.set(offer, (out.get(offer) ?? 0) + 1); }
+      }
     }
-    out.set(id, periods.size);
+    if ((data ?? []).length < 1000) break;
   }
   return out;
 }
