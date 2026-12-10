@@ -145,7 +145,7 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
       const b = bundledPacks().get(id), stored = b ? storedItems(b.pack) : null;
       return { pack: id, version: b?.pack.version ?? "?", source: "included", catalog: stored?.catalog.length ?? -1, templates: stored?.templates.length ?? -1 };
     }),
-    feeds: c.feeds.map((f) => ({ name: f.name, metrics: f.metrics.map((m) => nameOf.get(m) ?? m) })),
+    feeds: c.feeds.map((f) => ({ name: f.name, metrics: f.metrics.map((m) => nameOf.get(m) ?? m).sort() })),
     theme: { name: c.theme.name, tokens: c.theme.tokens as Record<string, unknown>, logo: (c.theme.slides.logo as string | null) ?? null },
     working: expectedWorking(c, email, nameOf),
   };
@@ -287,7 +287,7 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     dashboards: dashboards.map((d) => ({ name: d.name as string, widgets: orderedWidgets.filter((w) => w.dashboard_id === d.id).map((w) => ({ view: String(w.template), metrics: ((w.metric_ids as number[]) ?? []).map((x) => metricName.get(x) ?? `#${x}`) })) })),
     decks: sideDecks,
     packs: installRows.map((i) => ({ pack: String(i.pack_id), version: String(i.version), source: String(i.source), catalog: packCatalogRows.filter((r) => r.pack_install_id === i.id).length, templates: packTemplateRows.filter((r) => r.pack_install_id === i.id).length })),
-    feeds: feedRows.map((f) => ({ name: String(f.name), metrics: tokenRows.filter((t) => t.submitter_id === f.person_id).map((t) => metricName.get(t.metric_id as number) ?? `#${t.metric_id}`) })),
+    feeds: feedRows.map((f) => ({ name: String(f.name), metrics: tokenRows.filter((t) => t.submitter_id === f.person_id).map((t) => metricName.get(t.metric_id as number) ?? `#${t.metric_id}`).sort() })),
     shares: shares.flatMap((s): SideShare[] => {
       const of = s.object_type === "metric" ? `metric:${metricName.get(s.object_id as number) ?? s.object_id}` : s.object_type === "deck" ? `deck:${deckName.get(s.object_id as number) ?? s.object_id}` : s.object_type === "dashboard" ? `dashboard:${dashboardName.get(s.object_id as number) ?? s.object_id}` : null;
       if (of === null) return [];
