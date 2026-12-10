@@ -37,6 +37,22 @@ describe("a week Derived Metric shown by a month", () => {
   });
 });
 
+describe("a held week", () => {
+  // The loader leaves a held observation out (withHeld off), so the input has no point for that week.
+  const rev = metric({ id: 1, slug: "rev", period: "week", aggregation: "sum" });
+  const net = metric({ id: 2, slug: "net", period: "week", formula: "{rev} * 2", aggregation: "none" });
+  it("stays out of a weekly Derived Metric and of the month shown from it", () => {
+    // Weeks of 2, 9, 16, 23 March (all March's by Thursday); the week of 16 March is held and so not read.
+    const obs = ["2026-03-02", "2026-03-09", "2026-03-23"].map((p) => ({ metric_id: 1, period_start: p, value: 10 }) as Observation);
+    const built = buildSeries([rev, net], obs, undefined, undefined, 1, TODAY);
+    expect(built.net.map((p) => p.period)).toEqual(["2026-03-02", "2026-03-09", "2026-03-23"]);
+    const r = seriesBy(net, resolverFrom([rev, net], { rev: built.rev, net: built.net }), "month", { yearStart: 1, today: TODAY });
+    if (!r.ok) throw new Error("not shown");
+    // Three of four weeks have a value: 60, from the weeks read, not 80 and not a value for the held one.
+    expect(r.points.map((p) => [p.period, p.value, p.held, p.length])).toEqual([["2026-03-01", 60, 3, 4]]);
+  });
+});
+
 describe("target() over a longer period", () => {
   const rev = metric({ id: 1, slug: "rev", period: "day", aggregation: "sum" });
   const hit = metric({ id: 2, slug: "hit", period: "week", formula: "{rev} / target({rev})", aggregation: "none" });
