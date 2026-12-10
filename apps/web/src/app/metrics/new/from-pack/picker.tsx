@@ -120,7 +120,7 @@ function Made({ made }: { made: PickResult }) {
           </ul>
         </>
       )}
-      {made.otherNamesLeftOut.length > 0 && <p className="mt-2 text-xs">Some other names were left out because they are already used in this Workspace: {made.otherNamesLeftOut.map((l) => `${l.metric}: ${l.names.join(", ")}`).join("; ")}.</p>}
+      {(made.otherNamesLeftOut ?? []).length > 0 && <p className="mt-2 text-xs">Some other names were left out because they are already used in this Workspace: {(made.otherNamesLeftOut ?? []).map((l) => `${l.metric}: ${l.names.join(", ")}`).join("; ")}.</p>}
       {made.tagsLeftOut.length > 0 && <p className="mt-2 text-xs">Some Tags stayed off because of the Tag limits: {made.tagsLeftOut.map((l) => `${l.metric}: ${l.tags.join(", ")}`).join("; ")}.</p>}
     </div>
   );
