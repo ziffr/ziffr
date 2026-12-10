@@ -208,7 +208,7 @@ export function compileWorkspace(file: ExpandedShowcase, ws: ShowcaseWorkspace, 
 
   const today = periodStart(ctx.now, "day", yearStart);
   const dayMs = 86_400_000;
-  const dayPlus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * dayMs).toISOString().slice(0, 10);
+  const dayPlus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * dayMs).toISOString().replace(/T.*$/, "");
   // A person of the file is named by their name in a value's record (an imported value keeps only a name); anyone else by the words given.
   const nameOf = (id: string | undefined) => (id === undefined ? undefined : people.find((p) => p.id === id)?.name ?? id);
   const pending: { id: string; parts: string[]; first: string }[] = [];
@@ -301,7 +301,7 @@ export function compileWorkspace(file: ExpandedShowcase, ws: ShowcaseWorkspace, 
   // A moment of a day for history: nine in the morning, never later than now (the newest period has not ended yet).
   // A moment still in the future is held at the start of today (UTC), not at the clock: the same file must give the same history on
   // every run of the day, or verify would find a difference only because time passed.
-  const capAt = `${ctx.now.toISOString().slice(0, 10)}T00:00:00.000Z`;
+  const capAt = `${ctx.now.toISOString().replace(/T.*$/, "")}T00:00:00.000Z`;
   const at9 = (day: string, plusHours = 0) => { const t = new Date(Date.parse(`${day}T09:00:00.000Z`) + plusHours * 3_600_000).toISOString(); return t > capAt ? capAt : t; };
   const line = (metric: string, ago: number, what: string) => {
     const t = timeline.get(metric);

@@ -10,6 +10,7 @@ import { compareShowcase, type NotCompared, type SideDashboard, type SideMetric,
 import { compileWorkspace, type CompileContext, type CompiledWorkspace } from "./showcase-compile";
 import { otherNamesFrom } from "./other-names";
 import { openRows } from "./sealed-columns";
+import { openWorkflowRows } from "./workflow-rows";
 import { readLinks, readTags } from "./tag-rows";
 import { getMetrics, getObservations } from "./workspace-data";
 
@@ -162,7 +163,7 @@ async function liveWorking(id: string, emailOf: Map<string, string>, metrics: { 
   const addr = (p: unknown) => emailOf.get(String(p)) ?? "workspace owner";
   const name = (m: unknown) => metrics.find((x) => x.id === m)?.name ?? `#${m}`;
   const [flows, tokens, awayRows, alertRows, promptRows, deliveryRows, actionRows, messageRows] = await Promise.all([
-    read<Row[]>(db().from("workflows").select("id, name, config").eq("workspace_id", id), "The Workflows"),
+    read<Row[]>(db().from("workflows").select("id, name, config").eq("workspace_id", id), "The Workflows").then((r) => openWorkflowRows(id, r)),
     read<Row[]>(db().from("tokens").select("metric_id, submitter_id, stand_in_id").eq("workspace_id", id).not("stand_in_id", "is", null).is("stands_in_for", null).range(0, 49999), "The Stand-ins"),
     read<Row[]>(db().from("away").select("user_id, starts, ends").in("user_id", [...emailOf.keys()]), "The Away dates"),
     read<Row[]>(db().from("alerts").select("*").eq("workspace_id", id), "The Alerts").then((r) => openRows("alerts", id, r)),
