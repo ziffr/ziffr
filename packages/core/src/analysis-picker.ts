@@ -8,7 +8,7 @@ import type { Actor } from "./actor";
 import { track } from "./analytics";
 import { seriesFor, visibleMetricIds } from "./access";
 import { explainedFirst } from "./canvas-roles";
-import { NO_LONGER_AVAILABLE, offeredForPicker, offeredOnMyCanvas } from "./offered-canvas";
+import { NO_LONGER_AVAILABLE, OFFERED_INPUT_REFUSED, cutOffered, isOfferedInput, offeredForPicker, offeredOnMyCanvas, offeredRefusal, windowNotes } from "./offered-canvas";
 import { yearStartOf } from "./fiscal-year";
 import { questionFor, sentenceFor, type Picked } from "./method-picker-names";
 import { entryOf, textsOf, type EntryId, type PickerEntry, type SettingDef, type SlotDef } from "./method-picker";
@@ -81,7 +81,7 @@ function readIds(raw: unknown): number[] | null {
   return [...new Set(raw as number[])];
 }
 
-type Loaded = { world: PickWorld; visible: Map<number, Metric> };
+type Loaded = { world: PickWorld; visible: Map<number, Metric>; /** How long each Offered Metric's history was before it was cut to the window, by key. */ lengths: Record<string, number> };
 
 // What the picker reads for these Metrics: the ones the actor sees among them, with their values and Breakdowns, and nothing of any other.
 async function load(actor: Actor, ids: number[]): Promise<Loaded> {
@@ -98,10 +98,10 @@ async function load(actor: Actor, ids: number[]): Promise<Loaded> {
   const offered = await offeredForPicker(actor, ids.filter((i) => !visible.has(i)));
   for (const m of offered.metrics) {
     visible.set(m.id, m);
-    series[m.slug] = offered.series[m.slug].length > MOST_POINTS ? offered.series[m.slug].slice(-MOST_POINTS) : offered.series[m.slug];
+    series[m.slug] = offered.series[m.slug];
   }
   const world: PickWorld = { metrics: [...visible.values()], series, breakdowns: { ...data.breakdowns, ...offered.breakdowns }, ctx: { style }, yearStart, targets: data.targets, condensed: data.condensed, today };
-  return { world, visible };
+  return { world, visible, lengths: offered.lengths };
 }
 
 // A Metric's whole periods with a value, by its own period.
@@ -180,6 +180,7 @@ export async function listPicker(actor: Actor, canvasIds: unknown, explains?: un
   const canvas = ids.flatMap((i) => visible.get(i) ?? []);
   const facts = canvas.map((m) => factOf(world, m, canvas));
   const on = canvas.map((m) => m.id);
+  const hasOffered = canvas.some(isOfferedInput);
   const names = new Map(canvas.map((m) => [m.id, m.name]));
   const today = world.today!;
   const shorts = new Map(fitList(facts).flatMap((f) => {
@@ -190,7 +191,7 @@ export async function listPicker(actor: Actor, canvasIds: unknown, explains?: un
   const pasteable = new Set(shorts.size && actor.personId && !actor.key ? (await pasteMetrics(actor)).map((m) => m.id) : []);
   return {
     canvas: canvas.map((m) => ({ id: m.id, name: m.name, period: m.period as Span })),
-    groups: ranked(groupsFor(facts)).map((g) => ({
+    groups: ranked(groupsFor(facts).map((g) => ({ ...g, entries: g.entries.map((e) => (hasOffered && OFFERED_INPUT_REFUSED[e.id] ? { ...e, fit: { entry: e.id, ok: false as const, reason: OFFERED_INPUT_REFUSED[e.id] } } : e)) }))).map((g) => ({
       want: g.want,
       question: g.question,
       entries: g.entries.map((e): EntryView => {
@@ -216,7 +217,7 @@ export async function runPicker(actor: Actor, request: unknown): Promise<PickerR
   const settings = readSettings(entry, r.settings);
   if (!settings.ok) return settings;
   const all = Object.values(slotIds.ids).flat();
-  const { world, visible } = await load(actor, all);
+  const { world, visible, lengths } = await load(actor, all);
   const missing = all.filter((i) => !visible.has(i));
   if (missing.length) {
     // An offered Metric the person has on their own canvas whose Offer has ended says so; anything else is the one plain refusal.
@@ -224,6 +225,9 @@ export async function runPicker(actor: Actor, request: unknown): Promise<PickerR
     return { ok: false, message: missing.every((i) => mine.has(i)) ? NO_LONGER_AVAILABLE : NOT_AVAILABLE };
   }
   const slots = Object.fromEntries(Object.entries(slotIds.ids).map(([k, v]) => [k, v.map((i) => visible.get(i)!)]));
+  const used = Object.values(slots).flat();
+  const refused = offeredRefusal(entry.id, used);
+  if (refused) return { ok: false, message: refused };
   const early = beside(entry, slots);
   if (early) return { ok: false, message: early };
   // The picker asks for the picture of the result (result-chart.ts): drawn from the very numbers of the sentence, of the Metrics the person chose and sees.
@@ -234,9 +238,9 @@ export async function runPicker(actor: Actor, request: unknown): Promise<PickerR
   return {
     ok: true,
     entry: entry.id,
-    takeaway,
+    takeaway: { ...takeaway, notes: [...takeaway.notes, ...windowNotes(cutOffered(used, lengths))] },
     recipe: recipeFileOf(entry, slots.held?.length, slots.drivers?.length),
-    widget: entry.widget && settings.settings.ahead === undefined ? { template: entry.widget, metricIds: main, showTarget: entry.id === "reach-target" } : null,
+    widget: entry.widget && settings.settings.ahead === undefined && !used.some(isOfferedInput) ? { template: entry.widget, metricIds: main, showTarget: entry.id === "reach-target" } : null,
   };
 }
 

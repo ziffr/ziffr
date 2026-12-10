@@ -11,6 +11,8 @@ export type Actor = {
   role: WorkspaceRoleName;
   /** Never set on a person's Actor: keys are KeyActors, so no function accepts a key unless it says so. */
   key?: undefined;
+  /** Set only where a person's Actor is made for an Access Key's creator (api-analysis.ts): it still acts as the person, but the key's limits hold, so nothing offered by another Workspace is read for it. */
+  viaKey?: true;
 };
 
 /** An Access Key acting for its creator in one Workspace (GLOSSARY: Access Key). Deny by default: only functions

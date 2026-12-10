@@ -11,7 +11,8 @@ import { visibleDashboards, readableActions, visibleMetricIds, seriesFor } from 
 import { getMetrics } from "./workspace-data";
 import { currentValueNotes } from "./value-notes";
 import { assertSeesMetrics } from "./sharing";
-import { assertOfferedFit, assertSeesMetricsOrOffered } from "./offered-dashboards";
+import { assertOfferedFit, assertSeesMetricsOrOffered, notOwn } from "./offered-dashboards";
+import { offeredViewRefusal } from "./offered-limits";
 import { assertOfferedForCanvas, clearOfferedCanvas, markOfferedExplained, offeredCanvasRows, removeOfferedFromCanvas, writeOfferedCanvas } from "./offered-canvas";
 import { fillsComplete, fromTemplate } from "./team-templates";
 import { widgetMetricIds } from "./widget-metrics";
@@ -374,6 +375,9 @@ export async function removeWidget(actor: Actor, id: number) {
 export async function saveToPool(actor: Actor, source: DropSource, name: string) {
   assertCan(actor, "create");
   const spec = await specFrom(actor, source);
+  // A View that keeps assumptions of its own (forecast, what-if) or needs more than an Offer carries is never saved over an Offered Metric (spec 0100 decision 4); a crafted call fails as the picker does. Placing a widget is not touched.
+  const refusal = offeredViewRefusal(spec.template);
+  if (refusal && (await notOwn(actor.workspaceId, spec.metric_ids ?? [])).length) throw new Refused(refusal);
   await assertVisitorRoom(actor, null, spec.settings);
   const named = title(visitorOptionalText(actor, name, "name"));
   // A note's name is also its heading, so it keeps to a heading's length.

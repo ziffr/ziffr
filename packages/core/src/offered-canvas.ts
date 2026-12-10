@@ -19,7 +19,8 @@ import { Forbidden, type Actor } from "./actor";
 import { offersAreOn } from "./accepts-offers";
 import { db } from "./db";
 import { MAX_OFFERED_METRICS, readOfferedMetrics, type OfferedMetric } from "./offered-metrics";
-import { overlayMetric } from "./offered-overlay";
+import { OFFERED_WINDOW } from "./offered-limits";
+import { isOfferedKey, overlayMetric } from "./offered-overlay";
 import type { BreakdownRow, Metric, Point } from "./types";
 
 /** The words for an offered Metric on the canvas that is no longer served. */
@@ -30,7 +31,7 @@ const NOT_CHANGED = "The canvas could not be changed.";
 type StoredRow = { metric_id: number; position: number; explains: boolean; offer_id: string };
 
 /** A person for themselves: not a key, not a Guest. */
-const forThemselves = (actor: Actor) => actor.key === undefined && actor.role !== "guest";
+const forThemselves = (actor: Actor) => actor.key === undefined && actor.viaKey === undefined && actor.role !== "guest";
 
 /** The actor's offered canvas rows in order, as stored (live or not). Empty while Offers are off or for anyone but a non-Guest person. */
 export async function offeredCanvasRows(actor: Actor): Promise<StoredRow[]> {
@@ -132,14 +133,38 @@ export async function offeredCanvasView(actor: Actor): Promise<OfferedCanvasView
 }
 
 /** An Offered Metric as the picker's world holds it: the overlay record (the reserved key, no formula, nothing of the source but what
- * an Offer carries). The Offer does not carry how the source adds up finer values; the values arrive at the Metric's own period. */
-const asMetric = (o: OfferedMetric, ws: string): Metric => ({ ...overlayMetric(o), aggregation: "last", workspace_id: ws }) as Metric;
+ * an Offer carries), named "Name (Source Workspace)" so a Takeaway says whose number it is. The Offer does not carry how the source
+ * adds up finer values; the values arrive at the Metric's own period. */
+const asMetric = (o: OfferedMetric, ws: string): Metric => ({ ...overlayMetric(o), name: `${o.name} (${o.source_workspace_name})`, aggregation: "last", workspace_id: ws }) as Metric;
+
+/** Whether a Metric of the picker's world is an Offered Metric (the overlay's reserved key). */
+export const isOfferedInput = (m: Pick<Metric, "slug">): boolean => isOfferedKey(m.slug);
+
+/** Why a Method cannot take an Offered Metric, said at the Slot; it names no Metric, Workspace or id (spec 0100 decisions 4 and 12).
+ * What-if keeps assumptions of its own and an Offer does not carry them. Every other Method of the picker reads only series, a Target
+ * and a Breakdown, which an Offer carries, so it takes one. */
+export const OFFERED_INPUT_REFUSED: Readonly<Record<string, string>> = {
+  "what-if": "Numbers offered by another Workspace cannot be used here: this Method keeps assumptions of its own, and an offer does not carry them.",
+};
+
+/** The refusal for running `entry` over these Metrics, or null: it applies when one of them is an Offered Metric. */
+export function offeredRefusal(entry: string, metrics: Pick<Metric, "slug">[]): string | null {
+  return metrics.some(isOfferedInput) ? (OFFERED_INPUT_REFUSED[entry] ?? null) : null;
+}
+
+/** The words under a result that read Offered Metrics for their latest OFFERED_WINDOW values only, or none when nothing was cut.
+ * Said so the result is never taken for the whole history; names nothing. */
+export const windowNotes = (cut: number): string[] => cut > 0 ? [`${cut === 1 ? "An offered Metric is" : "Offered Metrics are"} read for the latest ${OFFERED_WINDOW} values only, so this answer does not look at older history.`] : [];
+
+/** How many of these Metrics are Offered Metrics whose history was longer than the window (`full` has the length before the cut, by key). */
+export const cutOffered = (metrics: Pick<Metric, "slug">[], full: Record<string, number>): number => metrics.filter((m) => isOfferedInput(m) && (full[m.slug] ?? 0) > OFFERED_WINDOW).length;
 
 /** The offered Metrics among `ids` that this actor may use in an Analysis, ready for the picker's world: the Metric, its values and
- * Breakdowns. Empty while Offers are off, for a Guest, a key or anyone but a person for themselves, and for a Metric the person never
- * sees or whose Offer ended or was replaced after they put it on the canvas. */
-export async function offeredForPicker(actor: Actor, ids: number[]): Promise<{ metrics: Metric[]; series: Record<string, Point[]>; breakdowns: Record<number, Record<string, BreakdownRow[]>> }> {
-  const out = { metrics: [] as Metric[], series: {} as Record<string, Point[]>, breakdowns: {} as Record<number, Record<string, BreakdownRow[]>> };
+ * Breakdowns. ONE adapter for every Method: each series is cut to the last OFFERED_WINDOW values and `lengths` says how long it was,
+ * so the caller can tell a cut. Read live as `member`, never stored. Empty while Offers are off, for a Guest, a key or anyone but a
+ * person for themselves, and for a Metric the person never sees or whose Offer ended or was replaced after they put it on the canvas. */
+export async function offeredForPicker(actor: Actor, ids: number[]): Promise<{ metrics: Metric[]; series: Record<string, Point[]>; lengths: Record<string, number>; breakdowns: Record<number, Record<string, BreakdownRow[]>> }> {
+  const out = { metrics: [] as Metric[], series: {} as Record<string, Point[]>, lengths: {} as Record<string, number>, breakdowns: {} as Record<number, Record<string, BreakdownRow[]>> };
   if (!ids.length || !forThemselves(actor) || !(await offersAreOn())) return out;
   const dead = await deadIds(actor, ids);
   const wanted = ids.filter((id) => !dead.has(id));
@@ -150,7 +175,8 @@ export async function offeredForPicker(actor: Actor, ids: number[]): Promise<{ m
     if (!o) continue;
     const m = asMetric(o, actor.workspaceId);
     out.metrics.push(m);
-    out.series[m.slug] = o.series;
+    out.series[m.slug] = o.series.slice(-OFFERED_WINDOW);
+    out.lengths[m.slug] = o.series.length;
     out.breakdowns[id] = o.breakdowns;
   }
   return out;
