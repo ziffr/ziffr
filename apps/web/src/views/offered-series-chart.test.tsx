@@ -9,7 +9,7 @@ import { frameTitle } from "@/components/read-only-frame";
 import { OfferedSeriesList, SeriesLegend, type ChartSeries } from "./offered-series-chart";
 
 const om = (id: number, name: string, source: string): OfferedMetric => ({
-  id, name, description: "", unit: "$", unit_position: "prefix", format: "number", decimals: 0, period: "month", polarity: "up", target_min: null, target_max: null,
+  id, name, description: "", unit: "$", unit_position: "after", format: "number", decimals: 0, period: "month", polarity: "higher", target_min: null, target_max: null,
   source_workspace_name: source, owner_name: null, breakdowns: {}, series: [{ period: "2026-01-01", value: 10 }, { period: "2026-02-01", value: 12 }],
 } as OfferedMetric);
 const served = [om(1, "ARR", "Alder"), om(2, "ARR", "Birch")];

@@ -6,7 +6,7 @@ import { sampleCanvasData } from "./sample-data";
 import type { OfferedMetric } from "./offered-metrics";
 
 const om = (id: number, name: string, source: string, values: number[] = [1, 2, 3]): OfferedMetric => ({
-  id, name, description: "", unit: "$", unit_position: "prefix", format: "number", decimals: 0, period: "month", polarity: "up", target_min: null, target_max: null,
+  id, name, description: "", unit: "$", unit_position: "after", format: "number", decimals: 0, period: "month", polarity: "higher", target_min: null, target_max: null,
   source_workspace_name: source, owner_name: null, breakdowns: {}, series: values.map((value, i) => ({ period: `2026-0${i + 1}-01`, value })),
 } as OfferedMetric);
 
