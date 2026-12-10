@@ -14,7 +14,18 @@ export class ShowcaseRefused extends Forbidden {
 /** Whether Showcases are switched on for this Installation (installation_settings ZIFFR_SHOWCASES, off unless "true", "1" or
  * "yes"): read as ZIFFR_OFFERS is. A read that fails is an error, never "yes". */
 export async function showcasesAreOn(): Promise<boolean> {
-  const { data, error } = await db().from("installation_settings").select("value").eq("name", "ZIFFR_SHOWCASES").maybeSingle();
+  return settingIsOn("ZIFFR_SHOWCASES");
+}
+
+/** An Installation setting that is on only for "true", "1" or "yes"; a failed read is an error, never "yes". */
+async function settingIsOn(name: string): Promise<boolean> {
+  const { data, error } = await db().from("installation_settings").select("value").eq("name", name).maybeSingle();
   if (error) throw new Error("The Installation could not be read.");
   return ["true", "1", "yes"].includes(String(data?.value ?? "").trim().toLowerCase());
+}
+
+/** Whether the Showcase service's admin API answers (installation_settings ZIFFR_SHOWCASE_API, off unless "true", "1" or "yes"),
+ * and only where Showcases are on too, so no Installation exposes it by accident (spec 0101 decision 12). A read that fails is an error, never "yes". */
+export async function showcaseApiIsOn(): Promise<boolean> {
+  return (await showcasesAreOn()) && (await settingIsOn("ZIFFR_SHOWCASE_API"));
 }
