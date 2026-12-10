@@ -13,6 +13,8 @@ import { currentValueNotes } from "./value-notes";
 import { assertSeesMetrics } from "./sharing";
 import { assertOfferedFit, assertSeesMetricsOrOffered, notOwn } from "./offered-dashboards";
 import { offeredViewRefusal } from "./offered-limits";
+import { readOfferedMetrics } from "./offered-metrics";
+import { entryOf } from "./method-picker";
 import { readRecipe, recipeMetricIds } from "./pinned-analysis";
 import { assertOfferedForCanvas, clearOfferedCanvas, markOfferedExplained, offeredCanvasRows, removeOfferedFromCanvas, writeOfferedCanvas } from "./offered-canvas";
 import { fillsComplete, fromTemplate } from "./team-templates";
@@ -51,6 +53,21 @@ export type DropSource =
 /** The largest settings a widget may store, so a browser cannot fill the database. */
 const MAX_SETTINGS = 200_000;
 const title = (t: unknown) => (t === null || t === undefined ? null : String(t).slice(0, 200));
+
+/** The title a pinned analysis may keep (spec 0100 ticket 7b). A title is stored apart from the recipe and is not looked at again on
+ * read, so it must not carry what an Offer shows only to members: when it contains the name of an offered input, or of the source
+ * Workspace, or an offered input cannot be read now to compare, it becomes the Method's generic question. Never names the Metric. */
+async function analysisTitle(actor: Actor, template: string, metricIds: number[], settings: WidgetSettings | undefined, text: string | null): Promise<string | null> {
+  if (template !== "analysis" || text === null) return text;
+  const recipe = readRecipe(settings?.analysis);
+  const foreign = await notOwn(actor.workspaceId, metricIds);
+  if (!recipe || !foreign.length) return text;
+  const read = await readOfferedMetrics(actor, foreign, "member");
+  const names = foreign.flatMap((id) => (read[id] ? [read[id]!.name, read[id]!.source_workspace_name] : [null]));
+  const low = text.toLowerCase();
+  if (names.some((n) => n === null || (n.trim() !== "" && low.includes(n.toLowerCase())))) return title(entryOf(recipe.entry)?.name ?? "Analysis");
+  return text;
+}
 const ids = (v: unknown) => (Array.isArray(v) ? v.map(Number).filter(Number.isInteger).slice(0, 50) : []);
 function settings(s: unknown): WidgetSettings {
   const v = (s && typeof s === "object" && !Array.isArray(s) ? s : {}) as WidgetSettings;
@@ -197,7 +214,7 @@ async function droppedSpec(actor: Actor, source: DropSource) {
     if (w.dashboard_id === null ? w.owner_id !== actor.personId : !(await dashboardRole(actor, w.dashboard_id))) throw new Forbidden();
     // A copy may only draw Metrics the actor sees, even from a dashboard shared with them.
     const s = settings(w.settings);
-    await assertSeesMetrics(actor, widgetMetricIds(w.metric_ids ?? [], s));
+    await assertSeesMetricsOrOffered(actor, widgetMetricIds(w.metric_ids ?? [], s));
     // A widget that shows a Tag stays one in the copy, for a Tag the copier sees too.
     if (await checkTagSource(actor, w.template, s)) return { template: w.template, metric_ids: [], settings: s, title: w.title, w: w.w, h: w.h };
     return { template: w.template, metric_ids: w.metric_ids, settings: s, title: w.title, w: w.w, h: w.h };
@@ -225,7 +242,7 @@ async function droppedSpec(actor: Actor, source: DropSource) {
   } else delete s.analysis;
   await assertSeesMetricsOrOffered(actor, widgetMetricIds(metricIds, s));
   const t = templateOf({ template: source.template, settings: s });
-  return { template: source.template, metric_ids: metricIds, settings: s, title: title(visitorOptionalText(actor, source.title, "name")), w: t.size.w, h: t.size.h };
+  return { template: source.template, metric_ids: metricIds, settings: s, title: await analysisTitle(actor, source.template, metricIds, s, title(visitorOptionalText(actor, source.title, "name"))), w: t.size.w, h: t.size.h };
 }
 
 /** Creates a dashboard owned by the actor; Guests create nothing. */
@@ -326,6 +343,11 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   if (newSettings) await assertVisitorRoom(actor, cur.dashboard_id, newSettings, id);
   const update: Record<string, unknown> = {};
   if (patch.title !== undefined) update.title = title(visitorOptionalText(actor, patch.title, "name"));
+  // A pinned analysis's title is looked at again whenever its title or its recipe changes (see analysisTitle).
+  if (template === "analysis" && (patch.title !== undefined || newSettings)) {
+    const text = patch.title !== undefined ? (update.title as string | null) : cur.title;
+    update.title = await analysisTitle(actor, template, metricIdsNow ?? cur.metric_ids ?? [], newSettings ?? cur.settings, text ?? null);
+  }
   if (metricIdsNow) update.metric_ids = metricIdsNow;
   if (newSettings) update.settings = newSettings;
   if (patch.template) {
@@ -398,7 +420,9 @@ export async function saveToPool(actor: Actor, source: DropSource, name: string)
   const refusal = offeredViewRefusal(spec.template);
   if (refusal && (await notOwn(actor.workspaceId, spec.metric_ids ?? [])).length) throw new Refused(refusal);
   await assertVisitorRoom(actor, null, spec.settings);
-  const named = title(visitorOptionalText(actor, name, "name"));
+  // The 12-per-widget cap holds for a saved widget too, not only when it is placed.
+  await assertOfferedFit(actor, widgetMetricIds(spec.metric_ids ?? [], spec.settings), null);
+  const named = await analysisTitle(actor, spec.template, spec.metric_ids ?? [], spec.settings, title(visitorOptionalText(actor, name, "name")));
   // A note's name is also its heading, so it keeps to a heading's length.
   await insertSealed("widgets", actor.workspaceId, [{ ...spec, title: spec.template === "note" ? named?.slice(0, NOTE_HEADING_MAX) ?? null : named, owner_id: actor.personId, dashboard_id: null, saved: true }]);
 }

@@ -3,7 +3,9 @@
 // looked at again on every read (a member is told it ended, anyone else is told nothing), and that a Snapshot keeps the numbers for
 // members only, sealed and marked. Every refusal is paired with a call that succeeds, so each test can fail.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Forbidden, Refused } from "./actor";
+import { Forbidden, Refused, type KeyActor } from "./actor";
+import { actorForSecret, createAccessKey } from "./access-keys";
+import { getDashboardWithKey } from "./api-dashboards";
 import { runPicker } from "./analysis-picker";
 import { createViewLink, openViewLink } from "./view-links";
 import { placeWidget, saveToPool, updateWidget } from "./dashboards";
@@ -11,6 +13,7 @@ import { db } from "./db";
 import { offeredTiles } from "./offered-dashboards";
 import { must, offeredSetup, SECRET_NAME, type OfferedSetup } from "./test/offered-fixtures";
 import { openSnapshot, showSnapshot, takeSnapshot } from "./snapshots";
+import { openOne } from "./sealed-columns";
 import { widgetMetricIds } from "./widget-metrics";
 import { forgetWorkspaceKey } from "./workspace-keys";
 import type { Widget } from "./types";
@@ -31,7 +34,8 @@ type S = OfferedSetup;
 const live = async () => { const s = await offeredSetup(cleanups); await s.offer(); return s; };
 const spec = (recipe: unknown) => ({ type: "spec" as const, template: "analysis" as const, metricIds: [], settings: { analysis: recipe } as never });
 const mixed = (s: S) => ({ entry: "correlation", slots: { first: [s.own.id], second: [s.metric.id] }, settings: {} });
-const row = async (id: number) => (await must(db().from("widgets").select("*").eq("id", id).single())) as unknown as Widget;
+const pooled = async () => ((await must(db().from("widgets").select("id").eq("saved", true).order("id", { ascending: false }).limit(1)))![0] as { id: number }).id;
+const row = async (id: number) => { const raw = (await must(db().from("widgets").select("*").eq("id", id).single())) as unknown as Widget & { workspace_id: string }; return (await openOne("widgets", raw.workspace_id, raw)) as unknown as Widget; };
 const end = (s: S) => must(db().from("offers").update({ withdrawn_at: new Date().toISOString() }).eq("metric_id", s.metric.id));
 
 describe("pinning an analysis result", () => {
@@ -114,7 +118,71 @@ describe("what is read of a pinned analysis", () => {
     expect(JSON.stringify(frozen)).not.toContain(SECRET_NAME);
     expect(JSON.stringify(await openSnapshot(s.mine, id, { asPerson: true }))).toContain(SECRET_NAME);
     const token = await createViewLink(s.mine, "dashboard", s.board, { label: "S", expires: new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10), frozen: true, snapshotId: id });
-    expect(JSON.stringify(await openViewLink(token))).not.toContain(SECRET_NAME);
+    const link = JSON.stringify(await openViewLink(token));
+    expect(link).not.toContain(SECRET_NAME);
+    expect(link).not.toContain("Source dept");
+    expect(link).not.toContain('"offered"');
+    // A link shows only widgets whose every Metric it shows, so the pinned analysis is left out whole: no body, no series, no title.
+    expect(link).not.toContain(`"id":${s.metric.id},`);
+    expect(link).not.toContain('"template":"analysis"');
     forgetWorkspaceKey(s.target);
+  });
+});
+
+describe("the title of a pinned analysis", () => {
+  const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  const none = (artifact: unknown) => {
+    const json = JSON.stringify(artifact);
+    expect(json).not.toContain(SECRET_NAME);
+    expect(json).not.toContain("Source dept");
+  };
+  it("never keeps the name of an offered input or its source: the default title and a typed one both become the generic question", async () => {
+    const s = await live();
+    await saveToPool(s.mine, spec(mixed(s)), `What moves ${SECRET_NAME}?`);
+    const pool = await row(await pooled());
+    expect(pool.title).not.toContain(SECRET_NAME);
+    expect(pool.title).toBeTruthy();
+    const placed = await row(await placeWidget(s.mine, s.board, { ...spec(mixed(s)), title: `Quarterly ${SECRET_NAME.toUpperCase()}` } as never));
+    expect(placed.title).not.toMatch(/zebra/i);
+    // The source Workspace's name is no better.
+    const bySource = await row(await placeWidget(s.mine, s.board, { ...spec(mixed(s)), title: "From Source dept" } as never));
+    expect(bySource.title).not.toContain("Source dept");
+    // Control: words of the person's own that name nothing offered stay.
+    const own = await row(await placeWidget(s.mine, s.board, { ...spec(mixed(s)), title: "Board pack check" } as never));
+    expect(own.title).toBe("Board pack check");
+    // A rename cannot put the name back.
+    await updateWidget(s.mine, placed.id, { title: `Now about ${SECRET_NAME}` });
+    expect((await row(placed.id)).title).not.toContain(SECRET_NAME);
+    // Nowhere it is read as someone else: live and frozen View Link, a Snapshot, a key.
+    none(await openViewLink(await createViewLink(s.mine, "dashboard", s.board, { label: "L", expires: day(5), frozen: false })));
+    none(await openViewLink(await createViewLink(s.mine, "dashboard", s.board, { label: "F", expires: day(5), frozen: true })));
+    const snap = await takeSnapshot(s.mine, s.board, { kind: "month", start: "2026-01-01" });
+    await showSnapshot(s.mine, snap);
+    none((await must(db().from("dashboard_snapshots").select("frozen").eq("id", snap).single()))!.frozen);
+    const secret = (await createAccessKey(s.mine, { name: "P", scopes: ["metrics:read", "dashboards:read"], expiresOn: day(5) })).secret;
+    none(await getDashboardWithKey((await actorForSecret(secret)) as KeyActor, s.board));
+    // The stored title is all a Guest's frame reads, and a withdrawn Offer leaves nothing behind.
+    await end(s);
+    expect((await row(placed.id)).title).not.toContain(SECRET_NAME);
+  });
+});
+
+describe("a pooled pinned analysis", () => {
+  it("is placed from the Pool over an offered and a mixed recipe, and a saved one over too many offered inputs is refused", async () => {
+    const s = await live();
+    for (const recipe of [{ entry: "usual", slots: { metric: [s.metric.id] }, settings: {} }, mixed(s)]) {
+      await saveToPool(s.mine, spec(recipe), "Pooled");
+      const id = await placeWidget(s.mine, s.board, { type: "widget", id: await pooled() });
+      expect((await row(id)).settings.analysis).toEqual(recipe);
+    }
+    const ids = [s.metric.id];
+    for (let i = 0; i < 12; i++) {
+      const m = await s.src.metric(s.owner, { name: `Extra ${i}` });
+      await must(db().from("offers").insert({ source_workspace_id: s.src.id, target_workspace_id: s.target, metric_id: m.id, created_by: s.owner }));
+      ids.push(m.id);
+    }
+    await expect(saveToPool(s.mine, spec({ entry: "matrix", slots: { metrics: ids }, settings: {} }), "Too many")).rejects.toBeInstanceOf(Refused);
+    // Control: twelve are fine.
+    await saveToPool(s.mine, spec({ entry: "matrix", slots: { metrics: ids.slice(0, 12) }, settings: {} }), "Twelve");
   });
 });

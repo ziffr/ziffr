@@ -74,7 +74,7 @@ function ResultCard({ item, focus, writing }: { item: ResultItem; focus: boolean
   const save = () => {
     const { done, title } = item;
     const template = done.widget!.template;
-    const name = window.prompt("Save to your widgets as:", title);
+    const name = window.prompt("Save to your widgets as:", done.widget!.offered ? item.entry.generic : title);
     if (!name) return;
     start(async () => {
       const settings = { ...TEMPLATES[template].settings, ...(done.widget!.showTarget ? { showTarget: true } : {}), ...(done.widget!.analysis ? { analysis: done.widget!.analysis } : {}) };

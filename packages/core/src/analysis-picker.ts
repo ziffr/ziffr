@@ -77,7 +77,7 @@ export type PickerList = { canvas: CanvasMetric[]; /** Why there is no list, in 
 /** The Widget that keeps a result: the forecast or correlation View where one draws the very same Takeaway over own Metrics, else a pinned
  * analysis (spec 0100 ticket 7b), which stores only the recipe and works the result out again on every read, for any Method and any
  * Metric, own or offered. `analysis` is present for the second kind. */
-export type PinnableWidget = { template: "forecast" | "correlation" | "analysis"; metricIds: number[]; showTarget: boolean; analysis?: PinnedRecipe };
+export type PinnableWidget = { template: "forecast" | "correlation" | "analysis"; metricIds: number[]; showTarget: boolean; analysis?: PinnedRecipe; /** True when an input is an Offered Metric: the screen then names the widget by the generic question, never by a Metric's name. */ offered?: true };
 
 /** The result of running an entry: a Takeaway, or why it could not be asked for. */
 export type PickerRun =
@@ -268,7 +268,7 @@ export async function runPicker(actor: Actor, request: unknown, opts: { /** A sa
 function pinnable(entry: PickerEntry, slots: Record<string, number[]>, settings: Record<string, number | string>, main: number[], offered: boolean): PinnableWidget {
   if (entry.widget && settings.ahead === undefined && !offered) return { template: entry.widget, metricIds: main, showTarget: entry.id === "reach-target" };
   const ids = [...new Set(Object.values(slots).flat())];
-  return { template: "analysis", metricIds: ids, showTarget: false, analysis: { entry: entry.id, slots, settings } };
+  return { template: "analysis", metricIds: ids, showTarget: false, analysis: { entry: entry.id, slots, settings }, ...(offered ? { offered: true as const } : {}) };
 }
 
 /** An example of one question, or why there is none. */
