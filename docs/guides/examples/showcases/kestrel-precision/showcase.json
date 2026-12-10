@@ -1,0 +1,2559 @@
+{
+  "format": "ziffr.showcase/1",
+  "organisation": {
+    "name": "Kestrel Precision Components"
+  },
+  "themes": [
+    {
+      "name": "Kestrel",
+      "base": "ziffr-light",
+      "colors": {
+        "accent": "#0B5D6B"
+      },
+      "fontSet": "franklin",
+      "logo": "logo/kestrel.png"
+    }
+  ],
+  "workspaces": [
+    {
+      "slug": "kp-hq",
+      "name": "Kestrel Group HQ",
+      "industry": "manufacturing",
+      "country": "DE",
+      "currency": "EUR",
+      "numberStyle": "1.234,5",
+      "timeZone": "Europe/Berlin",
+      "theme": "Kestrel",
+      "acceptsOffers": true,
+      "people": [
+        {
+          "id": "coo",
+          "name": "Rafael Hoffmann",
+          "email": "coo@hq.kestrel-precision.invalid",
+          "role": "owner",
+          "source": "teams"
+        },
+        {
+          "id": "controller",
+          "name": "Sabine Keller",
+          "email": "controller@hq.kestrel-precision.invalid",
+          "role": "admin",
+          "source": "web_form"
+        },
+        {
+          "id": "qdir",
+          "name": "Mehmet Aydin",
+          "email": "quality-director@hq.kestrel-precision.invalid",
+          "role": "member",
+          "source": "mail"
+        },
+        {
+          "id": "hse",
+          "name": "Greta Lund",
+          "email": "hse@hq.kestrel-precision.invalid",
+          "role": "member",
+          "source": "slack"
+        },
+        {
+          "id": "secretary",
+          "name": "Anja Brenner",
+          "email": "board-secretary@hq.kestrel-precision.invalid",
+          "role": "member",
+          "source": "teams"
+        },
+        {
+          "id": "auditor",
+          "name": "Customer Auditor (Northgate Motors)",
+          "email": "auditor@northgate-motors.kestrel-precision.invalid",
+          "role": "guest"
+        }
+      ],
+      "groups": [
+        {
+          "name": "Group leadership",
+          "members": [
+            "coo",
+            "controller",
+            "qdir",
+            "hse",
+            "secretary"
+          ]
+        }
+      ],
+      "metrics": [
+        {
+          "id": "revenue",
+          "name": "Group revenue",
+          "unit": "currency",
+          "aggregation": "sum",
+          "shape": "seasonal",
+          "from": 1700000,
+          "to": 2150000,
+          "owner": "controller",
+          "source": "web_form",
+          "submittedBy": "controller",
+          "submitters": [
+            "controller",
+            "secretary"
+          ],
+          "late": 20,
+          "workflow": "board-close",
+          "tags": [
+            "Customer segment All"
+          ],
+          "targets": [
+            {
+              "at": 23,
+              "value": 2200000
+            },
+            {
+              "at": 11,
+              "value": 1900000
+            }
+          ],
+          "points": [
+            {
+              "at": 19,
+              "value": 1180000,
+              "note": "August: both production plants closed for two weeks."
+            }
+          ]
+        },
+        {
+          "id": "ebitda-margin",
+          "name": "EBITDA margin",
+          "unit": "percent",
+          "aggregation": "last",
+          "shape": "seasonal",
+          "from": 8.5,
+          "to": 9.4,
+          "owner": "controller",
+          "source": "web_form",
+          "submittedBy": "controller",
+          "workflow": "board-close",
+          "tags": [
+            "Customer segment All"
+          ]
+        },
+        {
+          "id": "order-backlog",
+          "name": "Order backlog",
+          "unit": "currency",
+          "aggregation": "last",
+          "shape": "steady-growth",
+          "from": 5400000,
+          "to": 6300000,
+          "owner": "controller",
+          "source": "import",
+          "submittedBy": "ERP spreadsheet",
+          "tags": [
+            "Customer segment All"
+          ]
+        },
+        {
+          "id": "group-otif",
+          "name": "Group on-time-in-full",
+          "unit": "percent",
+          "aggregation": "last",
+          "shape": "volatile",
+          "from": 93,
+          "to": 92,
+          "owner": "coo",
+          "source": "import",
+          "submittedBy": "ERP spreadsheet",
+          "tags": [
+            "Customer segment All"
+          ],
+          "targets": [
+            {
+              "at": 23,
+              "value": 95
+            }
+          ]
+        },
+        {
+          "id": "trir",
+          "name": "Total recordable incident rate",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "volatile",
+          "from": 1.1,
+          "to": 1.3,
+          "owner": "hse",
+          "source": "slack",
+          "submittedBy": "hse",
+          "submitters": [
+            "hse"
+          ],
+          "tags": [
+            "Customer segment All"
+          ],
+          "targets": [
+            {
+              "at": 23,
+              "value": 1
+            }
+          ]
+        },
+        {
+          "id": "customer-ppm",
+          "name": "Customer-reported PPM",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "steady-growth",
+          "from": 62,
+          "to": 95,
+          "owner": "qdir",
+          "source": "mail",
+          "submittedBy": "qdir",
+          "submitters": [
+            "qdir"
+          ],
+          "tags": [
+            "Segment Automotive",
+            "Segment Medical"
+          ],
+          "targets": [
+            {
+              "at": 23,
+              "value": 50
+            }
+          ]
+        },
+        {
+          "id": "audit-findings",
+          "name": "Open customer audit findings",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "volatile",
+          "from": 7,
+          "to": 9,
+          "owner": "qdir",
+          "source": "mail",
+          "submittedBy": "qdir",
+          "tags": [
+            "Segment Automotive",
+            "Segment Medical"
+          ]
+        },
+        {
+          "id": "group-cpoq",
+          "name": "Group cost of poor quality",
+          "unit": "currency",
+          "polarity": "lower",
+          "aggregation": "sum",
+          "shape": "steady-growth",
+          "from": 95000,
+          "to": 150000,
+          "owner": "controller",
+          "source": "web_form",
+          "submittedBy": "controller",
+          "tags": [
+            "Customer segment All"
+          ]
+        },
+        {
+          "id": "cpoq-rate",
+          "name": "Cost of poor quality as a share of revenue",
+          "unit": "percent",
+          "polarity": "lower",
+          "aggregation": "last",
+          "formula": "{Group cost of poor quality} / {Group revenue} * 100",
+          "owner": "controller",
+          "tags": [
+            "Customer segment All"
+          ]
+        },
+        {
+          "id": "group-headcount",
+          "name": "Group headcount",
+          "unit": "people",
+          "aggregation": "last",
+          "shape": "steady-growth",
+          "from": 137,
+          "to": 142,
+          "owner": "coo",
+          "source": "import",
+          "submittedBy": "ERP spreadsheet"
+        },
+        {
+          "id": "group-overtime",
+          "name": "Group overtime hours",
+          "unit": "hours",
+          "polarity": "lower",
+          "aggregation": "sum",
+          "shape": "seasonal",
+          "from": 640,
+          "to": 830,
+          "owner": "coo",
+          "source": "import",
+          "submittedBy": "ERP spreadsheet"
+        }
+      ],
+      "dashboards": [
+        {
+          "name": "Group dashboard",
+          "widgets": [
+            {
+              "metric": "revenue",
+              "view": "bars"
+            },
+            {
+              "metric": "ebitda-margin",
+              "view": "line"
+            },
+            {
+              "metric": "group-otif",
+              "view": "gauge"
+            },
+            {
+              "metric": "trir",
+              "view": "line"
+            },
+            {
+              "metric": "customer-ppm",
+              "view": "line"
+            },
+            {
+              "metric": "order-backlog",
+              "view": "line"
+            },
+            {
+              "metric": "cpoq-rate",
+              "view": "number"
+            },
+            {
+              "metric": "group-headcount",
+              "view": "number"
+            },
+            {
+              "metric": "audit-findings",
+              "view": "number"
+            }
+          ]
+        },
+        {
+          "name": "Customer audit view",
+          "widgets": [
+            {
+              "metric": "group-otif",
+              "view": "line"
+            },
+            {
+              "metric": "customer-ppm",
+              "view": "line"
+            },
+            {
+              "metric": "audit-findings",
+              "view": "number"
+            }
+          ]
+        }
+      ],
+      "decks": [
+        {
+          "name": "Monthly board pack",
+          "widgets": [
+            {
+              "metric": "revenue",
+              "view": "bars"
+            },
+            {
+              "metric": "ebitda-margin",
+              "view": "line"
+            },
+            {
+              "metric": "group-otif",
+              "view": "line"
+            },
+            {
+              "metric": "trir",
+              "view": "line"
+            },
+            {
+              "metric": "customer-ppm",
+              "view": "line"
+            },
+            {
+              "metric": "cpoq-rate",
+              "view": "number"
+            },
+            {
+              "metric": "order-backlog",
+              "view": "line"
+            }
+          ],
+          "owner": "coo"
+        }
+      ],
+      "shares": [
+        {
+          "metric": "revenue",
+          "group": "Group leadership"
+        },
+        {
+          "metric": "ebitda-margin",
+          "group": "Group leadership"
+        },
+        {
+          "metric": "order-backlog",
+          "group": "Group leadership"
+        },
+        {
+          "metric": "group-otif",
+          "group": "Group leadership"
+        },
+        {
+          "metric": "trir",
+          "group": "Group leadership"
+        },
+        {
+          "metric": "customer-ppm",
+          "group": "Group leadership"
+        },
+        {
+          "metric": "audit-findings",
+          "group": "Group leadership"
+        },
+        {
+          "metric": "group-cpoq",
+          "group": "Group leadership"
+        },
+        {
+          "metric": "cpoq-rate",
+          "group": "Group leadership"
+        },
+        {
+          "metric": "group-headcount",
+          "group": "Group leadership"
+        },
+        {
+          "metric": "group-overtime",
+          "group": "Group leadership"
+        },
+        {
+          "dashboard": "Group dashboard",
+          "group": "Group leadership"
+        },
+        {
+          "dashboard": "Customer audit view",
+          "group": "Group leadership"
+        },
+        {
+          "dashboard": "Customer audit view",
+          "person": "auditor"
+        },
+        {
+          "deck": "Monthly board pack",
+          "group": "Group leadership"
+        }
+      ],
+      "connectors": [
+        {
+          "kind": "spreadsheet-link",
+          "note": "The ERP's monthly sheet: backlog, delivery, headcount and overtime.",
+          "schedule": "monthly",
+          "metrics": [
+            "order-backlog",
+            "group-otif",
+            "group-headcount",
+            "group-overtime"
+          ]
+        },
+        {
+          "kind": "teams",
+          "note": "The board pack goes to the leadership channel each month.",
+          "schedule": "monthly"
+        },
+        {
+          "kind": "email",
+          "note": "The quality director's customer figures by reply.",
+          "schedule": "monthly"
+        }
+      ],
+      "workflows": [
+        {
+          "id": "board-close",
+          "name": "Monthly board close",
+          "template": "monthly-close",
+          "approvers": [
+            "coo"
+          ],
+          "dueWorkingDays": 5,
+          "asking": {
+            "days": "month-end",
+            "hour": 8
+          }
+        }
+      ],
+      "standIns": [
+        {
+          "metric": "revenue",
+          "submitter": "controller",
+          "standIn": "secretary",
+          "awayFromDay": -1,
+          "awayToDay": 21
+        }
+      ],
+      "alerts": [
+        {
+          "metric": "trir",
+          "by": "coo",
+          "kind": "at_or_above",
+          "value": 1.5
+        },
+        {
+          "metric": "group-otif",
+          "by": "coo",
+          "kind": "below",
+          "value": 90
+        },
+        {
+          "metric": "customer-ppm",
+          "by": "qdir",
+          "kind": "at_or_above",
+          "value": 100
+        }
+      ],
+      "history": {
+        "prompts": [
+          {
+            "metric": "revenue",
+            "person": "controller",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 5,
+            "source": "web_form",
+            "reminders": [
+              {
+                "afterDays": 2,
+                "state": "sent"
+              },
+              {
+                "afterDays": 4,
+                "state": "sent"
+              }
+            ]
+          },
+          {
+            "metric": "trir",
+            "person": "hse",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 1,
+            "source": "slack"
+          },
+          {
+            "metric": "customer-ppm",
+            "person": "qdir",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 2,
+            "answeredAfterDays": 3,
+            "source": "mail"
+          },
+          {
+            "metric": "ebitda-margin",
+            "person": "controller",
+            "periodsAgo": 0,
+            "askedDaysAfterEnd": 1,
+            "reminders": [
+              {
+                "afterDays": 3,
+                "state": "sent"
+              }
+            ]
+          }
+        ],
+        "approvals": [
+          {
+            "metric": "revenue",
+            "periodsAgo": 1,
+            "approver": "coo",
+            "outcome": "approved",
+            "askedDaysAfterEnd": 6,
+            "decidedAfterDays": 1
+          },
+          {
+            "metric": "ebitda-margin",
+            "periodsAgo": 2,
+            "approver": "coo",
+            "outcome": "sent-back",
+            "askedDaysAfterEnd": 6,
+            "decidedAfterDays": 2,
+            "comment": "Please show the margin before the one-off tooling write-down."
+          }
+        ],
+        "threads": [
+          {
+            "metric": "customer-ppm",
+            "periodsAgo": 0,
+            "kind": "question",
+            "by": "coo",
+            "to": "qdir",
+            "text": "Which plant drives the rise in customer PPM?",
+            "daysAfterEnd": 3,
+            "replies": [
+              {
+                "by": "qdir",
+                "text": "Almost all of it is the moulding plant: two housings with flash. The 8D is open.",
+                "afterDays": 1
+              }
+            ],
+            "done": false
+          },
+          {
+            "metric": "audit-findings",
+            "periodsAgo": 0,
+            "kind": "todo",
+            "by": "coo",
+            "to": "qdir",
+            "text": "Answer the customer's open audit findings before the next visit",
+            "daysAfterEnd": 2,
+            "dueInDays": 14,
+            "done": false
+          }
+        ]
+      }
+    },
+    {
+      "forEach": {
+        "as": "plant",
+        "in": [
+          {
+            "who": {
+              "pm": "Katarina Voss",
+              "qe": "Tomasz Wirth",
+              "ml": "Marta Lindqvist",
+              "sl1": "Jonas Fehr",
+              "sl2": "Aylin Demir"
+            },
+            "say": {
+              "ltiNote": "Minor hand injury at a lathe in the first quarter of last year; guard redesigned.",
+              "q": "Scrap is steady below target. Is the new insert grade still holding?",
+              "a": "Yes. Tool life is up 12 percent since the grade change.",
+              "todo": "Send the customer audit evidence for the grinding cell",
+              "deviationComment": "Release of 40 parts with a drawing deviation approved after the customer's written waiver.",
+              "sentBack": "Please split the two returns from the previous month out of the count.",
+              "note1": "Summer shutdown: two weeks without production.",
+              "note2": "Year-end shutdown: plant closed from 24 December.",
+              "fix": "Corrected after the MES counter was reset during a firmware update."
+            },
+            "n": {
+              "avail": {
+                "f": 89.5,
+                "t": 91.5
+              },
+              "perf": {
+                "f": 91,
+                "t": 93
+              },
+              "qual": {
+                "f": 98.8,
+                "t": 99.2
+              },
+              "scrap": {
+                "f": 1,
+                "t": 0.8
+              },
+              "fpy": {
+                "f": 96.5,
+                "t": 97.5
+              },
+              "otif": {
+                "f": 96,
+                "t": 97.5
+              },
+              "down": {
+                "f": 20,
+                "t": 17
+              },
+              "mttr": {
+                "f": 1.9,
+                "t": 1.6
+              },
+              "tool": {
+                "f": 0.21,
+                "t": 0.2
+              },
+              "cyc": {
+                "f": 101,
+                "t": 99
+              },
+              "chg": {
+                "f": 48,
+                "t": 42
+              },
+              "cmp": {
+                "f": 2,
+                "t": 2
+              },
+              "d8": {
+                "f": 11,
+                "t": 10
+              },
+              "ener": {
+                "f": 4.3,
+                "t": 4.1
+              },
+              "hc": {
+                "f": 50,
+                "t": 52
+              },
+              "ot": {
+                "f": 180,
+                "t": 210
+              },
+              "ovd": {
+                "f": 2,
+                "t": 2
+              },
+              "scrapc": {
+                "f": 24000,
+                "t": 20000
+              },
+              "rework": {
+                "f": 15000,
+                "t": 12000
+              }
+            },
+            "slug": "kp-machining",
+            "name": "Kestrel Machining Plant",
+            "process": "Process Machining",
+            "segment": "Segment Automotive",
+            "plantTag": "Plant Machining",
+            "country": "DE",
+            "tz": "Europe/Berlin",
+            "shp": "steady-growth",
+            "overduePerson": "sl2",
+            "overdueMetric": "changeover",
+            "deviation": "approved",
+            "ltiAt": 2,
+            "qDone": true,
+            "todoDue": 15,
+            "todoDone": false
+          },
+          {
+            "who": {
+              "pm": "Henrik Aalto",
+              "qe": "Priya Raman",
+              "ml": "Luca Ferrante",
+              "sl1": "Sofia Marek",
+              "sl2": "Dariusz Kowal"
+            },
+            "say": {
+              "ltiNote": "Burn from a hot runner during a tool change on press 7; first aid and one lost day.",
+              "q": "Scrap rose again this month. Is it still the same tool?",
+              "a": "Cavity 6 on tool M-17 is wearing. The repair is ordered but not yet booked in.",
+              "todo": "Close the open 8D on the cracked housing and send it to the customer",
+              "deviationComment": "Waiting for approval: release of 2,400 housings with flash above the drawing limit, sorted by hand.",
+              "sentBack": "The count includes two returns from the previous month. Please split them out.",
+              "note1": "Summer shutdown: two weeks without production.",
+              "note2": "Year-end shutdown: plant closed from 24 December.",
+              "fix": "Corrected: a press counter was read twice on the night shift."
+            },
+            "n": {
+              "avail": {
+                "f": 88,
+                "t": 82.5
+              },
+              "perf": {
+                "f": 90,
+                "t": 86.5
+              },
+              "qual": {
+                "f": 97.5,
+                "t": 94
+              },
+              "scrap": {
+                "f": 2.6,
+                "t": 5.4
+              },
+              "fpy": {
+                "f": 93.5,
+                "t": 89.5
+              },
+              "otif": {
+                "f": 92.5,
+                "t": 86.5
+              },
+              "down": {
+                "f": 28,
+                "t": 46
+              },
+              "mttr": {
+                "f": 2.5,
+                "t": 3.6
+              },
+              "tool": {
+                "f": 0.34,
+                "t": 0.45
+              },
+              "cyc": {
+                "f": 104,
+                "t": 109
+              },
+              "chg": {
+                "f": 62,
+                "t": 60
+              },
+              "cmp": {
+                "f": 4,
+                "t": 9
+              },
+              "d8": {
+                "f": 14,
+                "t": 27
+              },
+              "ener": {
+                "f": 2.1,
+                "t": 2.3
+              },
+              "hc": {
+                "f": 44,
+                "t": 45
+              },
+              "ot": {
+                "f": 240,
+                "t": 420
+              },
+              "ovd": {
+                "f": 5,
+                "t": 14
+              },
+              "scrapc": {
+                "f": 60000,
+                "t": 140000
+              },
+              "rework": {
+                "f": 40000,
+                "t": 75000
+              }
+            },
+            "slug": "kp-moulding",
+            "name": "Kestrel Moulding Plant",
+            "process": "Process Injection moulding",
+            "segment": "Segment Medical",
+            "plantTag": "Plant Moulding",
+            "country": "PL",
+            "tz": "Europe/Warsaw",
+            "shp": "steady-growth",
+            "overduePerson": "qe",
+            "overdueMetric": "eightd",
+            "deviation": "waiting",
+            "ltiAt": 22,
+            "qDone": false,
+            "todoDue": 3,
+            "todoDone": false
+          },
+          {
+            "who": {
+              "pm": "Bettina Rau",
+              "qe": "Omar Haddad",
+              "ml": "Nils Ekberg",
+              "sl1": "Ines Carvalho",
+              "sl2": "Pavel Novak"
+            },
+            "say": {
+              "ltiNote": "Sprained wrist while moving a fixture; handling aid bought.",
+              "q": "Changeover time is falling again. Is that the new quick-change plates?",
+              "a": "Yes, plates are on lines 1 and 2; line 3 follows next month.",
+              "todo": "Roll the quick-change plates out to line 3",
+              "deviationComment": "Release of a pallet with a cosmetic deviation approved by the customer's quality engineer.",
+              "sentBack": "The overtime was booked to the wrong month; please correct it.",
+              "note1": "Summer shutdown: two weeks without production.",
+              "note2": "Year-end shutdown: plant closed from 24 December.",
+              "fix": "Corrected after a line-3 changeover was logged twice."
+            },
+            "n": {
+              "avail": {
+                "f": 80,
+                "t": 87.5
+              },
+              "perf": {
+                "f": 85,
+                "t": 90
+              },
+              "qual": {
+                "f": 96,
+                "t": 98
+              },
+              "scrap": {
+                "f": 2.8,
+                "t": 1.9
+              },
+              "fpy": {
+                "f": 91.5,
+                "t": 95
+              },
+              "otif": {
+                "f": 88,
+                "t": 93
+              },
+              "down": {
+                "f": 38,
+                "t": 24
+              },
+              "mttr": {
+                "f": 3,
+                "t": 2.2
+              },
+              "tool": {
+                "f": 0.26,
+                "t": 0.24
+              },
+              "cyc": {
+                "f": 108,
+                "t": 102
+              },
+              "chg": {
+                "f": 95,
+                "t": 52
+              },
+              "cmp": {
+                "f": 6,
+                "t": 3
+              },
+              "d8": {
+                "f": 18,
+                "t": 13
+              },
+              "ener": {
+                "f": 0.8,
+                "t": 0.75
+              },
+              "hc": {
+                "f": 34,
+                "t": 35
+              },
+              "ot": {
+                "f": 300,
+                "t": 190
+              },
+              "ovd": {
+                "f": 9,
+                "t": 4
+              },
+              "scrapc": {
+                "f": 38000,
+                "t": 30000
+              },
+              "rework": {
+                "f": 45000,
+                "t": 28000
+              }
+            },
+            "slug": "kp-assembly",
+            "name": "Kestrel Assembly and Finishing Plant",
+            "process": "Process Assembly",
+            "segment": "Segment Automotive",
+            "plantTag": "Plant Assembly",
+            "country": "CZ",
+            "tz": "Europe/Prague",
+            "shp": "recovering",
+            "overduePerson": "sl2",
+            "overdueMetric": "changeover",
+            "deviation": "approved",
+            "ltiAt": 11,
+            "qDone": true,
+            "todoDue": 25,
+            "todoDone": false
+          }
+        ]
+      },
+      "workspace": {
+        "slug": "{plant.slug}",
+        "name": "{plant.name}",
+        "industry": "manufacturing",
+        "country": "{plant.country}",
+        "currency": "EUR",
+        "numberStyle": "1.234,5",
+        "timeZone": "{plant.tz}",
+        "theme": "Kestrel",
+        "acceptsOffers": true,
+        "people": [
+          {
+            "id": "pm",
+            "name": "{plant.who.pm}",
+            "email": "plant-manager@{plant.slug}.kestrel-precision.invalid",
+            "role": "owner",
+            "mix": [
+              {
+                "source": "telegram",
+                "percent": 100
+              }
+            ]
+          },
+          {
+            "id": "qe",
+            "name": "{plant.who.qe}",
+            "email": "quality@{plant.slug}.kestrel-precision.invalid",
+            "role": "admin",
+            "source": "mail"
+          },
+          {
+            "id": "ml",
+            "name": "{plant.who.ml}",
+            "email": "maintenance@{plant.slug}.kestrel-precision.invalid",
+            "role": "member",
+            "source": "teams"
+          },
+          {
+            "id": "sl1",
+            "name": "{plant.who.sl1}",
+            "email": "shift-early@{plant.slug}.kestrel-precision.invalid",
+            "role": "member",
+            "source": "slack"
+          },
+          {
+            "id": "sl2",
+            "name": "{plant.who.sl2}",
+            "email": "shift-late@{plant.slug}.kestrel-precision.invalid",
+            "role": "member",
+            "mix": [
+              {
+                "source": "teams",
+                "percent": 70
+              },
+              {
+                "source": "slack",
+                "percent": 30
+              }
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "name": "Plant leadership",
+            "members": [
+              "pm",
+              "qe",
+              "ml"
+            ]
+          },
+          {
+            "name": "Shift leads",
+            "members": [
+              "sl1",
+              "sl2"
+            ]
+          }
+        ],
+        "metrics": [
+          {
+            "id": "availability",
+            "name": "Availability",
+            "unit": "percent",
+            "aggregation": "last",
+            "shape": "{plant.shp}",
+            "from": "{plant.n.avail.f}",
+            "to": "{plant.n.avail.t}",
+            "owner": "qe",
+            "source": "api",
+            "late": 0,
+            "tags": [
+              "{plant.plantTag}",
+              "{plant.process}",
+              "{plant.segment}"
+            ],
+            "workflow": "close",
+            "targets": [
+              {
+                "at": 23,
+                "value": 88
+              }
+            ],
+            "points": [
+              {
+                "at": 19,
+                "value": 70,
+                "note": "{plant.say.note1}"
+              },
+              {
+                "at": 7,
+                "value": 71,
+                "note": "{plant.say.note1}"
+              },
+              {
+                "at": 11,
+                "value": 66,
+                "note": "{plant.say.note2}"
+              }
+            ]
+          },
+          {
+            "id": "performance",
+            "name": "Performance",
+            "unit": "percent",
+            "aggregation": "last",
+            "shape": "{plant.shp}",
+            "from": "{plant.n.perf.f}",
+            "to": "{plant.n.perf.t}",
+            "owner": "qe",
+            "source": "api",
+            "tags": [
+              "{plant.plantTag}",
+              "{plant.process}",
+              "{plant.segment}"
+            ],
+            "workflow": "close"
+          },
+          {
+            "id": "quality-rate",
+            "name": "Quality rate",
+            "unit": "percent",
+            "aggregation": "last",
+            "shape": "{plant.shp}",
+            "from": "{plant.n.qual.f}",
+            "to": "{plant.n.qual.t}",
+            "owner": "qe",
+            "source": "api",
+            "tags": [
+              "{plant.plantTag}",
+              "{plant.process}",
+              "{plant.segment}"
+            ],
+            "workflow": "close"
+          },
+          {
+            "id": "oee",
+            "name": "OEE",
+            "unit": "percent",
+            "aggregation": "last",
+            "formula": "{Availability} * {Performance} * {Quality rate} / 10000",
+            "owner": "qe",
+            "tags": [
+              "{plant.plantTag}",
+              "{plant.process}"
+            ],
+            "otherNames": [
+              "Overall equipment effectiveness"
+            ]
+          },
+          {
+            "id": "scrap-rate",
+            "name": "Scrap rate",
+            "unit": "percent",
+            "polarity": "lower",
+            "aggregation": "last",
+            "shape": "{plant.shp}",
+            "from": "{plant.n.scrap.f}",
+            "to": "{plant.n.scrap.t}",
+            "owner": "qe",
+            "source": "api",
+            "tags": [
+              "{plant.plantTag}",
+              "{plant.process}",
+              "{plant.segment}"
+            ],
+            "workflow": "deviation",
+            "targets": [
+              {
+                "at": 11,
+                "value": 2
+              },
+              {
+                "at": 23,
+                "value": 2
+              }
+            ],
+            "points": [
+              {
+                "at": 15,
+                "value": 2.1,
+                "source": "mail",
+                "submittedBy": "qe",
+                "note": "{plant.say.fix}"
+              }
+            ]
+          },
+          {
+            "id": "first-pass-yield",
+            "name": "First-pass yield",
+            "unit": "percent",
+            "aggregation": "last",
+            "shape": "{plant.shp}",
+            "from": "{plant.n.fpy.f}",
+            "to": "{plant.n.fpy.t}",
+            "owner": "qe",
+            "source": "import",
+            "submittedBy": "ERP spreadsheet",
+            "late": 25,
+            "tags": [
+              "{plant.plantTag}",
+              "{plant.process}",
+              "{plant.segment}"
+            ],
+            "workflow": "close",
+            "targets": [
+              {
+                "at": 23,
+                "value": 96
+              }
+            ]
+          },
+          {
+            "id": "otif",
+            "name": "On-time-in-full to customers",
+            "unit": "percent",
+            "aggregation": "last",
+            "shape": "{plant.shp}",
+            "from": "{plant.n.otif.f}",
+            "to": "{plant.n.otif.t}",
+            "owner": "pm",
+            "source": "import",
+            "submittedBy": "ERP spreadsheet",
+            "late": 20,
+            "tags": [
+              "{plant.plantTag}",
+              "{plant.segment}"
+            ],
+            "otherNames": [
+              "OTIF"
+            ],
+            "targets": [
+              {
+                "at": 23,
+                "value": 95
+              }
+            ]
+          },
+          {
+            "id": "downtime",
+            "name": "Unplanned downtime",
+            "unit": "hours",
+            "polarity": "lower",
+            "aggregation": "sum",
+            "shape": "seasonal",
+            "from": "{plant.n.down.f}",
+            "to": "{plant.n.down.t}",
+            "owner": "ml",
+            "source": "slack",
+            "submittedBy": "sl1",
+            "enteredBy": "ml",
+            "submitters": [
+              "sl1",
+              "sl2"
+            ],
+            "late": 15,
+            "tags": [
+              "{plant.plantTag}",
+              "{plant.process}",
+              "{plant.segment}"
+            ],
+            "workflow": "close",
+            "targets": [
+              {
+                "at": 23,
+                "value": 25
+              }
+            ]
+          },
+          {
+            "id": "mttr",
+            "name": "Mean time to repair",
+            "unit": "hours",
+            "polarity": "lower",
+            "aggregation": "average",
+            "shape": "{plant.shp}",
+            "from": "{plant.n.mttr.f}",
+            "to": "{plant.n.mttr.t}",
+            "owner": "ml",
+            "source": "teams",
+            "submittedBy": "ml",
+            "submitters": [
+              "ml"
+            ],
+            "tags": [
+              "{plant.plantTag}",
+              "{plant.process}",
+              "{plant.segment}"
+            ],
+            "workflow": "close"
+          },
+          {
+            "id": "tooling-cost",
+            "name": "Tooling cost per part",
+            "unit": "currency",
+            "polarity": "lower",
+            "aggregation": "average",
+            "shape": "{plant.shp}",
+            "from": "{plant.n.tool.f}",
+            "to": "{plant.n.tool.t}",
+            "owner": "pm",
+            "source": "import",
+            "submittedBy": "ERP spreadsheet",
+            "tags": [
+              "{plant.plantTag}",
+              "{plant.process}"
+            ]
+          },
+          {
+            "id": "cycle-time",
+            "name": "Cycle time vs standard",
+            "unit": "percent",
+            "polarity": "target",
+            "aggregation": "average",
+            "shape": "{plant.shp}",
+            "from": "{plant.n.cyc.f}",
+            "to": "{plant.n.cyc.t}",
+            "owner": "sl1",
+            "source": "slack",
+            "submittedBy": "sl1",
+            "submitters": [
+              "sl1",
+              "sl2"
+            ],
+            "tags": [
+              "{plant.plantTag}",
+              "{plant.process}",
+              "{plant.segment}"
+            ],
+            "targets": [
+              {
+                "at": 23,
+                "value": 100
+              }
+            ]
+          },
+          {
+            "id": "changeover",
+            "name": "Changeover time (minutes)",
+            "unit": "number",
+            "polarity": "lower",
+            "aggregation": "average",
+            "shape": "{plant.shp}",
+            "from": "{plant.n.chg.f}",
+            "to": "{plant.n.chg.t}",
+            "owner": "sl1",
+            "source": "teams",
+            "submittedBy": "sl2",
+            "submitters": [
+              "sl1",
+              "sl2"
+            ],
+            "tags": [
+              "{plant.plantTag}",
+              "{plant.process}",
+              "{plant.segment}"
+            ],
+            "targets": [
+              {
+                "at": 23,
+                "value": 45
+              }
+            ]
+          },
+          {
+            "id": "complaints",
+            "name": "Customer complaints",
+            "unit": "number",
+            "polarity": "lower",
+            "aggregation": "sum",
+            "shape": "{plant.shp}",
+            "from": "{plant.n.cmp.f}",
+            "to": "{plant.n.cmp.t}",
+            "owner": "qe",
+            "source": "mail",
+            "submittedBy": "qe",
+            "submitters": [
+              "qe"
+            ],
+            "tags": [
+              "{plant.plantTag}",
+              "{plant.segment}"
+            ],
+            "workflow": "close",
+            "targets": [
+              {
+                "at": 23,
+                "value": 3
+              }
+            ]
+          },
+          {
+            "id": "eightd",
+            "name": "8D closure days",
+            "unit": "days",
+            "polarity": "lower",
+            "aggregation": "average",
+            "shape": "{plant.shp}",
+            "from": "{plant.n.d8.f}",
+            "to": "{plant.n.d8.t}",
+            "owner": "qe",
+            "source": "mail",
+            "submittedBy": "qe",
+            "submitters": [
+              "qe"
+            ],
+            "tags": [
+              "{plant.plantTag}",
+              "{plant.segment}"
+            ],
+            "workflow": "close",
+            "targets": [
+              {
+                "at": 23,
+                "value": 10
+              }
+            ],
+            "otherNames": [
+              "8D report closure time"
+            ]
+          },
+          {
+            "id": "lti",
+            "name": "Lost-time incidents",
+            "unit": "number",
+            "polarity": "lower",
+            "aggregation": "sum",
+            "values": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "owner": "pm",
+            "source": "mail",
+            "submittedBy": "pm",
+            "submitters": [
+              "pm"
+            ],
+            "tags": [
+              "{plant.plantTag}"
+            ],
+            "targets": [
+              {
+                "at": 23,
+                "value": 0
+              }
+            ],
+            "points": [
+              {
+                "at": "{plant.ltiAt}",
+                "value": 1,
+                "note": "{plant.say.ltiNote}"
+              }
+            ]
+          },
+          {
+            "id": "energy",
+            "name": "Energy per unit (kWh)",
+            "unit": "number",
+            "polarity": "lower",
+            "aggregation": "average",
+            "shape": "seasonal",
+            "from": "{plant.n.ener.f}",
+            "to": "{plant.n.ener.t}",
+            "owner": "ml",
+            "source": "web_form",
+            "submittedBy": "ml",
+            "submitters": [
+              "ml"
+            ],
+            "tags": [
+              "{plant.plantTag}",
+              "{plant.process}"
+            ]
+          },
+          {
+            "id": "headcount",
+            "name": "Headcount",
+            "unit": "people",
+            "aggregation": "last",
+            "shape": "steady-growth",
+            "from": "{plant.n.hc.f}",
+            "to": "{plant.n.hc.t}",
+            "owner": "pm",
+            "source": "import",
+            "submittedBy": "ERP spreadsheet",
+            "tags": [
+              "{plant.plantTag}"
+            ]
+          },
+          {
+            "id": "overtime",
+            "name": "Overtime hours",
+            "unit": "hours",
+            "polarity": "lower",
+            "aggregation": "sum",
+            "shape": "seasonal",
+            "from": "{plant.n.ot.f}",
+            "to": "{plant.n.ot.t}",
+            "owner": "pm",
+            "source": "import",
+            "submittedBy": "ERP spreadsheet",
+            "tags": [
+              "{plant.plantTag}"
+            ]
+          },
+          {
+            "id": "overdue-maintenance",
+            "name": "Open maintenance orders overdue",
+            "unit": "number",
+            "polarity": "lower",
+            "aggregation": "last",
+            "shape": "{plant.shp}",
+            "from": "{plant.n.ovd.f}",
+            "to": "{plant.n.ovd.t}",
+            "owner": "ml",
+            "source": "teams",
+            "submittedBy": "ml",
+            "submitters": [
+              "ml"
+            ],
+            "tags": [
+              "{plant.plantTag}",
+              "{plant.process}",
+              "{plant.segment}"
+            ]
+          },
+          {
+            "id": "scrap-cost",
+            "name": "Scrap cost",
+            "unit": "currency",
+            "polarity": "lower",
+            "aggregation": "sum",
+            "shape": "{plant.shp}",
+            "from": "{plant.n.scrapc.f}",
+            "to": "{plant.n.scrapc.t}",
+            "owner": "qe",
+            "source": "import",
+            "submittedBy": "ERP spreadsheet",
+            "late": 20,
+            "tags": [
+              "{plant.plantTag}",
+              "{plant.process}"
+            ],
+            "workflow": "close"
+          },
+          {
+            "id": "rework-cost",
+            "name": "Rework cost",
+            "unit": "currency",
+            "polarity": "lower",
+            "aggregation": "sum",
+            "shape": "{plant.shp}",
+            "from": "{plant.n.rework.f}",
+            "to": "{plant.n.rework.t}",
+            "owner": "qe",
+            "source": "import",
+            "submittedBy": "ERP spreadsheet",
+            "tags": [
+              "{plant.plantTag}",
+              "{plant.process}"
+            ],
+            "workflow": "close"
+          },
+          {
+            "id": "cpoq",
+            "name": "Cost of poor quality",
+            "unit": "currency",
+            "polarity": "lower",
+            "aggregation": "sum",
+            "formula": "{Scrap cost} + {Rework cost}",
+            "owner": "qe",
+            "tags": [
+              "{plant.plantTag}",
+              "{plant.process}"
+            ],
+            "otherNames": [
+              "CoPQ"
+            ]
+          }
+        ],
+        "dashboards": [
+          {
+            "name": "Plant floor",
+            "widgets": [
+              {
+                "metric": "oee",
+                "view": "gauge"
+              },
+              {
+                "metric": "scrap-rate",
+                "view": "line"
+              },
+              {
+                "metric": "otif",
+                "view": "line"
+              },
+              {
+                "metric": "downtime",
+                "view": "bars"
+              },
+              {
+                "metric": "availability",
+                "view": "line"
+              },
+              {
+                "metric": "first-pass-yield",
+                "view": "number"
+              },
+              {
+                "metric": "lti",
+                "view": "number"
+              },
+              {
+                "metric": "complaints",
+                "view": "bars"
+              },
+              {
+                "metric": "changeover",
+                "view": "line"
+              },
+              {
+                "metric": "overdue-maintenance",
+                "view": "number"
+              },
+              {
+                "metric": "cpoq",
+                "view": "bars"
+              },
+              {
+                "metric": "energy",
+                "view": "line"
+              }
+            ]
+          }
+        ],
+        "decks": [
+          {
+            "name": "Monthly plant report",
+            "widgets": [
+              {
+                "metric": "oee",
+                "view": "line"
+              },
+              {
+                "metric": "scrap-rate",
+                "view": "line"
+              },
+              {
+                "metric": "otif",
+                "view": "line"
+              },
+              {
+                "metric": "downtime",
+                "view": "bars"
+              },
+              {
+                "metric": "complaints",
+                "view": "bars"
+              },
+              {
+                "metric": "cpoq",
+                "view": "bars"
+              },
+              {
+                "metric": "lti",
+                "view": "number"
+              }
+            ]
+          }
+        ],
+        "offers": [
+          {
+            "metrics": [
+              "oee",
+              "scrap-rate",
+              "first-pass-yield",
+              "otif",
+              "downtime",
+              "mttr",
+              "complaints",
+              "eightd",
+              "lti",
+              "energy",
+              "headcount",
+              "overtime",
+              "overdue-maintenance",
+              "cpoq",
+              "tooling-cost"
+            ],
+            "to": [
+              "kp-hq"
+            ]
+          }
+        ],
+        "connectors": [
+          {
+            "kind": "crm-feed",
+            "note": "Simulated line data from the plant's MES: availability, performance, quality and scrap.",
+            "program": "MES line data export",
+            "schedule": "daily",
+            "metrics": [
+              "availability",
+              "performance",
+              "quality-rate",
+              "scrap-rate"
+            ]
+          },
+          {
+            "kind": "spreadsheet-link",
+            "note": "The ERP's monthly sheet: delivery, yield, cost, headcount and overtime.",
+            "schedule": "monthly",
+            "metrics": [
+              "otif",
+              "first-pass-yield",
+              "scrap-cost",
+              "rework-cost",
+              "tooling-cost",
+              "headcount",
+              "overtime"
+            ]
+          },
+          {
+            "kind": "teams",
+            "note": "Shift leads answer their Prompts in Teams.",
+            "schedule": "daily"
+          },
+          {
+            "kind": "slack",
+            "note": "Weekly floor digest for the shift leads.",
+            "schedule": "weekly"
+          },
+          {
+            "kind": "email",
+            "note": "Quality figures by reply, from the quality engineer.",
+            "schedule": "monthly"
+          }
+        ],
+        "feeds": [
+          {
+            "name": "MES line data (simulated)",
+            "system": "The plant's manufacturing execution system, as a demo: nothing arrives from it.",
+            "metrics": [
+              "availability",
+              "performance",
+              "quality-rate",
+              "scrap-rate"
+            ]
+          }
+        ],
+        "workflows": [
+          {
+            "id": "close",
+            "name": "Monthly close",
+            "template": "monthly-close",
+            "approvers": [
+              "pm"
+            ],
+            "dueWorkingDays": 3,
+            "asking": {
+              "days": "weekdays",
+              "hour": 7
+            }
+          },
+          {
+            "id": "deviation",
+            "name": "Deviation release",
+            "template": "approval",
+            "approvers": [
+              "pm"
+            ],
+            "dueWorkingDays": 2
+          }
+        ],
+        "standIns": [
+          {
+            "metric": "downtime",
+            "submitter": "sl1",
+            "standIn": "sl2",
+            "awayFromDay": -2,
+            "awayToDay": 14
+          }
+        ],
+        "alerts": [
+          {
+            "metric": "oee",
+            "by": "pm",
+            "kind": "below",
+            "value": 65
+          },
+          {
+            "metric": "scrap-rate",
+            "by": "pm",
+            "kind": "at_or_above",
+            "value": 4
+          },
+          {
+            "metric": "lti",
+            "by": "pm",
+            "kind": "at_or_above",
+            "value": 1,
+            "delivery": "telegram"
+          },
+          {
+            "metric": "downtime",
+            "by": "ml",
+            "kind": "share_of_target",
+            "share": 150
+          }
+        ],
+        "history": {
+          "prompts": [
+            {
+              "metric": "downtime",
+              "person": "sl1",
+              "periodsAgo": 1,
+              "askedDaysAfterEnd": 1,
+              "answeredAfterDays": 1,
+              "source": "slack"
+            },
+            {
+              "metric": "mttr",
+              "person": "ml",
+              "periodsAgo": 1,
+              "askedDaysAfterEnd": 1,
+              "answeredAfterDays": 2,
+              "source": "teams"
+            },
+            {
+              "metric": "complaints",
+              "person": "qe",
+              "periodsAgo": 1,
+              "askedDaysAfterEnd": 1,
+              "answeredAfterDays": 4,
+              "source": "mail",
+              "reminders": [
+                {
+                  "afterDays": 2,
+                  "state": "sent"
+                }
+              ]
+            },
+            {
+              "metric": "lti",
+              "person": "pm",
+              "periodsAgo": 1,
+              "askedDaysAfterEnd": 1,
+              "answeredAfterDays": 1,
+              "source": "telegram"
+            },
+            {
+              "metric": "energy",
+              "person": "ml",
+              "periodsAgo": 1,
+              "askedDaysAfterEnd": 2,
+              "answeredAfterDays": 3,
+              "source": "web_form"
+            },
+            {
+              "metric": "{plant.overdueMetric}",
+              "person": "{plant.overduePerson}",
+              "periodsAgo": 1,
+              "askedDaysAfterEnd": 1,
+              "reminders": [
+                {
+                  "afterDays": 2,
+                  "state": "sent"
+                },
+                {
+                  "afterDays": 4,
+                  "state": "skipped"
+                },
+                {
+                  "afterDays": 6,
+                  "state": "sent"
+                }
+              ]
+            }
+          ],
+          "approvals": [
+            {
+              "metric": "scrap-rate",
+              "periodsAgo": 1,
+              "approver": "pm",
+              "outcome": "{plant.deviation}",
+              "askedDaysAfterEnd": 2,
+              "comment": "{plant.say.deviationComment}"
+            },
+            {
+              "metric": "complaints",
+              "periodsAgo": 2,
+              "approver": "pm",
+              "outcome": "sent-back",
+              "askedDaysAfterEnd": 2,
+              "decidedAfterDays": 1,
+              "comment": "{plant.say.sentBack}"
+            },
+            {
+              "metric": "availability",
+              "periodsAgo": 1,
+              "approver": "pm",
+              "outcome": "approved",
+              "decidedAfterDays": 1
+            }
+          ],
+          "threads": [
+            {
+              "metric": "scrap-rate",
+              "periodsAgo": 1,
+              "kind": "question",
+              "by": "pm",
+              "to": "qe",
+              "text": "{plant.say.q}",
+              "daysAfterEnd": 3,
+              "replies": [
+                {
+                  "by": "qe",
+                  "text": "{plant.say.a}",
+                  "afterDays": 1
+                }
+              ],
+              "done": "{plant.qDone}"
+            },
+            {
+              "metric": "eightd",
+              "periodsAgo": 1,
+              "kind": "todo",
+              "by": "pm",
+              "to": "qe",
+              "text": "{plant.say.todo}",
+              "daysAfterEnd": 2,
+              "dueInDays": "{plant.todoDue}",
+              "done": "{plant.todoDone}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "slug": "kp-suppliers",
+      "name": "Kestrel Supplier Quality",
+      "industry": "manufacturing",
+      "country": "DE",
+      "currency": "EUR",
+      "numberStyle": "1.234,5",
+      "timeZone": "Europe/Berlin",
+      "theme": "Kestrel",
+      "acceptsOffers": false,
+      "people": [
+        {
+          "id": "sq",
+          "name": "Johanna Weber",
+          "email": "supplier-quality@hq.kestrel-precision.invalid",
+          "role": "owner",
+          "source": "web_form"
+        },
+        {
+          "id": "brandt",
+          "name": "Wiktor Brandt",
+          "email": "quality@brandt.kestrel-precision.invalid",
+          "role": "member",
+          "source": "mail"
+        },
+        {
+          "id": "nordholm",
+          "name": "Erik Nordholm",
+          "email": "quality@nordholm.kestrel-precision.invalid",
+          "role": "member",
+          "source": "mail"
+        },
+        {
+          "id": "alpen",
+          "name": "Sabrina Gruber",
+          "email": "quality@alpen.kestrel-precision.invalid",
+          "role": "member",
+          "source": "mail"
+        },
+        {
+          "id": "quickfit",
+          "name": "Liam Fitzgerald",
+          "email": "quality@quickfit.kestrel-precision.invalid",
+          "role": "member",
+          "source": "mail"
+        },
+        {
+          "id": "buyer",
+          "name": "Tobias Schreiber",
+          "email": "purchasing@hq.kestrel-precision.invalid",
+          "role": "member",
+          "source": "teams"
+        }
+      ],
+      "groups": [
+        {
+          "name": "Supplier quality team",
+          "members": [
+            "sq",
+            "buyer"
+          ]
+        }
+      ],
+      "metrics": [
+        {
+          "id": "ppm-brandt",
+          "name": "Defect rate in PPM, Brandt Castings",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "steady-growth",
+          "from": 220,
+          "to": 1450,
+          "owner": "brandt",
+          "source": "mail",
+          "submittedBy": "brandt",
+          "submitters": [
+            "brandt"
+          ],
+          "late": 40,
+          "workflow": "supplier-close",
+          "tags": [
+            "Supplier",
+            "Brandt Castings"
+          ],
+          "targets": [
+            {
+              "at": 23,
+              "value": 500
+            }
+          ],
+          "otherNames": [
+            "Supplier PPM"
+          ]
+        },
+        {
+          "id": "otif-brandt",
+          "name": "Delivery on time and in full, Brandt Castings",
+          "unit": "percent",
+          "aggregation": "last",
+          "shape": "steady-growth",
+          "from": 94,
+          "to": 79,
+          "owner": "brandt",
+          "source": "mail",
+          "submittedBy": "brandt",
+          "submitters": [
+            "brandt"
+          ],
+          "late": 40,
+          "workflow": "supplier-close",
+          "tags": [
+            "Supplier",
+            "Brandt Castings"
+          ],
+          "targets": [
+            {
+              "at": 23,
+              "value": 95
+            }
+          ]
+        },
+        {
+          "id": "ppm-nordholm",
+          "name": "Defect rate in PPM, Nordholm Stahl",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "flat",
+          "from": 38,
+          "to": 31,
+          "owner": "nordholm",
+          "source": "mail",
+          "submittedBy": "nordholm",
+          "submitters": [
+            "nordholm"
+          ],
+          "late": 0,
+          "workflow": "supplier-close",
+          "tags": [
+            "Supplier",
+            "Nordholm Stahl"
+          ],
+          "targets": [
+            {
+              "at": 23,
+              "value": 500
+            }
+          ],
+          "otherNames": [
+            "Supplier PPM"
+          ]
+        },
+        {
+          "id": "otif-nordholm",
+          "name": "Delivery on time and in full, Nordholm Stahl",
+          "unit": "percent",
+          "aggregation": "last",
+          "shape": "flat",
+          "from": 98,
+          "to": 98.5,
+          "owner": "nordholm",
+          "source": "mail",
+          "submittedBy": "nordholm",
+          "submitters": [
+            "nordholm"
+          ],
+          "late": 0,
+          "workflow": "supplier-close",
+          "tags": [
+            "Supplier",
+            "Nordholm Stahl"
+          ],
+          "targets": [
+            {
+              "at": 23,
+              "value": 95
+            }
+          ]
+        },
+        {
+          "id": "ppm-alpen",
+          "name": "Defect rate in PPM, Alpenpolymer",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "volatile",
+          "from": 180,
+          "to": 210,
+          "owner": "alpen",
+          "source": "mail",
+          "submittedBy": "alpen",
+          "submitters": [
+            "alpen"
+          ],
+          "late": 15,
+          "workflow": "supplier-close",
+          "tags": [
+            "Supplier",
+            "Alpenpolymer"
+          ],
+          "targets": [
+            {
+              "at": 23,
+              "value": 500
+            }
+          ],
+          "otherNames": [
+            "Supplier PPM"
+          ]
+        },
+        {
+          "id": "otif-alpen",
+          "name": "Delivery on time and in full, Alpenpolymer",
+          "unit": "percent",
+          "aggregation": "last",
+          "shape": "volatile",
+          "from": 95,
+          "to": 94,
+          "owner": "alpen",
+          "source": "mail",
+          "submittedBy": "alpen",
+          "submitters": [
+            "alpen"
+          ],
+          "late": 15,
+          "workflow": "supplier-close",
+          "tags": [
+            "Supplier",
+            "Alpenpolymer"
+          ],
+          "targets": [
+            {
+              "at": 23,
+              "value": 95
+            }
+          ]
+        },
+        {
+          "id": "ppm-quickfit",
+          "name": "Defect rate in PPM, Quickfit Fasteners",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "steady-growth",
+          "from": 90,
+          "to": 70,
+          "owner": "quickfit",
+          "source": "mail",
+          "submittedBy": "quickfit",
+          "submitters": [
+            "quickfit"
+          ],
+          "late": 10,
+          "workflow": "supplier-close",
+          "tags": [
+            "Supplier",
+            "Quickfit Fasteners"
+          ],
+          "targets": [
+            {
+              "at": 23,
+              "value": 500
+            }
+          ],
+          "otherNames": [
+            "Supplier PPM"
+          ]
+        },
+        {
+          "id": "otif-quickfit",
+          "name": "Delivery on time and in full, Quickfit Fasteners",
+          "unit": "percent",
+          "aggregation": "last",
+          "shape": "steady-growth",
+          "from": 93,
+          "to": 96,
+          "owner": "quickfit",
+          "source": "mail",
+          "submittedBy": "quickfit",
+          "submitters": [
+            "quickfit"
+          ],
+          "late": 10,
+          "workflow": "supplier-close",
+          "tags": [
+            "Supplier",
+            "Quickfit Fasteners"
+          ],
+          "targets": [
+            {
+              "at": 23,
+              "value": 95
+            }
+          ]
+        },
+        {
+          "id": "sq-8d-open",
+          "name": "Open supplier 8Ds",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "steady-growth",
+          "from": 2,
+          "to": 5,
+          "owner": "sq",
+          "source": "web_form",
+          "submittedBy": "sq",
+          "tags": [
+            "Supplier"
+          ]
+        },
+        {
+          "id": "sq-audits-overdue",
+          "name": "Supplier audits overdue",
+          "unit": "number",
+          "polarity": "lower",
+          "aggregation": "last",
+          "shape": "flat",
+          "from": 1,
+          "to": 2,
+          "owner": "sq",
+          "source": "web_form",
+          "submittedBy": "sq",
+          "tags": [
+            "Supplier"
+          ]
+        }
+      ],
+      "dashboards": [
+        {
+          "name": "Supplier scorecard",
+          "widgets": [
+            {
+              "metric": "ppm-brandt",
+              "view": "line"
+            },
+            {
+              "metric": "ppm-nordholm",
+              "view": "line"
+            },
+            {
+              "metric": "ppm-alpen",
+              "view": "line"
+            },
+            {
+              "metric": "ppm-quickfit",
+              "view": "line"
+            },
+            {
+              "metric": "otif-brandt",
+              "view": "number"
+            },
+            {
+              "metric": "otif-nordholm",
+              "view": "number"
+            },
+            {
+              "metric": "otif-alpen",
+              "view": "number"
+            },
+            {
+              "metric": "otif-quickfit",
+              "view": "number"
+            },
+            {
+              "metric": "sq-8d-open",
+              "view": "number"
+            }
+          ]
+        }
+      ],
+      "shares": [
+        {
+          "metric": "ppm-brandt",
+          "group": "Supplier quality team"
+        },
+        {
+          "metric": "otif-brandt",
+          "group": "Supplier quality team"
+        },
+        {
+          "metric": "ppm-nordholm",
+          "group": "Supplier quality team"
+        },
+        {
+          "metric": "otif-nordholm",
+          "group": "Supplier quality team"
+        },
+        {
+          "metric": "ppm-alpen",
+          "group": "Supplier quality team"
+        },
+        {
+          "metric": "otif-alpen",
+          "group": "Supplier quality team"
+        },
+        {
+          "metric": "ppm-quickfit",
+          "group": "Supplier quality team"
+        },
+        {
+          "metric": "otif-quickfit",
+          "group": "Supplier quality team"
+        },
+        {
+          "metric": "sq-8d-open",
+          "person": "buyer"
+        },
+        {
+          "metric": "sq-audits-overdue",
+          "person": "buyer"
+        },
+        {
+          "dashboard": "Supplier scorecard",
+          "group": "Supplier quality team"
+        }
+      ],
+      "offers": [
+        {
+          "metrics": [
+            "ppm-brandt",
+            "otif-brandt",
+            "ppm-nordholm",
+            "otif-nordholm",
+            "ppm-alpen",
+            "otif-alpen",
+            "ppm-quickfit",
+            "otif-quickfit",
+            "sq-8d-open"
+          ],
+          "to": [
+            "kp-machining",
+            "kp-moulding",
+            "kp-assembly",
+            "kp-hq"
+          ]
+        }
+      ],
+      "connectors": [
+        {
+          "kind": "email",
+          "note": "Suppliers answer their monthly quality and delivery questions by replying to the email.",
+          "schedule": "monthly",
+          "metrics": [
+            "ppm-brandt",
+            "otif-brandt",
+            "ppm-nordholm",
+            "otif-nordholm",
+            "ppm-alpen",
+            "otif-alpen",
+            "ppm-quickfit",
+            "otif-quickfit"
+          ]
+        }
+      ],
+      "workflows": [
+        {
+          "id": "supplier-close",
+          "name": "Supplier figures check",
+          "template": "approval",
+          "approvers": [
+            "sq"
+          ],
+          "dueWorkingDays": 5
+        }
+      ],
+      "standIns": [
+        {
+          "metric": "ppm-nordholm",
+          "submitter": "nordholm",
+          "standIn": "sq",
+          "awayFromDay": 3,
+          "awayToDay": 25
+        }
+      ],
+      "alerts": [
+        {
+          "metric": "ppm-brandt",
+          "by": "sq",
+          "kind": "at_or_above",
+          "value": 500
+        },
+        {
+          "metric": "ppm-nordholm",
+          "by": "sq",
+          "kind": "at_or_above",
+          "value": 500
+        },
+        {
+          "metric": "ppm-alpen",
+          "by": "sq",
+          "kind": "at_or_above",
+          "value": 500
+        },
+        {
+          "metric": "ppm-quickfit",
+          "by": "sq",
+          "kind": "at_or_above",
+          "value": 500
+        }
+      ],
+      "history": {
+        "prompts": [
+          {
+            "metric": "ppm-brandt",
+            "person": "brandt",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 11,
+            "source": "mail",
+            "reminders": [
+              {
+                "afterDays": 3,
+                "state": "sent"
+              },
+              {
+                "afterDays": 7,
+                "state": "sent"
+              }
+            ]
+          },
+          {
+            "metric": "ppm-brandt",
+            "person": "brandt",
+            "periodsAgo": 0,
+            "askedDaysAfterEnd": 1,
+            "reminders": [
+              {
+                "afterDays": 3,
+                "state": "sent"
+              },
+              {
+                "afterDays": 7,
+                "state": "sent"
+              }
+            ]
+          },
+          {
+            "metric": "ppm-nordholm",
+            "person": "nordholm",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 1,
+            "source": "mail"
+          },
+          {
+            "metric": "otif-alpen",
+            "person": "alpen",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 3,
+            "source": "mail"
+          },
+          {
+            "metric": "ppm-quickfit",
+            "person": "quickfit",
+            "periodsAgo": 1,
+            "askedDaysAfterEnd": 1,
+            "answeredAfterDays": 2,
+            "source": "mail"
+          }
+        ],
+        "approvals": [
+          {
+            "metric": "ppm-brandt",
+            "periodsAgo": 1,
+            "approver": "sq",
+            "outcome": "sent-back",
+            "askedDaysAfterEnd": 12,
+            "decidedAfterDays": 1,
+            "comment": "The figure does not include the second casting batch. Please send the full month."
+          },
+          {
+            "metric": "ppm-nordholm",
+            "periodsAgo": 1,
+            "approver": "sq",
+            "outcome": "approved",
+            "askedDaysAfterEnd": 2,
+            "decidedAfterDays": 1
+          }
+        ],
+        "threads": [
+          {
+            "metric": "ppm-brandt",
+            "periodsAgo": 0,
+            "kind": "question",
+            "by": "sq",
+            "to": "brandt",
+            "text": "Porosity is behind most of the rejects again. What did the furnace service change?",
+            "daysAfterEnd": 4,
+            "replies": [
+              {
+                "by": "brandt",
+                "text": "We are checking the degassing step and will send an 8D report.",
+                "afterDays": 3
+              }
+            ],
+            "done": false
+          },
+          {
+            "metric": "otif-brandt",
+            "periodsAgo": 1,
+            "kind": "todo",
+            "by": "sq",
+            "to": "brandt",
+            "text": "Send the corrective action plan for late castings",
+            "daysAfterEnd": 2,
+            "dueInDays": 3,
+            "done": false
+          }
+        ]
+      }
+    }
+  ]
+}
