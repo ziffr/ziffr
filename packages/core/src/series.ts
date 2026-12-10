@@ -3,7 +3,7 @@
 // references (derived.test.ts) without a database. workspace-data.ts loads the observations and calls this.
 import { combined, targetOver } from "./display-periods";
 import { evaluate, formulaInputs, inputsProblem, targetInputs, targetReader, usesPrevious } from "./formula";
-import { isLonger, JANUARY, ownedStarts, owningStart, periodEnd, shiftPeriod, type YearStart } from "./periods";
+import { isLonger, JANUARY, ownedStarts, owningStart, periodEnd, periodStart, shiftPeriod, type YearStart } from "./periods";
 import { totalSeries, type TotalsRead } from "./totals";
 import type { Metric, Observation, Point } from "./types";
 
@@ -91,4 +91,14 @@ function combinedInto(period: Metric["period"], from: Metric["period"], aggregat
     if (value !== undefined) out.set(span, value);
   }
   return out;
+}
+
+/** The window to read the inputs of `metrics` in: the one asked for, widened to whole periods where a Derived Metric is counted by a longer period than its inputs (spec 0108). */
+export function widenedWindow(metrics: readonly Metric[], window: { from?: string | null; to?: string | null }, yearStart: YearStart): { from?: string | null; to?: string | null } {
+  const longest = metrics.filter((m) => m.formula && !m.total && formulaInputs(m.formula).some((s) => metrics.find((x) => x.slug === s && isLonger(m.period, x.period)))).map((m) => m.period).sort((a, b) => (isLonger(a, b) ? -1 : 1))[0];
+  if (!longest || (!window.from && !window.to)) return window;
+  return {
+    from: window.from ? shiftPeriod(periodStart(window.from, longest, yearStart), "week", -1) : window.from,
+    to: window.to ? shiftPeriod(periodEnd(periodStart(window.to, longest, yearStart), longest), "week", 1) : window.to,
+  };
 }

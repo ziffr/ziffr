@@ -117,9 +117,18 @@ export function countsIn(period: string, own: Span, start: string, end: string):
 export function valueOver(slug: string, start: string, end: string, resolve: Resolver, expected: number): number | undefined {
   const r = resolve(slug);
   if (!r) return undefined;
+  // One period asked for by its first day (start = end, as Comparisons and the formula tree do): a week is counted by its fourth
+  // day (spec 0108 rule 7), so the range that holds just it runs to there.
+  return valueWithin(slug, start, start === end ? countDay(end, r.metric.period) : end, resolve, expected);
+}
+
+// valueOver for a range whose end is a day, as the Display Periods cut a span: a period counts when the day it counts by is inside.
+function valueWithin(slug: string, start: string, end: string, resolve: Resolver, expected: number): number | undefined {
+  const r = resolve(slug);
+  if (!r) return undefined;
   const { metric, points } = r;
-  // One period asked for by its first day (start = end), as a formula that reaches back does: its own periods are the only ones it has.
-  const single = start === end;
+  // One period, as a formula that reaches back asks for: its own periods are the only ones it has.
+  const single = end === countDay(start, metric.period);
   // A Derived Metric whose inputs cannot be combined (one is Derived itself, or another period) has no value, and no
   // formula is ever followed from one Derived Metric to another: nothing can recurse, whatever is stored.
   if (byFormula(metric) && inputsProblem(metric, formulaInputs(metric.formula).flatMap((s) => resolve(s)?.metric ?? []))) return undefined;
@@ -132,8 +141,8 @@ export function valueOver(slug: string, start: string, end: string, resolve: Res
     // A week is counted by its fourth day (spec 0108 rule 7), so the range that holds just it runs to there.
     const upTo = (day: string) => countDay(day, metric.period);
     for (const input of formulaInputs(metric.formula)) {
-      const now = valueOver(input, start, upTo(start), resolve, expected);
-      const was = valueOver(input, earlier, upTo(earlier), resolve, expected);
+      const now = valueWithin(input, start, upTo(start), resolve, expected);
+      const was = valueWithin(input, earlier, upTo(earlier), resolve, expected);
       if (now !== undefined) vars[input] = now;
       if (was !== undefined) before[input] = was;
     }
@@ -152,7 +161,7 @@ export function valueOver(slug: string, start: string, end: string, resolve: Res
     for (const input of formulaInputs(metric.formula)) {
       const inMetric = resolve(input)?.metric;
       const count = longer && inMetric ? periodCount(inMetric.period, range[0], range[1], r.aim?.yearStart ?? JANUARY) : expected;
-      const v = valueOver(input, range[0], range[1], resolve, count);
+      const v = valueWithin(input, range[0], range[1], resolve, count);
       // Stryker disable next-line ConditionalExpression: `evaluate` gives none for a formula missing an input too; this only stops early.
       if (v === undefined) return undefined;
       vars[input] = v;
@@ -256,6 +265,13 @@ export function seriesBy(metric: Metric, resolve: Resolver, display: Span, opts:
     let end = last;
     if (anchor) end = shiftPeriod(countDay(opts.alignTo!, own), display, periodsBetween(anchor, start, display));
     else if (atLatest) end = countDay(latest!, own);
+    // A Derived Metric over shorter inputs has no value for a period still running (spec 0108): the span today is in counts only
+    // up to its last finished period, and not at all when it has none yet, whatever the input days say.
+    if (toDate && byFormula(metric) && inputOwn !== own) {
+      const finished = latest === undefined ? undefined : countDay(latest, own);
+      if (finished === undefined || finished < start) continue;
+      if (finished < end) end = finished;
+    }
     const inSpan = points.filter((p) => countsIn(p.period, own, start, end));
     const expected = periodCount(own, start, end, ys);
     // A span with a Condensed Value in it combines parts, values and Condensed Values alike, so the number is the one
@@ -263,7 +279,7 @@ export function seriesBy(metric: Metric, resolve: Resolver, display: Span, opts:
     const inside = condensed.filter((c) => periodStart(c.period, display, ys) === start);
     if (inside.some((c) => c.periodEnd > end)) continue;
     const parts: Part[] = inside.length ? [...inSpan.map(partOfPoint), ...inside.map(partOfCondensed)].sort((a, b) => a.period.localeCompare(b.period)) : [];
-    const value = inside.length ? valueOfParts(metric.aggregation, parts, expected) : byFormula(metric) ? valueOver(metric.slug, start, end, resolve, expected) : combined(metric.aggregation, inSpan, expected);
+    const value = inside.length ? valueOfParts(metric.aggregation, parts, expected) : byFormula(metric) ? valueWithin(metric.slug, start, end, resolve, expected) : combined(metric.aggregation, inSpan, expected);
     if (value === undefined) continue;
     // Every value in the span lies on or before its cut (a span to date is cut at the latest value), so `inSpan`
     // is what it holds; a Derived Metric holds what the input with the fewest values holds.

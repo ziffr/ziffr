@@ -5,7 +5,7 @@ import { withoutRound } from "./approval-takers";
 import { openRow, openRows } from "./sealed-columns";
 import { workspaceCipher } from "./workspace-keys";
 import { formulaInputs, targetInputs } from "./formula";
-import { buildSeries } from "./series";
+import { buildSeries, widenedWindow } from "./series";
 import { yearStartOf } from "./fiscal-year";
 import { workspaceToday } from "./workspace-clock";
 import { withheldDerived } from "./derived-owner";
@@ -13,7 +13,7 @@ import { asTotals, totalParts } from "./total-parts";
 import type { TotalsRead, TotalsReader } from "./totals";
 import { normalizeMetric } from "./metric-row";
 import { nestRows } from "./breakdown-parts";
-import { isLonger, periodEnd, periodStart, shiftPeriod, type YearStart } from "./periods";
+import type { YearStart } from "./periods";
 import type { Action, BreakdownRow, Metric, Observation, Point } from "./types";
 
 /** Plotted series per Metric, computed from observations (series.ts). */
@@ -284,14 +284,4 @@ export async function getBreakdowns(ws: string, metricIds: number[], window: { f
     (out[r.metric_id] ??= {})[r.period_start] = nestRows(r.rows.map((b) => openRow(cipher, "breakdown_rows", b)).filter((b) => typeof b.value === "number").map((b) => ({ id: b.id, parent_id: b.parent_id ?? null, label: b.label || "–", value: b.value as number })));
   }
   return out;
-}
-
-/** The window to read the inputs of `metrics` in: the one asked for, widened to whole periods where a Derived Metric is counted by a longer period than its inputs (spec 0108). */
-export function widenedWindow(metrics: readonly Metric[], window: { from?: string | null; to?: string | null }, yearStart: YearStart): { from?: string | null; to?: string | null } {
-  const longest = metrics.filter((m) => m.formula && !m.total && formulaInputs(m.formula).some((s) => metrics.find((x) => x.slug === s && isLonger(m.period, x.period)))).map((m) => m.period).sort((a, b) => (isLonger(a, b) ? -1 : 1))[0];
-  if (!longest || (!window.from && !window.to)) return window;
-  return {
-    from: window.from ? shiftPeriod(periodStart(window.from, longest, yearStart), "week", -1) : window.from,
-    to: window.to ? shiftPeriod(periodEnd(periodStart(window.to, longest, yearStart), longest), "week", 1) : window.to,
-  };
 }

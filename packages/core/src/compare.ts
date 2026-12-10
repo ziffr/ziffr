@@ -1,7 +1,7 @@
 // The comparison engine (GLOSSARY: Comparison, Attainment, Aggregation). Pure: no server or React code,
 // so dashboards, decks, the Metric page, History and the PowerPoint export all compute the same numbers.
 import { combines, latestOfEach, seriesBy, valueOver, type DisplayPoint, type Resolver } from "./display-periods";
-import { periodEnd, periodLabel, periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
+import { countDay, periodEnd, periodLabel, periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
 import type { Metric, Period, Point } from "./types";
 import { compactValue, formatNumber, formatPercent } from "./format";
 import type { NumberStyle } from "./number-style";
@@ -84,7 +84,7 @@ export function compare(metric: Metric, resolve: Resolver, opts: { keys?: Compar
     } else {
       if (!combinable) return { ...base, available: false, reason: `${metric.name} does not combine into longer periods` };
       const g = grain!;
-      const gStart = periodStart(last.period, g, ys);
+      const gStart = periodStart(countDay(last.period, P), g, ys);
       let s: string;
       let points: DisplayPoint[];
       if (opts.full) {
@@ -105,7 +105,7 @@ export function compare(metric: Metric, resolve: Resolver, opts: { keys?: Compar
         points = r.points;
       }
       const ps = shiftPeriod(s, g, -1);
-      prev = [firstIn(ps), lastBy(opts.full ? periodEnd(ps, g) : shiftPeriod(last.period, g, -1))];
+      prev = [firstIn(ps), lastBy(opts.full ? periodEnd(ps, g) : shiftPeriod(countDay(last.period, P), g, -1))];
       const at = (start: string) => points.find((p) => p.period === start)?.value;
       return result(base, at(s), at(ps), cur, prev);
     }
@@ -116,11 +116,13 @@ export function compare(metric: Metric, resolve: Resolver, opts: { keys?: Compar
   // A span named by the Metric periods it counts: from the first that starts in it to the one its cut falls in, so a
   // weekly Metric's month reads "Week of 2 Nov to Week of 30 Nov", never a week starting on the 1st.
   function firstIn(start: string): string {
-    const p = periodStart(start, P, ys);
-    return p === start ? p : shiftPeriod(p, P, 1);
+    // A week is counted in the span holding most of its days (spec 0108 rule 7): the first one is the one whose fourth day is on or after the start.
+    const lo = P === "week" ? shiftPeriod(start, "day", -3) : start;
+    const p = periodStart(lo, P, ys);
+    return p >= lo ? p : shiftPeriod(p, P, 1);
   }
   function lastBy(day: string): string {
-    return periodStart(day, P, ys);
+    return periodStart(P === "week" ? shiftPeriod(day, "day", -3) : day, P, ys);
   }
 
   function result(base: { key: CompareKey; label: string }, current: number | undefined, previous: number | undefined, cur: [string, string], prev: [string, string]): Comparison {

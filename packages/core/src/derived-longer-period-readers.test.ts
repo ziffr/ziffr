@@ -5,8 +5,7 @@ import { describe, expect, it } from "vitest";
 import { seriesBy, resolverFrom } from "./display-periods";
 import { offeredPeriodProblem } from "./derived-offered";
 import { periodStart, ownedStarts } from "./periods";
-import { buildSeries } from "./series";
-import { widenedWindow } from "./workspace-data";
+import { buildSeries, widenedWindow } from "./series";
 import { retentionPlan } from "./retention-rules";
 import { metric } from "./test/fixtures";
 import type { Metric, Observation, Point } from "./types";
@@ -90,5 +89,43 @@ describe("a week Metric condensed into months", () => {
   it("lists the weeks a month counts by Thursday", () => {
     expect(ownedStarts("2025-09-01", "week", "month", 1)).toEqual(["2025-09-01", "2025-09-08", "2025-09-15", "2025-09-22"]);
     expect(periodStart("2025-09-29", "month", 1)).toBe("2025-09-01");
+  });
+});
+
+describe("one week asked for by its Monday (Comparisons, the formula tree)", () => {
+  const wk = metric({ id: 1, slug: "orders", period: "week", aggregation: "sum" });
+  const weeks = (from: string, values: number[]): Point[] => values.map((value, i) => ({ period: day(i * 7, from), value }));
+  const resolve = resolverFrom([wk], { orders: weeks("2025-11-24", [10, 20, 30, 40]) });
+  it("finds a plain weekly value, as valueOver for the formula tree", async () => {
+    const { valueOver } = await import("./display-periods");
+    expect(valueOver("orders", "2025-12-01", "2025-12-01", resolve, 1)).toBe(20);
+  });
+  it("compares a week with the one before and, 52 weeks back, the year before", async () => {
+    const { compare } = await import("./compare");
+    const long = resolverFrom([wk], { orders: weeks("2025-01-06", Array.from({ length: 60 }, (_, i) => i + 1)) });
+    const [prev, yoy] = compare(wk, long, { yearStart: 1, keys: ["prev", "yoy"] });
+    expect(prev).toMatchObject({ available: true, current: 60, previous: 59 });
+    expect(yoy).toMatchObject({ available: true, current: 60, previous: 8 });
+  });
+  it("compares the month to date by the month most of the week's days are in", async () => {
+    const { compare } = await import("./compare");
+    // The week of 30 March 2026 counts in April: April so far (to the week of 6 April) is 5 + 6, against March up to the same point, its first week.
+    const r = resolverFrom([wk], { orders: weeks("2026-03-02", [1, 2, 3, 4, 5, 6]) });
+    const [mom] = compare(wk, r, { yearStart: 1, keys: ["mom"] });
+    expect(mom).toMatchObject({ available: true, current: 11, previous: 1 });
+  });
+});
+
+describe("a week Derived Metric over days, running week", () => {
+  const rev = metric({ id: 1, slug: "rev", period: "day", aggregation: "sum" });
+  const net = metric({ id: 2, slug: "net", period: "week", formula: "{rev}", aggregation: "none" });
+  it("does not count the week still running toward its month, with or without a finished week", () => {
+    // Today is Thursday 5 March 2026: days of the week of 2 March are 4 of 7, but the week is not over.
+    const built = buildSeries([rev, net], daily(rev, "2026-03-02", 4, 1), undefined, undefined, 1, "2026-03-05");
+    const r = resolverFrom([rev, net], { rev: built.rev, net: built.net });
+    const shown = seriesBy(net, r, "month", { yearStart: 1, today: "2026-03-05" });
+    expect(shown.ok && shown.points).toEqual([]);
+    const aligned = seriesBy(net, r, "month", { yearStart: 1, today: "2026-03-05", alignTo: "2026-03-02" });
+    expect(aligned.ok && aligned.points).toEqual([]);
   });
 });
