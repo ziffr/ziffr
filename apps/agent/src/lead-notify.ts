@@ -4,7 +4,9 @@
 // letters/digits/dot/hyphen domain. Logs and errors never carry an address or message text.
 import type { DatabaseSync } from "node:sqlite";
 import { oneLine, type MailTransport } from "./lead-digest.ts";
+import { logoAttachment } from "./booking-mail.ts";
 import { MAX_NOTE_CHARS } from "./leads.ts";
+import { instantHtml } from "./owner-mail-html.ts";
 import { runBurnAlerts, type SpendSettings } from "./spend.ts";
 
 /** How the notifier behaves: the flood limit per rolling hour. */
@@ -23,7 +25,7 @@ export function subjectDomain(email: string): string {
 const stamp = (ms: number): string => new Date(ms).toISOString().replace("T", " ").slice(0, 16) + " UTC";
 
 /** The subject and plain-text body for one lead. */
-export function renderInstant(r: Row): { subject: string; text: string } {
+export function renderInstant(r: Row): { subject: string; text: string; html: string } {
   const kind = r.email_kind === "business" ? "business address" : r.email_kind === "free_mail" ? "free mail address" : "address type unknown";
   const consent = r.purpose === "stay_in_touch"
     ? `yes (consent sentence ${oneLine(r.consent_id, 60) || "unknown"}, at ${r.consent_ts ? stamp(r.consent_ts) : "unknown time"})` : "no (asked for a follow-up only)";
@@ -36,7 +38,8 @@ export function renderInstant(r: Row): { subject: string; text: string } {
   if (note) out.push(`Note: ${note}`);
   out.push("", "To delete everything about this address: pnpm --filter @ziffr/agent leads:forget <the address above>",
     "The daily summary will still list this lead.", "", "Sent by the Ziffr Sales Agent notify service. It never writes to visitors.");
-  return { subject: `New Ziffr chat lead: ${subjectDomain(r.email)}`, text: out.join("\n") + "\n" };
+  const html = instantHtml({ ts: r.ts, purpose: r.purpose, email: oneLine(r.email, 254), kind: r.email_kind, consentId: oneLine(r.consent_id, 60) || null, note, language: r.language ? oneLine(r.language, 20) : null, when: stamp(r.ts) });
+  return { subject: `New Ziffr chat lead: ${subjectDomain(r.email)}`, text: out.join("\n") + "\n", html };
 }
 
 /** Result of one pass: mails sent, leads left to the digest by the flood guard, and whether a send failed. */
@@ -68,8 +71,8 @@ export function createNotifier(db: DatabaseSync, transport: MailTransport, cfg: 
       try {
         for (const r of rows.slice(0, room)) {
           if (Number(claim.run(nowMs, r.id).changes) !== 1) continue;
-          const { subject, text } = renderInstant(r);
-          try { await transport.sendMail({ from: cfg.from, to: cfg.to, subject, text }); }
+          const { subject, text, html } = renderInstant(r);
+          try { await transport.sendMail({ from: cfg.from, to: cfg.to, subject, text, html, attachments: [logoAttachment()] }); }
           catch (e) { try { db.prepare("UPDATE leads SET instant_state = 'retry' WHERE id = ? AND instant_state = 'sending'").run(r.id); } catch { /* stale release frees it */ } throw e; }
           res.sent++;
           try { mark.run(nowMs, "sent", r.id); } catch { console.warn("lead-notify: mail sent but could not be marked; the claim stays to avoid a duplicate"); }
