@@ -102,7 +102,7 @@ export function splitAt(points: Point[], span: Span, date: string): Split | null
 }
 
 /** A period's value held exactly, for the straight line. */
-type Row = { period: string; y: Fraction };
+export type Row = { period: string; y: Fraction };
 
 /** A yearly pattern is read year on year only where the typical miss of the year-on-year change is well below the plain trend's: twice
  * the squared miss of the year-on-year line is less than the squared miss of the straight line. Why 2: a Metric with no pattern has a
@@ -149,12 +149,14 @@ function lineResiduals(rows: Row[], span: Span): { at: number; miss: Fraction }[
 }
 
 /** Whether the values before the date have a yearly pattern that the ratio of means squares (see `SEASON_BAR`) passes `bar` for, exactly. */
-function seasonTold(before: Row[], span: Span, bar: number): boolean {
+export function seasonTold(before: Row[], span: Span, bar: number): boolean {
   const length = SEASON_LENGTH[span];
   const groups = new Map<number, Fraction[]>();
   for (const { at, miss } of lineResiduals(before, span)) groups.set(at % length, [...(groups.get(at % length) ?? []), miss]);
   const [k, n] = [groups.size, before.length];
-  if (k < 2 || n - k < SEASON_DOF) return false;
+  // Stryker disable next-line ConditionalExpression: with one position its group is every miss, which sum to 0, so `between` is 0 and the check below returns false too.
+  if (k < 2) return false;
+  if (n - k < SEASON_DOF) return false;
   // The misses sum to 0, so the positions' means account for the sum over positions of (sum of misses)² ÷ count; the rest is within them.
   const between = total([...groups.values()].map((g) => div(mul(total(g), total(g)), whole(g.length))));
   const within = sub(total([...groups.values()].flat().map((m) => mul(m, m))), between);
@@ -208,7 +210,8 @@ export function afterDate(points: Point[], span: Span, date: string): AfterDate 
   if (!year) {
     const fit = line(before, after, span, null);
     // A pattern too faint to read year on year but too plain to ignore: the plain reading stands, with no claim (`SEASON_MAYBE`).
-    return fit.ok && SEASON_LENGTH[span] > 1 && seasonTold(before, span, SEASON_MAYBE) ? { ...fit, maybe: true } : fit;
+    // (A span of one period a year has one position in the year, which `seasonTold` never tells a pattern by.)
+    return fit.ok && seasonTold(before, span, SEASON_MAYBE) ? { ...fit, maybe: true } : fit;
   }
   const fit = line(year.before, year.after, span, year.base);
   return fit.ok ? { ...fit, unmatched: year.unmatched } : fit;
