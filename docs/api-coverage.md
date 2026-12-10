@@ -107,6 +107,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `refreshPackStatuses` (pack-draft-publish.ts): asks about a creator's own drafts as My Packs opens (spec 0073); no Access Key reaches a draft
 - `packDraftOptions` (pack-draft-items.ts): what a person may put into a Pack Draft, offered at the Packs page (spec 0073); no Access Key reaches a draft
 - `draftWidgetOptions` (pack-draft-widgets.ts): the widgets `packDraftOptions` offers a draft's creator at the Packs page (spec 0073); no Access Key reaches a draft
+- `savedWidgetTemplates` (pack-draft-widgets.ts): the saved Widget Templates a Pack draft may take, read for a draft its creator changes at the Packs page (spec 0073); no Access Key reaches a draft
 - `draftWidgetRow` (pack-draft-widgets.ts): one picked widget, read for a draft its creator changes at the Packs page (spec 0073); no Access Key reaches a draft
 - `widgetAsTemplate` (templates.ts): a widget read as a Widget Template for a Pack Draft, in memory (spec 0073); no Access Key reaches a draft
 - `createPackDraftFromWorkspace` (pack-draft-items.ts): a person picks what goes into a Pack Draft at the Packs page (spec 0073); no Access Key reaches a draft

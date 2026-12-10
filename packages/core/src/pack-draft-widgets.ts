@@ -11,6 +11,7 @@ import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
 import type { PackTemplateRow, PackWidgetBody } from "./pack-export";
 import { openRows } from "./sealed-columns";
+import { packSafeTemplates } from "./template-offered";
 import { fitsWidgetTemplate, widgetAsTemplate } from "./templates";
 import type { Metric, Slot, Widget } from "./types";
 import { widgetMetricIds } from "./widget-metrics";
@@ -46,7 +47,9 @@ type Saved = { id: number; name: string; description: string; view: string; slot
 export async function savedWidgetTemplates(actor: Actor, seen: ReadonlyMap<number, Metric>): Promise<Saved[]> {
   const { data, error } = await db().from("team_templates").select("id, name, description, view, slots, body, w, h").eq("workspace_id", actor.workspaceId).eq("kind", "widget").is("pack_install_id", null);
   if (error) throw error;
-  return ((data ?? []) as Saved[]).filter((t) => (TEMPLATE_VIEWS as readonly string[]).includes(t.view) && t.slots.length > 0 && t.slots.every((s) => (s.exampleIds ?? []).every((id) => seen.has(id))));
+  // A template made from an Offered Metric goes to a Pack only while its Offers still reach beyond the members (asked again here, not taken from the save).
+  const safe = await packSafeTemplates(actor, (data ?? []) as Saved[]);
+  return safe.filter((t) => (TEMPLATE_VIEWS as readonly string[]).includes(t.view) && t.slots.length > 0 && t.slots.every((s) => (s.exampleIds ?? []).every((id) => seen.has(id))));
 }
 
 /** One widget as a row a Pack is made from, with what it cannot keep. Forbidden for one the actor may not take. */

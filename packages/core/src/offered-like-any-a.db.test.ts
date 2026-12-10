@@ -6,9 +6,14 @@ import { Forbidden, Refused } from "./actor";
 import { createDashboard, placeWidget } from "./dashboards";
 import { db } from "./db";
 import { offeredTiles } from "./offered-dashboards";
-import { share } from "./sharing";
-import { dashboardAsTemplate, saveDashboardTemplate, saveTemplate } from "./templates";
-import { must, offeredSetup, type OfferedSetup } from "./test/offered-fixtures";
+import { share, shareWithGroup } from "./sharing";
+import { exportOptions } from "./pack-export";
+import { savedWidgetTemplates } from "./pack-draft-widgets";
+import { offeredIdsOf } from "./template-offered";
+import { dashboardAsTemplate, deckAsTemplate, saveDashboardTemplate, saveDeckTemplate, saveTemplate } from "./templates";
+import { getMetrics } from "./workspace-data";
+import { updateWidget } from "./dashboards";
+import { must, offeredSetup, SECRET_NAME, type OfferedSetup } from "./test/offered-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
 const saved = process.env.ZIFFR_SECRETS_KEY;
@@ -55,30 +60,127 @@ describe("sharing a Deck with an offered slide", () => {
     const deck = await deckOf(s);
     await must(db().from("offers").update({ beyond_members: true }).eq("metric_id", s.metric.id));
     await withdraw(s);
-    // Both refuse (a withdrawn Offer leaves the owner without sight of the slide, so the answer is Forbidden or Refused, naming nothing).
-    await expect(share(s.mine, "deck", deck, await s.person("guest"), "viewer")).rejects.toThrow();
-    await expect(share(s.mine, "deck", deck, await s.person("member"), "viewer")).rejects.toThrow();
+    // A withdrawn Offer leaves the owner without sight of the slide: Forbidden, naming nothing, for a Guest and a member alike.
+    await expect(share(s.mine, "deck", deck, await s.person("guest"), "viewer")).rejects.toBeInstanceOf(Forbidden);
+    await expect(share(s.mine, "deck", deck, await s.person("member"), "viewer")).rejects.toBeInstanceOf(Forbidden);
     expect(await must(db().from("shares").select("user_id").eq("object_type", "deck").eq("object_id", deck))).toHaveLength(0);
   });
 });
 
-describe("a Workspace template holding an Offered Metric", () => {
-  const dashboardWith = async (s: OfferedSetup) => { const d = await createDashboard(s.mine, "Group"); const w = await placeWidget(s.mine, d, { type: "metric", id: s.metric.id }); return { d, w }; };
-
-  it("can be saved from a widget or a Dashboard and holds no id of the other Workspace", async () => {
+describe("sharing with a Group or Everyone, and a Dashboard", () => {
+  const inGroup = async (s: OfferedSetup, people: string[]) => {
+    const g = await must(db().from("groups").insert({ workspace_id: s.target, name: "Finance" }).select("id").single());
+    for (const u of people) await must(db().from("group_members").insert({ workspace_id: s.target, group_id: g!.id, user_id: u }));
+    return g!.id as number;
+  };
+  it("a Group with a Guest, and Everyone, refuse the Deck until the Offer reaches beyond the members", async () => {
     const s = await withOffer();
-    const { d, w } = await dashboardWith(s);
-    const one = await saveTemplate(s.mine, { widgetId: w, name: "One", description: "", labels: [], choices: {} });
-    const all = await saveDashboardTemplate(s.mine, { dashboardId: d, name: "All", description: "", labels: [] });
-    const rows = await must(db().from("team_templates").select("slots, body").in("id", [one, all]));
-    for (const r of rows ?? []) for (const slot of (r.slots as { exampleIds?: number[] }[])) expect(slot.exampleIds ?? []).not.toContain(s.metric.id);
+    const deck = await deckOf(s);
+    const group = await inGroup(s, [await s.person("guest"), await s.person("member")]);
+    await expect(shareWithGroup(s.mine, "deck", deck, group, "viewer")).rejects.toBeInstanceOf(Refused);
+    const everyone = await must(db().from("groups").select("id").eq("workspace_id", s.target).eq("everyone", true).maybeSingle());
+    if (everyone) await expect(shareWithGroup(s.mine, "deck", deck, everyone.id as number, "viewer")).rejects.toBeInstanceOf(Refused);
+    await must(db().from("offers").update({ beyond_members: true }).eq("metric_id", s.metric.id));
+    await shareWithGroup(s.mine, "deck", deck, group, "viewer");
+  });
+  it("a Dashboard holding an offered number goes to a Guest only while the Offer reaches beyond the members", async () => {
+    const s = await withOffer();
+    const d = await createDashboard(s.mine, "Group");
+    await placeWidget(s.mine, d, { type: "metric", id: s.metric.id });
+    const guest = await s.person("guest");
+    await expect(share(s.mine, "dashboard", d, guest, "viewer")).rejects.toBeInstanceOf(Refused);
+    await share(s.mine, "dashboard", d, await s.person("member"), "viewer");
+    await must(db().from("offers").update({ beyond_members: true }).eq("metric_id", s.metric.id));
+    await share(s.mine, "dashboard", d, guest, "viewer");
+  });
+});
+
+describe("a template holding an Offered Metric follows the Offer's Beyond members switch", () => {
+  const dashboardWith = async (s: OfferedSetup) => { const d = await createDashboard(s.mine, "Group"); const w = await placeWidget(s.mine, d, { type: "metric", id: s.metric.id }); return { d, w }; };
+  const beyondOn = (s: OfferedSetup, on = true) => must(db().from("offers").update({ beyond_members: on }).eq("metric_id", s.metric.id));
+  const seenBy = async (s: OfferedSetup) => new Map((await getMetrics(s.target)).map((m) => [m.id, m]));
+  const saveAll = async (s: OfferedSetup, w: number, d: number, deck: number) => ({
+    one: await saveTemplate(s.mine, { widgetId: w, name: "One", description: "", labels: [], choices: {} }),
+    all: await saveDashboardTemplate(s.mine, { dashboardId: d, name: "All", description: "", labels: [] }),
+    made: await saveDeckTemplate(s.mine, { deckId: deck, name: "Deck", description: "", labels: [], choices: {} }),
   });
 
-  it("is refused for a Guest, for a key and after the Offer is withdrawn, and a Pack leaves it out", async () => {
+  it("is refused with one answer while Beyond members is off, for a widget, a Dashboard and a Deck", async () => {
     const s = await withOffer();
     const { d, w } = await dashboardWith(s);
-    await expect(dashboardAsTemplate(s.mine, d, [], { forPack: true })).rejects.toBeInstanceOf(Forbidden);
+    const deck = await deckOf(s);
+    for (const run of [
+      () => saveTemplate(s.mine, { widgetId: w, name: "x", description: "", labels: [], choices: {} }),
+      () => saveDashboardTemplate(s.mine, { dashboardId: d, name: "x", description: "", labels: [] }),
+      () => saveDeckTemplate(s.mine, { deckId: deck, name: "x", description: "", labels: [], choices: {} }),
+      () => dashboardAsTemplate(s.mine, d, [], { forPack: true }),
+    ]) {
+      const e = await run().then(() => null, (x) => x);
+      expect(e).toBeInstanceOf(Refused);
+      expect(String(e.message)).not.toContain(SECRET_NAME);
+    }
+    expect(await must(db().from("team_templates").select("id").eq("workspace_id", s.target))).toHaveLength(0);
+  });
+
+  it("is saved while it is on, marked, with no id and no word of the other Workspace", async () => {
+    const s = await withOffer();
+    await beyondOn(s);
+    const { d, w } = await dashboardWith(s);
+    await updateWidget(s.mine, w, { settings: { headline: `${SECRET_NAME} is growing`, kicker: SECRET_NAME.toUpperCase(), source: `from ${SECRET_NAME}` } as never, title: `About ${SECRET_NAME}` });
+    const deck = await deckOf(s);
+    const saved = await saveAll(s, w, d, deck);
+    const rows = await must(db().from("team_templates").select("slots, body").in("id", Object.values(saved)));
+    expect(rows).toHaveLength(3);
+    for (const r of rows ?? []) {
+      expect(offeredIdsOf(r.body)).toEqual([s.metric.id]);
+      for (const slot of (r.slots as { exampleIds?: number[] }[])) expect(slot.exampleIds ?? []).not.toContain(s.metric.id);
+    }
+    const one = await must(db().from("team_templates").select("body, slots").eq("id", saved.one).single());
+    expect(JSON.stringify(one).toLowerCase()).not.toContain(SECRET_NAME.toLowerCase());
+    expect(JSON.stringify(one)).toContain("{metric}");
+  });
+
+  it("goes to a Pack while it is on, with no mark, and a Pack made for it holds no id or name of the Offer", async () => {
+    const s = await withOffer();
+    await beyondOn(s);
+    const { d, w } = await dashboardWith(s);
+    const deck = await deckOf(s);
+    const saved = await saveAll(s, w, d, deck);
+    expect((await savedWidgetTemplates(s.mine, await seenBy(s))).map((t) => Number(t.id))).toContain(saved.one);
+    const options = await exportOptions(s.mine);
+    expect([...options.dashboards, ...options.decks].map((o) => o.id)).toEqual(expect.arrayContaining([saved.all, saved.made]));
+    const t = await dashboardAsTemplate(s.mine, d, [], { forPack: true });
+    expect(offeredIdsOf(t.body)).toBeNull();
+    expect(JSON.stringify(t)).not.toContain(SECRET_NAME);
+    expect(offeredIdsOf((await deckAsTemplate(s.mine, { deckId: deck, forPack: true })).body)).toBeNull();
+  });
+
+  it("stays out of every Pack path once the switch is turned off later, or the Offer is withdrawn", async () => {
+    for (const how of ["off", "withdrawn"] as const) {
+      const s = await withOffer();
+      await beyondOn(s);
+      const { d, w } = await dashboardWith(s);
+      const deck = await deckOf(s);
+      const saved = await saveAll(s, w, d, deck);
+      if (how === "off") await beyondOn(s, false); else await withdraw(s);
+      expect((await savedWidgetTemplates(s.mine, await seenBy(s))).map((t) => Number(t.id))).not.toContain(saved.one);
+      const options = await exportOptions(s.mine);
+      const listed = [...options.dashboards, ...options.decks].map((o) => o.id);
+      expect(listed).not.toContain(saved.all);
+      expect(listed).not.toContain(saved.made);
+      await expect(dashboardAsTemplate(s.mine, d, [], { forPack: true })).rejects.toThrow();
+      await expect(deckAsTemplate(s.mine, { deckId: deck, forPack: true })).rejects.toThrow();
+    }
+  });
+
+  it("is refused for a Guest and a withdrawn Offer, with the strict error, and an own Metric's template is unmarked", async () => {
+    const s = await withOffer();
+    await beyondOn(s);
+    const { d, w } = await dashboardWith(s);
     await expect(saveTemplate(s.actor(await s.person("guest"), "guest"), { widgetId: w, name: "x", description: "", labels: [], choices: {} })).rejects.toBeInstanceOf(Forbidden);
+    const ow = await placeWidget(s.mine, d, { type: "metric", id: s.own.id });
+    const own = await saveTemplate(s.mine, { widgetId: ow, name: "Own", description: "", labels: [], choices: {} });
+    expect(offeredIdsOf((await must(db().from("team_templates").select("body").eq("id", own).single()))!.body)).toBeNull();
     await withdraw(s);
     await expect(saveTemplate(s.mine, { widgetId: w, name: "x", description: "", labels: [], choices: {} })).rejects.toBeInstanceOf(Forbidden);
     await expect(saveDashboardTemplate(s.mine, { dashboardId: d, name: "x", description: "", labels: [] })).rejects.toBeInstanceOf(Forbidden);

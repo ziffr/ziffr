@@ -54,7 +54,7 @@ A member can download a Deck as PDF or PowerPoint for themselves. Every slide th
 
 ## Like any other number
 
-An offered Metric works where your own Metrics do, for the members of your Workspace. It is drawn when you present a Dashboard and on a Front page. A Deck that shows one can be shared with a colleague who is a member. A widget, Dashboard, Deck or slide layout that holds one can be saved as a template for your Workspace; the template keeps no copy of the number or of the other Workspace's name, and you pick the Metric again when you use it. A Pack never holds one, because a Pack has to work without the Offer. Sharing with a Guest still needs the Offer to be switched on for people beyond the members. If the Offer ends, everything that used it goes dark and says "No longer available".
+An offered Metric works where your own Metrics do, for the members of your Workspace. It is drawn when you present a Dashboard and on a Front page. A Deck that shows one can be shared with a colleague who is a member. A widget, Dashboard, Deck or slide layout that holds one can be saved as a template, and put in a Pack, only while the Offer has "Beyond members" on, as for a download or a View Link; otherwise Ziffr refuses without saying more. The template keeps no copy of the number and no id or name of the other Workspace (the Metric's name becomes a placeholder), and you pick the Metric again when you use it. A template saved earlier stays out of a Pack as soon as the switch is turned off or the Offer ends. Sharing with a Guest still needs the Offer to be switched on for people beyond the members. If the Offer ends, everything that used it goes dark and says "No longer available".
 
 ## What Offers do not stop
 
