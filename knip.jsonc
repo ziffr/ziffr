@@ -43,7 +43,8 @@
     },
     "packages/showcase": {
       // scripts/generate.d.mts types generate.mjs for the schema test (spec 0098); knip does not follow a .d.mts beside a .mjs.
-      "ignore": ["scripts/generate.d.mts"]
+      // reference.d.mts does the same for reference.mjs, which the guide's test and the reference generator import.
+      "ignore": ["scripts/generate.d.mts", "scripts/reference.d.mts"]
     },
     "extensions": {
       // Each folder is an Extension (spec 0042): the Kit and the core's registry read method.ts, and the Kit's checks read
