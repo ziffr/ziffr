@@ -8,6 +8,7 @@ import { withoutNestedTagSources } from "./tag-source";
 import { tagWidgetCount } from "./tag-lists";
 import { randomBytes } from "node:crypto";
 import { db } from "./db";
+import { assertOutsidersMayReceive } from "./derived-offered";
 import { assertNotMadeUp } from "./made-up-person";
 import { openOne, openRows, reserveIds } from "./sealed-columns";
 import { mapViewWords, openFrozenData, opening, openObject, sealFrozenData, sealing, sealObject } from "./sealed-words";
@@ -585,6 +586,8 @@ export async function createViewLink(actor: Actor, type: "dashboard" | "deck", i
   // those are judged by the Offer, not by `assertSeesMetrics`, which knows only the Workspace's own.
   const viaOffer = new Set(Object.keys(view.data.offered ?? {}).map(Number));
   await assertSeesMetrics(actor, view.data.metrics.map((m) => m.id).filter((m) => !viaOffer.has(m)));
+  // A link is outside the members: not for a calculation over offered numbers the source did not open beyond members (spec 0104 decision 4).
+  await assertOutsidersMayReceive(actor.workspaceId, view.data.metrics.map((m) => m.id));
   const token = randomBytes(24).toString("base64url");
   // A frozen link keeps the words it shows, sealed for it with the Workspace Key (spec 0028), so its id is taken first.
   const [linkId] = await reserveIds("view_links", 1);

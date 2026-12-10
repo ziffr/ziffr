@@ -90,6 +90,10 @@ export type Metric = MetricDescription & {
   /** As stored: made through createDerivedMetric, so calculated only from Metrics its owner may share. The loader
    * reads it and `normalizeMetric` drops it. */
   inputs_checked?: boolean;
+  /** As stored (spec 0104): a Derived Metric that reads numbers offered by another Workspace. Never offered on (`carriesInOffer`). */
+  uses_offered_inputs?: boolean;
+  /** As stored: which offered inputs and Offers it rests on, `{ metric, offer }` each; the loader reads it, the application alone writes it. */
+  offered_inputs?: { metric: number; offer: string }[];
 };
 
 /** A predefined metric description to copy from (GLOSSARY: Metric Catalog). */

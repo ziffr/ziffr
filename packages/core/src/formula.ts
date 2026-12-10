@@ -7,9 +7,15 @@ import { bitLength, fractionOf, fractionOfText, lowestTerms, minus, nearest, ove
 import type { Metric, Point } from "./types";
 import { spendOn, widthOf } from "./work-bound";
 
-/** The slugs of the metrics a Derived Metric's formula reads, each once. */
+/** The slugs of the metrics a Derived Metric's formula reads, each once. An offered input is written {offered:12}, the Metric's id in
+ * the Workspace that offered it (spec 0104): no slug has a colon, so it never names a Metric of this Workspace. */
 export function formulaInputs(formula: string): string[] {
-  return [...new Set([...formula.matchAll(/\{([a-z0-9-]+)\}/g)].map((m) => m[1]))];
+  return [...new Set([...formula.matchAll(/\{([a-z0-9-]+|offered:[1-9][0-9]{0,15})\}/g)].map((m) => m[1]))];
+}
+
+/** The ids, in their source, of the offered inputs a formula reads ({offered:12}), each once, in the order written. Pure. */
+export function offeredInputIds(formula: string): number[] {
+  return formulaInputs(formula).flatMap((s) => { const m = /^offered:([1-9][0-9]{0,15})$/.exec(s); return m && Number.isSafeInteger(Number(m[1])) ? [Number(m[1])] : []; });
 }
 
 /** Whether a formula reaches back to the previous period (prev or change): such a Derived Metric has a value for a
@@ -94,7 +100,7 @@ function parse(formula: string): { ok: true; node: Node } | { ok: false; reason:
   if (formula.length > FORMULA_MAX_LENGTH) return { ok: false, reason: `The formula is longer than ${FORMULA_MAX_LENGTH} characters.` };
   const tokens: Token[] = [];
   // Stryker disable next-line Regex: white space is read one character or a run at a time, and left out either way
-  const re = /\s+|(?:prev|change|target)\s*\(\s*\{[a-z0-9-]+\}\s*\)|\{[a-z0-9-]+\}|\d+(?:\.\d+)?|[()+\-*/]/y;
+  const re = /\s+|(?:prev|change|target)\s*\(\s*\{[a-z0-9-]+\}\s*\)|\{(?:[a-z0-9-]+|offered:[1-9][0-9]{0,15})\}|\d+(?:\.\d+)?|[()+\-*/]/y;
   for (let at = 0; at < formula.length; ) {
     re.lastIndex = at;
     const m = re.exec(formula);
