@@ -23,7 +23,9 @@ export default async function ComingInPage() {
         <Row href="/connectors/coming-in/arrived" title="What arrived" status={latest ? `Latest ${when(latest)}` : "Nothing yet"} />
       </Rows>
       {/* Feeds are an Owner's or Admin's way in; everyone else, and the demo, gets the API's steps. */}
-      <HowTo path={feeds ? "feeds/connect-any-system/" : "api/guide/"}>How to get numbers in</HowTo>
+      {/* The Ways in and out page lists every way in; each way's own guide stays linked below it. */}
+      <HowTo path="ways/ways-in-and-out/#coming-in">How to get numbers in</HowTo>
+      <HowTo path={feeds ? "feeds/connect-any-system/" : "api/guide/"}>{feeds ? "How to connect a system with Feeds" : "How to send numbers with the API"}</HowTo>
     </div>
   );
 }
