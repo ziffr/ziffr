@@ -20,6 +20,10 @@ One row per value, with a header row and these columns (the order does not matte
 
 A row Ziffr would refuse (a name that is not a slug, a value that is not a number, a period that is not a day, the same Metric and period twice) is skipped, and the run's output says which row and why. Empty rows are ignored. At most 500 rows are sent in one run; the rest are skipped.
 
+## Starter sheet
+
+**Fill from n8n** (on a Metric or after **Set up from a Pack**) offers a **starter sheet**: a CSV with the columns `metric`, `value` and `period` and a row for each Metric you picked. In a new Google Sheet choose **File, Import, Upload** and it fills the sheet. It is a file made for you, not a link to a shared Sheet, so nobody else's numbers or slugs are ever in it.
+
 ## Set up
 
 1. In Ziffr, **Connectors → Coming in → Feeds**: make a Feed, and make a Feed Key for it with an end date within a year. Copy the key (shown once).
