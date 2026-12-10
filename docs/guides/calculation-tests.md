@@ -40,7 +40,7 @@ Where each run happens:
 
 | Where | Full strength | Mutation testing |
 |---|---|---|
-| CI's `numbers` job, on a pull request or a push to `main` that touches a **calculation path**, beside `check` and `core-db` | 250 cases per combination with a new seed on a pull request, 1,000 on a push to `main` | the calculation modules the change touches, incrementally from the nightly run's results; when that does not finish in 20 minutes the step warns and the pull request is not held (the author's per-file results are in the pull request) |
+| CI's `numbers` job, on a pull request or a push to `main` that touches a **calculation path**, beside `check` and `core-db` | 250 cases per combination with a new seed on a pull request, 1,000 on a push to `main` | the calculation modules the change touches, incrementally from the nightly run's results; when that does not finish in 20 minutes the step fails, because a run that stopped early checked less than it should (run the rest on a laptop and put the per-file results in the pull request) |
 | Every night (`.github/workflows/numbers.yml`, on GitHub's servers: no computer of ours needs to be on) | yes, 1,000 with a new seed | every module; a failed night opens an issue "The nightly Numbers run failed" |
 | `pnpm ci:local` | when a calculation path changed against `origin/main` | the touched modules, from an earlier local run's results when there are any (`--incremental`), except with `--quick` |
 

@@ -21,7 +21,7 @@ Two runs, each with a new random seed that is printed, so a failure can be run a
 
 ## What a red night means
 
-A table in the job summary names the Method, the kind of series, the length and the rate that was out of tolerance, and an issue is opened. It means a Method says more, or less, than it should on that kind of data. Run it again with the printed seed. A fault that is known has its issue number in `packages/core/src/nightly/known-faults.ts`; the night still fails if a known fault stops showing, so the entry is removed in the pull request that fixes it.
+A table in the job summary names the Method, the kind of series, the length and the rate that was out of tolerance, and an issue is opened. It means a Method says more, or less, than it should on that kind of data. Run it again with the printed seed. A fault that is known has its issue number in `packages/core/src/nightly/known-faults.ts`; at full size the night still fails if a known fault stops showing (one marked borderline excepted), so the entry is removed in the pull request that fixes it.
 
 ## What is not checked
 
