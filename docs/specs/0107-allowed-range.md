@@ -2,6 +2,14 @@
 
 **Status:** draft. **Tracking issue:** #2512 (Spec: an allowed range on a Metric, lowest and highest value it can hold). No security review yet; the tickets marked Opus below are the review list. One independent Opus review of this spec is asked for by the issue before it is called done.
 
+**Revised 2026-12-10 after an independent Opus review that said NO-GO until fixed.** Every finding was checked against `origin/main`; see "Review notes" near the end. Two of the owner's earlier answers rested on facts the review showed false, so the owner was asked again and decided (below). **No owner question is open in this spec.**
+
+## Decisions taken after the review (owner, 2026-12-10)
+
+1. **Undo also checks the range.** The earlier answer "Undo skips the check" rested on "Undo restores a value that was already allowed once". That is false: send 7 (held), send 4, undo the 4, and the 7 comes back and counts, with nobody having approved it, because with no Workflow the restore simply releases the period. So a restored value outside the range is held again. Restoring a whole Workspace from a Workspace Export may skip the check, because it puts back what that Workspace itself exported, in one act by an owner, with the range exported beside the values; it only reports how many values lie outside.
+2. **Rejecting a held value keeps it on record as rejected and does not count it. Nothing is deleted.** It is today's "send back": the value stays, is marked "rejected: outside the allowed range", counts nowhere, and the sender can correct it. No new way to delete, so no audit, add-up or Undo-window questions.
+3. **Only the Metric Owner sets or changes a range.** Editors no longer can (today an Editor can change a Metric's description). Widening releases held values that now fit; narrowing leaves recorded and held values as they are and checks only new ones.
+
 Written after the owner's decisions of 2026-12-10 (the issue and its two comments). It builds nothing. Builds on the Workflow engine (Approval, Unusual Value), spec 0030 (updating Packs), spec 0088 and 0100 (Offered Metrics), spec 0097 and 0098 (peer standing, Showcases) and the Pack format (`packages/pack`).
 
 ## Why
@@ -14,11 +22,12 @@ In plain words for the guide: "Set the lowest and the highest number this Metric
 
 - **One write funnel.** `takeValue` in `packages/core/src/submissions.ts` is called by `submitValue`, `submitCaptured` (Quick add, `capture.ts`) and `previewValue`. Callers: `api-submissions.ts` (also the batch and `api-value-table.ts`), `feeds.ts`, `paste-values.ts`, `capture.ts`, `prompt-reply.ts` (Slack, Teams, Telegram, WhatsApp, email replies), `form-submit.ts` (personal form link), `record-own-value.ts` (web form), `fill-in.ts`, `demo-channels.ts`, `pack-sample.ts`. Its stages in order: Workspace and Metric checks, Sources, breakdown, value reading, period, owner fill-in, condensed, Lock, Stand-in fill-in, Submission Rule, Import rule, daily limit (`value-admission.ts`), then the write (`record_value`), then `afterValue`.
 - **Unusual Value and Approval are not in that funnel.** They run afterwards, in `workflow-engine.ts` (`onValue`, `judgeValue`). `metricCtx` returns null for a Metric without a Workflow: such a Metric gets no check and no Approval. With a Workflow, `unusualReasons` (`workflow-rules.ts`) says "up/down x % on <period>", "below target" or "above target"; an Import (`opts.imported`) skips it. With no earlier value, only the target check can fire, so a first "7" on a 1 to 5 score is not caught today.
-- **Waiting is a state, and the value is recorded.** `period_states.state = 'approval'` (table from migration `20261113200000_workflows.sql`, check constraint on the state). The value is stored and shown "not approved yet" (`value-state.ts`). Readers that skip a not-final period: `alert-firing.ts`, `heads-ups.ts`, `dashboard-edition.ts`, `total-parts.ts`, `offered-metrics.ts`, `trial-end.ts`, `spreadsheet-links.ts`, `internal/approval-note.ts`. **Not checked:** whether the forecast, change point, before and after, correlation, usual range and What-if read a waiting value.
+- **Waiting is a state, and the value is recorded.** `period_states.state = 'approval'` (table from migration `20261113200000_workflows.sql`, check constraint: `asked`, `submitted`, `approval`, `published`, `locked`). The value is stored and shown "not approved yet" (`value-state.ts`: `approval` and `submitted` are not final; no state counts as final). Readers that skip a not-final period: `alert-firing.ts`, `heads-ups.ts`, `dashboard-edition.ts`, `total-parts.ts`, `offered-metrics.ts`, `trial-end.ts`, `spreadsheet-links.ts`, `internal/approval-note.ts`.
+- **A held value is NOT skipped by the main value loader (the review's blocking finding, confirmed).** `buildSeries` and `derivedSeries` (`series.ts`) take every value from `latest_observations` and `recent_observations` (`supabase/migrations/20261225940000_values_sealed.sql`, `workspace-data.ts` `getLatestObservations`, `getRecentObservations`). Those never look at `period_states`. So a value waiting for Approval today feeds Derived Metrics, widgets and dashboards, Methods (forecast, What-if and the rest), Snapshots, Workspace Exports and value exports (`derived-metrics.ts`, `dashboards.ts`, `snapshots.ts`, `workspace-export.ts`, `export-values.ts`, `forecast.ts`, `what-if.ts` do not call `isFinalState`). This is true already for an Unusual Value on `main`; the range hold would make it common. The first draft's claim that held values "are not read" was wrong. **The first ticket is therefore a loader filter** (see Tickets).
 - **Who approves.** `approversFor` picks the step's named Approvers (never the submitter nor the person who entered it), else the Metric owner or Workflow owner who sees the Metric. A Feed alone cannot approve: the value waits with "nobody but the Feed that sent it can approve it". The Approval task is an Action tied to a Workflow step.
 - **Duplicate logic.** `paste-values.ts` (`approvalFor`) re-implements the Unusual Value and Approval decision for the paste preview. It must change with the real check or the preview lies.
-- **Ways to write a number that skip `takeValue`:** Corrections (`decideCorrection`, `writeCorrection` in `submissions.ts`, `replace-value.ts`, and `correctSelfCheck` at `workflow-engine.ts:794`), `undo-value.ts` (restores an earlier value), `workspace-import.ts` (restore, direct insert), `demo-role-packs.ts`, the SQL demo seed, test fixtures. A Derived Metric never receives values.
-- **API answers.** A single value answers `recorded` or `awaiting_approval` (201); the batch (50 values a call) and the Feed batch give each item its own status `recorded`, `awaiting_approval`, `which_period` or `refused`. A held value therefore needs no new status. A key without `metrics:read` is told no reason today. Idempotency: `once(...)` in `api-submissions.ts`, table `api_idempotency`, 24 hours; an item an earlier call took keeps its stored result and is not run again (`resumedResults`).
+- **Ways to write a number that skip `takeValue`** (checked on `main`): Corrections (`decideCorrection`, `writeCorrection` in `submissions.ts`; `replaceValue` in `replace-value.ts:64`, which calls `record_value` and is called from `submissions.ts` and from `workflow-engine.ts` `correctSelfCheck`), `undo-value.ts` (restores an earlier value, then `rejudgeRestored`), `workspace-import.ts` (restore, direct insert), `demo-role-packs.ts` (lines 167 and 249 insert into `observations`), the SQL demo seed (`prototype_seed_history`, migration `20270125130000_demo_history.sql`, inserts at 81, 100, 182, 204, 205), Showcase history (`showcase-history.ts:85-104` writes Approval states and tasks directly; its values come in through the Workspace import), and test fixtures. A Derived Metric never receives values. **Corrected from the first draft:** `pack-sample.ts` does NOT call `takeValue`; it works its sample values out in memory (`takeValues` there is a local helper), so it is not a way in. The review also named `merge_contact`: it was read and is **not** a way to write a number (it only re-points `submitter_id` and `entered_by` on existing values), so it needs no check.
+- **API answers.** A single value answers `recorded` or `awaiting_approval` (201); the batch (50 values a call) and the Feed batch give each item its own status `recorded`, `awaiting_approval`, `which_period` or `refused`. A held value therefore needs no new status, but the single-value answer reads the status from `period_states` AFTER the write (`api-submissions.ts:139-142`); a range hold must hand its outcome back directly (see The hold). A key without `metrics:read` is told no reason today. Idempotency: `once(...)` in `api-submissions.ts`, table `api_idempotency`, 24 hours; an item an earlier call took keeps its stored result and is not run again (`resumedResults`).
 - **Metric Description.** `MetricDescription` in `types.ts` carries `target_min`, `target_max`, unit, format, polarity. The target columns are sealed (`sealed-columns.ts`), versioned (`versions.ts`), exported (`workspace-export.ts`), carried by Packs (`metric-file.ts` `ziffr.metric/1` and `/2`, `pack-updates.ts` `CATALOG_FIELDS`), by Offered Metrics (`offered-metrics.ts`, `offered-overlay.ts`) and compared by `showcase-verify.ts`.
 - **Percent is 0 to 100.** `docs/user-guide/10-metrics.md` (line 189) says a Percent Metric's values are numbers such as 12.5, not 0.125; a "%" typed on a non-percent Metric is refused, never divided by 100 (`types.ts`).
 - **The forecast has no bounds on `main`.** PR #2510 (forecasts no longer show impossible values), still open, replaces a cut with a plain note ("The range goes below 0. Profit has never been below 0.").
@@ -29,9 +38,9 @@ Quoted from the issue and its comments, in short.
 
 1. **A value outside the range asks for Approval.** It is recorded as waiting with the reason "outside the allowed range", like an Unusual Value. Neither refused nor silently accepted.
 2. **No difference by way in.** The owner's understanding is that one function handles every value. This spec checks it: the answer is below, "The one-check answer".
-3. **Values already recorded stay untouched** when a range is set or changed later. Optionally the Metric page shows how many recorded values lie outside the range now. Nothing is changed or hidden.
+3. **Values already recorded stay untouched** when a range is set or changed later. Optionally the Metric page shows how many recorded values lie outside the range now. Nothing is changed or hidden. (What happens to values that are **held** at that moment is in "Changing the range".)
 4. **A Derived Metric has no allowed range.**
-5. **Invariant: an expected value cannot lie outside the allowed range.** A Target Range outside it is refused when it is set. The usual range is computed from values already inside. The forecast and What-if "likely between" are cut at the range. The invariants are stated as tests below.
+5. **Invariant: an expected value cannot lie outside the allowed range.** A Target Range **and every value of a Target Series** (per-period Targets, `series_values` kind `target`, set by `set_series_values`) outside it is refused when it is set. The usual range is computed from values already inside. The forecast and What-if "likely between" are cut at the range. The invariants are stated as tests below.
 6. **Percent is stored as 0 to 100.** An allowed range for a share is 0 to 100. It is not an automatic default for every Percent Metric: growth rates can be negative, and net retention, utilisation or attainment can exceed 100. A Pack sets 0 to 100 for shares that cannot leave it and nothing for the rest.
 7. **An Import** (Feed, history backfill, paste, API batch) records the values that fit and holds the ones outside the range for Approval, and reports them. No difference by way in.
 
@@ -60,6 +69,7 @@ Checked against the code (the Alert, Approval and first-value answers are the ne
 
 Also decided or stated here:
 
+- **Target Series too.** Per-period Targets live in `series_values` and feed the Unusual Value check (`workflow-engine.ts`, `targetFor`) and `target()` in a formula, so they are covered by the same refusal: setting a Target Series value outside the range is refused with the Target's period named, and setting a range that leaves any existing Target Series value outside is refused naming the first such period. The tests below cover all three (Target Range, Target Series, both orders).
 - A Target Range outside the allowed range is **refused when set** (and an allowed range that would leave an existing Target outside is refused with the same words, naming the Target). Existing data where this already holds (none seen in the 14 Packs) is not repaired; it is reported.
 - The Unusual Value check should use the allowed range **for the first value** (no history), so a first "7" on a 1 to 5 score is caught. This falls out of the design: the range check does not depend on history.
 - Other Names are not carried in a Pack today either (ticket #2507, Other Names in Packs). The allowed range is a separate, smaller case of the same question and is handled here on its own.
@@ -70,7 +80,7 @@ Do all ways in share one check? **At the write, yes. At Approval, no.**
 
 - Every way in a person or program records a number ends in `takeValue` (list above), including the preview. A range check placed in `takeValue` is passed by the web form, paste and table flows, the personal form link, Slack, Teams, Telegram, WhatsApp and email replies, Quick add, the API, SDK, MCP, Feeds, History backfill and the Filled-in Value.
 - Unusual Value and Approval are **not** in that funnel. They run after the write, in the Workflow engine, only for a Metric with a Workflow, and skip Imports. Building the range hold on that engine would give a Metric without a Workflow no check, and Imports none. So the range check needs its own place in `takeValue`'s write stage and its own hold that does not need a Workflow.
-- **Not through `takeValue`:** Corrections (including an Approver's or Self-check's "correct it"), Undo, Workspace restore, demo seed and fixtures. Decisions below.
+- **Not through `takeValue`:** Corrections (including an Approver's or Self-check's "correct it", via `replaceValue`), Undo (via `rejudgeRestored`), Workspace restore, the demo writers and fixtures (list above). Decided below.
 - **A second copy:** the paste preview (`paste-values.ts`, `approvalFor`) decides "who would be asked" itself. It must call the shared range function, not copy it.
 
 ## Design
@@ -87,29 +97,51 @@ A pure function in `packages/core` (`allowed-range.ts`): given the Metric's two 
 
 ### The hold
 
-In `takeValue`, after the Lock, Submission Rule and Import stages and before the daily limit, a value outside the range is written like any value and the period is set to `approval` with the note "outside the allowed range" in the same database step (one RPC, so a crash cannot leave the value recorded but not held). It works for a Metric without a Workflow. Where the Metric has a Workflow whose Approval step is also triggered (Unusual Value), the two reasons are joined in one task and one note.
+In `takeValue`, after the Lock, Submission Rule and Import stages and before the daily limit, a value outside the range is written like any value and the period is set to `approval` with the note "outside the allowed range" in the same database step (one RPC, so a crash cannot leave the value recorded but not held). It works for a Metric without a Workflow. Where the Metric has a Workflow whose Approval step is also triggered (Unusual Value), the two reasons are joined in one task and one note. The daily limit (`value-admission.ts`) still applies before the hold: a hold never bypasses it.
 
-- **Who is asked:** the Metric's Approvers, if it has any (the Workflow's Approval step, else a new per-Metric list is NOT introduced here); if it has none, the Metric Owner. A person never approves a value they entered themselves; if the Metric Owner entered it, the Workspace's Owners are asked. A Feed alone cannot approve; the value waits and the report names the Metric Owner.
-- **Without a Workflow:** an Approval task for a Metric without a Workflow needs a place to live. Recommendation: reuse the Action with `purpose = 'approval'` with no step id, and have `approve` and `sendBack` accept it. This is the largest piece of work (ticket 3) and open question 1.
-- **What a held value does:** it is in the record and shown "not approved yet" with the reason. Every reader that already skips not-final periods keeps doing so. An Approver who approves it makes it final; an Approver who sends it back or rejects it removes it from the record again (Undo to the earlier value), which keeps the history clean.
-- **A Total and a Derived Metric** that read the Metric skip the held period as they do any not-final period today (`total-parts.ts`). Not checked for every Derived Metric formula (open question).
+- **The outcome is handed back directly.** The write step returns `held: true` with the reason to its caller; `api-submissions.ts` uses that for `status` (`awaiting_approval`) and does not read `period_states` afterwards (today it does, at lines 139 to 142), so the answer cannot disagree with what was written.
+- **Safe to repeat.** The hold itself is made repeatable, so no crash or retry doubles it: there is **at most one open range task per Metric and period**, and a value equal to the one already held for that period opens no new task and sends no new message. The write for an add-up Metric is keyed on the item (see Idempotency below) so a retry does not add twice.
+- **Who is asked:** only people for whom `seesMetric` is true (`workflow-engine.ts`). Workspace Owners do **not** see every Metric (`visibleMetricIds` in `access.ts` goes by Shares and Groups), so "ask the Owners" never means "show them a value they may not see". Order: the Metric's Approvers (the Workflow's Approval step; no new per-Metric list is introduced here) who see the Metric; else the Metric Owner; if the Metric Owner entered the value, the Workspace's Owners who see the Metric. A person never approves a value they entered or that was entered for them. A Feed alone cannot approve. **If nobody qualifies, the value waits and the Metric page says so** ("waiting for approval; nobody who can see this Metric is able to approve it. Share the Metric with someone, or ask the Metric Owner"), and the Metric Owner is told once by the usual notice; no task is created that shows the value to someone who may not see it.
+- **Without a Workflow:** today `approve` throws when there is no Workflow (`!ctx` in `workflow-engine.ts`) and the task is per period. The approval path needs a place to live: reuse the Action with `purpose = 'approval'` with no step id, and have `approve`, `sendBack` and Reject accept it when the period's note is the range reason. This is the largest piece of work (ticket 4).
+- **What a held value does:** it is in the record, shown "not approved yet" with the reason, and (after ticket 1) read by nothing but the Metric page and the History tab. An Approver who approves it makes it final. **Reject** (decision 2): the value stays in the record in state `submitted` ("sent back") with the note "rejected: outside the allowed range", is not counted, and the sender is told. It is exactly today's `sendBack`, which keeps the value and hands it back to its sender; no deletion, no new state, no new Undo rule (`undo_value` stays sender only, 24 hours, ended by another person's Approval).
+- **A Total and a Derived Metric** that read the Metric skip the held period as they do any not-final period: for a Total this holds today (`total-parts.ts`); for a Derived Metric it needs the loader filter of ticket 1.
+
+### Held values and the Approval model: one task, many periods
+
+An Approval task points at one period today (`actions.period_start`; `period_states.approval_action_id`; `approve` and `sendBack` act on one period). "One task per import" therefore needs a small, explicit change:
+
+- A range task holds a **list of periods** (a new nullable list on the Action, `held_periods`, for tasks of this kind only; each held `period_states` row points to the same task). The task screen lists each period with its value and has **Approve** and **Reject** per row and **Approve all** and **Reject all**.
+- A decision on some rows closes those periods and leaves the task open with the rest; the task closes when none is left. A decision on a period never touches another period's state.
+- `approve` and Reject on such a task work without a Workflow (the path above), check each period for the deciding person (not their own, not one they entered, still sees the Metric) and write one audit line per period.
+- The **reminder mail** lists up to 10 periods ("3 values of Customer satisfaction wait: week 14, 15 and 17") and then "and 4 more", never one mail per period.
+- A new held period of an import joins the open task of the Metric instead of opening another. Beyond 50 periods the rest stay held and are listed as "and n more"; the cap only limits what one screen shows.
+
+### Flooding by single values
+
+A form, chat replies or single API calls each hold one value and could each open a task. The rule is the same as for an import: **one open range task per Metric**; a further held value (another period) joins it and sends no new message, and the reminder is the only repeat. So a pile of held values on one Metric is one task, listed. The daily limits of `value-admission.ts` (per person, per Workspace, per form link) are not changed and still cut a flood before it reaches the hold.
 
 ### Imports
 
-An Import records the values that fit and holds the ones outside. The report says: how many recorded, how many waiting, which ones (period and value) and why ("outside the allowed range, lowest 1, highest 5"). Who is asked: the Metric's Approvers, else the Metric Owner, one task per Metric and import, not one per value (a long backfill must not send fifty messages).
+An Import records the values that fit and holds the ones outside. The report says: how many recorded, how many waiting, which ones (period and value) and why ("outside the allowed range, lowest 1, highest 5"). Who is asked: as in The hold (only people who see the Metric), one task per Metric holding the list of periods (see "one task, many periods"), not one per value (a long backfill must not send fifty messages).
 
 - **Feed and API caller:** each held value gets the status `awaiting_approval` with a `reason` and a `detail`, never an error for the whole batch, so the other values are not lost or retried. Same shape for the table call. A new optional field `reason: "outside_allowed_range"` is added to the item result (add-only).
 - **Visibility of the reason:** a key without `metrics:read` today is told no reason; for it the status is `awaiting_approval` without the numbers. The range is part of the Metric Description, so a key that may read the Metric gets the numbers in the detail.
-- **Idempotency-Key:** a retried batch must not hold or record a value twice. The stored `awaiting_approval` progress item is replayed as it was (`resumedResults`), so it is not held again. A test proves this, including a retry after a crash between the write and the progress record.
-- **Rejection:** an Approver who rejects a held value removes it; history stays clean and the Feed is not told again (it already has its answer).
+- **Idempotency-Key (corrected):** `resumedResults` replays only results already stored. A crash **after** the write but **before** `append_idempotency_progress` (`api-submissions.ts`, `run.record`) is not covered: the retry runs that item through `takeValue` again. On an add-up Metric that would record twice, and for a held value it would hold and ask twice. So the first draft's claim was wrong. Two safeguards, both required: (a) the hold is safe to repeat (one open task per period; the same value again opens nothing, see The hold); (b) the write is keyed on the item (the batch id and the item's index go into `record_value`, which does nothing if that item was already written), so an add-up Metric never adds twice. The test is: kill the call between the write and the progress record, retry with the same key, and check one recorded value (or one add), one held period, one task, one message, and the same answer for the item.
+- **Rejection:** as decided: the value stays, marked rejected, and the Feed is not told again (it already has its answer).
 
 ### Corrections, Undo, restore
 
-- A **Correction** (and an Approver's or Self-check's "correct it") is a way in of a number. Recommendation: check it with the same function; a corrected value outside the range is held like a first value.
-- **Undo** restores an earlier value that was already allowed once: not checked.
-- **Workspace restore** puts back what was exported: not checked (a range set later does not rewrite history); the import report counts values outside the range after the restore. Open question 2.
+- A **Correction** (and an Approver's or Self-check's "correct it", which goes through `replaceValue`) is a way in of a number. It is checked with the same function; a corrected value outside the range is held like a first value.
+- **Undo is checked (decision 1).** `undo-value.ts` calls `rejudgeRestored`, which calls `judgeValue`; with no Workflow `judgeValue` just releases the period (`workflow-engine.ts`, the `!found` branch). So without a check: send 7 (held), send 4 (recorded), undo the 4, and the 7 is back and counts, unapproved. The range check therefore runs inside `rejudgeRestored` too, for a Metric with or without a Workflow, and a restored value outside the range is held again with a task. The earlier answer "Undo skips the check" is superseded.
+- **Workspace restore** puts back what was exported: not checked (a range set later does not rewrite history, and the Workspace restored these very values itself); the import report counts values outside the range after the restore. This is allowed and Undo is not because a restore is one whole-Workspace act by an owner with the range exported beside the values, not a way for one sender to get a value past an Approver.
 
-### Metric page and a later change of range
+### Changing the range (who, and what happens to held values)
+
+- **Who:** the Metric Owner only (decision 3). Today a Metric's description can be changed by an Editor (`editableMetric`, `metrics.ts`), and the API route for the description has its own check; both get the owner-only rule for `allowed_min` and `allowed_max`, tested through the screen, the API, MCP and the starter-kit update flow. An Editor still sets Targets within the range.
+- **Widening or removing an end:** held values that now lie inside are released at once as approved by the owner's change, with one audit line and one note ("released: the allowed range was widened to 0 to 150"), and their tasks close. Values still outside stay held.
+- **Narrowing:** recorded values stay as they are (decision 3 of the first list). Values already **held** stay held. Only values that arrive after the change are checked against the new range. The Metric page's "n outside" line shows both groups.
+
+### Metric page
 
 Setting or changing the range changes nothing recorded. The Metric page may show "3 recorded values are outside the allowed range" with the periods (optional, ticket 6). Nothing is hidden or marked on charts.
 
@@ -126,7 +158,7 @@ Setting or changing the range changes nothing recorded. The Metric page may show
 | SaaS metrics | Churn rate (logo churn) | 0 to 100 |
 | GitHub repository | Failed run share | 0 to 100 |
 | Agency | Billable utilisation | none (overtime exceeds 100) |
-| SaaS metrics | Net revenue retention | none, or lowest 0 only (open question 4) |
+| SaaS metrics | Net revenue retention | none (decided) |
 | People | Attrition rate; Sales: Win rate; Finance: Gross margin; Sales forecast: Commit share | none: Derived Metrics, or can be negative |
 | People | Engagement (a unit-less score) | none until its scale is known |
 
@@ -135,7 +167,7 @@ Non-percent suggestions (separate opt-in step, not in the first release): counts
 ### Packs, the Marketplace and an installed Pack
 
 - **Pack format:** a new add-only `ziffr.metric/3` (spec 0060 added /2 the same way) with `allowedMin` and `allowedMax`, the same `bound()` helper and limits as the Target. The `ziffr.metric/1` and `/2` files stay valid and read as "no range". The generated schemas under `docs/reference` are regenerated. The Pack check and the Marketplace publish check (`packages/pack/src/{run,marketplace-publish}.ts`) get a rule: min not above max, a Derived Metric carries none, and a Target Range must lie inside.
-- **Does it travel?** The issue's table says it does not travel; this spec proposes a narrow exception: a **Pack** may carry a range as a suggestion, installed as the Metric is made; the Workspace's own change afterwards is kept (as the Target Range is today). Open question 3.
+- **Does it travel?** The issue's table says it does not travel; this spec proposes a narrow exception: a **Pack** may carry a range as a suggestion, installed as the Metric is made; the Workspace's own change afterwards is kept (as the Target Range is today).
 - **Installed Pack:** an update must never silently change a person's Metric. `pack-updates.ts` already keeps an item "the Workspace changed" and shows the new version beside it. `allowed_min` and `allowed_max` are added to `CATALOG_FIELDS`; for a Metric made from an earlier version they appear as a proposed change that a person takes or leaves. No range is set by an update on its own.
 - **Backfill** of the Packs' ranges onto existing Metrics is not a migration: it is the update step above, one release later than the column.
 - **Marketplace and publishing (spec 0073):** the publisher's JSON, the download and the upload check use the same new format and rules.
@@ -148,7 +180,8 @@ The Offered Metric projection (`offered-metrics.ts`, `offered-overlay.ts`) carri
 
 - **Forecast and What-if "likely between"** are cut at the allowed range. When the cut changes the printed range the Takeaway says so ("cut at the highest allowed, 100"). The note PR #2510 adds ("The range goes below 0") becomes this cut once the range exists; if the range is not set, #2510's note remains.
 - **Usual range:** computed from values that are already inside (a held value is not final and is not read; a recorded value that is outside, kept by decision 3, is excluded from the usual range and the Takeaway says how many were left out).
-- **Where the range must NOT change a result:** the correlation, change point, before and after, bridge, look-alike, distributions and track record are statistics of what happened. A value outside the range that was recorded stays in them, as decision 3 says nothing is hidden. The nightly check below proves a range no value touches changes no Method result.
+- **Held values are not read by Methods** only after ticket 1 (the loader filter); before it, they are. The filter and the range are separate: the filter is the first release and is useful on its own for Unusual Values.
+- **Where the range must NOT change a result:** the correlation, change point, before and after, bridge, look-alike, distributions and track record are statistics of what happened. A value outside the range that was recorded stays in them, as decision 3 says nothing is hidden. The nightly check below proves that a range that no recorded **input** value touches changes no Method result computed from recorded values.
 - **Heads-ups and Takeaway wording:** a Heads-up for "outside the allowed range" is not new: the value is waiting, which already shows. No new Heads-up in the first release.
 
 ### Alerts, Targets and Attainment
@@ -163,9 +196,11 @@ Axes and scales stay automatic. The range is **not** used to fix an axis in the 
 
 | Area | Files (indicative) | Change |
 |---|---|---|
+| Loader (ticket 1) | `workspace-data.ts` (`getLatestObservations`, `getRecentObservations`), `latest_observations`, `recent_observations`, `series.ts` callers; `snapshots.ts`, `workspace-export.ts`, `export-values.ts`, `derived-metrics.ts`, `dashboards.ts`, `forecast.ts`, `what-if.ts` | not-final values are left out where numbers are used, kept where a person looks at History; a guard test lists the readers allowed to read all values |
 | Data | new migration; `types.ts`, `sealed-columns.ts`, `metric-row.ts`, `metric-record.ts`, `versions.ts`, `version-history.ts` | two columns, sealed, in the Version select, constraint; `ziffr.demo_seed` on if the migration touches demo rows; classify both in `demo-words-columns.ts` as `other` |
 | The check | new `allowed-range.ts`; `submissions.ts` (`takeValue`); `record_value` RPC step | compare and hold in the write step |
-| Approval without a Workflow | `workflow-engine.ts` (`approve`, `sendBack`, `approversFor`), Action `purpose` | approval task for a Metric with no Workflow |
+| Approval without a Workflow | `workflow-engine.ts` (`approve`, `sendBack`, `approversFor`), Action `purpose`, new `held_periods` | approval task for a Metric with no Workflow, listing many periods, deciding some of them; only people who see the Metric |
+| Other writers | `replace-value.ts`, `undo-value.ts` (`rejudgeRestored`), `demo-role-packs.ts`, SQL `prototype_seed_history`, `showcase-history.ts` | `replaceValue` and `rejudgeRestored` check; the demo and Showcase writers keep values inside any range they set (a guard test); `merge_contact` and `pack-sample.ts` need nothing |
 | Preview | `paste-values.ts` (`approvalFor`), `previewValue`, `api-value-table.ts` | call the shared function |
 | Web form, personal form, paste, table | `record-own-value.ts`, `form-submit.ts`, `paste-values.ts`, form screens | field text, held notice, plain error words, 16 px field, 390 and 320 wide |
 | Slack, Teams, Telegram, WhatsApp, email, Quick add | `prompt-reply.ts`, `capture.ts`, channel apps' text | reply says "waiting for approval: outside the allowed range (1 to 5)"; Combined Prompts read answers first, then each goes through `takeValue` |
@@ -189,16 +224,18 @@ This change adds the entry **Allowed range** next to **Target Range** in `GLOSSA
 ## Risks (the review list)
 
 1. **Approval exists only in a Workflow.** The hold for a Metric without one needs a new Approval path (largest piece; Opus review).
-2. **A held value is recorded.** It can reach an Analysis, a Total or a Derived Metric unless every reader skips not-final periods. Eight readers do; the Methods were not checked.
+2. **A held value is recorded and reaches the main loader today** (confirmed). Derived Metrics, dashboards, Methods, Snapshots and exports read it. Ticket 1 filters it at the loader, with a guard test.
 3. **The paste preview diverges** from the real check unless it calls the shared function.
-4. **Corrections, Undo and restore bypass `takeValue`.** A bypass is a silent way past the range.
+4. **Corrections, Undo and restore bypass `takeValue`.** A bypass is a silent way past the range. Undo is one today (a restored held value counts); it is checked by decision 1.
 5. **The reason can leak the range** to a key without read rights.
 6. **A range change on a Metric whose Target lies outside it** must be refused with the Target named.
 7. **The Pack update flow** could change a person's Metric if `CATALOG_FIELDS` is extended without the "kept as changed" rule.
 8. **Showcase verify drift** (a range not compared).
 9. **#2510's note** becomes a cut: two changes touch the same Takeaway words; order them.
-10. **Idempotency:** a retry between the write and the stored progress must not hold twice.
-11. **Many held values** (a bad backfill) must be one task, one message.
+10. **Idempotency:** a crash between the write and the stored progress re-runs the item; the hold must be repeatable and the write keyed on the item.
+11. **Many held values** (a bad backfill, or many single values) must be one task, one message.
+12. **Showing a value to someone who may not see the Metric** through an Approval task (Owners do not see every Metric).
+13. **Who sets the range** is the guard on every value; Editors must not.
 
 ## Tests
 
@@ -210,7 +247,10 @@ Each way in is tested for: inside (recorded), outside below (held), outside abov
 
 - A Target Range outside the allowed range is refused, in both orders (setting the Target, then the range).
 - The usual range never contains a value outside the allowed range.
-- The forecast's and What-if's "likely between" lie inside the allowed range, always.
+- The forecast's and What-if's "likely between" lie inside the allowed range, always (tested on the printed range only).
+- A Target Series value outside the allowed range is refused, and so is a range that leaves one outside, in both orders.
+- A held value is read by no loader consumer (a guard test over the readers of `latest_observations` and `recent_observations`), and Undo of a later value does not bring a held value back unchecked.
+- An Editor cannot set or change a range, through the screen, the API or MCP.
 - A Derived Metric cannot hold a range.
 - A range change leaves every recorded value and every Snapshot as it was.
 
@@ -220,7 +260,24 @@ Each way in is tested for: inside (recorded), outside below (held), outside abov
 
 ### Nightly check
 
-A check that sets a range **no recorded value touches** on every Metric of the demo Workspace and runs every Method: no result changes. A second run sets a range that does cut: only the forecast and What-if change, and only by the cut.
+A check that sets a range that no recorded value touches on every Metric of the demo Workspace and runs every Method **except the forecast and What-if** (their "likely between" band can run past the range and be cut): no result changes. For the forecast and What-if only the **inputs** are compared (the recorded values they read are the same with and without the range), and the printed band is checked to lie inside the range. A second run sets a range that does cut recorded input values: only results that read those values may change.
+
+## Review notes (independent Opus review of 2026-12-10, NO-GO until fixed)
+
+Each finding was checked against `origin/main`. Result and change:
+
+1. **Held values reach Derived Metrics, dashboards, Methods, Snapshots and exports. Right.** The series builders read loaders that never look at `period_states`; only `alert-firing.ts` uses `isFinalState` in the core. New ticket 1 (loader filter) comes first; the false "not read" claim is corrected.
+2. **Undo is a bypass. Right.** `rejudgeRestored` falls to "release the period" with no Workflow. The check now runs there (owner decision 1).
+3. **Reject removing the value is a new deletion path. Right.** `sendBack` keeps the value; `undo_value` is sender only, 24 hours. Now: keep the value, do not count it (owner decision 2).
+4. **Fallback Approvers may not see the Metric. Right.** Only people for whom `seesMetric` is true are asked; if nobody qualifies the value waits with a note.
+5. **Editors can change the range. Right.** Metric Owner only (owner decision 3); held values on widening and narrowing are specified.
+6. **One task per import does not fit the Approval model. Right.** A task with a list of periods, partial decisions and a reminder that lists them are specified.
+7. **The Idempotency claim is wrong for a crash. Right.** Repeatable hold and an item-keyed write; test rewritten.
+8. **Target Series are missed. Right.** Covered by the refusal and the tests.
+9. **The nightly invariant is not testable as written. Right.** Forecast and What-if excluded; their inputs compared.
+10. **The API status is read after the write. Right** (`api-submissions.ts:139-142`). The hold returns its outcome directly.
+11. **Missing or wrong writers. Mostly right.** Added `replaceValue`, `demo-role-packs.ts`, `prototype_seed_history`, Showcase history; `pack-sample.ts` corrected (it does not call `takeValue`). **Wrong on one point:** `merge_contact` is not a way to write a number: it only changes `submitter_id` and `entered_by` on existing values (`20270122000000_filled_in_values.sql` lines 154 to 157). The line the review cites (239) lies inside `record_value`, not `merge_contact`. No check is needed there.
+12. **Flooding by single values. Right.** One open range task per Metric, further periods join it; the daily limits are unchanged.
 
 ## Not in this spec
 
@@ -228,42 +285,46 @@ Fixing a chart axis to the range. A range on a Derived Metric. A range per perio
 
 ## What was NOT checked
 
-- Whether the forecast, change point, before and after, correlation, usual range and What-if read a value waiting for Approval.
+- (Now checked, see the loader finding: they read it.)
 - The paste preview beyond `approvalFor`; the exact replies of `prompt-reply.ts` and `capture.ts`; Slack and Teams app text.
 - `packages/mcp/src/server.ts` beyond the `submit_value` hint; the OpenAPI file generation.
 - Axis, scale and colour assumptions in widgets, Decks, Release Lists and Reports.
 - The Metric Catalog (`catalog_metrics`) and its Percent Metrics; the draft Packs of PR #2499.
-- Whether any Derived Metric formula can read a held Metric's value.
-- The database: no migration or RPC was read in full (`record_value`, `undo_value`); the constraint on `period_states.state` was read.
+- (Now checked: a Derived Metric reads a held value through `buildSeries` today.)
+- The database: no migration or RPC was read in full (`record_value`); the constraint on `period_states.state` and the `undo_value` window (24 hours, sender only, ended by another person's Approval) were read. This revision read `origin/main` with `git show` and `git grep`; nothing was run.
 - Offered Metric pages (PR #2526, #2527) and Calculated Metrics over offered (PR #2521) are open and were not read.
 - Nothing was run: no test, no browser, no database.
 
-## Owner questions (not settled)
+## Choices made (no owner question is open)
 
-1. **Approval without a Workflow.** Recommend one shared approval path (an Action with purpose `approval`, no step). The alternative, requiring a Workflow to use a range, is simpler but hides the feature from the Metrics that need it most.
-2. **Corrections and restore.** Recommend: check a Correction (hold it like a first value), skip Undo and Workspace restore (report only).
-3. **Does a Pack carry the range?** Recommend yes as a suggestion; the Workspace's own change is kept on update.
-4. **Net revenue retention:** no range, or lowest 0?
-5. **Offered Metrics:** recommend the range travels, read-only.
-6. **Peer standing:** recommend the range is not a comparability condition.
-7. **The reason wording for a key without read rights:** recommend status only, no numbers.
-8. **Held value and a Derived Metric or Total:** recommend skip (as now).
+The first draft listed open questions. With the three decisions on top and the owner's instruction to leave none open, each is settled here as its recommendation, and any can still be changed in the pull request:
+
+1. **Approval without a Workflow:** one shared approval path (an Action with purpose `approval`, no step, with a list of periods). Requiring a Workflow would hide the feature from the Metrics that need it most.
+2. **Workspace restore:** skips the check, reports only (reason under Corrections, Undo, restore).
+3. **A starter kit (the file format says Pack) carries a range as a suggestion;** the Workspace's own change is kept on update.
+4. **Net revenue retention:** no range.
+5. **Offered Metrics:** the range travels, read-only.
+6. **Peer standing:** the range is not a comparability condition.
+7. **A key without read rights** is told the status only, no numbers.
+8. **Held value and a Derived Metric or Total:** skipped (ticket 1).
+9. **Nobody who sees the Metric can approve:** the value waits with a note on the Metric page and one notice to the Metric Owner.
 
 ## Tickets (not opened)
 
-Estimates are agent time, measured from recent builds. Each ticket ships behind a switch that is off until the last one.
+Estimates are agent time, measured from recent builds. Nothing is half switched on: the range check does nothing until its switch is turned on in ticket 7, and each earlier ticket is safe alone.
 
-1. **Columns, the function, Metric Description** (sealed, Version, export, API create and update, Target refusal, Derived refusal, glossary): about 1.5 hours. Safe alone; nothing checks yet.
-2. **Pack format `ziffr.metric/3`, schemas, Pack checks, Marketplace and publishing checks:** about 1.5 hours. Safe alone.
-3. **The hold in `takeValue` with Approval without a Workflow, Approvers, one task per Import, the RPC step** (Opus review): about 3 hours. The risky one.
-4. **Every way in: reply words, forms, paste preview, API and Feed items, MCP text, Idempotency replay, Corrections:** about 2.5 hours.
-5. **Analyses: forecast cut (after #2510), usual range, What-if, the nightly check:** about 2 hours.
-6. **Metric page and form fields, "n outside", phone screens at 390 and 320, guide chapters:** about 1.5 hours.
-7. **Offered Metrics, Showcase verify, Workspace Export and Import:** about 1.5 hours.
-8. **Packs' ranges, the update step (a later release):** about 1 hour.
+1. **Filter not-final values at the value loader** (`latest_observations`, `recent_observations` and their callers read only final values where numbers are used; History keeps all; a guard test lists the readers allowed to read all values; release note: values waiting for approval or sent back no longer feed Derived Metrics, Methods, Snapshots and exports). Changes what people see, so a review of the diff: about 2 hours. **First, and useful alone.** It changes today's behaviour for Unusual Values.
+2. **Columns, the function, Metric Description** (sealed, Version, export, API create and update, owner-only rule, Target and Target Series refusal, Derived refusal, glossary): about 2 hours. Safe alone; nothing checks yet.
+3. **Pack format `ziffr.metric/3`, schemas, Pack checks, Marketplace and publishing checks:** about 1.5 hours. Safe alone.
+4. **The hold in `takeValue` with Approval without a Workflow, the many-period task, who is asked (only people who see the Metric), repeatable hold and item-keyed write, direct outcome to the API, the RPC step** (Opus review): about 4.5 hours. The risky one; behind a switch that stays off.
+5. **Every other way in: Corrections (`replaceValue`), Undo (`rejudgeRestored`), reply words, forms, paste preview, API and Feed items, MCP text, flooding rule, reminder mail, Idempotency test, demo writers' guard test:** about 3.5 hours.
+6. **Analyses: forecast cut (after #2510), usual range, What-if, the nightly check:** about 2 hours.
+7. **Metric page and form fields, "n outside", the no-approver note, phone screens at 390 and 320, guide chapters, and the switch on:** about 1.5 hours.
+8. **Offered Metrics, Showcase verify, Workspace Export and Import:** about 1.5 hours.
+9. **Starter kits' ranges, the update step (a later release):** about 1 hour.
 
-First release without risk: 1 and 2. Must wait: 3 before 4, 5 after #2510, 8 one release after the column.
+Total about 20 hours of agent time, of which the first release (tickets 1 to 3) is about 5.5 hours. Order: 1 before 4 (a held value must never be read), 2 before 4, 4 before 5, all of 4 to 6 and 8 before the switch in 7, 6 after #2510, 9 one release after the column.
 
 ## Done when
 
-The ordered tickets 1 to 8 are merged, every way in has a test row above, the nightly check is green, the owner has answered the questions, and one independent Opus review of this spec found nothing open in rules 2 to 4 of `AGENTS.md`.
+The ordered tickets 1 to 9 are merged, every way in has a test row above, the nightly check is green, and one independent Opus review of this spec found nothing open in rules 2 to 4 of `AGENTS.md`.
