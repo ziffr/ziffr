@@ -103,6 +103,8 @@ export const LIMITS = {
   offersPerWorkspace: 200,
   sharesPerWorkspace: 5000,
   connectorsPerWorkspace: 10,
+  packsPerWorkspace: 5,
+  feedsPerWorkspace: 5,
   themes: 50,
   loopItems: WORKSPACE_LIMIT,
   periods: 120,

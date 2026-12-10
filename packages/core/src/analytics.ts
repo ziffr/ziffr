@@ -169,6 +169,8 @@ export function track(who: TrackWho, event: EventName, props?: Record<string, un
     if (!body) return;
     void (async () => {
       try {
+        // A Showcase is made up: what a run of the Runner does in one is never counted.
+        if (who.workspaceId && (await import("./practice").then((m) => m.isShowcaseWorkspace(who.workspaceId!)).catch(() => false))) return;
         if (!(await (opts.on ?? productAnalyticsOn)())) return;
         await (opts.send ?? fetch)(`${host}/capture/`, {
           method: "POST",

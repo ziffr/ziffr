@@ -441,7 +441,22 @@
               "decidedAfterDays": 1
             }
           ]
-        }
+        },
+        "packs": [
+          {
+            "pack": "ziffr/saas-metrics"
+          }
+        ],
+        "feeds": [
+          {
+            "name": "CRM (simulated)",
+            "system": "The company's CRM, as a demo: nothing arrives from it.",
+            "metrics": [
+              "arr",
+              "nrr"
+            ]
+          }
+        ]
       }
     },
     {

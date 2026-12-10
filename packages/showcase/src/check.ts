@@ -8,8 +8,8 @@ import { ExpandedFileSchema, type ExpandedShowcase } from "./format.js";
 import { expandLoops, type Mistake, type Origin } from "./expand.js";
 import { lineOfPath, readJsonText } from "./json-text.js";
 import { PACK_CATALOG } from "./catalog.generated.js";
-import { CATALOG_KEYS, LIMITS, STANDARD_THEMES, WORKSPACE_LIMIT } from "./vocabulary.js";
-import { resolveShares } from "./owners.js";
+import { CATALOG_KEYS, LIMITS, PACK_IDS, STANDARD_THEMES, WORKSPACE_LIMIT } from "./vocabulary.js";
+import { defaultOwner, resolveShares } from "./owners.js";
 import { didYouMean, quoted } from "./words.js";
 
 export type { Mistake } from "./expand.js";
@@ -111,6 +111,7 @@ const SECRET_VALUES: [RegExp, string][] = [
   [/\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{16,}/, "an Authorization header"],
   [/https?:\/\/[^\s/]*:[^\s/@]+@/, "an address with a password in it"],
   [/https?:\/\/[^\s]*(?:hooks?\.|webhook|\/hooks\/|\/services\/T[A-Z0-9]+\/B)/i, "a webhook address"],
+  [/\bzk_[0-9a-f]{12}_[A-Za-z0-9_-]{16,}/, "a Feed Key or an Access Key"],
   [/\b[A-Za-z0-9_-]{40,}\b/, "a long unbroken string that looks like a key"],
 ];
 
@@ -356,6 +357,31 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
       if (c.program !== undefined && kind !== "crm-feed") add(k, `.connectors[${i}].program`, { message: "`program` belongs to a crm-feed.", fix: "Remove it, or make the kind crm-feed." });
     });
 
+    // Packs: only those that come with Ziffr (free, without code). A paid Pack or one from the Marketplace is not installed by a file.
+    const packSeen = new Set<string>();
+    list(w.packs, LIMITS.packsPerWorkspace).forEach((p, i) => {
+      const id = typeof p.pack === "string" ? p.pack : undefined;
+      if (id === undefined) return;
+      if (!PACK_IDS.includes(id)) {
+        const dym = didYouMean(id, PACK_IDS);
+        add(k, `.packs[${i}].pack`, { message: `“${s80(id)}” is not a Pack that comes with Ziffr.${id.includes("/") && !id.startsWith("ziffr/") ? " A paid Pack or one from the Marketplace is never installed by a file." : ""}`, allowed: PACK_IDS.slice(0, 60), ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${s80(dym)}”.` : "Name one of the Packs that come with Ziffr." });
+      } else if (packSeen.has(id)) add(k, `.packs[${i}].pack`, { message: `The Workspace lists “${s80(id)}” twice.`, fix: "List each Pack once." });
+      packSeen.add(id);
+    });
+
+    // Feeds: configured, never with a key; each Metric is named by its id and a Metric has one Feed.
+    const feedNames = new Set<string>(), feedMetrics = new Set<string>();
+    list(w.feeds, LIMITS.feedsPerWorkspace).forEach((f, i) => {
+      const fname = typeof f.name === "string" ? f.name : undefined;
+      if (fname !== undefined && feedNames.has(fname)) add(k, `.feeds[${i}].name`, { message: `The Workspace lists the Feed “${s80(fname)}” twice.`, fix: "Give each Feed its own name." });
+      if (fname !== undefined) feedNames.add(fname);
+      strings(f.metrics).forEach((m, j) => {
+        metricRef(m, `.feeds[${i}].metrics[${j}]`);
+        if (feedMetrics.has(m)) add(k, `.feeds[${i}].metrics[${j}]`, { message: `The Metric “${s80(m)}” is named by two Feeds.`, fix: "Let one Feed bring each Metric." });
+        feedMetrics.add(m);
+      });
+    });
+
     // Workflows, Stand-ins, Alerts and history (spec 0098, widening B): all records and intent, nothing is sent.
     const workflowIds = new Set<string>();
     const noGuest = (id: unknown, rest: string, what: string) => {
@@ -474,6 +500,33 @@ function tooManyShares(file: ExpandedShowcase, origins: Origin[], out: Mistake[]
   });
 }
 
+/** A deck's owner must already see every Metric the deck shows, or handing the deck over would show them a number they could not
+ * see. An Owner or Admin sees everything; a Member sees what they own, are asked for, or were shared (to them or a Group of theirs).
+ * A deck built from a Deck Template is judged at build time, when its Metrics are known. */
+function deckOwnersSeeTheirMetrics(file: ExpandedShowcase, origins: Origin[], out: Mistake[]): void {
+  file.workspaces.forEach((w, k) => {
+    const role = new Map((w.people ?? []).map((p) => [p.id, p.role]));
+    const shares = resolveShares(w);
+    const groups = new Map((w.groups ?? []).map((g) => [g.name, new Set(g.members)]));
+    (w.decks ?? []).forEach((d, i) => {
+      if (d.owner === undefined || role.get(d.owner) === "owner" || role.get(d.owner) === "admin") return;
+      if (d.template !== undefined && d.widgets === undefined) return;
+      const shown = d.widgets ? d.widgets.map((x) => x.metric) : w.metrics.slice(0, 8).map((m) => m.id);
+      for (const id of new Set(shown)) {
+        const m = w.metrics.find((x) => x.id === id);
+        if (!m) continue;
+        const sees = (m.owner ?? defaultOwner(w)) === d.owner || (m.submitters ?? []).includes(d.owner)
+          || shares.some((sh) => sh.of.kind === "metric" && sh.of.id === id && ((sh.with.kind === "person" && sh.with.id === d.owner) || (sh.with.kind === "group" && groups.get(sh.with.id)?.has(d.owner!))));
+        if (sees) continue;
+        const o = origins[k];
+        const at = o && o.item !== undefined ? `workspaces[${o.source}].workspace` : `workspaces[${o?.source ?? k}]`;
+        out.push({ path: `${at}.decks[${i}].owner`, message: `${s80(d.owner)} owns the deck “${s80(d.name)}” but does not see the Metric “${s80(id)}” it shows.`, fix: `Give the Metric to ${s80(d.owner)}, make them a submitter, share it with them, or name another owner for the deck.` });
+        break;
+      }
+    });
+  });
+}
+
 /** Checks the text of a `showcase.json`. Returns every mistake at once; ok when there is none. */
 export function checkShowcaseText(text: string, opts: CheckOptions = {}): CheckResult {
   if (Buffer.byteLength(text) > LIMITS.fileBytes) return { ok: false, mistakes: [{ path: "", line: 1, message: `The file is larger than ${LIMITS.fileBytes.toLocaleString("en")} bytes.`, limit: `at most ${LIMITS.fileBytes.toLocaleString("en")} bytes`, fix: "Use a loop for repeated Workspaces and shapes instead of listing numbers." }] };
@@ -518,6 +571,7 @@ export function checkShowcase(value: unknown, opts: CheckOptions = {}): CheckRes
   }
   semantic(doc, expansion.origins, opts, mistakes, !parsed.success);
   if (parsed.success) tooManyShares(parsed.data, expansion.origins, mistakes);
+  if (parsed.success) deckOwnersSeeTheirMetrics(parsed.data, expansion.origins, mistakes);
 
   // The same slip found twice (by the schema and by a cross-check) is told once.
   const unique = new Map<string, Mistake>();

@@ -12,6 +12,7 @@ import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import type { ExpandedShowcase } from "@ziffr/showcase";
 import type { Actor } from "./actor";
 import { setAcceptsOffers } from "./accepts-offers";
+import { visibleMetricIds } from "./access";
 import { share, shareWithGroup } from "./sharing";
 import { db } from "./db";
 import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
@@ -33,12 +34,14 @@ import { saveWorkflow, setAway, setMetricWorkflow, setStandIn } from "./workflow
 import type { AlertCondition } from "./alert-rules";
 import type { AlertDelivery } from "./alerts";
 import type { WorkflowConfig, WorkflowStep } from "./types";
+import { createFeed, addFeedToMetric } from "./feeds";
+import { bundledPacks, installIncludedPack } from "./included-packs";
 import { addStandardTheme, saveTheme, setDefaultTheme } from "./workspace-themes";
 
 /** The Showcase's id: letters, digits and hyphens, as the database mark allows. */
 const SHOWCASE_ID = /^[a-z][a-z0-9-]{0,39}$/;
 /** Bumped when the way the Runner builds changes, so an older Workspace is built again. */
-const RUNNER_VERSION = 4;
+const RUNNER_VERSION = 5;
 
 /** What one run did to one Workspace of the file. */
 export type ShowcaseWorkspaceReport = { slug: string; id: string; action: "built" | "rebuilt" | "unchanged" };
@@ -82,7 +85,7 @@ async function ensureOrganisation(showcase: string, name: string): Promise<strin
 
 /** Hash of everything a Workspace is built from, so an unchanged Workspace is left as it is. */
 function digestOf(c: CompiledWorkspace, acceptsOffers: boolean, offers: unknown): string {
-  return createHash("sha256").update(JSON.stringify({ v: RUNNER_VERSION, h: c.header, r: c.records, t: c.theme, p: c.people, s: c.shares, n: c.metrics.map((m) => m.notes), w: [c.workflows, c.metricWorkflows, c.standIns, c.alerts, c.history], a: acceptsOffers, o: offers ?? [] })).digest("hex");
+  return createHash("sha256").update(JSON.stringify({ v: RUNNER_VERSION, h: c.header, r: c.records, t: c.theme, p: c.people, s: c.shares, n: c.metrics.map((m) => m.notes), w: [c.workflows, c.metricWorkflows, c.standIns, c.alerts, c.history], d: [c.decks, c.packs, c.feeds], a: acceptsOffers, o: offers ?? [] })).digest("hex");
 }
 
 /** The Showcase's Workspaces as stored: slug to id and digest. */
@@ -128,12 +131,10 @@ async function makeShares(runner: Actor, c: CompiledWorkspace, written: Written,
     return id === undefined ? runner : { personId: id, workspaceId: runner.workspaceId, role: roleOf.get(label!) ?? "member" };
   };
   for (const s of c.shares) {
-    // Decks are not built yet (reported by apply), so there is nothing to share.
-    if (s.of.kind === "deck") continue;
     const type = s.of.kind;
-    const id = s.of.kind === "metric" ? written.metrics.get(s.of.id) : written.dashboards.get(`dashboard-${s.of.index}`);
-    if (id === undefined) throw new ShowcaseRefused(`${c.slug}: a Share names ${s.of.kind === "metric" ? `the Metric “${s.of.id}”` : "a dashboard"} that was not built.`);
-    const by = actorFor(s.of.kind === "metric" ? ownerOfMetric.get(s.of.id) : undefined);
+    const id = s.of.kind === "metric" ? written.metrics.get(s.of.id) : s.of.kind === "deck" ? written.decks.get(`deck-${s.of.index}`) : written.dashboards.get(`dashboard-${s.of.index}`);
+    if (id === undefined) throw new ShowcaseRefused(`${c.slug}: a Share names ${s.of.kind === "metric" ? `the Metric “${s.of.id}”` : s.of.kind === "deck" ? "a deck" : "a dashboard"} that was not built.`);
+    const by = actorFor(s.of.kind === "metric" ? ownerOfMetric.get(s.of.id) : s.of.kind === "deck" ? c.decks[s.of.index]?.owner ?? undefined : undefined);
     if (s.with.kind === "person") {
       const to = profileOf.get(s.with.id);
       if (!to) throw new ShowcaseRefused(`${c.slug}: a Share names the person “${s.with.id}”, who was not built.`);
@@ -142,6 +143,30 @@ async function makeShares(runner: Actor, c: CompiledWorkspace, written: Written,
       const group = written.groups.get(s.with.id);
       if (group === undefined) throw new ShowcaseRefused(`${c.slug}: a Share names the Group “${s.with.id}”, which was not built.`);
       await shareWithGroup(by, type, id, group, s.role);
+    }
+  }
+}
+
+/** Packs of Ziffr's own and simulated Feeds (widening C), through the core's own operations as the Workspace's Owner. A Pack is
+ * installed only if it comes with Ziffr and is free (a paid Pack, or any licence but CC-BY or MIT, stops the build). A Feed is
+ * made as an Owner makes one and made the Submitter of its Metrics; it has no Feed Key and nothing can post to it. */
+async function makePacksAndFeeds(owner: Actor, c: CompiledWorkspace, written: Written): Promise<void> {
+  for (const id of c.packs) {
+    const bundled = bundledPacks().get(id);
+    if (!bundled) throw new ShowcaseRefused(`${c.slug}: “${id}” is not a Pack that comes with Ziffr, and a file installs no other.`);
+    if (bundled.pack.license !== "CC-BY-4.0" && bundled.pack.license !== "MIT") throw new ShowcaseRefused(`${c.slug}: the Pack “${id}” is not free; a file never installs a paid Pack.`);
+    await installIncludedPack(owner, id, { assistantTexts: true });
+  }
+  for (const f of c.feeds) {
+    const made = await createFeed(owner, f.name);
+    for (const m of f.metrics) {
+      const metricId = written.metrics.get(m);
+      if (metricId === undefined) throw new ShowcaseRefused(`${c.slug}: the Feed “${f.name}” names the Metric “${m}”, which was not built.`);
+      // Who submits is the Metric's owner's to change: acted as that made-up person (the Runner's own person when it owns it).
+      const ownerId = (await getMetrics(owner.workspaceId)).find((x) => x.id === metricId)?.owner_id;
+      const by = ownerId === owner.personId ? owner : ownerId ? await actorOwning(owner.workspaceId, ownerId) : null;
+      if (!by) throw new ShowcaseRefused(`${c.slug}: the Metric “${m}” of the Feed “${f.name}” is owned by someone a Showcase does not act as.`);
+      await addFeedToMetric(by, metricId, made.id);
     }
   }
 }
@@ -194,7 +219,29 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
     isSelf: () => false,
     keepPeople: (a, list, groupOf) => keepMadeUp(a, showcase, list, groupOf, byLabel, profileOf),
   });
+  // A deck is made by the Runner's own person; a deck with an owner of the file is handed to them here, inside the build (the
+  // core has no hand-over for a deck, and none is made for a file), before its Shares are made as that owner.
+  for (const [i, d] of c.decks.entries()) {
+    const to = d.owner === null ? undefined : profileOf.get(d.owner);
+    const id = written.decks.get(`deck-${i}`);
+    if (to === undefined || id === undefined) continue;
+    const { error } = await db().from("decks").update({ owner_id: to }).eq("id", id).eq("workspace_id", workspaceId);
+    if (error) throw new ShowcaseRefused(`${c.slug}: the deck “${d.name}” could not be handed to its owner.`);
+  }
   await makeShares(owner, c, written, profileOf);
+  await makePacksAndFeeds(owner, c, written);
+  // A hand-over must not show anyone a number they could not see: once the Shares are made, each deck's owner must see every Metric
+  // the deck uses. A refusal deletes the half-made Workspace.
+  const seenBy = new Map<string, Set<number>>();
+  for (const d of c.decks) {
+    const to = d.owner === null ? undefined : profileOf.get(d.owner);
+    if (to === undefined) continue;
+    if (!seenBy.has(to)) seenBy.set(to, await visibleMetricIds(workspaceId, to, await getMetrics(workspaceId)));
+    for (const m of d.slides.flatMap((sl) => sl.widgets.flatMap((w) => w.metrics))) {
+      const mid = written.metrics.get(m);
+      if (mid === undefined || !seenBy.get(to)!.has(mid)) throw new ShowcaseRefused(`${c.slug}: the deck “${d.name}” is owned by ${d.owner}, who does not see the Metric “${m}” it shows. Let ${d.owner} own or be shown it.`);
+    }
+  }
   const ownerLabelOf = new Map(c.records.flatMap((r) => (r.kind === "metric" && r.owner !== undefined ? [[r.id, r.owner] as const] : [])));
   const roleOfLabel = new Map(c.people.map((p) => [p.id, p.role === "owner" ? "admin" : p.role] as const));
   // Notes on values go through the note store, which seals them like any note; the values are in by now.
@@ -220,9 +267,15 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
 /** The one database step that deletes a Showcase's Workspace; false for anything that does not carry the Showcase's mark. */
 async function removeWorkspace(workspaceId: string, showcase: string): Promise<boolean> {
   forgetWorkspaceKey(workspaceId);
+  // A Feed is a person row of its own that no Workspace cascade reaches: its id is taken before the Workspace goes.
+  const { data: feeds } = await db().from("feeds").select("person_id").eq("workspace_id", workspaceId);
   const { data, error } = await db().rpc("delete_showcase_workspace", { p_workspace: workspaceId, p_showcase: showcase });
   forgetWorkspaceKey(workspaceId);
   if (error) throw new Error("A Showcase Workspace could not be deleted.");
+  if (data === true && feeds?.length) {
+    const { error: e2 } = await db().from("profiles").delete().in("id", feeds.map((f) => f.person_id as string)).like("id", "feed-%");
+    if (e2) throw new Error("The Workspace was deleted, but the profiles of its Feeds could not be removed.");
+  }
   return data === true;
 }
 
@@ -306,7 +359,6 @@ export async function applyShowcase(actor: InstallationActor, showcase: string, 
         }
       }
     }
-    for (const d of w.decks ?? []) report.todo.push(`${c.slug}: the deck “${d.name}” is not built yet (Decks are a later step), so its owner and Shares are not either.`);
     for (const d of w.dashboards ?? []) if (d.owner) report.todo.push(`${c.slug}: the dashboard “${d.name}” belongs to the Workspace's Owner; the owner “${d.owner}” is not built yet (the core has no hand-over for a dashboard).`);
     for (const k of w.connectors ?? []) report.todo.push(`${c.slug}: connector ${k.kind}${k.note ? ` (${k.note})` : ""} is intent only: the Runner builds none.`);
   }

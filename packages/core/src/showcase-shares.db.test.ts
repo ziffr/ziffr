@@ -87,7 +87,7 @@ describe("Showcase owners and Shares", () => {
     expect(await Promise.all(rows.map((r) => sharesOf(r.id)))).toEqual(before);
   });
 
-  it("shares nothing when the file says `shares: []`, so the made-up person sees only what they own", async () => {
+  it("shares nothing when the file says `shares: []`, so the made-up person sees only what they own or are asked for", async () => {
     const alder = file.workspaces.find((w) => w.slug === "alder-software")!;
     const none = { ...file, workspaces: [{ ...alder, offers: [], acceptsOffers: false, shares: [] }] };
     const other = `${ID}x`;

@@ -3,8 +3,9 @@
 // numbers come from the seeded generator). The same file on the same day gives the same records.
 import { generate, metricOwner, valueFacts, resolveShares, type ExpandedShowcase, type ResolvedShare, type ShowcaseMetric, type ShowcaseTheme, type ShowcaseWorkspace } from "@ziffr/showcase";
 import type { DashboardTemplateFile } from "@ziffr/pack/dashboard-template-file";
+import type { DeckTemplateFile } from "@ziffr/pack/deck-template-file";
 import type { MetricFile } from "@ziffr/pack/metric-file";
-import { WORKSPACE_EXPORT_TOTALS_FORMAT, type DashboardRecord, type GroupRecord, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { WORKSPACE_EXPORT_TOTALS_FORMAT, type DashboardRecord, type DeckRecord, type GroupRecord, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { fontSet } from "./font-sets";
 import { bundledPacks } from "./included-packs";
 import { periodStart, shiftPeriod } from "./periods";
@@ -32,6 +33,8 @@ export type CompiledMetric = { id: string; name: string; unit: string; format: s
 };
 /** One dashboard as built: its name and, for each widget, the ids of its Metrics. */
 export type CompiledDashboard = { name: string; widgets: { view: string; metrics: string[] }[] };
+/** One deck as built: its name, its owner (the file's person id, or none for the Workspace's Owner) and, for each slide, its widgets with the ids of their Metrics. */
+export type CompiledDeck = { name: string; owner: string | null; slides: { widgets: { view: string; metrics: string[] }[] }[] };
 /** A made-up person as built. */
 export type CompiledPerson = { id: string; name: string; email: string; role: "owner" | "admin" | "member" | "guest" };
 /** A Theme as built: what is stored, and the logo's data URL. */
@@ -66,6 +69,12 @@ export type CompiledWorkspace = {
   people: CompiledPerson[];
   groups: { name: string; members: string[] }[];
   dashboards: CompiledDashboard[];
+  /** The decks, in the file's order; their records are `deck-<index>`. */
+  decks: CompiledDeck[];
+  /** The ids of the Packs of Ziffr's own the file installs, in order. */
+  packs: string[];
+  /** The simulated Feeds: a name and the ids of the Metrics each is the Submitter of. */
+  feeds: { name: string; metrics: string[] }[];
   /** Who sees what, by the file's own labels (`dashboard-<index>` for a dashboard); the Runner makes them through the core's Share operations. */
   shares: ResolvedShare[];
   theme: CompiledTheme;
@@ -163,6 +172,34 @@ function dashboardRecord(index: number, d: { name: string; template?: string; wi
   return {
     record: { kind: "dashboard", id: `dashboard-${index}`, dashboard: made.dashboard, slots: made.slots },
     shown: { name: d.name, widgets: made.dashboard.widgets.map((w) => ({ view: w.view, metrics: w.slots.map((s) => made!.slots[s]![0]!) })) },
+  };
+}
+
+/** The deck of the file as a record: slides of at most four widgets, laid out in a grid. The Metrics are the declared
+ * widgets', or, for a Pack's Deck Template, the ones its Slots suggest that this Workspace has. The Pack's own slides are
+ * made by the deck maker from today's values and are not copied: a Showcase shows the deck's Metrics, not its words. */
+function deckRecord(index: number, d: { name: string; template?: string; widgets?: { metric: string; view?: string }[] }, catalog: Map<string, string>, ids: string[]): { record: DeckRecord; shown: CompiledDeck } {
+  let picked: { metric: string; view?: string }[] = d.widgets ?? [];
+  if (!picked.length && d.template) {
+    for (const b of bundledPacks().values()) {
+      const t = b.pack.contents.decks?.find((e) => e.key === d.template)?.template;
+      if (!t) continue;
+      picked = [...new Set(t.slots.flatMap((s) => (s.suggests && catalog.get(s.suggests) ? [catalog.get(s.suggests)!] : [])))].map((metric) => ({ metric }));
+      break;
+    }
+  }
+  if (!picked.length) picked = ids.slice(0, 8).map((metric) => ({ metric }));
+  picked = picked.slice(0, 16);
+  const used = [...new Set(picked.map((w) => w.metric))];
+  const cell = [[0, 0], [640, 0], [0, 360], [640, 360]] as const;
+  const slides: DeckTemplateFile["slides"] = [];
+  for (let at = 0; at < picked.length; at += 4) {
+    slides.push({ shapes: picked.slice(at, at + 4).map((w, k) => ({ shape: "widget" as const, view: (w.view ?? "number") as never, slots: [used.indexOf(w.metric)], x: cell[k]![0] + 10, y: cell[k]![1] + 10, w: 620, h: 340 })) });
+  }
+  const deck: DeckTemplateFile = { format: "ziffr.deck-template/1", name: d.name, slots: used.map((m) => ({ label: m })), slides };
+  return {
+    record: { kind: "deck", id: `deck-${index}`, deck, slots: used.map((m) => [m]) },
+    shown: { name: d.name, owner: (d as { owner?: string }).owner ?? null, slides: slides.map((sl, i) => ({ widgets: picked.slice(i * 4, i * 4 + 4).map((w) => ({ view: w.view ?? "number", metrics: [w.metric] })) })) },
   };
 }
 
@@ -268,6 +305,12 @@ export function compileWorkspace(file: ExpandedShowcase, ws: ShowcaseWorkspace, 
     records.push(made.record);
     dashboards.push(made.shown);
   });
+  const decks: CompiledDeck[] = [];
+  (ws.decks ?? []).forEach((d, i) => {
+    const made = deckRecord(i, d, catalog, ids);
+    records.push(made.record);
+    decks.push(made.shown);
+  });
   // Targets and Projections are listed by Metric label, then period, in rising order; each Metric's values follow its own.
   for (const n of [...numbersOf].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) records.push(...n.targets, ...n.projections, ...n.values);
   // Workflows, Stand-ins, Alerts and history (widening B): what they mean, with dates worked out. Nothing here sends anything.
@@ -329,7 +372,7 @@ export function compileWorkspace(file: ExpandedShowcase, ws: ShowcaseWorkspace, 
     }),
   };
   return {
-    slug: ws.slug, header, records, metrics, people, groups, dashboards, shares: resolveShares(ws), theme, totals: pending.map((t) => t.id), yearStart, timeZone: ws.timeZone ?? "UTC", today,
+    slug: ws.slug, header, records, metrics, people, groups, dashboards, decks, packs: (ws.packs ?? []).map((p) => p.pack), feeds: (ws.feeds ?? []).map((f) => ({ name: f.name, metrics: [...f.metrics] })), shares: resolveShares(ws), theme, totals: pending.map((t) => t.id), yearStart, timeZone: ws.timeZone ?? "UTC", today,
     workflows, metricWorkflows, standIns, alerts, history,
     profile: { industry: ws.industry ?? null, country: ws.country ?? null, currency: ws.currency ?? null, numberStyle: ws.numberStyle ?? null },
   };
