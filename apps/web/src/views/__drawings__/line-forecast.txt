@@ -5,7 +5,7 @@
 <line fill=none height=198 stroke=var(--border) width=392 x1=76 x2=468 x=76 y1=12 y2=12 y=12>
 <rect height=198 width=392 x=76 y=12>
 <path d=M 76,111 h 392 v 99 h -392 Z fill-opacity=0.6 fill=var(--target-band) height=99 radius=0 stroke-width=1 stroke=none width=392 x=76 y1=100000 y2=130000 y=111>
-<path d=M384,72.2976L412,49.40368465524364L440,37.699266451677715L468,25.354175634643042L468,61.60085076969676L440,67.8014038931315L412,74.64262963003499L384,72.2976Z fill-opacity=0.07 fill=var(--chart-1) height=198 stroke-width=1 stroke=none width=392>
+<path d=M384,72.2976L412,48.667697320542324L440,37.92054928138948L468,25.688348315138978L468,61.26667808920083L440,67.58012106341974L412,75.37861696473631L384,72.2976Z fill-opacity=0.07 fill=var(--chart-1) height=198 stroke-width=1 stroke=none width=392>
 <path d=M384,72.2976L412,62.02315714263932L440,52.75033517240462L468,43.477513202169916 fill=none height=198 stroke-dasharray=5 4 stroke-width=1 stroke=var(--muted-foreground) width=392>
 <path d=M76,170.53199999999998L104,162.2952L132,166.03080000000003L160,156.2991L188,149.3988L216,128.26559999999998L244,129.93210000000002L272,96.88259999999998L300,100.96140000000001L328,76.6041L356,90.4212L384,72.2976 fill=none height=198 stroke-width=1.75 stroke=var(--chart-1) width=392>
 <line angle=0 fill=none height=30 orientation=bottom stroke=var(--border) width=392 x1=76 x2=468 x=76 y1=210 y2=210 y=210>
@@ -120,7 +120,7 @@
 "MethodHolt's linear trend"
 "Smoothing (level, trend, pattern)0.5, 0.1"
 "Expected150,461 €"
-"Likely between144,969 € – 155,953 €"
+"Likely between145,071 € – 155,852 €"
 "Chance of reaching the Target99 %"
 "Periods tested12"
 "Inside the range7"
