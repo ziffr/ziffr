@@ -379,11 +379,11 @@ describe("a saved analysis over Offered Metrics (spec 0100 ticket 7)", () => {
   it("never degrades for a Guest or a key's creator, and not for an own Metric that is gone: the whole run is refused", async () => {
     const { s, request, own, withdrawOne } = await saved();
     const guest = s.actor(await s.person("guest"), "guest");
-    for (const who of [guest, creatorOf(s.mine)]) expect(await runPicker(who, request, { saved: true })).toEqual({ ok: false, message: NOT_AVAILABLE });
+    for (const who of [guest, creatorOf(s.mine)]) expect(await runPicker(who, request, { saved: true })).toEqual({ ok: false, message: NOT_AVAILABLE_SAVED });
     await withdrawOne(s.metric.id);
-    for (const who of [guest, creatorOf(s.mine)]) expect(await runPicker(who, request, { saved: true })).toEqual({ ok: false, message: NOT_AVAILABLE });
+    for (const who of [guest, creatorOf(s.mine)]) expect(await runPicker(who, request, { saved: true })).toEqual({ ok: false, message: NOT_AVAILABLE_SAVED });
     await must(db().from("metrics").delete().eq("id", own.id));
-    expect(await runPicker(s.mine, request, { saved: true })).toEqual({ ok: false, message: NOT_AVAILABLE });
+    expect(await runPicker(s.mine, request, { saved: true })).toEqual({ ok: false, message: NOT_AVAILABLE_SAVED });
   });
 
   it("looks at 50 Metrics and says so at 51", async () => {

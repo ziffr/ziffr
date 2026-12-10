@@ -11,7 +11,7 @@ Offers are switched on by whoever runs your Ziffr. Where they are not, you will 
 
 - The Metric stays in its own Workspace, with its Metric Owner, its Workflow and its people. It counts once, there.
 - The Workspace it is offered to sees it as an **Offered Metric**: the name, unit, values and history, the owner's name and the name of the source Workspace. It is read-only and always current. Nobody there can change it, ask for values or discuss it in a Thread.
-- It can be used on Dashboards, in Analysis and in Heads-ups of that Workspace, like any Metric it may read.
+- It can be used in widgets on Dashboards, in Decks, in Analysis and in Heads-ups of that Workspace, like any Metric it may read. See [Dashboards](12-dashboards.md#numbers-offered-by-another-workspace), [Decks](14-decks-and-themes.md) and [Analyze](13-analyze.md).
 - An Offer goes to one other Workspace of the same Organisation, and only to one that accepts Offers.
 
 ## Step 1: the target Workspace accepts Offers
@@ -34,9 +34,15 @@ By default only the target's members: Owners, Admins and Members. Guests do not.
 
 Each Offer has a switch for people **beyond the members**. It is off by default, and the card warns you that Links and Guests who currently see the number will lose it when you switch it off. Switch it on only when the number may leave the target's members.
 
+## What a Guest sees
+
+Nothing. A Guest of the target, a View Link, an Access Key and a Personal Webhook get "Not available" in place of an offered number, in a widget, a deck or an analysis, unless the Offer's switch for people beyond the members is on. An analysis over several offered numbers is as outward as its strictest one: unless every one of them reaches beyond the members, the whole result is "Not available".
+
 ## When an Offer ends
 
 The number goes dark where it was used: Dashboard widgets and Analyses say it is no longer offered, and Heads-ups on it stop. A Snapshot taken earlier keeps its own copy of the number, for the target's members only.
+
+A saved analysis, or a result pinned as a widget on Analyze, keeps working with the inputs that are left and says "n of m inputs used", without naming the one that went. A deck goes dark only on the slides that used the number.
 
 An Alert set on an offered number works for as long as the Offer stands. When the Offer ends the Alert stops with it.
 

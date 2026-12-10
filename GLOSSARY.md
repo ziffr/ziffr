@@ -514,7 +514,7 @@ The act, by the Metric Owner (or an Owner of the source Workspace, or an Admin f
 _Avoid_: Publish, link, copy, import, sync
 
 **Offered Metric**:
-A Metric as it appears in the Workspace it was offered to: its name, unit, values and history, its Metric Owner's name and the source Workspace's name, read-only and never a copy. It has no page of its own and no Workflow, Submitters, Threads or Findings in the target; those stay in the source. Counts once, in the source.
+A Metric as it appears in the Workspace it was offered to: its name, unit, values and history, its Metric Owner's name and the source Workspace's name, read-only and never a copy. It has no page of its own and no Workflow, Submitters, Threads or Findings in the target; those stay in the source. Counts once, in the source. It can be drawn in widgets, in Decks and in analyses (also when an analysis is pinned as a widget), read live each time, and nowhere else: not in a formula, a Value Note, a Correction, a Thread, a Total or a Workflow.
 _Avoid_: Shared Metric, linked Metric, imported Metric, copied Metric
 
 **Accepts Offers**:
