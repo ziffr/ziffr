@@ -12,7 +12,7 @@ import { periodRecord } from "./period-record";
 import { exportMetricValues } from "./metric-values-export";
 import { periodTimelineAbout } from "./period-timeline";
 import { saveWorkflow } from "./workflows";
-import { currentValueNotes } from "./value-notes";
+import { currentValueNotes, writeValueNote } from "./value-notes";
 import { workspace } from "./test/db-fixtures";
 import { getLastValues, getLatestObservations, getMetrics, getObservations, getRecentObservations } from "./workspace-data";
 
@@ -103,20 +103,26 @@ describe("values waiting for approval or rejected", () => {
     await expect(storeCondensedFor(w.id, metric, { metricId: m.id, span: "2024-01-01", into: "quarter" })).rejects.toThrow("Approve or reject the waiting value first.");
   });
 
-  it("are left out of a Guest's download, timeline and notes, and kept for a member", async () => {
-    const w = await ws(); const sara = await w.person("member"); const guestId = await w.person("guest");
-    const wf = await saveWorkflow(w.actor(sara, "owner"), null, "Weekly", { dueWorkingDays: 3, steps: [{ type: "publish", lock: true }], lockSummary: true });
-    const m = await w.metric(sara, { period: "week", workflow_id: wf });
-    await w.share(m.id, guestId);
-    await must(db().from("observations").insert({ workspace_id: w.id, metric_id: m.id, period_start: "2026-11-16", value: 4242, submitter_id: sara, source: "api" }));
-    await must(db().from("period_states").insert({ workspace_id: w.id, metric_id: m.id, period_start: "2026-11-16", state: "approval" }));
-    const guest = w.actor(guestId, "guest");
-    const csvOf = async (a: Actor) => (await exportMetricValues(a, [m.slug])).csv;
-    expect(await csvOf(guest)).not.toContain("4242");
-    expect(await csvOf(w.actor(sara, "member"))).toContain("4242");
-    const details = async (a: Actor) => JSON.stringify((await periodTimelineAbout(a, wf, "2026-11-16")).events);
-    expect(await details(guest)).not.toMatch(/4,?242/);
-    expect(await details(w.actor(sara, "member"))).toContain("4,242");
-    expect(await currentValueNotes(guest, m.id, ["2026-11-16"])).toEqual({});
-  });
+  for (const [kind, state, rejected] of [["waiting for approval", "approval", false], ["rejected", "submitted", true]] as const) {
+    it(`a value ${kind} is left out of a Guest's download, timeline and notes, and kept for a member`, async () => {
+      const w = await ws(); const sara = await w.person("member"); const guestId = await w.person("guest");
+      const wf = await saveWorkflow(w.actor(sara, "owner"), null, "Weekly", { dueWorkingDays: 3, steps: [{ type: "publish", lock: true }], lockSummary: true });
+      const m = await w.metric(sara, { period: "week", workflow_id: wf });
+      await w.share(m.id, guestId);
+      await must(db().from("observations").insert({ workspace_id: w.id, metric_id: m.id, period_start: "2026-11-16", value: 4242, submitter_id: sara, source: "api" }));
+      await writeValueNote(w.actor(sara, "member"), { metricId: m.id, period: "2026-11-16", words: "Looks high" });
+      const guest = w.actor(guestId, "guest");
+      const csvOf = async (a: Actor) => (await exportMetricValues(a, [m.slug])).csv;
+      const details = async (a: Actor) => JSON.stringify((await periodTimelineAbout(a, wf, "2026-11-16")).events);
+      // Control: before the period is held the Guest sees the note and the value, so the checks below can fail.
+      expect(Object.keys(await currentValueNotes(guest, m.id, ["2026-11-16"]))).toHaveLength(1);
+      expect(await csvOf(guest)).toContain("4242");
+      await must(db().from("period_states").insert({ workspace_id: w.id, metric_id: m.id, period_start: "2026-11-16", state, rejected }));
+      expect(await csvOf(guest)).not.toContain("4242");
+      expect(await csvOf(w.actor(sara, "member"))).toContain("4242");
+      expect(await details(guest)).not.toMatch(/4,?242/);
+      expect(await details(w.actor(sara, "member"))).toContain("4,242");
+      expect(await currentValueNotes(guest, m.id, ["2026-11-16"])).toEqual({});
+    });
+  }
 });

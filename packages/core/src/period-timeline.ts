@@ -14,7 +14,7 @@ import { mayReadItem } from "./checklist-rules";
 import { periodFinishedAt } from "./period-finished";
 import { assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
 import { getGroups, peopleFor, threadReader, visibleDashboards, visibleMetricIds } from "./access";
-import { getMetrics } from "./workspace-data";
+import { getMetrics, mustRead } from "./workspace-data";
 import { openNames, openRows } from "./sealed-columns";
 import { CONNECTORS, type ConnectorId } from "./connectors/index";
 import { periodLabel, type YearStart } from "./periods";
@@ -329,7 +329,8 @@ export async function periodTimelineAbout(actor: Actor | KeyActor, workflowId: n
   }
   // A viewer who may not review a value (a Guest, an Access Key) is not told one that waits for approval or was rejected (AGENTS.md rule 3, spec 0107).
   const lessHeld = actor.role === "guest" || "key" in actor && !!actor.key;
-  const heldHere = new Set<number>(lessHeld ? ((await db().from("period_states").select("metric_id, state, rejected").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period)).data ?? []).filter((r) => r.state === "approval" || r.rejected).map((r) => r.metric_id as number) : []);
+  // Fail closed: a read that fails must not leave the list empty and show the value.
+  const heldHere = new Set<number>(lessHeld ? ((await mustRead(db().from("period_states").select("metric_id, state, rejected").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period), "Could not read the period states.")).data ?? []).filter((r) => r.state === "approval" || r.rejected).map((r) => r.metric_id as number) : []);
   // Values: the Metric's own formatting, for Metrics the viewer sees.
   for (const v of values) {
     const m = byId.get(v.metric_id as number)!;
