@@ -5,7 +5,7 @@
 // Everything a person must be able to read stays in words they can act on; a Metric the creator cannot see is answered
 // like one that does not exist (Forbidden, so the API says 404), and the key's own Alerts of a Metric it lost sight of
 // are not listed.
-import { assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
+import { assertScope, Forbidden, type Actor, type KeyActor, creatorOf } from "./actor";
 import { visibleMetricIds } from "./access";
 import type { AlertCondition } from "./alert-rules";
 import { AlertRefused, createAlert, deleteAlert, listMyAlerts, updateAlert, type AlertChange, type AlertDelivery, type MyAlert } from "./alerts";
@@ -34,7 +34,6 @@ function assertWriting(actor: KeyActor): void {
 }
 
 /** The key's creator: Alerts are always theirs, whatever the key. */
-const creatorOf = (actor: KeyActor): Actor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role });
 
 export { AlertRefused };
 

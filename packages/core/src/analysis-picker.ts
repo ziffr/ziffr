@@ -8,6 +8,7 @@ import type { Actor } from "./actor";
 import { track } from "./analytics";
 import { seriesFor, visibleMetricIds } from "./access";
 import { explainedFirst } from "./canvas-roles";
+import { FINDING_OFFERED_REFUSED, findingRefusal, inputsUsedNote, reduceSlots } from "./offered-saved-analysis";
 import { NO_LONGER_AVAILABLE, OFFERED_INPUT_REFUSED, cutOffered, isOfferedInput, offeredForPicker, offeredOnMyCanvas, offeredRefusal, windowNotes } from "./offered-canvas";
 import { yearStartOf } from "./fiscal-year";
 import { questionFor, sentenceFor, type Picked } from "./method-picker-names";
@@ -34,6 +35,9 @@ export const MOST_PICKED = 50;
 export const MOST_POINTS = 1000;
 /** What a person is told for an id that is not theirs to use: the same words whether the Metric is hidden or does not exist. */
 export const NOT_AVAILABLE = "One of those Metrics is not available to you.";
+
+/** What a saved analysis says when too few inputs remain: the same words for a withdrawn Offer, a deleted Metric and one never served (spec 0100 decision 14). */
+export const NOT_AVAILABLE_SAVED = "Not available";
 
 /** A Metric on the canvas as the list shows it: its name and period, nothing else. */
 export type CanvasMetric = { id: number; name: string; period: Span };
@@ -72,7 +76,7 @@ export type PickerList = { canvas: CanvasMetric[]; /** Why there is no list, in 
 
 /** The result of running an entry: a Takeaway, or why it could not be asked for. */
 export type PickerRun =
-  | { ok: true; entry: EntryId; takeaway: Takeaway; recipe: AnalysisRecipe2 | null; widget: { template: "forecast" | "correlation"; metricIds: number[]; showTarget: boolean } | null }
+  | { ok: true; entry: EntryId; takeaway: Takeaway; recipe: AnalysisRecipe2 | null; widget: { template: "forecast" | "correlation"; metricIds: number[]; showTarget: boolean } | null; /** Why this result cannot be kept as a Finding, said at the Save button; absent when it can (spec 0100 decision 14). */ keepRefused?: string }
   | { ok: false; message: string };
 
 // The ids a browser sent for a canvas: whole positive numbers, at most MOST_PICKED, each once, in the order sent.
@@ -208,7 +212,7 @@ export async function listPicker(actor: Actor, canvasIds: unknown, explains?: un
 }
 
 /** Runs the entry a person picked, with the Metrics they chose for its Slots and its settings, through its Takeaway rule. Anything that is not theirs to use is refused in the same words. */
-export async function runPicker(actor: Actor, request: unknown): Promise<PickerRun> {
+export async function runPicker(actor: Actor, request: unknown, opts: { /** A saved analysis run again (spec 0100 decision 14): a person for themselves gets the result without the offered inputs that are gone, said in words. */ saved?: boolean } = {}): Promise<PickerRun> {
   const r = (typeof request === "object" && request !== null && !Array.isArray(request) ? request : {}) as { entry?: unknown; slots?: unknown; settings?: unknown };
   const entry = entryOf(r.entry);
   if (!entry) return { ok: false, message: "Ziffr does not know that Method." };
@@ -216,15 +220,23 @@ export async function runPicker(actor: Actor, request: unknown): Promise<PickerR
   if (!slotIds.ok) return slotIds;
   const settings = readSettings(entry, r.settings);
   if (!settings.ok) return settings;
-  const all = Object.values(slotIds.ids).flat();
+  let ids = slotIds.ids;
+  const all = Object.values(ids).flat();
   const { world, visible, lengths } = await load(actor, all);
   const missing = all.filter((i) => !visible.has(i));
+  let usedNotes: string[] = [];
   if (missing.length) {
     // An offered Metric the person has on their own canvas whose Offer has ended says so; anything else is the one plain refusal.
     const mine = await offeredOnMyCanvas(actor, missing);
-    return { ok: false, message: missing.every((i) => mine.has(i)) ? NO_LONGER_AVAILABLE : NOT_AVAILABLE };
+    if (!missing.every((i) => mine.has(i))) return { ok: false, message: NOT_AVAILABLE };
+    // A saved analysis degrades (reduceSlots, the one reduced result): only offered rows of the person's own canvas may drop out, never an own Metric.
+    const own = opts.saved ? new Set((await getMetrics(actor.workspaceId)).map((m) => m.id)) : null;
+    const reduced = own && !missing.some((i) => own.has(i)) ? reduceSlots(entry.slots, ids, new Set(missing)) : null;
+    if (!reduced) return { ok: false, message: opts.saved ? NOT_AVAILABLE_SAVED : NO_LONGER_AVAILABLE };
+    ids = reduced;
+    usedNotes = [inputsUsedNote(all.length - missing.length, all.length)];
   }
-  const slots = Object.fromEntries(Object.entries(slotIds.ids).map(([k, v]) => [k, v.map((i) => visible.get(i)!)]));
+  const slots = Object.fromEntries(Object.entries(ids).map(([k, v]) => [k, v.map((i) => visible.get(i)!)]));
   const used = Object.values(slots).flat();
   const refused = offeredRefusal(entry.id, used);
   if (refused) return { ok: false, message: refused };
@@ -232,14 +244,15 @@ export async function runPicker(actor: Actor, request: unknown): Promise<PickerR
   if (early) return { ok: false, message: early };
   // The picker asks for the picture of the result (result-chart.ts): drawn from the very numbers of the sentence, of the Metrics the person chose and sees.
   const takeaway = runEntry(entry, { ...world, ctx: { ...world.ctx, charts: true } }, { slots, settings: settings.settings });
-  const main = all.slice(0, entry.widget === "correlation" ? 2 : 1);
+  const main = Object.values(ids).flat().slice(0, entry.widget === "correlation" ? 2 : 1);
   // A question asked of the Analysis Canvas and answered: the Method is not sent, only that a Takeaway was opened.
   track(actor, "takeaway_opened");
   return {
     ok: true,
     entry: entry.id,
-    takeaway: { ...takeaway, notes: [...takeaway.notes, ...windowNotes(cutOffered(used, lengths))] },
+    takeaway: { ...takeaway, notes: [...usedNotes, ...takeaway.notes, ...windowNotes(cutOffered(used, lengths))] },
     recipe: recipeFileOf(entry, slots.held?.length, slots.drivers?.length),
+    ...(findingRefusal(used.map((m) => ({ offered: isOfferedInput(m) }))) ? { keepRefused: FINDING_OFFERED_REFUSED } : {}),
     widget: entry.widget && settings.settings.ahead === undefined && !used.some(isOfferedInput) ? { template: entry.widget, metricIds: main, showTarget: entry.id === "reach-target" } : null,
   };
 }

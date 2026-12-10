@@ -3,7 +3,7 @@
 // when they may open drafts, and only the Metrics they see now. One with dashboards:write takes a Snapshot as the
 // creator, through the same function the web app uses, so only a dashboard they own or edit, only of a period that is
 // over. A key never shows, deletes or rewrites a Snapshot: that stays with people.
-import { assertCan, assertScope, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
+import { assertCan, assertScope, Forbidden, Refused, type Actor, type KeyActor, creatorOf } from "./actor";
 import { noteOf, Unusable, type ApiNote } from "./api-dashboards";
 import { listSnapshots, openSnapshot, takeSnapshot, type SnapshotSummary } from "./snapshots";
 import { SNAPSHOT_PERIOD_KINDS, type SnapshotPeriodKind } from "./snapshot-periods";
@@ -29,7 +29,6 @@ export type ApiSnapshot = ApiSnapshotSummary & {
   corrections: { metric: string; period: string; was: number; now: number | null }[];
 };
 
-const creatorOf = (actor: KeyActor): Actor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role });
 
 const summaryOf = (s: SnapshotSummary): ApiSnapshotSummary => ({
   id: s.id, dashboard: s.dashboardId, kind: s.kind, start: s.start, end: s.end, label: s.label, takenAt: s.takenAt, automatic: s.automatic, shown: s.shownAt !== null,

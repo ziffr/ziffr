@@ -7,7 +7,7 @@
 // the Approver the Workflow names approves. A key acts only for its creator; an Action the creator may not read, or
 // one of another Workspace, answers like one that does not exist (Forbidden, so the API says 404). Every change
 // is written through changeActionState with the source "api" or "mcp", so each sends one Webhook event.
-import { assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
+import { assertScope, Forbidden, type Actor, type KeyActor, creatorOf } from "./actor";
 import { getGroups, peopleFor, systemTextFor, threadReader, visibleMetricIds } from "./access";
 import { db } from "./db";
 import { markTaskDone, reply, setActionStatus } from "./questions";
@@ -58,7 +58,6 @@ export type ActionSource = ChangeSource & { type: "api" | "mcp" };
 export const MAX_ACTIONS_PAGE = 100;
 
 /** The key's creator as the Actor every core function takes: Actions are always theirs, whatever the key holds. */
-const creatorOf = (actor: KeyActor): Actor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role });
 
 /** Names by id of people and Contacts in the Workspace now; only id and name, never contact details. */
 async function namesOf(actor: KeyActor, ids: readonly string[]): Promise<Map<string, string>> {

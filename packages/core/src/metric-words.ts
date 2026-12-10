@@ -6,7 +6,7 @@
 
 import { visibleMetricIds } from "./access";
 import { assertScope, Refused, type Actor, type KeyActor } from "./actor";
-import { creatorOf } from "./api";
+import { creatorOf } from "./actor";
 import { admitMetric } from "./api-metrics";
 import { VALUES_PER_CALL } from "./api-submissions";
 import { figuresNamed, METRIC_WORDS_CHARS } from "./capture-reading";

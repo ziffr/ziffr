@@ -19,6 +19,11 @@ export type Actor = {
  * that take `Actor | KeyActor` accept it, and those check its scopes. */
 export type KeyActor = Omit<Actor, "key"> & { key: { id: string; scopes: string[] } };
 
+/** An Access Key's creator as a person's Actor, the ONE way to make it (every api-*.ts uses it): it acts as the person but is marked
+ * `viaKey`, so the key's limits hold and nothing offered by another Workspace is read for it (spec 0100 decision 10; `offered-canvas.ts`
+ * `forThemselves`). A local copy that forgot the mark would let a key read an offered id; actor-key-creator.guard.test.ts forbids one. */
+export const creatorOf = (actor: Actor | KeyActor): Actor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role, viaKey: true });
+
 /** A Feed Key acting for its Feed (GLOSSARY: Feed, Feed Key; spec 0012). It is nobody: it has no person and no role,
  * so no function written for people or their keys accepts it (they need `personId`). Only the Feed functions take it. */
 export type FeedActor = { feedId: string; workspaceId: string; feed: true; key: { id: string; scopes: string[] } };

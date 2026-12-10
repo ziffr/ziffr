@@ -8,7 +8,7 @@
 // a Derived Metric (ticket #619): made with it, changed by its owner and Editors, same checks. Each change names the key: in the Metric's history, and in the note of each Target Series or Projection value.
 import { ASK_NOTE } from "./ask-note";
 import { openWorkflowRow } from "./workflow-rows";
-import { assertScope, can, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
+import { assertScope, can, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { createDerivedMetric, setMetricFormula } from "./derived-metrics";
 import { describeMetric, toApi, type ApiFirstMessage, type ApiMetric, type ApiMetricDeletion, type ApiMetricDetail } from "./api";
 import { CONNECTORS } from "./connectors/index";
@@ -157,7 +157,7 @@ async function splitSubmitters(creator: Actor, ids: unknown): Promise<{ people: 
 export async function createMetricWithKey(actor: Actor | KeyActor, input: ApiMetricInput, effects: MetricEffects = metricEffects): Promise<ApiMetricDetail> {
   assertScope(actor, "metrics:write");
   // The key's creator, with their role as it is now (actorForKey reads it on every call).
-  const creator: Actor = { personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role };
+  const creator: Actor = creatorOf(actor);
   // Tag words are untrusted: checked before anything exists, so a bad one leaves no Metric behind.
   const tags = input.tags === undefined ? [] : tagsChecked(input.tags);
   assertOtherNames(input.other_names, input.name);
@@ -277,7 +277,7 @@ async function writableByKey(actor: Actor | KeyActor, slug: string) {
   const m = metrics.find((x) => x.slug === String(slug));
   // A Metric that is missing, of another workspace or hidden from the creator is refused without a reason (404).
   if (!m || !(await visibleMetricIds(actor.workspaceId, actor.personId, metrics)).has(m.id)) throw new Forbidden();
-  const creator: Actor = { personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role };
+  const creator: Actor = creatorOf(actor);
   return { m, creator, origin: { accessKeyId: actor.key ? Number(actor.key.id) : undefined } };
 }
 
@@ -365,7 +365,7 @@ async function changeableByKey(actor: Actor | KeyActor, slug: string): Promise<{
   const metrics = await getMetrics(actor.workspaceId);
   const metric = metrics.find((x) => x.slug === String(slug));
   if (!metric || !(await visibleMetricIds(actor.workspaceId, actor.personId, metrics)).has(metric.id)) throw new Forbidden();
-  const creator: Actor = { personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role };
+  const creator: Actor = creatorOf(actor);
   // As for creating: a key changes Metrics only while its creator's role may create, so a Guest's key never does.
   if (!can(creator, "create")) throw new Forbidden("The key's creator's role may not change Metrics.");
   return { creator, metric };
@@ -550,7 +550,7 @@ export async function unusualValueCheckWithKey(actor: Actor | KeyActor, slug: st
 export async function setUnusualValueCheckWithKey(actor: Actor | KeyActor, slug: string, change: { change_pct?: number; outside_target?: boolean }): Promise<ApiUnusualValueCheck> {
   assertScope(actor, "metrics:edit");
   const { wf } = await checkOf(actor, slug);
-  const creator: Actor = { personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role };
+  const creator: Actor = creatorOf(actor);
   if (!can(creator, "create")) throw new Forbidden("The key's creator's role may not change Metrics.");
   if (!wf) throw new MetricChangeRefused("This Metric has no Workflow, so nothing checks its values. Give it one in Ziffr.");
   if (wf.owner_id !== actor.personId) throw new Forbidden(`Only the owner of the Workflow “${wf.name}” changes its check.`);

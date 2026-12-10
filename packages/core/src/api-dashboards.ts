@@ -5,7 +5,7 @@
 // to exact places, edits a Free Layout or saves a template: who sees what stays a decision people make. Every change
 // it makes is a Version that names the key, so the owner can see it and restore what came before.
 import { isDisplayPeriod, type DisplayPeriod } from "./display-periods";
-import { assertCan, assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
+import { assertCan, assertScope, Forbidden, type Actor, type KeyActor, creatorOf } from "./actor";
 import { visibleDashboards, visibleMetricIds } from "./access";
 import { audit } from "./audit-log";
 import { createDashboardFromTemplate, listDashboardTemplates } from "./dashboard-templates";
@@ -63,7 +63,6 @@ export type ApiDashboard = ApiDashboardSummary & { intro: string; widgets: ApiWi
  * and the Metrics suggested for each (only those the creator sees). */
 export type ApiTemplate = { id: string | number; kind: "view" | "widget" | "dashboard"; name: string; description: string; slots: { label: string; multiple: boolean; suggested: string[] }[] };
 
-const creatorOf = (actor: KeyActor): Actor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role });
 
 const pathOf = (d: { id: number }) => `/dashboards/${d.id}`;
 

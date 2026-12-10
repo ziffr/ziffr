@@ -3,7 +3,7 @@
 // creator confirms or declines in Ziffr with their own sign-in (share-proposals.ts), and no key can, whatever scopes it
 // holds. The answer carries only what the key may read anyway (the dashboard as get_dashboard shows it) and the words
 // the creator will be asked about: no values, so a proposal tells the assistant nothing it could not read.
-import { assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
+import { assertScope, Forbidden, type Actor, type KeyActor, creatorOf } from "./actor";
 import { getDashboardWithKey, type ApiDashboard } from "./api-dashboards";
 import { issuer } from "./assistant-connections";
 import { createShareProposal, getShareProposal, proposalPath, type ProposalInput } from "./share-proposals";
@@ -28,7 +28,6 @@ export type ApiShareProposal = {
   preview: ApiDashboard;
 };
 
-const creatorOf = (actor: KeyActor): Actor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role });
 
 /** Prepares a share for the key's creator to confirm (scopes shares:propose and dashboards:read). Refuses what the creator
  * may not share themselves, like a dashboard that is not theirs (Forbidden: "not found"), and words for the rest (Refused). */

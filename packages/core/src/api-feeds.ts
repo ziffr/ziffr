@@ -5,7 +5,7 @@
 // creator (`created_by`). A Feed made this way has NO key: a Feed Key is made by a person in the app, because a key must
 // never make keys. Deleting is what the app does: the Feed's keys stop at once and its Submitter rows go; its values stay.
 import { auditedAsKey } from "./audit-log";
-import { assertScope, Forbidden, Refused, type KeyActor } from "./actor";
+import { assertScope, creatorOf, Forbidden, Refused, type KeyActor } from "./actor";
 import { db } from "./db";
 import { createFeed, deleteFeed, renameFeed } from "./feeds";
 
@@ -26,7 +26,7 @@ async function assertMay(actor: KeyActor): Promise<void> {
 }
 
 /** The key's creator as a signed-in person (no key): the app's own functions refuse a key outright, and act as the person. */
-const asCreator = (actor: KeyActor) => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role });
+const asCreator = creatorOf;
 
 /** Does the work as the key's creator, and what it records in the Audit Log names the key: a leaked key's actions never look like the person's own. */
 const asKey = <T>(actor: KeyActor, work: (creator: ReturnType<typeof asCreator>) => Promise<T>): Promise<T> => auditedAsKey(Number(actor.key.id), () => work(asCreator(actor)));
