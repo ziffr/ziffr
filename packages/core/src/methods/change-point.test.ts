@@ -388,6 +388,10 @@ describe("the Takeaway of a change point", () => {
     expect(t.sentence).toBe("Over 12 months, nothing in A stands out as a change yet.");
     expect(t.numbers.find((n) => n.label === "Misses left, against one line")!.text).toBe("–");
   });
+  it("says nothing stands out, without 'yet', where the history is long enough to have seen a clear step (spec 0109)", () => {
+    const t = changePointTakeaway("A", series(Array.from({ length: 60 }, (_, i) => 200 + noise(i))), "month", euro, ctx);
+    expect([t.state, t.sentence]).toEqual(["nothing", "Over 60 months, nothing in A stands out as a change in its level or in where it was heading."]);
+  });
   it("says so, in words, when a difference is too small to write out, and writes a number of Show the numbers that no digit could show in scientific form", () => {
     // Written as text, so that each value has no more than 40 decimal places (a product of doubles would have 45, which work-bound.ts refuses).
     const tiny = ["2e-20", "1e-20", "2e-20", "1e-20", "2e-20", "1e-20", "1e-19", "2e-19", "3e-19", "4e-19", "5e-19", "6e-19"].map(Number);
