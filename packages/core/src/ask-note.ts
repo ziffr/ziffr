@@ -17,7 +17,7 @@ export const ASK_NOTE_SETTING = "Ask for a note";
 export const ASK_NOTE_LABEL: Record<AskNote, string> = { always: "Always", off_target_or_unusual: "Only when off target or unusual", never: "Never" };
 
 /** What the setting does, said under it. */
-export const ASK_NOTE_HINT = "Asked once, inside the confirmation, when only a number came in. Never an extra message.";
+export const ASK_NOTE_HINT = "Only about the question Ziffr sends back, once, inside the confirmation, when just a number arrives. You can always write a Value Note yourself when you record a value.";
 
 /** Whether something from a browser, a program or a row is one of the choices. */
 export const isAskNote = (v: unknown): v is AskNote => (ASK_NOTE as readonly unknown[]).includes(v);

@@ -3,12 +3,14 @@
 // it), so a visit is not an account: the link and the session are rows of their own, each a random secret kept only as a hash. A
 // session belongs to exactly one made-up person and one Showcase; the database re-checks on every read that the person is still
 // a made-up member of a Workspace of that Showcase. Nothing here reads or writes a sign-in account.
-import { createHash, randomBytes } from "node:crypto";
 import { Forbidden } from "./actor";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
 import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
+import { hashShowcaseSecret as hashOf, looksLikeShowcaseSecret, newShowcaseSecret as newSecret } from "./showcase-secret";
 import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
+
+export { looksLikeShowcaseSecret };
 
 /** How long a link lives unless the command says otherwise, and the most it may (the database allows an hour). */
 export const LINK_MINUTES = 10;
@@ -16,15 +18,6 @@ export const LINK_MINUTES = 10;
 export const SESSION_HOURS = 8;
 
 const SHOWCASE_ID = /^[a-z][a-z0-9-]{0,39}$/;
-/** What a secret looks like: 32 random bytes, base64url. Anything else is refused before it reaches the database. */
-const SECRET = /^[A-Za-z0-9_-]{43}$/;
-
-/** Whether a value has the shape of a link's token or a session's secret, so a cookie or an address can be turned away early. */
-export const looksLikeShowcaseSecret = (v: unknown): v is string => typeof v === "string" && SECRET.test(v);
-
-/** The hash a secret is kept as. The secret has 256 random bits, so a plain SHA-256 is enough: there is nothing to guess. */
-const hashOf = (secret: string): string => createHash("sha256").update(secret).digest("hex");
-const newSecret = (): string => randomBytes(32).toString("base64url");
 
 /** A Showcase session as the app uses it. */
 export type ShowcaseVisit = { personId: string; showcase: string; expiresAt: string };

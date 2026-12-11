@@ -362,7 +362,7 @@ describe("the Takeaway of a change point", () => {
     const c = fixture.change["noise-only"];
     const t = changePointTakeaway("Signups", series(c.values), "month", euro, ctx);
     expect(t.kind).toBe("answer");
-    expect(t.sentence).toBe("Over 30 months, nothing in Signups stands out as a change in its level or in where it was heading.");
+    expect(t.sentence).toBe("Over 30 months, nothing in Signups stands out as a change yet.");
     expect(t.basis).toContain("with 23 dates tried");
     expect(t.numbers.map((n) => n.label)).toEqual(["Method", "Periods used", "Dates tried", "Best date", "Misses left, against one line"]);
     expect(t.numbers.map((n) => n.text)).toEqual(["Change point", "30", "23", "2024-07-01".replace("07", "07"), `${((c.sse1 / c.sse0) * 100).toFixed(1)} %`].map((x, i) => (i === 3 ? new Date(Date.UTC(2024, c.index, 1)).toISOString().slice(0, 10) : x)));
@@ -385,8 +385,12 @@ describe("the Takeaway of a change point", () => {
   });
   it("says nothing stands out for a perfect straight line, with no misses to compare, and shows no share of misses left", () => {
     const t = changePointTakeaway("A", series(Array.from({ length: 12 }, (_, i) => 5 + 2 * i)), "month", euro, ctx);
-    expect(t.sentence).toBe("Over 12 months, nothing in A stands out as a change in its level or in where it was heading.");
+    expect(t.sentence).toBe("Over 12 months, nothing in A stands out as a change yet.");
     expect(t.numbers.find((n) => n.label === "Misses left, against one line")!.text).toBe("–");
+  });
+  it("says nothing stands out, without 'yet', where the history is long enough to have seen a clear step (spec 0109)", () => {
+    const t = changePointTakeaway("A", series(Array.from({ length: 60 }, (_, i) => 200 + noise(i))), "month", euro, ctx);
+    expect([t.state, t.sentence]).toEqual(["nothing", "Over 60 months, nothing in A stands out as a change in its level or in where it was heading."]);
   });
   it("says so, in words, when a difference is too small to write out, and writes a number of Show the numbers that no digit could show in scientific form", () => {
     // Written as text, so that each value has no more than 40 decimal places (a product of doubles would have 45, which work-bound.ts refuses).

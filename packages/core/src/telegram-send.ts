@@ -3,7 +3,7 @@
 // connected themselves, through the queue every real Connector uses: queued, claimed in the database within limits,
 // retried by the job. Never in the demo, never where the workspace has Telegram off, never to someone not connected.
 import { db } from "./db";
-import { failForGood, neverGoesOut, queuedChatDelivery, withFormLink } from "./internal/delivery-send";
+import { failForGood, startChatSend, withFormLink } from "./internal/delivery-send";
 import { withApprovalNote } from "./internal/approval-note";
 import { giveUpAfter, OPT_OUT_KINDS, type SendResult } from "./mail";
 import { sendingLimit } from "./sending-limit";
@@ -51,13 +51,10 @@ export async function telegramSends(workspaceId: string): Promise<boolean> {
 
 /** Sends one queued Telegram Delivery. It is claimed first, so the immediate send and the retry job never both send it. */
 export async function sendTelegramDelivery(id: number): Promise<SendResult> {
-  const maxAttempts = await sendingLimit("sendAttempts");
-  const d = await queuedChatDelivery(id, "telegram", maxAttempts);
-  if (!d) return "skipped";
-  // What never goes out, whatever the limits: it is marked failed for good, if it is still queued.
+  const start = await startChatSend(id, "telegram");
+  if ("done" in start) return start.done;
+  const { d, maxAttempts } = start;
   const never = (why: string) => failForGood(id, why);
-  const gone = await neverGoesOut(id, d);
-  if (gone) return gone;
   // From a Practice Workspace (spec 0063) only to its own person; which chat it goes to is compared below.
   if (!(await mayQueue(d.workspace_id, "telegram", d.recipient_id))) return keepInOutbox(id, PRACTICE_HELD);
   // A trial reaches only people who accepted, never a Contact, whatever is set up (ADR 0015); nothing reaches a Blocked User.

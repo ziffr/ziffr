@@ -186,6 +186,7 @@ describe("one Showcase of three Workspaces", () => {
   it("delete takes down every Workspace and only then the record", async () => {
     const before = await showcaseRow("fund");
     expect(await built("fund")).toHaveLength(3);
+    await db().from("showcase_visit_log").insert({ showcase_id: before.showcase_id, label: "Sign-in link", started_as: "Test Person" });
     const job = await queueShowcaseJob(A(), "fund", "delete");
     // The record is still there while Workspaces stand.
     await showcaseJobTick({ teardownPerStep: 1 });
@@ -197,6 +198,8 @@ describe("one Showcase of three Workspaces", () => {
     expect((await db().from("showcases").select("id").eq("id", before.id)).data).toHaveLength(0);
     expect((await db().from("workspaces").select("id").eq("showcase_id", before.showcase_id)).data).toHaveLength(0);
     expect((await db().from("organisations").select("id").eq("showcase_id", before.showcase_id)).data).toHaveLength(0);
+    // Nothing about a visitor outlives the Showcase.
+    expect((await db().from("showcase_visit_log").select("visit_id").eq("showcase_id", before.showcase_id)).data).toHaveLength(0);
     mine.splice(mine.indexOf("fund"), 1);
   }, 120_000);
 });

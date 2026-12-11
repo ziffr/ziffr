@@ -234,9 +234,10 @@ describe("over the limit nothing else stops", () => {
     await w.metric(sara, { name: "Other" });
     await db().from("workspace_limits").insert({ workspace_id: w.id, metrics: 1, set_by: "installation_admin" });
     await setSince(w.id, days(GRACE_DAYS + 5));
+    // The Prompt first: once the number is in, nobody is asked for it.
+    expect(await deliverPrompt({ metricId: m.id, submitterId: cleo, senderId: sara })).toBeTruthy();
     expect((await submitValue({ source: "web_form", sender: code, text: "4" }, { notifyCorrection: vi.fn(async () => {}), afterValue: vi.fn(async () => []) })).ok).toBe(true);
     expect((await submitValue({ source: "mail", sender: "cleo@field.test", text: "5", workspaceId: w.id }, { notifyCorrection: vi.fn(async () => {}), afterValue: vi.fn(async () => []) })).ok).toBe(true);
-    expect(await deliverPrompt({ metricId: m.id, submitterId: cleo, senderId: sara })).toBeTruthy();
   });
 });
 

@@ -133,7 +133,7 @@ describe("a value sent to the bot without being asked", () => {
     expect(await count(s.m.id)).toBe(0);
   });
 
-  it("answers the sender's own open request for that period, and nobody else's", async () => {
+  it("answers the sender's own open request for that period, and closes the others' too: the number is in", async () => {
     const s = await setup();
     const ben = await s.w.person("member");
     await s.w.token(s.m.id, ben);
@@ -144,7 +144,7 @@ describe("a value sent to the bot without being asked", () => {
     }
     expect(await send(text(s.user, "Calories 900"))).toBe("captured");
     const { data } = await db().from("prompts").select("submitter_id, answered_at").eq("metric_id", s.m.id);
-    expect(data!.filter((p) => p.answered_at !== null).map((p) => p.submitter_id)).toEqual([s.ann]);
+    expect(data!.filter((p) => p.answered_at !== null).map((p) => p.submitter_id).sort()).toEqual([s.ann, ben].sort());
   });
 
   it("is never taken from a group, a forwarded message, a command or an account nobody connected", async () => {

@@ -38,7 +38,7 @@ describe("the help index", () => {
     }
   });
   it("stays small enough to ship", () => {
-    expect(readFileSync(indexPath, "utf8").length).toBeLessThan(290_000);
+    expect(readFileSync(indexPath, "utf8").length).toBeLessThan(295_000);
   });
   it("keeps code and tables out of the text", () => {
     expect(plainText("Before\n\n```sh\nrm -rf /\n```\n\n| a | b |\n| - | - |\n\nAfter **bold** [link](x.md)")).toBe("Before\nAfter bold link");

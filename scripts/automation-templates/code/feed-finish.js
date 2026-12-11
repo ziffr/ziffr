@@ -14,6 +14,10 @@ const MAX_ITEMS = 500;
 const given = $input.first().json;
 const rows = Array.isArray(given.rows) ? given.rows : [];
 const skipped = Array.isArray(given.skipped) ? [...given.skipped] : [];
+const overview = $('What is filled').first().json;
+const listed = overview && overview.metrics && Array.isArray(overview.metrics.items) ? overview.metrics.items : [];
+if (overview && overview.metrics && overview.metrics.next) throw new Error('This Feed submits to more than 100 Metrics; this template reads that many at most (use a second Feed for the rest). No figure was sent.');
+const metricOf = new Map(listed.map((m) => [m.slug, m]));
 const items = [];
 const seen = new Set();
 rows.forEach((r, n) => {
@@ -25,7 +29,10 @@ rows.forEach((r, n) => {
   if (!SLUG.test(metric)) { skipped.push({ row, why: 'the metric is not a Metric slug' }); return; }
   if (!NUMBER.test(raw)) { skipped.push({ row, metric, why: 'the value is not a plain number' }); return; }
   if (period !== '' && !DAY.test(period)) { skipped.push({ row, metric, why: 'the period is not a day written YYYY-MM-DD' }); return; }
-  const at = metric + '/' + period;
+  // A row without a period is for the Metric's current period, so it counts as that period when looking for doubles.
+  const known = metricOf.get(metric);
+  if (known && period !== '' && period > known.current) { skipped.push({ row, metric, why: 'the period is in the future, which Ziffr does not take' }); return; }
+  const at = metric + '/' + (period !== '' ? period : (known && known.current) || '');
   if (seen.has(at)) { skipped.push({ row, metric, why: 'the same Metric and period appear twice' }); return; }
   seen.add(at);
   if (items.length >= MAX_ITEMS) { skipped.push({ row, metric, why: 'more than ' + MAX_ITEMS + ' rows' }); return; }
@@ -33,10 +40,6 @@ rows.forEach((r, n) => {
 });
 if (items.length === 0) throw new Error(String(given.none || 'No figure to send: nothing holds a Metric slug and a number.'));
 
-const overview = $('What is filled').first().json;
-const listed = overview && overview.metrics && Array.isArray(overview.metrics.items) ? overview.metrics.items : [];
-if (overview && overview.metrics && overview.metrics.next) throw new Error('This Feed submits to more than 100 Metrics; this template reads that many at most (use a second Feed for the rest). No figure was sent.');
-const metricOf = new Map(listed.map((m) => [m.slug, m]));
 const send = items.filter((i) => {
   const m = metricOf.get(i.metric);
   return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));
