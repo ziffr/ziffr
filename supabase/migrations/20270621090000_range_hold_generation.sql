@@ -1,62 +1,108 @@
 -- Allowed range, spec 0107 (ticket #2640), before the range is switched on (#2583). Add-only.
--- 1. Release race: every hold takes a new generation and a release only ends the hold it was given.
--- 2. Undo holds a restored value that is not known to fit inside its own transaction.
--- 3. A refused lift gives the period back its approval step, its task and its Approver.
+-- 1. Release race: a hold counts its holders; a release ends the hold only when it is the last one, so a writer who holds
+--    before it writes can never have its outside value released by another writer's judge. Every hold takes a generation.
+-- 2. The state a period had before it was held is kept in the row, from inside the lock, and carried through nested holds.
+-- 3. Undo holds a restored value that is not known to fit inside its own transaction.
+-- 4. A refused lift gives the period back what it had: state, rejected mark, approval step, task (if still open), Approver.
 
 create sequence if not exists public.period_hold_generation;
 alter table public.period_states add column if not exists hold_generation bigint;
+-- Writers (Corrections, Self-check corrections, Undo) that hold the period and have not yet judged. Zero: held with no one in flight.
+alter table public.period_states add column if not exists hold_holders int;
+alter table public.period_states add column if not exists held_was jsonb;
 
-drop function public.hold_period_now(int, date, jsonb);
-drop function public.release_range_hold(int, date, bigint, text, boolean, boolean);
+drop function if exists public.hold_period_now(int, date, jsonb);
+drop function if exists public.release_range_hold(int, date, bigint, text, boolean, boolean);
+drop function if exists public.release_range_hold(int, date, bigint, bigint, text, boolean, boolean, int, int, text, text);
 
--- Holds a period (as before) and returns the new generation: the number of THIS hold. A later hold takes a larger one, so an
--- older judgement can no longer release what a newer writer holds. A sequence, not a counter in the row: the row can go and
--- come back, and a number must never be handed out twice.
+-- Every hold path (this one, record_value_checked, hold_period_for_range, undo_value) gets a fresh generation when it makes a
+-- new hold, and every end of a hold clears generation, holders and the remembered state, here and nowhere else.
+create or replace function public.end_range_hold() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.state <> 'approval' then new.held_for_range := false; end if;
+  if not new.held_for_range then
+    new.hold_generation := null; new.hold_holders := null; new.held_was := null;
+  elsif tg_op = 'INSERT' or not old.held_for_range then
+    new.hold_generation := nextval('public.period_hold_generation');
+    new.hold_holders := coalesce(new.hold_holders, 1);
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists period_states_range_hold on public.period_states;
+create trigger period_states_range_hold before insert or update on public.period_states
+  for each row execute function public.end_range_hold();
+
+-- Holds a period (as before) and returns the generation of the hold. A period that is already held gets one more holder and
+-- keeps the state remembered by the first hold: the state is read here, under the lock, never in a step before.
 create function public.hold_period_now(p_metric int, p_period date, p_hold jsonb) returns bigint
 language plpgsql security definer set search_path = public as $$
-declare v_gen bigint := nextval('public.period_hold_generation');
+declare v_gen bigint;
 begin
   perform pg_advisory_xact_lock(p_metric, hashtext('add_to_observation:' || p_period::text));
-  insert into period_states as s (metric_id, period_start, state, so_far, lock_waits, approval_step, approval_action_id, approval_for, note, held_for_range, rejected, hold_generation, updated_at)
-    values (p_metric, p_period, 'approval', false, false, 0, null, p_hold->>'approval_for', p_hold->>'note', true, false, v_gen, now())
+  insert into period_states as s (metric_id, period_start, state, so_far, lock_waits, approval_step, approval_action_id, approval_for, note, held_for_range, rejected, hold_holders, held_was, updated_at)
+    values (p_metric, p_period, 'approval', false, false, 0, null, p_hold->>'approval_for', p_hold->>'note', true, false, 1, jsonb_build_object('state', null), now())
     on conflict (metric_id, period_start) do update set state = 'approval', so_far = false, lock_waits = false, approval_step = 0, approval_action_id = null,
-      approval_for = excluded.approval_for, note = excluded.note, held_for_range = true, rejected = false, hold_generation = v_gen, updated_at = now();
+      approval_for = excluded.approval_for, note = excluded.note, held_for_range = true, rejected = false,
+      hold_holders = case when s.held_for_range then coalesce(s.hold_holders, 0) + 1 else 1 end,
+      held_was = case when s.held_for_range then coalesce(s.held_was, jsonb_build_object('state', 'submitted', 'so_far', false, 'rejected', false))
+        else jsonb_build_object('state', s.state, 'so_far', s.so_far, 'rejected', s.rejected, 'step', s.approval_step, 'action', s.approval_action_id, 'for', s.approval_for, 'note', s.note) end,
+      updated_at = now();
+  select x.hold_generation into v_gen from period_states x where x.metric_id = p_metric and x.period_start = p_period;
   return v_gen;
 end $$;
 revoke execute on function public.hold_period_now(int, date, jsonb) from public, anon, authenticated;
 grant execute on function public.hold_period_now(int, date, jsonb) to service_role;
 
--- Ends the hold of a period whose value fits, under the same lock, only if the latest value is still the one judged AND the
--- hold is still the one the judge was given (p_generation). False: nothing released (a newer hold or value has its own judge).
--- The step, task and Approver the period had are given back only if that task is still open (p_step etc. null: none).
-create function public.release_range_hold(p_metric int, p_period date, p_recording bigint, p_generation bigint, p_state text, p_so_far boolean, p_rejected boolean,
-  p_step int default null, p_action int default null, p_for text default null, p_note text default null) returns boolean
+-- A writer's judge found its value outside the range: the period stays held, and this writer is no longer in flight.
+create function public.settle_range_hold(p_metric int, p_period date, p_generation bigint) returns void
 language plpgsql security definer set search_path = public as $$
-declare v_latest bigint; v_done int; v_action int;
+begin
+  perform pg_advisory_xact_lock(p_metric, hashtext('add_to_observation:' || p_period::text));
+  update period_states set hold_holders = greatest(coalesce(hold_holders, 1) - 1, 0)
+    where metric_id = p_metric and period_start = p_period and held_for_range and state = 'approval' and hold_generation is not distinct from p_generation;
+end $$;
+revoke execute on function public.settle_range_hold(int, date, bigint) from public, anon, authenticated;
+grant execute on function public.settle_range_hold(int, date, bigint) to service_role;
+
+-- A writer's judge found its value inside the range. Ends the hold only if this is the hold it was given (p_generation), the
+-- latest value is still the one judged AND no other writer is in flight (they hold before they write, so their value would
+-- otherwise be released unjudged). False: still held, for whoever is left. p_give 'was': the period as it stood (a refused
+-- Correction, an Undo); 'after': a written Correction leaves it submitted. Step and Approver come back with it; the task only if still open.
+create function public.release_range_hold(p_metric int, p_period date, p_recording bigint, p_generation bigint, p_give text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare v_latest bigint; s record; w jsonb; v_action int; v_done int;
 begin
   perform pg_advisory_xact_lock(p_metric, hashtext('add_to_observation:' || p_period::text));
   select r.id into v_latest from value_recordings r where r.metric_id = p_metric and r.period_start = p_period and r.undone_at is null order by r.id desc limit 1;
   if v_latest is distinct from p_recording then return false; end if;
-  if not exists (select 1 from period_states where metric_id = p_metric and period_start = p_period and held_for_range and state = 'approval' and hold_generation is not distinct from p_generation) then
+  select * into s from period_states where metric_id = p_metric and period_start = p_period for update;
+  if not found or not s.held_for_range or s.state <> 'approval' or s.hold_generation is distinct from p_generation or s.held_was is null then return false; end if;
+  if coalesce(s.hold_holders, 1) > 1 then
+    update period_states set hold_holders = s.hold_holders - 1 where metric_id = p_metric and period_start = p_period;
     return false;
   end if;
-  if p_state is null then
-    delete from period_states where metric_id = p_metric and period_start = p_period and held_for_range and state = 'approval';
-    get diagnostics v_done = row_count;
-    return v_done > 0;
+  w := s.held_was;
+  if w->>'state' is null then
+    delete from period_states where metric_id = p_metric and period_start = p_period;
+    return true;
   end if;
-  select a.id into v_action from actions a where a.id = p_action and a.status <> 'closed';
-  update period_states set state = p_state, so_far = p_so_far, rejected = p_rejected, held_for_range = false, hold_generation = null,
-    approval_step = case when p_state = 'approval' then p_step else null end,
-    approval_action_id = case when p_state = 'approval' then v_action else null end,
-    approval_for = case when p_state = 'approval' then p_for else null end,
-    note = case when p_state = 'approval' then p_note else null end, updated_at = now()
-    where metric_id = p_metric and period_start = p_period and held_for_range and state = 'approval';
+  if p_give = 'was' then
+    select a.id into v_action from actions a where a.id = (w->>'action')::int and a.status <> 'closed';
+    update period_states set state = w->>'state', so_far = coalesce((w->>'so_far')::boolean, false), rejected = coalesce((w->>'rejected')::boolean, false), held_for_range = false,
+      approval_step = case when w->>'state' = 'approval' then (w->>'step')::int end, approval_action_id = case when w->>'state' = 'approval' then v_action end,
+      approval_for = case when w->>'state' = 'approval' then w->>'for' end, note = case when w->>'state' = 'approval' then w->>'note' end, updated_at = now()
+      where metric_id = p_metric and period_start = p_period;
+  else
+    update period_states set state = 'submitted', so_far = coalesce((w->>'so_far')::boolean, false), rejected = coalesce((w->>'rejected')::boolean, false), held_for_range = false,
+      approval_step = null, approval_action_id = null, approval_for = null, note = null, updated_at = now()
+      where metric_id = p_metric and period_start = p_period;
+  end if;
   get diagnostics v_done = row_count;
   return v_done > 0;
 end $$;
-revoke execute on function public.release_range_hold(int, date, bigint, bigint, text, boolean, boolean, int, int, text, text) from public, anon, authenticated;
-grant execute on function public.release_range_hold(int, date, bigint, bigint, text, boolean, boolean, int, int, text, text) to service_role;
+revoke execute on function public.release_range_hold(int, date, bigint, bigint, text) from public, anon, authenticated;
+grant execute on function public.release_range_hold(int, date, bigint, bigint, text) to service_role;
 
 -- 2. undo_value as in 20270310000100_undo_value.sql, except the hold in the branch of a value not settled before.
 -- Takes back one recording, or answers why not, in one transaction under the lock record_value takes: a value arriving
@@ -81,6 +127,8 @@ declare
   v_range record;
   v_val record;
   v_hold boolean := false;
+  v_rej boolean;
+  v_had boolean;
 begin
   perform pg_advisory_xact_lock(p_metric, hashtext('add_to_observation:' || p_period::text));
   select * into r from value_recordings x where x.id = p_recording and x.workspace_id = p_workspace and x.metric_id = p_metric and x.period_start = p_period for update;
@@ -181,10 +229,13 @@ begin
       v_hold := v_val.value is null or v_range.allowed_min_sealed is not null or v_range.allowed_max_sealed is not null
         or (v_range.allowed_min is not null and v_val.value < v_range.allowed_min) or (v_range.allowed_max is not null and v_val.value > v_range.allowed_max);
       if v_hold then
-        insert into period_states as ps (metric_id, period_start, state, so_far, lock_waits, approval_step, approval_action_id, approval_for, note, held_for_range, rejected, hold_generation, updated_at)
-          values (p_metric, p_period, 'approval', false, false, 0, null, v_val.submitter_id, null, true, false, nextval('period_hold_generation'), now())
+        select ps.rejected into v_rej from period_states ps where ps.metric_id = p_metric and ps.period_start = p_period;
+        v_had := found;
+        insert into period_states as ps (metric_id, period_start, state, so_far, lock_waits, approval_step, approval_action_id, approval_for, note, held_for_range, rejected, hold_holders, held_was, updated_at)
+          values (p_metric, p_period, 'approval', false, false, 0, null, v_val.submitter_id, null, true, false, 0,
+            case when v_had then jsonb_build_object('state', 'submitted', 'so_far', false, 'rejected', coalesce(v_rej, false)) else jsonb_build_object('state', null) end, now())
           on conflict (metric_id, period_start) do update set state = 'approval', so_far = false, lock_waits = false, approval_step = 0, approval_action_id = null,
-            approval_for = excluded.approval_for, note = null, held_for_range = true, rejected = false, hold_generation = excluded.hold_generation, updated_at = now();
+            approval_for = excluded.approval_for, note = null, held_for_range = true, rejected = false, hold_holders = 0, held_was = excluded.held_was, updated_at = now();
       end if;
     end if;
   end if;

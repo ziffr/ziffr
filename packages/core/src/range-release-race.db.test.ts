@@ -41,25 +41,41 @@ async function proposed(t: T, late: string) {
 }
 const decide = (t: T, id: number) => decideCorrection(t.w.actor(t.sara), id, true, { notifyDecision: async () => {}, afterValue: async () => [] });
 
-describe("the release race: an older judgement cannot release a newer hold", () => {
-  it("the database releases only the hold it was given", async () => {
+describe("the release race: a writer's judge cannot release another writer's hold", () => {
+  const latest = async (t: T) => Number((await db().from("value_recordings").select("id").eq("metric_id", t.m.id).order("id", { ascending: false }).limit(1).single()).data!.id);
+  const release = async (t: T, gen: number, give: "was" | "after" = "after") => (await db().rpc("release_range_hold", { p_metric: t.m.id, p_period: thisMonth(), p_recording: await latest(t), p_generation: gen, p_give: give })).data;
+  it("opposite order: B holds, A holds, A's judge releases first and B's outside value stays held", async () => {
     const t = await setup();
     await t.send("3");
-    const { data: rec } = await db().from("value_recordings").select("id").eq("metric_id", t.m.id).order("id", { ascending: false }).limit(1).single();
-    const a = await t.hold(); const b = await t.hold();
-    expect(b).toBeGreaterThan(a);
-    const release = (gen: number) => db().rpc("release_range_hold", { p_metric: t.m.id, p_period: thisMonth(), p_recording: rec!.id, p_generation: gen, p_state: "submitted", p_so_far: false, p_rejected: false });
-    expect((await release(a)).data).toBe(false);
+    const g = await t.hold(); const g2 = await t.hold();
+    expect(g2).toBe(g);
+    // B writes an outside value into the same recording, A's judge (which read a fitting value) releases.
+    await db().from("observations").update({ value: 9 }).eq("metric_id", t.m.id).eq("period_start", thisMonth());
+    expect(await release(t, g)).toBe(false);
     expect((await t.state())?.held_for_range).toBe(true);
-    expect((await release(b)).data).toBe(true);
-    expect((await t.state())?.held_for_range).toBe(false);
+    expect(await t.counted()).toBe(0);
+    // B's judge finds it outside: settles, and the period stays held with no writer in flight.
+    await db().rpc("settle_range_hold", { p_metric: t.m.id, p_period: thisMonth(), p_generation: g });
+    expect((await t.state())?.held_for_range).toBe(true);
+    expect((await t.state())?.hold_holders).toBe(0);
   });
-  it("a second writer who holds between the first one's judge and release keeps the period held", async () => {
+  it("a stale judge (an older hold that has ended) releases nothing", async () => {
+    const t = await setup();
+    await t.send("3");
+    const a = await t.hold();
+    expect(await release(t, a)).toBe(true);
+    const b = await t.hold();
+    expect(b).toBeGreaterThan(a);
+    expect(await release(t, a)).toBe(false);
+    expect((await t.state())?.held_for_range).toBe(true);
+    expect(await release(t, b)).toBe(true);
+    expect((await t.state())?.held_for_range ?? false).toBe(false);
+  });
+  it("a second writer who holds between the first one's judge and release keeps the period held (through the core)", async () => {
     const t = await setup();
     await t.send("3"); await t.w.lock(t.m.id, thisMonth());
     const id = await proposed(t, "4");
     const real = db(); const original = real.rpc.bind(real);
-    // Writer B takes the hold at the very moment writer A is about to release (A's value fits; B's will not).
     vi.spyOn(real, "rpc").mockImplementation((async (...a: Parameters<typeof original>) => {
       if (a[0] === "release_range_hold") await original("hold_period_now", { p_metric: t.m.id, p_period: thisMonth(), p_hold: { approval_for: t.ed, note: null } });
       return original(...a);
@@ -69,19 +85,56 @@ describe("the release race: an older judgement cannot release a newer hold", () 
     expect((await t.state())?.held_for_range).toBe(true);
     expect(await t.counted()).toBe(0);
   });
-  it("a value outside the range holds the period again before its task is settled", async () => {
+  it("a period already held by another writer is given back as the first hold found it, not as submitted", async () => {
     const t = await setup();
-    await t.send("3"); await t.w.lock(t.m.id, thisMonth());
-    const id = await proposed(t, "9");
-    const real = db(); const original = real.rpc.bind(real);
-    const generations: unknown[] = [];
-    vi.spyOn(real, "rpc").mockImplementation((async (...a: Parameters<typeof original>) => { const r = await original(...a); if (a[0] === "hold_period_now") generations.push(r.data); return r; }) as never);
-    await decide(t, id);
-    vi.restoreAllMocks();
-    expect(generations.length).toBe(2);
-    expect((await t.state())?.hold_generation).toBe(generations[1]);
+    await t.send("3");
+    const [task] = (await insertSealed("actions", t.w.id, [{ metric_id: t.m.id, period_start: thisMonth(), asker_id: t.sara, assignee_id: t.sara, question: "Approve?", kind: "task", purpose: "approval" }], "id")) as { id: number }[];
+    await db().from("period_states").upsert({ metric_id: t.m.id, period_start: thisMonth(), state: "approval", approval_step: 1, approval_action_id: task.id, approval_for: t.ed });
+    const g = await t.hold(); await t.hold();
+    // The second writer's lift is refused: another writer still holds, so nothing is given back yet and nothing counts.
+    expect(await release(t, g, "was")).toBe(false);
     expect((await t.state())?.held_for_range).toBe(true);
     expect(await t.counted()).toBe(0);
+    expect(await release(t, g, "was")).toBe(true);
+    const after = await t.state();
+    expect({ state: after?.state, step: after?.approval_step, action: after?.approval_action_id, held: after?.held_for_range }).toEqual({ state: "approval", step: 1, action: task.id, held: false });
+  });
+  it("a task that was closed meanwhile is not given back, and the rejected mark is kept", async () => {
+    const t = await setup();
+    await t.send("3");
+    const [task] = (await insertSealed("actions", t.w.id, [{ metric_id: t.m.id, period_start: thisMonth(), asker_id: t.sara, assignee_id: t.sara, question: "Approve?", kind: "task", purpose: "approval" }], "id")) as { id: number }[];
+    await db().from("period_states").upsert({ metric_id: t.m.id, period_start: thisMonth(), state: "approval", approval_step: 1, approval_action_id: task.id , approval_for: t.ed });
+    const g = await t.hold();
+    const { error: shut } = await db().rpc("change_action_status", { p_workspace: t.w.id, p_id: task.id, p_from: "open", p_to: "closed", p_asker: t.sara, p_assignee: t.sara });
+    expect(shut).toBeNull();
+    expect(await release(t, g, "was")).toBe(true);
+    const after = await t.state();
+    expect(after?.approval_action_id).toBeNull();
+  });
+  it("the rejected mark is kept when the hold is lifted", async () => {
+    const t = await setup();
+    await t.send("3");
+    await db().from("period_states").upsert({ metric_id: t.m.id, period_start: thisMonth(), state: "submitted", rejected: true });
+    const g = await t.hold();
+    expect((await t.state())?.rejected).toBe(false);
+    expect(await release(t, g, "was")).toBe(true);
+    expect((await t.state())?.rejected).toBe(true);
+  });
+  it("every hold path takes a generation and every end clears it", async () => {
+    const t = await setup();
+    await t.send("3");
+    const { data: rec } = await db().from("value_recordings").select("id").eq("metric_id", t.m.id).order("id", { ascending: false }).limit(1).single();
+    // A hold made by the write step of a new value (no judge) carries a generation too.
+    await db().from("period_states").upsert({ metric_id: t.m.id, period_start: thisMonth(), state: "approval", approval_step: 0, held_for_range: true });
+    const held = await t.state();
+    expect(held?.hold_generation).not.toBeNull();
+    // Another state ends it, and the generation goes with it.
+    await db().from("period_states").update({ state: "published" }).eq("metric_id", t.m.id).eq("period_start", thisMonth());
+    const ended = await t.state();
+    expect(ended?.held_for_range).toBe(false);
+    expect(ended?.hold_generation).toBeNull();
+    expect(ended?.hold_holders).toBeNull();
+    expect(rec).toBeTruthy();
   });
 });
 
