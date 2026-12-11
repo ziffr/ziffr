@@ -8,6 +8,7 @@
 // counted per Owner and Workspace so that it cannot be used as a flood.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Resolver } from "node:dns/promises";
+import { refuseWayOutInShowcaseOnly } from "@ziffr/core/showcase-switch";
 import { Refused, type Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
 import { assertFeature } from "@ziffr/core/feature-access";
@@ -27,6 +28,8 @@ export type TxtResolver = (name: string) => Promise<string[][]>;
 
 /** The real lookup: one try, a time limit, and nothing but TXT records of the name asked for. */
 const dnsTxt: TxtResolver = async (name) => {
+  // A Showcase-only Installation asks nobody outside, not even DNS (spec 0101 decision 30).
+  refuseWayOutInShowcaseOnly();
   const resolver = new Resolver({ timeout: DNS_TIMEOUT_MS, tries: 1 });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), DNS_TIMEOUT_MS + 500); });

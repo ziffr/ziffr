@@ -8,6 +8,7 @@
 // It writes one file per service (/keys/<service>.env, read by docker/entrypoint.sh, and /keys/postgrest.conf, since
 // PostgREST's image has no shell), each with only what that service needs and readable only by its user. It runs as
 // root to hand each file to its user; the keys themselves (/keys/keys.json) only root reads.
+import { showcaseOnlyOn, showcaseOnlyProblem } from "./showcase-only.mjs";
 import { createHmac, randomBytes } from "node:crypto";
 import { chmodSync, chownSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { demoSettingsForClock } from "./clock-schedule.mjs";
@@ -136,6 +137,10 @@ const authHookSecret = set(env.ZIFFR_AUTH_HOOK_SECRET) ? env.ZIFFR_AUTH_HOOK_SEC
 // A public demo and nothing else (ZIFFR_DEMO_ONLY=1): the demo is on, Auth makes no accounts, and the clock resets the
 // demo every night.
 const demoOnly = env.ZIFFR_DEMO_ONLY === "1";
+// Showcases only (spec 0101 decision 30): no sign-up in Auth, and no mail server, provider or Usage Feed to be set.
+const showcaseOnly = showcaseOnlyOn(env);
+const showcaseProblem = showcaseOnlyProblem(env);
+if (showcaseProblem) fail(showcaseProblem);
 const demo = demoOnly ? "1" : set(env.ZIFFR_DEMO) ? env.ZIFFR_DEMO : domain ? "0" : "1";
 // Given in the settings file (or a demo-only Ziffr), the demo setting is the server's. So is "off" on a domain: the
 // middleware reads only the environment, so a demo off there keeps the demo's cookie from passing it at all, as
@@ -193,8 +198,8 @@ const files = {
   // PostgREST sign in as. Read by the image's entrypoint, which starts as root.
   db: { POSTGRES_PASSWORD: dbPassword, PGPASSWORD: dbPassword, ZIFFR_AUTH_DB_PASSWORD: authPassword, ZIFFR_REST_DB_PASSWORD: restPassword },
   auth: {
-    // Sign-in links make the account (ADR 0003), except in a public demo, where nobody gets one.
-    GOTRUE_DISABLE_SIGNUP: demoOnly ? "true" : "false",
+    // Sign-in links make the account (ADR 0003), except in a public demo or a Showcase-only Ziffr, where nobody gets one.
+    GOTRUE_DISABLE_SIGNUP: demoOnly || showcaseOnly ? "true" : "false",
     // Authenticator apps (TOTP) for the second factor of Installation Admins (spec 0084 B3). Always on, so an admin can set
     // one up before ZIFFR_ADMIN_MFA=required makes it a must; nobody is asked for a code unless that is set.
     GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true",

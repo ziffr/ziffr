@@ -9,7 +9,22 @@ import { describe, expect, it } from "vitest";
 import { repoFile } from "./test/repo-file";
 
 /** A call that sends something to somewhere else: mail, a chat, a request, a socket, or the sign-in service's mail. */
-const WAY_OUT = /\b(sendMail|callSlack|callTelegram|callGraph|sendTeamsActivity|sendTeams|outboundRequest)\s*(<[^()]*>)?\(|\bfetch(Impl)?\(|createTransport|signInWith(Otp|OAuth)\(|marketplaceTransport\.request\(|from "(node:)?(https?|http2|tls|dgram|dns(\/promises)?)"|from "nodemailer"|new (WebSocket|ImapFlow|EventSource)\(/;
+const WAY_OUT = /\b(sendMail|callSlack|callTelegram|callGraph|sendTeamsActivity|sendTeams|outboundRequest)\s*(<[^()]*>)?\(|(^|[^.\w])fetch(Impl)?\s*\(|\?\?\s*(globalThis\.)?fetch\b|=\s*(globalThis\.)?fetch\b|createTransport|signInWith(Otp|OAuth)\(|marketplaceTransport\.request\(|(from|import\(|require\()\s*["'`](node:)?(https?|http2|tls|net|dgram|dns(\/promises)?|undici|axios|got|ky|ws|node-fetch|nodemailer)["'`]|new (WebSocket|ImapFlow|EventSource)\(/;
+/** The lines of a source that match, comment lines left out: [index, text]. */
+function wayOutLines(src: string): number[] {
+  return src.split("\n").flatMap((l, i) => (/^\s*(\/\/|\*|\/\*)/.test(l) || !WAY_OUT.test(l) ? [] : [i]));
+}
+/** A locking file must ask the switch within this many lines before each direct call of the network in it (a `fetch`, a transport,
+ * a socket), not just somewhere in the file. Imports and the lines that declare a function are not calls; calls of another lock
+ * (callSlack, sendMail, ...) are that lock's to refuse. */
+const NEAR = 40;
+const PRIMITIVE = /(^|[^.\w])fetch(Impl)?\s*\(|\?\?\s*(globalThis\.)?fetch\b|=\s*(globalThis\.)?fetch\b|createTransport|signInWith(Otp|OAuth)\(|new (WebSocket|ImapFlow|EventSource)\(/;
+function unguardedLines(src: string): number[] {
+  const lines = src.split("\n");
+  return wayOutLines(src).filter((i) => PRIMITIVE.test(lines[i]) && !/^\s*(import\b|(export\s+)?(async\s+)?function\b)/.test(lines[i])
+    && !lines.slice(Math.max(0, i - NEAR), i + 1).some((l) => ASKS_THE_SWITCH.test(l)));
+}
+
 /** What a locking file's source must contain. */
 const ASKS_THE_SWITCH = /refuseWayOutInShowcaseOnly\(|showcaseOnly\(|SHOWCASE_ONLY_REFUSED/;
 
@@ -73,6 +88,21 @@ const KEPT_BY: Record<string, How> = {
   "packages/core/src/webhook-send.ts": via("sendOne asks heldBack, true here; outboundRequest rejects"),
   "packages/core/src/marketplace.ts": via("every request is outboundRequest, which rejects: no Marketplace, no Pack file, no report link on this Installation"),
   "packages/core/src/pack-draft-github.ts": via("the one request is outboundRequest, which rejects"),
+  "packages/core/src/analytics.ts": lock("track() returns before the capture request on a Showcase-only Installation"),
+  "ee/release-lists/src/publisher-domain.ts": lock("the DNS TXT lookup refuses before it asks a name server"),
+  "ee/release-lists/src/recipient-reader.ts": via("sendMail says email is not set up (mailEnabled is false)"),
+  "ee/release-lists/src/recipients.ts": via("sendMail says email is not set up (mailEnabled is false)"),
+  "ee/release-lists/src/release-notices.ts": via("sendMail says email is not set up (mailEnabled is false)"),
+  "packages/core/src/installation-address.ts": via("only isIP from node:net: it parses an address and opens no socket"),
+  "packages/core/src/webhooks.ts": via("only isIP from node:net: it parses an address; the send is outboundRequest, which rejects"),
+  "packages/core/src/showcase-cli.ts": via("a local server on this machine for the Runner's one-time link; it calls nobody"),
+  // Programs and scripts outside the app: they run beside Ziffr, not in it, and the stack never starts them with Showcase-only on.
+  "docker/clock.mjs": via("calls only its own app (ZIFFR_APP_URL); the Usage Feed child is not started when ZIFFR_SHOWCASE_ONLY is on, and docker/init.mjs refuses its keys"),
+  "docker/migrate.mjs": via("calls only the stack's own Supabase (SUPABASE_URL) to apply and seed"),
+  "docker/e2e-drive.mjs": via("the end-to-end test of the Docker stack, run by hand or CI; it is not part of the running stack"),
+  "packages/feed-usage/src/index.ts": via("a Feed is a program of its own (ADR 0006), run by its operator and never by this app; docker/init.mjs refuses its keys and the clock does not start it"),
+  "packages/feed-github/src/index.ts": via("a Feed is a program of its own (ADR 0006), never run by this app"),
+  "packages/sdk/src/index.ts": via("the API client for programs; the app does not use it to call out (its one in-process use, the remote MCP, talks to Ziffr itself)"),
   // The browser, to Ziffr itself.
   "apps/web/src/middleware.ts": via("asks the database whether a Showcase visit is alive; sends nothing to anyone"),
   "apps/web/src/app/welcome/import/form.tsx": BROWSER,
@@ -95,16 +125,16 @@ function sources(dir: string): string[] {
 }
 
 describe("the ways out of a Showcase-only Installation", () => {
-  const found = ["packages/core/src", "apps/web/src", "extensions"].flatMap((d) => sources(join(root, d)))
-    .filter((f) => WAY_OUT.test(readFileSync(f, "utf8"))).map((f) => relative(root, f)).sort();
+  const found = ["packages/core/src", "apps/web/src", "extensions", "ee", "packages/feed-usage/src", "packages/sdk/src", "packages/extension-kit/src", "packages/feed-kit/src", "packages/feed-sql/src", "packages/feed-github/src", "packages/mcp/src", "packages/pack/src", "packages/showcase/src", "docker"].flatMap((d) => sources(join(root, d)))
+    .filter((f) => wayOutLines(readFileSync(f, "utf8")).length > 0).map((f) => relative(root, f)).sort();
   it("are each classified: how does a new one end in the Outbox or get refused?", () => {
     expect(found.filter((f) => !(f in KEPT_BY))).toEqual([]);
   });
   it("have no entry left over", () => {
     expect(Object.keys(KEPT_BY).filter((f) => !found.includes(f))).toEqual([]);
   });
-  it("name, for a locking file, a source that asks the switch", () => {
-    const bare = Object.entries(KEPT_BY).filter(([, v]) => v.lock).map(([f]) => f).filter((f) => !ASKS_THE_SWITCH.test(readFileSync(join(root, f), "utf8")));
+  it("name, for a locking file, a source that asks the switch near each way out", () => {
+    const bare = Object.entries(KEPT_BY).filter(([, v]) => v.lock).map(([f]) => f).filter((f) => unguardedLines(readFileSync(join(root, f), "utf8")).length > 0);
     expect(bare).toEqual([]);
   });
 });
