@@ -100,6 +100,7 @@ export async function askMeNowBy(actor: Actor, metricId: number, via: ConnectorI
     out.push({ connector, label: CONNECTORS[connector].label, state, note: shownReason(d?.last_error as string | null), chosen: asked.chosen });
   }
   // Nothing could go because they stopped it, or the number is already in: they may ask again at once.
-  if (out.every((r) => r.stopped || r.note === NUMBER_ALREADY_IN)) await db().from("ask_now_claims").delete().eq("metric_id", metricId);
+  // The demo refuses the delete (thrown by its guard): its claim then simply runs out.
+  if (out.every((r) => r.stopped || r.note === NUMBER_ALREADY_IN)) await Promise.resolve(db().from("ask_now_claims").delete().eq("metric_id", metricId)).then(() => undefined, () => undefined);
   return out;
 }
