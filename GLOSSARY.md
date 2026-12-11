@@ -674,6 +674,10 @@ _Avoid_: Guest seats, viewer licences
 The most Metrics all Workspaces of one Organisation may hold together, in place of a Workspace Limit for each. Archived Metrics, the demo, Practice Workspaces and Trial Workspaces are not counted. Over it, nothing is removed; only new Metrics wait.
 _Avoid_: Metric Allowance, quota
 
+**Anonymous standing**:
+A fund's answer, in a company's own Workspace, to "where do we stand among peers?" with no peer named and no number shown (spec 0097 Part B). It needs at least 5 companies that switched on "May count in the fund's anonymous view" on their Offer. The fund's Owner publishes and withdraws it.
+_Avoid_: benchmark, league table
+
 **Peer standing**:
 The paid Analysis "Where does each stand?" (spec 0097): it compares the same Metric of several units (the peers) in one period and says where each stands, the middle and the middle half. It is worked out on each read from what the person may see and stores nothing. Free for up to 3 peers, more with Feature Access (`peer_standing_peers`, up to 50); it is the read that is gated, so a saved widget with more peers shows "Needs more" when a grant ends. Not a benchmark across other customers: only Metrics the person may already see.
 _Avoid_: benchmark, percentile rank, league table, leaderboard
