@@ -113,6 +113,13 @@ describe("the order and the references", () => {
   it("checks a Derived Metric's formula against the Metrics of the file, wherever they are listed", () => {
     expect(messages(text(edit(at("metric", 2), (r) => ({ ...r, metric: { ...(r.metric as object), formula: "{ghost} / {orders}" } })))).join()).toContain("{ghost}");
   });
+  it("lets a Derived Metric be counted by a longer period than its inputs, and refuses a shorter one or Aggregation none (spec 0108)", () => {
+    const own = (period: string, then?: (r: Record<string, unknown>) => Record<string, unknown>) => messages(text(edit(at("metric", 2), (r) => ({ ...r, metric: { ...(r.metric as object), period } })).map((r) => (then ? then(r) : r)))).join();
+    expect(own("quarter")).toBe("");
+    expect(own("week")).toContain("cannot be split into shorter periods");
+    const noAggregation = (r: Record<string, unknown>) => (r.id === "m2" ? { ...r, metric: { ...(r.metric as object), aggregation: "none" } } : r);
+    expect(own("quarter", noAggregation)).toContain("Aggregation none");
+  });
   it("reads target() of another Metric, and refuses what is not one Metric between its brackets", () => {
     const with_ = (formula: string) => messages(text(edit(at("metric", 2), (r) => ({ ...r, metric: { ...(r.metric as object), formula } })))).join();
     expect(with_("target({revenue}) - {orders}")).toBe("");
