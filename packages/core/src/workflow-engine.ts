@@ -1040,6 +1040,7 @@ async function tellPreviousApprover(ctx: Ctx, oldActionId: number, previous: str
 
 /** Approves or rejects a task of the Allowed range: the people it must not be (sender, whoever entered it) come from the period. */
 async function decideByRange(ws: string, a: { id: number; metric_id: number; period_start: string; asker_id: string }, by: string, decision: "approve" | "reject", comment: string, source: ChangeSource): Promise<string> {
+  // comment: the reason given with the decision (optional on an approval, required on a send-back); kept as a Value Note.
   const [state, value] = await Promise.all([getState(a.metric_id, a.period_start), latestValue(ws, a.metric_id, a.period_start)]);
   const sender = state?.approval_for ?? value?.submitter_id ?? null;
   // With a Workflow behind the Metric, the range approval alone never publishes: the value goes on to the Workflow's own check and Approvers.
@@ -1059,11 +1060,11 @@ async function decideByRange(ws: string, a: { id: number; metric_id: number; per
 }
 
 /** The approver of an approval task approves; the next approver is asked, or the value is published. */
-export async function approve(ws: string, actionId: number, by: string, source: ChangeSource = FROM_APP) {
+export async function approve(ws: string, actionId: number, by: string, source: ChangeSource = FROM_APP, reason = "") {
   const { data: a } = await db().from("actions").select("*").eq("id", actionId).eq("workspace_id", ws).maybeSingle();
   if (!a || a.purpose !== "approval" || a.assignee_id !== by || a.status !== "open") throw new Error("This approval is not yours, or it is done.");
   // A task of the Allowed range (no Workflow behind it) is decided by range-hold.ts, in one step under the period's lock.
-  if (a.held_recording_id != null) return decideByRange(ws, a, by, "approve", "", source);
+  if (a.held_recording_id != null) return decideByRange(ws, a, by, "approve", String(reason ?? ""), source);
   const state = await getState(a.metric_id, a.period_start);
   const ctx = await metricCtx(a.metric_id, a.period_start);
   if (!ctx || state?.state !== "approval" || state.approval_action_id !== actionId) throw new Error("This value is not waiting for this approval.");

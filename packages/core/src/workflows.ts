@@ -480,8 +480,8 @@ export async function workflowAskingRun(actor: Actor, workflowId: number): Promi
 }
 
 /** The approver approves a value waiting for them. */
-export async function approveValue(actor: Actor, actionId: number, source: ChangeSource = FROM_APP): Promise<string> {
-  return approve(actor.workspaceId, Number(actionId), actor.personId, source);
+export async function approveValue(actor: Actor, actionId: number, source: ChangeSource = FROM_APP, reason = ""): Promise<string> {
+  return approve(actor.workspaceId, Number(actionId), actor.personId, source, reason);
 }
 
 /** The submitter confirms their own value in a Self-check (GLOSSARY: Self-check). */

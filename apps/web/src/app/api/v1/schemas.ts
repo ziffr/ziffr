@@ -1074,7 +1074,7 @@ export const SelfCheckDecision = z.discriminatedUnion("decision", [
 
 /** POST /actions/{id}/approval takes this: approve the value, or send it back with what to check. */
 export const ApprovalDecision = z.discriminatedUnion("decision", [
-  z.object({ decision: z.literal("approve") }),
+  z.object({ decision: z.literal("approve"), reason: z.string().trim().max(1000).optional().describe("Why you approve (optional). For a value held outside the allowed range it is kept as a Value Note beside the value.") }),
   z.object({ decision: z.literal("send_back"), comment: z.string().trim().min(1, "Say what they should check.").max(1000).describe("What the submitter should check (required).") }),
 ]);
 
