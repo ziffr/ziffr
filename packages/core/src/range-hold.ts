@@ -95,6 +95,10 @@ async function metricOf(ws: string, metricId: number): Promise<Metric | null> {
  * value changed. Sends once. Safe to repeat: the database allows one open range task per period. Nobody to ask: no task,
  * the value waits. Returns the task id or null. */
 export async function settleRangeTask(ws: string, metricId: number, period: string, value: number, sender: string | null, enteredBy: string | null): Promise<number | null> {
+  // Only a period still held for the range gets a task: a fitting value may have released it, or a Lock landed, since the
+  // caller's step committed, and a task or message for a value already published or Locked would be false.
+  const { data: held } = await db().from("period_states").select("state, held_for_range").eq("metric_id", metricId).eq("period_start", period).maybeSingle();
+  if (!held || held.state !== "approval" || held.held_for_range !== true) return null;
   const metric = await metricOf(ws, metricId);
   if (!metric) return null;
   const range = await rangeForWrite(ws, metricId);

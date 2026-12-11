@@ -307,7 +307,7 @@ describe("an approval is tied to the value, and a Lock is never overwritten (#26
     expect(await mark(t)).not.toBe(first);
     expect(await decideOld(t, id)).toBe("changed");
   });
-  it("a value only added beside the others (keep every value, a Correction beside) moves the mark, also a lower reserved id", async () => {
+  it("a value only added beside the others (keep every value, a Correction beside) moves the mark", async () => {
     const t = await setup();
     await t.send("9");
     const id = await openTask(t);
@@ -317,6 +317,24 @@ describe("an approval is tied to the value, and a Lock is never overwritten (#26
     expect(await decideOld(t, id)).toBe("changed");
     // The mark of the history alone did not move here: it is the added row that moved it.
     expect((await mark(t)).split(":")[0]).toBe(before.split(":")[0]);
+  });
+  it("settling after the period was released by a fitting value, or Locked, makes no task and sends no message", async () => {
+    const t = await setup();
+    await t.send("9");
+    const id = await openTask(t);
+    // Any settle that went on would close this task for the new number and make another: it must stay the only one, untouched.
+    const tasks = async () => (await db().from("actions").select("id, held_value_mark").eq("metric_id", t.m.id).eq("status", "open").not("held_recording_id", "is", null)).data!.map((r) => `${r.id}:${r.held_value_mark}`).join();
+    const untouched = await tasks();
+    // A fitting value releases the period between "changed" and the settle.
+    await setValue(t.m.id, t.w.id, 3);
+    await db().from("period_states").update({ state: "published", held_for_range: false, approval_action_id: null }).eq("metric_id", t.m.id).eq("period_start", thisMonth());
+    expect(await settleRangeTask(t.w.id, t.m.id, thisMonth(), 3, t.ed, null)).toBeNull();
+    expect(await tasks()).toBe(untouched);
+    // An Owner's Lock between them: the same.
+    await setValue(t.m.id, t.w.id, 9);
+    await db().from("period_states").update({ state: "locked", held_for_range: false }).eq("metric_id", t.m.id).eq("period_start", thisMonth());
+    expect(await settleRangeTask(t.w.id, t.m.id, thisMonth(), 9, t.ed, null)).toBeNull();
+    expect(await tasks()).toBe(untouched);
   });
   it("deciding a changed task makes it again for the new number; a task with no mark is made again too", async () => {
     const t = await setup();
