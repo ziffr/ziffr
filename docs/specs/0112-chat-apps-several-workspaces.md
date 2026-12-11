@@ -1,8 +1,8 @@
 # 0112 Chat apps for people with several Workspaces
 
-**Status:** draft. **Tracking issue:** #2707. No security review yet; the tickets marked Opus below are the review list.
+**Status:** Accepted 2026-12-11 (owner decisions recorded under "Decisions"). **Tracking issue:** #2707. No security review yet; the tickets marked Opus below are the review list.
 
-Asked for by the owner on 2026-12-11, then reshaped the same day: connect a chat app once, "same as we did with MCP" (spec 0089), and switch Workspace with `/workspace` in the chat, for Slack first and equally for Telegram and WhatsApp. The owner's direction: the chat app is connected to the **Organisation**, not to a Workspace ("every private user has an org too, so one org with one user; in business one org with several users; most likely that org is also the Slack team"). Builds on spec 0086 (Organisations). Written against `main` of that day.
+Asked for by the owner on 2026-12-11, then reshaped the same day, and decided the same evening: connect a chat app once, "same as we did with MCP" (spec 0089), and switch Workspace with `/workspace` in the chat, for Slack first and equally for Telegram and WhatsApp. The owner's direction: the chat app is connected to the **Organisation**, not to a Workspace ("every private user has an org too, so one org with one user; in business one org with several users; most likely that org is also the Slack team"). Builds on spec 0086 (Organisations). Written against `main` of that day.
 
 ## Problem
 
@@ -16,6 +16,7 @@ Trigger: on Connectors > Apps > Slack the owner pressed "Add to Slack" and was t
 1. As a person with several Workspaces, I link my Slack account once and it works in every Workspace of my Organisation that uses Slack.
 2. As them, I type `/workspace`, see my Workspaces, tap one, and the next number I send goes there.
 3. As them, every answer names the Workspace.
+   - 3a. As them, I type `/workspace` alone and it tells me which Workspace is current, lists my others and shows how to switch; `/workspace Club` (or its number) switches and confirms "Now sending to Club". The same in Telegram and in the WhatsApp keyword menu.
 4. As them, a reply to a request lands in that request's Workspace, whatever I switched to.
 5. As an Organisation Admin, I connect Slack once for the Organisation and each Workspace's Owner or Admin decides whether their Workspace uses it.
 6. As a person, I see only Workspaces I am a member of, even inside one Organisation; being an Organisation Admin shows me no one's numbers.
@@ -37,6 +38,18 @@ Trigger: on Connectors > Apps > Slack the owner pressed "Add to Slack" and was t
 This **extends** spec 0089, which is built (tickets #2056 tracking, #2061, #2064, #2070 closed). It reuses its words and its review conditions; it does not change them. Already there for assistants: a connection holds the Workspaces ticked at consent, a **Default Workspace**, `list_workspaces` (`packages/mcp/src/server.ts`, line 1097), a `workspace` argument on every tool (line 1110) and per-call authorisation at `/mcp`; a change must name its Workspace by id and is refused otherwise (`packages/core/src/assistant-connections.ts`, line 586); reads may use the name or the default; every answer names the Workspace.
 
 What differs for chat: a message has **no per-call argument** and a person cannot be asked to type an id. So the choice is **remembered** (the Current Workspace, per account, chat app and team) and changed with `/workspace`; the list is computed from membership each time. The install belongs to the Organisation, where an assistant's grant belongs to the person. Review conditions of 0089 that apply here and are kept: refuse, never ignore, and never fall back to another Workspace; **one answer for every cause** of "you cannot use that Workspace" (never ticked, left, no such one), saying nothing of whether it exists; names are matched only among the person's own Workspaces; no role, scope or membership is remembered between messages, each is read now; the chosen Workspace travels in-process, never as something a message or button can set beyond a number checked against the list; nothing identifies the same person across two Workspaces in any Workspace's own listing (no shared id such as `connection_id` or the Organisation id in a Workspace-scoped answer or its Access Log); demo classification of new tables; ticket risk tags. One difference on purpose: 0089 forbids a change without an explicit id because an assistant may act on text it read; here the person types the number themselves in a private chat and the confirmation names the Workspace, so the Current Workspace may take a change, with an Undo where Quick add gives one.
+
+## Decisions (owner, 2026-12-11)
+
+- **Only an Organisation Admin connects Slack.** A private person is their own Organisation Admin.
+- **Each Workspace switches Slack on for itself;** off until its Owner or Admin does.
+- **Telegram:** `/workspace` lists all the person's Workspaces that use Telegram, by name.
+- **WhatsApp:** the Meta app and number move to the Organisation; templates name the Workspace and need Meta's approval; until then Prompts to people with several Workspaces go by their other ways (the recommended interim).
+- **No Organisation has two active Slack connections** ("we do not have that"), so there is no legacy or choose-one branch. The migration only refuses, with a clear message, if it ever finds one.
+- **A real slash command `/workspace` first** (needs the `commands` scope; the Organisation re-adds the app once; there are no customers today, so moving freely is fine). The plain direct message `workspace` is kept only as a fallback if it costs almost nothing.
+- **`/workspace` holds until changed,** with the Workspace named in every answer; no fall-back after some hours.
+- **First Current Workspace:** the person's chosen default on Your channels, else the Workspace they joined first; kept per Slack team.
+- **`/workspace` with no argument tells which Workspace is current,** lists the others and says how to switch; `/workspace <name or number>` switches and confirms. The same holds for the Telegram command and the WhatsApp keyword menu.
 
 ## Terms
 
@@ -60,7 +73,7 @@ The owner asked whether an **account** makes more sense than a Workspace, with t
 - **Each Workspace turns it on.** The Organisation connecting Slack changes nothing in a Workspace until its Owner or Admin switches "Use Slack in this Workspace" on (the existing per-Workspace "way open" setting, `assertWayOpen`). A Workspace that did not is not listed by `/workspace`, gets no Slack Prompts, and takes no values.
 - **The person's link** becomes account-level, one per Slack team (which is one per Organisation): one row per `(organisation_id, person_id)` with the Slack user, unique per `(organisation_id, slack_user_id)`, made as today (matched by proven address, or a code the person sends the bot). It serves every Workspace of the Organisation where the person is **a member now** and that uses Slack, checked on every message. A Contact has no sign-in and belongs to one Workspace, so a Contact's link stays per Workspace as today and never sees `/workspace`.
 - **Current Workspace**: table `chat_current_workspaces(person_id, app, team_key, workspace_id, set_at)` (`team_key` is the Slack team, empty for Telegram), one row per account, app and team. Only the choice is stored; the list it is chosen from is never stored. Without a row it is the person's chosen default (Your channels), else the Workspace they were first a member of. Read on every unasked message, never cached.
-- **`/workspace`** with no words lists the person's Workspaces for that app, numbered, the current one marked, with buttons. `/workspace 2` or `/workspace <name>` switches and answers "Now sending to Club. Send a number to record it there." Slack: a slash command (needs the `commands` scope, ticket 4) and, without it, the plain direct message `workspace`. Telegram: a bot command with buttons. Teams: the word `workspace` in the private chat. WhatsApp: the word `workspace` or `switch`. **Every** answer names its Workspace once the person has more than one.
+- **`/workspace`** with no words **tells which Workspace is current** ("You are sending to Club."), then lists the person's other Workspaces for that app, numbered, with buttons and how to switch ("Send `/workspace 2` or tap one."). `/workspace 2` or `/workspace <name>` switches and confirms "Now sending to Club. Send a number to record it there." Slack: a real slash command (needs the `commands` scope, ticket 4; the Organisation re-adds the app once) and, only if it costs almost nothing, the plain direct message `workspace` as a fallback. Telegram: a bot command with buttons, same answers. Teams: the word `workspace` in the private chat. WhatsApp: the word `workspace` or `switch`, same answers. **Every** answer names its Workspace once the person has more than one.
 
 ### (b) Telegram, Teams and WhatsApp, one by one
 
@@ -78,7 +91,7 @@ The refusal changes with it. A **member of the holding Organisation** (a person 
 
 ### (d) Migration of what exists
 
-One add-only migration (demo classification and Workspace Export treatment in the same file). Each installation becomes the Organisation of its Workspace (`organisation_id` backfilled); each `slack_links` row folds into the person-level link of that Organisation, taking the newest when a person or a Slack user appears twice, and the loser is emailed as links already do (`connection-notices.ts`). If an Organisation has **more than one** active installation (two Workspaces with different Slack teams), none is touched: they keep working per Workspace as "legacy" and the panel asks an Organisation Admin to choose one; ticket 1 first counts these on app and next with a read-only query. Telegram, Teams and WhatsApp rows are not moved. Whoever has one Workspace sees no change.
+One add-only migration (demo classification and Workspace Export treatment in the same file). Each installation becomes the Organisation of its Workspace (`organisation_id` backfilled); each `slack_links` row folds into the person-level link of that Organisation, taking the newest when a person or a Slack user appears twice, and the loser is emailed as links already do (`connection-notices.ts`). No Organisation has two active Slack installations today, so there is no legacy branch; the migration refuses, with a clear message, if it ever finds one (ticket 1 first counts them read-only on app and next, as a check). Telegram, Teams and WhatsApp rows are not moved. Whoever has one Workspace sees no change.
 
 ### (e) Prompts, reminders, Combined Prompts, replies and Value Notes
 
@@ -104,32 +117,32 @@ One add-only migration (demo classification and Workspace Export treatment in th
 
 Chat apps are phone-first. `/workspace` fits one screen, uses the app's own buttons (Slack blocks, Telegram inline buttons, WhatsApp list or reply buttons inside the 24-hour window), shortens long names on buttons but writes them in full in the answer, and uses plain words. Your channels shows the chat account and the default Workspace as ordinary rows, to be checked at 390 and 320 wide, light and dark.
 
+## Test cases (named in the tickets)
+
+- `/workspace` alone, person with three Workspaces using Slack: the answer names the current one, lists the other two numbered, says how to switch; no Workspace the person is not a member of appears.
+- `/workspace Club` and `/workspace 2` switch and confirm by name; a name of a Workspace the person may not use, never ticked or not existing gets the same single answer; two same-named Workspaces are refused with the numbers.
+- The same cases for the Telegram command and the WhatsApp `workspace` keyword menu; in a Slack channel it shows and switches nothing.
+- A person with one Workspace gets "You only have one Workspace, X." and nothing changes.
+
 ## Tickets and order
 
 Estimates are agent time (calendar time for Claude Code, measured throughput), one pull request each.
 
-1. Glossary terms; the new "elsewhere" answer by Organisation membership; read-only count of Organisations with several installations. About 1 h. First, no dependencies.
-2. Migration: `organisation_id` on installations, token re-sealed under the Organisation, person-level Slack link folded from `slack_links`, legacy rule, `chat_current_workspaces`. About 4 h. **Opus review** (token handling, link folding).
+1. Glossary terms; the new "elsewhere" answer by Organisation membership; read-only check that no Organisation has two active installations. About 1 h. First, no dependencies.
+2. Migration: `organisation_id` on installations, token re-sealed under the Organisation, person-level Slack link folded from `slack_links`, refusal if two active installations ever turn up, `chat_current_workspaces`. About 4 h. **Opus review** (token handling, link folding).
 3. Install by an Organisation Admin; the per-Workspace "Use Slack" switch; sending and receiving resolved through the Organisation; Organisation screen row. Needs 2. About 4 h. **Opus review** (who may connect, what an Admin sees).
-4. `/workspace` for Slack: the direct message word, then the slash command with the `commands` scope (an Organisation Admin re-adds the app once; the panel says so). Needs 2. About 2.5 h. **Opus review** (the list and the switch).
-5. Telegram and Teams: `/workspace`, the Workspace named in answers, the "several" refusal ends with the hint. Needs 4. About 3 h.
-6. WhatsApp: app and number move to the Organisation (migration, connection screen), account-level link, the `workspace` keyword menu. About 4 h. **Opus review** (a number serving several Workspaces).
+4. `/workspace` for Slack as a real slash command with the `commands` scope (an Organisation Admin re-adds the app once; the panel says so); no-argument answer names the current Workspace; the plain word only as a cheap fallback. Needs 2. About 2.5 h. **Opus review** (the list and the switch).
+5. Telegram and Teams: `/workspace` (current Workspace named when used alone), the Workspace named in answers, the "several" refusal ends with the hint. Needs 4. About 3 h.
+6. WhatsApp: app and number move to the Organisation (migration, connection screen), account-level link, the `workspace` keyword menu (current Workspace named). About 4 h. **Opus review** (a number serving several Workspaces).
 6b. WhatsApp templates with a Workspace name variable: new versions, approval wait, the Outbox state. Needs 6. About 2 h.
 7. Unasked values, the Combined Prompt first line, Value Note and Quick add rules in (e). Needs 4. About 3 h.
 8. User guide chapter and a release note. About 1 h.
 
 About 25 agent hours, a day and a half if built one after the other.
 
-## Open questions for the owner
+## Open questions
 
-1. **Who connects Slack: only an Organisation Admin?** Recommendation: yes; a private person is their own Organisation Admin, so nothing changes for them.
-2. **Does each Workspace switch Slack on for itself?** Recommendation: yes, off until its Owner or Admin does, so connecting Slack never starts messages in a Workspace unasked.
-3. **Telegram across Organisations:** `/workspace` lists all the person's Workspaces that use Telegram, by name. Recommendation: yes, since the bot is the Installation's.
-4. **WhatsApp:** move the Meta app and number to the Organisation, so one business number serves its Workspaces, which needs new templates that name the Workspace and Meta's approval. Recommendation: yes; until Meta approves, Prompts to people with several Workspaces go by their other ways.
-5. **An Organisation with two active Slack connections today:** both keep working per Workspace until an Organisation Admin picks one. Recommendation: yes.
-6. **Slack slash command or plain message first?** The command needs the `commands` scope, so the Organisation re-adds the app once. Recommendation: the plain message `workspace` works first and the command comes with the same ticket behind that re-add.
-7. **How long does `/workspace` hold?** Recommendation: until changed, with the Workspace named in every answer, not a fall-back after some hours.
-8. **First Current Workspace:** the person's chosen default on Your channels, else the Workspace they joined first; kept per Slack team, so a person in two Organisations has one for each. Recommendation: yes.
+None; the owner answered all on 2026-12-11 (see Decisions). Question 5 (two active Slack connections) does not apply.
 
 ## Out of scope
 
