@@ -8,6 +8,7 @@ import { request } from "node:https";
 import { isIP } from "node:net";
 import { ZIFFR_VERSION } from "./ziffr-version";
 import { mailHostResolver, privateAddress, privateMailHost } from "./mail-hosts";
+import { SHOWCASE_ONLY_REFUSED, ShowcaseRefused, showcaseOnly } from "./showcase-switch";
 
 /** What one request gives back: its status and its body, cut at the limit given. */
 export type OutboundAnswer = { status: number; body: string; tooBig: boolean; /** The answer's Retry-After header as sent, for a caller that retries (cut at 100 characters). */ retryAfter?: string };
@@ -64,6 +65,8 @@ export type OutboundInit = {
 /** One https request to an address the core checked: see the header. An IP written in the address is not looked up
  * but is checked as every address of a name is. */
 export function outboundRequest(url: URL, init: OutboundInit): Promise<OutboundAnswer> {
+  // On a Showcase-only Installation nothing leaves, whoever asks (Marketplace, Webhooks, Pack drafts): refused as a rejection.
+  if (showcaseOnly()) return Promise.reject(new ShowcaseRefused(SHOWCASE_ONLY_REFUSED));
   if (url.protocol !== "https:") return Promise.reject(new Error("https only"));
   const allowPrivate = init.allowPrivate === true || named(url.hostname, init.privateHosts ?? []);
   // Headers a caller may add: valid ones only (Node throws on the rest), and none that steer the connection or the framing.
