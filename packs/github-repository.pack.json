@@ -2,13 +2,13 @@
   "format": "ziffr.pack/5",
   "id": "ziffr/github-repository",
   "name": "GitHub repository",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "summary": "Keeps the record of a GitHub repository: stars, traffic, downloads, code, issues, pull requests and builds, sent by a GitHub Action, with a dashboard. Counts only.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.34",
+  "ziffr": ">=0.35",
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/blob/main/docs/guides/github-feed.md"
   },
@@ -759,7 +759,7 @@
           "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
         },
         "metric": {
-          "format": "ziffr.metric/2",
+          "format": "ziffr.metric/3",
           "name": "GitHub failed run share",
           "description": "Share of the week's workflow runs that failed.",
           "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub lists runs for 90 days unless the repository keeps them longer.",
@@ -774,7 +774,9 @@
           "submissionRule": "overwrite",
           "sources": [
             "api"
-          ]
+          ],
+          "allowedMin": 0,
+          "allowedMax": 100
         }
       },
       {
