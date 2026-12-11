@@ -475,6 +475,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `archiveForRoom` (make-room.ts): making room when a limit is reached
 - `startSlackInstall` (slack-connection.ts): the Slack connection
 - `finishSlackInstall` (slack-connection.ts): the Slack connection
+- `finishSlackInstallNamed` (slack-connection.ts): the Slack connection, with the holding Workspace named to its members
 - `disconnectSlack` (slack-connection.ts): the Slack connection
 - `slackConnection` (slack-connection.ts): the Slack connection
 - `connectWhatsApp` (whatsapp-connection.ts): the WhatsApp connection, a browser-only setting of Owners and Admins
