@@ -261,7 +261,7 @@ Three fonts, one by one. Not with `fontSet`.
 | `period` | one of `day`, `week`, `month`, `quarter`, `year` | Declared Metrics only. Default month. |
 | `polarity` | one of `higher`, `lower`, `target` | Declared Metrics only. Default higher. |
 | `aggregation` | one of `sum`, `average`, `last`, `none` | Declared Metrics only. Default last. |
-| `formula` | text, 1 to 400 characters | Declared Metrics only: a Derived formula, read whole by Ziffr's own parser when the Showcase is built. The only formula a file may hold. |
+| `formula` | text, 1 to 400 characters | Declared Metrics only: a Derived formula, read whole by Ziffr's own parser when the Showcase is built. The only formula a file may hold. It names Metrics of this Workspace as `{id}`; a number another Workspace offers to this one, with `allowCalculations` on its Offer, as `{<workspace-slug>/<metric-id>}`. Such a calculated Metric takes no values, targets, tags or people of its own, and is not drawn or shared in the file yet. |
 | `shape` | one of `steady-growth`, `fast-growth`, `seasonal`, `volatile`, `flat`, `declining`, `recovering` | How the made-up numbers move. Default steady-growth. Not with `values`. |
 | `level` | number, -1000000000000 to 1000000000000 | About where the numbers sit. Not with `from` and `to`. |
 | `from` | number, -1000000000000 to 1000000000000 | Where the numbers start. With `to`. |
@@ -360,6 +360,7 @@ Three fonts, one by one. Not with `fontSet`.
 | --- | --- | --- |
 | `metrics` | list of texts, 1 to 200 items; required | Metric ids of this Workspace. |
 | `to` | list of texts, 1 to 50 items; required | Workspace slugs; each must accept Offers. |
+| `allowCalculations` | true or false | Whether the receiving Workspaces may keep a copy of these numbers inside a calculated Metric (the switch "Allow use in calculated Metrics", spec 0104). Default false. A calculated Metric of a Workspace names the number as `{<workspace-slug>/<metric-id>}` in its `formula`, and only where this is true. |
 
 #### `workspaces[].connectors[]`
 
@@ -542,7 +543,7 @@ A Metric, Dashboard or Deck may name an `owner` (a person of the Workspace). A W
 
 An `offers` entry offers some of a Workspace's Metrics to other Workspaces of the Organisation. The receiving Workspace sets `acceptsOffers: true`. Offers are built.
 
-Using an offered Metric inside a Dashboard, Deck or analysis of the receiving Workspace is specified in spec 0100. The Showcase File names an offered reference in a Dashboard widget and the Runner builds it (see the Fund example). Decks and analyses over offered Metrics are made by the app itself, not described in the file: open them in the built Workspace. The Offer's switch to allow calculation by the receiver is a future part of the format (spec 0104, draft, #2451).
+Using an offered Metric inside a Dashboard, Deck or analysis of the receiving Workspace is specified in spec 0100. The Showcase File names an offered reference in a Dashboard widget and the Runner builds it (see the Fund example). Decks and analyses over offered Metrics are made by the app itself, not described in the file: open them in the built Workspace. An Offer may carry `allowCalculations: true` (default false), the switch that lets the receiving Workspace use the offered number in a calculation. A Metric of the receiving Workspace may then have a `formula` that names an offered number as `{<workspace-slug>/<metric-id>}`, for example `{alder-software/arr} / {alder-software/headcount}` for "ARR per head" (see the Fund example). The Runner builds it after the Offers, through the same operation the app uses, as the made-up person who owns it, and works its values out at once. `check` refuses, with the path and a plain sentence: an offered number whose Offer does not allow calculations, a calculated Metric that is itself offered on (no chains), an Alert on a calculated Metric, and a calculated Metric used on a Dashboard, Deck, Share, Connector, Feed, Total or Workflow (not built yet). At most 10 offered numbers go into one Metric and at most 200 such Metrics into one Workspace. `verify` does not compare the calculated values and lists them under "not compared".
 
 ## Known limits
 

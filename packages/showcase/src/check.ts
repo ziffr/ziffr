@@ -4,7 +4,7 @@
 // looks like a token, key, password or webhook address is accepted anywhere; nothing in it is run. Pure: files such as
 // logos are read through a function the caller gives.
 import type { ZodType } from "zod";
-import { COVERAGE_PATH, ExpandedFileSchema, isOfferedRef, widgetMetricNames, type ExpandedShowcase } from "./format.js";
+import { COVERAGE_PATH, ExpandedFileSchema, formulaOfferedRefs, isCalculatedOverOffered, isOfferedRef, widgetMetricNames, type ExpandedShowcase } from "./format.js";
 import { expandLoops, type Mistake, type Origin } from "./expand.js";
 import { lineOfPath, readJsonText } from "./json-text.js";
 import { PACK_CATALOG } from "./catalog.generated.js";
@@ -32,6 +32,8 @@ const listOf = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.
 const MAX_MISTAKES_SHOWN = 200;
 const s80 = (v: unknown): string => { const t = String(v); return t.length > LIMITS.name ? `${t.slice(0, LIMITS.name)}...` : t; };
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+/** A value as a string, or undefined when it is none. */
+const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 
 /** A zod path as written in this kit: workspaces[2].metrics[0].shape. */
 function pathText(path: readonly (string | number | symbol)[]): string {
@@ -151,7 +153,7 @@ function wrongFormulaRefs(metrics: Record<string, unknown>[], ids: Set<string>):
   const guessed = new Map<string, string | undefined>();
   for (const [at, m] of metrics.entries()) {
     if (typeof m.formula !== "string" || m.key) continue;
-    const refs = [...new Set([...m.formula.matchAll(/\{([^{}]*)\}/g)].map((x) => x[1]).filter((r) => !ids.has(r)))];
+    const refs = [...new Set([...m.formula.matchAll(/\{([^{}]*)\}/g)].map((x) => x[1]).filter((r) => !ids.has(r) && !r.includes("/")))];
     for (const ref of refs) {
       // Only the first mistakes are listed (MAX_MISTAKES_SHOWN), so later ones are not worked out; a word is guessed once.
       if (out.length >= MAX_MISTAKES_SHOWN) return out;
@@ -200,8 +202,7 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
   let totalMetrics = 0;
   // What each Workspace of the file holds and offers, for the offered references of widgets (spec 0100 decision 17).
   const metricIdsOf = new Map(workspaces.map((x) => [String(x.slug), new Set(list(x.metrics, LIMITS.metricsPerWorkspace).map((m) => String(m.id)))]));
-  const offeredTo = (from: string, to: string): Set<string> => new Set(list(workspaces.find((x) => x.slug === from)?.offers, LIMITS.offersPerWorkspace).filter((o) => strings(o.to).includes(to)).flatMap((o) => strings(o.metrics)));
-
+  const offeredTo = (from: string, to: string): Set<string> => new Set(list(workspaces.find((x) => x.slug === from)?.offers, LIMITS.offersPerWorkspace).filter((o) => strings(o.to).includes(to)).flatMap((o) => strings(o.metrics))); const { calcAllowedTo, calculatedIn, periodOfIn } = calculatedFacts(workspaces, list);
   workspaces.forEach((w, k) => {
     if (slugs[k] && slugs.indexOf(slugs[k]) !== k) add(k, ".slug", { message: `Two Workspaces have the slug “${s80(slugs[k])}”.`, fix: "Give each Workspace its own slug." });
     if (typeof w.timeZone === "string") {
@@ -240,7 +241,6 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
       if (m.level !== undefined && (m.from !== undefined || m.to !== undefined)) add(k, `${at}.level`, { message: "A Metric has `level` and also `from` or `to`.", fix: "Use `level` (about where it sits) or `from` and `to` (where it starts and ends)." });
       if ((m.from === undefined) !== (m.to === undefined)) add(k, `${at}.${m.from === undefined ? "from" : "to"}`, { message: "`from` and `to` go together; one is missing.", fix: "Give both, or use `level`." });
     });
-
     for (const f of wrongFormulaRefs(metrics, ids)) add(k, `.metrics[${f.at}].formula`, { message: `The formula names “${s80(f.ref)}”, which is not the id of a Metric of this Workspace. A formula names a Metric by its \`id\`, not by its name.`, allowed: [...ids].slice(0, 60), ...(f.dym ? { didYouMean: f.dym } : {}), fix: f.dym ? `Write {${s80(f.dym)}}.` : "Write the `id` of another Metric of this Workspace in braces, such as {revenue}." });
 
     // People and Groups
@@ -257,11 +257,11 @@ function semantic(doc: unknown, origins: Origin[], opts: CheckOptions, out: Mist
     list(w.groups, LIMITS.groupsPerWorkspace).forEach((g, i) => strings(g.members).forEach((m, j) => {
       if (!peopleIds.has(m)) { const dym = didYouMean(m, [...peopleIds]); add(k, `.groups[${i}].members[${j}]`, { message: `The Group has the member “${s80(m)}”, who is not one of this Workspace's people.`, allowed: [...peopleIds], ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${s80(dym)}”.` : "Name a person of `people`, or add the person." }); }
     }));
-
+    const calcIds = calculatedIds(metrics); for (const [at, pr] of calculatedWorkspaceProblems(metrics, calcIds, { slug: String(slugs[k]), slugSet, metricIdsOf, offeredTo, calcAllowedTo, calculatedIn, accepts: w.acceptsOffers === true, periodOfIn })) add(k, at, pr);
     const metricRef = (id: unknown, rest: string) => {
-      if (typeof id === "string" && isOfferedRef(id)) {
-        add(k, rest, { message: `“${s80(id)}” is an offered reference, which only a widget of a Dashboard or Deck may use here.`, fix: "Name a Metric id of this Workspace's `metrics`." });
-      } else if (typeof id === "string" && !ids.has(id)) {
+      if (typeof id === "string" && calcIds.has(id) && !isOfferedRef(id)) add(k, rest, calculatedMention(id, rest));
+      else if (typeof id === "string" && isOfferedRef(id)) add(k, rest, { message: `“${s80(id)}” is an offered reference, which only a widget of a Dashboard or Deck may use here.`, fix: "Name a Metric id of this Workspace's `metrics`." });
+      else if (typeof id === "string" && !ids.has(id)) {
         const dym = didYouMean(id, [...ids]);
         add(k, rest, { message: `“${s80(id)}” is not a Metric of this Workspace.`, allowed: [...ids], ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${s80(dym)}”.` : "Name a Metric id of this Workspace's `metrics`." });
       }
@@ -542,6 +542,61 @@ function tooManyShares(file: ExpandedShowcase, origins: Origin[], out: Mistake[]
     const at = o && o.item !== undefined ? `workspaces[${o.source}].workspace` : `workspaces[${o?.source ?? k}]`;
     out.push({ path: at, message: `The Workspace “${s80(w.slug)}” would have ${n} Shares${w.shares === undefined ? " (the default shares every Metric with every person but its owner)" : ""}; at most ${LIMITS.sharesPerWorkspace} are allowed.`, limit: `at most ${LIMITS.sharesPerWorkspace} Shares`, fix: "Use fewer people or Metrics, or write `shares` yourself and list only the ones you want (`shares: []` shares nothing)." });
   });
+}
+
+/** The Metric fields a Metric calculated from offered numbers cannot hold: it takes no values, no people and no Workflow, and the Runner does not build targets, tags or Other Names on it yet. */
+const CALCULATED_NOT_HELD = ["values", "shape", "level", "from", "to", "periods", "seed", "source", "submittedBy", "enteredBy", "late", "points", "targets", "projections", "tags", "otherNames", "totalOf", "submitters", "workflow"] as const;
+
+/** What the file's Workspaces say about calculated Metrics (spec 0104 decision 13): which Metrics an Offer lets the receiver calculate from (`allowCalculations` is on, and off when not said), which Metrics are calculated, and a Metric's period. */
+function calculatedFacts(workspaces: Record<string, unknown>[], list: (v: unknown, max?: number) => Record<string, unknown>[]) {
+  const calcAllowedTo = (from: string, to: string): Set<string> => new Set(list(workspaces.find((x) => x.slug === from)?.offers, LIMITS.offersPerWorkspace).filter((o) => o.allowCalculations === true && strings(o.to).includes(to)).flatMap((o) => strings(o.metrics)));
+  const calculatedIn = (ws: string, id: string): boolean => list(workspaces.find((x) => x.slug === ws)?.metrics, LIMITS.metricsPerWorkspace).some((m) => m.id === id && isCalculatedOverOffered({ key: str(m.key), formula: str(m.formula) }));
+  const periodOfIn = (ws: string, id: string): string | undefined => { const m = list(workspaces.find((x) => x.slug === ws)?.metrics, LIMITS.metricsPerWorkspace).find((x) => x.id === id); return m === undefined ? undefined : m.key !== undefined ? undefined : str(m.period) ?? "month"; };
+  return { calcAllowedTo, calculatedIn, periodOfIn };
+}
+
+/** The ids of the Metrics that are calculated from offered numbers. */
+const calculatedIds = (metrics: Record<string, unknown>[]): Set<string> => new Set(metrics.filter((m) => isCalculatedOverOffered({ key: str(m.key), formula: str(m.formula) })).map((m) => String(m.id)));
+
+/** The mistakes of the Metrics of one Workspace that are calculated from offered numbers: how many there are, then each one; each with its path inside the Workspace. */
+function calculatedWorkspaceProblems(metrics: Record<string, unknown>[], calcIds: Set<string>, env: Parameters<typeof calculatedMetricProblems>[1]): [string, Omit<Mistake, "path">][] {
+  const out: [string, Omit<Mistake, "path">][] = [];
+  if (calcIds.size > LIMITS.calculatedPerWorkspace) out.push([".metrics", { message: `This Workspace holds ${calcIds.size} Metrics calculated from offered numbers.`, limit: `at most ${LIMITS.calculatedPerWorkspace}`, fix: "Keep fewer." }]);
+  metrics.forEach((m, i) => { if (calcIds.has(String(m.id))) for (const [suffix, pr] of calculatedMetricProblems(m, env)) out.push([`.metrics[${i}]${suffix}`, pr]); });
+  return out;
+}
+
+/** The mistake of naming a Metric calculated from offered numbers where it may not be: offered on (a chain), under an Alert, or anywhere else a file cannot place it. */
+function calculatedMention(id: string, rest: string): Omit<Mistake, "path"> {
+  const offered = /\.offers\[/.test(rest), alert = /\.alerts\[/.test(rest);
+  const where = offered ? "A Metric calculated from offered numbers cannot be offered on: an offered number is never more than one step from its source (spec 0104 decision 3)."
+    : alert ? "An Alert on a Metric calculated from offered numbers is not allowed: the Offer it rests on can end between two values (spec 0104 decision 5)."
+    : "A Metric calculated from offered numbers is not drawn, shared, filled in or connected by a file yet: the Runner builds it on its own, after the Offers.";
+  return { message: `“${s80(id)}” is calculated from offered numbers. ${where}`, fix: offered ? "Offer a Metric of the Workspace itself, not one calculated from offered numbers." : alert ? "Put the Alert on a Metric that is not calculated from offered numbers." : "Remove this reference." };
+}
+
+/** The mistakes of one Metric calculated from offered numbers: how many it reads, each offered input, and the fields it may not hold; each with the path inside the Metric. */
+function calculatedMetricProblems(m: Record<string, unknown>, env: Omit<Parameters<typeof calculatedInputProblems>[2], "accepts" | "period"> & { slug: string; accepts: boolean }): [string, Omit<Mistake, "path">][] {
+  const out: [string, Omit<Mistake, "path">][] = [];
+  const refs = formulaOfferedRefs(str(m.formula));
+  if (refs.length > LIMITS.offeredInputsPerCalculated) out.push([".formula", { message: `The formula reads ${refs.length} different offered numbers.`, limit: `at most ${LIMITS.offeredInputsPerCalculated}`, fix: "Read fewer offered numbers." }]);
+  for (const ref of refs.slice(0, LIMITS.offeredInputsPerCalculated + 1)) for (const pr of calculatedInputProblems(ref, env.slug, { ...env, period: str(m.period) })) out.push([".formula", pr]);
+  for (const f of CALCULATED_NOT_HELD) if (m[f] !== undefined) out.push([`.${f}`, { message: `A Metric calculated from offered numbers takes no \`${f}\` of its own: Ziffr works its numbers out from the numbers offered.`, fix: `Remove \`${f}\`.` }]);
+  return out;
+}
+
+/** What is wrong with one offered number a calculated Metric reads (spec 0104 decision 13), each as a plain sentence with the way out. */
+function calculatedInputProblems(ref: string, here: string, env: { slugSet: Set<string>; metricIdsOf: Map<string, Set<string>>; offeredTo: (from: string, to: string) => Set<string>; calcAllowedTo: (from: string, to: string) => Set<string>; calculatedIn: (ws: string, id: string) => boolean; accepts: boolean; period: string | undefined; periodOfIn: (ws: string, id: string) => string | undefined }): Omit<Mistake, "path">[] {
+  const slash = ref.indexOf("/"), from = ref.slice(0, slash), key = ref.slice(slash + 1);
+  if (from === here) return [{ message: `“${s80(ref)}” names a Metric of this Workspace as if it were offered.`, fix: `Write {${s80(key)}} for a Metric of this Workspace.` }];
+  if (!env.slugSet.has(from)) { const dym = didYouMean(from, [...env.slugSet]); return [{ message: `“${s80(from)}” in the offered number “${s80(ref)}” is not a Workspace of this file.`, allowed: [...env.slugSet].slice(0, 60), ...(dym ? { didYouMean: dym } : {}), fix: dym ? `Change it to “${s80(dym)}”.` : "Name a Workspace slug of the file." }]; }
+  if (!env.accepts) return [{ message: `This Workspace does not accept Offers, so it cannot calculate from “${s80(ref)}”.`, fix: "Set `acceptsOffers` to true on this Workspace." }];
+  if (!env.offeredTo(from, here).has(key)) return [{ message: `The Workspace “${s80(from)}” does not offer the Metric “${s80(key)}” to this Workspace.`, fix: `Add “${s80(key)}” to an entry of ${s80(from)}'s \`offers\` whose \`to\` names “${s80(here)}”.` }];
+  if (env.calculatedIn(from, key)) return [{ message: `“${s80(ref)}” is itself calculated from offered numbers, and an offered number is never more than one step from its source (spec 0104 decision 3).`, fix: "Calculate from a Metric that its Workspace holds numbers for." }];
+  if (!env.calcAllowedTo(from, here).has(key)) return [{ message: `The Offer of “${s80(key)}” from “${s80(from)}” to this Workspace does not allow calculations, so “${s80(ref)}” cannot be read in a formula.`, fix: `Set \`allowCalculations\` to true on that entry of ${s80(from)}'s \`offers\`, or draw the number in a widget instead.` }];
+  const sp = env.periodOfIn(from, key);
+  if (env.period !== undefined && sp !== undefined && env.period !== sp) return [{ message: `A Metric calculated from offered numbers is counted by the same period as its inputs: “${s80(ref)}” is counted by ${s80(sp)}, this Metric by ${s80(env.period)}.`, allowed: [sp], fix: `Set \`period\` to ${s80(sp)}, or leave it out.` }];
+  return [];
 }
 
 /** What is wrong with one offered reference of a widget (spec 0100 decision 17), each on the name or on the widget's view. */

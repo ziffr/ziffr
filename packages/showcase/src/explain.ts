@@ -2,7 +2,7 @@
 // read what a model wrote before anything is built, and the to-do list of connections only a person can make (spec
 // 0098 "Later" rules 7 and 9: a Showcase never connects anything; the Runner leaves a named list). Pure.
 import { PACK_CATALOG } from "./catalog.generated.js";
-import { isOfferedRef, widgetMetricNames, type ExpandedShowcase } from "./format.js";
+import { isCalculatedOverOffered, isOfferedRef, widgetMetricNames, type ExpandedShowcase } from "./format.js";
 import { defaultOwner, resolveShares } from "./owners.js";
 import { CONNECTOR_KINDS } from "./vocabulary.js";
 
@@ -64,6 +64,8 @@ export function explain(file: ExpandedShowcase): string[] {
     if (defaults.length) lines.push(`  - ${plural(defaults.length, "Workspace")} (${defaults.map((x) => x.w.name).slice(0, 5).join(", ")}${defaults.length > 5 ? ", ..." : ""}) say nothing about \`shares\`, so every Metric and Dashboard is shared as viewer with every person but its owner, Guests included.`);
   }
   lines.push(offers > 0 ? `${plural(offers, "Offer")} of a Metric to another Workspace; ${accepting.length ? `accepted by ${accepting.join(", ")}` : "no Workspace accepts them yet"}.` : "No Offers.");
+  const calcs = ws.reduce((n, w) => n + w.metrics.filter(isCalculatedOverOffered).length, 0);
+  if (calcs > 0) lines.push(`${plural(calcs, "Metric")} calculated from numbers other Workspaces offer; each needs its Offer to allow calculations, and none can be offered on, carry an Alert or sit on a Dashboard yet.`);
   lines.push(`${plural(file.themes?.length ?? 0, "Theme")} of its own${file.themes?.some((t) => t.logo) ? ", with a logo" : ""}; every other Workspace uses a standard Theme.`);
 
   const steps = ws.flatMap((w) => (w.connectors ?? []).map((c) => todo(c.kind, w.name, c.program)));

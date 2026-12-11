@@ -108,6 +108,9 @@ export const LIMITS = {
   offeredPerDeck: 20,
   decksPerWorkspace: 50,
   offersPerWorkspace: 200,
+  /** Most offered numbers one calculated Metric reads, and most calculated Metrics over offered numbers a Workspace holds (spec 0104 decision 5; the core's own limits). */
+  offeredInputsPerCalculated: 10,
+  calculatedPerWorkspace: 200,
   sharesPerWorkspace: 5000,
   connectorsPerWorkspace: 10,
   packsPerWorkspace: 5,
