@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { repoFile } from "./test/repo-file";
 
 /** A call that sends something to somewhere else: mail, a chat, a request, a socket, or the sign-in service's mail. */
-const WAY_OUT = /\b(sendMail|callSlack|callTelegram|callGraph|sendTeamsActivity|sendTeams|outboundRequest)\s*(<[^()]*>)?\(|(^|[^.\w])fetch(Impl)?\s*\(|\?\?\s*(globalThis\.)?fetch\b|=\s*(globalThis\.)?fetch\b|createTransport|signInWith(Otp|OAuth)\(|marketplaceTransport\.request\(|(from|import\(|require\()\s*["'`](node:)?(https?|http2|tls|net|dgram|dns(\/promises)?|undici|axios|got|ky|ws|node-fetch|nodemailer)["'`]|new (WebSocket|ImapFlow|EventSource)\(/;
+const WAY_OUT = /\b(sendMail|callSlack|callTelegram|callGraph|sendTeamsActivity|sendTeams|outboundRequest)\s*(<[^()]*>)?\(|((^|[^.\w])|(globalThis|window|self)\.)fetch(Impl)?\s*\(|\?\?\s*(globalThis\.)?fetch\b|=\s*(globalThis\.)?fetch\b|createTransport|signInWith(Otp|OAuth)\(|marketplaceTransport\.request\(|(from|import\(|require\()\s*["'`](node:)?(https?|http2|tls|net|dgram|dns(\/promises)?|undici|axios|got|ky|ws|node-fetch|nodemailer)["'`]|new (WebSocket|ImapFlow|EventSource)\(/;
 /** The lines of a source that match, comment lines left out: [index, text]. */
 function wayOutLines(src: string): number[] {
   return src.split("\n").flatMap((l, i) => (/^\s*(\/\/|\*|\/\*)/.test(l) || !WAY_OUT.test(l) ? [] : [i]));
@@ -18,11 +18,11 @@ function wayOutLines(src: string): number[] {
  * a socket), not just somewhere in the file. Imports and the lines that declare a function are not calls; calls of another lock
  * (callSlack, sendMail, ...) are that lock's to refuse. */
 const NEAR = 40;
-const PRIMITIVE = /(^|[^.\w])fetch(Impl)?\s*\(|\?\?\s*(globalThis\.)?fetch\b|=\s*(globalThis\.)?fetch\b|createTransport|signInWith(Otp|OAuth)\(|new (WebSocket|ImapFlow|EventSource)\(/;
+const PRIMITIVE = /((^|[^.\w])|(globalThis|window|self)\.)fetch(Impl)?\s*\(|\?\?\s*(globalThis\.)?fetch\b|=\s*(globalThis\.)?fetch\b|createTransport|signInWith(Otp|OAuth)\(|new (WebSocket|ImapFlow|EventSource)\(/;
 function unguardedLines(src: string): number[] {
   const lines = src.split("\n");
   return wayOutLines(src).filter((i) => PRIMITIVE.test(lines[i]) && !/^\s*(import\b|(export\s+)?(async\s+)?function\b)/.test(lines[i])
-    && !lines.slice(Math.max(0, i - NEAR), i + 1).some((l) => ASKS_THE_SWITCH.test(l)));
+    && !lines.slice(Math.max(0, i - NEAR), i + 1).some((l) => !/^\s*(\/\/|\*|\/\*)/.test(l) && ASKS_THE_SWITCH.test(l)));
 }
 
 /** What a locking file's source must contain. */
