@@ -196,6 +196,17 @@ describe("a standing kept as a widget and its table over time (spec 0097 ticket 
     expect(plain.ok && plain.widget).toEqual({ template: "analysis", metricIds: [own.id, o2.id, o3.id], showTarget: false, analysis: { entry: "standing", slots: { peers: [own.id, o2.id, o3.id] }, settings: { on: "2026-05-14" } } });
   });
 
+  it("keeps only the peers still used: an Offer that ended is not in the widget, and fewer than 3 left is refused", async () => {
+    const s = await setup();
+    const { own, a, b, c } = await fundWithPeers(s);
+    await s.withdraw(c.offer);
+    const r = await askStanding(s.mine, { peers: [own.id, a.id, b.id, c.id] });
+    expect(r.ok && r.widget.metricIds).toEqual([own.id, a.id, b.id]);
+    expect(r.ok && text(r.widget)).not.toContain(String(c.id) + ",");
+    await s.withdraw(b.offer);
+    expect(await askStanding(s.mine, { peers: [own.id, a.id, b.id, c.id] })).toEqual({ ok: false, message: "No longer available" });
+  });
+
   it("shows each peer's place over the last 4 periods, from final values only, and fills nothing in", async () => {
     const s = await setup();
     const { own, a, b } = await fundWithPeers(s);

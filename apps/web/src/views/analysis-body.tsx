@@ -16,7 +16,7 @@ import { useId, useMemo } from "react";
 const quiet = (words: string) => <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">{words}</div>;
 
 /** The body of a pinned-analysis Widget: the recipe worked out over `data`, or the one plain "Not available". */
-export function AnalysisBody({ widget, data, forPerson = false }: { widget: Pick<Widget, "settings">; data: CanvasData; /** True only on a person's own screen (the dashboard frame): a pinned standing is asked of the server for them and for nobody else. */ forPerson?: boolean }) {
+export function AnalysisBody({ widget, data, forPerson = false }: { widget: Pick<Widget, "settings">; data: CanvasData; /** True only on a signed-in person's own screen (any non-read-only frame: dashboard, front page, Present without a link, Themes): a pinned standing is asked of the server for them and for nobody else. */ forPerson?: boolean }) {
   const words = useId();
   const read = useMemo((): { standing: PinnedRecipe } | { problem: string } | { run: PinnedRead; sources: string[]; data: CanvasData } | null => {
     const recipe = readRecipe(widget.settings.analysis);

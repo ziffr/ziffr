@@ -48,10 +48,12 @@ describe("a Method over Offered Metrics (rank now, the peer standing when built)
 
 describe("a pinned peer standing (spec 0097 ticket 5)", () => {
   const web = (p: string) => readFileSync(`${__dirname}/../../../apps/web/src/${p}`, "utf8");
-  it("is worked out on the server for the person who has it open: only the dashboard's own frame says forPerson, and the link, slide and preview frames never do", () => {
+  it("is worked out on the server for the signed-in person: any signed-in, non-read-only frame sets forPerson (dashboard, front page DashboardReader, Present without link, Themes), and the read-only frames (link, deck, slide, preview) never do", () => {
     expect(web("components/widget-frame.tsx").match(/forPerson/g)?.length).toBe(1);
     expect(web("components/widget-frame.tsx")).toContain("if (props.readOnly) return <ReadOnlyFrame");
     expect(web("components/read-only-frame.tsx")).not.toContain("forPerson");
+    // The front page is signed-in only: it hands its reader no public note or link data.
+    expect(web("components/front-page.tsx")).not.toMatch(/publicNote|viewLink|openViewLink/);
     expect(web("views/standing-body.tsx")).toContain("if (!forPerson) return quiet(NOT_AVAILABLE_SAVED)");
   });
   it("has no Finding path: the result is never given to anything that keeps a Finding, and an offered one carries the refusal", () => {

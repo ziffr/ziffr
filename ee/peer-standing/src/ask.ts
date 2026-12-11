@@ -7,7 +7,7 @@ import type { Actor } from "@ziffr/core/actor";
 import type { PinnableWidget } from "@ziffr/core/analysis-picker";
 import { FINDING_OFFERED_REFUSED } from "@ziffr/core/offered-saved-analysis";
 import { standingRecipe } from "@ziffr/core/pinned-analysis";
-import { peerValues, readPeerRequest } from "@ziffr/core/peer-standing-peers";
+import { DEFAULT_PERIOD_PEERS, peerValues, readPeerRequest } from "@ziffr/core/peer-standing-peers";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { YearStart } from "@ziffr/core/periods";
 import type { Takeaway } from "@ziffr/core/takeaways/takeaway";
@@ -28,13 +28,16 @@ export async function askStanding(actor: Actor, request: unknown): Promise<Stand
     await gatePeerStanding(actor, read.request.ids.map(String));
     const got = await peerValues(actor, read.request);
     if (!got.ok) return got;
+    // What "Save as widget" keeps is the peers actually used: an Offer that ended is gone from it, and fewer than 3 left is refused, as the read does.
+    const used = got.rows.map((r) => Number(r.id));
+    if (used.length < DEFAULT_PERIOD_PEERS) return { ok: false, message: "No longer available" };
     const result = await peerStanding(actor, got.rows);
     // The table over time: each earlier period on its own, from final values only, over the very peers just read (an ended Offer is gone from all).
     const earlier = got.earlier.map((e) => ({ period: e.period, result: peerStandingOf(e.rows) }));
     const takeaway = standingTakeaway(result, got.measure, got.span, { style: got.style, yearStart: got.yearStart, charts: true }, earlier);
     // "9 of 10 inputs used" and the window of offered values are said under the result, naming no peer (spec 0097, decision 7).
     const notes = got.offered ? [...got.notes, "Includes numbers offered by other Workspaces."] : got.notes;
-    return { ok: true, takeaway: { ...takeaway, notes: [...takeaway.notes, ...notes] }, style: got.style, yearStart: got.yearStart, offered: got.offered, ...(got.offered ? { keepRefused: FINDING_OFFERED_REFUSED } : {}), widget: { template: "analysis", metricIds: read.request.ids, showTarget: false, analysis: standingRecipe(read.request.ids, read.request.on), ...(got.offered ? { offered: true as const } : {}) } };
+    return { ok: true, takeaway: { ...takeaway, notes: [...takeaway.notes, ...notes] }, style: got.style, yearStart: got.yearStart, offered: got.offered, ...(got.offered ? { keepRefused: FINDING_OFFERED_REFUSED } : {}), widget: { template: "analysis", metricIds: used, showTarget: false, analysis: standingRecipe(used, read.request.on), ...(got.offered ? { offered: true as const } : {}) } };
   } catch (e) {
     if (e instanceof PeerStandingLimit) return { ok: false, message: e.message };
     throw e;
