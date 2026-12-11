@@ -21,10 +21,10 @@ begin
       raise exception using errcode = 'ZF481', message = 'The allowed range changed while the targets were being saved';
     end if;
   end if;
-  insert into series_values (metric_id, kind, period_start, value, note)
-    select p_metric, p_kind, (s->>'period')::date, (s->>'value')::numeric, nullif(left(coalesce(p_note, ''), 120), '')
+  insert into series_values (metric_id, kind, period_start, value, value_sealed, note)
+    select p_metric, p_kind, (s->>'period')::date, (s->>'value')::numeric, s->>'sealed', nullif(left(coalesce(p_note, ''), 120), '')
     from jsonb_array_elements(coalesce(p_saves, '[]'::jsonb)) s
-  on conflict (metric_id, kind, period_start) do update set value = excluded.value, note = excluded.note;
+  on conflict (metric_id, kind, period_start) do update set value = excluded.value, value_sealed = excluded.value_sealed, note = excluded.note;
   get diagnostics n_saved = row_count;
   delete from series_values where metric_id = p_metric and kind = p_kind and period_start = any(coalesce(p_removes, '{}'::date[]));
   get diagnostics n_removed = row_count;

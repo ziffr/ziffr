@@ -4,8 +4,10 @@
 /** The cut for people inside: description, calculation note and Allowed range are never sent to someone outside. */
 export const insideOnly = <M extends { description: string; calculation_note?: string | null }>(m: M): M => {
   // The Allowed range (spec 0107) is for the people who send values, so it does not leave the Workspace with a link (#2594).
-  const { allowed_min: _min, allowed_max: _max, ...rest } = m as M & { allowed_min?: unknown; allowed_max?: unknown };
-  return { ...rest, description: "", calculation_note: "" } as unknown as M;
+  const cut: Record<string, unknown> = { ...m, description: "", calculation_note: "" };
+  delete cut.allowed_min;
+  delete cut.allowed_max;
+  return cut as unknown as M;
 };
 
 /** The same cut an own Metric gets, for an offered tile: `insideOnly`, and no Owner's name. Used by every link and Guest path. */
