@@ -149,7 +149,7 @@ const TAGS_TEXT = "Its Tags, the whole set (at most 10 words of at most 32 chara
 
 const submitterIds = z.array(z.string().min(1).max(64)).max(20);
 
-const ASK_FOR_NOTE_TEXT = "Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it, inside the confirmation: always, off_target_or_unusual (only when the value is off target or unusual; someone who may not see the Metric is asked every time) or never.";
+const ASK_FOR_NOTE_TEXT = "Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it, inside the confirmation: always, off_target_or_unusual (only when the value is off target or unusual; someone who may not see the Metric is asked every time) or never. It only decides that question: a Value Note can always be sent with a value.";
 
 /** POST /api/v1/metrics takes this (spec 0003): a Metric's description, as GET /api/v1/metrics/{slug} shows one. */
 export const CreateMetric = z.object({

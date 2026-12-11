@@ -464,7 +464,7 @@ On the period's page, under **Notes**:
 
 ### Asking for a note
 
-When only a number comes in, Ziffr can ask once whether anything is behind it: "Anything behind it? Reply with a few words, or leave it. Everyone who sees this Metric can read them." The question is part of the confirmation you get anyway, so it never costs a further message, it is never repeated as a reminder, and leaving it is fine.
+When only a number comes in, Ziffr can ask once whether anything is behind it: "Anything behind it? Reply with a few words, or leave it. Everyone who sees this Metric can read them." The question is part of the confirmation you get anyway, so it never costs a further message, it is never repeated as a reminder, and leaving it is fine. The setting is only about that question: when you record a value yourself, the note field is always there, and always optional.
 
 **Ask for a note** is set for each Metric, by its owner and Editors: under **More options** on **New metric**, with **Edit details…** on the Settings tab, or for several at once: tick them in the Metrics list and choose **Ask for a note…**. Those you may not change, and calculated ones, are left as they are and counted. Each change is a [Version](#versions).
 
