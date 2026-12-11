@@ -2,6 +2,7 @@
 // A Metric's Target Series, Projections, description and Sources (GLOSSARY: Target Series, Projection, Metric, Editor),
 // changed by its owner or its Editors through the core. Owners, Admins and the owner archive it and bring it back
 // (GLOSSARY: Archived Metric). Deleting is in metric-delete-actions.ts.
+import { assertRangeOnForPeople } from "@ziffr/core/allowed-range-view";
 import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
@@ -69,6 +70,8 @@ export async function setMetricSources(metricId: number, sources: string[]) {
 /** The Metric's owner or an Editor changes its description; the core checks who and every field. */
 export async function updateMetricDetails(metricId: number, details: MetricDetails) {
   return attemptAsVisitor("series-actions:updateMetricDetails", async () => {
+    // A browser may send the Allowed range only once it is switched on for people (spec 0107); the core checks that only the owner does.
+    if (details && (details.allowedMin !== undefined || details.allowedMax !== undefined)) assertRangeOnForPeople();
     await coreUpdateMetricDetails(await currentActor(), Number(metricId), details);
     revalidatePath("/", "layout");
   });

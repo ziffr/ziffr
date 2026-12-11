@@ -8,6 +8,8 @@
 // a Derived Metric (ticket #619): made with it, changed by its owner and Editors, same checks. Each change names the key: in the Metric's history, and in the note of each Target Series or Projection value.
 import { ASK_NOTE } from "./ask-note";
 import { openWorkflowRow } from "./workflow-rows";
+import { cleanAllowedRange } from "./allowed-range";
+import { assertRangeOnForPeople, NOT_AVAILABLE_YET } from "./allowed-range-view";
 import { assertTargetSeriesInside, RANGE_CHANGED_WORDS } from "./allowed-range-check";
 import { assertScope, can, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { createDerivedMetric, setMetricFormula } from "./derived-metrics";
@@ -63,6 +65,9 @@ export type ApiMetricInput = {
   aggregation?: string;
   target_min?: number | null;
   target_max?: number | null;
+  /** The lowest and highest value it can hold (GLOSSARY: Allowed range); null for none. Only its owner sets them. */
+  allowed_min?: number | null;
+  allowed_max?: number | null;
   attainment_method?: string | null;
   /** **Ask for a note** (spec 0064): "always" (left out), "off_target_or_unusual" or "never". */
   ask_for_note?: string;
@@ -163,6 +168,7 @@ export async function createMetricWithKey(actor: Actor | KeyActor, input: ApiMet
   const tags = input.tags === undefined ? [] : tagsChecked(input.tags);
   assertOtherNames(input.other_names, input.name);
   if (input.formula !== undefined) return createDerivedWithKey(actor, creator, input, effects, tags);
+  const range = rangeAsked(input);
   const sources = input.sources === undefined ? SOURCE_IDS : sourcesFrom(input.sources);
   const named = input.submitters ?? [];
   if (named.length) assertScope(actor, "metrics:edit");
@@ -185,6 +191,8 @@ export async function createMetricWithKey(actor: Actor | KeyActor, input: ApiMet
     promptSubmitter: keyPrompts(actor.workspaceId, effects, (who, became) => heard.set(who, became)),
     recordCreated: (metricId, by) => effects.recordCreated(metricId, by, keyName ? `Created through the API (key “${keyName}”)` : "Created through the API"),
   }, { accessKeyId: actor.key ? Number(actor.key.id) : undefined });
+  // The creator owns the Metric they just made, so the range is theirs to set; it is checked above, and a Target outside it is refused here.
+  if (range) await updateMetricDetails(creator, id, range).catch(refusedWithReason);
   // A Feed is added as on the Metric's page, which turns the API Source on, since a Feed sends nothing else.
   for (const f of feeds) await addFeedToMetric(creator, id, f);
   if (workflow?.id != null) await asKey(actor, () => setMetricWorkflow(creator, id, workflow.id, { from: null }));
@@ -226,6 +234,7 @@ async function tagNewMetric(creator: Actor, metricId: number, tags: string[]): P
  * refused rather than ignored, so a program never believes it set a Submitter or a Workflow. */
 async function createDerivedWithKey(actor: Actor | KeyActor, creator: Actor, input: ApiMetricInput, effects: MetricEffects, tags: string[]): Promise<ApiMetricDetail> {
   assertScope(actor, "metrics:read");
+  if (input.allowed_min !== undefined || input.allowed_max !== undefined) throw new MetricChangeRefused("A Derived Metric has no allowed range: nobody sends it values.");
   if (input.submit || input.submitters?.length || input.workflow != null || input.sources !== undefined || input.aggregation !== undefined || input.submission_rule !== undefined || input.ask_for_note !== undefined) {
     throw new MetricChangeRefused("A Derived Metric is computed from other Metrics: it takes no values, so no submit, submitters, sources, aggregation, submission_rule, ask_for_note or workflow.");
   }
@@ -321,6 +330,9 @@ export type ApiMetricPatch = {
   polarity?: "higher" | "lower" | "target";
   target_min?: number | null;
   target_max?: number | null;
+  /** The lowest and highest value it can hold (GLOSSARY: Allowed range); null for none. Only its owner sets them. */
+  allowed_min?: number | null;
+  allowed_max?: number | null;
   attainment_method?: "ratio" | "distance" | null;
   /** **Ask for a note** (spec 0064); not for a Derived Metric or Total. */
   ask_for_note?: "always" | "off_target_or_unusual" | "never";
@@ -336,6 +348,17 @@ const FORMAT_WORDS = ["number", "currency", "percent"];
 const PERIOD_WORDS = ["day", "week", "month", "quarter", "year"];
 const RULE_WORDS = ["reject", "overwrite", "add", "keep_both"];
 const POLARITY_WORDS = ["higher", "lower", "target"];
+
+/** What a request says about the Allowed range, checked before anything is changed: refused while the range is off for people,
+ * and when an end is not a finite number of reasonable size or the lowest is above the highest. The answer never names a number
+ * but the caller's own. Returns the ends to set, or null when the request leaves the range alone. */
+function rangeAsked(p: { allowed_min?: unknown; allowed_max?: unknown }): { allowedMin?: number | null; allowedMax?: number | null } | null {
+  if (p.allowed_min === undefined && p.allowed_max === undefined) return null;
+  try { assertRangeOnForPeople(); } catch (e) { throw new MetricChangeRefused(e instanceof Refused ? e.message : NOT_AVAILABLE_YET); }
+  const asked = cleanAllowedRange(p.allowed_min, p.allowed_max);
+  if (asked.problem !== undefined) throw new MetricChangeRefused(asked.problem);
+  return { ...(p.allowed_min !== undefined ? { allowedMin: asked.range.min } : {}), ...(p.allowed_max !== undefined ? { allowedMax: asked.range.max } : {}) };
+}
 
 /** The words of the patch checked again where the core takes them (the API's schema checked them first): the core's
  * own cleaning would keep the old value for an unknown word without saying so, a program is told instead. */
@@ -386,12 +409,13 @@ export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string,
   const hi = p.target_max !== undefined ? p.target_max : metric.target_max ?? null;
   if (lo !== null && hi !== null && lo > hi) throw new MetricChangeRefused("The lower target is above the upper one.");
   for (const v of [p.target_min, p.target_max]) if (v !== undefined && v !== null && !inRange(v)) throw new MetricChangeRefused(`A target must be a number between -${SERIES_VALUE_MAX} and ${SERIES_VALUE_MAX}.`);
+  const range = rangeAsked(p);
   // Only these parts, whatever else the patch holds: never the unit's side, the decimals or the Aggregation.
   // Other Names are untrusted words: checked before the first change.
   assertOtherNames(p.other_names, p.name ?? metric.name);
   const details = {
     name: p.name, description: p.description, calculationNote: p.calculation_note, otherNames: p.other_names, unit: p.unit, format: p.format, period: p.period, submissionRule: p.submission_rule,
-    polarity: p.polarity, targetMin: p.target_min, targetMax: p.target_max, attainmentMethod: p.attainment_method, askNote: p.ask_for_note,
+    polarity: p.polarity, targetMin: p.target_min, targetMax: p.target_max, attainmentMethod: p.attainment_method, askNote: p.ask_for_note, ...range,
   };
   const named = p.sources === undefined ? undefined : sourcesFrom(p.sources);
   // Where Teams is not offered, a refusal that lists a Metric's Sources leaves a stored `teams` out. A list that
