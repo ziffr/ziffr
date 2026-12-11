@@ -6,7 +6,7 @@ const getClaims = vi.hoisted(() => vi.fn(async () => ({ data: { claims: { sub: "
 vi.mock("@supabase/ssr", () => ({ createServerClient: () => ({ auth: { getClaims } }) }));
 vi.mock("@/lib/auth-settings", () => ({ authSettings: () => ({ url: "http://auth.test", anonKey: "k" }) }));
 
-import { config, middleware } from "./middleware";
+import { config, middleware, SHOWCASE_BLOCKED } from "./middleware";
 
 const withSession = (path: string, extra = "") => new NextRequest(`http://localhost:3000${path}`, { headers: { cookie: `sb-x-auth-token=abc; sb-x-auth-token.0=def${extra}` } });
 const cleared = (res: Response) => res.headers.getSetCookie().filter((c) => /^sb-x-auth-token/.test(c) && /Max-Age=0|Expires=Thu, 01 Jan 1970/i.test(c)).length;
@@ -178,5 +178,14 @@ describe("the Admin Address (spec 0084 B2)", () => {
     on();
     const res = await middleware(at("admin.example.com", "/installation", { nonce: "evil" }));
     expect(res.headers.get("content-security-policy")).not.toContain("evil");
+  });
+});
+
+describe("what a Showcase visit never opens", () => {
+  it("includes the Partner screen and everything under it, but not the Showcase front page", () => {
+    const blocked = (path: string) => SHOWCASE_BLOCKED.some((r) => r.test(path));
+    expect(blocked("/showcase/partner")).toBe(true);
+    expect(blocked("/showcase/partner/anything")).toBe(true);
+    expect(blocked("/showcase")).toBe(false);
   });
 });

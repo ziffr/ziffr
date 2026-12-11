@@ -14,4 +14,4 @@ People of a **Showcase Partner** manage their Showcases at `/showcase/partner`. 
 
 **Showcase Keys** lists Keys by their first characters, never the secret. A Showcase Builder sees their own, a Showcase Admin all of the Partner's. **Revoke** ends one. **People** (Admins) lists the Partner's people.
 
-You see only your own Partner. Making Keys, adding people and uploading a file stay with the Showcase command for now.
+A Showcase Builder may extend or delete any of the Partner's Showcases, not only their own. You see only your own Partner. Making Keys, adding people and uploading a file stay with the Showcase command for now.
