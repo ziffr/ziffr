@@ -16,6 +16,12 @@ export const EXAMPLES = ["fund", "kestrel-precision", "boreal-chemicals", "alpen
 /** The examples folder of this repository, found from this file (the source and the build sit at the same depth). */
 export const EXAMPLES_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../../../docs/guides/examples/showcases");
 
+/** The neutral fund that ships inside the package (the source and the build both sit one folder below the package root). */
+export const PACKAGED_FUND = resolve(dirname(fileURLToPath(import.meta.url)), "../examples/fund-with-brief");
+
+/** What a scaffolded folder keeps out of git: Showcase Keys and Access Words are secrets, and the handover is made again on demand. */
+export const SCAFFOLD_GITIGNORE = ["# A Showcase Key or an Access Word is a secret: never commit one.", "*.key", "zsk_*", ".env", ".env.*", "*.word", "handover.md", "handover.html", ""].join("\n");
+
 /** The name a scaffolded file carries until a person or an LLM replaces it. */
 export const PLACEHOLDER_NAME = "TODO Organisation name";
 
@@ -81,20 +87,23 @@ export function scaffoldBrief(from: string): string {
  * exists and holds anything. Returns what to print. */
 export function newFolder(folder: string, from: string, examplesDir: string = EXAMPLES_DIR, interview = false): { out: string[]; code: number } {
   if (!(EXAMPLES as readonly string[]).includes(from)) return { out: [`There is no example “${from}”. Use one of: ${EXAMPLES.join(", ")}.`], code: 2 };
-  const source = join(examplesDir, from);
+  let source = join(examplesDir, from);
+  // The published package carries no docs folder: the neutral fund travels with it instead.
+  if (!existsSync(join(source, "showcase.json")) && from === "fund") source = PACKAGED_FUND;
   if (!existsSync(join(source, "showcase.json"))) return { out: [`The example “${from}” was not found at ${source}.`], code: 2 };
   const target = resolve(folder);
   if (existsSync(target) && readdirSync(target).length > 0) return { out: [`${folder} exists and is not empty; choose a new folder.`], code: 2 };
   mkdirSync(target, { recursive: true });
   writeFileSync(join(target, "showcase.json"), scaffoldFile(readFileSync(join(source, "showcase.json"), "utf8")));
   writeFileSync(join(target, "brief.md"), scaffoldBrief(from));
+  writeFileSync(join(target, ".gitignore"), SCAFFOLD_GITIGNORE);
   if (existsSync(join(source, "logo"))) cpSync(join(source, "logo"), join(target, "logo"), { recursive: true });
   if (interview) {
     // The questions as a checklist for a person without Claude; the example's suggested answers show what a good answer looks like.
     writeFileSync(join(target, "brief-interview.md"), `${checklistText(from as Sector).join("\n")}\n`);
-    return { out: [`Made ${folder} from “${from}”: brief-interview.md, brief.md, showcase.json and logo/.`, `Next: answer the questions in ${folder}/brief-interview.md, write brief.md from them, change showcase.json to match, then run: pnpm showcase check ${folder}`], code: 0 };
+    return { out: [`Made ${folder} from “${from}”: brief-interview.md, brief.md, showcase.json, .gitignore and logo/.`, `Next: answer the questions in ${folder}/brief-interview.md, write brief.md from them, change showcase.json to match, then run: pnpm showcase check ${folder}`], code: 0 };
   }
-  return { out: [`Made ${folder} from “${from}”: brief.md, showcase.json and logo/.`, `Next: write brief.md, change showcase.json to match, then run: pnpm showcase check ${folder}`], code: 0 };
+  return { out: [`Made ${folder} from “${from}”: brief.md, showcase.json, .gitignore and logo/.`, `Next: write brief.md, change showcase.json to match, then run: pnpm showcase check ${folder}`], code: 0 };
 }
 
 /** One made-up person of the file, written out in a Workspace: whom `run` prints a visit link for. */

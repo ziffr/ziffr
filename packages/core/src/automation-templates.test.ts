@@ -83,7 +83,7 @@ describe("every template in docs/automations: shape", () => {
 
 // ---- Feed templates (spec 0043) ----
 
-const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-nodes-base.microsoftExcel", "n8n-nodes-base.googleBigQuery", "n8n-nodes-base.snowflake", "n8n-nodes-base.switch", "n8n-nodes-base.wait"]);
+const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-nodes-base.microsoftExcel", "n8n-nodes-base.airtable", "n8n-nodes-base.googleBigQuery", "n8n-nodes-base.snowflake", "n8n-nodes-base.switch", "n8n-nodes-base.wait"]);
 type FeedIndex = { templates: { id: string; label: string; file: string; guide: string; reads: string; needs: string }[] };
 
 describe("Feed templates in docs/automations (spec 0043)", () => {
@@ -114,7 +114,11 @@ describe("Feed templates in docs/automations (spec 0043)", () => {
       const text = JSON.stringify(wf);
       expect(text).not.toMatch(/whsec_[A-Za-z0-9]{8,}|zk_[A-Za-z0-9_]{8,}|sk-[A-Za-z0-9]{10,}|Bearer [A-Za-z0-9]|eyJ[A-Za-z0-9]{10,}/);
       const settings = wf.nodes.find((n) => n.name === "Settings")!;
-      for (const a of (settings.parameters.assignments as { assignments: { value: string }[] }).assignments) expect(a.value).toMatch(/^(https:\/\/)?REPLACE-WITH-/);
+      for (const a of (settings.parameters.assignments as { assignments: { name: string; value: string }[] }).assignments) {
+        // The optional settings of a template (Airtable's field names, map and unit) ship empty, which means "as before".
+        if (a.value === "" && ["Metric field", "Value field", "Period field", "Period unit", "Metric map"].includes(a.name)) continue;
+        expect(a.value).toMatch(/^(https:\/\/)?REPLACE-WITH-/);
+      }
       const send = wf.nodes.find((n) => n.name === "Send to Ziffr")!;
       expect(String(send.parameters.url)).toContain("/api/v1/feed/observations");
       expect(send.parameters).toMatchObject({ method: "POST", authentication: "genericCredentialType", genericAuthType: "httpHeaderAuth" });
@@ -277,6 +281,104 @@ describe("excel-feed.json: from the rows of an Excel table to plain rows", () =>
   });
   it("fails the run, in words, when the table holds nothing to send", async () => {
     await expect(shape([{ metric: "", value: "" }])).rejects.toThrow(/the table has the columns metric, value/);
+  });
+});
+
+describe("airtable-feed.json: from the records of an Airtable table to plain rows", () => {
+  const wf = load("airtable-feed.json");
+  const figures = (records: Param[]) => runNode(wf, "Figures", { items: records.map((json) => ({ json })) }).then((x) => x[0].json as { rows: Param[] });
+  it("only reads: one search of one table, the token in n8n's credential", () => {
+    const read = wf.nodes.filter((n) => n.type === "n8n-nodes-base.airtable");
+    expect(read.map((n) => n.name)).toEqual(["Read the table"]);
+    expect(read[0].parameters).toMatchObject({ resource: "record", operation: "search", authentication: "airtableTokenApi" });
+    expect(JSON.stringify(read[0])).toContain("airtableTokenApi");
+    expect(JSON.stringify(wf)).not.toMatch(/pat[A-Za-z0-9]{10,}\.[a-f0-9]{20,}/);
+  });
+  it("reads field names without regard to capitals, whether the fields sit under fields or flat, and copies nothing else", async () => {
+    const out = await figures([
+      { id: "rec1", fields: { " Metric ": "headcount", VALUE: 42, Period: "2025-10-01T00:00:00.000Z", Notes: "left out" } },
+      { id: "rec2", metric: "cost", value: 7 },
+    ]);
+    expect(out.rows).toEqual([{ row: 1, metric: "headcount", value: 42, period: "2025-10-01" }, { row: 2, metric: "cost", value: 7, period: undefined }]);
+    expect(JSON.stringify(out)).not.toMatch(/left out/);
+  });
+  it("leaves text, lists and empty values empty, so Ziffr's checks refuse the row with its number", async () => {
+    const out = await figures([{ fields: { metric: "a", value: "5" } }, { fields: { metric: "b", value: [5] } }, { fields: {} }]);
+    expect(out.rows.map((r) => r.value)).toEqual([undefined, undefined, undefined]);
+  });
+  it("reads the first 500 records only", async () => {
+    const out = await figures(Array.from({ length: 501 }, () => ({ fields: { metric: "a", value: 1 } })));
+    expect(out.rows).toHaveLength(500);
+  });
+
+  describe("settings for a table that already exists", () => {
+    const set = (s: Param) => ({ Settings: [{ json: s }] });
+    const run = (s: Param, records: Param[]) => runNode(wf, "Figures", { items: records.map((json) => ({ json })), nodes: set(s) }).then((x) => x[0].json as { rows: Param[]; skipped: { row: number; why: string }[]; none: string });
+    const old = [{ id: "rec1", fields: { Metric: "m-a", Value: 1, Period: "2025-10-01T10:00:00.000Z" } }, { fields: { metric: "m-b", value: "2" } }, { fields: { metric: "m-c", value: 3, period: "2025-10-17" } }];
+    it("all settings empty gives exactly the output of no Settings node at all", async () => {
+      const plain = await figures(old);
+      const empty = await run({ "Metric field": "", "Value field": " ", "Period field": "", "Period unit": "", "Metric map": "" }, old);
+      expect(empty.rows).toEqual(plain.rows);
+      expect(empty.skipped).toEqual([]);
+    });
+    it("reads the fields named in the settings, without regard to capitals or spaces", async () => {
+      const out = await run({ "Metric field": " Phase ", "Value field": "WERT", "Period field": "Erwarteter Abschluss" }, [{ fields: { phase: "m-a", Wert: 5.5, "Erwarteter Abschluss ": "2025-10-01", metric: "other", value: 9 } }]);
+      expect(out.rows).toEqual([{ row: 1, metric: "m-a", value: 5.5, period: "2025-10-01" }]);
+    });
+    it("maps the words of the Metric field to slugs, uses an unmapped word that is a slug, and skips the rest naming row and word only", async () => {
+      const out = await run({ "Metric map": '{"Lead":"zt-lead","Erstgespräch":"zt-erstgespraech"}' }, [
+        { fields: { metric: "Lead", value: 1 } }, { fields: { metric: " Erstgespräch ", value: 2 } }, { fields: { metric: "already-a-slug", value: 3 } },
+        { fields: { metric: "Won Deal", value: 4, secret: "left out" } },
+      ]);
+      expect(out.rows.map((r) => r.metric)).toEqual(["zt-lead", "zt-erstgespraech", "already-a-slug"]);
+      expect(out.skipped).toHaveLength(1);
+      expect(out.skipped[0].row).toBe(4);
+      expect(out.skipped[0].why).toContain("Won Deal");
+      expect(JSON.stringify(out)).not.toMatch(/left out/);
+    });
+    it("says why when every row was skipped", async () => {
+      const out = await run({ "Metric map": '{"Lead":"zt-lead"}' }, [{ fields: { metric: "Other Thing", value: 1 } }]);
+      expect(out.rows).toEqual([]);
+      expect(out.none).toMatch(/Row 1: .*Other Thing/);
+    });
+    it("fails in plain words for invalid JSON, a map that is not an object, a bad slug in it, an unknown unit or a long field name", async () => {
+      await expect(run({ "Metric map": "{Lead:" }, old)).rejects.toThrow(/Metric map is not valid JSON/);
+      await expect(run({ "Metric map": '["a"]' }, old)).rejects.toThrow(/Metric map must be one JSON object/);
+      await expect(run({ "Metric map": '{"Lead":"Not A Slug"}' }, old)).rejects.toThrow(/not a Metric slug/);
+      await expect(run({ "Period unit": "fortnight" }, old)).rejects.toThrow(/Period unit "fortnight" is not one of day, week, month, quarter, year/);
+      await expect(run({ "Value field": "x".repeat(101) }, old)).rejects.toThrow(/Value field is too long/);
+    });
+    it("snaps the date to the first day of its unit, in UTC, from the first ten characters", async () => {
+      const at = async (unit: string, d: string) => (await run({ "Period unit": unit }, [{ fields: { metric: "a", value: 1, period: d } }])).rows[0].period;
+      expect(await at("day", "2024-02-29")).toBe("2024-02-29");
+      expect(await at("month", "2024-02-29")).toBe("2024-02-01");
+      expect(await at("month", "2025-12-31")).toBe("2025-12-01");
+      expect(await at("month", "2026-01-01")).toBe("2026-01-01");
+      expect(await at("month", "2025-10-17T23:59:59.000Z")).toBe("2025-10-01");
+      expect(await at("week", "2026-12-11")).toBe("2026-12-07"); // a Friday
+      expect(await at("week", "2026-12-07")).toBe("2026-12-07"); // a Monday
+      expect(await at("week", "2026-12-13")).toBe("2026-12-07"); // a Sunday
+      expect(await at("week", "2026-01-01")).toBe("2025-12-29"); // across the year
+      expect(await at("week", "2024-03-01")).toBe("2024-02-26"); // across a leap day
+      expect(await at("quarter", "2026-03-31")).toBe("2026-01-01");
+      expect(await at("quarter", "2026-04-01")).toBe("2026-04-01");
+      expect(await at("quarter", "2026-09-30")).toBe("2026-07-01");
+      expect(await at("quarter", "2025-12-31")).toBe("2025-10-01");
+      expect(await at("year", "2024-12-31")).toBe("2024-01-01");
+      expect(await at("year", "2024-02-29")).toBe("2024-01-01");
+      expect(await at(" MONTH ", "2025-11-15")).toBe("2025-11-01");
+    });
+    it("leaves an empty or impossible date as it is, for Ziffr's checks to refuse", async () => {
+      const at = async (d: unknown) => (await run({ "Period unit": "month" }, [{ fields: { metric: "a", value: 1, period: d } }])).rows[0].period;
+      expect(await at(undefined)).toBeUndefined();
+      expect(await at("")).toBeUndefined();
+      expect(await at("2025-02-30")).toBe("2025-02-30");
+      expect(await at("next week")).toBe("next week");
+    });
+    it("lists the new settings in the Settings node, each empty", () => {
+      const names = (wf.nodes.find((n) => n.name === "Settings")!.parameters as { assignments: { assignments: { name: string; value: string }[] } }).assignments.assignments;
+      for (const n of ["Metric field", "Value field", "Period field", "Period unit", "Metric map"]) expect(names.find((a) => a.name === n)?.value).toBe("");
+    });
   });
 });
 
@@ -461,6 +563,7 @@ describe("every Feed template meets the same contract", () => {
   const SOURCES: Record<string, { items?: { json: Param }[]; nodes?: Record<string, { json: Param }[]>; past: string }> = {
     any: { items: [{ json: { metric: "m-a", value: 1, period: "2025-10-01" } }, { json: { metric: "m-b", value: 2 } }], past: "2025-10-01" },
     excel: { items: [{ json: { metric: "m-a", value: 1, period: 45931 } }, { json: { Metric: "m-b", Value: 2 } }], past: "2025-10-01" },
+    airtable: { items: [{ json: { id: "rec1", fields: { Metric: "m-a", Value: 1, Period: "2025-10-01" } } }, { json: { id: "rec2", fields: { metric: "m-b", value: 2 } } }], past: "2025-10-01" },
     "google-sheets": { items: [{ json: { metric: "m-a", value: "1", period: "2025-10-01" } }, { json: { metric: "m-b", value: "2" } }], past: "2025-10-01" },
     stripe: {
       nodes: {
