@@ -12,13 +12,14 @@ import { githubAnnotations } from "./github-format.js";
 import { diffPlans, plan, planText, type ShowcasePlan } from "./plan.js";
 import { checkRepoConfig, folderProblem, REPO_CONFIG_FILE } from "./repo-config.js";
 import { handover } from "./handover.js";
+import { handoverHtml } from "./handover-html.js";
 import { vocabulary } from "./vocabulary.js";
 import { EXAMPLES, newFolder } from "./wrapper.js";
 
 /** What a command printed and how it ended: 0 when all is well, 1 when the file has mistakes, 2 when it was misused. */
 export type RunResult = { out: string[]; code: number };
 
-const USAGE = ["Usage:", "  showcase check <folder> [--json]   every mistake in the folder's showcase.json, at once", "  showcase check <folder> --format github   the same as GitHub annotations", "  showcase repo check [<root>] [--json] [--format github]   ziffr-showcase.yml at the repository root: every folder exists and holds a showcase.json, ids are short and unique, no secret", "  showcase vocabulary [--json]       every closed list a file may use", "  showcase handover <folder>         writes handover.md: the customer-facing document, from the verified file (never the brief, seeds or comments)", "  showcase explain <folder> [--json]   what the file will build, in plain words; --json is the structured plan (64 KB at most)", "  showcase diff <folder> <folder>    what two folders build differently, in plain words; offline", `  showcase new <folder> [--from ${EXAMPLES.join("|")}] [--interview]   a new folder made from an example, with a TODO brief (--interview adds brief-interview.md: the questions as a checklist)`, "  showcase questions [--json]        the interview questions that build a brief, in the order to ask them", "  showcase run <folder> --as <admin email> [--id <id>]   check, build, verify, then print each made-up person's visit link; no browser (needs the database)", "  showcase gate <folder> --as <admin email> [--id <id>]   run, then the browser check of the built app: the last step before a Showcase is shared (exit 1 on any difference)", "  showcase doctor [--as <admin email>]   what is ready and what is not (needs the database)"];
+const USAGE = ["Usage:", "  showcase check <folder> [--json]   every mistake in the folder's showcase.json, at once", "  showcase check <folder> --format github   the same as GitHub annotations", "  showcase repo check [<root>] [--json] [--format github]   ziffr-showcase.yml at the repository root: every folder exists and holds a showcase.json, ids are short and unique, no secret", "  showcase vocabulary [--json]       every closed list a file may use", "  showcase handover <folder>         writes handover.md: the customer-facing document, from the verified file (never the brief, seeds or comments)", "  showcase handover <folder> --html   prints the customer handover summary as one HTML page (requirements, arrival, who gets what, open questions); redirect it: > out.html", "  showcase explain <folder> [--json]   what the file will build, in plain words; --json is the structured plan (64 KB at most)", "  showcase diff <folder> <folder>    what two folders build differently, in plain words; offline", `  showcase new <folder> [--from ${EXAMPLES.join("|")}] [--interview]   a new folder made from an example, with a TODO brief (--interview adds brief-interview.md: the questions as a checklist)`, "  showcase questions [--json]        the interview questions that build a brief, in the order to ask them", "  showcase run <folder> --as <admin email> [--id <id>]   check, build, verify, then print each made-up person's visit link; no browser (needs the database)", "  showcase gate <folder> --as <admin email> [--id <id>]   run, then the browser check of the built app: the last step before a Showcase is shared (exit 1 on any difference)", "  showcase doctor [--as <admin email>]   what is ready and what is not (needs the database)"];
 
 /** Reads the folder's showcase.json; logo files are read only from the folder, never from outside it. */
 function readFolder(folder: string): { text: string; readFile: (p: string) => Uint8Array | undefined } | string {
@@ -102,7 +103,8 @@ export function run(args: string[]): RunResult {
   const fi = args.indexOf("--format");
   const github = fi >= 0 && args[fi + 1] === "github";
   if (fi >= 0 && !github) return { out: USAGE, code: 2 };
-  const plain = args.filter((a, i) => a !== "--json" && !(fi >= 0 && (i === fi || i === fi + 1)));
+  const html = args.includes("--html");
+  const plain = args.filter((a, i) => a !== "--json" && a !== "--html" && !(fi >= 0 && (i === fi || i === fi + 1)));
   if (plain[0] === "repo" && plain[1] === "check" && plain.length <= 3) return repoCheck(plain[2] ?? ".", json, github);
   if (plain[0] === "diff") return plain.length === 3 ? diffFolders(plain[1]!, plain[2]!) : { out: USAGE, code: 2 };
   const [command, folder, ...rest] = plain;
@@ -123,6 +125,14 @@ export function run(args: string[]): RunResult {
       return result.ok ? { out: [`${folder}/showcase.json is a valid Showcase File.`, ...warningLines(`${folder}/showcase.json`, result)], code: 0 } : { out: mistakeLines(`${folder}/showcase.json`, result), code: 1 };
     }
     if (!result.ok || !result.expanded) return { out: ["The file has mistakes, so it cannot be explained yet. Run showcase check first.", ...mistakeLines(`${folder}/showcase.json`, result)], code: 1 };
+    if (command === "handover" && html) {
+      // The logo is read through the same folder reader as the check (inside the folder, a plain PNG or JPEG), then handed over as a data address.
+      const theme = result.expanded.themes?.find((t) => t.name === result.expanded!.workspaces[0]?.theme) ?? result.expanded.themes?.[0];
+      const read = readFolder(folder);
+      const bytes = theme?.logo && typeof read !== "string" ? read.readFile(theme.logo) : undefined;
+      const logoDataUri = bytes && theme?.logo ? `data:image/${/\.png$/.test(theme.logo) ? "png" : "jpeg"};base64,${Buffer.from(bytes).toString("base64")}` : undefined;
+      return { out: [handoverHtml(result.expanded, logoDataUri ? { logoDataUri } : {})], code: 0 };
+    }
     if (command === "handover") {
       const text = `${handover(result.expanded).join("\n")}\n`;
       // A folder cloned from elsewhere may hold handover.md as a link to another file: never write through it.

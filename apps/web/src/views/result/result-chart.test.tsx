@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { sampleCanvasData } from "@ziffr/core/sample-data";
 import { entryOf, type EntryId } from "@ziffr/core/method-picker";
 import { runEntry, type PickWorld, type Picked } from "@ziffr/core/method-picker-run";
-import type { BarsChart, EffectsChart, ForecastChart, GridChart, LinesChart, ResultChart } from "@ziffr/core/result-chart";
+import type { BarsChart, EffectsChart, ForecastChart, GridChart, LinesChart, RankedChart, ResultChart } from "@ziffr/core/result-chart";
 import { ResultCharts } from "./index";
 
 // Charts measure their box in a browser; here every chart gets the same fixed size.
@@ -133,5 +133,28 @@ describe("the chart of a result", () => {
     const solid = [...host.querySelectorAll("path.recharts-line-curve")].filter((p) => p.getAttribute("stroke") === "var(--chart-1)" && !p.getAttribute("stroke-dasharray"));
     expect(solid).toHaveLength(1);
     expect((solid[0].getAttribute("d")!.match(/M/g) ?? []).length).toBe(2);
+  });
+
+  it("draws peers by place with a line at the middle and the middle half shaded, each with its place and value in words (Peer standing)", async () => {
+    const unit = { name: "NRR", unit: "%", unit_position: "after" as const, decimals: 0 };
+    const ranked: RankedChart = { kind: "ranked", unit, rows: [{ label: "Acme", value: 118, place: 1 }, { label: "Cora", value: 100, place: 2 }, { label: "Beta", value: 94, place: 3 }], middle: 100, half: { lo: 97, hi: 109 } };
+    await draw([ranked]);
+    expect(host.querySelector("figure")!.getAttribute("data-result-chart-part")).toBe("ranked");
+    expect(host.querySelector("figcaption")!.textContent).toBe("NRR: each peer's place, with the middle and the middle half");
+    const rows = [...host.querySelectorAll("[data-chart=ranked] li")];
+    expect(rows.map((r) => [r.getAttribute("data-label"), r.getAttribute("data-value"), r.textContent])).toEqual([["Acme", "118", "1st Acme118 %"], ["Cora", "100", "2nd Cora100 %"], ["Beta", "94", "3rd Beta94 %"]]);
+    expect(host.querySelectorAll("[data-part=middle]")).toHaveLength(3);
+    expect(host.querySelectorAll("[data-part=half]")).toHaveLength(3);
+    expect(host.querySelector("p")!.textContent).toBe("The dark line is the middle (100 %). The shaded stretch is the middle half, 97 % to 109 %.");
+  });
+
+  it("draws no shade for the middle half where there is none, and a bar below zero from zero to the left", async () => {
+    const unit = { name: "Margin", unit: "%", unit_position: "after" as const, decimals: 0 };
+    await draw([{ kind: "ranked", unit, rows: [{ label: "A", value: 10, place: 1 }, { label: "B", value: -10, place: 2 }], middle: 0, half: null }]);
+    expect(host.querySelectorAll("[data-part=half]")).toHaveLength(0);
+    expect(host.querySelector("figcaption")!.textContent).toBe("Margin: each peer's place, with the middle");
+    expect(host.querySelector("p")!.textContent).toBe("The dark line is the middle (0 %).");
+    const bars = [...host.querySelectorAll("[data-chart=ranked] li > span:nth-child(2) > span:not([data-part])")] as HTMLElement[];
+    expect(bars.map((b) => [b.style.left, b.style.width])).toEqual([["50.00%", "50.00%"], ["0.00%", "50.00%"]]);
   });
 });
