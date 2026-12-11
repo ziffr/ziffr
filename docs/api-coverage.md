@@ -703,6 +703,8 @@ Ticketed. MCP follows where the ticket says so.
 - `periodsWithNotes` (value-notes.ts): Value Notes for programs, #1313
 - `writeValueNote` (value-notes.ts): Value Notes for programs, #1313
 - `correctValueNote` (value-notes.ts): Value Notes for programs, #1313
+- `askAboutHeldValue` (held-value-notes.ts): the screen for a held value comes with the allowed range switch-on, #2583
+- `answerAboutHeldValue` (held-value-notes.ts): the screen for a held value comes with the allowed range switch-on, #2583
 - `removeValueNote` (value-notes.ts): Value Notes for programs, #1313
 - `deleteValueNoteForGood` (value-notes.ts): Value Notes for programs, #1313
 
