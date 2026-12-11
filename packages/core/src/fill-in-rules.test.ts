@@ -1,6 +1,6 @@
 // Who may fill in a value for someone else, and when (spec 0046): the rules as a table, pure.
 import { describe, expect, it } from "vitest";
-import { mayFillIn, type FillInFacts } from "./fill-in-rules";
+import { isSeeingRole, mayFillIn, type FillInFacts } from "./fill-in-rules";
 
 /** Ben owns the Metric Sara submits; Mia owns the Workflow; the Due Date has passed; the period is open and empty. */
 const base: FillInFacts = {
@@ -48,6 +48,14 @@ describe("mayFillIn: who", () => {
   it("never a Guest, even as the Metric's owner or a Stand-in", () => {
     expect(refusal(facts({ by: { id: "ben", role: "guest", viaKey: false } }))).toMatch(/Guest/);
     expect(refusal(facts({ by: { id: "g", role: "guest", viaKey: false }, isStandIn: true, standInAsked: true }))).toMatch(/Guest/);
+  });
+  it("fails closed: an unknown or missing role never fills in", () => {
+    for (const role of ["superuser", "", "Owner"]) expect(refusal(facts({ by: { id: "ben", role: role as never, viaKey: false } }))).toMatch(/Only a member of the Workspace/);
+    expect(refusal(facts({ by: { id: "ben", role: undefined as never, viaKey: false } }))).toMatch(/Only a member of the Workspace/);
+  });
+  it("sees names only as an Owner, Admin or member", () => {
+    for (const role of ["owner", "admin", "member"]) expect(isSeeingRole(role)).toBe(true);
+    for (const role of ["guest", "contact", "superuser", "", null, undefined]) expect(isSeeingRole(role)).toBe(false);
   });
   it("never an Access Key", () => {
     expect(refusal(facts({ by: { id: "ben", role: "owner", viaKey: true } }))).toMatch(/in the app or by answering the Prompt/);

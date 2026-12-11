@@ -182,7 +182,7 @@ describe("createDerivedMetric", () => {
     await w.share(theirs.id, sara);
     await editShare(w, edited.id, sara);
     await createDerivedMetric(as, { name: "Twice", formula: "{visits} * 2" });
-    expect(await formulaChoices(as)).toEqual([{ slug: "visits", name: "Visits", period: "week", unit: "visits" }, { slug: "bonuses", name: "Bonuses", period: "month", unit: "EUR" }]);
+    expect(await formulaChoices(as)).toEqual([{ slug: "visits", name: "Visits", period: "week", unit: "visits", aggregation: expect.any(String) }, { slug: "bonuses", name: "Bonuses", period: "month", unit: "EUR", aggregation: expect.any(String) }]);
     await expect(formulaChoices(w.actor(await w.person("guest"), "guest"))).rejects.toBeInstanceOf(Forbidden);
   });
 

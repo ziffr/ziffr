@@ -137,7 +137,7 @@ export async function createDerivedMetric(actor: Actor, input: DerivedMetricInpu
 
 /** A Metric a new Derived Metric may be calculated from, as the new-Metric form lists it: only what the person needs to
  * pick it (never values, owners or Shares). */
-export type FormulaChoice = { slug: string; name: string; period: Period; unit: string };
+export type FormulaChoice = { slug: string; name: string; period: Period; unit: string; aggregation: Metric["aggregation"] };
 
 /** The Metrics the actor may share that can be an input (their own and those they edit): not Archived, not a Derived Metric itself (a formula reads Metrics
  * that take values), oldest first. Guests are given nothing, as they create nothing. */
@@ -145,7 +145,7 @@ export async function formulaChoices(actor: Actor): Promise<FormulaChoice[]> {
   assertCan(actor, "create");
   const all = await getMetrics(actor.workspaceId);
   const mayShare = await shareableBy(actor.workspaceId, actor.personId, all);
-  return all.filter((m) => mayShare.has(m.id) && !m.formula && !m.archived_at).map((m) => ({ slug: m.slug, name: m.name, period: m.period, unit: m.unit }));
+  return all.filter((m) => mayShare.has(m.id) && !m.formula && !m.archived_at).map((m) => ({ slug: m.slug, name: m.name, period: m.period, unit: m.unit, aggregation: m.aggregation }));
 }
 
 /** Changes the formula of a Derived Metric the actor may edit (its owner and Editors), with the checks of creating one:

@@ -8,7 +8,7 @@ What replaces what, what stays, and what you can undo.
 
 | Thing | What it does | What it replaces | Who |
 | --- | --- | --- | --- |
-| **Value** | A Metric's number for one period. | A second value follows the **Submission Rule**: it replaces the first, adds up with it, is kept beside it, or is refused. A number that is replaced, added to or corrected stays as a **Superseded Value**. With both kept, charts show the latest. | Submitters send values, as does whoever stands in or fills in for them. |
+| **Value** | A Metric's number for one period. | A second value follows the **Submission Rule**: it replaces the first, adds up with it, is kept beside it, or is refused. A number that is replaced, added to or corrected stays as a **Superseded Value**. Where every value is kept, each one stays in the record, but charts and comparisons use only the newest; none is averaged or added in. | Submitters send values, as does whoever stands in or fills in for them. |
 | **Lock** | Stops one Metric's period from taking values. | Nothing. A late value waits as a proposed **Correction**. | The **Metric Owner** locks and unlocks. A **Workflow** can lock too. |
 | **Snapshot** | Keeps what a dashboard showed for a week, month, quarter, half-year or year that is over. | Nothing. One per dashboard and period. A later correction does not change it; it lists the difference. | Taken by the dashboard's owner or an Editor, who must see all its Metrics. Never by a Guest. |
 | **Version** | The history of how something was set up, such as a Metric's description or a dashboard and its widgets. | Nothing: restoring one adds a new Version. It never changes a stored value. | Whoever may change the thing. For a Metric, only the Metric Owner. |
