@@ -157,7 +157,7 @@ export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
                 <ul className="list-disc pl-5 text-muted-foreground">
                   {used.map((c) => <li key={c.slug}>{c.name}: {combineWords(c.aggregation)}</li>)}
                 </ul>
-                <p className="text-xs text-muted-foreground">Each Metric is combined the way its own Aggregation says. To change that, change it on the Metric.</p>
+                <p className="text-xs text-muted-foreground">Each Metric combines its values over a longer period the way it is set to. To change how it combines, change it on the Metric.</p>
               </>
             )}
           </div>

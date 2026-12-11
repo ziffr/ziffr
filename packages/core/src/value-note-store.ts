@@ -100,6 +100,11 @@ export async function addEntry(ws: string, entry: NewEntry): Promise<number> {
   return Number(row!.id);
 }
 
+/** The number a note is filed as said of: none for a value whose period is held (waits for approval or was rejected), as no reader is told a number then. */
+export async function saidOfAtWrite(ws: string, metricId: number, period: string, saidOf: number): Promise<number | null> {
+  return (await heldPeriods(ws, metricId)).has(period) ? null : saidOf;
+}
+
 /** A note a text reply brought for a value that is in (spec 0064, "A later reply"). */
 export type ReplyNoteEntry = {
   metricId: number; period: string; authorId: string; source: SourceId;
@@ -121,7 +126,7 @@ export async function addReplyNote(ws: string, at: ReplyNoteEntry, words: unknow
   try {
     const entries = await noteEntries(ws, at.metricId, at.period);
     // A value that waits for approval or was rejected is no number a reader is told later: the note keeps none then.
-    const saidOf = (await heldPeriods(ws, at.metricId)).has(at.period) ? null : at.saidOf;
+    const saidOf = await saidOfAtWrite(ws, at.metricId, at.period, at.saidOf);
     const earlier = at.replaced ? undefined : noteThreads(entries).find((t) => !isPast(t) && t.first.author_id === at.authorId && t.first.observation_id === at.observationId);
     if (earlier && earlier.latest.words === cleaned.words) return { saved: true, noteId: earlier.first.id, inPlace: false };
     if (entries.filter((e) => e.kind !== "removed").length >= NOTES_PER_PERIOD) return { saved: false, reason: NOTES_FULL };
@@ -174,7 +179,8 @@ export async function notesAfterValue(ws: string, value: ValueWritten, note?: No
   try {
     const entries = await noteEntries(ws, value.metricId, value.period);
     const standing = noteThreads(entries).filter((t) => !isPast(t));
-    const there = words !== null && standing.some((t) => t.first.observation_id === value.observationId && t.latest.words === words && t.latest.said_of === value.after);
+    const saidOf = await saidOfAtWrite(ws, value.metricId, value.period, value.after);
+    const there = words !== null && standing.some((t) => t.first.observation_id === value.observationId && t.latest.words === words && t.latest.said_of === saidOf);
     const full = entries.filter((e) => e.kind !== "removed").length >= NOTES_PER_PERIOD;
     // With the same number, notes give way only to other words that can be kept in their place.
     const replaced = value.replaces && (value.before !== value.after || Boolean(value.replacedFilledIn) || (words !== null && !there && !full));
@@ -183,7 +189,7 @@ export async function notesAfterValue(ws: string, value: ValueWritten, note?: No
     if (!cleaned || "problem" in cleaned) return { saved: false, reason: cleaned?.problem ?? FAILED };
     if (there && !replaced) return { saved: true, cut: cleaned.cut };
     if (full) return { saved: false, reason: NOTES_FULL };
-    await addEntry(ws, { metric_id: value.metricId, period_start: value.period, note_id: null, kind: "written", observation_id: value.observationId, words: cleaned.words, said_of: value.after, author_id: note.authorId, source: note.source, added_later: false });
+    await addEntry(ws, { metric_id: value.metricId, period_start: value.period, note_id: null, kind: "written", observation_id: value.observationId, words: cleaned.words, said_of: saidOf, author_id: note.authorId, source: note.source, added_later: false });
     return { saved: true, cut: cleaned.cut };
   } catch (error) {
     // The error's own words only: they never hold the note's.

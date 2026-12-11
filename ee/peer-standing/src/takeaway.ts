@@ -13,7 +13,7 @@
 import { formatValue } from "@ziffr/core/format";
 import { periodLabel, type Span } from "@ziffr/core/periods";
 import type { ChartUnit, RankedChart } from "@ziffr/core/result-chart";
-import { emptyTakeaway, listOf, refusalTakeaway, type Takeaway, type TakeawayContext } from "@ziffr/core/takeaways/takeaway";
+import { emptyTakeaway, listOf, refusalTakeaway, type NumberRow, type Takeaway, type TakeawayContext } from "@ziffr/core/takeaways/takeaway";
 import type { StandingRefusal, StandingResult } from "./standing";
 
 /** The name of the Method under Show the numbers. */
@@ -49,6 +49,11 @@ const WORDS = {
   "n-peer": "{value}, {place} of {counted}",
   "n-peer-shared": "{value}, shares {place} of {counted}",
   "n-no-value": "no value",
+  "n-over": "{name}, by period",
+  "o-place": "{period}: {place} of {counted}",
+  "o-shared": "{period}: shares {place} of {counted}",
+  "o-none": "{period}: no value",
+  "o-few": "{period}: too few values to compare",
 } as const;
 type Key = keyof typeof WORDS;
 type Slots = Record<string, string | number>;
@@ -101,11 +106,25 @@ export function standingChart(r: StandingResult, unit: ChartUnit): RankedChart {
   };
 }
 
+// Each peer's place in this period and the ones before (the table over time): from final values only, each period worked out on its own
+// with the same peers, so a peer with no value or a period with too few says so and nothing is filled in. Names and places, never an id.
+function overTime(now: StandingResult, earlier: { period: string; result: StandingResult | StandingRefusal }[], span: Span, ctx: TakeawayContext): NumberRow[] {
+  if (earlier.length === 0) return [];
+  const label = (period: string) => periodLabel(period, span, ctx.yearStart ?? 1);
+  const at = (period: string, r: StandingResult | StandingRefusal, id: string) => {
+    if (r.kind === "refusal") return say("o-few", { period: label(period) });
+    const p = r.places.find((x) => x.id === id);
+    if (!p || p.value === null || p.place === null) return say("o-none", { period: label(period) });
+    return say(p.tied ? "o-shared" : "o-place", { period: label(period), place: ordinal(p.place), counted: r.counted });
+  };
+  return now.places.map((p) => ({ label: say("n-over", { name: p.name }), text: [at(now.period, now, p.id), ...earlier.map((e) => at(e.period, e.result, p.id))].join("; ") }));
+}
+
 /**
  * The Takeaway of a standing: `measure` is the name and unit of what the peers measure ("NRR", in %), `span` the period they share.
  * A refusal says what is wrong and carries no number. An answer holds only names, values and places, never an id.
  */
-export function standingTakeaway(result: StandingResult | StandingRefusal, measure: ChartUnit, span: Span, ctx: TakeawayContext): Takeaway {
+export function standingTakeaway(result: StandingResult | StandingRefusal, measure: ChartUnit, span: Span, ctx: TakeawayContext, earlier: { period: string; result: StandingResult | StandingRefusal }[] = []): Takeaway {
   if (result.kind === "refusal") return refusalTakeaway(STANDING_METHOD, [result.reason]);
   const valued = result.places.filter((p) => p.value !== null);
   const text = writer(measure, [...valued.map((p) => p.value!), result.middle, ...(result.quartiles ? [result.quartiles.q1, result.quartiles.q3] : [])], ctx);
@@ -156,6 +175,7 @@ export function standingTakeaway(result: StandingResult | StandingRefusal, measu
       { label: say("n-middle"), text: middle },
       ...(result.quartiles ? [{ label: say("n-half"), text: say("n-half-text", { q1, q3 }) }] : []),
       { label: say("n-highest"), text: high },
+      ...overTime(result, earlier, span, ctx),
       ...result.places.map((p) => ({ label: p.name, text: p.value === null ? say("n-no-value") : say(p.tied ? "n-peer-shared" : "n-peer", { value: text(p.value), place: ordinal(p.place!), counted }) })),
     ],
     ...(ctx.charts ? { chart: [standingChart(result, measure)] } : {}),
