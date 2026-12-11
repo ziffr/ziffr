@@ -40,7 +40,7 @@ const overHttps = (req: NextRequest) => (req.headers.get("x-forwarded-proto")?.s
 
 // The user guide holds only its own text, so it can be read before signing in.
 /** What a Showcase visit never opens: its person is made up, so nothing that could make a key, a Webhook, an assistant, a plan or a way to sign in. */
-const SHOWCASE_BLOCKED = [/^\/settings\/(keys|your-webhooks|assistants|profile|plan)(\/|$)/, /^\/installation(\/|$)/, /^\/my-data(\/|$)/, /^\/first-steps(\/|$)/, /^\/welcome(\/|$)/, /^\/oauth(\/|$)/];
+const SHOWCASE_BLOCKED = [/^\/settings\/(keys|your-webhooks|assistants|profile|plan|export|workspace|feeds|webhooks|deliveries|size|usage|emails|release-lists)(\/|$)/, /^\/(themes|connectors|organisation)(\/|$)/, /^\/api\/workspace-import(\/|$)/, /^\/installation(\/|$)/, /^\/my-data(\/|$)/, /^\/first-steps(\/|$)/, /^\/welcome(\/|$)/, /^\/oauth(\/|$)/];
 const OPEN = [/^\/login(\/|$)/, /^\/auth\//, /^\/v\//, /^\/submit\//, /^\/act$/, /^\/r(\/|$)/, /^\/guide(\/|$)/];
 
 // What assistants call without a session (spec 0023): exactly these paths, nothing under them.
@@ -74,6 +74,35 @@ async function showcaseSessionLives(secret: string): Promise<boolean> {
     return Array.isArray(rows) && rows.length === 1;
   } catch {
     return false;
+  }
+}
+
+/** What a page of a visit is counted under (a fixed list of areas, never the path itself) and the class of device, for the visit log of
+ * spec 0101 decision 38. Only the two words go to the database: the browser string and the address are read here and thrown away. */
+function showcaseNote(path: string, userAgent: string): { area: string; device: string } {
+  const first = path.split("/")[1] ?? "";
+  const area = first === "" ? "home" : ["dashboards", "metrics", "decks", "content", "schedule", "workflows", "team", "search", "settings"].includes(first) ? first : "other";
+  const device = /ipad|tablet/i.test(userAgent) ? "tablet" : /mobi|iphone|android/i.test(userAgent) ? "phone" : userAgent ? "computer" : "unknown";
+  return { area, device };
+}
+
+/** Counts one page of a visit in its log. Best effort: a failure changes nothing for the visitor. */
+async function noteShowcasePage(secret: string, path: string, userAgent: string): Promise<void> {
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return;
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
+    const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+    const { area, device } = showcaseNote(path, userAgent);
+    await fetch(`${url.replace(/\/$/, "")}/rest/v1/rpc/showcase_visit_touch`, {
+      method: "POST",
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_session_hash: hash, p_area: area, p_device: device }),
+      cache: "no-store",
+    });
+  } catch {
+    // Nothing is lost but one count.
   }
 }
 
@@ -189,6 +218,8 @@ async function handle(req: NextRequest) {
   const showcaseCookie = req.cookies.get("ziffr-showcase")?.value ?? "";
   if (process.env.ZIFFR_DEMO_ONLY !== "1" && /^[A-Za-z0-9_-]{43}$/.test(showcaseCookie) && path !== "/demo" && path !== "/demo/leave" && (await showcaseSessionLives(showcaseCookie))) {
     if (SHOWCASE_BLOCKED.some((r) => r.test(path))) return NextResponse.redirect(new URL("/", req.url));
+    // A page opened (not a prefetch, not a data call) is counted in the visit log under its area.
+    if (req.method === "GET" && !req.headers.get("next-router-prefetch") && (req.headers.get("sec-fetch-dest") === "document" || (req.headers.get("accept") ?? "").includes("text/html"))) await noteShowcasePage(showcaseCookie, path, req.headers.get("user-agent") ?? "");
     return res;
   }
   // Whether the demo is offered is an Installation Setting (spec 0025). The middleware reads only the environment,

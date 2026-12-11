@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The Showcase kit's command (GLOSSARY: Showcase File, Showcase Key): `pnpm showcase check <folder>` prints what is wrong with each
 // mistake's line and ends with 1 (see run.ts); `status`, `list`, `push`, `apply`, `verify`, `reset`, `teardown`, `extend` and `link`
-// talk to a Showcase service with a Showcase Key (see remote.ts). `--local` keeps the old mode that builds on this machine.
+// talk to a Showcase service with a Showcase Key (see remote.ts), as do the wrappers `run` and `doctor`; `new` makes a folder offline. `--local` keeps the old mode that builds on this machine.
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { REMOTE_COMMANDS, runRemote, type RemoteDeps } from "./remote.js";

@@ -9,6 +9,7 @@
 // proof of who a person is. Microsoft is asked about every account before anything is made of it, only at the fixed
 // Bot Connector host, and its answer must name the same account and the connected organisation. No page is told an
 // organisation's id or a Teams id; only the Connectors page names a Teams account, and only the viewer's own.
+import { assertNotMadeUp } from "./made-up-person";
 import { createHash, randomBytes } from "node:crypto";
 import { Forbidden, type Actor } from "./actor";
 import { teamsAccountName } from "./connection-notice-words";
@@ -38,6 +39,7 @@ export async function teamsOptedOut(actor: Actor): Promise<boolean> {
 /** The actor gets requests for numbers and reminders in Teams again in their Workspace. Only they can: it was their
  * choice. */
 export async function teamsOptBackIn(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   if (actor.key) throw new Forbidden();
   await db().from("teams_opt_outs").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
 }
@@ -207,6 +209,7 @@ async function codeFor(workspaceId: string, personId: string, kind: "member" | "
 /** A one-time code the actor sends the bot as `link <code>` to link their own Teams account, valid ten minutes.
  * Members only, and only for themselves. */
 export async function startTeamsLink(actor: Actor): Promise<{ code: string; minutes: number; open: string }> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   refuseInDemo(actor);
   await assertMayLeave(actor.workspaceId, "teams");
   if (!(await isMember(actor.workspaceId, actor.personId))) throw new Forbidden("Only members can link their account here.");
@@ -242,6 +245,7 @@ export async function myTeamsLink(actor: Actor): Promise<MyTeamsLink | null> {
 
 /** The actor forgets their own Teams link and any code waiting for them in this Workspace. */
 export async function unlinkTeams(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   refuseInDemo(actor);
   for (const table of ["teams_link_codes", "teams_links"] as const) {
     const { error } = await db().from(table).delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);

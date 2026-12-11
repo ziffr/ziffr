@@ -4,6 +4,7 @@
 // else pays and nothing is shared between Workspaces. The app secret and the token are sealed with the Workspace Key, as
 // Slack's bot token is: no loader here returns them, and no page shows them again. Until the whole spec is built, the real
 // connection is offered only with ZIFFR_WHATSAPP_PREVIEW=1; otherwise WhatsApp stays simulated.
+import { assertNotMadeUp } from "./made-up-person";
 import { randomBytes } from "node:crypto";
 import { assertCan, type Actor } from "./actor";
 import { audit } from "./audit-log";
@@ -92,6 +93,7 @@ async function readiness(): Promise<{ ok: true; site: string } | { ok: false; wh
  * registers the number with a PIN where it needs one, subscribes the app to the account and sets the webhook. Throws plain
  * words for anything refused; answers `needs` where one more value is wanted. */
 export async function connectWhatsApp(actor: Actor, input: WhatsAppConnectInput): Promise<WhatsAppConnectResult> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   mayManage(actor);
   // A Practice Workspace (spec 0063) connects no outside account.
   await assertMayLeave(actor.workspaceId, "whatsapp");
@@ -207,6 +209,7 @@ async function dropLinksOfOtherNumbers(workspaceId: string, phoneNumberId: strin
 /** Disconnects WhatsApp for an Owner or Admin: the sealed credentials are deleted and the app is unsubscribed from the
  * account where Meta still lets Ziffr (a failure is ignored). People's links are kept for a reconnection of the same number. */
 export async function disconnectWhatsApp(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   mayManage(actor);
   // Credentials that cannot be opened any more (the Workspace Key is gone) are deleted all the same.
   const creds = await whatsAppCredentials(actor.workspaceId).catch(() => null);
@@ -226,6 +229,7 @@ export async function endWhatsAppConnection(workspaceId: string): Promise<void> 
 
 /** Sets how many WhatsApp messages the Workspace may send a calendar month, for an Owner or Admin. Zero stops them. */
 export async function setWhatsAppCap(actor: Actor, cap: number): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   mayManage(actor);
   if (!Number.isInteger(cap) || cap < 0 || cap > 100_000) throw new Error("The cap is a whole number of messages from 0 to 100000 a month.");
   const { data, error } = await db().from("whatsapp_connections").update({ monthly_cap: cap, changed_by: actor.personId, changed_at: new Date().toISOString() }).eq("workspace_id", actor.workspaceId).select("workspace_id");

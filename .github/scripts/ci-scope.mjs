@@ -29,7 +29,7 @@ const NO_SLIDES = [
   /^apps\/docs\//,
   /^apps\/web\/phone\//,
   /^apps\/web\/src\/app\/(?!.*\.css$)/,
-  /^packages\/(sdk|mcp|feed-kit|feed-sql)\//,
+  /^packages\/(sdk|mcp|feed-kit|feed-sql|showcase)\//,
   /\.db\.test\.ts$/,
 ];
 
