@@ -57,7 +57,14 @@ beforeAll(async () => {
   await applyShowcase(staff, idB, expanded, ctx);
 }, 180_000);
 afterAll(async () => {
-  for (const s of [idA, idB]) if (s) await teardownShowcase(staff, s).catch(() => undefined);
+  for (const s of [idA, idB]) {
+    if (!s) continue;
+    await teardownShowcase(staff, s).catch(() => undefined);
+    // Sessions, words, the visit log and the address counters of these two Showcases, so nothing outlives the test.
+    await db().from("showcase_visit_sessions").delete().eq("showcase_id", s);
+    await db().from("showcase_access_words").delete().eq("showcase_id", s);
+    await db().from("showcase_visit_log").delete().eq("showcase_id", s);
+  }
   for (const p of (await db().from("showcase_partners").select("id").like("slug", `%${tag}`)).data ?? []) await db().from("showcases").delete().eq("partner_id", p.id);
   await db().from("showcase_partners").delete().like("slug", `%${tag}`);
   await db().from("installation_admins").delete().eq("person_id", staff.personId);
