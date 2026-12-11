@@ -5,7 +5,7 @@
 // Security: the range and a held value are readable only by whoever sees the Metric (visibleMetricIds). The sender is
 // never told the range, only that the value waits. Nothing here runs for a Metric without a range.
 import { db } from "./db";
-import { openOne, openRows, insertSealed, sealRow } from "./sealed-columns";
+import { openNames, openOne, openRows, insertSealed, sealRow } from "./sealed-columns";
 import { visibleMetricIds } from "./access";
 import { hasRange, judgeAgainstRange, OUTSIDE_RANGE_REASON, rangeOf, rangeWords, type AllowedRange } from "./allowed-range";
 import { changeActionState } from "./action-state";
@@ -66,7 +66,9 @@ export async function chooseApprover(ws: string, metric: Metric, sender: string 
 
 /** The id of the period's latest recording that is not undone: what an approval is bound to, so it cannot approve another value. */
 async function latestRecordingId(metricId: number, period: string): Promise<number | null> {
-  const { data } = await db().from("value_recordings").select("id").eq("metric_id", metricId).eq("period_start", period).is("undone_at", null).order("id", { ascending: false }).limit(1);
+  const { data, error } = await db().from("value_recordings").select("id").eq("metric_id", metricId).eq("period_start", period).is("undone_at", null).order("id", { ascending: false }).limit(1);
+  // Fails closed: a read that failed is not "no recording" (that would let an outside value pass unheld).
+  if (error) throw new Error("The value could not be checked. Try again in a moment.");
   return data?.[0] ? Number(data[0].id) : null;
 }
 
@@ -85,12 +87,12 @@ export async function settleRangeTask(ws: string, metricId: number, period: stri
   const recordingId = await latestRecordingId(metricId, period);
   if (recordingId === null) return null;
   const assignee = await chooseApprover(ws, metric, sender, enteredBy);
-  const { data: open } = await db().from("actions").select("id, held_recording_id, assignee_id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).eq("status", "open").not("held_recording_id", "is", null).maybeSingle();
+  const { data: openTask } = await db().from("actions").select("id, held_recording_id, assignee_id, question").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).eq("status", "open").not("held_recording_id", "is", null).maybeSingle();
   if (!assignee) {
     // The newer value has nobody who qualifies: the old task shows the old value and could not be decided any more, so it closes
     // and the period waits for the re-check (a Share, a Group member, the nightly pass).
-    if (open) {
-      await changeActionState(ws, Number(open.id), { to: "closed", from: ["open"], reason: "closed" }, FROM_APP);
+    if (openTask) {
+      await changeActionState(ws, Number(openTask.id), { to: "closed", from: ["open"], reason: "closed" }, FROM_APP);
       await db().from("period_states").update({ approval_action_id: null }).eq("metric_id", metricId).eq("period_start", period).eq("held_for_range", true);
     }
     return null;
@@ -98,6 +100,13 @@ export async function settleRangeTask(ws: string, metricId: number, period: stri
   const [yearStart, style] = await Promise.all([yearStartFor(ws, metric.period), numberStyleOf(ws)]);
   const question = `Approve ${metric.name} for ${periodLabel(period, metric.period, yearStart)}: ${formatValue(metric, value, style)}, outside the allowed range (${rangeWords(range)}). Reply “approve”, or “send back:” with what to check.`;
   const asker = metric.owner_id !== sender && metric.owner_id ? metric.owner_id : assignee;
+  // A Correction changes the value under the same recording: the task that showed the old number is closed and a new one
+  // asked, so an approval given for the old number can never approve the new one.
+  let open = openTask;
+  if (open && Number(open.held_recording_id) === recordingId && (await openRows("actions", ws, [open as Record<string, unknown>]))[0]?.question !== question) {
+    await changeActionState(ws, Number(open.id), { to: "closed", from: ["open"], reason: "closed" }, FROM_APP);
+    open = null;
+  }
   let id: number | null = open ? Number(open.id) : null;
   if (open) {
     if (Number(open.held_recording_id) === recordingId && open.assignee_id === assignee) return id;
@@ -149,7 +158,7 @@ export async function decideRangeTask(ws: string, a: { id: number; metric_id: nu
 /** Held periods of a Metric without an open task get one now (a Share or Group member was added, or the nightly pass): the
  * latest value of each is read and the task made for whoever now qualifies. Returns how many tasks it made. */
 export async function recheckHeldPeriods(ws: string, metricId: number): Promise<number> {
-  const { data: held } = await db().from("period_states").select("period_start, approval_for").eq("metric_id", metricId).eq("held_for_range", true).eq("state", "approval");
+  const { data: held } = await db().from("period_states").select("period_start, approval_for").eq("metric_id", metricId).eq("held_for_range", true).eq("state", "approval").is("approval_action_id", null).order("period_start").limit(RECHECK_PAGE);
   let made = 0;
   for (const h of held ?? []) {
     const { data: open } = await db().from("actions").select("id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", h.period_start).eq("status", "open").not("held_recording_id", "is", null).maybeSingle();
@@ -176,7 +185,9 @@ export async function approvedOutsideMarkers(ws: string, viewer: string, metricI
     const { data: rows } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", s.period_start).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
     const [latest] = (await openRows("observations", ws, (rows ?? []) as Record<string, unknown>[])) as { id: number; value: number | null }[];
     if (!latest || latest.value === null || (await latestRecordingId(metricId, s.period_start as string)) !== Number(s.outside_approved_recording_id) || judgeAgainstRange(range, Number(latest.value)).verdict === "inside") continue;
-    const { data: who } = await db().from("profiles").select("name").eq("id", s.outside_approved_by as string).maybeSingle();
+    // Through openNames: a Contact's name is sealed and must never show as ciphertext.
+    const { data: whoRow } = await db().from("profiles").select("id, name").eq("id", s.outside_approved_by as string).maybeSingle();
+    const [who] = await openNames(ws, whoRow ? [whoRow] : []);
     const day = new Date(s.outside_approved_at as string).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
     out.push({ period: s.period_start as string, text: `approved outside the allowed range (${rangeWords(range)}) by ${(who?.name as string | undefined) ?? "someone"}, ${day}` });
   }
@@ -201,12 +212,31 @@ export async function afterRecording(ws: string, metricId: number, period: strin
 /** Held periods of every Metric in the Workspace without an open task get one now: someone joined a Group, or the nightly pass
  * runs. Only periods of the range hold are read; a failure for one Metric never stops the others. Returns how many tasks it made. */
 export async function recheckWorkspaceHeld(ws: string): Promise<number> {
-  const { data } = await db().from("period_states").select("metric_id").eq("workspace_id", ws).eq("held_for_range", true).eq("state", "approval").order("metric_id").limit(1000);
   let made = 0;
-  for (const id of new Set((data ?? []).map((r) => Number(r.metric_id)))) {
-    try { made += await recheckHeldPeriods(ws, id); } catch (e) { console.error("A held value could not be asked for approval:", e instanceof Error ? e.message : e); }
+  // Only periods with no task are looked at (one that has a task needs nothing), paged by Metric id so a long list of
+  // already-asked periods can never keep the rest from being read.
+  for (let after = 0, page = 0; page < RECHECK_PAGES; page++) {
+    const { data } = await db().from("period_states").select("metric_id").eq("workspace_id", ws).eq("held_for_range", true).eq("state", "approval").is("approval_action_id", null).gt("metric_id", after).order("metric_id").limit(RECHECK_PAGE);
+    if (!data?.length) break;
+    for (const id of new Set(data.map((r) => Number(r.metric_id)))) {
+      try { made += await recheckHeldPeriods(ws, id); } catch (e) { console.error("A held value could not be asked for approval:", e instanceof Error ? e.message : e); }
+    }
+    after = Math.max(...data.map((r) => Number(r.metric_id)));
+    if (data.length < RECHECK_PAGE) break;
   }
   return made;
+}
+
+/** How many rows one look at held periods reads, and how many such looks one pass makes at most. */
+const RECHECK_PAGE = 1000;
+const RECHECK_PAGES = 50;
+
+/** A Correction that was written is judged like a new value: outside the range its period is held and asked (the same hold
+ * as an Undo's, which reads the value now there); inside, the open range task of the period closes. */
+export async function holdCorrectedIfOutside(ws: string, metricId: number, period: string, sender: string | null): Promise<boolean> {
+  const held = await holdRestoredIfOutside(ws, metricId, period, sender);
+  if (!held) await closeRangeTask(ws, metricId, period);
+  return held;
 }
 
 /** A value an Undo brought back is judged against the range like a new one: outside it, the period waits again for the range
@@ -214,18 +244,21 @@ export async function recheckWorkspaceHeld(ws: string): Promise<number> {
  * closed: if the value cannot be checked, the period is held anyway (a person looks at it) and only then is the error dropped.
  * The hold is taken under the period's lock and only while the value checked is still the latest one. */
 export async function holdRestoredIfOutside(ws: string, metricId: number, period: string, sender: string | null): Promise<boolean> {
-  const hold = async (note: { approval_for: string | null; note: string }, recording: number) => {
+  const hold = async (note: { approval_for: string | null; note: string }, recording: number | null) => {
     const { data, error } = await db().rpc("hold_period_for_range", { p_metric: metricId, p_period: period, p_recording: recording, p_hold: note });
     if (error) throw new Error("The restored value could not be held. Try again.");
     return data === true;
   };
+  // A read that fails throws (the caller says so in words): a restored value is never let through unchecked. A period with
+  // no recording at all (a value put back by a Workspace restore) is held the same, with no task: it waits until the range
+  // is widened or a new value comes.
   const recording = await latestRecordingId(metricId, period);
-  if (recording === null) return false;
   let value: number | null = null; let enteredBy: string | null = null;
   try {
     const range = await rangeForWrite(ws, metricId);
     if (!hasRange(range)) return false;
-    const { data: rows } = await db().from("observations").select("id, value, value_sealed, entered_by").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+    const { data: rows, error: unread } = await db().from("observations").select("id, value, value_sealed, entered_by").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+    if (unread) throw new Error("The restored value could not be read."); // lands in the catch below: the period is held
     const [latest] = (await openRows("observations", ws, (rows ?? []) as Record<string, unknown>[])) as { value: number | null; entered_by: string | null }[];
     if (!latest || typeof latest.value !== "number") return false;
     const { hold: h } = await checkAgainstRange(ws, { metricId, period }, range, latest.value, sender);
@@ -244,10 +277,12 @@ export async function holdRestoredIfOutside(ws: string, metricId: number, period
 /** Puts a period back under the range hold when the hand-back to the Workflow did not take it on: the Approval of the range
  * was given, the Workflow could not judge the value, and the period would otherwise wait with no task. */
 export async function restoreHold(ws: string, metricId: number, period: string, sender: string | null, enteredBy: string | null, value: number): Promise<void> {
-  const { data: st } = await db().from("period_states").select("state, held_for_range, approval_action_id").eq("metric_id", metricId).eq("period_start", period).maybeSingle();
+  const { data: st } = await db().from("period_states").select("state, held_for_range, approval_action_id, approval_step, note, outside_approved_recording_id").eq("metric_id", metricId).eq("period_start", period).maybeSingle();
   if (!st || st.state !== "approval" || st.held_for_range || st.approval_action_id !== null) return;
   const recording = await latestRecordingId(metricId, period);
-  if (recording === null) return;
+  // Only the hand-back's own mark: the range approval just ended the hold (no step, no note, bound to this very value). A
+  // Workflow that waits with no task on purpose (no Approver can see it) writes a note and is left alone, so it is not asked again.
+  if (recording === null || st.approval_step !== null || st.note !== null || Number(st.outside_approved_recording_id) !== recording) return;
   const sealed = await sealRow("period_states", ws, { metric_id: metricId, period_start: period, note: OUTSIDE_RANGE_REASON });
   const { data } = await db().rpc("hold_period_for_range", { p_metric: metricId, p_period: period, p_recording: recording, p_hold: { approval_for: sender, note: String(sealed.note) } });
   if (data === true) await settleRangeTask(ws, metricId, period, value, sender, enteredBy);
@@ -255,10 +290,15 @@ export async function restoreHold(ws: string, metricId: number, period: string, 
 
 /** The Metrics a Group can see through a Share get their held periods looked at again: someone joined the Group. Bounded and ordered. */
 export async function recheckForGroup(ws: string, groupId: number): Promise<number> {
-  const { data } = await db().from("shares").select("object_id").eq("workspace_id", ws).eq("object_type", "metric").eq("group_id", groupId).order("object_id").limit(200);
   let made = 0;
-  for (const r of data ?? []) {
-    try { made += await recheckHeldPeriods(ws, Number(r.object_id)); } catch (e) { console.error("A held value could not be asked for approval:", e instanceof Error ? e.message : e); }
+  for (let after = 0, page = 0; page < RECHECK_PAGES; page++) {
+    const { data } = await db().from("shares").select("object_id").eq("workspace_id", ws).eq("object_type", "metric").eq("group_id", groupId).gt("object_id", after).order("object_id").limit(200);
+    if (!data?.length) break;
+    for (const r of data) {
+      try { made += await recheckHeldPeriods(ws, Number(r.object_id)); } catch (e) { console.error("A held value could not be asked for approval:", e instanceof Error ? e.message : e); }
+    }
+    after = Math.max(...data.map((r) => Number(r.object_id)));
+    if (data.length < 200) break;
   }
   return made;
 }

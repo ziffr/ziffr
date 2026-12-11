@@ -10,7 +10,7 @@ import { workspaceClosed } from "./workspace-closed";
 import { channelWord, track } from "./analytics";
 import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
 import { formatValue, SOURCE_LABEL } from "./format";
-import { afterRecording } from "./range-hold";
+import { afterRecording, holdCorrectedIfOutside } from "./range-hold";
 import { answeredMeanwhile, LINK_PERIOD_REFUSED } from "./form-link-rules";
 import { figuresMentioned } from "./capture-reading";
 import { otherNamesFrom } from "./other-names";
@@ -881,6 +881,8 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
   if (!accept) await decideProposedNote(actor.workspaceId, messageId, null);
   if (accept) {
     await db().from("period_states").update({ state: "submitted" }).eq("metric_id", act.metric_id).eq("period_start", act.period_start);
+    // The corrected value is judged against the Allowed range like a new one (no way in skips it): outside, the period waits.
+    await holdCorrectedIfOutside(actor.workspaceId, act.metric_id, act.period_start, msg.author_id);
     // Security: after an addition the value is a total the late sender may not see, unless they are the owner.
     await effects.afterValue(act.metric_id, act.period_start, msg.author_id, ...(apply === "add" && msg.author_id !== actor.personId ? [{ withheld: true }] : []));
   }
