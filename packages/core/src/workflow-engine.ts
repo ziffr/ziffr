@@ -19,7 +19,7 @@ import { visibleMetricIds } from "./access";
 import { getMetrics } from "./workspace-data";
 import type { Metric, Period, PeriodState, Workflow, WorkflowStep } from "./types";
 import { recordAudit } from "./audit-log";
-import { decideRangeTask } from "./range-hold";
+import { decideRangeTask, holdRestoredIfOutside, recheckWorkspaceHeld } from "./range-hold";
 import { changeActionState, closeActions } from "./action-state";
 import { FROM_APP, queueWebhookEvent, type ChangeSource } from "./webhook-events";
 import { afterLock, runSendSnapshot } from "./send-snapshot";
@@ -270,6 +270,8 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
   // A whole run tells each Approver once what waits for them (spec 0080 ticket 16); a run of one Workflow or of what has no
   // schedule does not, and a failure never fails the run.
   if (scope === "all") {
+    // Held values outside an Allowed range that nobody could be asked about get their task once someone qualifies (before the digests, so it is in them).
+    await recheckWorkspaceHeld(workspaceId).catch((e) => console.error("Held values could not be asked again:", e instanceof Error ? e.message : e));
     try { log.push(...(await sendApprovalDigests(workspaceId, { queue }))); } catch (e) { console.error("Approvals messages could not be sent:", e instanceof Error ? e.message : e); }
   }
   return log;
@@ -546,6 +548,8 @@ async function announceRecorded(metricId: number, period: string): Promise<void>
  * new value, so no "value recorded" Webhook and no Alert follows. A running total is left as it is, also once its Due
  * Date is over: only a run after that day, or Close the period, takes it onward, with what follows a final value. */
 export async function rejudgeRestored(metricId: number, period: string, submitterId: string, opts: { withheld?: boolean } = {}): Promise<string[]> {
+  // A restored value outside the Allowed range waits for that Approval again; the Workflow does not release it.
+  if (await holdRestoredIfOutside(metricId, period, submitterId)) return [];
   const state = await getState(metricId, period);
   // Without a Workflow nothing will take it onward, so the step below releases it.
   if (state?.state === "submitted" && state.so_far && (await metricCtx(metricId, period))) return [];
@@ -1021,7 +1025,11 @@ async function tellPreviousApprover(ctx: Ctx, oldActionId: number, previous: str
 /** Approves or rejects a task of the Allowed range: the people it must not be (sender, whoever entered it) come from the period. */
 async function decideByRange(ws: string, a: { id: number; metric_id: number; period_start: string; asker_id: string }, by: string, decision: "approve" | "reject", comment: string, source: ChangeSource): Promise<string> {
   const [state, value] = await Promise.all([getState(a.metric_id, a.period_start), latestValue(ws, a.metric_id, a.period_start)]);
-  const words = await decideRangeTask(ws, a, by, decision, comment, { sender: state?.approval_for ?? value?.submitter_id ?? null, enteredBy: value?.entered_by ?? null }, source);
+  const sender = state?.approval_for ?? value?.submitter_id ?? null;
+  // With a Workflow behind the Metric, the range approval alone never publishes: the value goes on to the Workflow's own check and Approvers.
+  const handBack = decision === "approve" && Boolean(await metricCtx(a.metric_id, a.period_start));
+  const words = await decideRangeTask(ws, a, by, decision, comment, { sender, enteredBy: value?.entered_by ?? null }, source, handBack);
+  if (handBack) await workflowStep(a.metric_id, a.period_start, sender ?? by, {});
   // Approved: a value that waited is now one Alerts may look at, checked as if it had just arrived.
   if (decision === "approve") { await checkAlerts(a.metric_id, { period: a.period_start }); await checkTells(a.metric_id, { period: a.period_start }); }
   return words;

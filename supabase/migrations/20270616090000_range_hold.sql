@@ -57,7 +57,7 @@ grant execute on function public.record_value_checked(int, date, text, bigint, n
 -- Answers 'approved', 'rejected', 'not_yours', 'not_waiting' or 'changed'. Approving makes the value official (published),
 -- marks who approved it outside the range, and ends the sender's Undo; rejecting keeps the value, sets the period to
 -- 'submitted' and marks it rejected in the one statement (never state first and mark after).
-create function public.decide_range_hold(p_action int, p_by text, p_decision text, p_reject_note text default null) returns text
+create function public.decide_range_hold(p_action int, p_by text, p_decision text, p_reject_note text default null, p_hand_back boolean default false) returns text
 language plpgsql security definer set search_path = public as $$
 declare a record; s record; v_latest bigint;
 begin
@@ -70,7 +70,9 @@ begin
   if v_latest is distinct from a.held_recording_id then return 'changed'; end if;
   if p_decision = 'approve' then
     update value_recordings set approved_at = now() where metric_id = a.metric_id and period_start = a.period_start and undone_at is null and sender_id <> p_by;
-    update period_states set state = 'published', approval_step = null, approval_action_id = null, note = null, lock_waits = false,
+    -- Where the Metric has a Workflow, the range approval alone must not publish: the period stays waiting (state approval, no
+    -- longer held for the range) and the Workflow's own check and Approvers judge the value next (p_hand_back).
+    update period_states set state = case when p_hand_back then 'approval' else 'published' end, held_for_range = false, approval_step = null, approval_action_id = null, note = null, lock_waits = false,
       outside_approved_by = p_by, outside_approved_at = now(), outside_approved_recording_id = v_latest, updated_at = now()
       where metric_id = a.metric_id and period_start = a.period_start;
     return 'approved';
@@ -81,5 +83,5 @@ begin
   end if;
   raise exception 'Unknown decision %', p_decision;
 end $$;
-revoke execute on function public.decide_range_hold(int, text, text, text) from public, anon, authenticated;
-grant execute on function public.decide_range_hold(int, text, text, text) to service_role;
+revoke execute on function public.decide_range_hold(int, text, text, text, boolean) from public, anon, authenticated;
+grant execute on function public.decide_range_hold(int, text, text, text, boolean) to service_role;
