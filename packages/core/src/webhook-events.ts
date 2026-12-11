@@ -22,6 +22,14 @@ export type SendType = WebhookEvent | "ping";
 /** What a send row is about, as ids. */
 export type SendSubject = { actionId?: number; threadMessageId?: number | null; metricId?: number | null; period?: string; reason?: DoneReason | null };
 
+/** Inserts the send rows and returns how many it wrote; 0 for none or for a failed insert, which is logged. Never throws on a database error. */
+async function insertSends(rows: Record<string, unknown>[]): Promise<number> {
+  if (!rows.length) return 0;
+  const { error } = await db().from("webhook_sends").insert(rows);
+  if (error) { console.error("Webhooks: could not queue an event:", error.message); return 0; }
+  return rows.length;
+}
+
 /** Writes a send row for each enabled Webhook of the Workspace that chose this event, and returns how many it wrote.
  * Never throws: the change has happened, and a Webhook must not undo or fail it. */
 export async function queueWebhookEvent(workspaceId: string, type: WebhookEvent, source: ChangeSource, subject: SendSubject): Promise<number> {
@@ -38,10 +46,7 @@ export async function queueWebhookEvent(workspaceId: string, type: WebhookEvent,
       action_id: subject.actionId ?? null, thread_message_id: subject.threadMessageId ?? null, metric_id: subject.metricId ?? null, period_start: subject.period ?? null,
       source_type: source.type, source_webhook_id: source.type === "webhook" ? source.webhookId : null, reason: subject.reason ?? null,
     }));
-    if (!rows.length) return 0;
-    const { error } = await db().from("webhook_sends").insert(rows);
-    if (error) { console.error("Webhooks: could not queue an event:", error.message); return 0; }
-    return rows.length;
+    return insertSends(rows);
   } catch (e) {
     console.error("Webhooks: could not queue an event:", (e as Error).message);
     return 0;
@@ -76,9 +81,7 @@ export async function queueAlertFired(workspaceId: string, webhookIds: readonly 
     const { data: hooks } = await db().from("webhooks").select("id").eq("workspace_id", workspaceId).in("id", [...webhookIds]).is("owner_id", null).is("disabled_at", null).contains("events", ["alert.fired"]);
     if (!hooks?.length) return 0;
     const rows = hooks.map((h) => ({ workspace_id: workspaceId, webhook_id: h.id as string, type: "alert.fired", metric_id: tell.metricId, period_start: tell.period, workflow_id: tell.workflowId, tell_step_id: tell.stepId, source_type: "workflow" }));
-    const { error } = await db().from("webhook_sends").insert(rows);
-    if (error) { console.error("Webhooks: could not queue an event:", error.message); return 0; }
-    return rows.length;
+    return insertSends(rows);
   } catch (e) {
     console.error("Webhooks: could not queue an event:", (e as Error).message);
     return 0;
@@ -95,9 +98,7 @@ export async function queueAlertFiredToPersonal(workspaceId: string, alert: { id
     const { data: hooks } = await db().from("webhooks").select("id").eq("workspace_id", workspaceId).eq("owner_id", alert.personId).in("id", [...alert.webhookIds]).is("disabled_at", null).contains("events", ["alert.fired"]);
     if (!hooks?.length) return 0;
     const rows = hooks.map((h) => ({ workspace_id: workspaceId, webhook_id: h.id as string, type: "alert.fired", alert_id: alert.id, metric_id: alert.metricId, period_start: alert.period, source_type: "system" }));
-    const { error } = await db().from("webhook_sends").insert(rows);
-    if (error) { console.error("Webhooks: could not queue an event:", error.message); return 0; }
-    return rows.length;
+    return insertSends(rows);
   } catch (e) {
     console.error("Webhooks: could not queue an event:", (e as Error).message);
     return 0;
