@@ -67,7 +67,7 @@ describe("a link between two Metrics", () => {
   });
   it("too few pairs for the rule, or an r that is not a number, is 'too early', never 'nothing'", () => {
     expect(linkJudgement({ strength: "cant-tell", r: 0.5, n: 3, bar: 1.96, ...no })).toEqual({ state: "too-early", sureness: 1 });
-    expect(linkJudgement({ strength: "cant-tell", r: NaN, n: 50, bar: 1.96, ...no }).state).toBe("nothing");
+    expect(linkJudgement({ strength: "cant-tell", r: NaN, n: 50, bar: 1.96, ...no })).toEqual({ state: "too-early", sureness: 1 });
   });
   it("a found link: strong r 0.9 on 30 pairs is 3.9 times the bar ('Quite sure'); r 0.71 on 9 pairs only 1.11 times ('Not very sure')", () => {
     // atanh(0.9) = 1.4722 · √27 = 7.650; ÷ 1.96 = 3.90.

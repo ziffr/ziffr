@@ -69,7 +69,7 @@ export function atMost(j: Judgement, most: Sureness): Judgement {
 export function linkJudgement(o: { strength: string; r: number; n: number; bar: number; caution: boolean }): Judgement {
   const room = o.n >= 4 && Number.isFinite(o.r);
   const z = room ? Math.atanh(Math.min(Math.abs(o.r), 1)) * Math.sqrt(o.n - 3) : 0;
-  const margin = o.n >= 4 ? (Math.atanh(CLEAR_LINK_R) * Math.sqrt(o.n - 3)) / (o.bar + SEEN_Z) : 0;
+  const margin = room ? (Math.atanh(CLEAR_LINK_R) * Math.sqrt(o.n - 3)) / (o.bar + SEEN_Z) : 0;
   return judge({ claims: o.strength !== "cant-tell", ratio: z / o.bar, margin, caution: o.caution });
 }
 
