@@ -6,8 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { packBundle } from "@ziffr/showcase";
 import { db } from "./db";
 import { showcasePartners } from "./test/showcase-fixtures";
-import { cancelShowcaseJob, queueShowcaseJob, uploadShowcase } from "./showcase-upload";
-import { createShowcase, showcaseIdForRunner } from "./showcase-service";
+import { cancelShowcaseJob, getShowcaseJob, queueShowcaseJob, uploadShowcase } from "./showcase-upload";
+import { createShowcase, ShowcaseNotFound, showcaseIdForRunner } from "./showcase-service";
 import { coverageLine, showcaseJobTick } from "./showcase-job";
 import { teardownShowcase } from "./showcase-runner";
 import { showcaseRunnerActor } from "./showcase-runner-actor";
@@ -190,7 +190,10 @@ describe("one Showcase of three Workspaces", () => {
     // The record is still there while Workspaces stand.
     await showcaseJobTick({ teardownPerStep: 1 });
     expect((await db().from("showcases").select("id").eq("id", before.id)).data).toHaveLength(1);
-    expect(await drain(job.id, { teardownPerStep: 1 })).toBe("gone");
+    // The job outlives the record: the Partner can follow it to its end, and nobody else can.
+    expect(await drain(job.id, { teardownPerStep: 1 })).toBe("done");
+    expect(await getShowcaseJob(A(), job.id)).toMatchObject({ id: job.id, showcase: "fund", kind: "delete", state: "done", report: { deleted: true } });
+    await expect(getShowcaseJob(fx.B.admin, job.id)).rejects.toThrow(ShowcaseNotFound);
     expect((await db().from("showcases").select("id").eq("id", before.id)).data).toHaveLength(0);
     expect((await db().from("workspaces").select("id").eq("showcase_id", before.showcase_id)).data).toHaveLength(0);
     expect((await db().from("organisations").select("id").eq("showcase_id", before.showcase_id)).data).toHaveLength(0);
