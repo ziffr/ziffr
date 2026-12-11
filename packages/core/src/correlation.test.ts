@@ -13,10 +13,14 @@ function weeks(monday: string, values: number[]): Point[] {
   return values.map((value, i) => ({ period: new Date(Date.UTC(y, m - 1, d + 7 * i)).toISOString().slice(0, 10), value }));
 }
 
-/** Weekly values added up by the month each week starts in, as seriesBy does for a summed Metric. */
+/** Weekly values added up by the month holding most of each week's days (its Thursday, spec 0108 rule 7), as seriesBy does for a summed Metric. */
 function byMonth(points: Point[]): Point[] {
   const sums = new Map<string, number>();
-  for (const p of points) sums.set(`${p.period.slice(0, 7)}-01`, (sums.get(`${p.period.slice(0, 7)}-01`) ?? 0) + p.value);
+  for (const p of points) {
+    const [y, m, dd] = p.period.split("-").map(Number);
+    const key = `${new Date(Date.UTC(y, m - 1, dd + 3)).toISOString().slice(0, 7)}-01`;
+    sums.set(key, (sums.get(key) ?? 0) + p.value);
+  }
   return [...sums].map(([period, value]) => ({ period, value }));
 }
 

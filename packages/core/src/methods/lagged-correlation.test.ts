@@ -155,10 +155,10 @@ describe("the Takeaway of a lagged correlation", () => {
     expect(take(x, x.map((v) => -v)).sentence).toBe("Tickets and Churn tend to move in opposite directions in the same month, with no delay, over 36 months (strong).");
     expect(take(x, x, "changes").basis).toBe("compared by change, growth removed, over 36 months");
   });
-  it("says it cannot tell from chance for an unrelated pair, naming the delays tried", () => {
+  it("says it cannot tell from these numbers for an unrelated pair, naming the delays tried", () => {
     const t = take(wavy(24, 7), wavy(24, 11));
     expect(t.strength).toBe("cant-tell");
-    expect(t.sentence).toBe("Over 18 months, nothing clearly shows Tickets moving 0 to 6 months before Churn: can't tell from chance.");
+    expect(t.sentence).toBe("Over 18 months, nothing clearly shows Tickets moving 0 to 6 months before Churn: can't tell from these numbers.");
   });
   it("counts the delays that have a number, and says how many it looked at: a series flat from the last six months leaves 6 of the 7", () => {
     const t = take([1, 3, 2, 5, 4, 6, 9, 8, 9, 8, 9, 8], [1, 3, 2, 5, 4, 6, 9, 9, 9, 9, 9, 9]);
@@ -204,7 +204,7 @@ describe("the Takeaway of a lagged correlation", () => {
       const said = t.cautions.find((c) => c.startsWith("This result is pulled"));
       // Far-off months in the first series pull the result; in the second alone they may leave it where it was, and then nothing is said.
       if (xs !== a) expect(said).toBeDefined();
-      if (said) expect(said).toBe(`This result is pulled by 2 months far from the rest; without them it reads ${word === "cant-tell" ? "can't tell from chance" : word}.`);
+      if (said) expect(said).toBe(`This result is pulled by 2 months far from the rest; without them it reads ${word === "cant-tell" ? "can't tell from these numbers" : word}.`);
     }
   });
   it("says nothing of far-off months when too few pairs would be left without them, and does not fail", () => {

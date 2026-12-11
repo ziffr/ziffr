@@ -78,6 +78,12 @@ export async function resolveOfferedInputs(actor: Actor, formula: string, except
  * Aggregation none; a formula over offered numbers is checked as for any Metric that has values. */
 export const asFormulaInput = (i: OfferedInput): FormulaInput => ({ slug: offeredKey(i.id), name: i.name, period: i.period, aggregation: "last", formula: null, total: undefined });
 
+/** Why a Metric calculated from offered numbers cannot be counted by a longer period than its inputs, or null (spec 0108): its values are
+ * stored as the offered numbers arrive (calculated-values.ts), one for each period they have, so they are not combined into a longer period. */
+export function offeredPeriodProblem(period: Metric["period"], inputs: readonly Pick<Metric, "period">[]): string | null {
+  return inputs.some((m) => m.period !== period) ? "A Metric calculated from offered numbers is counted by the same period as its inputs for now: give it their period." : null;
+}
+
 /** What is stored on the Derived Metric: the flag and one `{ metric, offer }` entry per offered input. */
 export const offeredColumns = (inputs: readonly OfferedInput[]) => ({ uses_offered_inputs: inputs.length > 0, offered_inputs: inputs.map((i) => ({ metric: i.id, offer: i.offerId })) });
 

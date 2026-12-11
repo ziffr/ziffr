@@ -5,7 +5,7 @@
 //   then only reach the demo workspace and its made-up people (viewer.ts), so the cookie grants nothing else.
 // - The API (/api/v1/, spec 0002): programs sign in with an Access Key in each request, never with a session or the
 //   demo cookie, so nothing here applies to it; the route handlers check the key. The same for the jobs a scheduler
-//   calls (/api/jobs/, spec 0004), which check ZIFFR_JOB_SECRET themselves, and the inbound mail webhook
+//   calls (/api/jobs/, spec 0004), which check ZIFFR_JOB_SECRET themselves, the Showcase service's admin API (/api/showcase/v1/, spec 0101), which takes a Showcase Key and checks it on every call, and the inbound mail webhook
 //   (/api/inbound/), which checks its signature, a Webhook's status back (/api/webhooks/{id}/in), signed with that Webhook's own secret, the Ziffr Cloud API (/api/cloud/, spec 0029), which checks its own, the one-click unsubscribe link (/api/unsubscribe/), the link that confirms a held reply by email (/api/confirm-reply/), the ones with which a Contact confirms a Telegram or Teams connection (/api/confirm-telegram/, /api/confirm-teams/) and the one that disconnects a chat account (/api/disconnect-chat/), which are
 //   each their own token, and the health check (/api/health), which says only "ok", and Slack's events and button
 //   presses (/api/slack/events, /api/slack/interactions), which Slack signs, Telegram's webhook
@@ -40,7 +40,7 @@ const overHttps = (req: NextRequest) => (req.headers.get("x-forwarded-proto")?.s
 
 // The user guide holds only its own text, so it can be read before signing in.
 /** What a Showcase visit never opens: its person is made up, so nothing that could make a key, a Webhook, an assistant, a plan or a way to sign in. */
-const SHOWCASE_BLOCKED = [/^\/settings\/(keys|your-webhooks|assistants|profile|plan)(\/|$)/, /^\/installation(\/|$)/, /^\/my-data(\/|$)/, /^\/first-steps(\/|$)/, /^\/welcome(\/|$)/, /^\/oauth(\/|$)/];
+const SHOWCASE_BLOCKED = [/^\/settings\/(keys|your-webhooks|assistants|profile|plan|export|workspace|feeds|webhooks|deliveries|size|usage|emails|release-lists)(\/|$)/, /^\/(themes|connectors|organisation)(\/|$)/, /^\/api\/workspace-import(\/|$)/, /^\/installation(\/|$)/, /^\/my-data(\/|$)/, /^\/first-steps(\/|$)/, /^\/welcome(\/|$)/, /^\/oauth(\/|$)/];
 const OPEN = [/^\/login(\/|$)/, /^\/auth\//, /^\/v\//, /^\/submit\//, /^\/act$/, /^\/r(\/|$)/, /^\/guide(\/|$)/];
 
 // What assistants call without a session (spec 0023): exactly these paths, nothing under them.
@@ -74,6 +74,35 @@ async function showcaseSessionLives(secret: string): Promise<boolean> {
     return Array.isArray(rows) && rows.length === 1;
   } catch {
     return false;
+  }
+}
+
+/** What a page of a visit is counted under (a fixed list of areas, never the path itself) and the class of device, for the visit log of
+ * spec 0101 decision 38. Only the two words go to the database: the browser string and the address are read here and thrown away. */
+function showcaseNote(path: string, userAgent: string): { area: string; device: string } {
+  const first = path.split("/")[1] ?? "";
+  const area = first === "" ? "home" : ["dashboards", "metrics", "decks", "content", "schedule", "workflows", "team", "search", "settings"].includes(first) ? first : "other";
+  const device = /ipad|tablet/i.test(userAgent) ? "tablet" : /mobi|iphone|android/i.test(userAgent) ? "phone" : userAgent ? "computer" : "unknown";
+  return { area, device };
+}
+
+/** Counts one page of a visit in its log. Best effort: a failure changes nothing for the visitor. */
+async function noteShowcasePage(secret: string, path: string, userAgent: string): Promise<void> {
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return;
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
+    const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+    const { area, device } = showcaseNote(path, userAgent);
+    await fetch(`${url.replace(/\/$/, "")}/rest/v1/rpc/showcase_visit_touch`, {
+      method: "POST",
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_session_hash: hash, p_area: area, p_device: device }),
+      cache: "no-store",
+    });
+  } catch {
+    // Nothing is lost but one count.
   }
 }
 
@@ -177,9 +206,10 @@ async function handle(req: NextRequest) {
     return NextResponse.next({ request: { headers } });
   }
   // Only the API itself: a page added elsewhere under /api would still need sign-in.
-  if (path.startsWith("/api/v1/") || path.startsWith("/api/cloud/") || path.startsWith("/api/jobs/") || path.startsWith("/api/inbound/") || /^\/api\/webhooks\/[0-9a-fA-F-]{36}\/in$/.test(path) || path.startsWith("/api/unsubscribe/") || /^\/api\/brand\/logo\/[0-9a-fA-F-]{36}\/[0-9a-f]{16}$/.test(path) || path.startsWith("/api/confirm-reply/") || path.startsWith("/api/confirm-telegram/") || path.startsWith("/api/confirm-teams/") || path.startsWith("/api/confirm-whatsapp/") || /^\/api\/whatsapp\/updates\/[A-Za-z0-9_-]{43}$/.test(path) || path.startsWith("/api/disconnect-chat/") || path === "/api/health" || path === "/api/slack/events" || path === "/api/slack/interactions" || path === "/api/telegram/updates" || path === "/api/teams/messages" || path === "/api/auth/send-email" || path === "/mcp" || /^\/cal\/[A-Za-z0-9_-]{43}\.ics$/.test(path) || /^\/api\/release-import\/[A-Za-z0-9_-]{43}\.csv$/.test(path) || /^\/api\/spreadsheet\/[A-Za-z0-9_-]{43}\.csv$/.test(path) || OAUTH_OPEN.has(path)) return NextResponse.next({ request: { headers } });
+  if (path.startsWith("/api/v1/") || path.startsWith("/api/cloud/") || path.startsWith("/api/showcase/v1/") || path.startsWith("/api/jobs/") || path.startsWith("/api/inbound/") || /^\/api\/webhooks\/[0-9a-fA-F-]{36}\/in$/.test(path) || path.startsWith("/api/unsubscribe/") || /^\/api\/brand\/logo\/[0-9a-fA-F-]{36}\/[0-9a-f]{16}$/.test(path) || path.startsWith("/api/confirm-reply/") || path.startsWith("/api/confirm-telegram/") || path.startsWith("/api/confirm-teams/") || path.startsWith("/api/confirm-whatsapp/") || /^\/api\/whatsapp\/updates\/[A-Za-z0-9_-]{43}$/.test(path) || path.startsWith("/api/disconnect-chat/") || path === "/api/health" || path === "/api/slack/events" || path === "/api/slack/interactions" || path === "/api/telegram/updates" || path === "/api/teams/messages" || path === "/api/auth/send-email" || path === "/mcp" || /^\/cal\/[A-Za-z0-9_-]{43}\.ics$/.test(path) || /^\/api\/release-import\/[A-Za-z0-9_-]{43}\.csv$/.test(path) || /^\/api\/spreadsheet\/[A-Za-z0-9_-]{43}\.csv$/.test(path) || OAUTH_OPEN.has(path)) return NextResponse.next({ request: { headers } });
   // Showcase Visit (spec 0098): the entry and the exit need no session; the link's secret is checked by the route itself.
-  if (path === "/showcase/enter" || path === "/showcase/leave") return NextResponse.next({ request: { headers } });
+  // The front page that asks for an Access Word (ticket 5) is open too: it answers 404 itself where Showcases are off.
+  if (path === "/showcase" || path === "/showcase/enter" || path === "/showcase/leave") return NextResponse.next({ request: { headers } });
   let res = NextResponse.next({ request: { headers } });
   // A Showcase visit (cookie of the same name as SHOWCASE_COOKIE in lib/auth.ts, which is server-only): a cookie that merely has
   // the right shape passes nothing. The session is confirmed against the database (showcase_visit_check) here; anything else
@@ -188,6 +218,8 @@ async function handle(req: NextRequest) {
   const showcaseCookie = req.cookies.get("ziffr-showcase")?.value ?? "";
   if (process.env.ZIFFR_DEMO_ONLY !== "1" && /^[A-Za-z0-9_-]{43}$/.test(showcaseCookie) && path !== "/demo" && path !== "/demo/leave" && (await showcaseSessionLives(showcaseCookie))) {
     if (SHOWCASE_BLOCKED.some((r) => r.test(path))) return NextResponse.redirect(new URL("/", req.url));
+    // A page opened (not a prefetch, not a data call) is counted in the visit log under its area.
+    if (req.method === "GET" && !req.headers.get("next-router-prefetch") && (req.headers.get("sec-fetch-dest") === "document" || (req.headers.get("accept") ?? "").includes("text/html"))) await noteShowcasePage(showcaseCookie, path, req.headers.get("user-agent") ?? "");
     return res;
   }
   // Whether the demo is offered is an Installation Setting (spec 0025). The middleware reads only the environment,

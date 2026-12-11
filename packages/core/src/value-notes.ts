@@ -19,7 +19,7 @@ import { openRows } from "./sealed-columns";
 import { isLocked, peopleToHide } from "./submissions";
 import { restsOnTotal } from "./totals";
 import { addEntry, cleanNote, isPast, noteEntries, noteThreads, NOTES_FULL, NOTES_PER_PERIOD, wordsShown, type NoteEntry, type NoteThread } from "./value-note-store";
-import { allRows, getMetrics, mustRead } from "./workspace-data";
+import { allRows, getMetrics, heldPeriods, mustRead } from "./workspace-data";
 import type { Metric } from "./types";
 
 /** A note as it stands now, for one reader. */
@@ -100,8 +100,10 @@ async function sightsOf(actor: Actor, metricId: unknown, periods: readonly unkno
     return seen;
   }
   const rows = await allRows<Record<string, unknown>>((from, to) => mustRead<Record<string, unknown>>(db().from("observations").select("id, period_start, value, value_sealed, submitter_id, entered_by").eq("workspace_id", ws).eq("metric_id", metric.id).in("period_start", asked).order("created_at").order("id").range(from, to), "The values could not be read."));
+  // A Guest is never shown a value waiting for approval or rejected, nor a note's sight of it (AGENTS.md rule 3, spec 0107).
+  const held = actor.role === "guest" ? await heldPeriods(ws, metric.id) : null;
   for (const o of (await openRows("observations", ws, rows)) as Record<string, unknown>[]) {
-    if (typeof o.value !== "number") continue;
+    if (typeof o.value !== "number" || held?.has(String(o.period_start))) continue;
     const period = String(o.period_start);
     const s = seen.get(period) ?? { metric, editor, contributions: [], calculated: null };
     s.contributions.push({ id: Number(o.id), submitter_id: o.submitter_id as string | null, entered_by: o.entered_by as string | null, value: o.value });

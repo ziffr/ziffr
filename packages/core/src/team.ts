@@ -95,7 +95,12 @@ export async function setGroupMember(actor: Actor, groupId: number, personId: st
     if (role.error) throw new Error("This could not be checked. Nothing was changed.");
     if (role.data?.role === "guest") await assertGuestMayHold(actor.workspaceId, personId, [groupId]);
   }
-  if (member && !was) await db().from("group_members").insert({ group_id: groupId, user_id: personId, workspace_id: actor.workspaceId });
+  if (member && !was) {
+    await db().from("group_members").insert({ group_id: groupId, user_id: personId, workspace_id: actor.workspaceId });
+    // The new member may see a Metric whose held value had nobody to ask (range-hold.ts).
+    // Loaded here, not at the top: range-hold.ts reaches the sending code, which imports team.ts (a cycle that broke test mocks).
+    await import("./range-hold").then((m) => m.recheckForGroup(actor.workspaceId, groupId)).catch((e) => console.error("Held values could not be asked again:", e instanceof Error ? e.message : e));
+  }
   else if (!member && was) await db().from("group_members").delete().eq("group_id", groupId).eq("user_id", personId).eq("workspace_id", actor.workspaceId);
   // Only a real change is an event: ticking a box that was ticked records nothing.
   if (Boolean(was) !== member) {

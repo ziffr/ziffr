@@ -10,6 +10,7 @@
 // event names the template and counts, never the file.
 import sheetsFeed from "../../../docs/automations/google-sheets-feed.json";
 import excelFeed from "../../../docs/automations/excel-feed.json";
+import airtableFeed from "../../../docs/automations/airtable-feed.json";
 import notionFeed from "../../../docs/automations/notion-feed.json";
 import stripeFeed from "../../../docs/automations/stripe-feed.json";
 import hubspotFeed from "../../../docs/automations/hubspot-feed.json";
@@ -36,6 +37,7 @@ type Workflow = { name: string; nodes: Node[] };
 const WORKFLOWS: Record<string, Workflow> = {
   "google-sheets-feed.json": sheetsFeed as unknown as Workflow,
   "excel-feed.json": excelFeed as unknown as Workflow,
+  "airtable-feed.json": airtableFeed as unknown as Workflow,
   "notion-feed.json": notionFeed as unknown as Workflow,
   "stripe-feed.json": stripeFeed as unknown as Workflow,
   "hubspot-feed.json": hubspotFeed as unknown as Workflow,

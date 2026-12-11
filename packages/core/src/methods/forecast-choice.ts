@@ -5,13 +5,15 @@
 // What is returned is what forecast.ts returns for Holt (points with a ~95 % band, the trend per period, the spread), now with
 // each point's own spread too (Holt's own model: 1 + Σ c(j)² times the one-step variance, not √h), so a range at another level (80 %) and the chance of reaching a Target can be worked out from it,
 // and the choice with the track record that made it.
+import { writeNumber } from "@ziffr/figures";
 import { nearest, times } from "../exact";
 import { forecast, HORIZON, holtSpreadFactor } from "../forecast";
 import type { Span } from "../periods";
 import type { Point } from "../types";
 import { wideReason } from "../work-bound";
 import { Z80 } from "./normal-curve";
-import { holtWinters, type SeasonalPoint } from "./holt-winters";
+import { fitHoltWinters, holtWintersOf, type CalibratedPoint } from "./holt-winters";
+import { calibratedSpreads, holtMisses, seasonalMisses } from "./range-calibration";
 import { chooseMethod, type Candidate, type Choice } from "./track-record";
 
 /** How many of the latest periods a forecast looks at (spec 0041: the series length used is the latest 120 periods). */
@@ -24,7 +26,7 @@ export const NO_FORECAST_WIDE = "No forecast: the values are too fine or too wid
 export const forecastTooWide = (all: Point[]): boolean => wideReason(all.slice(-LATEST_PERIODS).map((p) => p.value)) !== null;
 
 /** The forecast of the Method chosen, with each point's spread, the trend per period, the one-step spread, and how the Method was chosen. */
-export type Projection = { method: Candidate; choice: Choice; points: SeasonalPoint[]; trendPerPeriod: number; sd: number };
+export type Projection = { method: Candidate; choice: Choice; points: CalibratedPoint[]; trendPerPeriod: number; sd: number };
 
 /** The forecast `horizon` periods ahead (the default of the span) by the Method the rule chooses, or null with fewer than four
  * values, or values that need more than 40 decimal places or span more than 30 orders of magnitude. (One call takes under a fifth of a second for any values inside those limits; `forecastTakeaway`, which calls it for each far-off check, runs under the work budget.) `seasonal: false` rules the seasonal Method out (a check found that the pattern does not repeat). `season` is the length of a season in periods. */
@@ -35,11 +37,17 @@ export function bestForecast(all: Point[], span: Span, season: number, opts: { h
   const horizon = opts.horizon ?? HORIZON[span];
   const choice: Choice = opts.seasonal === false ? { method: "holt", why: "holt-only", holt: null, seasonal: null } : chooseMethod(points, span, season);
   // The seasonal Method was chosen only after a run that worked, on the same points.
-  const run = choice.method === "holtWinters" ? holtWinters(points, span, season, horizon) : null;
-  if (run?.ok) return { method: "holtWinters", choice, points: run.points, trendPerPeriod: run.trendPerPeriod, sd: run.sd };
+  const fit = choice.method === "holtWinters" ? fitHoltWinters(points, span, season) : null;
+  if (fit?.ok) {
+    const run = holtWintersOf(fit.fit, span, horizon);
+    const spreads = calibratedSpreads(run.points.map((p) => p.sd), (h) => seasonalMisses(fit.fit, h));
+    return { method: "holtWinters", choice, points: run.points.map((p, i) => ({ ...p, modelSd: p.sd, sd: spreads[i] })), trendPerPeriod: run.trendPerPeriod, sd: run.sd };
+  }
   const fc = forecast(points, span, horizon);
   if (!fc) return null;
-  return { method: "holt", choice, points: fc.points.map((p, i) => ({ ...p, sd: Math.sqrt(nearest(times(fc.meanSquare, holtSpreadFactor(i + 1)))) })), trendPerPeriod: fc.trendPerPeriod, sd: fc.sd };
+  const model = fc.points.map((_, i) => Math.sqrt(nearest(times(fc.meanSquare, holtSpreadFactor(i + 1)))));
+  const spreads = calibratedSpreads(model, (h) => holtMisses(fc.ys, fc.steps, h));
+  return { method: "holt", choice, points: fc.points.map((p, i) => ({ ...p, modelSd: model[i], sd: spreads[i] })), trendPerPeriod: fc.trendPerPeriod, sd: fc.sd };
 }
 
 /**
@@ -49,4 +57,20 @@ export function bestForecast(all: Point[], span: Span, season: number, opts: { h
  */
 export function withTakeawayBand<P extends { value: number; sd: number }>(points: readonly P[]): (P & { lo: number; hi: number })[] {
   return points.map((p) => ({ ...p, lo: p.value - Z80 * p.sd, hi: p.value + Z80 * p.sd }));
+}
+
+/**
+ * Where a forecast's range goes past a bound that the recorded values never passed: below 0 (any Metric) or, for a percentage, above 100.
+ * This is only said, never acted on: a Metric has no setting for what it cannot be, and "no value was ever below 0" does not mean none can
+ * be (profit, margins and growth rates go negative; a growth rate passes 100 %). The range itself is left as worked out.
+ * The crossing is decided on the ends as they are printed (`decimals` places, the way a value is written), so a note never contradicts the
+ * range beside it: a low end of -0.11 printed as "0" does not go below 0. Pure.
+ */
+export function rangeCrossings(values: readonly number[], range: { lo: number; hi: number }, percent: boolean, decimals: number): { below: boolean; above: boolean } {
+  let [least, most] = [Infinity, -Infinity];
+  for (const v of values) [least, most] = [Math.min(least, v), Math.max(most, v)];
+  // Written with the same routine as the printed range (its rounding and its places); a minus sign appears only where a digit is not 0.
+  // Stryker disable next-line StringLiteral: a style that is not one of the four is written in the first, which is this one, so the text changes nothing
+  const printed = (v: number) => Number(writeNumber(v, decimals, "1,234.5", { group: false, minus: "-" }));
+  return { below: printed(range.lo) < 0 && least >= 0, above: percent && printed(range.hi) > 100 && most <= 100 };
 }

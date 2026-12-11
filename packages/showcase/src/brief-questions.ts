@@ -53,7 +53,7 @@ export type BriefQuestion = {
 
 const ONE = (a: string, b: string, c: string, d: string): Record<Sector, string> => ({ fund: a, "kestrel-precision": b, "boreal-chemicals": c, "alpenflug-rescue": d });
 
-/** Every question, in the order to ask them: 14 core questions, each followed by the follow-ups that hang off it. */
+/** Every question, in the order to ask them: 17 core questions in 15 topics, each followed by the follow-ups that hang off it. */
 export const BRIEF_QUESTIONS: readonly BriefQuestion[] = [
   {
     id: "company",
@@ -162,6 +162,21 @@ export const BRIEF_QUESTIONS: readonly BriefQuestion[] = [
     challenge: "If they use WhatsApp: the format has no WhatsApp value, so Telegram stands in. Which channel does each role use most?",
   },
   {
+    id: "arrival",
+    section: "people",
+    question: "For each group of numbers: how does each one reach Ziffr (channel) and how often (schedule)?",
+    why: "The file states each Metric's channel and schedule as intent (a Connector, a Feed or a Metric's source); in a Showcase all of it is simulated and every message stays in the Outbox.",
+    suggested: ONE(
+      "Each company's finance lead answers in a web form every month; ARR comes from a CRM Feed every week; the sheet is a Spreadsheet Link every month.",
+      "Plant figures come from a plant-system Feed every day; quality figures by mail every week; the supplier figures by spreadsheet every month.",
+      "Laboratory results come from a laboratory Feed every day; releases are answered in Teams every week; partners report by mail every month.",
+      "Mission data comes from a dispatch export every week; maintenance by a Feed every day; finance answers in Slack every month.",
+    ),
+    fields: ["workspaces[].connectors", "workspaces[].feeds", "workspaces[].metrics[].source", "workspaces[].metrics[].submittedBy"],
+    research: "systems and tools that hold each number today (ERP, CRM, a spreadsheet, a form) and how often it is updated",
+    challenge: "Who or what knows the number first, and how often does it change? Pick one: a person answers a question, or a system sends it.",
+  },
+  {
     id: "external",
     section: "people",
     question: "Is it internal only, or do outside partners (suppliers, customers, an auditor, a regulator) look at or report numbers?",
@@ -222,6 +237,21 @@ export const BRIEF_QUESTIONS: readonly BriefQuestion[] = [
     challenge: "What range is normal for it, and what would a bad month look like? A number with a unit, please: percent, days, minutes, euros.",
   },
   {
+    id: "calculated",
+    section: "numbers",
+    question: "Which of these numbers are worked out from others: margins, rates, ratios, totals?",
+    why: "A number worked out from others is a Derived Metric (a formula) or a Total, so it can never disagree with its inputs; a plain number would drift.",
+    suggested: ONE(
+      "Gross margin is gross profit divided by revenue; the fund's ARR is the total of its companies' ARR.",
+      "Scrap rate is scrapped parts divided by produced parts; group OEE is the average of the plants' OEE.",
+      "Permit headroom is the permit limit minus the emissions so far; the release lead time is not calculated.",
+      "Aircraft availability is flown hours divided by available hours; missions per month is a total of the bases.",
+    ),
+    fields: ["workspaces[].metrics[].formula", "workspaces[].metrics[].totalOf"],
+    research: "any ratio, margin, rate, percentage or total the text quotes; what it divides by",
+    challenge: "Which two numbers does it divide, or which numbers does it add up? Name the inputs, not the result.",
+  },
+  {
     id: "story",
     section: "story",
     question: "What is the story the numbers tell: a problem site, a partner getting worse, an audit coming, a turnaround?",
@@ -250,6 +280,21 @@ export const BRIEF_QUESTIONS: readonly BriefQuestion[] = [
     fields: ["workspaces[].workflows", "workspaces[].alerts", "workspaces[].history.approvals"],
     research: "licences, permits, certificates (ISO, GxP, aviation), audits or inspections the text mentions",
     askIf: { question: "story", says: "the sector is regulated or an audit is part of the story" },
+  },
+  {
+    id: "reminders",
+    section: "work",
+    question: "When should people be reminded for a number that is not in yet, and who is told when it stays late?",
+    why: "A Workflow's remind and escalate steps and its asking day make late numbers visible; in a Showcase the reminders stay in the Outbox.",
+    suggested: ONE(
+      "A reminder two days before the due date and a second the day after; a late number goes to the managing partner.",
+      "A reminder the day before, and a late figure goes to the plant manager after two days.",
+      "A reminder on the due day; a late release figure goes to the QA head after one day.",
+      "A reminder on Monday morning; a late figure goes to the executive director after three days.",
+    ),
+    fields: ["workspaces[].workflows", "workspaces[].workflows[].asking", "workspaces[].standIns"],
+    research: "when figures are due (month end, weekly), who chases them today",
+    challenge: "How many days before or after the due date, and who is told? A day count and a name or a role, please.",
   },
   {
     id: "alerts",
@@ -353,3 +398,47 @@ export function checklistText(sector: Sector = "kestrel-precision", questions: r
   }
   return lines;
 }
+
+/** One topic of the dialog: a few questions that together must yield a checkable requirement or a recorded open question. */
+export type BriefTopic = {
+  /** Unique, never reused; a requirement's `topic` may name it. */
+  id: string;
+  /** The topic's name, as the progress line shows it. */
+  title: string;
+  /** The ids of the questions that belong to it, in the order to ask. */
+  questions: string[];
+  /** When the topic is done, in words: what it must have yielded. */
+  done: string;
+};
+
+/** The topics of the dialog, in the order to take them: 15, not a count of questions. Follow-up questions never count against them. */
+export const BRIEF_TOPICS: readonly BriefTopic[] = [
+  { id: "business", title: "The business", questions: ["company"], done: "a made-up company, its sector, size and country" },
+  { id: "argument", title: "Who looks and what they argue about", questions: ["audience"], done: "who reads the numbers and the decision the meeting ends with" },
+  { id: "numbers", title: "The key numbers", questions: ["keep-awake", "ranges"], done: "the headline Metrics with a unit, a normal range and a bad month" },
+  { id: "calculated", title: "Numbers worked out from others", questions: ["calculated"], done: "each margin, rate, ratio or total with its inputs, or a statement that there are none" },
+  { id: "reporters", title: "Who reports each number", questions: ["reporters"], done: "who answers for each group of numbers, and the tool they use" },
+  { id: "arrival", title: "How each number arrives, and when", questions: ["arrival"], done: "per group of Metrics: channel and schedule" },
+  { id: "workspaces", title: "Workspaces and what crosses between them", questions: ["workspaces", "offers", "shared-numbers-dashboards"], done: "the Workspaces, what is offered, what is charted across" },
+  { id: "seeing", title: "People and who sees what", questions: ["people", "external", "partner-detail"], done: "roles, Owners, Groups, Guests and what each may see" },
+  { id: "reminders", title: "Reminders", questions: ["reminders"], done: "when a missing number is asked for again and who is told when it stays late" },
+  { id: "alerts", title: "Alerts", questions: ["alerts"], done: "each Alert with a Metric, a line and a direction" },
+  { id: "approvals", title: "Approvals, Workflows and Stand-ins", questions: ["decisions"], done: "who approves which figures, the steps, who stands in" },
+  { id: "dashboards", title: "Dashboards and Decks", questions: ["report"], done: "each Dashboard and Deck and what it shows" },
+  { id: "story", title: "The story", questions: ["story", "regulated"], done: "who is ahead, who is slipping, who is recovering, and any audit" },
+  { id: "look", title: "The look", questions: ["look"], done: "a Theme: colours, fonts and a logo, looked up on the web and confirmed" },
+  { id: "connections", title: "What a person must connect by hand", questions: ["connections"], done: "the tools to connect later, as intent" },
+] as const;
+
+/** The progress line of the dialog: "Topic 3 of 15: The key numbers". `n` counts from 1. */
+export function topicProgress(n: number, topics: readonly BriefTopic[] = BRIEF_TOPICS): string {
+  const t = topics[n - 1];
+  return t ? `Topic ${n} of ${topics.length}: ${t.title}` : `Done: ${topics.length} topics`;
+}
+
+/** What to do when an answer is vague, as three steps and no more: a topic never becomes a long loop. */
+export const FOLLOW_UP_STEPS = [
+  "A different angle: ask it again as an example or a choice (\"Is it more like A or like B?\").",
+  "An easier question: a plain A-or-B, or one real example from last month.",
+  "Offer the exits: not finally decided, postponed, waiting on someone, or \"use a default for now\". Whichever the person takes becomes an open question with its reason, an owner, an optional date and your guess marked as a guess. Then move on.",
+] as const;

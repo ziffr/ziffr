@@ -1,0 +1,51 @@
+// Test fixtures for the Showcase service's admin API (spec 0101; GLOSSARY: Showcase Key): two Partners with a Showcase each, the
+// Installation settings that switch the API on, and clean-up, so the web app's route tests need no database access of their own.
+import { randomUUID } from "node:crypto";
+import { db } from "../db";
+import { createPartner, createShowcase } from "../showcase-service";
+
+const SETTINGS = ["ZIFFR_SHOWCASES", "ZIFFR_SHOWCASE_PARTNERS", "ZIFFR_SHOWCASE_API", "ZIFFR_SHOWCASE_WRONG_KEYS_PER_HOUR"];
+const must = async <T,>(p: PromiseLike<{ data: T; error: { message: string } | null }>) => { const r = await p; if (r.error) throw new Error(r.error.message); return r.data; };
+const setting = async (name: string, value: string | null) => {
+  if (value === null) await db().from("installation_settings").delete().eq("name", name);
+  else await must(db().from("installation_settings").upsert({ name, value }));
+};
+const person = async (name: string) => { const id = `t-${randomUUID()}`; await must(db().from("profiles").insert({ id, name, role: "", color: "#000" })); return id; };
+
+/** The API switched on and two Partners, A with a Showcase "fund" and B with "secret-of-b", each with an Admin; `cleanup` undoes it all. */
+export async function showcasePartners() {
+  const tag = randomUUID().replace(/-/g, "").slice(0, 6);
+  const saved: Record<string, string | null> = {};
+  for (const n of SETTINGS) saved[n] = ((await db().from("installation_settings").select("value").eq("name", n).maybeSingle()).data?.value as string | undefined) ?? null;
+  for (const n of ["ZIFFR_SHOWCASES", "ZIFFR_SHOWCASE_PARTNERS", "ZIFFR_SHOWCASE_API"]) await setting(n, "true");
+  await setting("ZIFFR_SHOWCASE_WRONG_KEYS_PER_HOUR", "1000");
+  const staff = await person("Staff");
+  await must(db().from("installation_admins").insert({ person_id: staff }));
+  const [ann, cy] = [await person("Ann"), await person("Cy")];
+  const A = await createPartner({ personId: staff }, { slug: `a${tag}`, name: "Firm A", adminPersonId: ann });
+  const B = await createPartner({ personId: staff }, { slug: `b${tag}`, name: "Firm B", adminPersonId: cy });
+  await createShowcase({ personId: ann, partnerId: A.id }, "fund");
+  await createShowcase({ personId: cy, partnerId: B.id }, "secret-of-b");
+  const people = [staff, ann, cy];
+  return {
+    A: { id: A.id, admin: { personId: ann, partnerId: A.id } },
+    B: { id: B.id, admin: { personId: cy, partnerId: B.id } },
+    /** Makes a key count as run out. */
+    async expireKey(keyId: string) { await must(db().from("showcase_keys").update({ expires_at: new Date(Date.now() - 60_000).toISOString() }).eq("id", keyId)); },
+    /** Switches the API off or on, or sets one quota column of Partner A (route tests may not touch the database). */
+    async setApi(on: boolean) { await setting("ZIFFR_SHOWCASE_API", on ? "true" : "false"); },
+    async setQuota(column: "max_workspaces_per_showcase" | "max_showcases", value: number) { await must(db().from("showcase_partners").update({ [column]: value }).eq("id", A.id)); },
+    /** How many stored files the Installation holds. */
+    async storedFiles() { return ((await db().from("showcase_bundles").select("digest")).data ?? []).length; },
+    async cleanup() {
+      await db().from("showcase_keys").delete().in("person_id", people);
+      await db().from("showcase_key_failures").delete().gte("id", 0);
+      const { data: ps } = await db().from("showcase_partners").select("id").like("slug", `%${tag}`);
+      for (const p of ps ?? []) await db().from("showcases").delete().eq("partner_id", p.id);
+      await db().from("showcase_partners").delete().like("slug", `%${tag}`);
+      await db().from("installation_admins").delete().eq("person_id", staff);
+      await db().from("profiles").delete().in("id", people);
+      for (const [n, v] of Object.entries(saved)) await setting(n, v);
+    },
+  };
+}

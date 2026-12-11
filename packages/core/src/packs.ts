@@ -24,6 +24,7 @@ import { helpOf, type PackHelp } from "./installed-pack-guides";
 import { keptOverview, type KeptOverview } from "@ziffr/pack/comes-from";
 import { cleanLogo, logoRatio, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
 import { checkViewDesignValue, type ViewDesign } from "./view-design";
+import { packOtherNames } from "./pack-other-names";
 import { tagNamesOf, TAGS_PER_ENTRY } from "./tag-names";
 import { designWithRecipe } from "./design-files";
 import type { PackSampleEntry } from "./pack-sample";
@@ -34,7 +35,7 @@ import type { DashboardTemplateBody, DeckTemplateBody, Slot, ThemeSlides, ThemeT
 /** One item of a Pack as the Packs page lists it before installing, already in the form it would be stored in, so its
  * Preview draws exactly what installing adds (with Sample Data, never a Workspace's values). */
 export type PackPreviewItem =
-  | { kind: "metric"; key: string; name: string; description: string; /** How it is calculated, as the Pack says it. */ calculationNote: string; period: string; unit: string; derived: boolean; /** A Total, which is a Derived Metric that adds up one entry of every line of a Repeat. */ total?: boolean }
+  | { kind: "metric"; key: string; name: string; /** The short words the Pack's author gave it. */ otherNames: string[]; description: string; /** How it is calculated, as the Pack says it. */ calculationNote: string; period: string; unit: string; derived: boolean; /** A Total, which is a Derived Metric that adds up one entry of every line of a Repeat. */ total?: boolean }
   | { kind: "dashboard"; key: string; name: string; description: string; slots: Slot[]; body: DashboardTemplateBody }
   | { kind: "widget"; key: string; name: string; description: string; slots: Slot[]; view: WidgetTemplate["view"]; body: WidgetTemplate["body"]; w: number; h: number }
   | { kind: "deck"; key: string; name: string; description: string; slots: Slot[]; slides: number; /** Ziffr makes its slides, so it needs no slide editor (spec 0069). */ made: boolean }
@@ -141,12 +142,17 @@ export function storedItems(pack: Pack) {
       format: m.valueFormat ?? "number", decimals: m.decimals ?? 0, period: m.period, submission_rule: m.submissionRule ?? "overwrite", polarity: m.polarity,
       target_min: m.targetMin ?? null, target_max: m.targetMax ?? null, sources: m.formula ? [] : (m.sources ?? ["web_form", "mail", "slack", "teams", "telegram", "whatsapp", "api"]),
       aggregation: m.aggregation, industries: m.industries ?? null, segments: m.segments ?? null, formula: m.formula ?? null,
+      // An Allowed range is the author's suggestion (spec 0107): only an entry that suggests one has the fields, so no earlier
+      // hash changes. It lives on the entry; nothing turns it into a Metric's range while the range is off for people.
+      ...(m.allowedMin !== undefined || m.allowedMax !== undefined ? { allowed_min: m.allowedMin ?? null, allowed_max: m.allowedMax ?? null } : {}),
       // Only an entry that brings Tags has the field, so the hash of every entry installed before Tags existed stays what it was.
       ...(m.tags?.length ? { tags: tagNamesOf(m.tags, TAGS_PER_ENTRY) } : {}),
       // Likewise only a Total has this one. It takes no values, so it has no Sources either.
       ...(total ? { total: { of: total.of, targets: total.targets }, sources: [] } : {}),
       // The same for a Calculation Note (spec 0060): only an entry that brings one has the field.
       ...(m.calculationNote ? { calculation_note: m.calculationNote } : {}),
+      // And for Other Names (#2507): only an entry the author gave some has the field, so no earlier hash changes.
+      ...(m.otherNames?.length ? { other_names: packOtherNames(m.otherNames, m.name) } : {}),
     };
     return { key, ...row, hash: itemHash(row) };
   });
@@ -292,7 +298,7 @@ export async function previewOfChecked(actor: Actor, res: Extract<ReturnType<typ
   const by = <T extends { key: string }>(xs: T[]) => new Map(xs.map((x) => [x.key, x]));
   const [views, templates] = [by(stored.views), by(stored.templates)];
   const items: PackPreviewItem[] = [
-    ...(pack.contents.metrics ?? []).map(({ key, metric: m, total }): PackPreviewItem => ({ kind: "metric", key, name: m.name, description: m.description ?? "", calculationNote: m.calculationNote ?? "", period: m.period, unit: m.unit ?? "", derived: m.formula !== undefined || Boolean(total), ...(total ? { total: true } : {}) })),
+    ...(pack.contents.metrics ?? []).map(({ key, metric: m, total }): PackPreviewItem => ({ kind: "metric", key, name: m.name, otherNames: m.otherNames ?? [], description: m.description ?? "", calculationNote: m.calculationNote ?? "", period: m.period, unit: m.unit ?? "", derived: m.formula !== undefined || Boolean(total), ...(total ? { total: true } : {}) })),
     ...(pack.contents.dashboards ?? []).map(({ key }): PackPreviewItem => { const t = templates.get(key)!; return { kind: "dashboard", key, name: t.name, description: t.description, slots: t.slots, body: t.body as DashboardTemplateBody }; }),
     ...(pack.contents.widgets ?? []).map(({ key }): PackPreviewItem => { const t = templates.get(key) as (typeof stored.templates)[number] & Pick<WidgetTemplate, "view" | "body" | "w" | "h">; return { kind: "widget", key, name: t.name, description: t.description, slots: t.slots, view: t.view, body: t.body, w: t.w, h: t.h }; }),
     ...(pack.contents.decks ?? []).map(({ key }): PackPreviewItem => { const t = templates.get(key)!; return { kind: "deck", key, name: t.name, description: t.description, slots: t.slots, slides: deckSlideCount(t.body as DeckTemplateBody), made: Boolean((t.body as DeckTemplateBody).made) }; }),

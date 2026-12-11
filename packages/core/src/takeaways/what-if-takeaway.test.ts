@@ -166,10 +166,10 @@ describe("rows the picture draws", () => {
     expect(t.rows[0].sentence).toBe("Signups is estimated to go up by about 100. This is higher than Visits has ever been (highest 51,000), so treat it as a guess.");
     expect(t.figures.some((f) => f.text === "51,000")).toBe(true);
   });
-  it("says a link that cannot be told from chance as that, with no size, and a worked-out Metric that does not change as that", () => {
+  it("says a link that cannot be told from these numbers as that, with no size, and a worked-out Metric that does not change as that", () => {
     const t = say([ok("Signups", { strength: "cant-tell" }), { ...ok("Revenue", { exact: true, effect: 0, lo: null, hi: null, strength: null, coefficients: 0, level: 0 }) }]);
     expect(t.rows[0]).toMatchObject({ kind: "unclear", effect: null, lo: null, hi: null, strength: "cant-tell" });
-    expect(t.rows[0].sentence).toBe("Signups: it cannot be told from chance how it moves when Visits changes.");
+    expect(t.rows[0].sentence).toBe("Signups: it cannot be told from these numbers how it moves when Visits changes.");
     expect(t.rows[1]).toMatchObject({ kind: "worked-out", effect: 0 });
     expect(t.rows[1].sentence).toBe("Revenue does not change: worked out from its formula.");
     // An estimated effect of exactly 0 is not a size either.
@@ -231,7 +231,7 @@ describe("rows the picture draws", () => {
     expect(t.rows[0].sentence).toContain(`lowest ${f.text})`);
     expect(t.rows[0].sentence).toContain("This is higher than Signups has ever been");
   });
-  it("is as weak as its weakest estimated row, one that cannot be told from chance included, and says where a link counts a change", () => {
+  it("is as weak as its weakest estimated row, one that cannot be told from these numbers included, and says where a link counts a change", () => {
     const t = say([ok("Signups"), ok("Revenue", { strength: "cant-tell" })]);
     expect(t.strength).toBe("cant-tell");
     const mixed = say([ok("Signups", { byChange: true }), ok("Revenue", { exact: true, effect: 5, lo: null, hi: null, strength: null, coefficients: 0, level: 0 })]);
@@ -473,11 +473,11 @@ describe("the corners of the Recipe", () => {
 
 describe("a what-if said from the Method's result", () => {
   const bare = { exact: false, effect: 100, lo: 80, hi: 120, outside: [], beyond: [], noRange: false, merged: [], through: [], coefficients: 1, level: 0.9, byChange: false, verdict: { refusals: [], cautions: [], switches: [] } };
-  it("says a link that cannot be told from chance as that even where its effect is exactly 0", () => {
+  it("says a link that cannot be told from these numbers as that even where its effect is exactly 0", () => {
     const t = whatIfTakeaway(VISITS, [VISITS, SIGNUPS], { ok: true, start: "Visits", by: 5, percent: null, span: "month", reached: [{ ok: true, name: "Signups", step: 1, exact: false, effect: 0, lo: -4, hi: 4, outside: [], beyond: [], noRange: false, merged: [], through: [], coefficients: 1, level: 0.9, byChange: false, strength: "cant-tell", verdict: { refusals: [], cautions: [], switches: [] } }] }, [], ctx);
     expect(t.rows[0]).toMatchObject({ kind: "unclear", effect: null });
   });
-  it("says a link with no strength word as one that cannot be told from chance, and names what it was compared on, by value, by change or both", () => {
+  it("says a link with no strength word as one that cannot be told from these numbers, and names what it was compared on, by value, by change or both", () => {
     const reached: Reached = { ok: true, name: "Signups", step: 1, strength: null, ...bare };
     const t = whatIfTakeaway(VISITS, [VISITS, SIGNUPS], { ok: true, start: "Visits", by: 5, percent: null, span: "month", reached: [reached] }, [], ctx);
     expect(t.rows[0].kind).toBe("unclear");
@@ -610,7 +610,7 @@ describe("how the Recipe chooses what to follow", () => {
     expect(t.rows.map((x) => x.name)).toEqual(expect.arrayContaining(["Noisy 00", "Noisy 01", "Noisy 02", "Noisy 03", "Noisy 04"]));
     expect(t.rows.map((x) => x.name)).not.toContain("Noisy 23");
   });
-  it("fits again without the driver that cannot be told from chance: T moves with B, not with A once B is held, so it is reached through B alone", () => {
+  it("fits again without the driver that cannot be told from these numbers: T moves with B, not with A once B is held, so it is reached through B alone", () => {
     const r = lcg(1);
     const n = 30;
     const a = Array.from({ length: n }, () => Math.round(100 + gauss(r) * 20));
@@ -711,6 +711,42 @@ describe("whole Takeaways, word for word (golden: any change to a sentence, a fi
   });
   it("beyond what was seen, and a point with no range", () => {
     expect(JSON.stringify(made([ok("Signups", { lo: null, hi: null, beyond: [{ name: "Visits", side: "below", limit: -5, change: false }, { name: "Revenue", side: "above", limit: 30, change: true }] }), ok("Revenue", { lo: null, hi: null, noRange: true })]), null, 1)).toMatchSnapshot();
+  });
+  it("says no strength word for a value outside what was seen (a guess with or without a range), only that it is a guess", () => {
+    const t = made([ok("Signups", { lo: null, hi: null, beyond: [{ name: "Visits", side: "below", limit: -5, change: false }] }), ok("Revenue", { lo: null, hi: null, noRange: true })]);
+    if (t.kind !== "answer") throw new Error("answered");
+    expect(t.rows.map((r) => r.kind)).toEqual(["guess", "guess"]);
+    for (const r of t.rows) expect([r.strength, r.strengthText], r.name).toEqual([null, null]);
+    expect([t.strength, t.strengthText]).toEqual([null, null]);
+    expect(t.rows.every((r) => /treat it as a guess/.test(r.sentence))).toBe(true);
+    // Beside a row with a range, the card has no strength word: it must not read stronger than its weakest row, and a guess has none to give.
+    const mixed = made([ok("Signups", { lo: null, hi: null, beyond: [{ name: "Visits", side: "below", limit: -5, change: false }] }), ok("Revenue", { strength: "moderate" })]);
+    expect(mixed.rows.map((r) => r.strength)).toEqual([null, "moderate"]);
+    expect([mixed.strength, mixed.strengthText]).toEqual([null, null]);
+    const strong = made([ok("Signups", { lo: null, hi: null, noRange: true }), ok("Revenue", { strength: "strong" })]);
+    expect([strong.rows.map((r) => r.strength), strong.strength]).toEqual([[null, "strong"], null]);
+    // Without a guess row the weakest row still gives the card its word.
+    expect(made([ok("Signups", { strength: "strong" }), ok("Revenue", { strength: "moderate" })]).strength).toBe("moderate");
+  });
+  it("labels each row of the picture: a guess says it is a guess, a worked-out formula says so, an estimate gives its strength word", () => {
+    const t = whatIfTakeaway(VISITS, [VISITS, SIGNUPS, REVENUE, RPV, NOISE], { ok: true, start: "Visits", by: 1000, percent: null, span: "month", reached: [
+      ok("Signups", { lo: null, hi: null, beyond: [{ name: "Visits", side: "below", limit: -5, change: false }] }),
+      ok("Revenue", { lo: null, hi: null, noRange: true }),
+      ok("Revenue per visit", { ...exact, effect: -0.25 }),
+      ok("Weather", { strength: "moderate" }),
+    ] as never }, [], { ...ctx, charts: true });
+    if (t.kind !== "answer") throw new Error("answered");
+    const part = t.chart![0];
+    if (part.kind !== "effects") throw new Error("effects chart");
+    const rows = part.rows;
+    expect(rows.map((r) => [r.label, r.note])).toEqual([
+      ["Visits", null],
+      ["Signups", "a guess: outside what has been seen"],
+      ["Revenue", "a guess: outside what has been seen"],
+      ["Revenue per visit", "worked out from a formula"],
+      ["Weather", t.rows[3].strengthText],
+    ]);
+    expect(t.rows[3].strengthText).toBeTruthy();
   });
   it("the same Takeaways with the Recipe: a chain world, one with a Derived Metric, and one with a Metric left out", () => {
     const w = world();

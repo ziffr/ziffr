@@ -9,7 +9,14 @@ export type JsonText = { ok: true; value: unknown; lines: Map<string, number> } 
 export function readJsonText(text: string): JsonText {
   let i = 0;
   const lines = new Map<string, number>();
-  const lineAt = (pos: number) => { let n = 1; for (let k = 0; k < pos && k < text.length; k++) if (text[k] === "\n") n++; return n; };
+  // Offsets of the line breaks, found once: a line is then a binary search, however many values the file holds.
+  const breaks: number[] = [];
+  for (let k = text.indexOf("\n"); k >= 0; k = text.indexOf("\n", k + 1)) breaks.push(k);
+  const lineAt = (pos: number) => {
+    let lo = 0, hi = breaks.length; // the number of line breaks before pos
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (breaks[mid] < pos) lo = mid + 1; else hi = mid; }
+    return lo + 1;
+  };
   class Fail extends Error { constructor(m: string, public at: number) { super(m); } }
   // Blanks and comments (`//` to the line end, `/* */`) are skipped in place, so every position, and so every line number, stays true.
   const ws = () => {

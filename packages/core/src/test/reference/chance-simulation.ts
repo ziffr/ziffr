@@ -1,6 +1,6 @@
 // Simulation of the strength words of the correlation-type Methods on pairs of INDEPENDENT Metrics, and on pairs that share a real driver
 // (GLOSSARY: Takeaway, Analysis; issue 2488). The real code paths of rank correlation, partial correlation, lagged correlation and the
-// fit's "What moves B?" are run on seeded series; the share that gets a strength word other than "can't tell from chance" is the false-claim
+// fit's "What moves B?" are run on seeded series; the share that gets a strength word other than "can't tell from these numbers" is the false-claim
 // rate (the chance rule allows about 5 %), and for planted pairs the share found "strong" or "moderate" is the power. Seeded and
 // deterministic. Used by takeaways/chance-rule-simulation.test.ts at two sizes and by the measurement that docs/guides/methods.md quotes.
 import { basisFor, changes } from "../../basis";
@@ -22,7 +22,7 @@ const points = (v: number[]) => months("2020-01", cents(v));
 const word = (w: string | null | undefined) => (w === null || w === undefined || w === "cant-tell" ? null : w);
 
 // The word of one run for the series given: what the Method said, the way the app runs it (the basis the pair rule chooses).
-function wordOf(method: SimMethod, a: Point[], b: Point[], c: Point[]): string | null {
+export function wordOf(method: SimMethod, a: Point[], b: Point[], c: Point[]): string | null {
   const pair = () => {
     const basis = basisFor(a, b, "month");
     return { basis, a: basis === "changes" ? changes(a, "month") : a, b: basis === "changes" ? changes(b, "month") : b };

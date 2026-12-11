@@ -80,7 +80,7 @@ async function pickable(actor: Actor, all: Metric[], ids: number[]): Promise<Met
 
 /** Makes a Total owned by the actor from Metrics they own or edit. Refused with a reason they can be told (`Refused`),
  * and nothing stays behind then. Not open: nobody learns a number they could not add up themselves. */
-export async function createTotal(actor: Actor, input: TotalInput, effects: MetricEffects = metricEffects): Promise<{ id: number; slug: string; tagsLeftOut: string[] }> {
+export async function createTotal(actor: Actor, input: TotalInput, effects: MetricEffects = metricEffects): Promise<{ id: number; slug: string; tagsLeftOut: string[]; otherNamesLeftOut: string[]; otherNamesHidden: number }> {
   assertCan(actor, "create");
   if (actor.key) throw new Forbidden();
   refuseInDemo(actor);
@@ -113,7 +113,7 @@ export async function createTotal(actor: Actor, input: TotalInput, effects: Metr
   }
   await recordVersion("metric", made.id, actor.personId, { message: "Made to add up other Metrics" });
   await audit(actor, { kind: "metric.total_changed", object: { type: "metric", id: made.id, name }, details: { change: "made" } });
-  return { id: made.id, slug: made.slug, tagsLeftOut: made.tagsLeftOut };
+  return { id: made.id, slug: made.slug, tagsLeftOut: made.tagsLeftOut, otherNamesLeftOut: made.otherNamesLeftOut, otherNamesHidden: made.otherNamesHidden };
 }
 
 /** The Total, when the actor may change it: its owner and its Editors, at the screen, never in the demo. */

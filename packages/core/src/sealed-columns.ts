@@ -99,7 +99,7 @@ export const SEALED_NUMBERS = {
   breakdown_rows: ["value"],
   breakdown_history: ["value"],
   series_values: ["value"],
-  metrics: ["target_min", "target_max"],
+  metrics: ["target_min", "target_max", "allowed_min", "allowed_max"],
   thread_messages: ["correction_value"],
   value_notes: ["said_of"],
   releases: ["value"],

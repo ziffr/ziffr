@@ -13,6 +13,19 @@
 // one line through everything and SSE₁ those of the two lines. Many dates were looked at, so the chance rule is shared among
 // them (Bonferroni): the change is real when that chance is below 1 in 20 divided by the number of dates tried, which is
 // (SSE₀ ÷ SSE₁)^(n − 4) > (20 · tries)², decided exactly on whole numbers. A date that clears one look but not that bar is "none".
+//
+// That bar takes each period's miss as independent of the one before. Where the misses follow their own past (a random walk, a carry-over, a
+// slow season) a few periods are worth many, and a chance of 1 in 20 is really 1 in 3 or worse (issue 2497: 30 to 70 in 100 series that had
+// no change at all). So the bar is also read on the periods the series is worth: the n − 4 periods left after the four numbers fitted count as
+// (n − 4) · (1 − ρ) ÷ (1 + ρ) for first autocorrelation ρ of the misses, so the periods the series is worth are 4 + (n − 4) · (1 − ρ) ÷ (1 + ρ) and the
+// exponent n − 4 becomes (n − 4) · (1 − ρ) ÷ (1 + ρ). ρ is read both ways a series can
+// show it, weighted four to one towards the first: from the one line through everything (right where nothing changed, but a real change is
+// itself a long swing in those misses, which would take all of the Method's power) and from the two lines of the best date (a real change leaves
+// white misses there, but the date was chosen for leaving the least, which flatters them). The weight is a fitted heuristic, not derived: it was set
+// by simulation (change-point-false-alarm.test.ts) as the best of three tried, and it has a cost. With the weight at 0.5 a random walk of 12 periods was
+// called a change in 25 of 100, a step of 5 spreads at 24 periods was found in 89 and a turn of 0.8 spreads a period at 24 in 93; at 0.8 (used) in 6, 60
+// and 43; at 1.0 in 1, 28 and 1. A real turn in trend is the weak spot: the misses of one line through a bend form one long swing that the estimate
+// of carry-over takes for the series' own past (issue: a better estimate is to be found). Never looser than the bar above: ρ below 0 is taken as 0.
 import { readSeries } from "../basis";
 import { fractionOf, nearest, type Fraction } from "../exact";
 import { formatNumber, type ValueUnit } from "../format";
@@ -25,12 +38,14 @@ import { answerTakeaway, refusalTakeaway, sayIn, withinBudget, type Takeaway, ty
 import { say, type CaseKey, type Slots } from "../takeaways/wording";
 import type { Point } from "../types";
 import { MAX_PERIODS } from "./before-after";
-import { carriesOver } from "./carry-over";
+import { carriesOver, carryOf } from "./carry-over";
 import { add, div, mul, sub, whole } from "./fractions";
 import { LIKELY, tQuantile } from "./t-curve";
 
 /** The chance rule's level: a change is real when the chance of so large an improvement by luck is below one in this many, shared among the dates tried. */
 export const ONE_IN = 20;
+/** How much of the carry-over read from the one line through everything counts against the one read from the two lines of the best date (the rest): see the head of this file. */
+export const ONE_LINE_WEIGHT = 0.8;
 /** The most values the Method works on at once (BigInt powers grow with the count); the Takeaway looks at the latest `MAX_PERIODS`, far fewer. */
 export const MOST_VALUES = 1000;
 
@@ -52,6 +67,8 @@ export type ChangePoint = {
   levelBefore: number;
   levelAfter: number;
   found: boolean;
+  /** How many independent periods the n periods are worth where their misses follow their own past (4 to n, with n − 4 scaled by (1 − ρ) ÷ (1 + ρ)): the bar of `found` is read on this count. */
+  effective: number;
   kept: number | null;
   spread: number;
   slopeHalf: number;
@@ -106,16 +123,26 @@ export function changePoint(points: Point[], span: Span): ChangePoint | NoChange
   // every bar, and one line with none (SSE₀ = 0, so SSE₁ = 0 too) is above none. A ratio exactly at the bar cannot occur (the ratio of two sums of squares is a fraction, and a fraction
   // raised to d is a whole number only if it is one: no whole number to the d is (20 · (d − 3))² for d from 4 to 996, see the tests).
   // Stryker disable next-line EqualityOperator: a ratio exactly at the bar never occurs, so `>` and `>=` give the same.
-  const found = (one.sse.num * sse.den) ** BigInt(d) > BigInt(ONE_IN * tries) ** BigInt(2) * (sse.num * one.sse.den) ** BigInt(d);
+  const clears = (one.sse.num * sse.den) ** BigInt(d) > BigInt(ONE_IN * tries) ** BigInt(2) * (sse.num * one.sse.den) ** BigInt(d);
   const x = xs[k];
-  const atStart = (l: Line) => add(l.my, mul(l.slope, sub(x, l.mx)));
+  const lineAt = (l: Line, at: Fraction) => add(l.my, mul(l.slope, sub(at, l.mx)));
+  const atStart = (l: Line) => lineAt(l, x);
   const variance = div(sse, whole(d));
   const slopeHalf = tQuantile(LIKELY, d) * Math.sqrt(nearest(mul(variance, add(div(whole(1), left.sxx), div(whole(1), right.sxx)))));
   // The misses of the one line through everything: two lines would take a slow wave up into themselves and read it as white. A real change
   // carries over too, which is why the caution says only that the date should be read with care.
   const misses = rows.map((_r, i) => ({ x: Number(xs[i].num), miss: sub(ys[i], add(one.my, mul(one.slope, sub(xs[i], one.mx)))) }));
+  // The misses of the two lines of the best date, for the other reading of how far a miss carries into the next.
+  const lineMisses = rows.map((_r, i) => ({ x: Number(xs[i].num), miss: sub(ys[i], lineAt(i < k ? left : right, xs[i])) }));
+  const carry = Math.min(1, Math.max(0, ONE_LINE_WEIGHT * carryOf(misses) + (1 - ONE_LINE_WEIGHT) * carryOf(lineMisses)));
+  const effective = 4 + ((n - 4) * (1 - carry)) / (1 + carry);
+  // Where the misses carry over, the gain must also beat the bar on the fewer periods, in logs: -ln(SSE₁ ÷ SSE₀) · (effective − 4) > 2 · ln(20 · tries); with none the exact decision above stands as it is.
+  // Stryker disable next-line EqualityOperator: `>` and `>=` differ only for a gain exactly at the bar (equal in doubles), which no series is built to sit at. Stryker disables per kind of mutant, so this line also ignores the `<=` mutant of the same `>`; that is accepted because a run without the line killed it (24 of 25 killed, only `>=` survived), and the false-alarm tests would show a change there. The `carry === 0` mutants are on the next line and are not ignored.
+  const worthMore = () => -Math.log(nearest(div(sse, one.sse))) * (effective - 4) > 2 * Math.log(ONE_IN * tries);
+  const found = clears && (carry === 0 || worthMore());
   const result = {
     carries: carriesOver(misses),
+    effective,
     before: nearest(left.slope),
     after: nearest(right.slope),
     slopeChange: nearest(sub(right.slope, left.slope)),

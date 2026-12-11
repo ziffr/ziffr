@@ -33,17 +33,17 @@ const partial = (a: number[], b: number[], c: number[]) => partialTakeaway({ a: 
 
 describe("two Metrics that follow their own past (30 months, a link of 0.52 that 30 free months would call clear)", () => {
   const [a, b, c] = [follows(30, 4), follows(30, 1004), follows(30, 2004)];
-  it("rank correlation: can't tell from chance, with a note of the effective count of the ranks (11.75 of 30)", () => {
+  it("rank correlation: can't tell from these numbers, with a note of the effective count of the ranks (11.75 of 30)", () => {
     const t = rank(a, b);
     expect(t.strength).toBe("cant-tell");
     expect(t.notes).toEqual([note(30, "11.8")]);
   });
-  it("partial correlation: can't tell from chance, with a note of the effective count (9.17 of 30)", () => {
+  it("partial correlation: can't tell from these numbers, with a note of the effective count (9.17 of 30)", () => {
     const t = partial(a, b, c);
     expect(t.strength).toBe("cant-tell");
     expect(t.notes).toEqual([note(30, "9.2")]);
   });
-  it("lagged correlation: can't tell from chance, with a note of the effective count of the best delay's pairs (9.61 of 27, at 3 months)", () => {
+  it("lagged correlation: can't tell from these numbers, with a note of the effective count of the best delay's pairs (9.61 of 27, at 3 months)", () => {
     const t = lag(a, b);
     expect(t.strength).toBe("cant-tell");
     expect(t.numbers.map((n) => n.text)).toContain("3");
@@ -67,7 +67,7 @@ describe("a result pulled by a few periods says what it reads without them on th
   // Without the two far months the link is 0.41; the series are worth 20.0 of 30 months, so the 28 months left are worth 18.7:
   // not clear (for the lag, with 7 delays tried, not at the higher bar either). On 28 free months, or on more, it would be moderate.
   const [a, b, c] = [far(follows(30, 7)), far(follows(30, 1007)), follows(30, 2007)];
-  const pulled = "This result is pulled by 2 months far from the rest; without them it reads can't tell from chance.";
+  const pulled = "This result is pulled by 2 months far from the rest; without them it reads can't tell from these numbers.";
   it("lagged correlation", () => {
     expect(lag(a, b).cautions).toContain(pulled);
   });

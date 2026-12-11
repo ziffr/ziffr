@@ -8,7 +8,7 @@ import { db } from "./db";
 import { insertSealed, openOne, openRows, sealedPatch, sealRow } from "./sealed-columns";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { visibleDashboards, readableActions, visibleMetricIds, seriesFor } from "./access";
-import { getMetrics } from "./workspace-data";
+import { getMetrics, heldPeriods } from "./workspace-data";
 import { currentValueNotes } from "./value-notes";
 import { assertSeesMetrics } from "./sharing";
 import { assertOfferedFit, assertSeesMetricsOrOffered, notOwn } from "./offered-dashboards";
@@ -541,7 +541,13 @@ export async function metricHistory(actor: Actor, metricId: number) {
   ]);
   // Values are sealed with the Workspace Key; one that does not open is left out, never shown as ciphertext.
   const opened = (rows: Record<string, unknown>[] | null, table: "observations" | "observation_history") => openRows(table, ws, rows).then((r) => r.filter((x) => typeof x.value === "number").map(({ submitted_by_name: _name, entered_by_name: _enteredName, ...rest }) => rest)); // eslint-disable-line @typescript-eslint/no-unused-vars
-  const [observations, history] = await Promise.all([opened(obs, "observations"), opened(superseded, "observation_history")]);
+  const [openedObs, openedHistory] = await Promise.all([opened(obs, "observations"), opened(superseded, "observation_history")]);
+  // A Guest is never shown a value nobody has vouched for (AGENTS.md rule 3, spec 0107): the values of a period waiting for
+  // approval or rejected, and their superseded values, stay out of what is sent to them. Members see the whole record.
+  const held = actor.role === "guest" ? await heldPeriods(ws, metricId) : null;
+  const notHeld = <T extends Record<string, unknown>>(rows: T[]) => (held ? rows.filter((r) => !held.has(String(r.period_start))) : rows);
+  const observations = notHeld(openedObs);
+  const history = notHeld(openedHistory);
   // A Guest does not see who submitted a value or who entered it for them (GLOSSARY: Guest): both ids go together.
   const forGuest = <T extends Record<string, unknown>>(rows: T[]) => (actor.role === "guest" ? rows.map(({ submitter_id: _s, entered_by: _e, ...rest }) => rest as unknown as T) : rows); // eslint-disable-line @typescript-eslint/no-unused-vars
   // The Value Notes of the periods the panel lists (spec 0064), as the note core gives them to this person. A calculated

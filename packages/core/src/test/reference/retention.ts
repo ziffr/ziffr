@@ -11,7 +11,7 @@
 // - A Condensed Value holds how many periods had a value, how many the span has, the exact sum, and the last value.
 import type { Span, YearStart } from "../../periods";
 import type { Point } from "../../types";
-import { dayOf, monthsLater, spanEnd, spanStart, startsSpan, textOf } from "./calendar";
+import { dayOf, monthsLater, periodsCountedIn, spanEnd, spanStart, startsSpan, textOf } from "./calendar";
 import { DISPLAYS } from "./check";
 import { latestOfEach } from "./combine";
 import { exactOf, sumOf, type Exact } from "./exact";
@@ -47,9 +47,12 @@ export function referencePlan(then: "delete" | "condense", into: Span | null, ow
     const periods: number[] = [];
     for (let d = start; d <= spanEnd(start, into!, ys); d++) if (startsSpan(d, own, ys)) periods.push(d);
     if (spanEnd(periods[periods.length - 1], own, ys) >= cutoff) continue;
+    // A week counts by most of its days (spec 0108 rule 7): the span is condensed only where those are the weeks that start in it.
+    const counted = periodsCountedIn(start, spanEnd(start, into!, ys), own, ys);
     const members = older.filter((s) => spanStart(dayOf(s.period), into!, ys) === start);
     const names = members.map((m) => m.period);
     if (members.some((m) => m.heldBack)) out.heldBack.push(...names);
+    else if (own === "week" && counted.join() !== periods.join()) out.uneven.push(...names);
     else if (DISPLAYS.some((d) => RANK[d] > RANK[into!] && new Set(periods.map((p) => spanStart(p, d, ys))).size > 1)) out.uneven.push(...names);
     else out.condense.push({ period: textOf(start), periods: names, locked: members.every((m) => m.locked) });
   }

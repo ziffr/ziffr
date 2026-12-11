@@ -87,6 +87,10 @@ The fund Workspace holds the peers (offered to it, named). Each company wants to
 
 **What it cannot promise.** Even a good reduced result tells a company something about its peers (a middle of 105 % says the group is not all 90 %). That is the point of benchmarking, and the owner's call, not a leak. It also cannot stop two companies who talk. Rules 2 to 5 stop a company working out another's number from what it sees.
 
+## Release hold
+
+Found in the review of ticket 0. Until spec 0087 ticket 8 switches licensing on, a self-hosted Installation without a License resolves every key to on or no limit, so `peer_standing_peers` gives it **50 peers**, not the free 3 (like every other key). **Spec 0097 must not be released before spec 0087 ticket 8.** The same holds on a hosted Installation if `ZIFFR_CLOUD_KEY` is removed: Feature Access then has no source and everyone gets 50. Only the operator can do that; it belongs in the deploy checklist.
+
 ## Out of scope
 
 - Converting currencies

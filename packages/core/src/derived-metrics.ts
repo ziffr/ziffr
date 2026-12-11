@@ -4,6 +4,7 @@
 // Who may use which input is decided here and nowhere else: the inputs are looked up among the Metrics the actor
 // sees, so a Metric they may not see answers exactly as one that does not exist.
 import { offeredKey } from "./offered-overlay";
+import { markCalculationStopped } from "./calculated-stop";
 import { assertCan, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { getShares, visibleMetricIds } from "./access";
@@ -11,7 +12,7 @@ import { checkFormula, formulaInputs, FORMULA_MAX_LENGTH, type FormulaInput } fr
 import { createMetric, deleteMetric, editableMetric, metricEffects, type MetricEffects } from "./metrics";
 import { audit } from "./audit-log";
 import { recordVersion } from "./versions";
-import { asFormulaInput, assertFormulaMayStayShared, offeredColumns, resolveOfferedInputs, type OfferedInput } from "./derived-offered";
+import { asFormulaInput, assertFormulaMayStayShared, offeredColumns, offeredPeriodProblem, resolveOfferedInputs, type OfferedInput } from "./derived-offered";
 import { offeredInputIds } from "./formula";
 import { getMetrics } from "./workspace-data";
 import { visitorDerivedRoom, visitorFormula } from "./demo-visitor-metrics";
@@ -96,6 +97,8 @@ export async function createDerivedMetric(actor: Actor, input: DerivedMetricInpu
   const period = (input.period as Period | undefined) ?? named[0]?.period ?? "month";
   const why = viewOnly(formula, all, seen, mayShare) ?? checkFormula(formula, [...inputs.map((m): FormulaInput => m), ...offered.map(asFormulaInput)], { slug: "-", period });
   if (why) throw new Refused(why);
+  const offeredWhy = offered.length ? offeredPeriodProblem(period, named) : null;
+  if (offeredWhy) throw new Refused(offeredWhy);
 
   const defaults: string[] = [];
   if (input.period === undefined) defaults.push(`Counted by ${period}, like the Metrics it is calculated from.`);
@@ -207,5 +210,46 @@ export async function checkedFormula(actor: Actor, m: Pick<Metric, "id" | "slug"
   const ownerMay = m.owner_id === actor.personId ? mayShare : await shareableBy(actor.workspaceId, m.owner_id, all);
   const why = viewOnly(next, all, seen, mayShare) ?? checkFormula(next, all.filter((x) => mayShare.has(x.id) && ownerMay.has(x.id) && x.id !== m.id).map((x): FormulaInput => x).concat(offered.map(asFormulaInput)), { slug: m.slug, period: m.period });
   if (why) throw new Refused(why);
+  const inputs = formulaInputs(next).flatMap((s) => all.find((x) => x.slug === s) ?? []).concat(offered.map((o) => ({ period: o.period }) as Metric));
+  const offeredWhy = offered.length ? offeredPeriodProblem(m.period, inputs) : null;
+  if (offeredWhy) throw new Refused(offeredWhy);
   return next;
+}
+
+/** Spec 0104 decision 2 and 5: the Metric Owner (or an Editor) resumes a calculated Metric that stopped when its Offer ended, once EVERY offered input
+ * is served again (a live Offer to this Workspace with "Allow use in calculated Metrics" on). A re-made Offer or a switch turned on again does not do
+ * it by itself. The entries of the earlier Offers stay (they keep the audience of the values already built from them); the new Offers are added.
+ * Values kept stay as they are; the next run fills what is new. One answer for every refusal. Answers whether it resumed. */
+export async function resumeCalculatedMetric(actor: Actor, metricId: number): Promise<{ resumed: boolean }> {
+  assertCan(actor, "create");
+  const m = await editableMetric(actor, metricId, "a calculation");
+  if (!m.uses_offered_inputs || !m.formula || m.archived_at) throw new Refused("This Metric has no stopped calculation to resume.");
+  if (!m.calculation_stopped_at) return { resumed: false };
+  const offered = await resolveOfferedInputs(actor, m.formula, m.id);
+  if (!offered.length) throw new Refused("This Metric has no stopped calculation to resume.");
+  let saved = false;
+  for (let attempt = 0; attempt < 3 && !saved; attempt++) {
+    const old = await db().from("metrics").select("offered_inputs").eq("id", m.id).eq("workspace_id", actor.workspaceId).maybeSingle();
+    if (old.error || !old.data) throw new Error("The calculation could not be resumed.");
+    const before = (Array.isArray(old.data.offered_inputs) ? old.data.offered_inputs : []) as { metric?: number; offer?: string }[];
+    const merged = [...before, ...offeredColumns(offered).offered_inputs.filter((e) => !before.some((b) => b.offer === e.offer && b.metric === e.metric))];
+    const cas = await db().from("metrics").update({ offered_inputs: merged, calculation_stopped_at: null, calculation_stop_told_at: null, calculation_queued_at: new Date().toISOString() }).eq("id", m.id).eq("workspace_id", actor.workspaceId).eq("offered_inputs", JSON.stringify(old.data.offered_inputs)).not("calculation_stopped_at", "is", null).select("id");
+    if (cas.error) throw new Error("The calculation could not be resumed.");
+    saved = (cas.data ?? []).length > 0;
+    if (!saved) {
+      // Someone else resumed it, or the entries moved: look again before giving up.
+      const now = await db().from("metrics").select("calculation_stopped_at").eq("id", m.id).maybeSingle();
+      if (!now.error && now.data && !now.data.calculation_stopped_at) return { resumed: false };
+    }
+  }
+  if (!saved) throw new Error("The calculation could not be resumed. Try again in a moment.");
+  // An Offer may have ended between the check and the clearing (its trigger found the Metric not yet cleared): put the mark back, so nothing runs on it.
+  const offerIds = offered.map((o) => o.offerId);
+  const live = await db().from("offers").select("id").in("id", offerIds).is("withdrawn_at", null).eq("allow_calculations", true);
+  if (live.error || offered.some((o) => !(live.data ?? []).some((l) => String(l.id) === o.offerId))) {
+    await markCalculationStopped(m.id);
+    throw new Refused("This Metric has no stopped calculation to resume.");
+  }
+  await audit(actor, { kind: "metric.details_changed", object: { type: "metric", id: m.id, name: m.name }, details: { fields: ["calculation"] } });
+  return { resumed: true };
 }

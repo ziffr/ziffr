@@ -39,7 +39,7 @@ curl -fsSL https://github.com/ziffr/ziffr/releases/latest/download/install.sh | 
 | `rest` | PostgREST, which Ziffr's core reads and writes through | inside only |
 | `init` | Makes the keys on the first start, then on every start writes each service a settings file only that service can read, then stops | — |
 | `migrate` | Applies new migrations on every start and fills in the demo the first time, then stops | — |
-| `clock` | Calls the jobs: Workflows every hour, emails due every five minutes, the demo's seed nightly (every 15 minutes where visitors may change it); with the two Usage Feed keys set, also starts the Usage Feed daily at 05:00 UTC | — |
+| `clock` | Calls the jobs: Workflows every hour, emails due every five minutes, the demo's seed nightly (every 15 minutes where visitors may change it), the Showcase jobs every 15 seconds where `ZIFFR_SHOWCASES` is on (a bare 404, and no log line, where it is not); with the two Usage Feed keys set, also starts the Usage Feed daily at 05:00 UTC | — |
 | `mail` | Mailpit: catches every email while no mail server is set. Anyone with a shell on the machine can read it, so on a server set a mail server before anyone else signs in | 127.0.0.1:8025 |
 
 ## Settings
@@ -95,6 +95,8 @@ services:
 ```
 
 **The client address behind two proxies.** Caddy believes an `X-Forwarded-For` header only from proxies it is told to trust; from any other it replaces the header with the address it sees, which is your proxy's. Until Caddy trusts your proxy, `ZIFFR_PROXY_HOPS=2` finds no client address (the header has one entry) and every limit that counts by address (sign-in links, and the demo's limits) either skips it or refuses. Tell Caddy which proxy to trust by adding `servers { trusted_proxies static <your proxy's address or range> }` to the global block at the top of the Caddyfile (in `compose.yml`, under `configs: caddyfile`; keep it in a `compose.override.yml` that replaces that config, so it survives an upgrade), for example `trusted_proxies static 172.19.0.0/16` for a proxy in a Docker network, or `127.0.0.1/32` for one on this machine. Then Caddy keeps your proxy's header and adds its own entry, and `ZIFFR_PROXY_HOPS=2` is right. Do not use a range wider than your proxy: whoever it covers can claim any address. A public demo (`ZIFFR_DEMO_ONLY=1`) also needs `ZIFFR_DEMO_ADDRESS_KEY`, a secret of at least 32 characters (`openssl rand -hex 32`); where visitors may change the demo and no client address can be found, the server log says once every 15 minutes, `demo: no trusted client address: check ZIFFR_PROXY_HOPS`, and visitors' changes are refused as "The demo is busy".
+
+**The scheme behind a proxy.** The Showcase API refuses a key over plain HTTP, and it reads the scheme from the last entry of `X-Forwarded-Proto`. Your outer proxy must overwrite that header, not pass through what the caller sent, for example nginx `proxy_set_header X-Forwarded-Proto $scheme;`.
 
 Your proxy then forwards to `http://127.0.0.1:8930` (or `http://172.19.0.1:8930`). Do not put Caddy on your proxy's Docker network instead: Caddy finds the app, Auth and PostgREST by their short names (`app`, `auth`, `rest`), and a container of the same name on that network (Nginx Proxy Manager's is called `app`) would receive Ziffr's requests.
 

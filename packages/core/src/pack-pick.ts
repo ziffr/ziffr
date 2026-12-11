@@ -32,7 +32,7 @@ export type MadeMetric = { slug: string; name: string };
 /** An installed Pack with the entries of its Metric Catalog. */
 export type PickPack = { installId: number; name: string; entries: PickEntry[] };
 /** What a pick made. */
-export type PickResult = { metrics: MadeMetric[]; targetsToSet: PackSetupResult["targetsToSet"]; tagsLeftOut: PackSetupResult["tagsLeftOut"] };
+export type PickResult = { metrics: MadeMetric[]; targetsToSet: PackSetupResult["targetsToSet"]; tagsLeftOut: PackSetupResult["tagsLeftOut"]; otherNamesLeftOut: PackSetupResult["otherNamesLeftOut"] };
 
 /** The Metrics made from each catalog entry, by the entry's id: only those of `metrics` the actor sees. */
 async function madeFrom(actor: Actor, metrics: Metric[]): Promise<Map<number, MadeMetric[]>> {
@@ -96,7 +96,7 @@ export async function pickPackMetrics(actor: Actor, installId: number, keys: str
   const confirmed = new Set(again);
   const unasked = b.metrics.filter((m) => had.has(Number(m.entry.id)) && !confirmed.has(m.entry.pack_key));
   if (unasked.length) throw new Error(`Already made: ${unasked.map((m) => m.name).join(", ")}. Confirm that you want a second one, then make them.`);
-  const done: Progress = { workflows: new Map(), metrics: new Map(), dashboards: new Map(), shares: 0, widgets: 0, totals: 0, messages: 0, tagsLeftOut: [] };
+  const done: Progress = { workflows: new Map(), metrics: new Map(), dashboards: new Map(), shares: 0, widgets: 0, totals: 0, messages: 0, tagsLeftOut: [], otherNamesLeftOut: [] };
   try {
     await makeMetrics(actor, b, b.metrics, { made: async () => {} }, done);
   } catch (e) {
@@ -104,5 +104,5 @@ export async function pickPackMetrics(actor: Actor, installId: number, keys: str
   }
   await audit(actor, { kind: "pack.set_up", object: { type: "pack", id: p.install.id, name: p.install.name }, details: { version: p.install.version, metrics: done.metrics.size, dashboard: false, workflow: false, picked: true } });
   const made = [...done.metrics.values()];
-  return { metrics: made.map(({ slug, name }) => ({ slug, name })), targetsToSet: targetsToSet(p.entries.values(), made), tagsLeftOut: done.tagsLeftOut };
+  return { metrics: made.map(({ slug, name }) => ({ slug, name })), targetsToSet: targetsToSet(p.entries.values(), made), tagsLeftOut: done.tagsLeftOut, otherNamesLeftOut: done.otherNamesLeftOut };
 }

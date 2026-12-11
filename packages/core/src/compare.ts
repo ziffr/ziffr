@@ -1,7 +1,7 @@
 // The comparison engine (GLOSSARY: Comparison, Attainment, Aggregation). Pure: no server or React code,
 // so dashboards, decks, the Metric page, History and the PowerPoint export all compute the same numbers.
 import { combines, latestOfEach, seriesBy, valueOver, type DisplayPoint, type Resolver } from "./display-periods";
-import { periodEnd, periodLabel, periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
+import { countDay, periodEnd, periodLabel, periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
 import type { Metric, Period, Point } from "./types";
 import { compactValue, formatNumber, formatPercent } from "./format";
 import type { NumberStyle } from "./number-style";
@@ -84,12 +84,12 @@ export function compare(metric: Metric, resolve: Resolver, opts: { keys?: Compar
     } else {
       if (!combinable) return { ...base, available: false, reason: `${metric.name} does not combine into longer periods` };
       const g = grain!;
-      const gStart = periodStart(last.period, g, ys);
+      const gStart = periodStart(countDay(last.period, P), g, ys);
       let s: string;
       let points: DisplayPoint[];
       if (opts.full) {
-        // Last complete span vs the one before: the span the latest period ends is complete, one ending later is not.
-        const complete = periodEnd(gStart, g) <= periodEnd(last.period, P);
+        // Last complete span vs the one before: the span is complete once the next Metric period counts in a later one (a week counts by most of its days).
+        const complete = periodStart(countDay(shiftPeriod(last.period, P, 1), P), g, ys) > gStart;
         s = complete ? gStart : shiftPeriod(gStart, g, -1);
         cur = [firstIn(s), lastBy(periodEnd(s, g))];
         const r = seriesBy(metric, resolve, g, { yearStart: ys, today: shiftPeriod(last.period, P, 1) });
@@ -105,7 +105,7 @@ export function compare(metric: Metric, resolve: Resolver, opts: { keys?: Compar
         points = r.points;
       }
       const ps = shiftPeriod(s, g, -1);
-      prev = [firstIn(ps), lastBy(opts.full ? periodEnd(ps, g) : shiftPeriod(last.period, g, -1))];
+      prev = [firstIn(ps), lastBy(opts.full ? periodEnd(ps, g) : shiftPeriod(countDay(last.period, P), g, -1))];
       const at = (start: string) => points.find((p) => p.period === start)?.value;
       return result(base, at(s), at(ps), cur, prev);
     }
@@ -116,16 +116,20 @@ export function compare(metric: Metric, resolve: Resolver, opts: { keys?: Compar
   // A span named by the Metric periods it counts: from the first that starts in it to the one its cut falls in, so a
   // weekly Metric's month reads "Week of 2 Nov to Week of 30 Nov", never a week starting on the 1st.
   function firstIn(start: string): string {
-    const p = periodStart(start, P, ys);
-    return p === start ? p : shiftPeriod(p, P, 1);
+    // A week is counted in the span holding most of its days (spec 0108 rule 7): the first one is the one whose fourth day is on or after the start.
+    const lo = P === "week" ? shiftPeriod(start, "day", -3) : start;
+    const p = periodStart(lo, P, ys);
+    return p >= lo ? p : shiftPeriod(p, P, 1);
   }
   function lastBy(day: string): string {
-    return periodStart(day, P, ys);
+    return periodStart(P === "week" ? shiftPeriod(day, "day", -3) : day, P, ys);
   }
 
   function result(base: { key: CompareKey; label: string }, current: number | undefined, previous: number | undefined, cur: [string, string], prev: [string, string]): Comparison {
+    // A span with no Metric period counted in it up to the cut (the week of 30 Nov counts in December, so November has none by then) is named by its first period only.
+    const named = (r: [string, string]) => spanLabel(r[0], r[1] < r[0] ? r[0] : r[1], P, ys);
     if (current === undefined || previous === undefined) {
-      return { ...base, available: false, reason: previous === undefined ? "No values for the earlier span" : "Incomplete values for this span", currentSpan: spanLabel(cur[0], cur[1], P, ys), previousSpan: spanLabel(prev[0], prev[1], P, ys) };
+      return { ...base, available: false, reason: previous === undefined ? "No values for the earlier span" : "Incomplete values for this span", currentSpan: named(cur), previousSpan: named(prev) };
     }
     // Exact on the values' text, as the aggregations are (spec 0022): 0.3 against 0.1 is a change of 0.2 and +200 %.
     const abs = difference(current, previous);

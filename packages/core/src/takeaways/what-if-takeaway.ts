@@ -26,7 +26,7 @@ import { answerTakeaway, footerText, listOf, refusalTakeaway, wideRefusal, sayIn
 import type { CaseKey, Slots } from "./wording";
 
 /** What a row of the picture is: a value worked out from a formula (no range), estimated with a range, estimated with only a point
- * (outside what was seen: a guess), one whose direction cannot be told from chance, or one nothing can be said of. */
+ * (outside what was seen: a guess), one whose direction cannot be told from these numbers, or one nothing can be said of. */
 export type WhatIfKind = "worked-out" | "estimated" | "guess" | "unclear" | "refused";
 
 /** One Metric a change reaches, in the numbers the picture draws (a bar, with a band only where estimated) and the sentence it is said in. */
@@ -94,7 +94,7 @@ export function whatIfTakeaway(start: Metric, metrics: Metric[], result: WhatIf,
     const strengthText = strengthWordIn(lowest, ctx);
     cautions.push(...lines(r.verdict, ctx).cautions);
     numbers.push({ label: text("numbers-rests-on", ctx, { name: r.name }), text: formatNumber(r.coefficients, 0, ctx.style) });
-    // Strong links whose effects cancel are said as that, with the range; a link that cannot be told from chance is said as that.
+    // Strong links whose effects cancel are said as that, with the range; a link that cannot be told from these numbers is said as that.
     if (lowest !== "cant-tell" && r.effect === 0) return { ...base, kind: "estimated", effect: 0, lo: r.lo, hi: r.hi, strength: lowest, strengthText, sentence: text("whatif-row-cancel", ctx, { name: r.name, through }) };
     if (lowest === "cant-tell") return { ...base, kind: "unclear", effect: null, lo: null, hi: null, strength: "cant-tell", strengthText: strengthWordIn("cant-tell", ctx), sentence: text("whatif-row-unclear", ctx, { name: r.name, start: start.name, through }) };
     // Stryker disable next-line EqualityOperator: an estimated effect of exactly 0 is said as cancelling before this
@@ -117,8 +117,9 @@ export function whatIfTakeaway(start: Metric, metrics: Metric[], result: WhatIf,
       const kinds = beyonds.map((o) => (o.change ? (o.side === "above" ? "whatif-beyond-rise" : "whatif-beyond-fall") : o.side === "above" ? "whatif-beyond-above" : "whatif-beyond-below") as CaseKey);
       const outside = [...outs.map((o) => outsideText(o, metricOf(o.name), span, ctx)), ...beyonds.map((o, i) => text(kinds[i], ctx, { name: o.name, limit: written(metricOf(o.name), limitOf(o), ctx), span }))].join(". ");
       for (const o of [...outs, ...beyonds]) figures.push(figure(o.name, limitOf(o), written(metricOf(o.name), limitOf(o), ctx)));
-      if (r.noRange) return { ...base, kind: "guess", effect: r.effect, lo: null, hi: null, strength: lowest, strengthText, sentence: text("whatif-row-norange", ctx, { name: r.name, moves, effect: shown, through }) };
-      return { ...base, kind: "guess", effect: r.effect, lo: null, hi: null, strength: lowest, strengthText, sentence: text("whatif-row-guess", ctx, { name: r.name, moves, effect: shown, through, outside }) };
+      // A value outside what has been seen is a guess with no range, so no strength word is given either (it would read as a claim the data cannot back).
+      if (r.noRange) return { ...base, kind: "guess", effect: r.effect, lo: null, hi: null, strength: null, strengthText: null, sentence: text("whatif-row-norange", ctx, { name: r.name, moves, effect: shown, through }) };
+      return { ...base, kind: "guess", effect: r.effect, lo: null, hi: null, strength: null, strengthText: null, sentence: text("whatif-row-guess", ctx, { name: r.name, moves, effect: shown, through, outside }) };
     }
     const top = hi as number;
     // Where the range reaches 0 or crosses it, each end says which way it goes; else both are sizes in the direction of the effect.
@@ -147,8 +148,9 @@ export function whatIfTakeaway(start: Metric, metrics: Metric[], result: WhatIf,
   const headline = text(result.percent === null ? "whatif-headline" : "whatif-headline-percent", ctx, slots);
   if (result.percent !== null && !/[1-9]/.test(slots.pct)) return { ...refusalTakeaway(method, [`${start.name}: ${text("refuse-what-if-small", ctx)}`]), rows: [] };
   if (result.percent !== null) figures.push(figure(`${start.name} %`, Math.abs(result.percent), slots.pct));
-  // The weakest of every estimated row, one that cannot be told from chance included.
-  const strength = WEAKEST.find((w) => rows.some((r) => r.strength === w)) ?? null;
+  // The weakest of every estimated row, one that cannot be told from these numbers included. A guess row has no word of its own, and the card must not read
+  // stronger than its weakest row: with any guess among the rows the card has no strength word either.
+  const strength = rows.some((r) => r.kind === "guess") ? null : (WEAKEST.find((w) => rows.some((r) => r.strength === w)) ?? null);
   const modes = new Set(fits.map((f) => f.basis));
   const basis = fits.length === 0 ? null : modes.size > 1 ? text("basis-what-if-mixed", ctx) : text(fits[0].basis === "changes" ? "basis-changes" : "basis-values", ctx);
   const distinct = [...new Set(cautions)];
@@ -169,7 +171,7 @@ export function whatIfTakeaway(start: Metric, metrics: Metric[], result: WhatIf,
     numbers,
     rows,
     // The change asked for and what each Metric it reaches does, in its own unit with its range, from the rows the sentences are written from: the Metrics are not on one scale, so each row has its own.
-    ...(ctx.charts ? { chart: [{ kind: "effects" as const, rows: [{ label: start.name, unit: chartUnit(start.name, start), effect: result.by, lo: null, hi: null, note: null }, ...said.map((r) => ({ label: r.name, unit: chartUnit(r.name, metricOf(r.name)), effect: r.effect, lo: r.lo, hi: r.hi, note: r.strengthText ?? text("numbers-kind-worked", ctx) }))] }] } : {}),
+    ...(ctx.charts ? { chart: [{ kind: "effects" as const, rows: [{ label: start.name, unit: chartUnit(start.name, start), effect: result.by, lo: null, hi: null, note: null }, ...said.map((r) => ({ label: r.name, unit: chartUnit(r.name, metricOf(r.name)), effect: r.effect, lo: r.lo, hi: r.hi, note: r.strengthText ?? text(r.kind === "guess" ? "numbers-kind-guess" : "numbers-kind-worked", ctx) }))] }] } : {}),
   };
 }
 
@@ -272,7 +274,7 @@ export function recipeNotes(o: { left: string[]; cutFirst: string[]; dropped: st
 /** "What if A changes?": `others` are the Metrics a person may see (nothing else is read or named), the history in `resolve`. The Metrics that
  * clearly moved with `start` (a straight line through each pair's history; a Derived Metric built from it is worked out exactly) are the
  * first step. Each Metric that moved with the first step is then fitted on `start` and the first-step Metrics that move it, so that the
- * effect of `start` direct and the effect through each one are told apart; a driver that cannot be told from chance is left out and the
+ * effect of `start` direct and the effect through each one are told apart; a driver that cannot be told from these numbers is left out and the
  * fit made again. The second step is what the Method follows from those links. */
 export function whatIfRecipe(start: Metric, change: WhatIfChange, others: Metric[], resolve: Resolver, opts: FitRecipeOptions, budget: number = WORK_BUDGET): WhatIfTakeaway {
   return withWork(() => whatIfRecipeWithin(start, change, others, resolve, opts), budget) ?? { ...refusalTakeaway(text("numbers-method-what-if", opts.ctx), [text("refuse-exact-work", opts.ctx)]), rows: [] };
@@ -318,8 +320,8 @@ function whatIfRecipeWithin(start: Metric, change: WhatIfChange, others: Metric[
   const worked = (t: Metric): Found | null => {
     const inputs = formulaInputs(t.formula!).map((s) => everyone.find((m) => m.slug === s));
     const have = inputs as Metric[];
-    // Its inputs are counted by its own period (`inputsProblem` says where they are not, or are Derived Metrics themselves).
-    const levels = inputs.some((m) => m === undefined) || t.total || usesPrevious(t.formula!) || usesTarget(t.formula!) || t.period !== span || inputsProblem(t, have) !== null ? null : levelsOf(have, series, last.period);
+    // Its inputs are counted by its own period (`inputsProblem` says where they are not, or are Derived Metrics themselves); one over a longer period than its inputs (spec 0108) has levels of its own, not of the inputs, so it is left to the fit.
+    const levels = inputs.some((m) => m === undefined) || t.total || usesPrevious(t.formula!) || usesTarget(t.formula!) || t.period !== span || have.some((m) => m.period !== t.period) || inputsProblem(t, have) !== null ? null : levelsOf(have, series, last.period);
     if (!levels) {
       left.add(t.name);
       return null;
@@ -357,8 +359,8 @@ function whatIfRecipeWithin(start: Metric, change: WhatIfChange, others: Metric[
     let f = fitOn(t, drivers);
     // Stryker disable next-line ArrayDeclaration: a fit that was refused has no driver to be clear, and the fit is made again only where it was made
     const clear = f.ok ? f.drivers.filter((d) => d.strength !== "cant-tell").map((d) => d.name) : [];
-    // A driver that cannot be told from chance is left out and the fit made again, so that the one that matters is not hidden by it.
-    // Stryker disable next-line ConditionalExpression,LogicalOperator,EqualityOperator: the fit is made again only to leave out drivers that cannot be told from chance; made again with all of them, or with none, it is the same fit or one that is refused
+    // A driver that cannot be told from these numbers is left out and the fit made again, so that the one that matters is not hidden by it.
+    // Stryker disable next-line ConditionalExpression,LogicalOperator,EqualityOperator: the fit is made again only to leave out drivers that cannot be told from these numbers; made again with all of them, or with none, it is the same fit or one that is refused
     if (f.ok && clear.length > 0 && clear.length < f.drivers.length) f = fitOn(t, drivers.filter((m) => clear.includes(m.name)));
     // Stryker disable next-line MethodExpression: after the fit is made again its drivers are all clear or all unclear, so `some` and `every` say the same
     return f.ok && f.drivers.some((d) => d.strength !== "cant-tell") ? estimated(t, f) : null;

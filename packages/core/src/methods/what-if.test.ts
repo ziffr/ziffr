@@ -769,7 +769,7 @@ describe("every check on what is handed over, one at a time (so that none can be
     const [r] = reachedOf(whatIf(input(asFit(two))));
     expect(r.through).toEqual([]);
   });
-  it("is as weak as the weakest, and a caution lowers only a strong word: a link that cannot be told from chance stays that", () => {
+  it("is as weak as the weakest, and a caution lowers only a strong word: a link that cannot be told from these numbers stays that", () => {
     const noise = link("B", w.d, [{ name: "A", x: w.b.map((v) => v * 0 + (v % 7)) }]);
     const cautious: FitLink = { kind: "fit", fit: { ...noise.fit, verdict: { refusals: [], switches: [], cautions: [{ case: "caution-spread", slots: {} }] } } };
     const [r] = reachedOf(run([cautious], 1, 50));

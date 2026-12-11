@@ -18,6 +18,8 @@ import { recordVersion } from "./versions";
 import { tagMetricFromEntry } from "./pack-tags";
 import { deliverPrompt, type PromptOutcome } from "./deliveries";
 import { audit } from "./audit-log";
+import { cleanAllowedRange, rangeOf } from "./allowed-range";
+import { assertRangeFitsTargets, assertTargetRangeInside, assertTargetSeriesInside } from "./allowed-range-check";
 import { formulaInputs } from "./formula";
 import { widgetMetricIds } from "./widget-metrics";
 import { allDeckMetricIds } from "./visibility";
@@ -40,7 +42,8 @@ import { DemoTextRefused, inDemoVisit, visitorOptionalText, visitorText } from "
 import { visitorMembersOnly, visitorNumber, visitorSeries, visitorSlug } from "./demo-visitor-metrics";
 import { DEMO_METRIC_WORDS } from "./demo-words";
 import { calculationNoteFrom } from "./calculation-note";
-import { cleanOtherNames, otherNamesFrom, storedOtherNames } from "./other-names";
+import { cleanOtherNames, otherNameKey, OTHER_NAMES_MAX, otherNamesFrom, storedOtherNames } from "./other-names";
+import { otherNamesFromEntry, releaseKitWords } from "./pack-other-names";
 import { REMOVED_BEFORE_SENT } from "./asked-message";
 
 const FORMATS: Format[] = ["number", "currency", "percent"];
@@ -114,7 +117,7 @@ export class TooManyMetrics extends Error {
 /** Creates a Metric owned by the actor, with a random Token and a first Prompt for each submitter. Guests create
  * nothing; every field is checked against what Ziffr knows, never passed through. `accessKeyId` names the key a
  * program created it with (spec 0003); the database then holds the key to its daily limit. */
-export async function createMetric(actor: Actor, input: MetricInput, effects: MetricEffects = metricEffects, origin: { accessKeyId?: number } = {}): Promise<{ id: number; slug: string; submitters: number; asked: FirstAsk[]; tagsLeftOut: string[] }> {
+export async function createMetric(actor: Actor, input: MetricInput, effects: MetricEffects = metricEffects, origin: { accessKeyId?: number } = {}): Promise<{ id: number; slug: string; submitters: number; asked: FirstAsk[]; tagsLeftOut: string[]; otherNamesLeftOut: string[]; otherNamesHidden: number }> {
   assertCan(actor, "create");
   // A visitor of the demo (spec 0051, ticket 11): every text passes the text rules, the people asked are the demo's made-up Members, no
   // Workflow takes the Metric (the showcase Workflow's period stays as it is), and a target is a reasonable number. Nothing outside a visit.
@@ -126,7 +129,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   visitorNumber(actor, numOrNull(input.targetMax));
   const description = String(visitorOptionalText(actor, String(input.description ?? ""), "description"));
   const note = calculationNoteFrom(visitorOptionalText(actor, String(input.calculationNote ?? ""), "description"));
-  const otherNames = storedOtherNames(otherNamesSent(actor, input.otherNames, name));
+  const ownOtherNames = otherNamesSent(actor, input.otherNames, name);
   const unitText = input.unit === undefined ? undefined : String(visitorOptionalText(actor, String(input.unit ?? ""), "name"));
   if (inDemoVisit(actor) && numOrNull(input.workflowId) !== null) throw new DemoTextRefused(DEMO_METRIC_WORDS.workflow);
   await assertSubmittersIn(actor, submitters);
@@ -137,8 +140,11 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   const original = duplicateOf === null ? null : await duplicable(actor, duplicateOf);
   // A catalog entry is named only when this Workspace has it: one every Workspace has, or its own from a Pack.
   const catalogId = original ? null : numOrNull(input.fromCatalogId);
-  const fromCatalog = catalogId === null ? null : (await db().from("catalog_metrics").select("id, workspace_id, tags").eq("id", catalogId).maybeSingle()).data;
+  const fromCatalog = catalogId === null ? null : (await db().from("catalog_metrics").select("id, workspace_id, tags, other_names").eq("id", catalogId).maybeSingle()).data;
   const fromCatalogId = fromCatalog && (fromCatalog.workspace_id === null || fromCatalog.workspace_id === actor.workspaceId) ? catalogId : null;
+  // The words a Pack's author gave the entry (#2507): taken unless another Metric of the Workspace answers to them already.
+  const fromEntry = fromCatalog && fromCatalogId !== null ? await otherNamesFromEntry(actor, name, fromCatalog.other_names) : { names: [], leftOut: [], hidden: 0 };
+  const otherNames = storedOtherNames([...ownOtherNames, ...fromEntry.names.filter((n) => !ownOtherNames.some((o) => otherNameKey(o) === otherNameKey(n)))].slice(0, OTHER_NAMES_MAX));
   let slug = slugify(name) || "metric";
   if (inDemoVisit(actor)) slug = visitorSlug(slug, randomBytes(3).toString("hex"));
   // `offered` and `new` are routes under /metrics (an offered Metric page, the new-Metric form): a Metric never takes them as its slug (a visitor's slug already carries a suffix).
@@ -183,6 +189,8 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
     workflow_id: workflowId,
     access_key_id: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null,
   }).select("id, slug, from_catalog_id").single();
+  // A Metric that was not made gives back the words a kit claimed for it.
+  if (error || !metric) await releaseKitWords(actor, fromEntry.names);
   if (error?.code === "ZF429") throw new TooManyMetrics();
   if (error?.code === "ZF430") throw new Error(trialLimitMessage("ZF430")!);
   const reached = await limitReachedFrom(error, actor.workspaceId);
@@ -207,7 +215,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   // A Metric made from a Pack's entry gets the entry's Tags; a limit leaves words out and says which (spec 0038).
   const tagsLeftOut = fromCatalog && fromCatalogId !== null ? await tagMetricFromEntry(actor, metric.id, fromCatalog.tags) : [];
   track(actor, "metric_created", { how: origin.accessKeyId ? "access_key" : "app" });
-  return { id: metric.id, slug: metric.slug, submitters: submitters.length, asked, tagsLeftOut };
+  return { id: metric.id, slug: metric.slug, submitters: submitters.length, asked, tagsLeftOut, otherNamesLeftOut: fromEntry.leftOut, otherNamesHidden: fromEntry.hidden };
 }
 
 /** What a duplicate of a Metric starts from (GLOSSARY: Metric Description): its description, Workflow and Submitters. */
@@ -400,6 +408,8 @@ export async function editableMetric(actor: Actor, metricId: number, what = "it"
 async function upsertSeries(ws: string, metricId: number, kind: "target" | "projection", rows: { period: string; value: number }[], note: string) {
   const ok = [...new Map(rows.map((r) => [r.period, r])).values()];
   if (ok.length) {
+    // A Target outside the Allowed range is refused before anything is written (spec 0107).
+    await assertTargetSeriesInside(ws, metricId, kind, ok.map((r) => r.value));
     const { error } = await db().rpc("set_series_values", { p_metric: metricId, p_kind: kind, p_saves: await sealedSeriesSaves(ws, metricId, kind, ok), p_removes: [], p_note: String(note ?? "").slice(0, 120) });
     if (error) throw new Error("The series could not be saved.");
   }
@@ -562,6 +572,8 @@ export type MetricDetails = {
   otherNames?: string[];
   unit?: string; unitPosition?: string; format?: string; decimals?: number; period?: string; submissionRule?: string;
   polarity?: string; aggregation?: string; targetMin?: number | null; targetMax?: number | null;
+  /** The lowest and highest value it can hold (GLOSSARY: Allowed range; spec 0107): null takes an end away. Only its owner sets or changes them. */
+  allowedMin?: number | null; allowedMax?: number | null;
   /** "ratio" or "distance" for an Attainment method of its own; null (or anything else) follows the Workspace. */
   attainmentMethod?: string | null;
   /** When it asks for a Value Note (spec 0064). Refused for a Derived Metric or Total, which nobody sends values. */
@@ -609,6 +621,23 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
   if (p.targetMin !== undefined) update.target_min = numOrNull(p.targetMin);
   if (p.targetMax !== undefined) update.target_max = numOrNull(p.targetMax);
   if (p.attainmentMethod !== undefined) update.attainment_method = methodOrNull(p.attainmentMethod);
+  // The Allowed range (spec 0107) is the Metric Owner's alone: an Editor changes the description and the targets, not what the Metric can hold.
+  // Ends sent back as they are (the form sends every field) change nothing and ask nothing.
+  const rangeNow = rangeOf(m);
+  let rangeNext = rangeNow;
+  if (p.allowedMin !== undefined || p.allowedMax !== undefined) {
+    const sent = cleanAllowedRange(p.allowedMin !== undefined ? p.allowedMin : rangeNow.min, p.allowedMax !== undefined ? p.allowedMax : rangeNow.max);
+    if (sent.problem !== undefined) throw new Refused(sent.problem);
+    if (sent.range.min !== rangeNow.min || sent.range.max !== rangeNow.max) {
+      if (m.owner_id !== actor.personId) throw new Forbidden("Only the Metric's owner sets or changes its allowed range.");
+      if (takesNoValues(m)) throw new Refused("A Derived Metric or Total has no allowed range: nobody sends it values.");
+      visitorNumber(actor, sent.range.min);
+      visitorNumber(actor, sent.range.max);
+      rangeNext = sent.range;
+      update.allowed_min = sent.range.min;
+      update.allowed_max = sent.range.max;
+    }
+  }
   if (p.askNote !== undefined && p.askNote !== m.ask_note) {
     if (!isAskNote(p.askNote)) throw new Refused(`${ASK_NOTE_SETTING} takes ${ASK_NOTE.join(", ")}.`);
     if (takesNoValues(m)) throw new Refused("Nobody sends this Metric values, so it never asks for a note.");
@@ -617,6 +646,9 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
   const lo = (update.target_min ?? m.target_min) as number | null;
   const hi = (update.target_max ?? m.target_max) as number | null;
   if (lo !== null && hi !== null && Number(lo) > Number(hi)) throw new Error("The lower target is above the upper one.");
+  // An expected value cannot lie outside what the Metric can hold: a Target Range and every Target Series value stay inside (spec 0107).
+  if (rangeNext !== rangeNow || "target_min" in update || "target_max" in update) assertTargetRangeInside(rangeNext, lo === null ? null : Number(lo), hi === null ? null : Number(hi));
+  if (rangeNext !== rangeNow) await assertRangeFitsTargets(ws, m, rangeNext);
   if (p.period !== undefined && p.period !== m.period) {
     const period = pick(p.period, PERIODS, m.period);
     const [{ count }, { count: series }] = await Promise.all([
@@ -637,6 +669,7 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
   const { error } = await db().from("metrics").update(await sealedPatch("metrics", ws, metricId, update)).eq("id", metricId).eq("workspace_id", ws);
   if (error) throw new Error("The change could not be saved.");
   await recordVersion("metric", metricId, actor.personId, { message: changeMessage(m, update) });
+  if (rangeNext !== rangeNow) await audit(actor, { kind: "metric.allowed_range_changed", object: { type: "metric", id: metricId, name: String(update.name ?? m.name) }, details: { from_lowest: rangeNow.min, from_highest: rangeNow.max, to_lowest: rangeNext.min, to_highest: rangeNext.max } });
 }
 
 // A Derived Metric and a Total are computed: nobody sends them values, so they have no **Ask for a note**.
@@ -671,7 +704,8 @@ export async function setAskNote(actor: Actor, metricIds: unknown, askNote: unkn
 function changeMessage(before: Record<string, unknown>, update: Record<string, unknown>): string {
   // The edit form sends every field, so only the ones that differ count. The Calculation Note and the Other Names are in
   // the update only when they changed.
-  const other = Object.entries(update).some(([k, v]) => k !== "calculation_note" && k !== "other_names" && String(v ?? "") !== String(before[k] ?? ""));
+  const other = Object.entries(update).some(([k, v]) => k !== "calculation_note" && k !== "other_names" && !k.startsWith("allowed_") && String(v ?? "") !== String(before[k] ?? ""));
+  if (!other && !("calculation_note" in update) && !("other_names" in update) && ("allowed_min" in update || "allowed_max" in update)) return "Changed its allowed range";
   if ("calculation_note" in update) return other ? "Changed how it is calculated and its description" : "Changed how it is calculated";
   return "other_names" in update && !other ? "Changed its other names" : "Changed its description";
 }

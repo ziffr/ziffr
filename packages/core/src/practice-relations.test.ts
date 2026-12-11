@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MADE_UP_LEVELS, MADE_UP_SHARES, madeUpLevel, madeUpOf, madeUpPackId, madeUpRelatives, madeUpTargetsOf, madeUpUntil, type MadeUpMember, type MadeUpSet } from "./practice-relations";
 import { madeUpPeriods } from "./practice-numbers";
-import { JANUARY, periodStart } from "./periods";
+import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { repoFile } from "./test/repo-file";
 import type { YearStart } from "./types";
 
@@ -50,7 +50,7 @@ function weeks(set: MadeUpSet, people: string[]) {
   return people.flatMap((person) => {
     const [commit, best, closed, pipeline] = ["commit", "best-case", "closed-quarter", "pipeline"].map((k) => of(set, k, person));
     return [...commit!.values.keys()].sort().map((week) => ({
-      person, week, quarter: periodStart(week, "quarter", set.yearStart), quota: commit!.targets.get(week)!,
+      person, week, quarter: periodStart(shiftPeriod(week, "day", 3), "quarter", set.yearStart), quota: commit!.targets.get(week)!,
       commit: commit!.values.get(week)!, best: best!.values.get(week)!, closed: closed!.values.get(week)!, pipeline: pipeline!.values.get(week)!,
     }));
   });
@@ -91,7 +91,7 @@ describe("a made-up sales forecast", () => {
       expect(targets.at(-1)![0]).toBe("2026-12-28");
       const quarters = new Map<string, Set<number>>();
       for (const [week, quota] of targets) {
-        const q = periodStart(week, "quarter", JANUARY);
+        const q = periodStart(shiftPeriod(week, "day", 3), "quarter", JANUARY);
         quarters.set(q, (quarters.get(q) ?? new Set()).add(quota));
       }
       for (const [q, quotas] of quarters) expect([person, q, quotas.size]).toEqual([person, q, 1]);
@@ -171,7 +171,7 @@ describe("a made-up sales forecast whose Closed and Pipeline nobody is asked for
 
   it.each(DAYS)("on %s: the week of %s leaves room for the calls still to be sent after that of %s", (today, ended, before) => {
     const set = asSetUp(setOf(forecast, PEOPLE), today);
-    const sameQuarter = periodStart(ended, "quarter", JANUARY) === periodStart(before, "quarter", JANUARY);
+    const sameQuarter = periodStart(shiftPeriod(ended, "day", 3), "quarter", JANUARY) === periodStart(shiftPeriod(before, "day", 3), "quarter", JANUARY);
     for (const person of PEOPLE) {
       const closed = of(set, "closed-quarter", person).values;
       const pipeline = of(set, "pipeline", person).values.get(ended)!;
@@ -182,6 +182,15 @@ describe("a made-up sales forecast whose Closed and Pipeline nobody is asked for
       expect([person, now >= earlier, now <= Math.max(earlier, quota * 0.7) + 50]).toEqual([person, true, true]);
       // A Best case a quarter above quota still has its open deals in the Pipeline.
       expect([person, pipeline >= quota * 1.25 - now - 50]).toEqual([person, true]);
+    }
+  });
+
+  it("starts Closed this quarter again with the week whose Thursday is the quarter's first days (28 September 2026: Thursday 1 October)", () => {
+    const set = asSetUp(setOf(forecast, PEOPLE), TODAY);
+    for (const person of PEOPLE) {
+      const closed = of(set, "closed-quarter", person).values;
+      // The last week of the third quarter (21 September) ends high; the week of 28 September is the fourth quarter's first, and low.
+      expect([person, closed.get("2026-09-28")! < closed.get("2026-09-21")!, closed.get("2026-10-05")! >= closed.get("2026-09-28")!]).toEqual([person, true, true]);
     }
   });
 

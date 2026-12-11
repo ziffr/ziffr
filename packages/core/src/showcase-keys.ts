@@ -143,6 +143,19 @@ async function wrongKeyLimit(): Promise<number> {
   return Number.isInteger(n) && n >= 1 && n <= 1000 ? n : SHOWCASE_WRONG_KEYS_PER_HOUR;
 }
 
+/** Notes one wrong try against an address (a hash of it): the wait that Showcase Keys and Access Words share. Always returns null. */
+export function noteWrongTry(addressKey: string, limit: number): () => Promise<null> {
+  return async () => { await db().rpc("showcase_key_wrong", { p_address_key: addressKey, p_limit: limit }); return null; };
+}
+
+/** Whether this address is over its limit (not even looked at; the try renews the wait), and a function that notes one wrong try
+ * against it. Fails closed when the database cannot say. */
+export async function wrongTryGate(addressKey: string, limit: number): Promise<{ refused: boolean; noteWrong: () => Promise<null> }> {
+  const noteWrong = noteWrongTry(addressKey, limit);
+  const { data: blocked, error } = await db().rpc("showcase_key_blocked", { p_address_key: addressKey, p_limit: limit });
+  return { refused: Boolean(error) || blocked !== false, noteWrong };
+}
+
 /** Checks the secret a request sent as its bearer. Returns what the key stands for, or null, one answer, for everything else
  * (see the top of this file); it never throws and never says why. `address` is the connecting address the server's own proxy
  * wrote (installation-address.ts `connectingAddress`), for the limit on wrong keys: past 20 an hour (a rising wait: each further
@@ -153,10 +166,8 @@ export async function authenticateShowcaseKey(secret: unknown, opts: { address: 
     if (typeof opts?.address !== "string" || opts.address.length === 0) return null;
     const limit = await wrongKeyLimit();
     const addressKey = hashOf(`showcase-key-address:${opts.address.slice(0, 64)}`);
-    const noteWrong = async () => { await db().rpc("showcase_key_wrong", { p_address_key: addressKey, p_limit: limit }); return null; };
-    // Over the limit: not even looked at; the attempt renews the wait.
-    const { data: blocked, error: blockedError } = await db().rpc("showcase_key_blocked", { p_address_key: addressKey, p_limit: limit });
-    if (blockedError || blocked !== false) return await noteWrong();
+    const { refused, noteWrong } = await wrongTryGate(addressKey, limit);
+    if (refused) return await noteWrong();
     const m = typeof secret === "string" && secret.length <= 100 ? FORMAT.exec(secret) : null;
     // Always compared with something of the right size, so a missing key takes as long as a wrong one.
     const { data: k } = m ? await db().from("showcase_keys").select("id, partner_id, person_id, prefix, secret_hash, scopes, showcase_id, expires_at, revoked_at, showcases(name)").eq("prefix", m[1]).maybeSingle() : { data: null };
@@ -186,4 +197,9 @@ export async function authenticateShowcaseKey(secret: unknown, opts: { address: 
     // Any failure to ask is no.
     return null;
   }
+}
+
+/** Records in the Installation audit that a key was used with a write scope; a route calls it once the key is right AND holds the scope. */
+export async function noteShowcaseKeyWrite(auth: ShowcaseKeyAuth): Promise<void> {
+  await recordInstallationEvent(auth.personId, "showcase.key_used_write", auditWords(`${auth.partnerSlug}/${auth.prefix}`));
 }

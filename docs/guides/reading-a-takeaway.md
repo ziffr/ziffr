@@ -5,7 +5,7 @@ When Ziffr looks at your numbers (which Metrics move together, what a Metric is 
 ## What a Takeaway holds
 
 - **A sentence**, such as "Visits and Revenue tend to move together over 18 months (strong)."
-- **A strength word** in brackets: strong, moderate, weak, or can't tell from chance.
+- **A strength word** in brackets: strong, moderate, weak, or can't tell from these numbers.
 - **What it is based on**: how many months (or weeks, or days) it looked at, and whether it compared the numbers themselves or how much they changed from one period to the next.
 - **A plain line under the sentence and what it is based on** when something about your data makes the reading rough. This is a caution. The sentence always comes first.
 - **A footer**: for a link between Metrics, "This shows what has gone together, not what caused what."; for a forecast, "This carries the past forward; it is not a promise."; for a change point, "This shows when the numbers changed, not what made them change."; for a before-and-after look, "This compares what happened with where the earlier trend pointed; it does not show what made the difference."; for a value that is unusual for the time of year, "This compares the value with the earlier ones at this time of year; it does not show what made it differ." A Takeaway about one Metric's own values read as they are (what is usual, a share of a whole) or a sum worked out exactly has none.
@@ -18,7 +18,7 @@ When Ziffr looks at your numbers (which Metrics move together, what a Metric is 
 | **Strong** | The two clearly moved together, much more than luck would give. | Worth acting on, and worth asking why. |
 | **Moderate** | They moved together noticeably, but with a lot of other things going on. | Worth a look. Do not lean on it alone. |
 | **Weak** | A little of a link, which could be real or could be luck. | Treat it as a hint, not a finding. |
-| **Can't tell from chance** | What Ziffr sees is no clearer than what luck alone could produce. | Do not read anything into it. This is an answer too: it says there is nothing to see, or not enough to see it. |
+| **Can't tell from these numbers** | The recorded numbers are too few or too mixed to show a link either way. | Do not read anything into it. This is an answer too: it says there is nothing to see in these numbers, or not enough to see it. |
 
 The last word appears as often as the others, on purpose. Two numbers that happen to wander the same way for a while are common, and it is better to be told so than to be shown a number that looks meaningful.
 
@@ -26,14 +26,15 @@ A result that comes with a caution is never called strong, however close the num
 
 ## Growth removed
 
-Two Metrics that both grow over time, such as revenue and the number of employees, look closely related even when nothing links them. So where both grow in a clear trend, Ziffr compares how much each changed from one period to the next instead, and says "compared by change, growth removed". Two Metrics that only share a trend then come out as "can't tell from chance", which is the honest answer.
+Two Metrics that both grow over time, such as revenue and the number of employees, look closely related even when nothing links them. So where both grow in a clear trend, Ziffr compares how much each changed from one period to the next instead, and says "compared by change, growth removed". Two Metrics that only share a trend then come out as "can't tell from these numbers", which is the honest answer.
 
 ## A range, not a verdict
 
-Some Takeaways have no strength word, because they do not say whether two things go together. "After 1 Mar 2026, Signups ran about 12.0 % above where its trend pointed (likely between +8.1 % and +16.2 %; that range leaves out zero)." is a range. "Likely between" is the range the answer holds about four times in five. Read it like this:
+Some Takeaways have no strength word, because they do not say whether two things go together. "After 1 Mar 2026, Signups ran about 12.0 % above where its trend pointed (likely between +8.1 % and +16.2 %). That is further from the trend than its earlier ups and downs account for: a Metric with no change would be told this in about 1 case in 20." is a range with a claim. "Likely between" is the range the answer holds about four times in five; the claim rests on a stricter bar, the 95 % range. Read it like this:
 
 - **Both ends on the same side of zero** (both plus or both minus): the Metric did run away from its trend, by about that much. The Takeaway does not say why; other things may have changed on the same date.
-- **The range holds zero** (one end minus, one plus): the Metric did not leave its path by more than the range allows. The sentence says "that range includes zero". The words say what the range is and do not call it a finding: with no real change, about 1 range in 5 still leaves out zero by chance.
+- **The numbers can't tell** (the sentence says "These numbers can't tell a change from its usual ups and downs, so no change is claimed"): the gap is too small against the earlier ups and downs for a claim, even where the printed range leaves out zero. A claim needs the stricter 95 % range to leave out zero, so a Metric with no change, whose ups and downs do not carry over from one period to the next, is told it changed about 1 time in 20. A small real step may be missed; the range still shows how large it may be. A Metric with a yearly pattern makes no claim before it has about 20 months of history before the date on a monthly Metric (12 quarters, 60 weeks).
+- **A Metric with a pattern through the year** (a peak every December, say) is set against the same months a year before, not against a straight line: "After 1 Nov 2026, Sales ran about 10.0 above where its change from a year before pointed". That is the gap to the same months a year before, less how much that gap had been growing or shrinking from year to year. The words say so, and no percentage is given. A daily Metric is set against the same day a week before, and says "a week before". It needs the same months a year earlier and at least three periods to go by; with less than that a pattern cannot be told from a change, so the Takeaway says "too little history to separate a yearly pattern from a change" and makes no claim. A pattern too faint to set against the year before gets a caution of its own and no claim either.
 - **A Metric set beside it**, one the change should not have touched, shows what ordinary ups and downs look like. If it moved too, the Takeaway says something else may have moved both.
 
 "Around March 2026, Signups changed: before, it went up 5 € a month; since, down 3 € a month" says on which date a Metric's level or trend changed. It is the date that fits best; nearby dates may fit almost as well. It is only said when the change stands out from what luck would give among all the dates that were tried; otherwise the Takeaway says nothing stands out.
@@ -59,9 +60,9 @@ Asking again, or choosing the method yourself, does not turn a refusal into a nu
 
 ## Likely between
 
-A forecast, a what-if and some other results give a range: "expected 150,461 € in September 2026 (likely between 144,969 € and 155,953 €)". The range is where the answer lands about four times in five if the past carries on. It is not a promise and not the worst case: about one time in five it is outside. A wide range says Ziffr is less sure; a range that does not change sign says the direction is clear even where the size is not.
+A forecast, a what-if and some other results give a range: "expected 150,461 € in September 2026 (likely between 144,969 € and 155,953 €)". The range is where the answer lands about four times in five if the past carries on: for a forecast it is read from how far the Method's own forecasts missed in the past, and measured on made-up series it holds 75 to 90 times in 100, up to 95 on a seasonal Metric of 36 months and a little more than 4 in 5 on short ones (on a series too short to count the misses it is the model's own, which can hold far more or far less). It is not a promise and not the worst case: about one time in five it is outside. A wide range says Ziffr is less sure; a range that does not change sign says the direction is clear even where the size is not. Where a range goes below 0 (or above 100 % for a percentage) although the Metric never has, a line says so ("The range goes below 0. Profit has never been below 0."): the range is not cut, because a Metric that has not been negative can still become so.
 
-Under a forecast, a line says how it did on the periods already known: "Over the last 12 months, the range for the next month would have held 10 of 12 times." The range is meant to hold about 10 of 12 times; a record far below that means it was often too narrow, so lean on it less.
+Under a forecast, a line says how it did on the periods already known: "Over the last 12 months, the model's own range for the next month would have held 10 of 12 times." The range is meant to hold about 10 of 12 times; a record far below that means it was often too narrow, so lean on it less.
 
 A chance such as "about 4 in 10" or "at least 19 in 20" is the same kind of reading: how much of the likely range is on the right side of the Target. It is as good as that record, not a prediction that the Metric will get there.
 

@@ -8,6 +8,7 @@
 // a Derived Metric (ticket #619): made with it, changed by its owner and Editors, same checks. Each change names the key: in the Metric's history, and in the note of each Target Series or Projection value.
 import { ASK_NOTE } from "./ask-note";
 import { openWorkflowRow } from "./workflow-rows";
+import { assertTargetSeriesInside } from "./allowed-range-check";
 import { assertScope, can, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { createDerivedMetric, setMetricFormula } from "./derived-metrics";
 import { describeMetric, toApi, type ApiFirstMessage, type ApiMetric, type ApiMetricDeletion, type ApiMetricDetail } from "./api";
@@ -495,6 +496,8 @@ export async function setSeriesWithKey(actor: Actor | KeyActor, slug: string, ki
   // The same right as on the Metric's page; then saves and removals are one database call, so a failure in either
   // leaves nothing written (ticket #215).
   await editableMetric(creator, metric.id as number, "targets and projections");
+  // A Target outside the Metric's Allowed range is refused before anything is written (spec 0107).
+  await assertTargetSeriesInside(actor.workspaceId, metric.id as number, kind, [...last.values()].filter((v): v is number => v !== null)).catch((e) => { throw e instanceof Refused ? new MetricChangeRefused(e.message) : e; });
   const { data, error } = await db().rpc("set_series_values", { p_metric: metric.id, p_kind: kind, p_saves: saves, p_removes: removes, p_note: note });
   if (error) throw new Error("The series could not be saved.");
   const row = (Array.isArray(data) ? data[0] : data) as { saved: number; removed: number } | null;

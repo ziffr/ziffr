@@ -1,0 +1,22 @@
+{
+  "name": "@ziffr/ee-peer-standing",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Peer standing, the Analysis Where does each stand? (spec 0097). Paid feature: Ziffr Business License, see ../LICENSE.",
+  "license": "SEE LICENSE IN ../LICENSE",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ziffr/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "typescript": "^5",
+    "vitest": "^4.1.12"
+  }
+}

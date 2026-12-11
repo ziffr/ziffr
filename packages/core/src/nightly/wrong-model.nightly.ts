@@ -2,7 +2,7 @@
 // docs/guides/how-we-know-the-numbers-are-right.md). Two things are measured, per Method, kind of series (sim.ts: random walks, carry-over,
 // season plus trend, heavy tails, series that cannot go below zero) and length (12, 24, 36, 60 periods):
 //  - the false-alarm rate: of pairs of Metrics that have nothing to do with each other (or one series with no change in it), how often the Method
-//    says there is something (a strength word other than "can't tell from chance"; a change point found). The rule is one in twenty: the ceiling is 7 %.
+//    says there is something (a strength word other than "can't tell from these numbers"; a change point found). The rule is one in twenty: the ceiling is 7 %.
 //  - the range coverage: how often the next values land inside the range the Method states as "likely between" (four in five), or the true gap
 //    of 0 inside the range of a "Did it work" on a series that did not change. Near 80 %: the band is in sim.ts (`coverageBand`).
 // It calls only the Methods' public functions, the ones the app calls. It is run by `pnpm --filter @ziffr/core test:nightly`, seeded (the seed is printed).

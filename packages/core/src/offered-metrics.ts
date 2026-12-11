@@ -21,6 +21,7 @@
 // Every refusal is the same `null`, whatever its reason (never offered, withdrawn, target not accepting, ended, refused), so
 // a member cannot tell which ids were once offered. The reason is not returned; nothing keyed to the source reaches the caller
 // (no slug, formula, input, Finding, Note, Share, Submitter, Workflow or Workspace Key).
+import { carriedRange } from "./allowed-range-carry";
 import { Forbidden, type Actor, type KeyActor } from "./actor";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
@@ -51,6 +52,9 @@ export type OfferedMetric = {
   polarity: Polarity;
   target_min: number | null;
   target_max: number | null;
+  /** The source Metric's Allowed range, read-only (the receiver cannot change it): present only for `member` and only when the Metric has one; never for `beyond`, a Derived Metric or a Total (spec 0107). */
+  allowed_min?: number | null;
+  allowed_max?: number | null;
   /** The name of the source Workspace. */
   source_workspace_name: string;
   /** The Metric Owner's name for `member`; null for `beyond` (outsiders read "Someone" unless a link shows names). */
@@ -199,6 +203,8 @@ async function carry(sourceId: string, sourceName: string, all: Metric[], served
     const data: OfferedMetric = {
       id: m.id, name: m.name, description: m.description ?? "", unit: m.unit, unit_position: m.unit_position, format: m.format, decimals: m.decimals,
       period: m.period, polarity: m.polarity, target_min: m.target_min, target_max: m.target_max,
+      // The range is for people inside the receiving Workspace only (AGENTS rule 3): outsiders (`beyond`, no owner name) get none.
+      ...(withOwner ? carriedRange(m) : {}),
       source_workspace_name: sourceName,
       owner_name: withOwner ? names.get(m.owner_id) ?? null : null,
       series: (series[m.slug] ?? []).filter((p) => final(p.period)).map((p) => ({ period: p.period, value: p.value })),

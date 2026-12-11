@@ -241,7 +241,7 @@ describe("a pair that has started moving together", () => {
   it("is not reported when the conditions of the scan are not met, whatever the chance", () => {
     expect(headsUpsFrom([row(1, 2, { full: win({ meets: false }) })], names(1, 2), ctx)).toEqual([]);
   });
-  it("is not reported when the strength words call it 'can't tell from chance', even where the correction would report it", () => {
+  it("is not reported when the strength words call it 'can't tell from these numbers', even where the correction would report it", () => {
     // 0.71 over about 4.5 effective pairs at the bar for 7 delays is far from clear of chance.
     expect(headsUpsFrom([row(1, 2, { full: win({ r: 0.71, nEff: 4.5 }) })], names(1, 2), ctx)).toEqual([]);
     expect(headsUpsFrom([row(1, 2, { full: win({ r: 0.71, nEff: 30 }) })], names(1, 2), ctx)).toHaveLength(1);

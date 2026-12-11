@@ -2,7 +2,7 @@
 
 One n8n workflow that reads a Notion database every morning and sends the numbers in it to Ziffr as the values of your Metrics. It is an [Automation Template](../../GLOSSARY.md): a file in this repository that you import into your own n8n. Ziffr never runs it, never reads your Notion and never holds your Notion login; the Feed Key it sends with lives in an n8n credential. It sends through a [Feed](../guides/feeds.md), the same way as the [Google Sheets](google-sheets-feed.md) and [Microsoft Excel](excel-feed.md) templates, and it is built on the same shared steps and tested by the same checks.
 
-**Tried against a real n8n and Notion account:** not tried against a real account yet. Whoever tries it first, please say so in the pull request.
+**Tried against a real n8n and Notion account:** yes, on 2026-12-11, with an n8n of the day and a Notion internal integration, against a test Workspace on next.ziffr.net: the database was read, rows became values, a second run recorded nothing twice for a Metric that overwrites. What the test showed about several rows of one month is under Limits.
 
 | File | Direction | What it does |
 |---|---|---|
@@ -19,6 +19,16 @@ Make a Notion database (a table) with these properties. The order does not matte
 | `period` | Date | Optional. The first day of the period the value is for, such as `2026-10-01`. Only the day is used; a time or an end date is dropped. Left empty, the value is for the current period. Use it to fill past months. |
 
 A row Ziffr would refuse (a name that is not a slug, a value that is not a number, a period that is not a day, the same Metric and period twice) is skipped, and the run's output says which row and why. At most 500 rows are read and sent in one run.
+
+## A database that already exists
+
+Leave the Settings empty and the properties are called `metric`, `value` and `period`. A database with its own property names keeps them: in the **Settings** node fill in any of these, all optional.
+
+| Setting | What it does |
+|---|---|
+| `Metric field`, `Value field`, `Period field` | The names of the properties to read instead of `metric`, `value` and `period`. |
+| `Metric map` | One JSON object that turns the words in the Metric property into Metric slugs, such as `{"Lead":"leads","Won":"deals-won"}`. A word without an entry that is itself a slug is used as it is; any other word skips the row and the run's output names the row and the word. |
+| `Period unit` | `day`, `week`, `month`, `quarter` or `year`: each date is moved to the first day of its unit (a week starts on Monday), so a date such as `2026-11-05` fills `2026-11-01` of a monthly Metric. |
 
 ## Set up
 
@@ -42,6 +52,8 @@ A row Ziffr would refuse (a name that is not a slug, a value that is not a numbe
 
 ## Limits
 
+- **One row a month for each Metric.** Two rows for the same Metric and the same period are not both sent: the first is sent and the other is skipped, and the run's output says so. A Metric that adds up its values (`add`) therefore does not get the sum of several rows of one month from this template; keep one row for each Metric and period, or add them up in Notion with a rollup or a formula and read that. (Tried 2026-12-11: two deals of November on a Metric that adds up recorded one of them.) Which one comes first is Notion's order, not yours.
+- **A change to a past month does not travel.** A past period that already has a value is never sent again, so changing a value in Notion for a month that is over does not change it in Ziffr (tried: 500 changed to 600, Ziffr kept 500). Correct it in Ziffr.
 - **Numbers only.** Text in the `value` property is not read as a number: use a Number property, or a Formula that returns one.
 - **One database.** For several, import the workflow again for each.
 - **500 rows a run.** Rows after the 500th are not read.

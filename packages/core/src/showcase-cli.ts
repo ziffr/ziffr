@@ -14,8 +14,9 @@ import { isInstallationAdmin } from "./installation-admins";
 import { showcasesAreOn } from "./showcase-switch";
 import { offersAreOn } from "./accepts-offers";
 import { makeShowcaseLink } from "./showcase-visit";
+import { listAccessWords, makeAccessWord, revokeAccessWord } from "./showcase-word";
 
-const USAGE = ["Usage:", "  showcase apply <folder> --as <admin email> [--id <id>]      build or update the Showcase", "  showcase reset <folder> --as <admin email> [--id <id>]      delete it, then build it again", "  showcase verify <folder> --as <admin email> [--id <id>] [--json] [--today <YYYY-MM-DD>]   read the live Showcase back and compare it with the file (changes nothing; exit 1 on any difference)", "  showcase run <folder> --as <admin email> [--id <id>] [--today <YYYY-MM-DD>] [--minutes 10]   check, build, verify, then print a visit link for every made-up person; stops at the first failure; no browser", "  showcase gate <folder> --as <admin email> [--id <id>] [--today <YYYY-MM-DD>]   run, then the browser check of the built app (scripts/showcase-conformance.mjs); the last step before a Showcase is shared; exit 1 on any difference", "  showcase doctor [--as <admin email>]   whether Showcases are on, the database is set, the admin is an Installation Admin, the versions", "  showcase teardown <folder> --as <admin email> [--id <id>]   delete its Workspaces and Organisation, nothing else", "  showcase signin <folder> <person> --as <admin email> [--workspace <slug>] [--minutes 10] [--id <id>]   print a one-time link that signs in as that made-up person (set ZIFFR_SITE_URL to the app's address)"];
+const USAGE = ["Usage:", "  showcase apply <folder> --as <admin email> [--id <id>]      build or update the Showcase", "  showcase reset <folder> --as <admin email> [--id <id>]      delete it, then build it again", "  showcase verify <folder> --as <admin email> [--id <id>] [--json] [--today <YYYY-MM-DD>]   read the live Showcase back and compare it with the file (changes nothing; exit 1 on any difference)", "  showcase run <folder> --as <admin email> [--id <id>] [--today <YYYY-MM-DD>] [--minutes 10]   check, build, verify, then print a visit link for every made-up person; stops at the first failure; no browser", "  showcase gate <folder> --as <admin email> [--id <id>] [--today <YYYY-MM-DD>]   run, then the browser check of the built app (scripts/showcase-conformance.mjs); the last step before a Showcase is shared; exit 1 on any difference", "  showcase doctor [--as <admin email>]   whether Showcases are on, the database is set, the admin is an Installation Admin, the versions", "  showcase teardown <folder> --as <admin email> [--id <id>]   delete its Workspaces and Organisation, nothing else", "  showcase signin <folder> <person> --as <admin email> [--workspace <slug>] [--minutes 10] [--id <id>]   print a one-time link that signs in as that made-up person (set ZIFFR_SITE_URL to the app's address)", "  showcase word <folder> <person> --as <admin email> --label <name> [--days 30] [--workspace <slug>] [--id <id>]   make an Access Word that opens the Showcase as that made-up person; printed once, kept nowhere", "  showcase words <folder> --as <admin email> [--id <id>]   list the Showcase's words (never the words themselves)", "  showcase revoke-word <folder> <word id> --as <admin email>   revoke a word at once; the visits it opened end"];
 
 /** The words after a flag, or undefined. */
 function flag(args: string[], name: string): string | undefined {
@@ -80,7 +81,7 @@ export async function runRunner(argv: string[]): Promise<{ out: string[]; code: 
   const [command, folder] = argv;
   const email = flag(argv, "--as");
   if (command === "doctor") return doctor(email);
-  if (!["apply", "reset", "teardown", "verify", "signin", "run", "gate"].includes(command ?? "") || !folder || !email || (command === "signin" && !argv[2]?.match(/^[a-z][a-z0-9-]{0,39}$/))) return { out: USAGE, code: 2 };
+  if (!["apply", "reset", "teardown", "verify", "signin", "run", "gate", "word", "words", "revoke-word"].includes(command ?? "") || !folder || !email || ((command === "signin" || command === "word") && !argv[2]?.match(/^[a-z][a-z0-9-]{0,39}$/)) || (command === "revoke-word" && !argv[2])) return { out: USAGE, code: 2 };
   const root = resolve(folder);
   const text = existsSync(join(root, "showcase.json")) ? readFileSync(join(root, "showcase.json"), "utf8") : null;
   if (text === null) return { out: [`${folder} has no showcase.json.`], code: 2 };
@@ -90,7 +91,15 @@ export async function runRunner(argv: string[]): Promise<{ out: string[]; code: 
   if (!me) return { out: [`No person has the address ${email}.`], code: 1 };
   const actor = { personId: me.id as string };
   try {
-    if (command === "signin") {
+    if (command === "words") {
+      const words = await listAccessWords(actor, showcase);
+      return { out: words.length ? words.map((w) => `${w.id}  ${w.revoked ? "revoked" : `until ${w.expiresAt}`}  ${w.label} (as ${w.person}, used ${w.uses} times${w.lastUsedAt ? `, last ${w.lastUsedAt}` : ""})`) : [`Showcase “${showcase}” has no Access Words.`], code: 0 };
+    }
+    if (command === "revoke-word") {
+      await revokeAccessWord(actor, String(argv[2]));
+      return { out: ["Revoked. The visits that word opened are over."], code: 0 };
+    }
+    if (command === "signin" || command === "word") {
       // The person is named as the file does (their id); the file says which address they were made with. Where two Workspaces of the
       // file have a person of that id, --workspace says which.
       const checked = checkShowcaseText(text, { readFile });
@@ -99,6 +108,11 @@ export async function runRunner(argv: string[]): Promise<{ out: string[]; code: 
       const found = checked.expanded.workspaces.flatMap((w) => (wanted === undefined || w.slug === wanted ? (w.people ?? []).filter((p) => p.id === argv[2]).map((p) => ({ slug: w.slug, email: p.email })) : []));
       if (found.length === 0) return { out: [`${argv[2]} is not a written-out person of ${wanted ? `Workspace ${wanted}` : "any Workspace"} in the file.`], code: 1 };
       if (found.length > 1) return { out: [`More than one Workspace has a person ${argv[2]}: add --workspace <${found.map((f) => f.slug).join("|")}>.`], code: 1 };
+      if (command === "word") {
+        const daysText = flag(argv, "--days");
+        const made = await makeAccessWord(actor, { showcase, workspaceSlug: found[0].slug, email: found[0].email.replace(/\.invalid$/i, `.${showcase}.invalid`), label: flag(argv, "--label") ?? "", ...(daysText === undefined ? {} : { days: Number(daysText) }) });
+        return { out: [made.word, `Opens “${showcase}” as ${made.person} in ${made.workspace} until ${made.expiresAt}. Shown once and kept nowhere: write it down now. Id for revoking: ${made.id}.`], code: 0 };
+      }
       const minutesText = flag(argv, "--minutes");
       const link = await makeShowcaseLink(actor, { showcase, workspaceSlug: found[0].slug, email: found[0].email.replace(/\.invalid$/i, `.${showcase}.invalid`), ...(minutesText === undefined ? {} : { minutes: Number(minutesText) }) });
       const site = (process.env.ZIFFR_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
