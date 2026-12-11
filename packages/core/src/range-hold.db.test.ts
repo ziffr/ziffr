@@ -7,7 +7,7 @@ import { setAllowedRange } from "./allowed-range-set";
 import { db } from "./db";
 import { share } from "./sharing";
 import { submitValue, type SubmissionEffects } from "./submissions";
-import { approve, onValue, sendBack } from "./workflow-engine";
+import { approve, moveApproval, onValue, sendBack } from "./workflow-engine";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
 import { createGroup, setGroupMember } from "./team";
 import { undoValue } from "./undo-value";
@@ -125,16 +125,53 @@ describe("a value outside the allowed range", () => {
     await db().from("shares").insert({ workspace_id: w.id, object_type: "metric", object_id: m.id, user_id: sara, role: "viewer" });
     expect(await recheckWorkspaceHeld(w.id)).toBe(1);
     expect((await task())[0].assignee_id).toBe(sara);
-    // A Group member: the Group holds a Share, eve joins and the second held period needs somebody who sees it.
-    await db().from("actions").update({ status: "closed" }).eq("metric_id", m.id).not("held_recording_id", "is", null);
-    const g = await createGroup(w.actor(sara), "Reviewers");
+  });
+
+  it("a person who qualifies only by joining a Group gets the task exactly then", async () => {
+    const { w, sara, ed, eve, m, send, task } = await setup();
+    await setAllowedRange(w.actor(sara), m.id, { min: 1, max: 5 });
+    await db().from("metrics").update({ owner_id: ed }).eq("id", m.id);
+    await db().from("memberships").update({ role: "member" }).eq("workspace_id", w.id).eq("user_id", sara);
+    await db().from("memberships").update({ role: "owner" }).eq("workspace_id", w.id).eq("user_id", eve);
+    const g = await createGroup(w.actor(eve, "owner"), "Reviewers");
     await db().from("shares").insert({ workspace_id: w.id, object_type: "metric", object_id: m.id, group_id: g, role: "viewer" });
-    await db().from("metrics").update({ owner_id: eve }).eq("id", m.id);
-    await send("8");
-    const before = (await task()).length;
-    await setGroupMember(w.actor(sara), g, eve, true);
-    expect(before).toBeGreaterThanOrEqual(0);
-    expect((await task()).length).toBeGreaterThanOrEqual(1);
+    await send("9");
+    expect((await task()).length).toBe(0);
+    await setGroupMember(w.actor(eve, "owner"), g, eve, true);
+    const t = await task();
+    expect(t.length).toBe(1);
+    expect(t[0].assignee_id).toBe(eve);
+  });
+
+  it("refuses a changed value, a double approve, a Guest, a bystander and the person who entered the value", async () => {
+    const { w, sara, gus, eve, m, send, task, state } = await setup();
+    await setAllowedRange(w.actor(sara), m.id, { min: 1, max: 5 });
+    await send("9");
+    const [t] = await task();
+    await expect(approve(w.id, t.id, gus)).rejects.toThrow();
+    await expect(approve(w.id, t.id, eve)).rejects.toThrow();
+    await db().from("observations").update({ entered_by: sara }).eq("metric_id", m.id);
+    await expect(approve(w.id, t.id, sara)).rejects.toThrow(/entered/);
+    await db().from("observations").update({ entered_by: null }).eq("metric_id", m.id);
+    await db().from("actions").update({ held_recording_id: 999999 }).eq("id", t.id);
+    await expect(approve(w.id, t.id, sara)).rejects.toThrow(/value changed/);
+    await db().from("actions").update({ held_recording_id: (await db().from("value_recordings").select("id").eq("metric_id", m.id).order("id", { ascending: false }).limit(1)).data![0].id }).eq("id", t.id);
+    await approve(w.id, t.id, sara);
+    await expect(approve(w.id, t.id, sara)).rejects.toThrow();
+    expect((await state())?.state).toBe("published");
+  });
+
+  it("closes the old task when a newer outside value has nobody who qualifies", async () => {
+    const { w, sara, m, send, task, state } = await setup();
+    await setAllowedRange(w.actor(sara), m.id, { min: 1, max: 5 });
+    await send("9");
+    expect((await task()).length).toBe(1);
+    // The Metric Owner sends the next value herself: nobody else sees the Metric.
+    const code = await w.token(m.id, sara);
+    await submitValue({ source: "web_form", sender: code, text: "8" }, effects());
+    expect((await task()).length).toBe(0);
+    expect((await state())?.state).toBe("approval");
+    expect((await state())?.approval_action_id).toBeNull();
   });
 });
 
@@ -182,6 +219,57 @@ describe("a Metric with a Workflow", () => {
     await setAllowedRange(w.actor(sara), m.id, { min: 1, max: 5 });
     await undoValue(w.actor(ed, "member"), { metric: m.slug, period: `${new Date().toISOString().slice(0, 8)}01` });
     expect((await state())?.state).toBe("approval");
+    expect((await state())?.held_for_range).toBe(true);
+    expect(await counted()).toBe(0);
+  });
+
+  it("an Away run or a hand-over never turns a range task into a Workflow task that publishes", async () => {
+    const { w, ed, m, ada, send, state, open } = await flow();
+    await send("9");
+    const [t] = await open();
+    await expect(moveApproval(w.id, t.id, ed, { kind: "away" })).rejects.toThrow();
+    await expect(moveApproval(w.id, t.id, ed, { kind: "handed_over", by: ada, holder: ada })).rejects.toThrow();
+    expect((await state())?.state).toBe("approval");
+    expect((await open()).length).toBe(1);
+  });
+
+  it("restores the hold and the task when the hand-back to the Workflow fails", async () => {
+    const { w, ada, send, state, open, counted } = await flow();
+    await send("9");
+    const [t] = await open();
+    const real = db();
+    let after = false;
+    const original = real.rpc.bind(real); const from = real.from.bind(real);
+    const spyRpc = vi.spyOn(real, "rpc").mockImplementation((async (...a: Parameters<typeof original>) => { const r = await original(...a); if (a[0] === "decide_range_hold") after = true; return r; }) as never);
+    const spyFrom = vi.spyOn(real, "from").mockImplementation(((table: string) => { if (after && table === "period_states") { after = false; throw new Error("injected"); } return from(table as never); }) as never);
+    await expect(approve(w.id, t.id, ada)).rejects.toThrow(/waits for approval again/);
+    spyFrom.mockRestore(); spyRpc.mockRestore();
+    expect((await state())?.held_for_range).toBe(true);
+    expect((await open()).length).toBe(1);
+    expect(await counted()).toBe(0);
+  });
+
+  it("rejects through the Workflow's Approver", async () => {
+    const { w, ada, send, state, open } = await flow();
+    await send("9");
+    const [t] = await open();
+    await sendBack(w.id, t.id, ada, "no");
+    expect((await state())?.state).toBe("submitted");
+    expect((await state())?.rejected).toBe(true);
+  });
+
+  it("an Undo whose range check fails still holds the restored value", async () => {
+    const { w, sara, ed, m, send, state, counted } = await setup();
+    await setAllowedRange(w.actor(sara), m.id, { min: 1, max: 10 });
+    await send("8");
+    await send("3");
+    await setAllowedRange(w.actor(sara), m.id, { min: 1, max: 5 });
+    const real = db(); const original = real.rpc.bind(real); const from = real.from.bind(real);
+    let after = false;
+    const spyRpc = vi.spyOn(real, "rpc").mockImplementation((async (...a: Parameters<typeof original>) => { const r = await original(...a); if (a[0] === "undo_value") after = true; return r; }) as never);
+    const spyFrom = vi.spyOn(real, "from").mockImplementation(((table: string) => { if (after && table === "metrics") { after = false; throw new Error("injected"); } return from(table as never); }) as never);
+    await undoValue(w.actor(ed, "member"), { metric: m.slug, period: `${new Date().toISOString().slice(0, 8)}01` });
+    spyFrom.mockRestore(); spyRpc.mockRestore();
     expect((await state())?.held_for_range).toBe(true);
     expect(await counted()).toBe(0);
   });

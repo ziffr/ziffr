@@ -19,7 +19,7 @@ import { visibleMetricIds } from "./access";
 import { getMetrics } from "./workspace-data";
 import type { Metric, Period, PeriodState, Workflow, WorkflowStep } from "./types";
 import { recordAudit } from "./audit-log";
-import { decideRangeTask, holdRestoredIfOutside, recheckWorkspaceHeld } from "./range-hold";
+import { decideRangeTask, holdRestoredIfOutside, recheckWorkspaceHeld, restoreHold } from "./range-hold";
 import { changeActionState, closeActions } from "./action-state";
 import { FROM_APP, queueWebhookEvent, type ChangeSource } from "./webhook-events";
 import { afterLock, runSendSnapshot } from "./send-snapshot";
@@ -549,7 +549,8 @@ async function announceRecorded(metricId: number, period: string): Promise<void>
  * Date is over: only a run after that day, or Close the period, takes it onward, with what follows a final value. */
 export async function rejudgeRestored(metricId: number, period: string, submitterId: string, opts: { withheld?: boolean } = {}): Promise<string[]> {
   // A restored value outside the Allowed range waits for that Approval again; the Workflow does not release it.
-  if (await holdRestoredIfOutside(metricId, period, submitterId)) return [];
+  const { data: wsRow } = await db().from("metrics").select("workspace_id").eq("id", metricId).maybeSingle();
+  if (wsRow && (await holdRestoredIfOutside(String(wsRow.workspace_id), metricId, period, submitterId))) return [];
   const state = await getState(metricId, period);
   // Without a Workflow nothing will take it onward, so the step below releases it.
   if (state?.state === "submitted" && state.so_far && (await metricCtx(metricId, period))) return [];
@@ -853,6 +854,8 @@ async function waitingApproval(ws: string, actionId: number) {
   const state = await getState(a.metric_id, a.period_start);
   const ctx = await metricCtx(a.metric_id, a.period_start);
   if (!ctx || ctx.ws !== ws || state?.state !== "approval" || state.approval_action_id !== actionId || state.approval_step === null) return null;
+  // A task of the Allowed range is decided by range-hold.ts only: it is never moved or handed on as a Workflow's own Approval.
+  if (a.held_recording_id != null || (state as { held_for_range?: boolean }).held_for_range) return null;
   return { a, state, ctx };
 }
 
@@ -1029,7 +1032,14 @@ async function decideByRange(ws: string, a: { id: number; metric_id: number; per
   // With a Workflow behind the Metric, the range approval alone never publishes: the value goes on to the Workflow's own check and Approvers.
   const handBack = decision === "approve" && Boolean(await metricCtx(a.metric_id, a.period_start));
   const words = await decideRangeTask(ws, a, by, decision, comment, { sender, enteredBy: value?.entered_by ?? null }, source, handBack);
-  if (handBack) await workflowStep(a.metric_id, a.period_start, sender ?? by, {});
+  if (handBack) {
+    // The Workflow could not take the value on (an error, or it wrote nothing): the range hold and its task come back, so the
+    // period never waits with nobody asked.
+    let failed: unknown = null;
+    try { await workflowStep(a.metric_id, a.period_start, sender ?? by, {}); } catch (e) { failed = e; }
+    if (value) await restoreHold(ws, a.metric_id, a.period_start, sender, value.entered_by, Number(value.value)).catch((e) => console.error("The range hold could not be restored:", e instanceof Error ? e.message : e));
+    if (failed) throw new Error("The approval was given, but the value could not be passed on to the Workflow. It waits for approval again.", { cause: failed });
+  }
   // Approved: a value that waited is now one Alerts may look at, checked as if it had just arrived.
   if (decision === "approve") { await checkAlerts(a.metric_id, { period: a.period_start }); await checkTells(a.metric_id, { period: a.period_start }); }
   return words;

@@ -85,3 +85,22 @@ begin
 end $$;
 revoke execute on function public.decide_range_hold(int, text, text, text, boolean) from public, anon, authenticated;
 grant execute on function public.decide_range_hold(int, text, text, text, boolean) to service_role;
+
+-- 4. Holding a restored value ------------------------------------------------------------------------------------------------
+-- An Undo can bring back a value that lies outside the range. Hold its period under the same lock a write takes, and only if
+-- the latest value is still the one that was checked (a newer value has its own check). True when it was held.
+create function public.hold_period_for_range(p_metric int, p_period date, p_recording bigint, p_hold jsonb) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare v_latest bigint;
+begin
+  perform pg_advisory_xact_lock(p_metric, hashtext('add_to_observation:' || p_period::text));
+  select r.id into v_latest from value_recordings r where r.metric_id = p_metric and r.period_start = p_period and r.undone_at is null order by r.id desc limit 1;
+  if v_latest is distinct from p_recording then return false; end if;
+  insert into period_states as s (metric_id, period_start, state, so_far, lock_waits, approval_step, approval_action_id, approval_for, note, held_for_range, rejected, updated_at)
+    values (p_metric, p_period, 'approval', false, false, 0, null, p_hold->>'approval_for', p_hold->>'note', true, false, now())
+    on conflict (metric_id, period_start) do update set state = 'approval', so_far = false, lock_waits = false, approval_step = 0, approval_action_id = null,
+      approval_for = excluded.approval_for, note = excluded.note, held_for_range = true, rejected = false, updated_at = now();
+  return true;
+end $$;
+revoke execute on function public.hold_period_for_range(int, date, bigint, jsonb) from public, anon, authenticated;
+grant execute on function public.hold_period_for_range(int, date, bigint, jsonb) to service_role;

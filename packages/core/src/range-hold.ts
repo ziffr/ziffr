@@ -86,7 +86,15 @@ export async function settleRangeTask(ws: string, metricId: number, period: stri
   if (recordingId === null) return null;
   const assignee = await chooseApprover(ws, metric, sender, enteredBy);
   const { data: open } = await db().from("actions").select("id, held_recording_id, assignee_id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).eq("status", "open").not("held_recording_id", "is", null).maybeSingle();
-  if (!assignee) return open ? Number(open.id) : null;
+  if (!assignee) {
+    // The newer value has nobody who qualifies: the old task shows the old value and could not be decided any more, so it closes
+    // and the period waits for the re-check (a Share, a Group member, the nightly pass).
+    if (open) {
+      await changeActionState(ws, Number(open.id), { to: "closed", from: ["open"], reason: "closed" }, FROM_APP);
+      await db().from("period_states").update({ approval_action_id: null }).eq("metric_id", metricId).eq("period_start", period).eq("held_for_range", true);
+    }
+    return null;
+  }
   const [yearStart, style] = await Promise.all([yearStartFor(ws, metric.period), numberStyleOf(ws)]);
   const question = `Approve ${metric.name} for ${periodLabel(period, metric.period, yearStart)}: ${formatValue(metric, value, style)}, outside the allowed range (${rangeWords(range)}). Reply “approve”, or “send back:” with what to check.`;
   const asker = metric.owner_id !== sender && metric.owner_id ? metric.owner_id : assignee;
@@ -193,7 +201,7 @@ export async function afterRecording(ws: string, metricId: number, period: strin
 /** Held periods of every Metric in the Workspace without an open task get one now: someone joined a Group, or the nightly pass
  * runs. Only periods of the range hold are read; a failure for one Metric never stops the others. Returns how many tasks it made. */
 export async function recheckWorkspaceHeld(ws: string): Promise<number> {
-  const { data } = await db().from("period_states").select("metric_id").eq("workspace_id", ws).eq("held_for_range", true).eq("state", "approval").limit(1000);
+  const { data } = await db().from("period_states").select("metric_id").eq("workspace_id", ws).eq("held_for_range", true).eq("state", "approval").order("metric_id").limit(1000);
   let made = 0;
   for (const id of new Set((data ?? []).map((r) => Number(r.metric_id)))) {
     try { made += await recheckHeldPeriods(ws, id); } catch (e) { console.error("A held value could not be asked for approval:", e instanceof Error ? e.message : e); }
@@ -202,20 +210,55 @@ export async function recheckWorkspaceHeld(ws: string): Promise<number> {
 }
 
 /** A value an Undo brought back is judged against the range like a new one: outside it, the period waits again for the range
- * Approval and its task is settled; inside, nothing here. True when it was held, so the Workflow does not release it. */
-export async function holdRestoredIfOutside(metricId: number, period: string, sender: string | null): Promise<boolean> {
-  const { data: m } = await db().from("metrics").select("workspace_id").eq("id", metricId).maybeSingle();
-  if (!m) return false;
-  const ws = String(m.workspace_id);
-  const range = await rangeForWrite(ws, metricId);
-  if (!hasRange(range)) return false;
-  const { data: rows } = await db().from("observations").select("id, value, value_sealed, entered_by").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
-  const [latest] = (await openRows("observations", ws, (rows ?? []) as Record<string, unknown>[])) as { value: number | null; entered_by: string | null }[];
-  if (!latest || typeof latest.value !== "number") return false;
-  const { hold } = await checkAgainstRange(ws, { metricId, period }, range, latest.value, sender);
-  if (!hold) return false;
-  const { error } = await db().from("period_states").upsert({ metric_id: metricId, period_start: period, state: "approval", so_far: false, lock_waits: false, approval_step: 0, approval_action_id: null, approval_for: hold.approval_for, note: hold.note, held_for_range: true, rejected: false }, { onConflict: "metric_id,period_start" });
-  if (error) throw new Error("The restored value could not be held. Try again.");
-  await settleRangeTask(ws, metricId, period, latest.value, sender, latest.entered_by);
+ * Approval and its task is settled; inside, nothing here. True when it was held, so the Workflow does not release it. Fails
+ * closed: if the value cannot be checked, the period is held anyway (a person looks at it) and only then is the error dropped.
+ * The hold is taken under the period's lock and only while the value checked is still the latest one. */
+export async function holdRestoredIfOutside(ws: string, metricId: number, period: string, sender: string | null): Promise<boolean> {
+  const hold = async (note: { approval_for: string | null; note: string }, recording: number) => {
+    const { data, error } = await db().rpc("hold_period_for_range", { p_metric: metricId, p_period: period, p_recording: recording, p_hold: note });
+    if (error) throw new Error("The restored value could not be held. Try again.");
+    return data === true;
+  };
+  const recording = await latestRecordingId(metricId, period);
+  if (recording === null) return false;
+  let value: number | null = null; let enteredBy: string | null = null;
+  try {
+    const range = await rangeForWrite(ws, metricId);
+    if (!hasRange(range)) return false;
+    const { data: rows } = await db().from("observations").select("id, value, value_sealed, entered_by").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+    const [latest] = (await openRows("observations", ws, (rows ?? []) as Record<string, unknown>[])) as { value: number | null; entered_by: string | null }[];
+    if (!latest || typeof latest.value !== "number") return false;
+    const { hold: h } = await checkAgainstRange(ws, { metricId, period }, range, latest.value, sender);
+    if (!h) return false;
+    value = latest.value; enteredBy = latest.entered_by;
+    if (!(await hold(h, recording))) return false;
+  } catch (e) {
+    console.error("A restored value could not be checked against the range; its period is held:", e instanceof Error ? e.message : e);
+    const sealed = await sealRow("period_states", ws, { metric_id: metricId, period_start: period, note: OUTSIDE_RANGE_REASON });
+    if (!(await hold({ approval_for: sender, note: String(sealed.note) }, recording))) return false;
+  }
+  if (value !== null) await settleRangeTask(ws, metricId, period, value, sender, enteredBy).catch((e) => console.error("The restored value's task could not be made:", e instanceof Error ? e.message : e));
   return true;
+}
+
+/** Puts a period back under the range hold when the hand-back to the Workflow did not take it on: the Approval of the range
+ * was given, the Workflow could not judge the value, and the period would otherwise wait with no task. */
+export async function restoreHold(ws: string, metricId: number, period: string, sender: string | null, enteredBy: string | null, value: number): Promise<void> {
+  const { data: st } = await db().from("period_states").select("state, held_for_range, approval_action_id").eq("metric_id", metricId).eq("period_start", period).maybeSingle();
+  if (!st || st.state !== "approval" || st.held_for_range || st.approval_action_id !== null) return;
+  const recording = await latestRecordingId(metricId, period);
+  if (recording === null) return;
+  const sealed = await sealRow("period_states", ws, { metric_id: metricId, period_start: period, note: OUTSIDE_RANGE_REASON });
+  const { data } = await db().rpc("hold_period_for_range", { p_metric: metricId, p_period: period, p_recording: recording, p_hold: { approval_for: sender, note: String(sealed.note) } });
+  if (data === true) await settleRangeTask(ws, metricId, period, value, sender, enteredBy);
+}
+
+/** The Metrics a Group can see through a Share get their held periods looked at again: someone joined the Group. Bounded and ordered. */
+export async function recheckForGroup(ws: string, groupId: number): Promise<number> {
+  const { data } = await db().from("shares").select("object_id").eq("workspace_id", ws).eq("object_type", "metric").eq("group_id", groupId).order("object_id").limit(200);
+  let made = 0;
+  for (const r of data ?? []) {
+    try { made += await recheckHeldPeriods(ws, Number(r.object_id)); } catch (e) { console.error("A held value could not be asked for approval:", e instanceof Error ? e.message : e); }
+  }
+  return made;
 }
