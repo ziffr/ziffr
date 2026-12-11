@@ -7,6 +7,7 @@
 // SECURITY: who may is checked on every call (assertInstallationAdmin). Deleting is the one database step
 // delete_showcase_workspace / delete_showcase_organisation, each keyed on the Showcase's id: a Workspace or an Organisation
 // without that mark cannot be reached by it, whatever its name, and the demo and Practice Workspaces never carry one.
+import { offeredKey } from "./offered-overlay.js";
 import { createHash, randomUUID } from "node:crypto";
 import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { OFFERS_OFF_MESSAGE, formulaOfferedRefs, type ExpandedShowcase } from "@ziffr/showcase";
@@ -332,7 +333,7 @@ async function makeCalculated(showcase: string, owner: Actor, people: { id: stri
       const source = ids.get(from), name = names.get(from)?.get(key);
       const found = source && name ? await metricByName(source, name) : null;
       if (!found) fail(`“${ref}” was not built.`);
-      refs.set(ref, `offered:${found!.id}`);
+      refs.set(ref, offeredKey(found!.id));
     }
     const mine = await getMetrics(owner.workspaceId);
     const formula = m.formula.replace(/\{([^{}]*)\}/g, (all, k: string) => {
