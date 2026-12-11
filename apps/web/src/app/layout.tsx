@@ -5,7 +5,7 @@ import { getPeopleIn, getProfiles } from "@/lib/data";
 import { waitingForYouOnce, pinnedDashboardsOnce, switchableDashboardsOnce, chosenHomeIdOnce } from "@/lib/request-reads";
 import { currentActor, currentWorkspaceId, myWorkspaces, viewerId } from "@/lib/viewer";
 import { isDemo, personFor, sessionUser, SHOWCASE_COOKIE, showcaseVisit } from "@/lib/auth";
-import { showcaseName, showcasePeople } from "@ziffr/core/showcase-visit";
+import { showcaseLine, showcaseName, showcasePeople } from "@ziffr/core/showcase-visit";
 import { ShowcaseBar } from "@/components/showcase-bar";
 import { demoEnabled } from "@/lib/demo-mode";
 import { packsInSidebar, settingsGroups, workspaceTree } from "@/lib/settings-links";
@@ -230,7 +230,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   ) : null;
   const banners = (
     <>
-      {showcase && <ShowcaseBar showcase={showcase.name} person={profiles.find((p) => p.id === viewer)?.name ?? ""} />}
+      {showcase && <ShowcaseBar showcase={showcase.name} person={profiles.find((p) => p.id === viewer)?.name ?? ""} partner={showcase.partner} talkTo={showcase.talkTo} />}
       {practice && <PracticeBar startOver={installationAdmin ? panelHref("practice") : null} />}
       {/* Owners and Admins get the bar with counts and links; everyone else the plain words (spec 0040). */}
       {trial && !trial.ended && (role === "owner" || role === "admin"
@@ -354,7 +354,8 @@ function PrefsScope({ visit, children }: { visit: { person: string; known: { id:
 async function showcaseShell(visit: { showcase: string; personId: string } | null) {
   if (!visit) return undefined;
   const people = await showcasePeople((await cookies()).get(SHOWCASE_COOKIE)?.value);
-  return { name: await showcaseName(visit.showcase), people: people.map((p) => ({ id: p.id, name: p.name, role: p.role, workspace: p.workspaceName })), current: visit.personId };
+  const line = await showcaseLine(visit.showcase);
+  return { name: await showcaseName(visit.showcase), partner: line.partner, talkTo: line.talkTo, people: people.map((p) => ({ id: p.id, name: p.name, role: p.role, workspace: p.workspaceName })), current: visit.personId };
 }
 
 /** The Showcase visit of this request, if any, and the person asking: the visit's made-up person, else the signed-in one. */

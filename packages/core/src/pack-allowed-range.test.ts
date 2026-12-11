@@ -26,14 +26,20 @@ describe("the kit check and the core agree on an allowed range", () => {
 });
 
 describe("installing a kit with a range", () => {
-  it("stores nothing of it, so nothing is held and an update proposes nothing", () => {
+  it("keeps it on the entry only, and an entry without one hashes as before", () => {
     const plain = checkPackValue(pack({}));
     const ranged = checkPackValue(pack({ allowedMin: 0, allowedMax: 100 }));
     expect(plain.ok && ranged.ok).toBe(true);
     if (!plain.ok || !ranged.ok) return;
     const [a] = storedItems(plain.pack).catalog;
     const [b] = storedItems(ranged.pack).catalog;
-    expect(Object.keys(b).filter((k) => k.startsWith("allowed"))).toEqual([]);
-    expect(b.hash).toBe(a.hash);
+    expect(Object.keys(a).filter((k) => k.startsWith("allowed"))).toEqual([]);
+    expect(b).toMatchObject({ allowed_min: 0, allowed_max: 100 });
+    expect(b.hash).not.toBe(a.hash);
+  });
+  it("keeps one end alone as null for the other", () => {
+    const r = checkPackValue(pack({ allowedMin: 0 }));
+    if (!r.ok) throw new Error("check failed");
+    expect(storedItems(r.pack).catalog[0]).toMatchObject({ allowed_min: 0, allowed_max: null });
   });
 });

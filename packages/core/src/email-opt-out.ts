@@ -3,6 +3,7 @@
 // that workspace, and the owners of the Metrics concerned are told which of their numbers it means. Questions, tasks
 // and Thread replies keep coming. Only the person gets the emails again: their own switch here, the Undo of the stop
 // just made, or the link of a message sent to them (email-resume.ts).
+import { assertNotMadeUp } from "./made-up-person";
 import { randomBytes } from "node:crypto";
 import type { Actor } from "./actor";
 import { db } from "./db";
@@ -163,11 +164,13 @@ export async function emailOptedOut(actor: Actor): Promise<boolean> {
 /** The actor stops Prompts and reminders by email in their workspace, as the link in such an email does. Only for
  * themselves, and not in the demo, whose made-up people get no email. */
 export async function optOutOfEmail(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   const address = await addressIn(actor.workspaceId, actor.personId);
   await stopEmail(actor.workspaceId, actor.personId, { address_hash: address ? mailboxMark(address) : null });
 }
 
 /** The actor gets Prompts and reminders by email again in their workspace. Only they can: it was their choice. */
 export async function optBackIn(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   await db().from("email_opt_outs").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
 }

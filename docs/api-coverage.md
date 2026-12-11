@@ -93,6 +93,8 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `listPackDrafts` (pack-drafts.ts): a person's own Pack Drafts, listed on the Packs page (spec 0073); no Access Key reaches a draft
 - `readPackDraft` (pack-drafts.ts): a Pack Draft is read only by its creator in person, never by an Access Key (spec 0073)
 - `otherNamesFromEntry` (pack-other-names.ts): an internal step of making a Metric from a starter kit entry (spec 0042 ticket #2507); the API reaches it through `createMetric`
+- `claimKitWords` (pack-other-names.ts): an internal step of making a Metric from a starter kit entry (#2590): takes the words in the database so two kits set up at once cannot share one; reached through `createMetric`
+- `releaseKitWords` (pack-other-names.ts): an internal step of `createMetric` (#2590): gives the claims back when the Metric was not made
 - `createPackDraft` (pack-drafts.ts): a Pack Draft is made by a person at the Packs page (spec 0073); no Access Key reaches a draft
 - `replacePackDraft` (pack-drafts.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
 - `downloadPackDraft` (pack-draft-upload.ts): a draft's file is saved by its creator at the Packs page (spec 0073); no Access Key reaches a draft
@@ -430,6 +432,9 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `writeShowcaseHistory` (showcase-history.ts): called by the Showcase Runner only, and refuses any Workspace that is not a Showcase; never an API route
 - `makeAccessWord` (showcase-word.ts): a command-line step for Installation Admins (`pnpm showcase word`), never an API route
 - `revokeAccessWord` (showcase-word.ts): a command-line step for Installation Admins (`pnpm showcase revoke-word`), never an API route
+- `issueAccessWord` (showcase-word.ts): made only through the Showcase API (`POST /api/showcase/v1/showcases/{name}/words`, showcase-word-api.ts) or the command line, after the caller's role and the Showcase's owner are checked
+- `endAccessWord` (showcase-word.ts): revoked only through the Showcase API (`DELETE /api/showcase/v1/showcases/{name}/words/{id}`) or the command line, after the caller's role and the Showcase's owner are checked
+- `issueShowcaseLink` (showcase-visit.ts): made only through the Showcase API (`POST /api/showcase/v1/showcases/{name}/links`) or the command line, after the caller's role and the Showcase's owner are checked
 - `makeShowcaseLink` (showcase-visit.ts): a command-line step for Installation Admins (`pnpm showcase signin`), never an API route
 - `installLicense` (license.ts): the License page in the Installation admin area (spec 0087); an Installation Admin uploads the file, no program does
 - `tipsResults` (tips-results.ts): counts of Tips sent and done, on the Installation Admin's Usage page (spec 0091); Installation administration, never a key

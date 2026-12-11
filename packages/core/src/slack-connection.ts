@@ -1,6 +1,7 @@
 // Connecting Slack (spec 0007, ticket #101; GLOSSARY: Connector, Workspace, Workspace Role). An Owner or Admin connects
 // one Slack workspace with "Add to Slack" (OAuth v2) and can disconnect it. The bot token is sealed before it is
 // stored (secrets.ts) and only the core's Slack sending opens it: no loader returns it, no page sees it.
+import { assertNotMadeUp } from "./made-up-person";
 import { randomBytes } from "node:crypto";
 import { assertCan, type Actor } from "./actor";
 import { audit } from "./audit-log";
@@ -50,6 +51,7 @@ function mayManage(actor: Actor) {
 /** Starts "Add to Slack" for an Owner or Admin: a one-time state bound to them and their workspace, and the address
  * at Slack to send them to. */
 export async function startSlackInstall(actor: Actor): Promise<string> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   mayManage(actor);
   await assertWayOpen(actor.workspaceId, "slack");
   const settings = await settingsInEffect();
@@ -73,6 +75,7 @@ export type SlackInstallOutcome = "connected" | "refused" | "elsewhere" | "org_i
 /** Finishes "Add to Slack" when Slack sends the person back. Only with the state Ziffr made, within ten minutes, once,
  * for the same person in the same workspace, who must still be an Owner or Admin there. */
 export async function finishSlackInstall(actor: Actor, input: { code: string; state: string }): Promise<SlackInstallOutcome> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   mayManage(actor);
   const settings = await settingsInEffect();
   if (!slackEnabled(settings)) return "refused";
@@ -135,6 +138,7 @@ export async function finishSlackInstall(actor: Actor, input: { code: string; st
 /** Disconnects the workspace's Slack for an Owner or Admin: the token is revoked at Slack where it still works, and
  * nothing is sent or taken any more. Who was found on Slack is forgotten. */
 export async function disconnectSlack(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   mayManage(actor);
   // A token that cannot be opened any more (its Workspace Key is gone) is not revoked at Slack, but Ziffr stops
   // using it all the same.

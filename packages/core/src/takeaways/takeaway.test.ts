@@ -398,6 +398,8 @@ describe("the wording", () => {
     "fc-allowed-below": [{ bound: { value: 100, unit: { decimals: 0, unit: "", unit_position: "after" } } }, "The forecast is below the lowest allowed value, 100. A new value below it would wait for approval."],
     "fc-allowed-end-above": [{ bound: { value: 100, unit: { decimals: 0, unit: "", unit_position: "after" } } }, "The upper end of the range is above the highest allowed value, 100."],
     "fc-allowed-end-below": [{ bound: { value: 100, unit: { decimals: 0, unit: "", unit_position: "after" } } }, "The lower end of the range is below the lowest allowed value, 100."],
+    "outside-allowed-one": [{ name: "Score", value: { value: 7, unit: { decimals: 0, unit: "", unit_position: "after" } }, from: "2022-12-01", span: "month", range: "1 to 5" }, "One value of Score (7 in December 2022) is outside its allowed range of 1 to 5. It was approved, so it counts here."],
+    "outside-allowed-many": [{ name: "Score", n: 2, value: { value: 7, unit: { decimals: 0, unit: "", unit_position: "after" } }, from: "2022-12-01", span: "month", range: "1 to 5" }, "2 values of Score are outside its allowed range of 1 to 5, the latest 7 in December 2022. They were approved, so they count here."],
     "fc-range-above": [{ name: "Share", bound: { value: 100, unit: { decimals: 0, unit: "%", unit_position: "after" } } }, "The range goes above 100 %. Share has never been above 100 %."],
     "refuse-huge": [SAMPLE, "The values of Visits are too large to look ahead from."],
     "numbers-method-holt": [{}, "Holt's linear trend"], "numbers-method-holt-winters": [{}, "Holt-Winters, additive"],
