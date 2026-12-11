@@ -34,7 +34,8 @@ import type { ChartPart } from "../result-chart";
 import { changeChart } from "../result-charts";
 import { checkSuitability, SUITABILITY, type Finding, type Rerun } from "../suitability";
 import { decimalsApart, plainValue, SHARE_UNIT, sizeText, signedText } from "../takeaways/sizes";
-import { answerTakeaway, refusalTakeaway, sayIn, withinBudget, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
+import { changePointJudgement } from "../takeaways/judging";
+import { answerTakeaway, refusalTakeaway, sayIn, stamp, withinBudget, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import { say, type CaseKey, type Slots } from "../takeaways/wording";
 import type { Point } from "../types";
 import { MAX_PERIODS } from "./before-after";
@@ -219,7 +220,9 @@ function changePointTakeawayWithin(name: string, points: Point[], span: Span, un
     { label: text("numbers-change-date"), text: rows[result.index].period },
     { label: text("numbers-kept"), text: kept },
   ];
-  const answer = answerTakeaway(method);
+  // Spec 0109: what was found and how sure; a caution under the result (far-off periods, a long swing) is never the top step.
+  const judged = stamp(changePointJudgement({ found: result.found, kept: result.kept, effective: result.effective, tries: result.tries, oneIn: ONE_IN, caution: cautions.length > 0 }));
+  const answer = { ...answerTakeaway(method), ...judged };
   // The values the Method looked at, and (where it found a change) the two lines it fitted and the date: the numbers of the sentence.
   const picture = (found: typeof result | null): { chart?: ChartPart[] } => (ctx.charts ? { chart: [changeChart(name, unit, span, rows, found && found.ok ? found : null)] } : {});
   const basis = text("cp-basis", { n: result.n, tries: result.tries });

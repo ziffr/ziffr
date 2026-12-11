@@ -30,6 +30,7 @@
   "src/recipe-methods.ts",
   "src/suitability.ts",
   "src/takeaways/strength.ts",
+  "src/takeaways/judging.ts",
   "src/takeaways/wording.ts",
   "src/takeaways/takeaway.ts",
   "src/methods/spearman.ts",

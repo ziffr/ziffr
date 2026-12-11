@@ -506,7 +506,7 @@ describe("a correlation's Takeaway", () => {
   });
   it("is a refusal, with its words, where the Method found none, and where the checks refuse", () => {
     const few = correlationTakeaway(a, b, correlation([1, 2, 3], [3, 2, 1]), ctx);
-    expect(few).toEqual({ kind: "refusal", method: "Pearson's r", sentence: null, refusal: "Not enough months in common (3 of 6).", strength: null, strengthText: null, range: null, basis: null, assumptions: [], cautions: [], notes: [], track: null, footer: null, figures: [], numbers: [] });
+    expect(few).toEqual({ kind: "refusal", method: "Pearson's r", sentence: null, refusal: "Not enough months in common (3 of 6).", strength: null, strengthText: null, range: null, basis: null, assumptions: [], cautions: [], notes: [], track: null, footer: null, figures: [], numbers: [], state: null, sureness: null });
     expect(few.refusal).toBe("Not enough months in common (3 of 6).");
     const flat = takeaway([4, 4, 4, 4, 4, 4, 4, 4], wavy(8));
     expect(flat.kind).toBe("refusal");
