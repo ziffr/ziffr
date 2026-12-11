@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/customer-support",
   "name": "Customer support",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "summary": "Tickets opened, closed and open, the old ones, first response and resolution times, satisfaction and reopens, with a weekly dashboard, a weekly service review deck and a Workflow that asks for last week's figures on Monday.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.23",
+  "ziffr": ">=0.35",
   "audience": {
     "functions": [
       "customer_support"
@@ -246,7 +246,7 @@
           "by": "person"
         },
         "metric": {
-          "format": "ziffr.metric/2",
+          "format": "ziffr.metric/3",
           "name": "Customer satisfaction",
           "description": "The share of rated tickets where the customer was satisfied, in the week.",
           "calculationNote": "Tickets rated as satisfied divided by all tickets rated in the week, in percent. Tickets without a rating are not counted either way.",
@@ -270,7 +270,9 @@
           "tags": [
             "Support",
             "Weekly report"
-          ]
+          ],
+          "allowedMin": 0,
+          "allowedMax": 100
         }
       },
       {
@@ -279,7 +281,7 @@
           "by": "person"
         },
         "metric": {
-          "format": "ziffr.metric/2",
+          "format": "ziffr.metric/3",
           "name": "Reopen rate",
           "description": "The share of resolved tickets that the customer reopened, in the week.",
           "calculationNote": "Resolved tickets of the week that the customer opened again, divided by all tickets resolved in it, in percent.",
@@ -302,7 +304,9 @@
           ],
           "tags": [
             "Support"
-          ]
+          ],
+          "allowedMin": 0,
+          "allowedMax": 100
         }
       }
     ],
