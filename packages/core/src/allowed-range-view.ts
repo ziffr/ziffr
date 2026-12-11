@@ -10,7 +10,7 @@ import type { Metric } from "./types";
  * a write of either end is refused with `NOT_AVAILABLE_YET` and reads leave it out, so nobody can set a range that guards nothing.
  * It is its own commit so `git revert` of that commit turns the range off for people again. The core's own functions
  * (`setAllowedRange`, the hold in `record-value.ts`) do not read it. */
-export const ALLOWED_RANGE_ON_FOR_PEOPLE = false;
+export const ALLOWED_RANGE_ON_FOR_PEOPLE = true;
 
 /** What a write of the range says while the switch is off. */
 export const NOT_AVAILABLE_YET = "An allowed range is not available yet.";

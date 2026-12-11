@@ -93,8 +93,8 @@ Creates a Metric owned by the key's creator, checked like one made in the web fo
 | `aggregation` | `"sum"`, `"average"`, `"last"`, `"none"` | no | Default sum. |
 | `target_min` | number or null | no |  |
 | `target_max` | number or null | no |  |
-| `allowed_min` | number, -1000000000000000 to 1000000000000000 or null | no | The lowest value it can hold; null for none. A value below it waits for Approval. Not available yet. |
-| `allowed_max` | number, -1000000000000000 to 1000000000000000 or null | no | The highest value it can hold; null for none. A value above it waits for Approval. Not available yet. |
+| `allowed_min` | number, -1000000000000000 to 1000000000000000 or null | no | The lowest value it can hold; null for none. A value below it waits for Approval. |
+| `allowed_max` | number, -1000000000000000 to 1000000000000000 or null | no | The highest value it can hold; null for none. A value above it waits for Approval. |
 | `attainment_method` | `"ratio"`, `"distance"` or null | no | ratio or distance for an Attainment method of its own; left out or null, it follows the workspace's default. |
 | `ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` | no | Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it, inside the confirmation: always, off_target_or_unusual (only when the value is off target or unusual; someone who may not see the Metric is asked every time) or never. It only decides that question: a Value Note can always be sent with a value. Left out, always. |
 | `submit` | boolean | no | Make the key's creator its Submitter, so the key can submit values to it at once. |
@@ -370,8 +370,8 @@ Changes a Metric's name, description, unit, format, period (only while it has no
 | `polarity` | `"higher"`, `"lower"`, `"target"` | no | Whether higher or lower values are better, or a range (target). |
 | `target_min` | number, -1000000000000000 to 1000000000000000 or null | no | The low end of its Target Range; null for none. |
 | `target_max` | number, -1000000000000000 to 1000000000000000 or null | no | The high end of its Target Range; null for none. |
-| `allowed_min` | number, -1000000000000000 to 1000000000000000 or null | no | The lowest value it can hold (Allowed range); null for none. Only its owner. Not available yet. |
-| `allowed_max` | number, -1000000000000000 to 1000000000000000 or null | no | The highest value it can hold (Allowed range); null for none. Only its owner. Not available yet. |
+| `allowed_min` | number, -1000000000000000 to 1000000000000000 or null | no | The lowest value it can hold (Allowed range); null for none. Only its owner. |
+| `allowed_max` | number, -1000000000000000 to 1000000000000000 or null | no | The highest value it can hold (Allowed range); null for none. Only its owner. |
 | `attainment_method` | `"ratio"`, `"distance"` or null | no | ratio or distance for an Attainment method of its own; null follows the workspace's default. |
 | `ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` | no | Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it, inside the confirmation: always, off_target_or_unusual (only when the value is off target or unusual; someone who may not see the Metric is asked every time) or never. It only decides that question: a Value Note can always be sent with a value. Not for a Derived Metric. |
 | `workflow` | integer or string, at most 120 characters or null | no | One of your own Workflows, by id or exact name (GET /workflows), or null for none. Only the Metric's owner; not for a Derived Metric. A Workflow with an Approve or Tell step, or leaving one, only with workflows:people on a program's key. |
