@@ -62,6 +62,13 @@ class Misuse extends Error {}
 /** A refusal or failure in the server's own words; ends the command with code 1. */
 class Failed extends Error {}
 
+/** What a run says when it fails: our own two kinds in their words; anything else is a short sentence, never a stack and never an argument. */
+function clientFailure(e: unknown): { out: string[]; code: number } {
+  if (e instanceof Misuse) return { out: [e.message], code: 2 };
+  if (e instanceof Failed) return { out: [e.message], code: 1 };
+  return { out: ["Something went wrong in the client."], code: 1 };
+}
+
 /** Server text for a terminal: no control characters, at most 300 characters. */
 const plain = (s: unknown) => String(s ?? "").replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 300);
 
@@ -403,9 +410,7 @@ async function wrapperCommand(rest: string[], given: Given, deps: RemoteDeps): P
     if (links.length) out.push("One-time sign-in links (each works once, for a few minutes):", ...links.map((l) => l.text));
     return { out, code: 0 };
   } catch (e) {
-    if (e instanceof Misuse) return { out: [e.message], code: 2 };
-    if (e instanceof Failed) return { out: [e.message], code: 1 };
-    return { out: ["Something went wrong in the client."], code: 1 };
+    return clientFailure(e);
   }
 }
 
@@ -548,9 +553,6 @@ export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunRe
       }
     }
   } catch (e) {
-    if (e instanceof Misuse) return { out: [e.message], code: 2 };
-    if (e instanceof Failed) return { out: [e.message], code: 1 };
-    // Anything else is ours: a short sentence, never a stack and never an argument.
-    return { out: ["Something went wrong in the client."], code: 1 };
+    return clientFailure(e);
   }
 }
