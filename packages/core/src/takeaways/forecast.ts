@@ -6,6 +6,7 @@
 // What a forecast Takeaway does not say: a strength word (nothing here is a link between Metrics), and any promise: it says what it
 // assumes. The chance is the share of a normal curve around the forecast that lies within the Target's ends, with the spread the
 // Method showed on the past; the track record says how well such ranges held. The percentage shown is never 0 or 100: a forecast is not certain. "Likely between" is the 80 % range (1.2816 spreads).
+import { rangeOf } from "../allowed-range";
 import { readSeries } from "../basis";
 import { formatNumber, formatValue, type ValueUnit } from "../format";
 import { HORIZON } from "../forecast";
@@ -50,7 +51,7 @@ export const maxAhead = (span: Span): number => Math.max(HORIZON[span], SEASON_L
 export type ForecastAsk = { ends?: TargetEnds; by?: string; /** The work allowance to run under instead of the usual (work-bound.ts), for tests of what happens when it is spent. */ allowance?: number };
 
 /** What a forecast reads of a Metric: its name, its period and its unit. */
-export type ForecastMetric = Pick<Metric, "name" | "period"> & Partial<Pick<Metric, "format">> & ValueUnit;
+export type ForecastMetric = Pick<Metric, "name" | "period"> & Partial<Pick<Metric, "format" | "allowed_min" | "allowed_max">> & ValueUnit;
 
 // The wording of a Metric's forecast: each case in the Metric's period, numbers in its unit and the Workspace's Number Style.
 const wordsFor = (metric: ForecastMetric, ctx: TakeawayContext) => (key: CaseKey, slots: Slots = {}) => say(key, { span: metric.period, ...slots }, { style: ctx.style, language: ctx.language, yearStart: ctx.yearStart, result: (v) => formatValue(metric, v, ctx.style) });
@@ -114,6 +115,18 @@ function fitForecastWithin(metric: ForecastMetric, points: Point[], ctx: Takeawa
   const crossings = rangeCrossings(points.map((p) => p.value), range, metric.format === "percent" || metric.unit === "%", metric.decimals);
   if (crossings.below) notes.push(text("fc-range-below", { name: metric.name, bound: { value: 0, unit: metric } }));
   if (crossings.above) notes.push(text("fc-range-above", { name: metric.name, bound: { value: 100, unit: metric } }));
+  // Where the forecast, or an end of its range, lies outside the Metric's allowed range, say so. Nothing is cut: the allowed range checks what is entered,
+  // an approved value outside it counts like any other, and a forecast says where the numbers are heading. Judged on the numbers as printed, like the note above.
+  const allowed = rangeOf(metric);
+  const printed = (v: number) => Number(v.toFixed(Math.max(0, metric.decimals)));
+  const [value, lo, hi] = [target.value, range.lo, range.hi].map(printed);
+  // The allowed ends are rounded the same way, so a forecast shown as 90.2 is never said to be above an end shown as 90.2.
+  const max = allowed.max === null ? null : printed(allowed.max);
+  const min = allowed.min === null ? null : printed(allowed.min);
+  if (max !== null && value > max) notes.push(text("fc-allowed-above", { bound: { value: max, unit: metric } }));
+  else if (max !== null && hi > max) notes.push(text("fc-allowed-end-above", { bound: { value: max, unit: metric } }));
+  if (min !== null && value < min) notes.push(text("fc-allowed-below", { bound: { value: min, unit: metric } }));
+  else if (min !== null && lo < min) notes.push(text("fc-allowed-end-below", { bound: { value: min, unit: metric } }));
   return { rows, season, ahead, best, method, target, cautions, notes };
 }
 

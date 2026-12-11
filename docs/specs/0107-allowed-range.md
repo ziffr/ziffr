@@ -42,7 +42,7 @@ Quoted from the issue and its comments, in short.
 2. **No difference by way in.** The owner's understanding is that one function handles every value. This spec checks it: the answer is below, "The one-check answer".
 3. **Values already recorded stay untouched** when a range is set or changed later. Optionally the Metric page shows how many recorded values lie outside the range now. Nothing is changed or hidden. (What happens to values that are **held** at that moment is in "Changing the range".)
 4. **A Derived Metric has no allowed range.**
-5. **Invariant: an expected value cannot lie outside the allowed range.** A Target Range **and every value of a Target Series** (per-period Targets, `series_values` kind `target`, set by `set_series_values`) outside it is refused when it is set. The usual range is computed from values already inside. The forecast and What-if "likely between" are cut at the range. The invariants are stated as tests below.
+5. **Invariant: an expected value cannot lie outside the allowed range.** A Target Range **and every value of a Target Series** (per-period Targets, `series_values` kind `target`, set by `set_series_values`) outside it is refused when it is set. The forecast and What-if "likely between" are not cut: a note says where one runs past the range, and the usual range is worked out from all official values. The invariants are stated as tests below.
 6. **Percent is stored as 0 to 100.** An allowed range for a share is 0 to 100. It is not an automatic default for every Percent Metric: growth rates can be negative, and net retention, utilisation or attainment can exceed 100. A Pack sets 0 to 100 for shares that cannot leave it and nothing for the rest.
 7. **An Import** (Feed, history backfill, paste, API batch) records the values that fit and holds the ones outside the range for Approval, and reports them. No difference by way in.
 
@@ -193,8 +193,8 @@ The Offered Metric projection (`offered-metrics.ts`, `offered-overlay.ts`) carri
 
 ### Methods and Takeaways
 
-- **Forecast and What-if "likely between"** are cut at the allowed range. When the cut changes the printed range the Takeaway says so ("cut at the highest allowed, 100"). The note PR #2510 adds ("The range goes below 0") becomes this cut once the range exists; if the range is not set, #2510's note remains.
-- **Usual range:** computed from values that are already inside (a held value is not final and is not read; a recorded value that is outside, kept by decision 3, is excluded from the usual range and the Takeaway says how many were left out).
+- **Forecast and What-if "likely between"** are **not cut** at the allowed range. The allowed range checks what is entered; a value outside it that is approved is official and counts everywhere, and a forecast says where the numbers are heading (112 is the honest result, not "100, between 100 and 100"). When the forecast, or an end of its range, lies outside the range, the Takeaway adds a plain note, one sentence per side: "The forecast is above the highest allowed value, 100. A new value above it would wait for approval." / "...below the lowest allowed value, 0..." / "The upper end of the range is above the highest allowed value, 100." No note when inside; no change at all for a Metric without a range. The note PR #2510 adds ("The range goes below 0", for real limits such as a negative count or a share above 100 %) is a different case and stays as it is.
+- **Usual range:** computed from all official values, as before. An approved value outside the range is official and is read; held and rejected values are already left out by the loaders (ticket 1).
 - **Held values are not read by Methods** only after ticket 1 (the loader filter); before it, they are. The filter and the range are separate: the filter is the first release and is useful on its own for Unusual Values.
 - **Where the range must NOT change a result:** the correlation, change point, before and after, bridge, look-alike, distributions and track record are statistics of what happened. A value outside the range that was recorded stays in them, as decision 3 says nothing is hidden. The nightly check below proves that a range that no recorded **input** value touches changes no Method result computed from recorded values.
 - **Heads-ups and Takeaway wording:** a Heads-up for "outside the allowed range" is not new: the value is waiting, which already shows. No new Heads-up in the first release.
@@ -225,7 +225,7 @@ Axes and scales stay automatic. The range is **not** used to fix an axis in the 
 | Workflows | `workflow-engine.ts`, `workflow-rules.ts` | reason joins Unusual Value reasons; Self-check, Locking and Corrections as above |
 | Derived, Totals, Breakdowns | `derived-metrics.ts`, `total-parts.ts` | a Derived Metric refuses a range; a Total skips a held period |
 | Targets, Alerts | `api-metrics.ts` (`inRange`), `metrics.ts`, `alerts.ts` | refuse a Target outside; unchanged firing |
-| Analyses | `methods/*`, `takeaways/forecast.ts`, `what-if.ts`, `quantiles.ts` | cut the forecast; usual range from inside values; nightly invariant check |
+| Analyses | `methods/*`, `takeaways/forecast.ts`, `what-if.ts`, `quantiles.ts` | a note where a forecast runs past the range (nothing cut); nightly check that no result changes without a range |
 | Workspace Export, Import, Backups | `workspace-export.ts`, `workspace-import.ts`, `packages/pack/src/workspace-export.ts`, `docs/reference/workspace-export.md` | export the range and every value with its state (held and rejected too); import them (a version with no range or state reads as none); no check on restore |
 | Offered Metrics, Showcases | `offered-metrics.ts`, `offered-overlay.ts`, `showcase-verify*.ts`, `showcase-compile.ts` | carry read-only; compare |
 | Packs | `packages/pack/src/metric-file.ts`, `pack-export.ts`, `packs.ts`, `pack-updates.ts`, `pack-setup*.ts`, `pack-start.ts`, `pack-sample.ts`, `packs/*.pack.json`, `docs/reference/metric-3.schema.json` | `ziffr.metric/3`; export; update flow |
@@ -247,7 +247,7 @@ This change adds the entry **Allowed range** next to **Target Range** in `GLOSSA
 6. **A range change on a Metric whose Target lies outside it** must be refused with the Target named.
 7. **The Pack update flow** could change a person's Metric if `CATALOG_FIELDS` is extended without the "kept as changed" rule.
 8. **Showcase verify drift** (a range not compared).
-9. **#2510's note** becomes a cut: two changes touch the same Takeaway words; order them.
+9. **#2510's note** and this ticket's note touch the same Takeaway words (both only note, neither cuts); order them.
 10. **Idempotency:** a crash between the write and the stored progress re-runs the item; the hold must be repeatable and the write keyed on the item.
 11. **Many held values** (a bad backfill, or many single values) must be one message, grouped on screen, with the cap of 100 open tasks per Metric.
 12. **Showing a value to someone who may not see the Metric** through an Approval task (Owners do not see every Metric).
@@ -269,8 +269,8 @@ Each way in is tested for: inside (recorded), outside below (held), outside abov
 ### Invariants as tests
 
 - A Target Range outside the allowed range is refused, in both orders (setting the Target, then the range).
-- The usual range never contains a value outside the allowed range.
-- The forecast's and What-if's "likely between" lie inside the allowed range, always (tested on the printed range only).
+- The usual range is worked out from all official values: an approved value outside the allowed range is read like any other.
+- The forecast and What-if "likely between" are never cut at the allowed range; a forecast (or an end of its range) outside it carries the plain note, and a Metric with no range gets no change (tested on the printed text).
 - A Target Series value outside the allowed range is refused, and so is a range that leaves one outside, in both orders.
 - A held value is read by no loader consumer (a guard test over the readers of `latest_observations` and `recent_observations`), and Undo of a later value does not bring a held value back unchecked.
 - An Editor cannot set or change a range, through the screen, the API or MCP.
@@ -297,7 +297,7 @@ Each way in is tested for: inside (recorded), outside below (held), outside abov
 
 ### Nightly check
 
-A check that sets a range that no recorded value touches on every Metric of the demo Workspace and runs every Method **except the forecast and What-if** (their "likely between" band can run past the range and be cut): no result changes. For the forecast and What-if only the **inputs** are compared (the recorded values they read are the same with and without the range), and the printed band is checked to lie inside the range. A second run sets a range that does cut recorded input values: only results that read those values may change.
+A check that sets a range that no recorded value touches on every Metric of the demo Workspace and runs every Method **except the forecast and What-if** (their "likely between" band can run past the range and carries a note): no result changes. For the forecast and What-if only the **inputs** are compared (the recorded values they read are the same with and without the range), and the note is checked to appear exactly where the printed band runs past the range. A second run sets a range that does cut recorded input values: only results that read those values may change.
 
 ## Review notes (independent Opus review of 2026-12-10, NO-GO until fixed)
 
@@ -387,7 +387,7 @@ Estimates are agent time, measured from recent builds. Nothing is half switched 
 3. **Pack format `ziffr.metric/3`, schemas, Pack checks, Marketplace and publishing checks** (the install ignores the fields until the switch): about 1.5 hours. Safe alone.
 4. **The hold in `takeValue` and Approval without a Workflow**, in two parts. **4a:** one task per held period asked by the Metric Owner, who is asked (only people who see the Metric), a fitting value releases the period, rejected mark, `approved_at`, repeatable hold and item-keyed write, direct outcome to the API, the RPC step, the assignee chosen again on every update, the "value changed" check under the row lock, `record_value` clearing the rejected mark, Reject in one statement, and the re-check of held periods without a task when a Share or Group member is added and in the nightly pass (Opus review): about 4 hours. The risky one; behind a switch that stays off. **4b:** grouped display in the Approvals list and the digest with Approve all and Reject all, one message per Metric and Approver, the cap of 100 and its nightly pass: about 1.5 hours.
 5. **Every other way in: Corrections (`replaceValue`), Undo (`rejudgeRestored`, including publishing a restored value that fits), widening and narrowing, reply words, forms, paste preview, API and Feed items, MCP text, reminder mail, Idempotency test, demo writers' guard test:** about 4 hours.
-6. **Analyses: forecast cut (after #2510), usual range, What-if, the nightly check:** about 2 hours.
+6. **Analyses: a note where a forecast runs past the range, the nightly check:** about 2 hours.
 7. **Metric page and form fields, API, MCP and SDK fields, "n outside", the no-approver note, phone screens at 390 and 320, guide chapters, and the switch on:** about 2 hours.
 8. **Offered Metrics, Showcase verify, Workspace Export and Import** (export of the range; the state of each value is in ticket 1): about 1.5 hours.
 9. **Starter kits' ranges, the update step (a later release):** about 1 hour.
