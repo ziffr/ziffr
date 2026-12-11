@@ -1,145 +1,153 @@
-# 0110 How a Feed updates, and consolidating Keep every value
+# 0110 Raw records, in-period aggregation, consolidation and how a Feed updates
 
 **Status:** draft. **Tracking issue:** #2647 (Feeds: send each source row as its own value with a stable id? Template only transports). No security review yet; the tickets marked Opus below are the review list.
 
-Written after the owner's decisions of 2026-12-11 (the issue and the conversation that followed). It builds nothing. It builds on spec 0012 (Feeds), spec 0043 (Automation templates for Feeds), spec 0048 (Warehouse Feeds) and spec 0107 (Allowed range). Numbers: the highest spec on `origin/main` was 0109 (How Ziffr judges numbers); no open pull request claims a spec number above it, so this is **0110**.
+Rewritten on 2026-12-11 after the owner's decisions of that day. It builds nothing. It builds on spec 0012 (Feeds), spec 0043 (Automation templates for Feeds), spec 0048 (Warehouse Feeds), spec 0107 (Allowed range) and spec 0029 (Sizes and limits). The highest spec on `origin/main` was 0109 (How Ziffr judges numbers); no open pull request claims a number above it, so this is **0110**. There are no customers yet, so anything below may still change, and nothing needs to be kept for compatibility except that **existing figures do not change**.
 
 ## Why
 
-Ziffr is a record of numbers. A Feed brings numbers in from another system, and today it does so one item at a time: each item is a new value, and the Metric's Submission Rule decides what a second value for the same period does. That works for "here is this month's revenue" and goes wrong in three ways the Airtable template showed:
+Ziffr is a record of numbers. Today a Metric keeps one figure per period, and the Submission Rule decides what a second value does to it. That is too coarse in three ways the Airtable template showed:
 
-- A flow that runs every night sends the same figures again. With **Add up all values** the period doubles every night. With **Overwrite** the history fills with Superseded Values that say nothing changed.
-- Several source rows fall in one month. The template had to keep one and skip the rest, which is a rule about what a number means, in the wrong place.
-- A source row that is edited or removed has no way to say so.
+- Several source rows fall in one month and the template had to keep one and skip the rest. That is a rule about what a number means, in the wrong place.
+- A flow that runs every night sends the same figures again. With **Add up all values** the period doubles; with **Overwrite** the history fills with changes that are not changes.
+- A person who reports weight twice a day wants the month to show the average, or the last reading, or the highest. Today only the newest can show, and the others are invisible outside a download.
 
-The owner's answer is not more logic in the template. It is a clear split: **the source system is the truth, the template carries the numbers, Ziffr decides what the period holds by the Metric's own rule.**
+The answer is not more logic in the template. It is one clear model: **every submitted value is kept as a raw record of its period; the Metric says how the period's figure is made from them; a Feed says whether a call replaces what it sent before.**
 
 ## Principle (owner, 2026-12-11)
 
-1. **Ziffr is a record of numbers.** The only logic in Ziffr is the Derived Metric's calculation and the Metric's own Aggregation and Submission Rule.
-2. **No business logic in an automation or Feed template.** It transports and maps so it can transport: no summing, no differences, no rules about what a number means, no conversion.
-3. **The source system is always the truth.** Sending proper data is the customer's job. Ziffr does not repair a source.
+1. **Ziffr is a record of numbers.** The only logic in Ziffr is the Derived Metric's calculation and the Metric's own aggregation (both levels, below).
+2. **No business logic in a workflow or Feed template.** It transports and maps so it can transport: no summing, no differences, no rules about what a number means, no conversion.
+3. **The source system is the truth.** Sending proper data is the customer's job. Ziffr does not repair a source.
 
-These are the test for every question below: if an answer needs a rule about what a number means outside Ziffr, the answer is wrong.
+If an answer below needs a rule about what a number means outside Ziffr, the answer is wrong.
 
-## What the code does today (read only, nothing run)
+## What the code does today (read from the code, nothing run)
 
-- A Feed sends items through `submitFeedObservations` (`packages/core/src/feeds.ts`); each item goes the same way as any value: `submitValue`, then `takeValue` (Lock, Submission Rule, Import rule, daily limit), then the write `record_value`. An item has a Metric and a value, and optionally a period.
-- A call carries an `Idempotency-Key`; `once(...)` in `api-submissions.ts` keeps the first answer for 24 hours and does not run an item twice. That protects against a **retry of one call**, not against **the same figures arriving in a new call** the next night.
-- The four Submission Rules are in the user guide, `docs/user-guide/10-metrics.md` (chapter "The four Submission Rules"): Reject a second value, Overwrite with the newer value (the first is kept as a Superseded Value), Add up all values, Keep every value.
-- Retention (same chapter, "Retention") condenses or deletes values **older than a keep time**, per Metric, opt-in, after a 7-day cancel window. It is about age, not about repeated readings.
+- One table, `observations`, one row per Metric and period. `record_value` (`packages/core/src/record-value.ts`, `supabase/migrations/20270310000100_undo_value.sql`) does by Submission Rule: **reject** refuses; **overwrite** updates the row in place (the old value goes to Superseded Values and `observation_history`); **add up** folds the new value into the row; **keep both** inserts **another row** for the same period.
+- **Every reader uses the newest row of a period only** (`latest_observations`, `supabase/migrations/20270614101700_held_values_left_out.sql`: distinct on Metric and period start, newest first). The older rows of Keep every value show only in the values download and the Widget's History panel.
+- **Aggregation** (Sum, Average, Last value, Does not combine) combines **periods into longer periods**. It never looks inside a period.
+- Values are **sealed** (encrypted with the Workspace Key). SQL cannot sum or average them; the core must compute and store.
+- `observation_history` gets a row on every change and delete.
+- A call carries an `Idempotency-Key`; `once(...)` in `api-submissions.ts` keeps the first answer for 24 hours. That protects against a retry of one call, not against the same figures arriving in a new call the next night.
+- Retention (user guide, `10-metrics.md`) condenses or deletes values older than a keep time into longer periods, per Metric, opt-in, after a 7-day cancel window.
 
 ## Decisions (owner, 2026-12-11)
 
-### 1. A customer chooses how a Feed updates
+### 1. Raw records and the period's figure
 
-Three ways, one setting on the template, **How it updates**:
+Every value that arrives for a period is stored as a **raw record** of that period (what arrived, when, from which source, which Feed call). The **period's figure**, the one number every Widget, comparison, Workflow and export reads, is **computed from the raw records by the Metric's in-period aggregation** and written to the period's value row at once.
 
-| Choice | What it does | Needs |
-| --- | --- | --- |
-| **On a schedule** | The automation reads the source at set times and sends it. | Any source. |
-| **When something changes** | The source tells the automation at once; it sends the changed rows. | A source that can push. |
-| **Both** | On change, for speed, plus a full read every night as a safety net. | A source that can push. |
+- **The core computes, not the database**, because the values are sealed: it opens the raw records it needs, works the figure out, seals it and writes it in the same transaction as the new record.
+- **Design rule: values stay sealed, end to end.** Each value is encrypted with the Workspace Key, which is wrapped by the Installation key `ZIFFR_SECRETS_KEY` that only the app holds (ADR 0012). The database cannot decrypt, and no decrypt function exists. So the **core** opens the raw records, computes the in-period figure, seals it and writes it to the period's value row; **SQL never aggregates values**. Raw records and the folded summary record are sealed too. An unencrypted figure kept for SQL-side calculation was **rejected**: a copy of the database would then show the numbers.
+- **Why the rolling fold also keeps recomputation cheap.** To recompute, the app must open every raw record of the period; folding caps that at K records plus one summary, however many readings arrive.
+- **Readers do not change.** They still read one value per period, so `latest_observations`, Widgets, Derived Metrics, Approvals and the inter-period Aggregation stay as they are.
+- A raw record has a **state**: live (counts), superseded (replaced by a later Feed set, see 4; does not count), voided (taken back by Undo or a Correction; does not count) or folded (rolled into a summary, see 3).
 
-- Switching the choice only turns triggers on or off; the mapping does not change.
-- A source that cannot push offers **On a schedule** only; the other two are not shown.
-- **Proven for Airtable**, for real: a scheduled read works; a change-triggered automation with a signature check works: an edit arrives in about 0.4 seconds, a forged ping is ignored, a cursor handles repeats. Two limits to say in the guide: the change webhook must be refreshed within 7 days, and Airtable's free plan has no outgoing automation (so it offers On a schedule only).
-- Why "Both" is safe: the nightly read sends the full set, and decision 3 makes a full set that equals what Ziffr holds change nothing.
+### 2. Two levels of aggregation, and their names
 
-### 2. A Feed chooses "state" or "events"
+| Level | Question | Choices | Where |
+| --- | --- | --- | --- |
+| **In the period** | Several values arrived for one period: what is the period's figure? | **Last**, **First**, **Sum**, **Average**, **Min**, **Max** | Replaces the "A second value for the same period" field |
+| **Between periods** | The periods add up into a longer one (quarter, year): what is the figure? | **Sum**, **Average**, **Last value**, **Does not combine** | The existing **Aggregation** field, unchanged |
 
-A Feed has one setting, **What a call means**:
+The four Submission Rules become special cases and are **no longer separate settings**:
 
-- **State** (default). A call is the **full set** for each period it mentions. Ziffr works out what each period should hold by the Metric's own rule, compares it with what the period holds, and:
-  - **identical: it does nothing.** No history row, no Approval, no Workflow run, no Undo row, no notification.
-  - **different: it is a normal update** through the normal value path: Locks, allowed range (spec 0107), Approval, and a history entry that reads "changed from X to Y".
-  - **It never deletes and re-inserts.** That would orphan Value Notes and tasks, end Undo for the period, and make the value look like an Import, which skips Approval.
-- **Events.** Each item is a new value, exactly as today. The customer is responsible for sending each one once. The Idempotency-Key still covers a retry of one call.
+| Today | In-period aggregation |
+| --- | --- |
+| Overwrite with the newer value | **Last** |
+| Add up all values | **Sum** |
+| Reject a second value | **First** (see open question 2) |
+| Keep every value | **Last** (this is exactly what every reader shows today) |
 
-Which is the default for existing Feeds? **Events**, so nothing changes under a running Feed; the guide and the Feed page say so, and a Feed can be switched. New Feeds start on State. (Decision to confirm: see Open questions.)
+**Existing data converts exactly.** Each existing period row becomes **one raw record** (the rows Keep every value left behind in the same period become further raw records, oldest first); the Metric gets the in-period aggregation from the table; no figure changes. A conversion test compares every period's figure before and after on a copy of the demo and of a larger seeded Workspace.
 
-### 3. State mode, per Submission Rule
+**Names (open question 1).** The two levels must never blur in the form, the guide or the glossary. Proposal:
 
-"Full set for each period it mentions" means: all the rows the source has for that period. The sent set is what the period should hold; what it should hold is worked out by the Metric's rule.
+- In the form and guide: **How a period's value is made** (in the period) and **How periods add up** (between periods; the existing field, renamed in words only).
+- In the glossary: **Aggregation** keeps meaning "between periods" (it is already in use everywhere); the new level gets new entries (not "Period Rule", too close to Submission Rule, which it replaces): **Raw Record** (one value as it arrived), **Period Figure** (the number a period holds) and **In-period Aggregation**. **Submission Rule** is retired and listed under _Avoid_ for the new entries; the glossary keeps a pointer for a while so old text finds its way.
 
-| Rule | What the period should hold | Compare and apply |
-| --- | --- | --- |
-| **Overwrite with the newer value** | the one number sent | If equal to the held value, nothing. Else a normal update; the old one becomes a Superseded Value. |
-| **Add up all values** | the sum of the numbers sent | Ziffr sums what was sent in this call for the period and compares with the held total. Equal: nothing. Else a normal update to the new total (not "add the call on top"). |
-| **Reject a second value** | the one number sent | Equal: nothing. Different: refused as a second value, as today, and **named in the answer** ("the period already holds 100; this Metric rejects a second value"). The Feed does not change a number the rule says is final. |
-| **Keep every value** | one stored row for each row sent | Make the stored rows equal the sent rows, below. |
+**Average of averages, said plainly (guide and form).** When the in-period aggregation is Average and the periods add up by Average, the quarter is the plain average of the three monthly averages. A month with 100 readings counts the same as a month with 3. Ziffr does not weight them. If that is wrong for the Metric, choose Sum and a count Metric, or build a Derived Metric.
 
-All four rules work in state mode. (An unsafe pairing would have been a reason to refuse linking; none is found, so nothing is refused.)
+### 3. Consolidation: three layers, almost all automatic
 
-**Keep every value: making the stored rows equal the sent rows.**
+A monthly Metric fed 1000 times a day would store 30,000 raw records a month. Storage must not depend on a person remembering a button.
 
-- A sent row with the same number as a stored row: **untouched**.
-- A sent row whose number differs from an unmatched stored row: that row is **updated** (a normal update, history "changed from X to Y").
-- A sent row with no stored row left to match: **inserted**.
-- A stored row with no sent row: **deleted**, with a history entry. History survives a delete (checked on `main`: the history row is kept when the observation goes).
-- **A source row id is optional, and comes later.** Without an id, matching is by number first, then arbitrary pairing of the leftovers. That is harmless for the period's figure, because the Metric's Aggregation sees the same set of numbers. But history can read "200 became 250" for what is really a different row. **Ziffr says so** in the history entry and in the guide. With an id (later), matching is by id and history is exact.
-- Why not make the id required: researched; Google Sheets and Excel have no stable row id; CSV, DATEV and GA4 exports have none; HubSpot, Shopify and Stripe do; line-item stability in Xero and QuickBooks is **unverified**.
-- **What happens to Value Notes and tasks on a deleted row.** Not decided: see Open questions. Until decided, a delete in state mode is refused when the row has a Value Note or an open task, and the answer names it.
+**(a) At the Lock, raw records roll into the figure.** When a period locks (it has ended, no period locks before), its raw records are removed and the figure stays. If a period is **never locked**, they roll up **N days after the period ends** (default 35; a Workspace default with a Metric override). After this, a late value is a proposed Correction of the figure, as today.
 
-### 4. Keep every value stays, and says what it costs
+**(b) Rolling fold while the period is open.** Ziffr keeps the **newest K raw records** (default a few hundred) and folds older ones into **one summary record** holding **sum, count, min, max, first and last**. That is enough to make the figure for every in-period aggregation (Average is sum divided by count). Folding happens in the same write that crosses K, so it needs no job.
 
-- Keep every value is for repeated readings: weight twice a day. The values are kept as facts; the period's figure comes from the Metric's Aggregation.
-- The default Submission Rule stays **Overwrite**. The form says in plain words that **Keep every value grows with every value**, and that a Retention can be set. Retention exists per Metric and is opt-in.
-- **Open, flagged:** history rows grow with every update and are **not** bounded by Retention today (Retention condenses or deletes values, not the history of changes). See Open questions.
+**(c) By hand, with a preview.** A button on the Metric page: "31 readings in December become 1 figure: average 80.3". It shows what goes and what stays and asks for confirmation. It works on closed periods, and on an open one with a warning that later readings start counting again from the figure.
 
-### 5. Consolidation
+**The trade-off, in plain words.** A folded reading cannot be taken back on its own; only the newest K readings can. After the period closes, a wrong figure is fixed by a Correction of the figure, as today. Ziffr says this on the Metric page next to the setting, in everyday words.
 
-**Consolidation** reduces the several rows of one period to a single value, using the Metric's own Aggregation (sum, average, last and the rest). It is different from Retention: Retention condenses by **age** into **longer periods**; Consolidation works on **one period** and keeps the period.
+**Rules around it**
 
-- **Automatic**, a Metric setting: **Consolidate when the period is locked.** When a period locks, its rows become one.
-- **By hand**, a button on the Metric page with a **preview** and a confirmation: "31 readings in December become 1: average 80.3". For customers who run out of records. It can be used for **closed periods**; for an **open period** it warns that new readings will start the period over.
-- **Each consolidation writes a history entry and a Value Note** ("Consolidated from 31 readings by the Metric's average"). The readings stay readable in the history.
-- **Not possible when the Aggregation is "Does not combine"** (a rate cannot be reduced to one number without a rule).
-- **A consolidated, locked period is not touched by a Feed.** A Feed value for a locked period is already a proposed Correction (Lock); the Metric Owner decides.
-- The Submission Rule of the Metric is not changed by consolidating. A later reading in an open period is kept beside the consolidated one, as the rule says.
+- **History.** `observation_history` grows with every change. The history entries of records that are folded or rolled up are folded too: one entry per fold or roll-up ("31 readings became 1 figure: 80.3"), so history is bounded by the same rule as the records. The figure's own changes stay (they are what people read); only the per-reading entries go.
+- **Undo.** Undo of a reading works while the record is unfolded: it is voided and the figure recomputed. Folded or rolled up, Undo says so and offers a Correction. Undo of a fold is not promised (open question 5).
+- **Corrections and Locks.** A Correction changes the figure; the raw records of a locked period are already gone, so a Correction never has to edit them.
+- **Approvals.** What an Approver judges is the figure so far, the same as today's running total. A new reading changes the figure and is judged again by the Workflow's own rules, unchanged.
+- **Allowed range (spec 0107).** Judged on the figure, because that is the number people read; a single reading outside the range that does not move the figure outside it does not stop anything. A Sum may cross the range by many small readings: that is caught on the reading that crosses it.
+- **Retention.** Unchanged: it condenses or deletes by age into longer periods and finds one figure per period, because raw records are gone by then. It also removes any raw records still left in a period it deletes.
+- **Does not combine** (the between-periods choice) does not limit consolidation: the in-period aggregation is what makes the figure.
+- **Allowance.** A per-Workspace limit on raw records is a safeguard against runaway Feeds, never a product limit. Price stays per Metric only (spec 0029 and the owner's earlier decision). Hitting it says so by name, asks the Owner, and never silently drops a value.
 
-Challenged against the glossary: **Consolidation** is new; **Retention**'s Avoid list names "clean-up, purge, archiving", so none of those words is used. A glossary entry is part of ticket 6. Not "merge" (Contacts and Metrics are merged in other places) and not "condense" (Retention's word).
+### 4. Feeds: how they update, and what a call means
 
-### 6. Sealed values
+**How it updates** is chosen **per template**: **On a schedule** (the automation reads the source at set times), **When something changes** (the source tells the automation at once; it sends the changed rows) or **Both** (on change for speed, plus a full read every night as a safety net). Switching only turns triggers on or off; the mapping does not change. A source that cannot push offers On a schedule only.
 
-Where a Workspace seals values (ciphertext at rest), "identical" cannot be a comparison of stored bytes. The core compares **by value, inside the core**, after reading the number as the acting Feed may. Nothing about the held number goes back to the Feed: the answer says only "unchanged", "changed" or "refused", never the held figure (a Feed Key sees which periods already have a value, never the values themselves).
+- **Proven for Airtable, for real:** a scheduled read works; a change-triggered automation with a signature check works; an edit arrives in about 0.4 seconds; a forged ping is ignored; a cursor handles repeats. Two limits, said in the guide: the change webhook must be refreshed within 7 days, and Airtable's free plan has no outgoing automation (so it offers On a schedule only).
+- "Both" is safe because the nightly full read is identical to what Ziffr holds, and an identical set changes nothing (below).
+
+**What a call means** is a setting of the **Feed**:
+
+- **State** (default for new Feeds). A call is the **full set** for each period it names. The Feed's newest set for a period **replaces that same Feed's earlier set** for that period: the earlier raw records are marked **superseded** (not deleted, so history can show them until the roll-up), the figure is recomputed by the Metric's in-period aggregation, and the update goes through the normal path (Lock, allowed range, Approval, history "changed from X to Y").
+  - **An identical set does nothing:** no history row, no Approval, no Workflow run, no notification. "Identical" is compared **inside the core by value** (sealed), never by stored bytes, and the answer to the Feed says only unchanged, changed or refused, never the held figure.
+  - **No source row id, no row matching, no deletes.** A removed source row is simply not in the new set. No pairing means no history that says "200 became 250" for a different row.
+  - **Bounded storage.** Because a set is replaced as a whole, a state Feed stores each set as **one summary record** (sum, count, min, max, first, last, and a keyed fingerprint of the sorted values for the identical check), not as N rows. Row-level detail is not kept for state Feeds (open question 6).
+  - Other Feeds and people can still send to the same period; their raw records are not touched by this Feed's replacement.
+- **Events** (default for **existing** Feeds, so nothing changes under a running Feed). Each item is a raw record, as every value is. The customer sends each once; the Idempotency-Key still covers a retry of one call.
+- A **source row id** stays optional and comes later. Researched: Google Sheets and Excel have no stable row id; CSV, DATEV and GA4 exports have none; HubSpot, Shopify and Stripe do; line-item id stability in Xero and QuickBooks is unverified. State mode does not need it.
 
 ## Decision table
 
 | # | Question | Decision |
 | --- | --- | --- |
-| 1 | Where is the logic? | Only in Derived Metrics and the Metric's own Aggregation and Submission Rule; none in automations or templates. |
-| 2 | Who is the truth? | The source system. Sending proper data is the customer's job. No conversion logic in Ziffr. |
-| 3 | How can a Feed update? | On a schedule, when something changes, or both; one setting "How it updates"; sources that cannot push offer On a schedule only. |
-| 4 | What does a call mean? | State (default for new Feeds): a full set per period named. Events: each item is a new value (today; default for existing Feeds). |
-| 5 | State, identical | Nothing happens: no history, Approval, Workflow run or Undo row. |
-| 6 | State, different | A normal update through the normal path; history "changed from X to Y". Never delete and re-insert. |
-| 7 | State with Overwrite, Add up, Reject | One number per period: compare, update, or (Reject) refuse and say so. |
-| 8 | State with Keep every value | Stored rows made equal to sent rows: same untouched, changed updated, new inserted, gone deleted with history. |
-| 9 | Row id | Optional and later. Without it, pairing is arbitrary and history may read "200 became 250"; said in the guide. |
-| 10 | Keep every value growth | Default stays Overwrite; the form says it grows; Retention is opt-in. |
-| 11 | Consolidation | Reduce a period's rows to one by the Metric's Aggregation; automatic on lock, or a button with preview and confirmation; history entry and Value Note; not for "Does not combine"; a Feed leaves a consolidated locked period to Corrections. |
-| 12 | Sealed values | Compared by value inside the core; the answer never shows the held number. |
+| 1 | Where is the logic? | Only in Derived Metrics and the Metric's aggregation; none in workflows or templates. |
+| 2 | Who is the truth? | The source system. No conversion logic in Ziffr. |
+| 3 | What is stored? | Every submitted value as a raw record of its period. |
+| 4 | Who makes the figure? | The core, by the Metric's in-period aggregation (Last, First, Sum, Average, Min, Max), written to the period row at once; readers and the between-periods Aggregation unchanged. |
+| 5 | The four Submission Rules? | Special cases: overwrite = Last, add up = Sum, reject = First, keep both = Last. Existing data converts with no figure changing. |
+| 6 | Storage growth? | Three layers: roll into the figure at the Lock (or N days after the period ends); rolling fold of all but the newest K; manual button with preview. History folded with them. |
+| 7 | What is lost by folding? | A folded reading cannot be voided alone; after closing, a Correction of the figure. |
+| 8 | How can a Feed update? | Per template: schedule, change or both. |
+| 9 | What does a call mean? | Per Feed: State (new Feeds) replaces the Feed's earlier set; Events (existing Feeds) adds. |
+| 10 | Identical set? | Nothing happens; no history, Approval or Workflow run. |
+| 11 | Names | Two levels kept apart: "How a period's value is made" and "How periods add up". |
 
 ## Open questions for the owner
 
-1. **History growth.** Retention bounds values, not the history of changes. Should history be bounded (for example condensed with the value it belongs to), and by what? Until answered, Keep every value in state mode can write many history rows, and this is flagged on the Feed page.
-2. **Notes and tasks on a deleted row.** When state mode deletes a stored row that has a Value Note or a task: (a) refuse the delete and ask a person, (b) move them to the period, or (c) keep them showing "row removed". The spec proposes (a) until decided.
-3. **Undo of a consolidation.** The history keeps the readings, but a restore is **not promised**. Should it be?
-4. **State or events: per Feed, or per call?** The spec says per Feed (one setting, simple to explain). A per-call field would help one Feed that sends both kinds; it costs a way to get it wrong.
-5. **Size and rate of a set per call.** A full set can be large (a year of daily rows). The batch today takes 50 values a call. State needs a limit on rows per period and per call; the number needs measuring.
-6. **Default for existing Feeds.** The spec says Events, so nothing changes under a running Feed. Confirm.
-7. **Delete in state mode and approval.** Should deleting a stored row go through Approval when the Metric has a Workflow? The spec says it is a normal update and is held like one, but a delete has no "new value" for an Approver to read.
+1. **Names.** Confirm "How a period's value is made" and "How periods add up" for the form and guide, and **Raw Record**, **Period Figure** and **In-period Aggregation** for the glossary, with Submission Rule retired. Avoid "Period Rule" (too close to the old name).
+2. **Reject = First.** Today a second value is refused at the door. In the new model it can instead be kept as a raw record that does not change the figure (a full record of what was sent, and one rule for Feeds) or still be refused. Proposal: keep it, so state Feeds work the same everywhere, and say in the answer "kept, the figure stays". Figures are identical either way.
+3. **Defaults for K and N.** Proposal: K = 300 live raw records per period, N = 35 days after the period ends. Measure the size of a sealed record before fixing K.
+4. **Does a Feed's allowance count raw records or Metrics?** Proposal: a high safeguard on raw records per Workspace (to be measured), never shown as a product limit.
+5. **Undo of a fold or roll-up.** Not promised; a Correction is the way back. Confirm.
+6. **State Feeds keep no row-level detail.** One summary per set keeps storage bounded and the identical check cheap, but the History panel cannot show the rows of a state set. Confirm, or ask for rows up to a small cap.
+7. **Allowed range on the figure.** Confirm that the range judges the figure and not each reading (above).
+8. **Average of averages.** Confirm the plain caveat is enough, or whether Average between periods should offer a weighted choice later.
 
 ## Tickets (to be opened after the owner has answered; not opened)
 
-Order is the build order. Size S, M or L. Opus review is asked for where the ticket decides who can see or change a value.
+Order is the build order. Sizes in Claude Code time: **S** under an hour, **M** one to three hours, **L** three to six hours, in a worktree, without waiting for CI. Opus review where the ticket decides who can see or change a value.
 
-1. **Core: compare and apply, per rule (L, Opus).** `applyState` in `packages/core` for Overwrite, Add up and Reject: work out what the period should hold, compare, do nothing or one normal update; a result of "unchanged", "changed" or "refused". Compares by value for sealed Metrics. Needs: spec 0107's allowed-range check in `takeValue` merged (so the update goes through it). Done when `*.db.test.ts` covers identical (no history, Approval, Workflow run or Undo row), different (history "changed from X to Y") and each rule.
-2. **Core: Keep every value row matching (L, Opus).** Same, untouched, changed, new, gone; delete with a history entry; no pairing by id yet. Needs: 1. Done when the tests show totals unchanged by arbitrary pairing and history surviving a delete.
-3. **Feed setting and endpoint field: State or Events (M).** A setting on the Feed, a field on the Feed endpoint and the SDK, existing Feeds on Events, new on State; rate and size limits (once the number is measured). Needs: 1.
-4. **Feed page: last received, and how (S).** The Feed page shows when the last call arrived, what it was (State or Events) and the count of unchanged, changed, inserted, deleted and refused. Needs: 3.
-5. **Template "How it updates" (M).** The switch on the template (Airtable first): schedule, change, both; triggers on or off; signature check; webhook refresh within 7 days. Needs: 3.
-6. **Consolidation: setting, button, history (L, Opus).** The Metric setting, the manual button with preview and confirmation, closed and open periods, history entry and Value Note, "Does not combine" refused, Lock respected; glossary entry. Needs: spec 0107's Lock behaviour as is; open question 3 answered.
-7. **Guide chapters (S).** Feeds (`04-connecting.md`) and Metrics (`10-metrics.md`: the Submission Rule growth line, Consolidation); the "200 became 250" caveat. Needs: 3, 6.
-8. **Tests, including a real Airtable run (M).** A script that runs against a real base: scheduled read twice (no change), an edit, a removed row, a forged ping, a repeat from the cursor. Run by hand with a key; not in CI. Needs: 5.
+1. **Conversion migration (M, Opus).** `raw_records` table (sealed value, state, source, Feed call), in-period aggregation column on Metrics, each existing period row becomes a raw record, Keep every value's older rows too, rule mapped as above; demo-seed flag set; upgrade test. Done when a before-and-after test shows every figure identical.
+2. **Core write path and figure per aggregation, sealed (L, Opus).** `record_value` stores a raw record and recomputes and writes the figure for Last, First, Sum, Average, Min, Max in one transaction; Lock, Approval, allowed range, daily limit as today. Needs: 1.
+3. **Void, Undo and Correction recompute (M, Opus).** Taking back a raw record recomputes the figure; folded or locked says so and offers a Correction. Needs: 2.
+4. **Rolling fold and the roll-up job (L).** The summary record, folding at K, roll-up at the Lock and N days after the period ends, a Workspace default and a Metric override. Needs: 2, 3.
+5. **Manual consolidation with preview (M).** The button, the preview wording, confirmation, open and closed periods. Needs: 4.
+6. **History thinning (M).** Fold the per-reading history of folded records; keep the figure's own changes; Retention's delete cleans leftovers. Needs: 4.
+7. **Feed State and Events with supersede (L, Opus).** The Feed setting and endpoint field, existing Feeds on Events, new on State; replacement of the Feed's earlier set, summary record with fingerprint, identical set does nothing, size and rate limits. Needs: 2, 4.
+8. **Template "How it updates" (M).** Airtable first: schedule, change, both; signature check; webhook refresh within 7 days; the free-plan limit. Needs: 7.
+9. **Form, guide and glossary (M).** The Metric form fields and wording, the two-levels explanation, average of averages, the folding trade-off, the Feed page ("last call: unchanged / changed"), glossary entries and retirement of Submission Rule; chapters `04-connecting.md` and `10-metrics.md`. Needs: 2, 7.
+10. **Tests, including a real Airtable run (M).** A script against a real base, run by hand with a key, not in CI: scheduled read twice (no change), an edit, a removed row, a forged ping, a repeat from the cursor. Needs: 8.
+11. **Plan allowance (S).** The safeguard on raw records per Workspace, its message to Owners, and a measure of the real record size. Needs: 2.
