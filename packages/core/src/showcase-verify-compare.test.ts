@@ -110,4 +110,18 @@ describe("compareShowcase", () => {
     const r = changed((s) => { s.workspaces[0]!.name = "Alpha 2"; });
     expect(verifyLines(r).join("\n")).toContain('workspaces[a].name: expected "Alpha", found "Alpha 2"');
   });
+
+  it("compares the Allowed range only where the file states one", () => {
+    const withRange = side();
+    withRange.workspaces[0].metrics[0].allowedMin = 0; withRange.workspaces[0].metrics[0].allowedMax = 5;
+    const live = clone(withRange);
+    expect(compareShowcase("t", withRange, live).differences).toEqual([]);
+    live.workspaces[0].metrics[0].allowedMax = 10;
+    const r = compareShowcase("t", withRange, live);
+    expect(r.differences.map((d) => d.path)).toEqual([expect.stringContaining("allowedMax")]);
+    // A file that states none does not ask: the live side may hold one without a difference (peer standing never reads it).
+    const none = side();
+    const found = clone(none); found.workspaces[0].metrics[0].allowedMin = 1; found.workspaces[0].metrics[0].allowedMax = 2;
+    expect(compareShowcase("t", none, found).differences).toEqual([]);
+  });
 });
