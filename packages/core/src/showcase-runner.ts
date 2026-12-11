@@ -21,6 +21,7 @@ import { makeOffer } from "./offers";
 import { madeUpAddress } from "./practice-copy";
 import { PRACTICE_STALE_MS } from "./practice-workspace";
 import { compileWorkspace, type CompileContext, type CompiledWorkspace } from "./showcase-compile";
+import { isShowcaseRunnerActor } from "./showcase-runner-actor";
 import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
 import { verifyLive } from "./showcase-verify";
 import { verifyLines, type VerifyReport } from "./showcase-verify-compare";
@@ -51,7 +52,8 @@ export type ApplyReport = { showcase: string; organisationId: string; workspaces
 
 /** Who may run, and that the Installation has Showcases on, and that the id is one the mark allows. */
 async function allowed(actor: InstallationActor, showcase: string): Promise<void> {
-  await assertInstallationAdmin(actor);
+  // The service's own Runner person (showcase-runner-actor.ts) is an object only the job code can make; no one signs in as it.
+  if (!isShowcaseRunnerActor(actor)) await assertInstallationAdmin(actor);
   if (!(await showcasesAreOn())) throw new ShowcaseRefused("Showcases are switched off on this Installation (ZIFFR_SHOWCASES).");
   if (typeof showcase !== "string" || !SHOWCASE_ID.test(showcase)) throw new ShowcaseRefused("A Showcase's id is lower-case letters, digits and hyphens, starting with a letter, at most 40 long.");
 }
@@ -349,45 +351,57 @@ async function placeOfferedWidgets(owner: Actor, c: CompiledWorkspace, names: Ma
   return placed;
 }
 
-/** Builds the Showcase of the file; a Workspace already built from the same file today is left as it is, a changed one is
- * built again, a Workspace the file no longer lists is deleted. Then Accepts Offers and the Offers. Installation Admins only. */
-export async function applyShowcase(actor: InstallationActor, showcase: string, file: ExpandedShowcase, ctx: CompileContext): Promise<ApplyReport> {
-  await allowed(actor, showcase);
-  // Compile everything first: a file that cannot be compiled changes nothing.
-  const compiled = file.workspaces.map((w) => ({ w, c: compileWorkspace(file, w, ctx) }));
-  let organisationId = await ensureOrganisation(showcase, file.organisation.name);
-  const stored = await storedWorkspaces(showcase);
-  const report: ApplyReport = { showcase, organisationId, workspaces: [], offers: 0, todo: [] };
-  const ids = new Map<string, string>();
+/** One Workspace of the file compiled, with the digest it is built from. */
+function compileOne(file: ExpandedShowcase, index: number, ctx: CompileContext) {
+  const w = file.workspaces[index];
+  if (!w) throw new ShowcaseRefused("The file has no such Workspace.");
+  const c = compileWorkspace(file, w, ctx);
+  return { w, c, digest: digestOf(c, w.acceptsOffers === true, w.offers) };
+}
 
-  for (const { w, c } of compiled) {
-    const digest = digestOf(c, w.acceptsOffers === true, w.offers);
-    const had = stored.get(c.slug);
-    if (had && had.ready && had.digest === digest) {
-      ids.set(c.slug, had.id);
-      report.workspaces.push({ slug: c.slug, id: had.id, action: "unchanged" });
-      continue;
-    }
-    // A Workspace still being built belongs to another run, unless that run stopped long ago (as for a Practice Workspace).
-    if (had && !had.ready && had.importingAt && Date.now() - Date.parse(had.importingAt) < PRACTICE_STALE_MS) {
-      throw new ShowcaseRefused("Another run is still building this Showcase.");
-    }
-    if (had && !(await removeWorkspace(had.id, showcase))) throw new ShowcaseRefused(`The Workspace “${c.slug}” could not be replaced.`);
-    // The Organisation goes with its last Workspace: a rebuild of the only one needs it made again.
-    organisationId = await ensureOrganisation(showcase, file.organisation.name);
-    let made: string | null = null;
-    try {
-      const id = await build(actor, showcase, organisationId, c, digest, (x) => (made = x));
-      ids.set(c.slug, id);
-      report.workspaces.push({ slug: c.slug, id, action: had ? "rebuilt" : "built" });
-    } catch (e) {
-      // Nothing half-made is kept.
-      if (made) await removeWorkspace(made, showcase).catch((u) => console.error("A half-made Showcase Workspace could not be deleted:", (u as Error).message));
-      throw e;
-    }
+/** Builds or leaves one Workspace of the file (the unit of one step of the service's job): one unchanged and ready is left as it
+ * is, a changed one is built again. `takeOver` says no other run builds this Showcase (the job holds it), so a Workspace a killed
+ * step left half-built is taken over at once and not waited for. Installation Admins (or the service's Runner) only. */
+export async function applyWorkspace(actor: InstallationActor, showcase: string, file: ExpandedShowcase, ctx: CompileContext, index: number, takeOver = false): Promise<ShowcaseWorkspaceReport> {
+  await allowed(actor, showcase);
+  const { c, digest } = compileOne(file, index, ctx);
+  await ensureOrganisation(showcase, file.organisation.name);
+  const had = (await storedWorkspaces(showcase)).get(c.slug);
+  if (had && had.ready && had.digest === digest) return { slug: c.slug, id: had.id, action: "unchanged" };
+  // A Workspace still being built belongs to another run, unless that run stopped long ago (as for a Practice Workspace).
+  if (had && !had.ready && !takeOver && had.importingAt && Date.now() - Date.parse(had.importingAt) < PRACTICE_STALE_MS) {
+    throw new ShowcaseRefused("Another run is still building this Showcase.");
   }
+  if (had && !(await removeWorkspace(had.id, showcase))) throw new ShowcaseRefused(`The Workspace “${c.slug}” could not be replaced.`);
+  // The Organisation goes with its last Workspace: a rebuild of the only one needs it made again.
+  const organisationId = await ensureOrganisation(showcase, file.organisation.name);
+  let made: string | null = null;
+  try {
+    const id = await build(actor, showcase, organisationId, c, digest, (x) => (made = x));
+    return { slug: c.slug, id, action: had ? "rebuilt" : "built" };
+  } catch (e) {
+    // Nothing half-made is kept.
+    if (made) await removeWorkspace(made, showcase).catch((u) => console.error("A half-made Showcase Workspace could not be deleted:", (u as Error).message));
+    throw e;
+  }
+}
+
+/** The last step of a build: Workspaces the file no longer lists go, then Accepts Offers, the Offers, the offered widgets and the
+ * read-back of what stands against the file, which must be equal. `workspaces` is what the earlier steps reported. */
+export async function finishApply(actor: InstallationActor, showcase: string, file: ExpandedShowcase, ctx: CompileContext, workspaces: ShowcaseWorkspaceReport[]): Promise<ApplyReport> {
+  await allowed(actor, showcase);
+  const compiled = file.workspaces.map((w) => ({ w, c: compileWorkspace(file, w, ctx) }));
+  const organisationId = await ensureOrganisation(showcase, file.organisation.name);
+  const stored = await storedWorkspaces(showcase);
+  const report: ApplyReport = { showcase, organisationId, workspaces, offers: 0, todo: [] };
   const listed = new Set(compiled.map((x) => x.c.slug));
   for (const [slug, s] of stored) if (!listed.has(slug)) await removeWorkspace(s.id, showcase);
+  const ids = new Map<string, string>();
+  for (const { c } of compiled) {
+    const s = stored.get(c.slug);
+    if (!s || !s.ready) throw new ShowcaseRefused(`The Workspace “${c.slug}” is not built.`);
+    ids.set(c.slug, s.id);
+  }
 
   // Accepts Offers first, then the Offers, each by the Workspace's Owner as the rules say.
   const asOwner = (slug: string): Actor => ({ personId: actor.personId, workspaceId: ids.get(slug)!, role: "owner" });
@@ -424,26 +438,51 @@ export async function applyShowcase(actor: InstallationActor, showcase: string, 
   return report;
 }
 
-/** Deletes the Showcase's own Workspaces and its Organisation and nothing else, through the two database steps keyed on the
- * Showcase's id. Answers how many Workspaces went. Installation Admins only. */
-export async function teardownShowcase(actor: InstallationActor, showcase: string): Promise<{ workspaces: number; organisation: boolean }> {
+/** Builds the Showcase of the file; a Workspace already built from the same file today is left as it is, a changed one is
+ * built again, a Workspace the file no longer lists is deleted. Then Accepts Offers and the Offers. Installation Admins only.
+ * The same steps the service's job runs one call at a time (`applyWorkspace`, `finishApply`). */
+export async function applyShowcase(actor: InstallationActor, showcase: string, file: ExpandedShowcase, ctx: CompileContext): Promise<ApplyReport> {
+  await allowed(actor, showcase);
+  // Compile everything first: a file that cannot be compiled changes nothing.
+  file.workspaces.forEach((_, i) => compileOne(file, i, ctx));
+  const workspaces: ShowcaseWorkspaceReport[] = [];
+  for (let i = 0; i < file.workspaces.length; i++) workspaces.push(await applyWorkspace(actor, showcase, file, ctx, i));
+  return finishApply(actor, showcase, file, ctx, workspaces);
+}
+
+/** Takes down up to `limit` of the Showcase's Workspaces (the unit of one step of the service's job) and, once none is left, its
+ * Organisation. Answers how many went, how many are left and whether the Organisation is gone. Keyed on the Showcase's id only. */
+export async function teardownSome(actor: InstallationActor, showcase: string, limit: number): Promise<{ workspaces: number; left: number; organisation: boolean }> {
   await allowed(actor, showcase);
   const stored = await storedWorkspaces(showcase);
   const had = await organisationOf(showcase);
   let gone = 0;
-  for (const s of stored.values()) if (await removeWorkspace(s.id, showcase)) gone++;
-  let organisation = false;
-  // An Organisation made for a Showcase goes with its last Workspace (the database does that, as for any Organisation made on
-  // the spot), so by now it is usually gone already: that counts as deleted. The explicit step below is for one left empty.
-  const left = had ? await organisationOf(showcase) : null;
-  if (had && left === null) organisation = true;
-  else if (left) {
-    const { data, error } = await db().rpc("delete_showcase_organisation", { p_organisation: left, p_showcase: showcase });
-    if (error) throw new Error("The Showcase's Organisation could not be deleted.");
-    organisation = data === true;
+  for (const s of stored.values()) {
+    if (gone >= limit) break;
+    if (await removeWorkspace(s.id, showcase)) gone++;
   }
-  await recordInstallationEvent(actor.personId, "showcase.removed", showcase);
-  return { workspaces: gone, organisation };
+  const left = Math.max(0, stored.size - gone);
+  let organisation = false;
+  if (left === 0) {
+    // An Organisation made for a Showcase goes with its last Workspace (the database does that, as for any Organisation made on
+    // the spot), so by now it is usually gone already: that counts as deleted. The explicit step below is for one left empty.
+    const rest = had ? await organisationOf(showcase) : null;
+    if (had && rest === null) organisation = true;
+    else if (rest) {
+      const { data, error } = await db().rpc("delete_showcase_organisation", { p_organisation: rest, p_showcase: showcase });
+      if (error) throw new Error("The Showcase's Organisation could not be deleted.");
+      organisation = data === true;
+    }
+    await recordInstallationEvent(actor.personId, "showcase.removed", showcase);
+  }
+  return { workspaces: gone, left, organisation };
+}
+
+/** Deletes the Showcase's own Workspaces and its Organisation and nothing else, through the two database steps keyed on the
+ * Showcase's id. Answers how many Workspaces went. Installation Admins only. */
+export async function teardownShowcase(actor: InstallationActor, showcase: string): Promise<{ workspaces: number; organisation: boolean }> {
+  const { workspaces, organisation } = await teardownSome(actor, showcase, Number.POSITIVE_INFINITY);
+  return { workspaces, organisation };
 }
 
 /** Teardown, then apply: ends in the state a first `apply` makes. Installation Admins only. */

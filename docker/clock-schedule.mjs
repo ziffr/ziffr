@@ -18,3 +18,11 @@ export function demoResetDue(now, settings) {
   if (demoChangesOn(settings)) return now.getUTCMinutes() % 15 === 10;
   return now.getUTCHours() === 3 && now.getUTCMinutes() === 30;
 }
+
+/** The most steps of Showcase jobs the clock runs one after the other in one turn (every 15 seconds): a build goes one Workspace at a time, so a file of many Workspaces would otherwise wait a quarter of a minute for each (spec 0101, docs/guides/jobs.md). */
+export const SHOWCASE_STEPS_PER_TURN = 4;
+
+/** Whether the clock calls the Showcase job again in this turn: the last call did a step (`ran`), and fewer than the most were made. */
+export function showcaseTurnGoesOn(answer, stepsMade) {
+  return Boolean(answer) && answer.ran === true && stepsMade < SHOWCASE_STEPS_PER_TURN;
+}

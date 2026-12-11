@@ -422,6 +422,9 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `teardownShowcase` (showcase-runner.ts): a command-line step for Installation Admins (`pnpm showcase`), never an API route
 - `verifyShowcase` (showcase-runner.ts): a command-line step for Installation Admins (`pnpm showcase`), never an API route
 - `resetShowcase` (showcase-runner.ts): a command-line step for Installation Admins (`pnpm showcase`), never an API route
+- `applyWorkspace` (showcase-runner.ts): one step of a Showcase build, run only by the Showcase job (`/api/jobs/showcase`) as the service's Runner person, never an API route of its own
+- `finishApply` (showcase-runner.ts): the last step of a Showcase build, run only by the Showcase job (`/api/jobs/showcase`) as the service's Runner person, never an API route of its own
+- `teardownSome` (showcase-runner.ts): one step of taking a Showcase down, run only by the Showcase job (`/api/jobs/showcase`) as the service's Runner person, never an API route of its own
 - `createPartner` (showcase-service.ts): the Showcase service's ownership layer (spec 0101); its API comes with the admin API tickets, closed here
 - `suspendPartner` (showcase-service.ts): the Showcase service's ownership layer (spec 0101); its API comes with the admin API tickets, closed here
 - `deletePartner` (showcase-service.ts): the Showcase service's ownership layer (spec 0101); its API comes with the admin API tickets, closed here
