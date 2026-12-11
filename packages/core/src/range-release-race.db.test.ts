@@ -321,7 +321,7 @@ describe("an approval is tied to the value, and a Lock is never overwritten (#26
   it("settling after the period was released by a fitting value, or Locked, makes no task and sends no message", async () => {
     const t = await setup();
     await t.send("9");
-    const id = await openTask(t);
+    await openTask(t);
     // Any settle that went on would close this task for the new number and make another: it must stay the only one, untouched.
     const tasks = async () => (await db().from("actions").select("id, held_value_mark").eq("metric_id", t.m.id).eq("status", "open").not("held_recording_id", "is", null)).data!.map((r) => `${r.id}:${r.held_value_mark}`).join();
     const untouched = await tasks();
