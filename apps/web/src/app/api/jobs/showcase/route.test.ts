@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const answer = { ran: true, kind: "apply", state: "running", done: 1, total: 4, step: "Built Workspace 1 of 3" };
 vi.mock("@ziffr/core/showcase-job", () => ({ showcaseJobTick: vi.fn(async () => answer) }));
+vi.mock("@ziffr/core/showcase-expiry", () => ({ showcaseScheduleTick: vi.fn(async () => ({ expired: 0, reset: 0, skipped: 0, attention: 0 })) }));
 vi.mock("@ziffr/core/showcase-switch", () => ({ showcasesAreOn: vi.fn(async () => true) }));
 import { showcaseJobTick } from "@ziffr/core/showcase-job";
 import { showcasesAreOn } from "@ziffr/core/showcase-switch";
