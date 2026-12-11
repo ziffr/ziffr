@@ -203,6 +203,8 @@ A new Organisation is called "<your name>'s Organisation". While nobody has rena
 
 On the same page as the Workspace's time, Owners and Admins can set the default **Quiet hours** for everyone who has set none of their own: the hours (such as 19:00 until 07:00) and the whole days (such as Saturday and Sunday) when Ziffr sends no request for numbers, reminder, Alert or Heads-up message. They wait and go out when the quiet hours end. The default is read in the Workspace's time zone; people can set their own, in their own time zone, under **Your channels**. **Remove** takes the default away. It is recorded in the **Audit Log**.
 
+The **Audit Log** also notes the calculated Metrics built on offered numbers (see [Offered Metrics](21-offered-metrics.md)): in the Workspace that offers, how many stopped when an Offer ended; in the Workspace that receives, when one was made, worked out again or stopped, and when a Share of it was refused. Counts and Metric ids only, never a value.
+
 ### Workspace time
 
 Ziffr counts days, working days and Due Dates in the Workspace's own time. So is the day, week, month, quarter or year a value is for: a value sent just after midnight here counts for the new day, a period that has not begun here is refused as in the future, and "yesterday" in a reply means the day before this Workspace's today. This is the same for everyone in the Workspace, wherever they are. An assistant connected to Ziffr can read the time zone, the hour Ziffr asks at and the first day of the week, so that "ask me at 1 pm" means 13:00 here.
