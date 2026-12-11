@@ -5,16 +5,17 @@
 // machine), and it is never printed, logged or put in an address. Everything the server says is untrusted text: it is cut short and
 // stripped of control characters before it reaches the terminal. All outside effects come in through `RemoteDeps`, so tests need no process.
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { digestOf, packBundle, readBundle } from "./bundle.js";
 import type { CheckResult } from "./check.js";
 import { readJsonText } from "./json-text.js";
 import { mistakeLines } from "./mistake-lines.js";
 import { checkFolder, type RunResult } from "./run.js";
+import { peopleToVisit } from "./wrapper.js";
 import { SHOWCASE_FORMAT } from "./vocabulary.js";
 
 /** The commands of the remote mode. */
-export const REMOTE_COMMANDS = ["status", "list", "push", "apply", "verify", "reset", "teardown", "extend", "link"] as const;
+export const REMOTE_COMMANDS = ["status", "list", "push", "apply", "verify", "reset", "teardown", "extend", "link", "run", "doctor"] as const;
 
 /** The address used when none is given. */
 export const DEFAULT_SERVER = "https://showcase.ziffr.net";
@@ -51,6 +52,8 @@ const USAGE_REMOTE = [
   "  showcase teardown <name>              take it down and delete it with its stored file",
   "  showcase extend <name> <days>         move its end date out by 1 to 60 days",
   "  showcase link <name> <person>         a one-time sign-in link for one made-up person",
+  "  showcase run <folder>                 check, store, build, read back, then print the Access Word (once) and sign-in links; --name <name> (default: the folder's name), --person <id>, --label <text>, --days <n>, --new-word",
+  "  showcase doctor [<folder>]            check the key, the server, the clock, the quota and the end dates; one line each with its fix; changes nothing",
   "Options: --server <address> (or ZIFFR_SHOWCASE_SERVER; default " + DEFAULT_SERVER + "), --key-file <file>, --json; --local keeps the old mode that builds on this machine (see the guide).",
 ];
 
@@ -93,7 +96,7 @@ export async function readKey(keyFile: string | undefined, deps: RemoteDeps): Pr
   return key;
 }
 
-type Answer = { status: number; body: Record<string, unknown> | null; retryAfter?: number };
+type Answer = { status: number; body: Record<string, unknown> | null; retryAfter?: number; serverDate?: number };
 
 /** One call to the API. The key is in the header only; a redirect is an error, so the key never goes elsewhere. */
 async function call(ctx: { base: string; key: string; deps: RemoteDeps }, method: string, path: string, body?: { bytes: Uint8Array | string; type: string; digest?: string }): Promise<Answer> {
@@ -109,7 +112,8 @@ async function call(ctx: { base: string; key: string; deps: RemoteDeps }, method
   let parsed: Record<string, unknown> | null = null;
   try { parsed = (await res.json()) as Record<string, unknown>; } catch { parsed = null; }
   const retry = Number(res.headers.get("retry-after"));
-  return { status: res.status, body: parsed, ...(Number.isFinite(retry) && retry > 0 ? { retryAfter: Math.min(retry, 60) } : {}) };
+  const date = Date.parse(res.headers.get("date") ?? "");
+  return { status: res.status, body: parsed, ...(Number.isFinite(retry) && retry > 0 ? { retryAfter: Math.min(retry, 60) } : {}), ...(Number.isFinite(date) ? { serverDate: date } : {}) };
 }
 
 /** The sentence a failed answer holds, in the server's words, or ours when it said nothing readable. */
@@ -279,6 +283,23 @@ export function safeLink(raw: string, base: string): string | undefined {
   } catch { return undefined; }
 }
 
+/** A one-time sign-in link for one made-up person, or undefined when the server sends none that is safe to print. */
+async function makeLink(ctx: Ctx, path: string, person: string, workspace?: string): Promise<string | undefined> {
+  const a = await call(ctx, "POST", `${path}/links`, { bytes: JSON.stringify({ person, ...(workspace ? { workspace } : {}) }), type: "application/json" });
+  if (!ok(a)) throw new Failed(a.status === 404 && !a.body ? "This server cannot make sign-in links yet." : refusal(a));
+  return safeLink(String((a.body as { link?: unknown; url?: unknown }).link ?? (a.body as { url?: unknown }).url ?? ""), ctx.base);
+}
+
+/** Queues one job (apply, verify, reset, teardown) from the stored file and follows it to its end. */
+async function runJob(ctx: Ctx, command: string, path: string, json: boolean): Promise<RunResult> {
+  const route = command === "teardown" ? { method: "DELETE", path } : { method: "POST", path: `${path}/${command}` };
+  const queued = await call(ctx, route.method, route.path);
+  if (!ok(queued)) throw new Failed(refusal(queued));
+  const job = (queued.body as { job?: Record<string, unknown> }).job;
+  if (!job) throw new Failed("The server did not start a job.");
+  return await follow(ctx, job, json);
+}
+
 /** Takes `--flag value` out of the arguments. */
 function takeFlag(args: string[], flag: string): string | undefined {
   const i = args.indexOf(flag);
@@ -289,6 +310,186 @@ function takeFlag(args: string[], flag: string): string | undefined {
   return v;
 }
 
+type Given = { json: boolean; keyFile: string | undefined; server: string | undefined };
+
+/** The Showcase's name when none is given: the folder's own name, if it is one. */
+function nameOfFolder(folder: string): string {
+  const name = basename(resolve(folder)).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+  if (!NAME.test(name)) throw new Misuse("The folder's name is not a Showcase name (lower-case letters, digits and hyphens, starting with a letter). Give one with --name <name>.");
+  return name;
+}
+
+/** The word as the server sent it: five groups of letters and digits. Anything else is not printed. */
+const WORD = /^[A-Za-z0-9][A-Za-z0-9 -]{6,38}[A-Za-z0-9]$/;
+
+/** `showcase run` and `showcase doctor`: the two wrappers of decision 49 that need the server. */
+async function wrapperCommand(rest: string[], given: Given, deps: RemoteDeps): Promise<RunResult> {
+  try {
+    const args = [...rest];
+    const command = args.shift()!;
+    if (command === "doctor") {
+      if (args.some((a) => a.startsWith("--")) || args.length > 1) return { out: USAGE_REMOTE, code: 2 };
+      return await doctor(args[0], given, deps);
+    }
+    const nameFlag = takeFlag(args, "--name");
+    const personFlag = takeFlag(args, "--person");
+    const labelFlag = takeFlag(args, "--label");
+    const daysFlag = takeFlag(args, "--days");
+    const newWord = args.includes("--new-word");
+    const left = args.filter((a) => a !== "--new-word");
+    if (left.length !== 1 || left[0]!.startsWith("--")) return { out: USAGE_REMOTE, code: 2 };
+    const folder = left[0]!;
+    const name = nameFlag ?? nameOfFolder(folder);
+    if (!NAME.test(name)) return { out: ["A Showcase's name is lower-case letters, digits and hyphens, starting with a letter."], code: 2 };
+    const days = daysFlag === undefined ? undefined : Number(daysFlag);
+    if (days !== undefined && (!Number.isInteger(days) || days < 1 || days > 365)) return { out: ["The days of an Access Word are a whole number from 1 to 365."], code: 2 };
+    if (labelFlag !== undefined && (!labelFlag.trim() || labelFlag.length > 80 || /[\u0000-\u001f\u007f]/.test(labelFlag))) return { out: ["An Access Word's label is 1 to 80 characters, for your own list."], code: 2 };
+    // The folder is checked here first, so a mistake costs no call and no key.
+    const checked = checkFolder(folder);
+    if (typeof checked === "string") return { out: [checked], code: 2 };
+    if (!checked.ok || !checked.expanded) return { out: [`${folder}/showcase.json has mistakes; nothing was sent.`, ...mistakeLines(`${folder}/showcase.json`, checked)], code: 1 };
+    const people = peopleToVisit(checked.expanded);
+    const who = personFlag === undefined ? people[0] : people.find((p) => p.person === personFlag);
+    if (!who) return { out: [personFlag === undefined ? "The file writes out no person, so there is nobody to open the Showcase as. Add a person to a Workspace." : `${plain(personFlag)} is not a written-out person of the file.`], code: 2 };
+    const ctx: Ctx = { base: serverAddress(given.server ?? deps.env.ZIFFR_SHOWCASE_SERVER), key: await readKey(given.keyFile, deps), deps };
+    const path = `/api/showcase/v1/showcases/${encodeURIComponent(name)}`;
+    const out: string[] = [];
+    const stage = async (r: Promise<RunResult>): Promise<RunResult | undefined> => {
+      const x = await r;
+      if (x.code !== 0) return { out: [...out, ...x.out], code: x.code };
+      out.push(...x.out);
+      return undefined;
+    };
+    deps.progress("Checking and storing the file");
+    const stored = await stage(push(ctx, name, folder, false));
+    if (stored) return stored;
+    const built = await stage(runJob(ctx, "apply", path, false));
+    if (built) return built;
+    const read = await stage(runJob(ctx, "verify", path, false));
+    if (read) return read;
+    // From here the Showcase stands: a failure now still says so. The word is never written to a file or to the progress line.
+    const links: { text: string; url: string }[] = [];
+    let word: string | undefined;
+    let note: string | undefined;
+    let ends = "";
+    try {
+      const there = await must(ctx, "GET", path);
+      ends = plain((there.showcase as { expiresAt?: unknown } | undefined)?.expiresAt).slice(0, 10);
+      const words = await must(ctx, "GET", `${path}/words`);
+      const live = (Array.isArray(words.words) ? (words.words as { revoked?: unknown; expiresAt?: unknown }[]) : []).filter((w) => !w.revoked && Date.parse(String(w.expiresAt)) > Date.now()).length;
+      if (live > 0 && !newWord) {
+        note = `This Showcase has ${live} Access Word${live === 1 ? "" : "s"} already. A word is shown only when it is made, so it is not shown again. For another, run this again with --new-word.`;
+      } else {
+        const made = await must(ctx, "POST", `${path}/words`, { bytes: JSON.stringify({ person: who.person, workspace: who.workspace, label: labelFlag ?? "showcase run", ...(days === undefined ? {} : { days }) }), type: "application/json" });
+        const w = String(made.word ?? "");
+        if (!WORD.test(w)) throw new Failed("The server did not send a usable Access Word. Make one in the Partner screen.");
+        word = w;
+      }
+      // The first made-up person of each Workspace, at most five links; each works once, for a few minutes.
+      const firsts = [...new Map(people.map((p) => [p.workspace, p])).values()].slice(0, 5);
+      for (const p of firsts) {
+        const url = await makeLink(ctx, path, p.person, p.workspace);
+        if (url) links.push({ text: `  ${plain(p.name)} (${plain(p.role)}, ${plain(p.workspace)}): ${url}`, url });
+      }
+    } catch (e) {
+      if (!(e instanceof Failed)) throw e;
+      // A word made before the failure is lost on purpose: say so rather than print it late.
+      return { out: [...out, `The Showcase is built, but the last step did not work: ${e.message}`, `Run showcase run ${folder} --new-word to try again.`], code: 1 };
+    }
+    if (given.json) return { out: [JSON.stringify({ name, ...(ends ? { endsOn: ends } : {}), ...(word ? { accessWord: word } : {}), links: links.map((l) => l.url) })], code: 0 };
+    out.push(`${name} is ready${ends ? ` and ends on ${ends}` : ""}.`);
+    if (word) out.push(`Access Word for ${plain(who.name)}, shown only now. Write it down; it cannot be shown again:`, `  ${word}`);
+    if (note) out.push(note);
+    if (links.length) out.push("One-time sign-in links (each works once, for a few minutes):", ...links.map((l) => l.text));
+    return { out, code: 0 };
+  } catch (e) {
+    if (e instanceof Misuse) return { out: [e.message], code: 2 };
+    if (e instanceof Failed) return { out: [e.message], code: 1 };
+    return { out: ["Something went wrong in the client."], code: 1 };
+  }
+}
+
+/** `showcase doctor`: one line each for what a run needs, with the fix; it changes nothing. */
+async function doctor(folder: string | undefined, given: Given, deps: RemoteDeps): Promise<RunResult> {
+  const out: string[] = [];
+  let bad = 0;
+  const good = (what: string) => out.push(`ok       ${what}`);
+  const fail = (what: string, fix: string) => { bad++; out.push(`NOT OK   ${what}`, `         Fix: ${fix}`); };
+  if (folder !== undefined) {
+    const checked = checkFolder(folder);
+    if (typeof checked === "string") fail(checked, "Name the folder that holds showcase.json, or run showcase new <folder>.");
+    else if (!checked.ok) fail(`${folder}/showcase.json has ${checked.mistakes.length} mistake${checked.mistakes.length === 1 ? "" : "s"}.`, `Run showcase check ${folder}; it lists each with its line.`);
+    else good(`${folder}/showcase.json is a valid Showcase File.`);
+  }
+  let base: string | undefined;
+  try { base = serverAddress(given.server ?? deps.env.ZIFFR_SHOWCASE_SERVER); good(`Server address: ${base}`); } catch (e) {
+    fail(e instanceof Misuse ? e.message : "The server address is not usable.", "Set ZIFFR_SHOWCASE_SERVER or pass --server <address>, an https address.");
+  }
+  let key: string | undefined;
+  try { key = await readKey(given.keyFile, deps); good("A Showcase Key is given, in a file only you can read or in the environment."); } catch (e) {
+    fail(e instanceof Misuse ? e.message : "The Showcase Key could not be read.", "Put the key in a file, run chmod 600 on it and pass --key-file <file>, or set ZIFFR_SHOWCASE_KEY.");
+  }
+  if (!base || !key) {
+    out.push("The checks against the server were skipped: they need the address and the key above.");
+    return { out, code: 1 };
+  }
+  const ctx: Ctx = { base, key, deps };
+  const status = await call(ctx, "GET", "/api/showcase/v1/status").catch(() => undefined);
+  if (!status) {
+    fail(`The server at ${base} did not answer.`, "Check the address and your connection; ask the server's operator whether it is up.");
+    return { out, code: 1 };
+  }
+  if (status.status === 401) {
+    fail("The server does not accept the key: it is wrong, expired, revoked, or its Showcase Partner is suspended.", "Make a new Showcase Key in the Partner screen (a key lasts 90 days by default).");
+    return { out, code: 1 };
+  }
+  if (status.status === 403) {
+    fail("The key may not read the server's status.", "Make a new key with the showcase:read scope.");
+    return { out, code: 1 };
+  }
+  if (!ok(status)) {
+    fail(`The server answered: ${refusal(status)}`, "Try again in a minute; if it stays, ask the server's operator.");
+    return { out, code: 1 };
+  }
+  const s = status.body!;
+  const p = s.partner as { name?: unknown } | undefined;
+  good(`The key works for the Showcase Partner ${plain(p?.name)}, and may read.`);
+  const formats = Array.isArray(s.formats) ? (s.formats as unknown[]).map(String) : [];
+  if (formats.includes(SHOWCASE_FORMAT)) good(`The server builds ${SHOWCASE_FORMAT}, as this client writes (Runner version ${Number(s.runnerVersion) || "unknown"}).`);
+  else if (formats.some((f) => f > SHOWCASE_FORMAT)) fail(`The server builds ${formats.map(plain).join(", ")}, which is newer than this client writes (${SHOWCASE_FORMAT}).`, "Update the client: npm install -g @ziffr/showcase@latest");
+  else fail(`The server builds ${formats.map(plain).join(", ") || "no format"}, older than this client writes (${SHOWCASE_FORMAT}).`, "Change the format line of showcase.json to the server's, or ask the server's operator to update.");
+  if (status.serverDate !== undefined) {
+    const skew = Math.round(Math.abs(Date.now() - status.serverDate) / 1000);
+    if (skew > 300) fail(`Your clock differs from the server's by about ${Math.round(skew / 60)} minutes.`, "Set your computer's clock automatically; a one-time link and a key end by the clock.");
+    else good("Your clock agrees with the server's.");
+  }
+  const q = s.quota as { used?: number; max?: number } | undefined;
+  if (q && typeof q.used === "number" && typeof q.max === "number") {
+    if (q.used >= q.max) fail(`All ${q.max} Showcases of the quota are used.`, "Take one down with showcase teardown <name>, or ask the server's operator for more.");
+    else good(`${q.used} of ${q.max} Showcases used.`);
+  }
+  const list = await call(ctx, "GET", "/api/showcase/v1/showcases").catch(() => undefined);
+  const rows = list && ok(list) && Array.isArray(list.body!.showcases) ? (list.body!.showcases as { name?: unknown; expiresAt?: unknown; attention?: unknown }[]) : [];
+  if (list && !ok(list)) fail(`The list of Showcases was refused: ${refusal(list)}`, "Make a new key with the showcase:read scope.");
+  let trouble = 0;
+  for (const r of rows) {
+    const days = Math.floor((Date.parse(String(r.expiresAt)) - Date.now()) / 86_400_000);
+    const n = plain(r.name);
+    if (r.attention) { trouble++; fail(`${n} needs attention: ${plain(r.attention)}`, `Run showcase apply ${n} to build it again.`); }
+    if (Number.isFinite(days) && days < 0) { trouble++; fail(`${n} has ended.`, `Run showcase extend ${n} <days>, or showcase teardown ${n}.`); }
+    else if (Number.isFinite(days) && days <= 7) { trouble++; fail(`${n} ends in ${days} day${days === 1 ? "" : "s"}.`, `Run showcase extend ${n} <days> (1 to 60).`); }
+  }
+  if (rows.length > 0 && trouble === 0) good(`${rows.length} Showcase${rows.length === 1 ? "" : "s"}, none ending within a week.`);
+  if (rows[0]) {
+    // A read of the words list tells whether the key may make Access Words, and changes nothing.
+    const w = await call(ctx, "GET", `/api/showcase/v1/showcases/${encodeURIComponent(plain(rows[0].name))}/words`).catch(() => undefined);
+    if (w && w.status === 403) fail("The key may not make Access Words.", "Make a new key with the showcase:words scope.");
+    else if (w && ok(w)) good("The key may make Access Words.");
+  }
+  out.push(bad ? `${bad} thing${bad === 1 ? "" : "s"} to fix before showcase run.` : "Everything a run needs is in place.");
+  return { out, code: bad ? 1 : 0 };
+}
+
 /** Runs one remote command with its arguments (without `node` and the script). */
 export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunResult> {
   const args = [...argv];
@@ -297,6 +498,7 @@ export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunRe
     const rest = args.filter((a) => a !== "--json");
     const keyFile = takeFlag(rest, "--key-file");
     const server = takeFlag(rest, "--server");
+    if (rest[0] === "run" || rest[0] === "doctor") return await wrapperCommand(rest, { json, keyFile, server }, deps);
     const [command, name, extra, ...more] = rest;
     if (rest.some((a) => a.startsWith("--")) || !command || !(REMOTE_COMMANDS as readonly string[]).includes(command)) return { out: USAGE_REMOTE, code: 2 };
     const needsName = command !== "status" && command !== "list";
@@ -331,11 +533,7 @@ export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunRe
       }
       case "link": {
         if (!/^[a-z][a-z0-9-]{0,39}$/.test(extra!)) return { out: ["A made-up person is named in lower-case letters, digits and hyphens, as in the Showcase File."], code: 2 };
-        const a = await call(ctx, "POST", `${path}/links`, { bytes: JSON.stringify({ person: extra }), type: "application/json" });
-        if (a.status === 404 && !a.body) return { out: ["This server cannot make sign-in links yet."], code: 1 };
-        if (!ok(a)) throw new Failed(refusal(a));
-        const raw = String((a.body as { link?: unknown; url?: unknown }).link ?? (a.body as { url?: unknown }).url ?? "");
-        const link = safeLink(raw, base);
+        const link = await makeLink(ctx, path, extra!);
         if (!link) throw new Failed("The server did not send a link.");
         return { out: json ? [JSON.stringify({ link })] : ["One-time sign-in link (it works once, for a few minutes):", link], code: 0 };
       }
@@ -346,12 +544,7 @@ export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunRe
           if (pushed.code !== 0) return pushed;
           if (!json) for (const line of pushed.out) deps.progress(line);
         }
-        const route = command === "teardown" ? { method: "DELETE", path } : { method: "POST", path: `${path}/${command}` };
-        const queued = await call(ctx, route.method, route.path);
-        if (!ok(queued)) throw new Failed(refusal(queued));
-        const job = (queued.body as { job?: Record<string, unknown> }).job;
-        if (!job) throw new Failed("The server did not start a job.");
-        return await follow(ctx, job, json);
+        return await runJob(ctx, command, path, json);
       }
     }
   } catch (e) {

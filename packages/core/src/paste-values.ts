@@ -135,6 +135,8 @@ type Setting = {
   actorId: string;
   /** An Owner or Admin of the Workspace. */
   elevated: boolean;
+  /** A Guest: shown no value waiting for approval or rejected, not even the one a paste would replace (ticket #2595). */
+  guest: boolean;
   style: NumberStyle;
   yearStart: YearStart;
   reading: { languages: string[]; monthFirst: boolean };
@@ -177,7 +179,7 @@ async function settingFor(actor: Actor): Promise<Setting> {
   }
   const elevated = actor.role === "owner" || actor.role === "admin";
   const history = new Set([...tokens.keys()].filter((id) => elevated || visible.get(id)!.owner_id === actor.personId));
-  return { ws, actorId: actor.personId, elevated, style, yearStart, reading, visible, tokens, history, leftToday, today: await workspaceToday(ws) };
+  return { ws, actorId: actor.personId, elevated, guest: actor.role === "guest", style, yearStart, reading, visible, tokens, history, leftToday, today: await workspaceToday(ws) };
 }
 
 /** How many more values the person may paste today, in any of their Workspaces: the limit less what their pastes
@@ -283,7 +285,7 @@ async function judge(s: Setting, c: Checked, values: PasteValue[]): Promise<Past
   const ids = [...new Set(go.map((v) => v.metricId!))];
   if (ids.length) {
     const [latest, { data: states }, { data: targetRows }, outlooks, spans] = await Promise.all([
-      getLatestObservations(s.ws, { metricIds: ids, withHeld: true }),
+      getLatestObservations(s.ws, { metricIds: ids, withHeld: !s.guest }),
       db().from("period_states").select("metric_id, period_start, state").eq("workspace_id", s.ws).in("metric_id", ids).eq("state", "locked"),
       db().from("series_values").select("metric_id, kind, period_start, value, value_sealed").eq("workspace_id", s.ws).in("metric_id", ids).eq("kind", "target"),
       // Values are recorded under the person pasting, also through a Token they hold as a Stand-in.
@@ -411,7 +413,7 @@ export async function recordPastedValues(actor: Actor, input: PasteInput, effect
   }
   // The values there now, kept up to date while recording, so a row names the value it replaced or added to.
   const ids = [...new Set(go.map((v) => v.metricId!))];
-  const now = new Map((ids.length ? await getLatestObservations(s.ws, { metricIds: ids, withHeld: true }) : []).map((o) => [`${o.metric_id} ${o.period_start}`, Number(o.value)]));
+  const now = new Map((ids.length ? await getLatestObservations(s.ws, { metricIds: ids, withHeld: !s.guest }) : []).map((o) => [`${o.metric_id} ${o.period_start}`, Number(o.value)]));
   for (const v of inRecordingOrder(go)) {
     const m = s.visible.get(v.metricId!)!;
     const key = `${m.id} ${v.period}`;

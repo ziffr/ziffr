@@ -23,7 +23,16 @@ export type ShowcaseServiceActor = InstallationActor & {
 /** A Showcase Partner as its Admins and the Installation's Admins see it. */
 export type ShowcasePartner = { id: string; slug: string; name: string; status: "active" | "suspended"; maxShowcases: number };
 /** A Showcase's record: whose it is is not shown, since only its Partner's people read it. */
-export type ShowcaseRecord = { name: string; state: string; bundleDigest: string | null; expiresAt: string; buildDay: string | null; runnerVersion: number | null; createdAt: string };
+export type ShowcaseRecord = {
+  name: string; state: string; bundleDigest: string | null; expiresAt: string; buildDay: string | null; runnerVersion: number | null; createdAt: string;
+  /** The line a Builder reads in the last seven days before the Showcase ends (decision 24); null before that. */
+  warning: string | null;
+  /** Why the Showcase "needs attention" (its file no longer passes the check); null when it does not. */
+  attention: string | null;
+  /** When the Showcase was last reset, and what that did (decision 26). */
+  lastResetAt: string | null;
+  lastReset: { workspaces?: { built: number; rebuilt: number; unchanged: number }; seconds?: number } | null;
+};
 /** What a person is for a Partner. */
 export type ShowcaseRole = "admin" | "builder";
 
@@ -114,11 +123,24 @@ async function gate(actor: ShowcaseServiceActor, need: ShowcaseRole, scope?: "sh
   return r;
 }
 
+/** The warning line for a Showcase ending at `expiresAt`: from seven days before, and again from one day before, in plain words. No
+ * email carries it (decision 24): `status`, `list`, the CLI and the Partner's screen do. */
+export function expiryWarning(expiresAt: string, now: Date = new Date()): string | null {
+  const left = new Date(expiresAt).getTime() - now.getTime();
+  const day = 86_400_000;
+  if (!Number.isFinite(left) || left > 7 * day) return null;
+  if (left <= 0) return "This Showcase has ended and is being taken down. Build it again from your folder.";
+  const days = Math.ceil(left / day);
+  return days <= 1 ? "This Showcase ends within a day. Extend it now, or build it again from your folder afterwards." : `This Showcase ends in ${days} days. Extend it, or build it again from your folder afterwards.`;
+}
+
 const asRecord = (r: Record<string, unknown>): ShowcaseRecord => ({
   name: r.name as string, state: r.state as string, bundleDigest: (r.bundle_digest as string | null) ?? null, expiresAt: r.expires_at as string,
   buildDay: (r.build_day as string | null) ?? null, runnerVersion: (r.runner_version as number | null) ?? null, createdAt: r.created_at as string,
+  warning: expiryWarning(r.expires_at as string), attention: (r.attention as string | null) ?? null,
+  lastResetAt: (r.last_reset_at as string | null) ?? null, lastReset: (r.reset_report as ShowcaseRecord["lastReset"]) ?? null,
 });
-const COLUMNS = "name, state, bundle_digest, expires_at, build_day, runner_version, created_at";
+const COLUMNS = "name, state, bundle_digest, expires_at, build_day, runner_version, created_at, attention, last_reset_at, reset_report";
 
 function checkedName(name: unknown): string {
   if (typeof name !== "string" || !NAME.test(name)) throw new Refused("A Showcase's name is lower-case letters, digits and hyphens, starting with a letter.");

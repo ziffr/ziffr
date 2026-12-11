@@ -3,9 +3,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setAllowedRange } from "./allowed-range-set";
 import { db } from "./db";
+import { addCorrectedValue } from "./replace-value";
 import { periodStart, JANUARY } from "./periods";
-import { holdBeforeCorrection, judgeCorrected, releaseAfterRefusedCorrection } from "./range-hold";
-import { insertSealed, sealRow } from "./sealed-columns";
+import { decideRangeTask, holdBeforeCorrection, judgeCorrected, releaseAfterRefusedCorrection, settleRangeTask } from "./range-hold";
+import { insertSealed, openRows, sealRow } from "./sealed-columns";
 import { decideCorrection, submitValue, submissionEffects, type SubmissionEffects } from "./submissions";
 import { undoValue } from "./undo-value";
 import { share } from "./sharing";
@@ -150,7 +151,7 @@ describe("the release race: a writer's judge cannot release another writer's hol
 describe("review fixes of #2640 (the release race)", () => {
   const latestRec = async (t: T) => Number((await db().from("value_recordings").select("id").eq("metric_id", t.m.id).order("id", { ascending: false }).limit(1).single()).data!.id);
   const taskFor = async (t: T) => {
-    const [task] = (await insertSealed("actions", t.w.id, [{ metric_id: t.m.id, period_start: thisMonth(), asker_id: t.sara, assignee_id: t.sara, question: "Approve?", kind: "task", purpose: "approval", held_recording_id: await latestRec(t) }], "id")) as { id: number }[];
+    const [task] = (await insertSealed("actions", t.w.id, [{ metric_id: t.m.id, period_start: thisMonth(), asker_id: t.sara, assignee_id: t.sara, question: "Approve?", kind: "task", purpose: "approval", held_recording_id: await latestRec(t), held_value_mark: (await db().rpc("range_value_mark", { p_metric: t.m.id, p_period: thisMonth() })).data }], "id")) as { id: number }[];
     await db().from("period_states").update({ approval_action_id: task.id }).eq("metric_id", t.m.id).eq("period_start", thisMonth());
     return task.id;
   };
@@ -250,5 +251,104 @@ describe("a Metric without a range is untouched", () => {
     expect(after?.held_for_range ?? false).toBe(false);
     expect(after?.hold_generation ?? null).toBeNull();
     expect(await t.counted()).toBe(1);
+  });
+});
+
+describe("an approval is tied to the value, and a Lock is never overwritten (#2642)", () => {
+  const openTask = async (t: T) => Number((await db().from("actions").select("id").eq("metric_id", t.m.id).eq("status", "open").not("held_recording_id", "is", null).single()).data!.id);
+  it("A holds, B writes 9 and settles, B's task is made, A writes 8: approving '9' publishes nothing", async () => {
+    const t = await setup();
+    await t.send("3");
+    const g = await t.hold();
+    await setValue(t.m.id, t.w.id, 9);
+    await db().rpc("settle_range_hold", { p_metric: t.m.id, p_period: thisMonth(), p_generation: g, p_hold: { approval_for: t.ed, note: null } });
+    expect(await settleRangeTask(t.w.id, t.m.id, thisMonth(), 9, t.ed, null)).not.toBeNull();
+    const id = await openTask(t);
+    // A writes 8 into the same recording and never settles (it failed, or the process died).
+    await setValue(t.m.id, t.w.id, 8);
+    const { data: answer } = await db().rpc("decide_range_hold", { p_action: id, p_by: t.sara, p_decision: "approve" });
+    expect(answer).toBe("changed");
+    const a = { id, metric_id: t.m.id, period_start: thisMonth(), asker_id: t.sara };
+    await expect(decideRangeTask(t.w.id, a, t.sara, "approve", "", { sender: t.ed, enteredBy: null })).rejects.toThrow(/value changed/);
+    const after = await t.state();
+    expect(after?.state).toBe("approval");
+    expect(after?.held_for_range).toBe(true);
+    expect(after?.outside_approved_by).toBeNull();
+    expect(await t.counted()).toBe(0);
+  });
+  it("a task with no mark can never be decided, and one made for the value now there can", async () => {
+    const t = await setup();
+    await t.send("9");
+    const id = await openTask(t);
+    await db().from("actions").update({ held_value_mark: null }).eq("id", id);
+    expect((await db().rpc("decide_range_hold", { p_action: id, p_by: t.sara, p_decision: "approve" })).data).toBe("changed");
+    await db().from("actions").update({ held_value_mark: (await db().rpc("range_value_mark", { p_metric: t.m.id, p_period: thisMonth() })).data }).eq("id", id);
+    expect((await db().rpc("decide_range_hold", { p_action: id, p_by: t.sara, p_decision: "approve" })).data).toBe("approved");
+  });
+  it("a new task is made for the new value when the old one was made at another mark", async () => {
+    const t = await setup();
+    await t.send("9");
+    const first = await openTask(t);
+    await setValue(t.m.id, t.w.id, 8);
+    const made = await settleRangeTask(t.w.id, t.m.id, thisMonth(), 9, t.ed, null);
+    expect(made).not.toBe(first);
+    expect((await db().from("actions").select("status").eq("id", first).single()).data!.status).not.toBe("open");
+    expect((await db().rpc("decide_range_hold", { p_action: made, p_by: t.sara, p_decision: "approve" })).data).toBe("approved");
+  });
+  const mark = async (t: T) => (await db().rpc("range_value_mark", { p_metric: t.m.id, p_period: thisMonth() })).data as string;
+  const decideOld = async (t: T, id: number) => (await db().rpc("decide_range_hold", { p_action: id, p_by: t.sara, p_decision: "approve" })).data;
+  it("9, then 8, then 9 again: the mark moved, so the old approval is not reused", async () => {
+    const t = await setup();
+    await t.send("9");
+    const id = await openTask(t);
+    const first = await mark(t);
+    await setValue(t.m.id, t.w.id, 8);
+    await setValue(t.m.id, t.w.id, 9);
+    expect(await mark(t)).not.toBe(first);
+    expect(await decideOld(t, id)).toBe("changed");
+  });
+  it("a value only added beside the others (keep every value, a Correction beside) moves the mark, also a lower reserved id", async () => {
+    const t = await setup();
+    await t.send("9");
+    const id = await openTask(t);
+    const before = await mark(t);
+    await addCorrectedValue({ workspaceId: t.w.id, metricId: t.m.id, period: thisMonth() }, 8, t.ed, false);
+    expect(await mark(t)).not.toBe(before);
+    expect(await decideOld(t, id)).toBe("changed");
+    // The mark of the history alone did not move here: it is the added row that moved it.
+    expect((await mark(t)).split(":")[0]).toBe(before.split(":")[0]);
+  });
+  it("deciding a changed task makes it again for the new number; a task with no mark is made again too", async () => {
+    const t = await setup();
+    await t.send("9");
+    const first = await openTask(t);
+    await addCorrectedValue({ workspaceId: t.w.id, metricId: t.m.id, period: thisMonth() }, 8, t.ed, false);
+    const a = { id: first, metric_id: t.m.id, period_start: thisMonth(), asker_id: t.sara };
+    await expect(decideRangeTask(t.w.id, a, t.sara, "approve", "", { sender: t.ed, enteredBy: null })).rejects.toThrow(/value changed/);
+    const second = await openTask(t);
+    expect(second).not.toBe(first);
+    const [row] = (await openRows("actions", t.w.id, [(await db().from("actions").select("*").eq("id", second).single()).data!])) as { question: string }[];
+    expect(row.question).toMatch(/: 8,|: 8 /);
+    // An old task from before the marks (none stored) is made again the same way.
+    await db().from("actions").update({ held_value_mark: null }).eq("id", second);
+    const b = { id: second, metric_id: t.m.id, period_start: thisMonth(), asker_id: t.sara };
+    await expect(decideRangeTask(t.w.id, b, t.sara, "approve", "", { sender: t.ed, enteredBy: null })).rejects.toThrow(/value changed/);
+    const third = await openTask(t);
+    expect(third).not.toBe(second);
+    expect(await decideOld(t, third)).toBe("approved");
+  });
+  it("a Lock that lands between a Correction's write and its settle is kept by the stale judge's re-hold", async () => {
+    const t = await setup();
+    await t.send("3");
+    const g = await t.hold();
+    await setValue(t.m.id, t.w.id, 9);
+    // The Lock lands after the hold (setLock checks the state and sets it in two steps).
+    await db().from("period_states").update({ state: "locked" }).eq("metric_id", t.m.id).eq("period_start", thisMonth());
+    expect((await t.state())?.state).toBe("locked");
+    const { error } = await db().rpc("settle_range_hold", { p_metric: t.m.id, p_period: thisMonth(), p_generation: g, p_hold: { approval_for: t.ed, note: null } });
+    expect(error).toBeNull();
+    const after = await t.state();
+    expect(after?.state).toBe("locked");
+    expect(after?.held_for_range).toBe(false);
   });
 });
