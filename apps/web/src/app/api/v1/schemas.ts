@@ -1287,6 +1287,8 @@ const ApiTakeaway = z.object({
   notes: z.array(z.string()),
   track: z.string().nullable(),
   footer: z.string().nullable(),
+  state: z.enum(["found", "nothing", "too-early"]).nullable().describe("What the check found: found, nothing stands out, or too early to tell. Null on a refusal and on a Method that makes no claim (a forecast, a what-if)."),
+  sureness: z.number().int().min(1).max(3).nullable().describe("How sure, 1 (not very sure) to 3 (quite sure). Null exactly where state is."),
   figures: z.array(z.object({ label: z.string(), value: z.number(), text: z.string() })),
   numbers: z.array(z.object({ label: z.string(), text: z.string() })),
   chart: z.record(z.string(), z.unknown()).optional().describe("The picture of the result, as the numbers it is drawn from; only where the Method has one."),

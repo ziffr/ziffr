@@ -88,6 +88,8 @@ exports[`how the Recipe chooses what to follow > fits again without the driver t
    "text": "goes up 12"
   }
  ],
+ "state": null,
+ "sureness": null,
  "rows": [
   {
    "name": "Mid",
@@ -166,6 +168,8 @@ exports[`how the Recipe chooses what to follow > says nothing of an order or of 
    "text": "goes up 2,000"
   }
  ],
+ "state": null,
+ "sureness": null,
  "rows": [
   {
    "name": "Double visits",
@@ -249,6 +253,8 @@ exports[`how the Recipe chooses what to follow > says nothing of an order or of 
    "text": "19.2 – 20.4"
   }
  ],
+ "state": null,
+ "sureness": null,
  "rows": [
   {
    "name": "Signups",
@@ -366,6 +372,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
    "text": "1"
   }
  ],
+ "state": null,
+ "sureness": null,
  "rows": [
   {
    "name": "Signups",
@@ -531,6 +539,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
    "text": "goes down 0.25 €"
   }
  ],
+ "state": null,
+ "sureness": null,
  "rows": [
   {
    "name": "Signups",
@@ -652,6 +662,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
    "text": "goes up 100 €"
   }
  ],
+ "state": null,
+ "sureness": null,
  "rows": [
   {
    "name": "Signups",
@@ -778,6 +790,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
    "text": "80 € – 120 €"
   }
  ],
+ "state": null,
+ "sureness": null,
  "rows": [
   {
    "name": "Signups",
@@ -906,6 +920,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
    "text": "80 € – 120 €"
   }
  ],
+ "state": null,
+ "sureness": null,
  "rows": [
   {
    "name": "Signups",
@@ -990,6 +1006,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
    "text": "no change"
   }
  ],
+ "state": null,
+ "sureness": null,
  "rows": [
   {
    "name": "Signups",
@@ -1125,6 +1143,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
    "text": "1,790 € – 2,081 €"
   }
  ],
+ "state": null,
+ "sureness": null,
  "rows": [
   {
    "name": "Signups",
@@ -1245,6 +1265,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
    "text": "goes down 1,430 €"
   }
  ],
+ "state": null,
+ "sureness": null,
  "rows": [
   {
    "name": "Signups",
@@ -1361,6 +1383,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
    "text": "goes up 0.0019 €"
   }
  ],
+ "state": null,
+ "sureness": null,
  "rows": [
   {
    "name": "Revenue",
@@ -1471,6 +1495,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
    "text": "19.2 – 20.4"
   }
  ],
+ "state": null,
+ "sureness": null,
  "rows": [
   {
    "name": "Double visits",
@@ -1597,6 +1623,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
    "text": "6.4 – 9.0"
   }
  ],
+ "state": null,
+ "sureness": null,
  "rows": [
   {
    "name": "Far",
@@ -1725,6 +1753,8 @@ exports[`whole Takeaways, word for word (golden: any change to a sentence, a fig
    "text": "20 – 22"
   }
  ],
+ "state": null,
+ "sureness": null,
  "rows": [
   {
    "name": "Revenue",
