@@ -65,6 +65,19 @@ function place(file: ExpandedShowcase, path: string, base: string): Link {
   }
 }
 
+/** Renders each Workspace, then shows identical results once under the list of Workspaces they apply to. */
+function grouped(ws: ShowcaseWorkspace[], render: (w: ShowcaseWorkspace, i: number) => string): string {
+  const groups = new Map<string, { names: string[]; html: string }>();
+  ws.forEach((w, i) => {
+    const html = render(w, i);
+    if (!html) return;
+    const key = html.replace(/href="[^"]*"/g, "");
+    const g = groups.get(key) ?? { names: [], html };
+    g.names.push(w.name); groups.set(key, g);
+  });
+  return [...groups.values()].map((g) => `<h3>${esc(g.names.join(", "))}</h3>${g.names.length > 1 ? `<p class="muted">The same for each of these ${g.names.length} Workspaces.</p>` : ""}${g.html}`).join("");
+}
+
 const changeLink = (l: Link) => `<a class="change" href="${esc(l.href)}">Change this</a>`;
 
 /** The channel, senders and rhythm each Metric of a Workspace arrives by, grouped by channel. */
@@ -138,8 +151,8 @@ function whoGetsWhat(w: ShowcaseWorkspace): string {
   ].slice(0, 6);
   const own = (id: string) => w.metrics.filter((m) => (m.owner ?? people.find((p) => p.role === "owner" || p.role === "admin")?.id) === id).length;
   const shared = (id: string) => w.metrics.filter((m) => sees(id, (s) => s.metric === m.id)).length;
-  return `<table class="grid"><thead><tr><th>Person</th><th>Role</th><th>Metrics (own / see)</th>${cols.map((c) => `<th>${esc(c.head)}<small>${c.kind}</small></th>`).join("")}</tr></thead><tbody>${people.slice(0, 14).map((p) =>
-    `<tr><td>${esc(p.name)}</td><td>${esc(ROLE[p.role] ?? p.role)}</td><td>${own(p.id)} / ${shared(p.id)}</td>${cols.map((c) => `<td class="${c.has(p.id) ? "yes" : "no"}">${c.has(p.id) ? "&#10003;" : "&ndash;"}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  return `<div class="scroll"><table class="grid"><thead><tr><th>Person</th><th>Role</th><th>Metrics (own / see)</th>${cols.map((c) => `<th>${esc(c.head)}<small>${c.kind}</small></th>`).join("")}</tr></thead><tbody>${people.slice(0, 14).map((p) =>
+    `<tr><td>${esc(p.name)}</td><td>${esc(ROLE[p.role] ?? p.role)}</td><td>${own(p.id)} / ${shared(p.id)}</td>${cols.map((c) => `<td class="${c.has(p.id) ? "yes" : "no"}">${c.has(p.id) ? "&#10003;" : "&ndash;"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 
 /** A small line chart of the Metric's made-up numbers (the same generator as the build, a stand-in for the real series). */
@@ -156,40 +169,53 @@ function metricCards(w: ShowcaseWorkspace, wi: number, file: ExpandedShowcase, b
   return `<div class="cards">${w.metrics.slice(0, 8).map((m, i) => `<div class="mini"><b>${esc(metricName(m))}</b>${spark(w, m)}<div class="head"><small>${esc(m.formula || m.totalOf ? "calculated" : (CHANNEL[m.source ?? "web_form"] ?? ""))}</small>${changeLink(place(file, `workspaces[${wi}].metrics[${i}]`, base))}</div></div>`).join("")}</div>${w.metrics.length > 8 ? `<p class="muted">and ${w.metrics.length - 8} more Metrics.</p>` : ""}`;
 }
 
+/** A formula in plain words: the Metrics it uses, by name; the formula itself stays as small text beside it. */
+function plainCalc(w: ShowcaseWorkspace, m: ShowcaseMetric): string {
+  if (m.totalOf) return `The sum of ${m.totalOf.map((id) => { const x = w.metrics.find((y) => y.id === id); return x ? metricName(x) : human(id); }).join(", ")}`;
+  const used = w.metrics.filter((x) => x.id !== m.id && new RegExp(`(^|[^A-Za-z0-9-])${x.id.replace(/[^A-Za-z0-9-]/g, "")}($|[^A-Za-z0-9-])`).test(m.formula ?? "")).map(metricName);
+  return used.length ? `Worked out by Ziffr from ${used.join(" and ")}` : "Worked out by Ziffr from other numbers";
+}
+
 function calculated(w: ShowcaseWorkspace, wi: number, file: ExpandedShowcase, base: string): string {
   const rows = w.metrics.map((m, i) => ({ m, i })).filter(({ m }) => m.formula || m.totalOf);
   if (!rows.length) return "";
-  return `<h4>Worked out by Ziffr</h4><table class="grid left"><thead><tr><th>Metric</th><th>How it is worked out</th><th></th></tr></thead><tbody>${rows.map(({ m, i }) =>
-    `<tr><td>${esc(metricName(m))}</td><td>${m.totalOf ? `The sum of ${esc(m.totalOf.map((id) => { const x = w.metrics.find((y) => y.id === id); return x ? metricName(x) : id; }).join(", "))}` : `<code>${esc(m.formula)}</code>`}</td><td>${changeLink(place(file, `workspaces[${wi}].metrics[${i}]`, base))}</td></tr>`).join("")}</tbody></table>`;
+  return `<h4>Worked out by Ziffr</h4><div class="scroll"><table class="grid left"><thead><tr><th>Metric</th><th>How it is worked out</th><th></th></tr></thead><tbody>${rows.map(({ m, i }) =>
+    `<tr><td>${esc(metricName(m))}</td><td>${esc(plainCalc(w, m))}${m.formula ? `<div><small>Formula: <code>${esc(m.formula)}</code></small></div>` : ""}</td><td>${changeLink(place(file, `workspaces[${wi}].metrics[${i}]`, base))}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
 function requirements(file: ExpandedShowcase, base: string): string {
   const b = file.brief;
   if (!b?.requirements?.length) return `<p class="muted">This file carries no brief, so there is no requirement list.</p>`;
   const cov = new Map((b.coverage ?? []).map((c) => [c.ref, c]));
-  return `<table class="req"><thead><tr><th>#</th><th>What you asked for</th><th>How important</th><th>Where it is set up</th></tr></thead><tbody>${b.requirements.map((r) => {
+  return `<div class="scroll"><table class="req"><thead><tr><th>#</th><th>What you asked for</th><th>How important</th><th>Where it is set up</th></tr></thead><tbody>${b.requirements.map((r) => {
     const c = cov.get(r.id);
     const where = c?.results ? c.results.slice(0, 4).map((p) => { const l = place(file, p, base); return `<div>${esc(l.label)} ${changeLink(l)}</div>`; }).join("") + (c.results.length > 4 ? `<div class="muted">and ${c.results.length - 4} more places</div>` : "")
       : c?.gap ? `<div class="gap">Not set up yet: ${esc(c.gap)}</div>` : `<div class="gap">Not set up yet.</div>`;
     return `<tr><td><b>${esc(r.id)}</b></td><td>${esc(r.text)}</td><td><span class="pill ${esc(r.level)}">${esc(LEVEL[r.level] ?? r.level)}</span></td><td>${where}</td></tr>`;
-  }).join("")}</tbody></table>`;
+  }).join("")}</tbody></table></div>`;
 }
 
+/** What the brief was silent about and we chose: read from the defaults the file relies on, grouped by identical wording. */
 function suggestions(file: ExpandedShowcase, base: string): string {
-  const qs = (file.brief?.openQuestions ?? []).filter((q) => q.assumption);
-  if (!qs.length) return `<p class="muted">Nothing here was guessed: every choice came from your brief.</p>`;
-  const cov = new Map((file.brief?.coverage ?? []).map((c) => [c.ref, c]));
-  return `<p>Your brief left these open, so we made a sensible choice to keep going. Each is easy to change.</p>${qs.map((q) => {
-    const links = (cov.get(q.id)?.results ?? []).slice(0, 3).map((p) => { const l = place(file, p, base); return `<span>${esc(l.label)} ${changeLink(l)}</span>`; }).join(" ");
-    return `<div class="card suggest"><b>${esc(q.id)}</b> ${esc(q.text)}<p><em>Our suggestion:</em> ${esc(q.assumption)}</p>${links ? `<p class="links">${links}</p>` : ""}</div>`;
-  }).join("")}`;
+  const items = new Map<string, { names: string[]; link: Link }>();
+  file.workspaces.forEach((w) => {
+    const silent = w.metrics.filter((m) => !m.formula && !m.totalOf && !m.source && !(m.submitters ?? []).length);
+    const add = (text: string, route: string) => { const e = items.get(text) ?? { names: [], link: { label: w.name, href: `${base}${route}?workspace=${encodeURIComponent(w.slug)}` } }; e.names.push(w.name); items.set(text, e); };
+    if (silent.length) add(`${plural(silent.length, "number")} (${silent.slice(0, 4).map(metricName).join(", ")}${silent.length > 4 ? ", ..." : ""}) had no stated source, so we suggest a web form that a person fills in.`, "/connectors/coming-in");
+    if (w.shares === undefined && (w.people ?? []).length > 1) add("Nothing was said about who sees what, so we suggest that everyone sees everything except the Owner's own settings.", "/connectors/who-gets-what");
+    if (!w.workflows?.length && w.metrics.length) add("No review of figures was asked for, so we suggest none: values count as soon as they arrive.", "/workflows");
+  });
+  if (!file.themes?.length) items.set("No look was given, so we use the standard Ziffr look.", { names: [], link: { label: "Look", href: `${base}/themes` } });
+  if (!items.size) return `<p class="muted">Nothing here was guessed: every choice came from your brief.</p>`;
+  return `<p>Where your brief said nothing, we made a sensible choice so you have something to react to. Each is easy to change.</p>${[...items].map(([t, e]) =>
+    `<div class="card suggest"><p>${esc(t)}</p><p class="links"><small>${e.names.length ? `Applies to: ${esc(e.names.join(", "))}` : ""}</small> ${changeLink(e.link)}</p></div>`).join("")}`;
 }
 
 function stillOpen(file: ExpandedShowcase): string {
   const qs = file.brief?.openQuestions ?? [];
   if (!qs.length) return `<p class="muted">Nothing is open.</p>`;
-  return `<table class="req"><thead><tr><th>#</th><th>Question</th><th>Why open</th><th>Who answers</th><th>By</th><th>Until then we assume</th></tr></thead><tbody>${qs.map((q) =>
-    `<tr><td><b>${esc(q.id)}</b></td><td>${esc(q.text)}</td><td>${esc(REASON[q.reason] ?? q.reason)}</td><td>${esc(q.owner ?? "to be agreed")}</td><td>${esc(q.date ?? "no date yet")}</td><td>${esc(q.assumption ?? "nothing")}</td></tr>`).join("")}</tbody></table>`;
+  return `<div class="scroll"><table class="req"><thead><tr><th>#</th><th>Question</th><th>Why open</th><th>Who answers</th><th>By</th><th>Until then we assume</th></tr></thead><tbody>${qs.map((q) =>
+    `<tr><td><b>${esc(q.id)}</b></td><td>${esc(q.text)}</td><td>${esc(REASON[q.reason] ?? q.reason)}</td><td>${esc(q.owner ?? "to be agreed")}</td><td>${esc(q.date ?? "no date yet")}</td><td>${esc(q.assumption ? `${q.assumption} (a guess)` : "nothing yet")}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
 function nextSteps(file: ExpandedShowcase): string {
@@ -216,17 +242,18 @@ export function handoverHtml(file: ExpandedShowcase, opts: HandoverHtmlOptions =
   const title = file.meta?.name ?? file.organisation.name;
   const ws = file.workspaces;
   const css = `:root{--accent:${colors.accent};--canvas:${colors.canvas};--surface:${colors.surface};--ink:${colors.ink};--muted:${colors.muted};--good:${colors.good};--bad:${colors.bad};--font:${heading}}
-*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.5 var(--font)}main{max-width:1040px;margin:0 auto;padding:32px 24px 64px}
+*{box-sizing:border-box;min-width:0}body{margin:0;overflow-wrap:anywhere;background:var(--canvas);color:var(--ink);font:16px/1.5 var(--font)}main{max-width:1040px;margin:0 auto;padding:32px 24px 64px}
 h1,h2,h3,h4{line-height:1.2}h2{margin:48px 0 12px;padding-top:12px;border-top:3px solid var(--accent);font-size:26px}h3{margin:28px 0 8px;font-size:19px}h4{margin:16px 0 6px}
 header.top{display:flex;gap:20px;align-items:center;border-bottom:1px solid var(--muted);padding-bottom:20px}header.top img{max-height:64px;max-width:200px}header.top h1{margin:0;font-size:32px}
 .muted,small{color:var(--muted)}.lead{font-size:18px}a{color:var(--accent)}a.change{font-size:13px;white-space:nowrap;margin-left:6px}
-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:15px}th,td{padding:8px 10px;border-bottom:1px solid var(--surface);vertical-align:top;text-align:left}th{background:var(--surface);font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+.scroll{overflow-x:auto;max-width:100%}table{width:100%;min-width:560px;border-collapse:collapse;margin:12px 0;font-size:15px}th,td{padding:8px 10px;border-bottom:1px solid var(--surface);vertical-align:top;text-align:left}th{background:var(--surface);font-size:13px;text-transform:uppercase;letter-spacing:.04em}
 table.grid td.yes{color:var(--good);text-align:center;font-weight:700}table.grid td.no{color:var(--muted);text-align:center}table.grid:not(.left) th small{display:block;text-transform:none;letter-spacing:0}
 .pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600;background:var(--surface);border:1px solid var(--muted)}.pill.must{background:var(--accent);color:var(--canvas);border-color:var(--accent)}
 .gap{color:var(--bad)}.card{background:var(--surface);border-radius:10px;padding:14px 16px;margin:12px 0}.head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.head h4{margin:0}
-.flow{display:flex;align-items:stretch;gap:0;margin:10px 0;flex-wrap:wrap}.node{background:var(--surface);border:1px solid var(--muted);border-radius:10px;padding:10px 14px;min-width:150px}.node b,.node small{display:block}
-.node.ziffr{background:var(--accent);color:var(--canvas);border-color:var(--accent)}.node.ziffr small{color:var(--canvas)}.node.to{flex:1;min-width:200px}
-.arrow{display:flex;align-items:center;justify-content:center;min-width:110px;padding:0 6px;position:relative;font-size:12px;color:var(--muted);text-align:center}.arrow:after{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px solid var(--accent)}.arrow span{position:relative;z-index:1;background:var(--canvas);padding:0 4px}.arrow.plain{min-width:36px}
+.flow{display:flex;align-items:stretch;gap:0;margin:10px 0;flex-wrap:wrap}.node{background:var(--surface);border:1px solid var(--muted);border-radius:10px;padding:10px 14px;flex:0 1 150px}.node b,.node small{display:block}
+.node.ziffr{background:var(--accent);color:var(--canvas);border-color:var(--accent)}.node.ziffr small{color:var(--canvas)}.node.to{flex:1 1 200px}
+.arrow{display:flex;align-items:center;justify-content:center;flex:0 0 110px;padding:0 6px;position:relative;font-size:12px;color:var(--muted);text-align:center}.arrow:after{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px solid var(--accent)}.arrow span{position:relative;z-index:1;background:var(--canvas);padding:0 4px}.arrow.plain{flex-basis:36px}
+@media(max-width:640px){main{padding:20px 14px 48px}header.top{flex-wrap:wrap}header.top h1{font-size:24px}.flow{flex-direction:column}.node,.node.to{flex:0 0 auto}.arrow,.arrow.plain{flex:0 0 40px}.arrow:after{left:50%;right:auto;top:0;bottom:0;border-top:0;border-left:2px solid var(--accent)}ol.steps li{margin-bottom:8px}ol.steps li:not(:last-child):after{display:none}}
 .chip{display:inline-block;margin:2px 4px 2px 0;padding:2px 10px;border-radius:99px;background:var(--canvas);border:1px solid var(--muted);font-size:13px}
 ol.steps{display:flex;gap:0;list-style:none;padding:0;margin:10px 0;flex-wrap:wrap;counter-reset:s}ol.steps li{counter-increment:s;background:var(--canvas);border:1px solid var(--accent);padding:8px 14px 8px 28px;margin-right:10px;border-radius:8px;position:relative;font-size:14px}
 ol.steps li:before{content:counter(s);position:absolute;left:8px;top:8px;font-weight:700;color:var(--accent)}ol.steps li:not(:last-child):after{content:"\\2192";position:absolute;right:-18px;top:8px;color:var(--accent)}
@@ -239,16 +266,16 @@ footer{margin-top:48px;color:var(--muted);font-size:13px}@media print{main{max-w
   out.push(`<p class="lead">This page is the whole summary: you do not need to click through any screen. It lists what you asked for, how each number reaches Ziffr, who sees what, and what we still need from you. Wherever something is set up, a &ldquo;Change this&rdquo; link shows the exact screen (read-only in the Showcase).</p>`);
   out.push(`<h2 id="requirements">What you asked for</h2>${requirements(file, base)}`);
   out.push(`<h2 id="arrival">How your numbers arrive</h2><p>For each team: who sends the number, by which channel, and how often. Numbers Ziffr works out itself are listed after.</p>`);
-  ws.forEach((w, i) => out.push(`<h3>${esc(w.name)}</h3>${flowDiagram(w)}${calculated(w, i, file, base)}`));
+  out.push(grouped(ws, (w, i) => `${flowDiagram(w)}${calculated(w, i, file, base)}`));
   out.push(`<h2 id="workflows">What happens to a number</h2>`);
-  ws.forEach((w, i) => { const d = workflowDiagram(w, base, file, i); if (d) out.push(`<h3>${esc(w.name)}</h3>${d}`); });
+  out.push(grouped(ws, (w, i) => workflowDiagram(w, base, file, i)) || `<p class="muted">No Workflow is set up.</p>`);
   out.push(`<h2 id="access">Who gets what</h2>`);
-  ws.forEach((w) => { const g = whoGetsWhat(w); if (g) out.push(`<h3>${esc(w.name)}</h3>${g}`); });
+  out.push(grouped(ws, (w) => whoGetsWhat(w)));
   out.push(`<h2 id="numbers">Your numbers at a glance</h2><p class="muted">Example trends, made up for the Showcase.</p>`);
   ws.slice(0, 4).forEach((w, i) => out.push(`<h3>${esc(w.name)}</h3>${metricCards(w, i, file, base)}`));
   if (ws.length > 4) out.push(`<p class="muted">and ${plural(ws.length - 4, "more Workspace")} set up the same way.</p>`);
   out.push(`<h2 id="suggestion">Our suggestion</h2>${suggestions(file, base)}`);
-  out.push(`<h2 id="open">Still open</h2>${stillOpen(file)}${nextSteps(file)}`);
+  out.push(`<h2 id="open">Still open</h2><p>Questions nobody could answer yet. Until they are answered, the Showcase uses the guess shown.</p>${stillOpen(file)}${nextSteps(file)}`);
   const m = file.meta;
   out.push(`<footer>Everything in this Showcase is made up: the company, the people, the numbers.${m && (m.author || m.version) ? ` Made by ${esc(m.author ?? "the author")}${m.version ? `, version ${esc(m.version)}` : ""}.` : ""}</footer></main></body></html>`);
   return out.join("\n");
