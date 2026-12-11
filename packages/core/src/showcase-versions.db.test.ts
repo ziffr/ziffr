@@ -154,4 +154,18 @@ describe("the build job", () => {
     expect(end).toBe("done");
     expect((await versions(uuid)).map((v) => [v.seq, v.state])).toEqual([[1, "superseded"], [2, "live"]]);
   }, 240_000);
+
+  it("ends done and ready when the Version cannot be recorded", async () => {
+    built.push("built");
+    const uuid = await uuidOf("built");
+    await uploadShowcase(A(), "built", json(file("Third")), "application/json");
+    // A row already standing in the next number makes the recording refuse (a unique number per Showcase).
+    const seq = ((await db().from("showcases").select("version_seq").eq("id", uuid).single()).data!.version_seq as number) + 1;
+    const { data: row0 } = await db().from("showcase_versions").select("*").eq("showcase_uuid", uuid).limit(1).single();
+    await db().from("showcase_versions").insert({ ...row0, id: undefined, seq, state: "superseded", digest: hex(777) });
+    const job = await queueShowcaseJob(A(), "built", "apply");
+    expect(await drain(job.id)).toBe("done");
+    expect((await db().from("showcases").select("state").eq("id", uuid).single()).data!.state).toBe("ready");
+    expect((await versions(uuid)).some((v) => v.state === "failed")).toBe(false);
+  }, 240_000);
 });

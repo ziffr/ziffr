@@ -100,6 +100,9 @@ begin
   select partner_id into part from showcases where id = p_showcase for update;
   if part is null then raise exception using errcode = 'ZF4S2', message = 'showcase_gone'; end if;
   if p_state not in ('live', 'failed', 'held') then raise exception using errcode = 'ZF4S2', message = 'showcase_version_state'; end if;
+  -- The 200 MB allowance is the Partner's, so two Showcases of one Partner record one after the other (the lock order of the
+  -- upload and build quotas: the Showcase, then the Partner).
+  perform 1 from showcase_partners where id = part for update;
   update showcases set version_seq = version_seq + 1 where id = p_showcase returning version_seq into made;
   insert into showcase_version_bundles (showcase_uuid, partner_id, digest, content_type, bytes) values (p_showcase, part, p_digest, p_type, p_bytes)
     on conflict (showcase_uuid, digest) do nothing;

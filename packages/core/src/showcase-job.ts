@@ -171,8 +171,13 @@ async function step(job: Claimed, opts: TickOptions, deadline: number): Promise<
   // An apply of a file that is not the live Version's is a new Showcase Version; the same file again (a new day's rebuild) is not,
   // and a reset is never one (spec 0102 decision 15).
   if (kind === "apply" && (await liveVersionDigest(job.showcase_uuid)) !== digest) {
-    const { data: made } = await db().from("showcase_jobs").select("created_by").eq("id", job.job_id).maybeSingle();
-    await recordShowcaseVersion(actor, { showcaseUuid: job.showcase_uuid, digest, runnerVersion: RUNNER_VERSION, file, type, bytes, state: "live", result: { workspaces: counts, offers: report.offers }, by: (made?.created_by as string | null) ?? null });
+    try {
+      const { data: made } = await db().from("showcase_jobs").select("created_by").eq("id", job.job_id).maybeSingle();
+      await recordShowcaseVersion(actor, { showcaseUuid: job.showcase_uuid, digest, runnerVersion: RUNNER_VERSION, file, type, bytes, state: "live", result: { workspaces: counts, offers: report.offers }, by: (made?.created_by as string | null) ?? null });
+    } catch (e) {
+      // The Showcase is built and ready: a history that could not be written must not turn a working build into a failed one.
+      console.error(`Showcase job ${job.job_id}: the Showcase Version was not recorded:`, e instanceof Error ? e.message : "unknown");
+    }
   }
   return { cursor: null, progress: { done: extra + n + 1, total: extra + n + 1, step: "Built" }, finished: { state: "done", report: { workspaces: counts, offers: report.offers, todo: report.todo.slice(0, 20).map((t) => clip(t, 300)), coverage: coverageLine(file, true) } } };
 }
@@ -195,13 +200,15 @@ export async function showcaseJobTick(opts: TickOptions = {}): Promise<TickResul
   const fail = async (e: unknown) => {
     console.error(`Showcase job ${claimed.job_id} (${claimed.kind}) failed:`, e instanceof Error ? e.message : "unknown");
     const words = plainError(e);
+    // The file of a failed apply is read before the job is marked failed: once it is, a new upload may be queued and replace it.
+    const stored = claimed.kind === "apply" ? await storedFile(claimed.showcase_uuid).catch(() => null) : null;
     const { data: held } = await mine().update({ state: "failed", error: words, finished_at: new Date().toISOString(), lease_until: null, lease_token: null, heartbeat_at: new Date().toISOString() }).eq("id", claimed.job_id).eq("lease_token", claimed.lease_token).select("id");
     // A Showcase whose build failed says so; one whose delete failed stays as it was. Only if this call still held the job.
     if ((held ?? []).length > 0 && (claimed.kind === "apply" || claimed.kind === "reset")) await db().from("showcases").update({ state: "failed" }).eq("id", claimed.showcase_uuid);
     // A failed apply is kept in the history too, with its words (spec 0102 decision 15); the live Version stays as it was.
-    if ((held ?? []).length > 0 && claimed.kind === "apply") {
+    if ((held ?? []).length > 0 && stored) {
       try {
-        const f = await storedFile(claimed.showcase_uuid);
+        const f = stored;
         const { data: made } = await db().from("showcase_jobs").select("created_by").eq("id", claimed.job_id).maybeSingle();
         await recordShowcaseVersion(await showcaseRunnerActor(), { showcaseUuid: claimed.showcase_uuid, digest: f.digest, runnerVersion: RUNNER_VERSION, file: f.file, type: f.type, bytes: f.bytes, state: "failed", result: { error: words }, by: (made?.created_by as string | null) ?? null });
       } catch { /* the history is a help; a failure to write it must not hide the build's own failure */ }
