@@ -10,6 +10,9 @@ alter table showcases add column built_digest text check (built_digest ~ '^[0-9a
 -- 2. A call that runs a step holds the job until `lease_until`; a call that is killed lets it go by time, not by hand. `resumed`
 -- is true when the call takes over a job whose earlier call did not finish its step.
 alter table showcase_jobs add column lease_until timestamptz;
+-- The claim also writes a token that only the call holding the job knows; its end-of-step write must show it, so a call that
+-- stalled past its lease cannot overwrite where the call that took over stands.
+alter table showcase_jobs add column lease_token uuid;
 
 -- 2b. The service's own Runner person (profile "showcase-runner", made by the job code; no sign-in is ever linked to it, and the id
 -- is no uuid, so no account can have it) owns the Workspaces it builds, so it may be a member of a Showcase Workspace as the
@@ -40,7 +43,7 @@ end $$;
 -- another's waiting; (d) else the running job that waited longest since its last step gets the next one. At most one job per Showcase is not finished (the unique index of part A), so no
 -- Showcase is built twice at once. Answers no row when nothing is due.
 create function showcase_job_claim(p_stale interval, p_lease interval, p_max_running integer)
-returns table (job_id uuid, showcase_uuid uuid, showcase_id text, partner_id uuid, kind text, cursor jsonb, cancel_requested boolean, resumed boolean)
+returns table (job_id uuid, showcase_uuid uuid, showcase_id text, partner_id uuid, kind text, cursor jsonb, cancel_requested boolean, resumed boolean, lease_token uuid)
 language plpgsql security definer set search_path = public as $$
 #variable_conflict use_column
 declare
@@ -50,7 +53,7 @@ begin
   perform pg_advisory_xact_lock(hashtext('showcase_job_claim'));
   -- (a) The sweep.
   with dead as (
-    update showcase_jobs j set state = 'failed', finished_at = now(), lease_until = null,
+    update showcase_jobs j set state = 'failed', finished_at = now(), lease_until = null, lease_token = null,
       error = 'The build stopped answering and was given up. Queue it again; what was built so far is taken over.'
     where j.state = 'running' and coalesce(j.heartbeat_at, j.started_at, j.created_at) < now() - p_stale and (j.lease_until is null or j.lease_until < now())
     returning j.showcase_uuid as su
@@ -81,9 +84,9 @@ begin
       order by coalesce(j.heartbeat_at, j.started_at) asc limit 1 for update skip locked;
   end if;
   if picked is null then return; end if;
-  update showcase_jobs set lease_until = now() + p_lease, heartbeat_at = now() where id = picked;
+  update showcase_jobs set lease_until = now() + p_lease, heartbeat_at = now(), lease_token = gen_random_uuid() where id = picked;
   return query
-    select j.id, j.showcase_uuid, s.showcase_id, j.partner_id, j.kind, j.cursor, j.cancel_requested_at is not null, was_leased
+    select j.id, j.showcase_uuid, s.showcase_id, j.partner_id, j.kind, j.cursor, j.cancel_requested_at is not null, was_leased, j.lease_token
     from showcase_jobs j join showcases s on s.id = j.showcase_uuid where j.id = picked;
 end $$;
 revoke all on function showcase_job_claim(interval, interval, integer) from public, anon, authenticated;

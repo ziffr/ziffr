@@ -26,8 +26,8 @@ export type TickResult = { ran: boolean; kind?: string; state?: string; done?: n
 
 type Progress = { done: number; total: number; step: string };
 type Phase = "teardown" | "build" | "finish" | "verify" | "remove";
-type Cursor = { day: string; phase: Phase; next: number; reports: ShowcaseWorkspaceReport[]; then: "build" | "cancelled" | "remove" | null };
-type Claimed = { job_id: string; showcase_uuid: string; showcase_id: string; partner_id: string; kind: string; cursor: Cursor | null; cancel_requested: boolean; resumed: boolean };
+type Cursor = { day: string; phase: Phase; next: number; reports: ShowcaseWorkspaceReport[]; then: "build" | "remove" | null };
+type Claimed = { job_id: string; showcase_uuid: string; showcase_id: string; partner_id: string; kind: string; cursor: Cursor | null; cancel_requested: boolean; resumed: boolean; lease_token: string };
 type Outcome = { cursor: Cursor | null; progress: Progress; finished?: { state: "done" | "cancelled"; report: unknown } };
 
 const SHOWCASE_ID = /^[a-z][a-z0-9-]{0,39}$/;
@@ -88,7 +88,7 @@ const setShowcase = async (id: string, patch: Record<string, unknown>) => {
 const forgotten = { state: "new", built_digest: null, build_day: null, runner_version: null };
 
 /** Runs one step of one claimed job and answers where it stands. Throws on a failure; the caller records it. */
-async function step(job: Claimed, opts: TickOptions): Promise<Outcome> {
+async function step(job: Claimed, opts: TickOptions, deadline: number): Promise<Outcome> {
   if (!SHOWCASE_ID.test(job.showcase_id) || !KINDS.includes(job.kind)) throw new ShowcaseRefused("This job is not one the service knows.");
   const kind = job.kind;
   const day = job.cursor && DAY.test(String(job.cursor.day)) ? job.cursor.day : today();
@@ -96,18 +96,24 @@ async function step(job: Claimed, opts: TickOptions): Promise<Outcome> {
   let cursor: Cursor = job.cursor && typeof job.cursor.phase === "string"
     ? { day, phase: job.cursor.phase, next: Math.max(0, Number(job.cursor.next) || 0), reports: Array.isArray(job.cursor.reports) ? job.cursor.reports : [], then: job.cursor.then ?? null }
     : { day, phase: kind === "apply" ? "build" : kind === "verify" ? "verify" : "teardown", next: 0, reports: [], then: kind === "reset" ? "build" : kind === "delete" ? "remove" : null };
-  // A cancel takes down what was built; a delete is finished anyway, since a half-deleted Showcase helps no one.
-  if (job.cancel_requested && kind !== "delete" && cursor.then !== "cancelled") cursor = { ...cursor, phase: "teardown", next: 0, then: "cancelled" };
+  // A cancel stops at this step (decision 22) and takes nothing down: a check changed nothing, and a build or a reset that had
+  // started leaves the Showcase `incomplete`, which the next apply or a delete puts right. A Showcase is never emptied by a
+  // cancel, so a working one is not destroyed before a rebuild has made the next. A delete is finished anyway, since a
+  // half-deleted Showcase helps no one.
+  if (job.cancel_requested && kind !== "delete") {
+    const started = (kind === "apply" || kind === "reset") && job.cursor !== null;
+    if (started) await setShowcase(job.showcase_uuid, { state: "incomplete" });
+    return { cursor: null, progress: { done: 0, total: 1, step: started ? "Cancelled; the Showcase is incomplete" : "Cancelled" }, finished: { state: "cancelled", report: { incomplete: started } } };
+  }
   await opts.beforeStep?.(kind);
+  // The time is up for this call: nothing more is written (its job is failed once this work has really ended).
+  const late = () => { if (Date.now() > deadline) throw new StepTooSlow(); };
 
   if (cursor.phase === "teardown") {
-    const { left } = await teardownSome(actor, job.showcase_id, opts.teardownPerStep ?? TEAR_PER_STEP);
+    late();
+    const { left } = await teardownSome(actor, job.showcase_id, opts.teardownPerStep ?? TEAR_PER_STEP, () => Date.now() > deadline);
     const progress = { done: 0, total: 1, step: left > 0 ? `Taking down the Workspaces (${left} left)` : "Taken down" };
     if (left > 0) return { cursor, progress };
-    if (cursor.then === "cancelled") {
-      await setShowcase(job.showcase_uuid, forgotten);
-      return { cursor: null, progress: { done: 1, total: 1, step: "Cancelled; what was built is taken down" }, finished: { state: "cancelled", report: { tornDown: true } } };
-    }
     if (cursor.then === "remove") return { cursor: { ...cursor, phase: "remove" }, progress: { done: 0, total: 1, step: "Removing the record" } };
     await setShowcase(job.showcase_uuid, forgotten);
     return { cursor: { ...cursor, phase: "build", next: 0, then: null }, progress: { done: 1, total: 2, step: "Taken down; building again" } };
@@ -115,6 +121,7 @@ async function step(job: Claimed, opts: TickOptions): Promise<Outcome> {
 
   if (cursor.phase === "remove") {
     // The record goes only now, after the teardown: a Showcase that still has Workspaces or an Organisation is refused by the database.
+    late();
     const { error } = await db().from("showcases").delete().eq("id", job.showcase_uuid);
     if (error) throw new ShowcaseRefused("The Showcase still has something built, so its record is kept. Queue the delete again.");
     return { cursor: null, progress: { done: 1, total: 1, step: "Deleted" }, finished: { state: "done", report: { deleted: true } } };
@@ -126,6 +133,7 @@ async function step(job: Claimed, opts: TickOptions): Promise<Outcome> {
   const extra = kind === "reset" ? 1 : 0;
 
   if (cursor.phase === "verify") {
+    late();
     const report = await verifyShowcase(actor, job.showcase_id, file, ctx);
     const { data: s } = await db().from("showcases").select("state").eq("id", job.showcase_uuid).single();
     if (!report.ok && s?.state === "ready") await setShowcase(job.showcase_uuid, { state: "needs_attention" });
@@ -145,6 +153,7 @@ async function step(job: Claimed, opts: TickOptions): Promise<Outcome> {
       await setShowcase(job.showcase_uuid, { state: "building" });
     }
     if (cursor.next < n) {
+      late();
       const made = await applyWorkspace(actor, job.showcase_id, file, ctx, cursor.next, job.resumed);
       const next = cursor.next + 1;
       return { cursor: { ...cursor, next, reports: [...cursor.reports, made], phase: next >= n ? "finish" : "build" }, progress: { done: extra + next, total: extra + n + 1, step: `Built Workspace ${next} of ${n}` } };
@@ -153,6 +162,7 @@ async function step(job: Claimed, opts: TickOptions): Promise<Outcome> {
   }
 
   // finish: the Offers, the offered widgets and the read-back that must equal the file.
+  late();
   const report = await finishApply(actor, job.showcase_id, file, ctx, cursor.reports);
   await setShowcase(job.showcase_uuid, { state: "ready", built_digest: digest, build_day: cursor.day, runner_version: RUNNER_VERSION });
   const counts = { built: 0, rebuilt: 0, unchanged: 0 };
@@ -164,7 +174,7 @@ async function step(job: Claimed, opts: TickOptions): Promise<Outcome> {
  * job is held by one call at a time. Answers what happened in counts and words; never throws for a job's own failure. */
 export async function showcaseJobTick(opts: TickOptions = {}): Promise<TickResult> {
   if (!(await showcasesAreOn())) return { ran: false };
-  const { data, error } = await db().rpc("showcase_job_claim", { p_stale: opts.stale ?? "10 minutes", p_lease: opts.lease ?? "2 minutes", p_max_running: opts.maxRunning ?? 2 });
+  const { data, error } = await db().rpc("showcase_job_claim", { p_stale: opts.stale ?? "5 minutes", p_lease: opts.lease ?? "2 minutes", p_max_running: opts.maxRunning ?? 2 });
   if (error) throw new Error("The Showcase jobs could not be claimed.");
   const claimed = (Array.isArray(data) ? data[0] : data) as Claimed | undefined;
   if (!claimed) {
@@ -172,23 +182,40 @@ export async function showcaseJobTick(opts: TickOptions = {}): Promise<TickResul
     if (new Date().getUTCSeconds() < 10) await db().rpc("showcase_jobs_cleanup");
     return { ran: false };
   }
-  let outcome: Outcome;
-  try {
-    outcome = await bounded(step(claimed, opts), opts.stepMs ?? STEP_MS);
-  } catch (e) {
+  // The call that holds the job (its lease token) is the only one that may write to it: a call that stalled past its lease finds
+  // the token changed and its write matches no row.
+  const mine = () => db().from("showcase_jobs");
+  const fail = async (e: unknown) => {
     console.error(`Showcase job ${claimed.job_id} (${claimed.kind}) failed:`, e instanceof Error ? e.message : "unknown");
     const words = plainError(e);
-    await db().from("showcase_jobs").update({ state: "failed", error: words, finished_at: new Date().toISOString(), lease_until: null, heartbeat_at: new Date().toISOString() }).eq("id", claimed.job_id);
-    // A Showcase whose build failed says so; one whose delete failed stays as it was.
-    if (claimed.kind === "apply" || claimed.kind === "reset") await db().from("showcases").update({ state: "failed" }).eq("id", claimed.showcase_uuid);
+    const { data: held } = await mine().update({ state: "failed", error: words, finished_at: new Date().toISOString(), lease_until: null, lease_token: null, heartbeat_at: new Date().toISOString() }).eq("id", claimed.job_id).eq("lease_token", claimed.lease_token).select("id");
+    // A Showcase whose build failed says so; one whose delete failed stays as it was. Only if this call still held the job.
+    if ((held ?? []).length > 0 && (claimed.kind === "apply" || claimed.kind === "reset")) await db().from("showcases").update({ state: "failed" }).eq("id", claimed.showcase_uuid);
+    return words;
+  };
+  const ms = opts.stepMs ?? STEP_MS;
+  const deadline = Date.now() + ms;
+  const work = step(claimed, opts, deadline);
+  let outcome: Outcome;
+  try {
+    outcome = await bounded(work, ms);
+  } catch (e) {
+    if (e instanceof StepTooSlow) {
+      // The work cannot be stopped from outside, so it may still be writing: the job stays held (its lease runs on) and is marked
+      // failed only once that work has really ended. Its checks of the deadline end it at the next write.
+      work.then(() => undefined, () => undefined).then(() => fail(e)).catch(() => undefined);
+      const words = plainError(e);
+      return { ran: true, kind: claimed.kind, state: "failed", step: words };
+    }
+    const words = await fail(e);
     return { ran: true, kind: claimed.kind, state: "failed", step: words };
   }
   const now = new Date().toISOString();
   if (outcome.finished) {
     // A delete job ends with the record it belongs to (the job row goes with it); the update then changes nothing.
-    await db().from("showcase_jobs").update({ state: outcome.finished.state, progress: outcome.progress, cursor: null, report: outcome.finished.report, finished_at: now, heartbeat_at: now, lease_until: null }).eq("id", claimed.job_id);
+    await db().from("showcase_jobs").update({ state: outcome.finished.state, progress: outcome.progress, cursor: null, report: outcome.finished.report, finished_at: now, heartbeat_at: now, lease_until: null, lease_token: null }).eq("id", claimed.job_id).eq("lease_token", claimed.lease_token);
     return { ran: true, kind: claimed.kind, state: outcome.finished.state, ...outcome.progress };
   }
-  await db().from("showcase_jobs").update({ progress: outcome.progress, cursor: outcome.cursor, heartbeat_at: now, lease_until: null }).eq("id", claimed.job_id);
+  await db().from("showcase_jobs").update({ progress: outcome.progress, cursor: outcome.cursor, heartbeat_at: now, lease_until: null, lease_token: null }).eq("id", claimed.job_id).eq("lease_token", claimed.lease_token);
   return { ran: true, kind: claimed.kind, state: "running", ...outcome.progress };
 }

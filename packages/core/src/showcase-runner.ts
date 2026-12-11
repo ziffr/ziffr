@@ -452,13 +452,14 @@ export async function applyShowcase(actor: InstallationActor, showcase: string, 
 
 /** Takes down up to `limit` of the Showcase's Workspaces (the unit of one step of the service's job) and, once none is left, its
  * Organisation. Answers how many went, how many are left and whether the Organisation is gone. Keyed on the Showcase's id only. */
-export async function teardownSome(actor: InstallationActor, showcase: string, limit: number): Promise<{ workspaces: number; left: number; organisation: boolean }> {
+export async function teardownSome(actor: InstallationActor, showcase: string, limit: number, stop?: () => boolean): Promise<{ workspaces: number; left: number; organisation: boolean }> {
   await allowed(actor, showcase);
   const stored = await storedWorkspaces(showcase);
   const had = await organisationOf(showcase);
   let gone = 0;
   for (const s of stored.values()) {
-    if (gone >= limit) break;
+    // `stop`: the job's time is up, so nothing more is written after this point (the next step goes on).
+    if (gone >= limit || stop?.()) break;
     if (await removeWorkspace(s.id, showcase)) gone++;
   }
   const left = Math.max(0, stored.size - gone);
