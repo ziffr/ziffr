@@ -47,7 +47,6 @@ const TABLE: Record<string, string> = {
   "packages/core/src/retention-job.ts": "Retention works on the record; condensing refuses held periods",
   "packages/core/src/retention-setting.ts": "Retention preview of the record",
   "packages/core/src/value-notes.ts": RECORD,
-  "packages/core/src/held-value-notes.ts": "write path: reads the period's latest value only to store it as said_of on a Value Note and never returns it; the callers check first that this person decides (noteOnDecision) or is the approver or sender of the held value (ask/answer); who sees said_of is decided by value-notes.ts",
   "packages/core/src/period-timeline.ts": RECORD,
   "packages/core/src/api-submissions.ts": RECORD,
   "packages/core/src/combined-form.ts": RECORD,

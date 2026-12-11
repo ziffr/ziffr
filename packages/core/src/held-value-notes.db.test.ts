@@ -50,6 +50,21 @@ describe("a decision on a held value keeps its reason beside the value", () => {
     await sendBack(u.w.id, (await u.task()).id, u.sara, "Is it 9 or 4?");
     expect(await u.words(u.sara)).toEqual(["Is it 9 or 4?"]);
   });
+  it("the number of the held value is stored on no note, and no reader's history carries one", async () => {
+    const t = await setup();
+    await askAboutHeldValue(t.w.actor(t.sara), t.m.id, thisMonth(), "Is 9 right?");
+    await answerAboutHeldValue(t.w.actor(t.ed), t.m.id, thisMonth(), "Yes, a big launch");
+    await sendBack(t.w.id, (await t.task()).id, t.sara, "Please check");
+    const { data: rows } = await db().from("value_notes").select("said_of, said_of_sealed").eq("metric_id", t.m.id);
+    expect(rows!.length).toBeGreaterThanOrEqual(3);
+    for (const r of rows!) expect(r.said_of).toBeNull();
+    for (const who of [t.sara, t.ed, t.gus, t.eve]) {
+      const read = await periodValueNotes(t.w.actor(who), t.m.id, thisMonth());
+      for (const e of read?.history ?? []) expect(e.saidOf).toBeNull();
+      for (const n of read?.current ?? []) expect(n.writtenWhenItShowed).toBeNull();
+    }
+    expect((await periodValueNotes(t.w.actor(t.sara), t.m.id, thisMonth()))!.history.map((e) => e.words).sort()).toEqual(["Is 9 right?", "Please check", "Yes, a big launch"]);
+  });
   it("a reply 'approved: why' from a channel keeps the reason, one line only", async () => {
     const t = await setup();
     const a = await t.task();

@@ -7,7 +7,7 @@ import { db } from "./db";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { refuseInDemo } from "./demo";
 import { deliverNotice } from "./deliveries";
-import { openOne, openRows } from "./sealed-columns";
+import { openOne } from "./sealed-columns";
 import { addEntry, cleanNote, noteEntries, NOTES_FULL, NOTES_PER_PERIOD } from "./value-note-store";
 import type { ChangeSource } from "./webhook-events";
 import type { SourceId } from "./types";
@@ -22,14 +22,12 @@ export function noteSourceOf(source: ChangeSource): SourceId {
   }
 }
 
-type Latest = { id: number; value: number };
-
-/** The period's latest value, number opened; null when there is none or it is no number. */
-async function latestOf(ws: string, metricId: number, period: string): Promise<Latest | null> {
-  const { data, error } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+/** The id of the period's latest value, or null when there is none. Only the id is read: the value waits for a decision
+ * and its number is never copied onto a note (value-notes.ts would show it to readers who may not see a held value). */
+async function latestOf(ws: string, metricId: number, period: string): Promise<{ id: number } | null> {
+  const { data, error } = await db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
   if (error) throw new Error("The value could not be read.");
-  const [row] = (await openRows("observations", ws, (data ?? []) as Record<string, unknown>[])) as { id: number; value: number | null }[];
-  return row && typeof row.value === "number" ? { id: Number(row.id), value: row.value } : null;
+  return data?.[0] ? { id: Number(data[0].id) } : null;
 }
 
 /** Keeps `words` as a note on the period's latest value, unless the same words stand there already or the period holds as many
@@ -40,7 +38,7 @@ async function keep(ws: string, at: { metricId: number; period: string }, by: st
   const entries = await noteEntries(ws, at.metricId, at.period);
   if (entries.some((e) => e.observation_id === latest.id && e.author_id === by && e.words === words && e.kind !== "removed" && e.replaced_at === null)) return false;
   if (entries.filter((e) => e.kind !== "removed").length >= NOTES_PER_PERIOD) return false;
-  await addEntry(ws, { metric_id: at.metricId, period_start: at.period, note_id: null, kind: "written", observation_id: latest.id, words, said_of: latest.value, author_id: by, source, added_later: addedLater });
+  await addEntry(ws, { metric_id: at.metricId, period_start: at.period, note_id: null, kind: "written", observation_id: latest.id, words, said_of: null, author_id: by, source, added_later: addedLater });
   return true;
 }
 
