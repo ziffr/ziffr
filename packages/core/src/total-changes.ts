@@ -199,7 +199,7 @@ export async function setTotalTargets(actor: Actor, totalId: number, targets: st
   if (targets !== "own" && targets !== "parts") throw new Refused("Pick the Total's own target, or its Metrics' targets added up.");
   if (targets === total.total_targets) return;
   assertOpenRule(actor, total, confirmOpen);
-  const patch = await sealedPatch("metrics", actor.workspaceId, total.id, { total_targets: targets, ...(targets === "parts" ? { target_min: null, target_max: null } : {}) });
+  const patch = await sealedPatch("metrics", actor.workspaceId, total.id, { total_targets: targets, allowed_min: null, allowed_max: null, ...(targets === "parts" ? { target_min: null, target_max: null } : {}) });
   let write = db().from("metrics").update(patch).eq("id", total.id).eq("workspace_id", actor.workspaceId);
   // One that was opened meanwhile is the owner's to change.
   if (total.owner_id !== actor.personId) write = write.is("total_opened_at", null);
@@ -215,7 +215,7 @@ export async function setTotalTargets(actor: Actor, totalId: number, targets: st
 export async function restoreTotal(actor: Actor, totalId: number, targets: "own" | "parts", parts: { id: number; first: string; last: string | null }[]): Promise<void> {
   assertCan(actor, "create");
   const m = await editableMetric(actor, totalId, "what it adds up");
-  const patch = await sealedPatch("metrics", actor.workspaceId, m.id as number, { formula: "{-}", sources: [], inputs_checked: true, total_targets: targets, ...(targets === "parts" ? { target_min: null, target_max: null } : {}) });
+  const patch = await sealedPatch("metrics", actor.workspaceId, m.id as number, { formula: "{-}", sources: [], inputs_checked: true, total_targets: targets, allowed_min: null, allowed_max: null, ...(targets === "parts" ? { target_min: null, target_max: null } : {}) });
   const turned = await db().from("metrics").update(patch).eq("id", totalId).eq("workspace_id", actor.workspaceId);
   const rows = parts.map((p) => ({ total_id: totalId, part_id: p.id, workspace_id: actor.workspaceId, first_period: p.first, last_period: p.last }));
   const listed = turned.error || !rows.length ? turned : await db().from("total_parts").insert(rows);

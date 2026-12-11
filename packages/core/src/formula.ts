@@ -4,7 +4,7 @@
 // one's (ticket #619). target({commit}) reads a Metric's target for the period (spec 0062). A formula is read
 // whole or refused (spec 0022): anything it cannot read gives no value, never a number from the part it could read.
 import { bitLength, fractionOf, fractionOfText, lowestTerms, minus, nearest, over, plus, times, type Fraction } from "./exact";
-import { isLonger } from "./periods";
+import { derivedPeriodProblem } from "@ziffr/pack/derived-period";
 import type { Metric, Point } from "./types";
 import { spendOn, widthOf } from "./work-bound";
 
@@ -314,16 +314,12 @@ export function inputsProblem(metric: Pick<Metric, "formula" | "period" | "input
   // the exception: its parts take values, so it is worked out first and a formula may read it (spec 0058).
   const derived = used.filter((m) => m.formula && !m.total).map((m) => m.name);
   if (derived.length) return `${derived.join(" and ")} ${derived.length === 1 ? "is a Derived Metric itself" : "are Derived Metrics themselves"}: compute from the Metrics ${derived.length === 1 ? "it is" : "they are"} made of.`;
-  const periods = new Set(used.map((m) => m.period));
-  if (periods.size > 1) return "Its inputs are counted by different periods, so no period has a value of each. Give them the same period.";
-  const [p] = periods;
-  if (!p || p === metric.period) return null;
-  if (isLonger(p, metric.period)) return `Its inputs are counted by ${p}, it by ${metric.period}. A Metric cannot be split into shorter periods: give it the period of its inputs or a longer one.`;
-  // A longer period than its inputs (spec 0108): each input is combined into it by its own Aggregation first.
-  if (usesPrevious(metric.formula)) return `Its inputs are counted by ${p}, it by ${metric.period}: it cannot reach back to the previous period (prev or change) as well. Give it the period of its inputs, or take prev and change out.`;
-  const none = notCombining(metric.formula, inputs);
-  return none.length ? `${noneWords(none)}, so it cannot be combined into a ${metric.period}: set ${none.length === 1 ? "it" : "them"} to sum, average or last value.` : null;
+  // One period rule for the form, the core and the starter kit check (packages/pack/src/derived-period.ts). The
+  // same-period Aggregation check belongs to checkFormula, so it is left out here.
+  return derivedPeriodProblem(metric.period, used.map(asPeriodInput), usesPrevious(metric.formula), "Metric", false);
 }
+
+const asPeriodInput = (m: FormulaInput) => ({ name: m.name, period: m.period, aggregation: m.aggregation });
 
 /** The inputs of a formula set to Aggregation none, by name; they have no quarter of months. */
 function notCombining(formula: string, inputs: FormulaInput[]): string[] {
@@ -363,7 +359,5 @@ export function checkFormula(formula: string, inputs: FormulaInput[], metric?: P
   const own = metric?.period ?? bySlug.get(slugs[0])!.period;
   const periods = inputsProblem({ formula, period: own }, inputs);
   if (periods) return periods;
-  // A formula that reaches back is never combined into longer periods, so an input without an Aggregation is fine.
-  const none = usesPrevious(formula) ? [] : notCombining(formula, inputs);
-  return none.length ? `${noneWords(none)}: set ${none.length === 1 ? "it" : "them"} to sum, average or last value, so this Metric can be combined into longer periods.` : null;
+  return derivedPeriodProblem(own, known(formula, inputs).map(asPeriodInput), usesPrevious(formula));
 }

@@ -4,7 +4,7 @@
 // never written to a log.
 import { db } from "./db";
 import { insertSealed, openRows } from "./sealed-columns";
-import { allRows, mustRead } from "./workspace-data";
+import { allRows, heldPeriods, mustRead } from "./workspace-data";
 import type { SourceId } from "./types";
 
 /** The longest a note may be, in characters. */
@@ -120,12 +120,14 @@ export async function addReplyNote(ws: string, at: ReplyNoteEntry, words: unknow
   if ("problem" in cleaned) return { saved: false, reason: cleaned.problem };
   try {
     const entries = await noteEntries(ws, at.metricId, at.period);
+    // A value that waits for approval or was rejected is no number a reader is told later: the note keeps none then.
+    const saidOf = (await heldPeriods(ws, at.metricId)).has(at.period) ? null : at.saidOf;
     const earlier = at.replaced ? undefined : noteThreads(entries).find((t) => !isPast(t) && t.first.author_id === at.authorId && t.first.observation_id === at.observationId);
     if (earlier && earlier.latest.words === cleaned.words) return { saved: true, noteId: earlier.first.id, inPlace: false };
     if (entries.filter((e) => e.kind !== "removed").length >= NOTES_PER_PERIOD) return { saved: false, reason: NOTES_FULL };
     const id = await addEntry(ws, {
       metric_id: at.metricId, period_start: at.period, note_id: earlier?.first.id ?? null, kind: earlier ? "corrected" : "written", observation_id: at.observationId,
-      words: cleaned.words, said_of: earlier ? earlier.first.said_of : at.saidOf, author_id: at.authorId, source: at.source, added_later: at.addedLater,
+      words: cleaned.words, said_of: earlier ? earlier.first.said_of : saidOf, author_id: at.authorId, source: at.source, added_later: at.addedLater,
       ...(at.replaced ? { replaced_at: new Date().toISOString() } : {}),
     });
     return { saved: true, noteId: earlier?.first.id ?? id, inPlace: Boolean(earlier) };

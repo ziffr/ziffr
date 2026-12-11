@@ -3,6 +3,7 @@
 import { invitationFor } from "@ziffr/core/invitations";
 import { redirect } from "next/navigation";
 import { demoOnly, signedIn } from "@/lib/auth";
+import { showcaseOnly } from "@ziffr/core/showcase-switch";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import { JoinButton } from "./join";
 import { TipsNotice } from "@/components/tips-notice";
@@ -12,7 +13,7 @@ const ROLE: Record<string, string> = { owner: "Owner", admin: "Admin", member: "
 
 export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   // Nobody joins anything in a demo-only Ziffr; the way in is the demo.
-  if (demoOnly()) redirect("/login");
+  if (demoOnly() || showcaseOnly()) redirect("/login");
   const { token } = await params;
   const who = await signedIn();
   // The core names the inviter only for the person signed in with the invited address.

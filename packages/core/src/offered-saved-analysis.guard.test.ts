@@ -21,9 +21,11 @@ const everywhere = (re: RegExp): string[] => {
 const mentioning = (needle: string) => files.filter((f) => read(f).includes(needle)).sort();
 
 describe("the one function that may return a reduced result", () => {
+  // peer-standing-peers.ts (spec 0097 ticket 4) is the open core's half of the paid standing: its input reader, which cannot live in ee/. It
+  // reduces for a person's own canvas only, after offeredOnMyCanvas, and never for an own Metric (see offered-peer-standing.guard.test.ts).
   it("is reduceSlots, called only by the Method picker, and only its own file words the count", () => {
-    expect(mentioning("reduceSlots(")).toEqual(["analysis-picker.ts", "offered-saved-analysis.ts", "pinned-analysis.ts"]);
-    expect(mentioning("inputsUsedNote(")).toEqual(["analysis-picker.ts", "pinned-analysis.ts"]);
+    expect(mentioning("reduceSlots(")).toEqual(["analysis-picker.ts", "offered-saved-analysis.ts", "peer-standing-peers.ts", "pinned-analysis.ts"]);
+    expect(mentioning("inputsUsedNote(")).toEqual(["analysis-picker.ts", "peer-standing-peers.ts", "pinned-analysis.ts"]);
     expect(mentioning("inputs used.")).toEqual(["offered-saved-analysis.ts"]);
   });
   it("is reached in the picker only after the person's own canvas rows were checked, and only for a saved run", () => {
