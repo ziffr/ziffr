@@ -10,10 +10,11 @@ import { db } from "./db";
 import { addUp } from "./adding-up";
 import { numberPlace, openRow, reserveIds } from "./sealed-columns";
 import { isSealed, normaliseForIndex, workspaceCipher, type WorkspaceCipher } from "./workspace-keys";
+import { checkAgainstRange, rangeForWrite } from "./range-hold";
 import type { Metric } from "./types";
 
 /** What recording a value did: the value's id, the outcome, what was there before and what is there now. */
-export type Recorded = { observation_id: number; outcome: string; before: number | string | null; after: number | string; earlier: number; /** Who entered the value this one replaced, when that was a Filled-in Value (spec 0046). */ replacedFilledIn?: string | null };
+export type Recorded = { /** The value lies outside the Metric's Allowed range and its period waits for Approval (range-hold.ts). */ heldOutsideRange?: boolean; /** The Metric has a range and the value fits it: a hold of the range on the period ended with the write. */ fitsRange?: boolean; observation_id: number; outcome: string; before: number | string | null; after: number | string; earlier: number; /** Who entered the value this one replaced, when that was a Filled-in Value (spec 0046). */ replacedFilledIn?: string | null };
 
 /** A row of a Breakdown as a submission gives it: its label and value, and the label of the row it is a part of when it is (spec 0041, ticket 12). */
 export type BreakdownInput = { label: string; value: number; parent?: string | null };
@@ -60,6 +61,8 @@ type Working = { id: number; fresh: boolean; label: string; index: string | null
 export const recordObservation: Recording = async (workspaceId, metric, period, value, row, imported, rows) => {
   const cipher = await workspaceCipher(workspaceId);
   const [[newId], rowIds] = await Promise.all([reserveIds("observations", 1), rows.length ? reserveIds("breakdown_rows", rows.length) : Promise.resolve([] as number[])]);
+  // The Metric's Allowed range, read once (it fails closed: a range that cannot be read refuses the write). Without one nothing changes.
+  const range = await rangeForWrite(workspaceId, metric.id);
   const started = Date.now();
   for (let attempt = 0; attempt < ATTEMPTS && Date.now() - started < BUDGET_MS; attempt++) {
     // The latest value, and how many the period has (a keep-both period may hold more than a page of them).
@@ -97,17 +100,20 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
       if (e instanceof BreakdownRefused) return { data: null, error: { message: e.message, code: e.existing ? BREAKDOWN_REFUSED_EXISTING : BREAKDOWN_REFUSED } };
       throw e;
     }
-    const { data: id, error } = await db().rpc("record_value", {
+    const check = await checkAgainstRange(workspaceId, { metricId: metric.id, period }, range, Number(after), row.submitter_id);
+    const { data: id, error } = await db().rpc("record_value_checked", {
       p_metric: metric.id, p_period: period, p_op: op, p_new_id: newId, p_value: obs.value, p_value_sealed: obs.value_sealed, p_submitter: row.submitter_id, p_source: row.source,
       p_access_key: row.access_key_id, p_imported: imported, p_expect_id: latest?.id ?? null, p_expect_count: earlier, p_expect_value: latest ? asStored(latest) : null,
       p_expect_rows: op === "add" && rows.length ? existing.length : null, p_rows: planned, p_entered_by: row.entered_by ?? null,
+      // A value outside the range holds its period in the same transaction; one that fits releases a hold of the range.
+      p_hold: check.hold, p_fits: check.fits,
     });
     if (error?.code === CONFLICT) {
       await new Promise((r) => setTimeout(r, 5 + Math.random() * 15 * (attempt + 1)));
       continue;
     }
     if (error) return { data: null, error: { message: error.message, code: error.code } };
-    return { data: { observation_id: Number(id), outcome, before, after, earlier, ...(replacesFilledIn ? { replacedFilledIn: latest!.entered_by ?? null } : {}) }, error: null };
+    return { data: { observation_id: Number(id), outcome, before, after, earlier, ...(check.hold ? { heldOutsideRange: true } : {}), ...(check.fits ? { fitsRange: true } : {}), ...(replacesFilledIn ? { replacedFilledIn: latest!.entered_by ?? null } : {}) }, error: null };
   }
   return { data: null, error: { message: "The period kept changing." } };
 };

@@ -19,6 +19,7 @@ import { visibleMetricIds } from "./access";
 import { getMetrics } from "./workspace-data";
 import type { Metric, Period, PeriodState, Workflow, WorkflowStep } from "./types";
 import { recordAudit } from "./audit-log";
+import { decideRangeTask } from "./range-hold";
 import { changeActionState, closeActions } from "./action-state";
 import { FROM_APP, queueWebhookEvent, type ChangeSource } from "./webhook-events";
 import { afterLock, runSendSnapshot } from "./send-snapshot";
@@ -562,6 +563,10 @@ async function workflowStep(metricId: number, period: string, submitterId: strin
 /** Judges the latest value of a period and writes what follows; null when a value of it was undone since `undos` was
  * counted, in which case no state is written and no task of this round stays open. */
 async function judgeValue(metricId: number, period: string, submitterId: string, opts: ValueOpts, undos: number): Promise<string[] | null> {
+  // A period held because its value lies outside the Allowed range waits for that Approval (range-hold.ts); a Workflow's
+  // check does not release it. A fitting value has already released it in the same transaction as the write.
+  const held = await getState(metricId, period);
+  if (held?.state === "approval" && (held as { held_for_range?: boolean }).held_for_range) return [];
   const found = await metricCtx(metricId, period);
   if (!found) {
     // With no Workflow nothing has checked this value: the period waits neither for a Lock nor for a Due Date.
@@ -1013,10 +1018,21 @@ async function tellPreviousApprover(ctx: Ctx, oldActionId: number, previous: str
   }
 }
 
+/** Approves or rejects a task of the Allowed range: the people it must not be (sender, whoever entered it) come from the period. */
+async function decideByRange(ws: string, a: { id: number; metric_id: number; period_start: string; asker_id: string }, by: string, decision: "approve" | "reject", comment: string, source: ChangeSource): Promise<string> {
+  const [state, value] = await Promise.all([getState(a.metric_id, a.period_start), latestValue(ws, a.metric_id, a.period_start)]);
+  const words = await decideRangeTask(ws, a, by, decision, comment, { sender: state?.approval_for ?? value?.submitter_id ?? null, enteredBy: value?.entered_by ?? null }, source);
+  // Approved: a value that waited is now one Alerts may look at, checked as if it had just arrived.
+  if (decision === "approve") { await checkAlerts(a.metric_id, { period: a.period_start }); await checkTells(a.metric_id, { period: a.period_start }); }
+  return words;
+}
+
 /** The approver of an approval task approves; the next approver is asked, or the value is published. */
 export async function approve(ws: string, actionId: number, by: string, source: ChangeSource = FROM_APP) {
   const { data: a } = await db().from("actions").select("*").eq("id", actionId).eq("workspace_id", ws).maybeSingle();
   if (!a || a.purpose !== "approval" || a.assignee_id !== by || a.status !== "open") throw new Error("This approval is not yours, or it is done.");
+  // A task of the Allowed range (no Workflow behind it) is decided by range-hold.ts, in one step under the period's lock.
+  if (a.held_recording_id != null) return decideByRange(ws, a, by, "approve", "", source);
   const state = await getState(a.metric_id, a.period_start);
   const ctx = await metricCtx(a.metric_id, a.period_start);
   if (!ctx || state?.state !== "approval" || state.approval_action_id !== actionId) throw new Error("This value is not waiting for this approval.");
@@ -1068,6 +1084,7 @@ export async function sendBack(ws: string, actionId: number, by: string, comment
   if (!comment) throw new Error("Say what they should check.");
   const { data: a } = await db().from("actions").select("*").eq("id", actionId).eq("workspace_id", ws).maybeSingle();
   if (!a || a.purpose !== "approval" || a.assignee_id !== by || a.status !== "open") throw new Error("This approval is not yours, or it is done.");
+  if (a.held_recording_id != null) return void (await decideByRange(ws, a, by, "reject", comment, source));
   const current = await getState(a.metric_id, a.period_start);
   if (current?.state !== "approval" || current.approval_action_id !== actionId) throw new Error("This value is not waiting for this approval.");
   const ctx = await metricCtx(a.metric_id, a.period_start);
