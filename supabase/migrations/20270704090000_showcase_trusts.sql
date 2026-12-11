@@ -14,7 +14,7 @@ create table showcase_trusts (
   issuer text not null default 'https://token.actions.githubusercontent.com' check (issuer = 'https://token.actions.githubusercontent.com'),
   repository text not null check (repository ~ '^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$'),
   repository_id bigint not null check (repository_id > 0 and repository_id <= 9007199254740991),
-  owner_id bigint not null check (owner_id > 0 and owner_id <= 9007199254740991),
+  github_account_id bigint not null check (github_account_id > 0 and github_account_id <= 9007199254740991),
   refs text[] not null check (cardinality(refs) between 1 and 5 and array_position(refs, null) is null),
   workflow text not null check (char_length(workflow) <= 300 and workflow ~ '^\.github/workflows/[A-Za-z0-9._-]{1,100}\.ya?ml@refs/heads/[A-Za-z0-9._/-]{1,200}$'),
   environment text check (environment is null or environment ~ '^[A-Za-z0-9._-]{1,60}$'),
@@ -40,3 +40,8 @@ begin
 end $$;
 create trigger showcase_trusts_own_partner before insert or update of partner_id, showcase_id on showcase_trusts for each row execute function showcase_trusts_own_partner();
 revoke all on function showcase_trusts_own_partner() from public, anon, authenticated;
+
+-- What erasing a person does here (spec 0071): the person who made a Trust is cleared from it (on delete set null), the Trust stays.
+-- `github_account_id` is the GitHub owner account number, not a person of Ziffr.
+insert into person_references (table_name, column_name, treatment, erasing) values
+  ('showcase_trusts', 'created_by', 'erased', 'value');

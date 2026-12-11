@@ -34,7 +34,7 @@ const REPOSITORY = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/;
 const REF = /^refs\/heads\/[A-Za-z0-9._/-]{1,200}$/;
 const WORKFLOW = /^(\.github\/workflows\/[A-Za-z0-9._-]{1,100}\.ya?ml)@(refs\/heads\/[A-Za-z0-9._/-]{1,200})$/;
 const ENVIRONMENT = /^[A-Za-z0-9._-]{1,60}$/;
-const TRUST_COLUMNS = "repository, repository_id, owner_id, refs, workflow, environment, preview, max_previews, issuer, created_by, created_at, showcases(name)";
+const TRUST_COLUMNS = "repository, repository_id, github_account_id, refs, workflow, environment, preview, max_previews, issuer, created_by, created_at, showcases(name)";
 
 /** A branch name git accepts as written: no "..", no empty part, no trailing slash or ".lock". */
 const goodRef = (r: string) => REF.test(r) && !r.includes("..") && !r.includes("//") && !r.endsWith("/") && !r.endsWith(".lock");
@@ -61,7 +61,7 @@ export function checkShowcaseTrust(input: ShowcaseTrustInput): Omit<ShowcaseTrus
 
 const asTrust = (r: Record<string, unknown>): ShowcaseTrust => ({
   showcase: ((r.showcases as { name?: string } | null)?.name) as string, issuer: r.issuer as string, repository: r.repository as string,
-  repositoryId: Number(r.repository_id), ownerId: Number(r.owner_id), refs: r.refs as string[], workflow: r.workflow as string,
+  repositoryId: Number(r.repository_id), ownerId: Number(r.github_account_id), refs: r.refs as string[], workflow: r.workflow as string,
   environment: (r.environment as string | null) ?? null, preview: Boolean(r.preview), maxPreviews: r.max_previews as number,
   createdBy: (r.created_by as string | null) ?? null, createdAt: r.created_at as string,
 });
@@ -82,7 +82,7 @@ export async function addShowcaseTrust(actor: ShowcaseServiceActor, showcase: st
   const row = checkShowcaseTrust(input);
   const showcaseId = await showcaseOf(partner.id, showcase);
   const { data, error } = await db().from("showcase_trusts").insert({
-    partner_id: partner.id, showcase_id: showcaseId, repository: row.repository, repository_id: row.repositoryId, owner_id: row.ownerId, refs: row.refs,
+    partner_id: partner.id, showcase_id: showcaseId, repository: row.repository, repository_id: row.repositoryId, github_account_id: row.ownerId, refs: row.refs,
     workflow: row.workflow, environment: row.environment, preview: row.preview, max_previews: row.maxPreviews, created_by: actor.personId,
   }).select(TRUST_COLUMNS).single();
   if (error?.code === "23505") throw new Refused("This Showcase already has a Trust. Remove it first.");

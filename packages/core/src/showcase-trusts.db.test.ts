@@ -112,8 +112,8 @@ describe("one Trust a Showcase, checked twice", () => {
   });
   it("is held by the database as well: a row the core would not make is refused", async () => {
     const { data: s } = await db().from("showcases").select("id").eq("partner_id", A.id).eq("name", "other").single();
-    const base = { partner_id: A.id, showcase_id: s!.id, repository: "o/r", repository_id: 1, owner_id: 2, refs: ["refs/heads/main"], workflow: ".github/workflows/a.yml@refs/heads/main" };
-    for (const bad of [{ refs: ["refs/heads/*"] }, { refs: ["refs/tags/v1"] }, { refs: ["refs/heads/a..b"] }, { refs: [] }, { refs: ["refs/heads/main", null] }, { partner_id: B.id }, { repository: "o r" }, { repository_id: 0 }, { owner_id: -1 }, { workflow: "a.yml" }, { environment: "a b" }, { max_previews: 11 }, { issuer: "https://evil.example" }]) {
+    const base = { partner_id: A.id, showcase_id: s!.id, repository: "o/r", repository_id: 1, github_account_id: 2, refs: ["refs/heads/main"], workflow: ".github/workflows/a.yml@refs/heads/main" };
+    for (const bad of [{ refs: ["refs/heads/*"] }, { refs: ["refs/tags/v1"] }, { refs: ["refs/heads/a..b"] }, { refs: [] }, { refs: ["refs/heads/main", null] }, { partner_id: B.id }, { repository: "o r" }, { repository_id: 0 }, { github_account_id: -1 }, { workflow: "a.yml" }, { environment: "a b" }, { max_previews: 11 }, { issuer: "https://evil.example" }]) {
       const { error } = await db().from("showcase_trusts").insert({ ...base, ...bad });
       expect(error, JSON.stringify(bad)).not.toBeNull();
     }
