@@ -41,7 +41,7 @@ export const ROUTE_TIERS = {
   "/login": "phone-first",
   "/showcase": "phone-first",
   "/showcase/partner": "phone-ok",
-  "/showcase/partner/enter": "phone-first",
+  "/showcase/partner/enter": "phone-ok",
   "/invite/[token]": "phone-first",
   "/welcome": "phone-first",
   "/closed": "phone-first",
