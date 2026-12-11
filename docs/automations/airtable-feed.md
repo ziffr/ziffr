@@ -18,7 +18,21 @@ Make an Airtable table with these fields. The order does not matter, other field
 | `value` | Number, Currency, Percent, Rating or a Formula that gives a number | A plain number: `42`, `3.5`, `-12`. A Percent field arrives as a fraction (50% is `0.5`). A field of another type (text, a lookup, a list), or an empty one, is refused. |
 | `period` | Date | Optional. The first day of the period the value is for, such as `2026-10-01`. Only the day is used. Left empty, the value is for the current period. Use it to fill past months. |
 
-A row Ziffr would refuse (a name that is not a slug, a value that is not a number, a period that is not a day or lies in the future, the same Metric and period twice, where a row without a period counts as the current period) is skipped, and the run's output says which row and why. At most 500 rows are sent in one run; the rows after the 500th are ignored.
+A row Ziffr would refuse (a name that is not a slug or has no entry in the Metric map, a value that is not a number, a period that is not a day or lies in the future, the same Metric and period twice, where a row without a period counts as the current period) is skipped, and the run's output says which row and why. At most 500 rows are sent in one run; the rows after the 500th are ignored.
+
+## A table that already exists
+
+A CRM table, say, has its own field names and its own words for the Metrics. You do not need extra fields or a Code node: say in the **Settings** node what to read. Every entry below is optional and ships empty; empty means "as described above".
+
+| Setting | What it does |
+|---|---|
+| `Metric field` | The name of the field that says which Metric a row is for, such as `Phase`. Default `metric`. |
+| `Value field` | The name of the field with the number, such as `Amount`. Default `value`. |
+| `Period field` | The name of the date field, such as `Expected close`. Default `period`. |
+| `Metric map` | Turns the words in the Metric field into Metric slugs, as one JSON object: `{"Lead":"leads","Won":"deals-won"}`. A word that is not in the map is used as it is when it is already a slug; otherwise the row is skipped, and the run's output names the row's position and the word. A map that is not valid JSON stops the run with a message. |
+| `Period unit` | `day`, `week`, `month`, `quarter` or `year`. Moves each date to the first day of its week (Monday), month, quarter (1 January, April, July, October) or year, so a close date such as `2026-12-17` counts for the month `2026-12-01`. Empty uses the date as written, which must already be the first day of the period. Any other word stops the run with a message. |
+
+Field names are read without regard to capitals or spaces around them. The date is taken as written, with no change of time zone: a date field gives its day, and a date-time field gives its day in UTC (the first ten characters of what Airtable returns), so a time late in the evening may fall on the next day. Rows with the same Metric and period are not added up: only the first is sent (see the limits below), so choose the Period unit and the Metric map with that in mind.
 
 ## Set up
 
@@ -27,7 +41,7 @@ A row Ziffr would refuse (a name that is not a slug, a value that is not a numbe
 3. In Airtable, make a personal access token at [airtable.com/create/tokens](https://airtable.com/create/tokens). Give it **only** the scope `data.records:read` and access to **that one base**. Copy the token (shown once).
 4. Find the ids: open the table in Airtable; its address looks like `https://airtable.com/appXXXXXXXXXXXXXX/tblYYYYYYYYYYYYYY/...`. The part starting with `app` is the base id, the part starting with `tbl` is the table id.
 5. In n8n, import `airtable-feed.json` (**Workflows → Import from file**), or get it from Ziffr with your address already in it (**Fill from n8n** on a Metric or after **Set up from a Pack**).
-6. Open the **Settings** node and fill in your Ziffr address, the base id and the table id.
+6. Open the **Settings** node and fill in your Ziffr address, the base id and the table id. If the table has its own field names, fill in the optional entries too (see above).
 7. Add the credential **Airtable Personal Access Token API** in n8n with your token and choose it in **Read the table**.
 8. Add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
 9. Press **Execute workflow** once. In Ziffr the Metrics show the values, from "Feed". Then activate the workflow: it runs every day at 9 (UTC).
@@ -43,7 +57,6 @@ A row Ziffr would refuse (a name that is not a slug, a value that is not a numbe
 
 - **Numbers only.** Text in the `value` field is not read as a number: use a Number field, or a Formula that returns one.
 - **One row per Metric and period.** The workflow does not add rows up: if two records have the same `metric` and `period`, only the first one Airtable returns is sent (Airtable does not return records in the order you see them) and the other is reported as skipped. Sum them first, in an Airtable view or a Formula field.
-- **Your own field names.** A table that already exists, such as a CRM table, has no `metric`, `value` and `period` fields. Add Formula fields with these names, or put a Code node between **Read the table** and **Figures**. Names with capitals or spaces around them are read without regard to either, but an umlaut or a space in a Metric slug is refused.
 - **One table.** For several, import the workflow again for each.
 - **500 rows a run.** The node reads every record of the table, but only the first 500 are used. Keep the table short, or filter it with a view in a copy of the workflow.
 - **Ziffr allows 10,000 values a day** per Feed unless the Installation set another limit, and one batch of at most 500 at a time.

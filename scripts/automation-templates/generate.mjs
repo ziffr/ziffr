@@ -376,10 +376,10 @@ const excelFeed = () => feedFlow({ ...EXCEL, figures: fill(code("excel-figures")
 
 const AIRTABLE = {
   key: "airtable", id: "airtable", system: "airtable", label: "Airtable", file: "airtable-feed.json", guide: "airtable-feed.md",
-  reads: "The rows of one Airtable table: a field metric (the Metric's slug), a field value (a number), and optionally a field period (a date field holding the period's first day).",
+  reads: "The rows of one Airtable table: a field metric (the Metric's slug), a field value (a number), and optionally a field period (a date field holding the period's first day). A table with other field names is read by naming its fields, a Metric map and a Period unit in the Settings node, all optional.",
   needs: "An Airtable personal access token with only the scope data.records:read and access to that one base, stored as an n8n credential.",
 };
-const airtableFeed = () => feedFlow({ ...AIRTABLE, figures: fill(code("airtable-figures"), { LABEL: AIRTABLE.label }), settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["baseId", "REPLACE-WITH-THE-BASE-ID"], ["tableId", "REPLACE-WITH-THE-TABLE-ID"]], fillIn: "which base and table hold the figures", readNames: ["Read the table"] }, (w, x, y) => {
+const airtableFeed = () => feedFlow({ ...AIRTABLE, figures: fill(code("airtable-figures"), { LABEL: AIRTABLE.label }), settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["baseId", "REPLACE-WITH-THE-BASE-ID"], ["tableId", "REPLACE-WITH-THE-TABLE-ID"], ["Metric field", ""], ["Value field", ""], ["Period field", ""], ["Period unit", ""], ["Metric map", ""]], fillIn: "which base and table hold the figures (and, if the table already exists, which fields to read: Metric field, Value field, Period field, Period unit and Metric map, all optional)", readNames: ["Read the table"] }, (w, x, y) => {
   // Search with no formula lists every record, paged by n8n through Airtable's API; "Figures" keeps the first 500. Read only.
   w.add("Read the table", "n8n-nodes-base.airtable", {
     authentication: "airtableTokenApi", resource: "record", operation: "search",

@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Airtable to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and which base and table hold the figures.\n2. Add the credentials: Airtable on the read node, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs every day at 9 (UTC).\n\nThe rows of one Airtable table: a field metric (the Metric's slug), a field value (a number), and optionally a field period (a date field holding the period's first day).",
+        "content": "Airtable to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and which base and table hold the figures (and, if the table already exists, which fields to read: Metric field, Value field, Period field, Period unit and Metric map, all optional).\n2. Add the credentials: Airtable on the read node, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs every day at 9 (UTC).\n\nThe rows of one Airtable table: a field metric (the Metric's slug), a field value (a number), and optionally a field period (a date field holding the period's first day). A table with other field names is read by naming its fields, a Metric map and a Period unit in the Settings node, all optional.",
         "width": 460,
         "height": 340
       },
@@ -55,6 +55,36 @@
               "id": "2a49796c-5d67-5994-bffb-03d7bd2f70cf",
               "name": "tableId",
               "value": "REPLACE-WITH-THE-TABLE-ID",
+              "type": "string"
+            },
+            {
+              "id": "7d785009-a9e8-5ea9-9c90-7e5c90656b60",
+              "name": "Metric field",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "abb5b2b8-7200-5942-a271-8931573fbb83",
+              "name": "Value field",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "0eb0c74f-4488-5d4b-9a15-c2e82ead4472",
+              "name": "Period field",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "88dc0748-f465-5a9e-9501-539a4bca9e23",
+              "name": "Period unit",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "1c3e85bb-c887-5cc4-9fe3-a7789a7f4a4f",
+              "name": "Metric map",
+              "value": "",
               "type": "string"
             }
           ]
@@ -139,7 +169,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Airtable -> Ziffr (spec 0043), the part that is about the source: the records (rows) of one Airtable table become plain rows\n// { row, metric, value, period }. The table has the fields metric (the Metric's slug), value (a number field) and,\n// optionally, period (a date field holding the period's first day). Field names are read without regard to capitals or\n// spaces around them. metric may be a single line text, long text or single select field (all arrive as text); value must\n// be a number (a number, currency, percent or rating field, or a formula that gives a number); anything else, such as text\n// or a lookup, is left empty, so the row is refused with its number named. Only the day of a date is used (its first ten\n// characters). Only the first 500 records are read, as many as Ziffr takes in one batch. No other field is copied out of a\n// record. The checks, and what is sent, are in the node after this one.\nconst MAX_ROWS = 500;\nconst fieldsOf = (json) => (json && typeof json.fields === 'object' && json.fields !== null ? json.fields : json || {});\nconst text = (v) => (typeof v === 'string' ? v : undefined);\nconst num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);\nconst day = (v) => (typeof v === 'string' && v !== '' ? v.slice(0, 10) : undefined);\nconst rows = $input.all().slice(0, MAX_ROWS).map((item, n) => {\n  const f = Object.fromEntries(Object.entries(fieldsOf(item.json)).map(([k, v]) => [String(k).trim().toLowerCase(), v]));\n  return { row: n + 1, metric: text(f.metric), value: num(f.value), period: day(f.period) };\n});\nreturn [{ json: { rows, none: 'No record holds a Metric slug and a number: the table has the fields metric (text), value (number) and, if you like, period (date).' } }];\n"
+        "jsCode": "// Airtable -> Ziffr (spec 0043), the part that is about the source: the records (rows) of one Airtable table become plain rows\n// { row, metric, value, period }. By default the table has the fields metric (the Metric's slug), value (a number field) and,\n// optionally, period (a date field holding the period's first day). A table that already exists keeps its own field names:\n// the Settings node can name the fields (Metric field, Value field, Period field), map the words in the Metric field to Metric\n// slugs (Metric map, a JSON object) and snap each date to the first day of its week, month, quarter or year (Period unit).\n// All of these are optional; left empty, the table is read as before. Field names are read without regard to capitals or\n// spaces around them. The Metric field may be a single line text, long text or single select field (all arrive as text); the\n// value must be a number (a number, currency, percent or rating field, or a formula that gives a number); anything else, such\n// as text or a lookup, is left empty, so the row is refused with its number named. Only the day of a date is used (its first ten\n// characters, so a date-time field gives its UTC day, with no change of time zone). Only the first 500 records are read, as many\n// as Ziffr takes in one batch. No other field is copied out of a record. The checks, and what is sent, are in the node after this one.\nconst MAX_ROWS = 500;\nconst SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;\nconst DAY = /^(\\d{4})-(\\d{2})-(\\d{2})$/;\nconst UNITS = ['day', 'week', 'month', 'quarter', 'year'];\n// The Settings node may be missing in a test run of this node alone; every setting then keeps its default.\nlet s = {};\ntry { s = $('Settings').first().json || {}; } catch (e) { s = {}; }\nconst setting = (name) => String(s[name] === undefined || s[name] === null ? '' : s[name]).trim();\nconst fieldName = (name, fallback) => {\n  const v = setting(name);\n  if (v === '') return fallback;\n  if (v.length > 100) throw new Error('Settings: ' + name + ' is too long (at most 100 characters). Use the name of one Airtable field, or leave it empty for ' + fallback + '.');\n  return v.toLowerCase();\n};\nconst metricField = fieldName('Metric field', 'metric');\nconst valueField = fieldName('Value field', 'value');\nconst periodField = fieldName('Period field', 'period');\nconst unit = setting('Period unit').toLowerCase();\nif (unit !== '' && !UNITS.includes(unit)) throw new Error('Settings: Period unit \"' + setting('Period unit').slice(0, 30) + '\" is not one of ' + UNITS.join(', ') + '. Leave it empty to use each date as it is.');\nlet mapped = null;\nconst mapText = setting('Metric map');\nif (mapText !== '') {\n  let parsed;\n  try { parsed = JSON.parse(mapText); } catch (e) { throw new Error('Settings: Metric map is not valid JSON. It looks like {\"Lead\":\"leads\",\"Won\":\"deals-won\"}: each word in the Metric field, then the Metric\\'s slug. Leave it empty to use the words as slugs.'); }\n  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error('Settings: Metric map must be one JSON object such as {\"Lead\":\"leads\",\"Won\":\"deals-won\"}.');\n  mapped = new Map();\n  Object.entries(parsed).slice(0, 1000).forEach(([word, slug]) => {\n    if (typeof slug !== 'string' || !SLUG.test(slug)) throw new Error('Settings: Metric map gives \"' + String(word).slice(0, 40) + '\" something that is not a Metric slug (lower case letters, digits and hyphens).');\n    mapped.set(String(word).trim(), slug);\n  });\n}\nconst fieldsOf = (json) => (json && typeof json.fields === 'object' && json.fields !== null ? json.fields : json || {});\nconst text = (v) => (typeof v === 'string' ? v : undefined);\nconst num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);\nconst day = (v) => (typeof v === 'string' && v !== '' ? v.slice(0, 10) : undefined);\n// The first day of the week (Monday), month, quarter or year that holds the day; a day that is not a real date is left as it is.\nconst snap = (d) => {\n  const m = unit === '' || unit === 'day' || d === undefined ? null : DAY.exec(d);\n  if (!m) return d;\n  const t = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));\n  if (t.toISOString().slice(0, 10) !== d) return d;\n  const y = t.getUTCFullYear();\n  const mo = t.getUTCMonth();\n  const first = unit === 'week' ? new Date(t.getTime() - ((t.getUTCDay() + 6) % 7) * 86400000)\n    : unit === 'month' ? new Date(Date.UTC(y, mo, 1))\n    : unit === 'quarter' ? new Date(Date.UTC(y, mo - (mo % 3), 1))\n    : new Date(Date.UTC(y, 0, 1));\n  return first.toISOString().slice(0, 10);\n};\nconst skipped = [];\nconst rows = [];\n$input.all().slice(0, MAX_ROWS).forEach((item, n) => {\n  const f = Object.fromEntries(Object.entries(fieldsOf(item.json)).map(([k, v]) => [String(k).trim().toLowerCase(), v]));\n  let metric = text(f[metricField]);\n  if (mapped !== null && metric !== undefined && metric.trim() !== '') {\n    const word = metric.trim();\n    if (mapped.has(word)) metric = mapped.get(word);\n    else if (!SLUG.test(word)) { skipped.push({ row: n + 1, why: 'the Metric \"' + word.slice(0, 40) + '\" has no entry in Metric map and is not a Metric slug' }); return; }\n    else metric = word;\n  }\n  rows.push({ row: n + 1, metric, value: num(f[valueField]), period: snap(day(f[periodField])) });\n});\nconst none = 'No record holds a Metric slug and a number: the table has the fields ' + metricField + ' (text), ' + valueField + ' (number) and, if you like, ' + periodField + ' (date).';\nconst why = skipped.slice(0, 5).map((k) => 'Row ' + k.row + ': ' + k.why + '.').join(' ');\nreturn [{ json: { rows, skipped, none: why === '' ? none : none + ' ' + why } }];\n"
       },
       "id": "fa366acd-98a7-5f60-bbfa-5ca301ce1ded",
       "name": "Figures",
@@ -380,7 +410,7 @@
     },
     {
       "parameters": {
-        "content": "What it reads\n\nThe rows of one Airtable table: a field metric (the Metric's slug), a field value (a number), and optionally a field period (a date field holding the period's first day).\n\nCredential: Airtable.",
+        "content": "What it reads\n\nThe rows of one Airtable table: a field metric (the Metric's slug), a field value (a number), and optionally a field period (a date field holding the period's first day). A table with other field names is read by naming its fields, a Metric map and a Period unit in the Settings node, all optional.\n\nCredential: Airtable.",
         "width": 430,
         "height": 190
       },
