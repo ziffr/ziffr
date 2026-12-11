@@ -8,7 +8,7 @@ import { db } from "./db";
 import { addFeedToMetric, createFeed, createFeedKey, submitFeedObservations } from "./feeds";
 import { recordPastedValues } from "./paste-values";
 import { periodStart, shiftPeriod, JANUARY } from "./periods";
-import { recheckWorkspaceHeld, restoreHold } from "./range-hold";
+import { decideRangeTask, recheckWorkspaceHeld, restoreHold } from "./range-hold";
 import { sealRow } from "./sealed-columns";
 import { submitObservations } from "./api-submissions";
 import { decideCorrection, submitValue, submissionEffects, type SubmissionEffects } from "./submissions";
@@ -25,13 +25,13 @@ afterEach(async () => { vi.restoreAllMocks(); for (const c of cleanups.splice(0)
 const thisMonth = () => periodStart(new Date(), "month", JANUARY);
 const ago = (n: number) => shiftPeriod(thisMonth(), "month", -n);
 
-async function setup(range = { min: 1, max: 5 }) {
+async function setup(range: { min: number; max: number } | null = { min: 1, max: 5 }) {
   const w = await workspace(); cleanups.push(w.cleanup);
   const sara = await w.person("owner"); const ed = await w.person("member");
   const m = await w.metric(sara, { name: "Satisfaction", period: "month", sources: ["web_form", "api"] });
   await share(w.actor(sara), "metric", m.id, ed, "editor");
   const code = await w.token(m.id, ed);
-  await setAllowedRange(w.actor(sara), m.id, range);
+  if (range) await setAllowedRange(w.actor(sara), m.id, range);
   const send = (text: string) => submitValue({ source: "web_form", sender: code, text }, quiet());
   const state = async () => (await db().from("period_states").select("*").eq("metric_id", m.id).eq("period_start", thisMonth()).maybeSingle()).data;
   const tasks = async () => (await db().from("actions").select("id, held_recording_id, question").eq("metric_id", m.id).not("held_recording_id", "is", null).eq("status", "open")).data ?? [];
@@ -67,6 +67,65 @@ describe("a Correction meets the range", () => {
   });
 });
 
+describe("a Correction is held before it is written", () => {
+  async function proposed(t: Awaited<ReturnType<typeof setup>>, late: string) {
+    const fx = { notifyCorrection: vi.fn(async () => {}), afterValue: submissionEffects.afterValue };
+    await submitValue({ source: "web_form", sender: t.code, text: late }, fx);
+    const actionId = (fx.notifyCorrection.mock.calls[0] as unknown as [{ actionId: number }])[0].actionId;
+    const { data: msg } = await db().from("thread_messages").select("id").eq("action_id", actionId).single();
+    return msg!.id as number;
+  }
+  const decide = (t: Awaited<ReturnType<typeof setup>>, id: number) => decideCorrection(t.w.actor(t.sara), id, true, { notifyDecision: async () => {}, afterValue: async () => [] });
+  it("refuses the Correction, and counts nothing new, when the hold cannot be taken", async () => {
+    const t = await setup();
+    await t.send("3"); await t.w.lock(t.m.id, thisMonth());
+    const id = await proposed(t, "9");
+    const real = db(); const original = real.rpc.bind(real);
+    vi.spyOn(real, "rpc").mockImplementation((async (...a: Parameters<typeof original>) => a[0] === "hold_period_now" ? { data: null, error: { message: "injected" } } : original(...a)) as never);
+    await expect(decide(t, id)).rejects.toThrow();
+    vi.restoreAllMocks();
+    expect((await db().from("thread_messages").select("correction_status").eq("id", id).single()).data?.correction_status).toBe("proposed");
+    expect(await t.counted()).toBe(1);
+    expect((await t.state())?.held_for_range ?? false).toBe(false);
+  });
+  it("leaves the period held, counting nothing, when judging the written value fails", async () => {
+    const t = await setup();
+    await t.send("3"); await t.w.lock(t.m.id, thisMonth());
+    const id = await proposed(t, "9");
+    const real = db(); const original = real.rpc.bind(real); const from = real.from.bind(real);
+    let armed = false;
+    const broken: unknown = new Proxy(function () {}, { get: (_t, k) => (k === "then" ? (res: (v: unknown) => void) => res({ data: null, error: { message: "injected" } }) : () => broken) });
+    vi.spyOn(real, "rpc").mockImplementation((async (...a: Parameters<typeof original>) => { const r = await original(...a); if (a[0] === "hold_period_now") armed = true; return r; }) as never);
+    vi.spyOn(real, "from").mockImplementation(((table: string) => (armed && table === "value_recordings" ? broken : from(table as never))) as never);
+    await expect(decide(t, id)).rejects.toThrow();
+    vi.restoreAllMocks();
+    expect((await t.state())?.held_for_range).toBe(true);
+    expect(await t.counted()).toBe(0);
+  });
+  it("takes the period away from the old task at once: an approval of the old number is refused", async () => {
+    const t = await setup();
+    await t.send("3"); await t.w.lock(t.m.id, thisMonth());
+    await decide(t, await proposed(t, "9"));
+    const [first] = await t.tasks();
+    expect((await t.state())?.approval_action_id).toBe(first.id);
+    // What the hold before a second Correction does, before anything is written: the task is no longer the one awaited.
+    await db().rpc("hold_period_now", { p_metric: t.m.id, p_period: thisMonth(), p_hold: { approval_for: t.ed, note: null } });
+    expect((await t.state())?.approval_action_id).toBeNull();
+    await expect(decideRangeTask(t.w.id, { id: first.id, metric_id: t.m.id, period_start: thisMonth(), asker_id: t.sara }, t.sara, "approve", "", { sender: t.ed, enteredBy: null })).rejects.toThrow();
+    expect((await t.state())?.held_for_range).toBe(true);
+    expect(await t.counted()).toBe(0);
+  });
+  it("changes nothing for a Metric without a range: submitted, counted, no task", async () => {
+    const t = await setup(null);
+    await t.send("3"); await t.w.lock(t.m.id, thisMonth());
+    await decide(t, await proposed(t, "9"));
+    expect((await t.state())?.state).toBe("submitted");
+    expect((await t.state())?.held_for_range ?? false).toBe(false);
+    expect(await t.counted()).toBe(1);
+    expect((await t.tasks()).length).toBe(0);
+  });
+});
+
 describe("Undo meets the range", () => {
   it("publishes a restored value that fits, with no Workflow", async () => {
     const { w, ed, m, send, state, counted } = await setup();
@@ -77,7 +136,7 @@ describe("Undo meets the range", () => {
     expect(await counted()).toBe(1);
   });
   it("fails closed when the recordings cannot be read: it says so and never passes the value on", async () => {
-    const { w, sara, ed, m, send } = await setup();
+    const { w, sara, ed, m, send, state, counted } = await setup();
     await setAllowedRange(w.actor(sara), m.id, { min: 1, max: 10 });
     await send("8"); await send("3");
     await setAllowedRange(w.actor(sara), m.id, { min: 1, max: 5 });
@@ -89,6 +148,10 @@ describe("Undo meets the range", () => {
       return from(table as never);
     }) as never);
     await expect(undoValue(w.actor(ed, "member"), { metric: m.slug, period: thisMonth() })).rejects.toThrow(/could not be checked/);
+    vi.restoreAllMocks();
+    // The restored value (8) lies outside the range now: it waits and counts in nothing.
+    expect((await state())?.held_for_range).toBe(true);
+    expect(await counted()).toBe(0);
   });
 });
 

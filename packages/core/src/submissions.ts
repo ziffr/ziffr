@@ -10,7 +10,7 @@ import { workspaceClosed } from "./workspace-closed";
 import { channelWord, track } from "./analytics";
 import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
 import { formatValue, SOURCE_LABEL } from "./format";
-import { afterRecording, holdCorrectedIfOutside } from "./range-hold";
+import { afterRecording, holdBeforeCorrection, judgeCorrected, releaseAfterRefusedCorrection } from "./range-hold";
 import { answeredMeanwhile, LINK_PERIOD_REFUSED } from "./form-link-rules";
 import { figuresMentioned } from "./capture-reading";
 import { otherNamesFrom } from "./other-names";
@@ -861,13 +861,18 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
   // Decided once only: the status changes first and only if it was still proposed, so a second click does nothing.
   const { data: claimed } = await db().from("thread_messages").update({ correction_status: accept ? "accepted" : "declined" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "proposed").select("id");
   if (!claimed?.length) return;
+  let heldFirst: unknown = null;
   if (accept) {
     const place = { workspaceId: actor.workspaceId, metricId: act.metric_id, period: act.period_start };
     let written: WrittenCorrection;
+    // Where the Metric has a range, the period is held BEFORE the number is written and judged after: an outside value never
+    // counts, not even for a moment, and if the hold cannot be taken the Correction is not written (it stays proposed).
     try {
+      heldFirst = await holdBeforeCorrection(actor.workspaceId, act.metric_id, act.period_start, msg.author_id);
       written = await writeCorrection(place, msg as ProposedCorrection, { apply, target, beside });
     } catch (e) {
-      // Nothing was written (it changed, went or was refused in the meantime): the Correction stays proposed.
+      // Nothing was written (it changed, went or was refused in the meantime): the hold is lifted again, the Correction stays proposed.
+      await releaseAfterRefusedCorrection(actor.workspaceId, act.metric_id, act.period_start, msg.author_id, heldFirst);
       const { error } = await db().from("thread_messages").update({ correction_status: "proposed" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "accepted");
       if (error) console.error("A Correction that was not saved could not be set back to proposed:", error.message);
       throw e;
@@ -880,9 +885,9 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
   // A declined proposal takes its note with it: it never was a Value Note.
   if (!accept) await decideProposedNote(actor.workspaceId, messageId, null);
   if (accept) {
-    await db().from("period_states").update({ state: "submitted" }).eq("metric_id", act.metric_id).eq("period_start", act.period_start);
-    // The corrected value is judged against the Allowed range like a new one (no way in skips it): outside, the period waits.
-    await holdCorrectedIfOutside(actor.workspaceId, act.metric_id, act.period_start, msg.author_id);
+    // With a range the period is held and judged here (a fitting value is released as "submitted"); an outside one stays held.
+    if (heldFirst) await judgeCorrected(actor.workspaceId, act.metric_id, act.period_start, msg.author_id, heldFirst);
+    else await db().from("period_states").update({ state: "submitted" }).eq("metric_id", act.metric_id).eq("period_start", act.period_start);
     // Security: after an addition the value is a total the late sender may not see, unless they are the owner.
     await effects.afterValue(act.metric_id, act.period_start, msg.author_id, ...(apply === "add" && msg.author_id !== actor.personId ? [{ withheld: true }] : []));
   }

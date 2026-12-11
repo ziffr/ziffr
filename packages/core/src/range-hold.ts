@@ -127,9 +127,9 @@ export async function settleRangeTask(ws: string, metricId: number, period: stri
 }
 
 /** Closes the open range task of a period whose value now fits the range (the write released the hold in the same transaction). */
-export async function closeRangeTask(ws: string, metricId: number, period: string): Promise<void> {
+export async function closeRangeTask(ws: string, metricId: number, period: string, reason: "done" | "closed" = "done"): Promise<void> {
   const { data: open } = await db().from("actions").select("id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).eq("status", "open").not("held_recording_id", "is", null);
-  for (const t of open ?? []) await changeActionState(ws, Number(t.id), { to: "closed", from: ["open"], reason: "done" }, FROM_APP);
+  for (const t of open ?? []) await changeActionState(ws, Number(t.id), { to: "closed", from: ["open"], reason }, FROM_APP);
 }
 
 /** Approves or rejects a range task. The database decides under the period's row lock and refuses when the latest value is
@@ -158,15 +158,23 @@ export async function decideRangeTask(ws: string, a: { id: number; metric_id: nu
 /** Held periods of a Metric without an open task get one now (a Share or Group member was added, or the nightly pass): the
  * latest value of each is read and the task made for whoever now qualifies. Returns how many tasks it made. */
 export async function recheckHeldPeriods(ws: string, metricId: number): Promise<number> {
-  const { data: held } = await db().from("period_states").select("period_start, approval_for").eq("metric_id", metricId).eq("held_for_range", true).eq("state", "approval").is("approval_action_id", null).order("period_start").limit(RECHECK_PAGE);
   let made = 0;
-  for (const h of held ?? []) {
-    const { data: open } = await db().from("actions").select("id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", h.period_start).eq("status", "open").not("held_recording_id", "is", null).maybeSingle();
-    if (open) continue;
-    const { data: rows } = await db().from("observations").select("id, value, value_sealed, entered_by").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", h.period_start).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
-    const [latest] = (await openRows("observations", ws, (rows ?? []) as Record<string, unknown>[])) as { id: number; value: number | null; entered_by: string | null }[];
-    if (!latest || latest.value === null) continue;
-    if (await settleRangeTask(ws, metricId, h.period_start as string, Number(latest.value), (h.approval_for as string | null) ?? null, latest.entered_by)) made++;
+  // Paged by period, so that more than one page of held periods are all looked at (not only the first thousand).
+  for (let after = "", page = 0; page < RECHECK_PAGES; page++) {
+    let q = db().from("period_states").select("period_start, approval_for").eq("metric_id", metricId).eq("held_for_range", true).eq("state", "approval").is("approval_action_id", null).order("period_start").limit(RECHECK_PAGE);
+    if (after) q = q.gt("period_start", after);
+    const { data: held } = await q;
+    if (!held?.length) break;
+    for (const h of held) {
+      const { data: open } = await db().from("actions").select("id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", h.period_start).eq("status", "open").not("held_recording_id", "is", null).maybeSingle();
+      if (open) continue;
+      const { data: rows } = await db().from("observations").select("id, value, value_sealed, entered_by").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", h.period_start).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+      const [latest] = (await openRows("observations", ws, (rows ?? []) as Record<string, unknown>[])) as { id: number; value: number | null; entered_by: string | null }[];
+      if (!latest || latest.value === null) continue;
+      if (await settleRangeTask(ws, metricId, h.period_start as string, Number(latest.value), (h.approval_for as string | null) ?? null, latest.entered_by)) made++;
+    }
+    after = String(held[held.length - 1].period_start);
+    if (held.length < RECHECK_PAGE) break;
   }
   return made;
 }
@@ -231,47 +239,92 @@ export async function recheckWorkspaceHeld(ws: string): Promise<number> {
 const RECHECK_PAGE = 1000;
 const RECHECK_PAGES = 50;
 
-/** A Correction that was written is judged like a new value: outside the range its period is held and asked (the same hold
- * as an Undo's, which reads the value now there); inside, the open range task of the period closes. */
-export async function holdCorrectedIfOutside(ws: string, metricId: number, period: string, sender: string | null): Promise<boolean> {
-  const held = await holdRestoredIfOutside(ws, metricId, period, sender);
-  if (!held) await closeRangeTask(ws, metricId, period);
-  return held;
+/** What a period was before it was held to be judged, so that a value that fits gets exactly that back (undefined: it could
+ * not be read, so the period stays held for a person). */
+type Given = { state: string | null; so_far: boolean; rejected: boolean } | undefined;
+type Held = { after: Given; was: Given };
+
+/** Step one of a Correction or an Undo: where the Metric has a range, the period is HELD FIRST, in one database step with no
+ * read that could fail (the old task can no longer be decided either: the hold clears the period's task), and judged next.
+ * Nothing is counted while it waits to be judged. Null when the Metric has no range (nothing changes for it). Throws when the
+ * range cannot be read or the hold cannot be taken: the caller then refuses the change or holds without reading. */
+async function holdFirst(ws: string, metricId: number, period: string, sender: string | null): Promise<Held | null> {
+  if (!hasRange(await rangeForWrite(ws, metricId))) return null;
+  const { data: st, error } = await db().from("period_states").select("state, so_far, rejected, held_for_range").eq("metric_id", metricId).eq("period_start", period).maybeSingle();
+  // "was": the period as it stood (an Undo, or a Correction that could not be written); "after": a written Correction leaves it submitted.
+  let was: Given; let after: Given;
+  if (!error) {
+    const g = (state: string | null) => ({ state, so_far: Boolean(st?.so_far), rejected: Boolean(st?.rejected) });
+    was = !st ? g(null) : st.held_for_range ? { state: "submitted", so_far: false, rejected: false } : g(String(st.state));
+    after = !st ? g(null) : st.held_for_range ? was : g("submitted");
+  }
+  await holdUnread(ws, metricId, period, sender);
+  return { after, was };
 }
 
-/** A value an Undo brought back is judged against the range like a new one: outside it, the period waits again for the range
- * Approval and its task is settled; inside, nothing here. True when it was held, so the Workflow does not release it. Fails
- * closed: if the value cannot be checked, the period is held anyway (a person looks at it) and only then is the error dropped.
- * The hold is taken under the period's lock and only while the value checked is still the latest one. */
-export async function holdRestoredIfOutside(ws: string, metricId: number, period: string, sender: string | null): Promise<boolean> {
-  const hold = async (note: { approval_for: string | null; note: string }, recording: number | null) => {
-    const { data, error } = await db().rpc("hold_period_for_range", { p_metric: metricId, p_period: period, p_recording: recording, p_hold: note });
-    if (error) throw new Error("The restored value could not be held. Try again.");
-    return data === true;
-  };
-  // A read that fails throws (the caller says so in words): a restored value is never let through unchecked. A period with
-  // no recording at all (a value put back by a Workspace restore) is held the same, with no task: it waits until the range
-  // is widened or a new value comes.
+/** Holds a period with no read of the value or the range (the one step that cannot depend on anything that may fail). */
+async function holdUnread(ws: string, metricId: number, period: string, sender: string | null): Promise<void> {
+  const sealed = await sealRow("period_states", ws, { metric_id: metricId, period_start: period, note: OUTSIDE_RANGE_REASON });
+  const { error } = await db().rpc("hold_period_now", { p_metric: metricId, p_period: period, p_hold: { approval_for: sender, note: String(sealed.note) } });
+  if (error) throw new Error("The value could not be held. Try again.");
+}
+
+/** Step two: the value now there is judged. Outside the range the period stays held and its old task is closed (an approval
+ * given for another number can never approve this one) and a new one asked; inside, the hold is released under the same lock
+ * and only if the latest value is still the one judged. Any failure leaves the period held. True when it is held. */
+async function judgeHeld(ws: string, metricId: number, period: string, sender: string | null, first: Held, give: "after" | "was"): Promise<boolean> {
+  const range = await rangeForWrite(ws, metricId);
   const recording = await latestRecordingId(metricId, period);
-  let value: number | null = null; let enteredBy: string | null = null;
+  const { data: rows, error: unread } = await db().from("observations").select("id, value, value_sealed, entered_by").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+  if (unread) throw new Error("The value could not be checked. Try again in a moment.");
+  const [latest] = (await openRows("observations", ws, (rows ?? []) as Record<string, unknown>[])) as { value: number | null; entered_by: string | null }[];
+  const outside = latest && typeof latest.value === "number" ? Boolean((await checkAgainstRange(ws, { metricId, period }, range, latest.value, sender)).hold) : false;
+  if (outside) {
+    await closeRangeTask(ws, metricId, period, "closed");
+    await settleRangeTask(ws, metricId, period, Number(latest!.value), sender, latest!.entered_by).catch((e) => console.error("The task of a held value could not be made; the re-check makes it:", e instanceof Error ? e.message : e));
+    return true;
+  }
+  const back = first[give];
+  if (!back) return true;
+  const { error } = await db().rpc("release_range_hold", { p_metric: metricId, p_period: period, p_recording: recording, p_state: back.state, p_so_far: back.so_far, p_rejected: back.rejected });
+  if (error) throw new Error("The value could not be checked. Try again in a moment.");
+  await closeRangeTask(ws, metricId, period);
+  return false;
+}
+
+/** Before a Correction is written: the period is held (see holdFirst), or the Correction is refused when it cannot be.
+ * Null for a Metric without a range. Pair with `judgeCorrected` once the value is written. */
+export async function holdBeforeCorrection(ws: string, metricId: number, period: string, sender: string | null): Promise<unknown> {
+  return holdFirst(ws, metricId, period, sender);
+}
+
+/** After a Correction is written: the value now there is judged like a new one and the period released or kept held. True
+ * when it is held. An error leaves the period held, never counted. */
+export async function judgeCorrected(ws: string, metricId: number, period: string, sender: string | null, first: unknown): Promise<boolean> {
+  return judgeHeld(ws, metricId, period, sender, first as Held, "after");
+}
+
+/** A Correction that could not be written: its hold is lifted again, judging the value that is still there, and the period
+ * is given back as it stood. Never throws; if it cannot, the period stays held (a person looks). */
+export async function releaseAfterRefusedCorrection(ws: string, metricId: number, period: string, sender: string | null, first: unknown): Promise<void> {
+  if (first) await judgeHeld(ws, metricId, period, sender, first as Held, "was").catch((e) => console.error("A refused Correction left its period held:", e instanceof Error ? e.message : e));
+}
+
+/** A value an Undo brought back is judged against the range like a new one: held first, then outside it the period waits
+ * again for the range Approval and its task is settled; inside, it is released as it was. True when it was held, so the Workflow
+ * does not release it. Fails closed: if the value cannot be checked the period is held without reading anything and the error
+ * is not raised (a person looks at it); a failure after the hold is raised and leaves it held. */
+export async function holdRestoredIfOutside(ws: string, metricId: number, period: string, sender: string | null): Promise<boolean> {
+  let first: Held | null;
   try {
-    const range = await rangeForWrite(ws, metricId);
-    if (!hasRange(range)) return false;
-    const { data: rows, error: unread } = await db().from("observations").select("id, value, value_sealed, entered_by").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
-    if (unread) throw new Error("The restored value could not be read."); // lands in the catch below: the period is held
-    const [latest] = (await openRows("observations", ws, (rows ?? []) as Record<string, unknown>[])) as { value: number | null; entered_by: string | null }[];
-    if (!latest || typeof latest.value !== "number") return false;
-    const { hold: h } = await checkAgainstRange(ws, { metricId, period }, range, latest.value, sender);
-    if (!h) return false;
-    value = latest.value; enteredBy = latest.entered_by;
-    if (!(await hold(h, recording))) return false;
+    first = await holdFirst(ws, metricId, period, sender);
   } catch (e) {
     console.error("A restored value could not be checked against the range; its period is held:", e instanceof Error ? e.message : e);
-    const sealed = await sealRow("period_states", ws, { metric_id: metricId, period_start: period, note: OUTSIDE_RANGE_REASON });
-    if (!(await hold({ approval_for: sender, note: String(sealed.note) }, recording))) return false;
+    await holdUnread(ws, metricId, period, sender);
+    return true;
   }
-  if (value !== null) await settleRangeTask(ws, metricId, period, value, sender, enteredBy).catch((e) => console.error("The restored value's task could not be made:", e instanceof Error ? e.message : e));
-  return true;
+  if (!first) return false;
+  return judgeHeld(ws, metricId, period, sender, first, "was");
 }
 
 /** Puts a period back under the range hold when the hand-back to the Workflow did not take it on: the Approval of the range
