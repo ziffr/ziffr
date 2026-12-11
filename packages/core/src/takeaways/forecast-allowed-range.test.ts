@@ -78,6 +78,18 @@ describe("a forecast and the allowed range", () => {
     expect(t.range!.text).toBe("90 – 90");
     expect(notes(t)).not.toContain("cut at");
   });
+  it("says nothing of an end that is not set, even where the range goes past 0 or far up", () => {
+    const low = months("2022-01", Array.from({ length: 24 }, (_, i) => -100 + i + (i % 2 === 0 ? 2 : -2)));
+    const onlyMax = forecastTakeaway(ranged(null, 1000), low, ctx);
+    expect(onlyMax.range!.lo).toBeLessThan(0);
+    expect(onlyMax).toEqual(forecastTakeaway(plain, low, ctx));
+    expect(notes(onlyMax)).not.toContain("cut at");
+    const onlyMin = forecastTakeaway(ranged(-1000, null), noisy, ctx);
+    expect(onlyMin).toEqual(forecastTakeaway(plain, noisy, ctx));
+    // An end right on the range is not a cut.
+    const [lo, hi] = [Math.round(forecastTakeaway(plain, noisy, ctx).range!.lo), Math.round(forecastTakeaway(plain, noisy, ctx).range!.hi)];
+    expect(notes(forecastTakeaway(ranged(lo, hi), noisy, ctx))).not.toContain("The range is cut at the lowest allowed");
+  });
   it("gives a Metric with no range exactly what it gave (no allowed fields, null ends)", () => {
     for (const m of [plain, ranged(null, null)]) {
       const t = forecastTakeaway(m, noisy, ctx);

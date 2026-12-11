@@ -122,13 +122,15 @@ function fitForecastWithin(metric: ForecastMetric, points: Point[], ctx: Takeawa
 }
 
 /** The range a forecast is likely between for one period: 80 % either side (`Z80` spreads), cut at the Metric's Allowed range when it has one (and
- * with none, as worked out). `cut` says which end was cut so that the printed range changed (an end cut to the very figure it prints is not said). */
+ * with none, as worked out). `cut` says which end was cut so that the printed range changed (an end that is inside, or cut to the very figure it printed, is not said). */
 function forecastRange(metric: ForecastMetric, target: SeasonalPoint, ctx: TakeawayContext): { value: number; range: { lo: number; hi: number }; cut: { low: boolean; high: boolean } } {
   const allowed = rangeOf(metric);
   const [lo, hi] = [target.value - Z80 * target.sd, target.value + Z80 * target.sd];
   const written = (v: number) => formatValue(metric, v, ctx.style);
   const [cutLo, cutHi] = [cutAtRange(allowed, lo), cutAtRange(allowed, hi)];
-  return { value: cutAtRange(allowed, target.value), range: { lo: cutLo, hi: cutHi }, cut: { low: allowed.min !== null && lo < allowed.min && written(cutLo) !== written(lo), high: allowed.max !== null && hi > allowed.max && written(cutHi) !== written(hi) } };
+  // Each end is judged against its own end of the range only: the low end against the lowest allowed, the high end against the highest.
+  const [lowest, highest] = [cutAtRange({ min: allowed.min, max: null }, lo), cutAtRange({ min: null, max: allowed.max }, hi)];
+  return { value: cutAtRange(allowed, target.value), range: { lo: cutLo, hi: cutHi }, cut: { low: written(lowest) !== written(lo), high: written(highest) !== written(hi) } };
 }
 
 /** How likely a Metric is to reach its Target `by` a period, as the forecast says it and with none of its words: the chance (0 to 1), the
