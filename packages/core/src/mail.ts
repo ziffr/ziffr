@@ -27,6 +27,7 @@ import { appendedLink, buttonTo, plainWords, unlinked, type MailAction } from ".
 import { workspaceLook } from "./workspace-look";
 import { claimTrialSend, keepInOutbox } from "./trials";
 import { sendingHeldBack } from "./user-block";
+import { refuseWayOutInShowcaseOnly, showcaseOnly } from "./showcase-switch";
 
 /** How often a message is tried before it counts as failed, unless ZIFFR_LIMIT_SEND_ATTEMPTS says otherwise (the default). */
 export const MAX_ATTEMPTS = sendingLimitDefault("sendAttempts");
@@ -113,6 +114,8 @@ export function mailboxKey(address: string): string {
 /** Whether these settings send email: the SMTP server, a sender that is one plain address, and ZIFFR_SITE_URL, since
  * an email whose links lead nowhere is worse than none. Pass the settings in effect (or use mailOn). */
 export function mailEnabled(env: Settings): boolean {
+  // A Showcase-only Installation has no mail transport: every Delivery stays in the Outbox (spec 0101 decision 30).
+  if (showcaseOnly()) return false;
   return Boolean(env.ZIFFR_SMTP_URL) && isAddress(fromAddress(env)) && /^https?:\/\/[^\s/]+/.test(env.ZIFFR_SITE_URL ?? "");
 }
 
@@ -149,6 +152,7 @@ let transporter: { key: string; t: Transporter } | null = null;
  * and the connection goes to the address that was checked, with TLS checking the name. */
 export function smtpTransportWith(settings: Settings): MailTransport {
   return async (mail) => {
+    refuseWayOutInShowcaseOnly();
     // A made-up person's address (spec 0063) is never handed to a mail server, whoever asks.
     if (neverRouted(mail.to)) throw Object.assign(new Error("That address cannot be mailed."), { code: "ENOROUTE" });
     const url = settings.ZIFFR_SMTP_URL!;

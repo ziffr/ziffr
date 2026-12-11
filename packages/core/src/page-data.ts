@@ -51,6 +51,7 @@ import { workspaceToday } from "./workspace-clock";
 import { checkChosenOrganisation } from "./new-workspace-placement";
 import { organisationOfNewWorkspace, withWorkspaceRoom } from "./workspace-allowance";
 import { assertPeopleRoom, PEOPLE_ALLOWANCE_CODE } from "./people-allowance";
+import { refuseNewWorkspaceInShowcaseOnly } from "./showcase-switch";
 
 const inDemo = (actor: Actor) => actor.workspaceId === DEMO_WORKSPACE_ID;
 const isAdmin = async (actor: Actor) => actor.role === "owner" || actor.role === "admin";
@@ -475,6 +476,7 @@ export async function submissionForm(code: string, demoVisit = false) {
 /** A signed-in person creates a workspace and becomes its Owner; it starts with the Theme Ziffr ships with. */
 export async function createWorkspace(personId: string, name: string, organisationId?: string): Promise<string> {
   refuseNewWorkspaceInDemoOnly();
+  refuseNewWorkspaceInShowcaseOnly();
   const title = String(name ?? "").trim().slice(0, 80);
   if (!title) throw new Error("Give the workspace a name.");
   // On an Installation that offers trials, every workspace is a Trial Workspace (spec 0021).
