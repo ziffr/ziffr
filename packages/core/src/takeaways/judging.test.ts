@@ -11,7 +11,7 @@ import { JANUARY } from "../periods";
 import { close, series } from "../test/reference/methods-fixture";
 import { metric, months } from "../test/fixtures";
 import { atMost, changePointJudgement, combine, gapJudgement, headsUpJudgement, judge, linkJudgement, RESULT_STATES, SEEN_RATIO, type Judgement } from "./judging";
-import { correlationTakeaway, driversTakeaway, type Takeaway, type TakeawayContext } from "./takeaway";
+import { correlationTakeaway, driversTakeaway, stamp, type Takeaway, type TakeawayContext } from "./takeaway";
 
 const ctx: TakeawayContext = { style: "1,234.5" };
 const euro: ValueUnit = { unit: "€", unit_position: "after", decimals: 0 };
@@ -204,6 +204,10 @@ describe("every Method and outcome has exactly one of the three states", () => {
     const t = driversTakeaway(a, ranked, ctx);
     expect(t.state).toBe("found");
     expect(t.rows.map((r) => r.takeaway.state)).toContain("found");
+  });
+  it("stamp writes a judgement into the two fields, and none (no rows) into two nulls", () => {
+    expect(stamp({ state: "found", sureness: 2 })).toEqual({ state: "found", sureness: 2 });
+    expect(stamp(null)).toEqual({ state: null, sureness: null });
   });
   it("close: the helper used above is the one the methods tests use", () => {
     expect(close(1, 1)).toBe(true);
