@@ -5,7 +5,6 @@
 // than the Workspace's Feature Access allows the button is greyed and the reason is said in a line; the server checks it again.
 // The answer is shown in place: the chart above its words, as under the canvas. Only what the server returned is shown.
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import { ChevronRight } from "lucide-react";
 import type { CanvasMetric } from "@ziffr/core/analysis-picker";
 import type { Takeaway } from "@ziffr/core/takeaways/takeaway";
 import type { NumberStyle } from "@ziffr/core/number-style";
@@ -13,12 +12,15 @@ import type { YearStart } from "@ziffr/core/periods";
 import { standingRun, standingState } from "@/app/picker-actions";
 import { TakeawayView } from "@/components/takeaway-view";
 import { ResultCharts } from "@/views/result";
+import { keepAsWidget } from "./save-widget";
+import { BookmarkPlus, ChevronRight } from "lucide-react";
+import type { PinnableWidget } from "@ziffr/core/analysis-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { cn } from "@/lib/utils";
 
-type Shown = { takeaway: Takeaway; style: NumberStyle; yearStart: YearStart };
+type Shown = { takeaway: Takeaway; style: NumberStyle; yearStart: YearStart; widget: PinnableWidget };
 
 /** The question "Where does each stand?" with its Metrics and period; `canvas` is the Metrics the person sees on the canvas. */
 export function StandingEntry({ canvas }: { canvas: CanvasMetric[] }) {
@@ -45,7 +47,7 @@ export function StandingEntry({ canvas }: { canvas: CanvasMetric[] }) {
     const res = await standingRun({ peers: chosen, on: on || undefined });
     if (n !== asked.current) return;
     setMessage(res.ok ? null : res.message);
-    setShown(res.ok ? { takeaway: res.takeaway, style: res.style, yearStart: res.yearStart } : null);
+    setShown(res.ok ? { takeaway: res.takeaway, style: res.style, yearStart: res.yearStart, widget: res.widget } : null);
   });
   const change = (ids: number[]) => { asked.current++; setChosen(ids); setMessage(null); setShown(null); };
   const few = chosen.length < 3;
@@ -82,6 +84,8 @@ export function StandingEntry({ canvas }: { canvas: CanvasMetric[] }) {
             <div role="status" className="space-y-2 border-t border-[var(--border)] pt-3">
               <ResultCharts chart={shown.takeaway.chart} describedBy={words} style={shown.style} yearStart={shown.yearStart} />
               <TakeawayView id={words} takeaway={shown.takeaway} />
+              {/* The widget keeps the picks and the day, never this result: it is worked out again, for whoever opens it, each time. */}
+              <Button type="button" variant="outline" disabled={pending} onClick={() => { const name = window.prompt("Save to your widgets as:", "Where does each stand?"); if (name) start(() => keepAsWidget(shown.widget, name)); }}><BookmarkPlus aria-hidden /> Save as widget</Button>
             </div>
           )}
         </form>

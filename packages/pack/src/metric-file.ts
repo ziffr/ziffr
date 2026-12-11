@@ -72,7 +72,7 @@ export const METRIC_FILE_SCHEMA: Schema = {
     industries: tags("business, such as “saas” or “retail”"),
     segments: tags("customers, such as “b2b” or “b2c”"),
     tags: { type: "array", maxItems: METRIC_FILE_LIMITS.entryTags, items: { ...plainText(TAG_NAME_MAX * 4), minLength: 1 }, description: `Up to ${METRIC_FILE_LIMITS.entryTags} Tags a Metric made from this entry gets: free words of at most ${TAG_NAME_MAX} characters, plain text, without commas. Not the industry and segment keys above.` },
-    period: { enum: ["day", "week", "month", "quarter", "year"], description: "How often it has a value." },
+    period: { enum: ["day", "week", "month", "quarter", "year"], description: "How often it has a value. A Derived Metric (one with a formula) may have a longer period than the entries it reads, such as a week from daily entries, each combined by its own aggregation; never a shorter one." },
     aggregation: { enum: ["sum", "average", "last", "none"], description: "How its values combine over longer periods." },
     polarity: { enum: ["higher", "lower", "target"], description: "Whether higher, lower or a range of values is good." },
     unit: plainText(METRIC_FILE_LIMITS.unit, "plain text, without markup or web addresses, such as “€” or “hours”"),
