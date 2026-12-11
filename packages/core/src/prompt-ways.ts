@@ -44,13 +44,7 @@ export async function closePrompt(ws: string, promptId: number, source: SourceId
     // The Delivery the answer came on is told in the reply itself.
     if (CONNECTORS[d.connector as keyof typeof CONNECTORS].sourceId === source || d.mail_state !== "sent") continue;
     // An edit that fails changes nothing about the answer: the old message stays, and the form says it is answered.
-    try {
-      if (d.connector === "slack" && d.slack_channel && d.slack_ts) await editSlack(ws, d.slack_channel, d.slack_ts, text);
-      else if (d.connector === "telegram" && d.telegram_chat_id && d.telegram_message_id) await editTelegram(ws, Number(d.telegram_chat_id), Number(d.telegram_message_id), text);
-      else if (d.connector === "teams") await replaceTeamsCard(ws, d as SentTeamsCard, text);
-    } catch {
-      // Nothing more to do here.
-    }
+    await editSentMessage(ws, d, text);
   }
   for (const l of await combinedListing(ws, [promptId])) await markCombined(ws, l.deliveryId, (_, own) => source !== own);
   return true;
@@ -120,6 +114,19 @@ export async function settlePrompts(i: { ws: string; prompt: { id: number; answe
   return "";
 }
 
+type SentDelivery = { connector: string; slack_channel: string | null; slack_ts: string | null; telegram_chat_id: number | string | null; telegram_message_id: number | string | null };
+
+/** Edits the message of one sent Delivery to `text`, on its own chat. An edit that fails changes nothing: the old message stays. */
+async function editSentMessage(ws: string, d: SentDelivery, text: string): Promise<void> {
+  try {
+    if (d.connector === "slack" && d.slack_channel && d.slack_ts) await editSlack(ws, d.slack_channel, d.slack_ts, text);
+    else if (d.connector === "telegram" && d.telegram_chat_id && d.telegram_message_id) await editTelegram(ws, Number(d.telegram_chat_id), Number(d.telegram_message_id), text);
+    else if (d.connector === "teams") await replaceTeamsCard(ws, d as unknown as SentTeamsCard, text);
+  } catch {
+    // Nothing more to do here.
+  }
+}
+
 /** A message sent after its Prompt was answered on another way (it waited for quiet hours or a retry, and the answer came
  * in between the check before sending and the send) is edited at once, as the others were. Best effort, like closePrompt. */
 export async function tellIfAnswered(ws: string, deliveryId: number): Promise<void> {
@@ -130,11 +137,5 @@ export async function tellIfAnswered(ws: string, deliveryId: number): Promise<vo
   const { data: p } = await db().from("prompts").select("answered_source").eq("id", d.prompt_id).eq("workspace_id", ws).not("answered_at", "is", null).maybeSingle();
   if (!p?.answered_source || CONNECTORS[d.connector as keyof typeof CONNECTORS].sourceId === p.answered_source) return;
   const text = `Answered on ${SOURCE_LABEL[p.answered_source as SourceId] ?? "another way"}.`;
-  try {
-    if (d.connector === "slack" && d.slack_channel && d.slack_ts) await editSlack(ws, d.slack_channel, d.slack_ts, text);
-    else if (d.connector === "telegram" && d.telegram_chat_id && d.telegram_message_id) await editTelegram(ws, Number(d.telegram_chat_id), Number(d.telegram_message_id), text);
-    else if (d.connector === "teams") await replaceTeamsCard(ws, d as SentTeamsCard, text);
-  } catch {
-    // The message stays as it was.
-  }
+  await editSentMessage(ws, d, text);
 }
