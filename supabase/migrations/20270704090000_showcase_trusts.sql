@@ -1,0 +1,31 @@
+-- Showcase Trusts (spec 0102 ticket 8a, decisions 26 to 28; GLOSSARY: Showcase Trust, Linked Showcase): the Partner's statement that one
+-- repository, from named branches and one named workflow, may update one Showcase. A Showcase that has a Trust is linked.
+-- One Trust per Showcase (the Showcase's id is unique), which goes with the Showcase and with its Partner. The numeric ids of the
+-- repository and its owner are what is compared later (a renamed or transferred repository does not match). Refs are exact, no
+-- wildcards. Set only by a Showcase Admin, in the core; read and written through the service role only.
+-- Add-only. No workspace_id and no demo row: ziffr.demo_seed is not set. Row Level Security is on with no policy and every grant is
+-- revoked from the browser's roles, as for `showcase_keys`.
+
+create table showcase_trusts (
+  id uuid primary key default gen_random_uuid(),
+  partner_id uuid not null references showcase_partners (id) on delete cascade,
+  showcase_id uuid not null unique references showcases (id) on delete cascade,
+  -- The identity provider whose tokens count; one value today, a field so a second one is an addition.
+  issuer text not null default 'https://token.actions.githubusercontent.com' check (issuer = 'https://token.actions.githubusercontent.com'),
+  repository text not null check (repository ~ '^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$'),
+  repository_id bigint not null check (repository_id > 0 and repository_id <= 9007199254740991),
+  owner_id bigint not null check (owner_id > 0 and owner_id <= 9007199254740991),
+  refs text[] not null check (cardinality(refs) between 1 and 5),
+  workflow text not null check (char_length(workflow) <= 300 and workflow ~ '^\.github/workflows/[A-Za-z0-9._-]{1,100}\.ya?ml@refs/heads/[A-Za-z0-9._/-]{1,200}$'),
+  environment text check (environment is null or environment ~ '^[A-Za-z0-9._-]{1,60}$'),
+  -- Whether pull requests of the repository may make Preview Showcases, and how many may be open at once.
+  preview boolean not null default false,
+  max_previews integer not null default 3 check (max_previews between 1 and 10),
+  created_by text references profiles (id) on delete set null,
+  created_at timestamptz not null default now(),
+  -- Exact branch names (no wildcards): the refs joined by a bar must be refs/heads/<name> each, with no "..", "//", trailing "/" or ".lock".
+  check (array_to_string(refs, '|') ~ '^refs/heads/[A-Za-z0-9._/-]{1,200}(\|refs/heads/[A-Za-z0-9._/-]{1,200})*$' and array_to_string(refs, '|') !~ '\.\.|//|/(\||$)|\.lock(\||$)')
+);
+create index showcase_trusts_partner on showcase_trusts (partner_id);
+alter table showcase_trusts enable row level security;
+revoke all on showcase_trusts from public, anon, authenticated;
