@@ -6,7 +6,7 @@ If you have never seen a Showcase File, read [Writing a Showcase File](showcases
 
 ## What you need
 
-- **A Showcase Key** and the address of the Showcase service. The key starts with `zsk_`. It is shown once, when it is made, so keep it safe. There is no screen for making keys yet: the operator of the service (for Ziffr's own service, Ziffr) makes one for you and gives it to you once.
+- **A Showcase Key** and the address of the Showcase service. The key starts with `zsk_`. It is shown once, when it is made, so keep it safe. The operator of the service (for Ziffr's own service, Ziffr) makes it for you and gives it to you once. The Partner screen (below) lists your keys and can end one, but does not make one.
 - **Node.js 20 or newer** on your machine.
 - **A folder with a Showcase File** that passes `check` (see below).
 
@@ -190,6 +190,18 @@ Every error comes with a sentence and a fix; none shows a path on the server or 
 | The service answers that it has no such Showcase | The name is wrong, or the Showcase belongs to another Partner. Both look the same on purpose. |
 | The Showcase is built, but the last step did not work | The Showcase stands. Run the same `run` again with `--new-word`. |
 | Needs attention | The stored file no longer passes the service's check. Fix the folder and `push` it again. |
+
+## The Partner screen
+
+Besides the command, you can look at your Showcases on a page of the service, `/showcase/partner`. It shows each Showcase with the days it has left, its Access Words and visits, and the keys of the Partner by their first characters (never the secret). You can extend a Showcase by 30 days, delete one that is taken down, make or revoke an Access Word (the word is shown once) and revoke a key. A Showcase Admin also sees the Partner's people; a Showcase Builder sees only their own keys.
+
+The page takes no password. Ask the service for a one-time sign-in link with a key that holds all three scopes and is not limited to one Showcase:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $(cat ~/.ziffr/showcase-key)" https://showcase.ziffr.net/api/showcase/v1/login
+```
+
+The answer holds a `url`. The link works once and for 10 minutes. Opening it only shows a button; pressing the button signs you in. There is no `showcase` command for this yet.
 
 ## Related
 

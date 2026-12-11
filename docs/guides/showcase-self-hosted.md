@@ -18,12 +18,18 @@ The safe set-up is **an Installation of its own for Showcases**, with no real Wo
 
 Showcases can be switched on beside real Workspaces, and the code allows it. We do not recommend it.
 
-`ZIFFR_SHOWCASE_ONLY`, a setting that would make an Installation a Showcase-only Installation (no sign-up, no trial, no Workspace except those the Showcase Runner builds, all mail to the Outbox and no call to the outside), is decided in [ADR 0021](../adr/0021-showcases-run-on-a-showcase-only-installation.md) but **is not built yet**. Setting it today changes nothing. Until it is, you must keep the Installation apart yourself:
+Set `ZIFFR_SHOWCASE_ONLY` to `1` (or `true` or `yes`) on that Installation ([ADR 0021](../adr/0021-showcases-run-on-a-showcase-only-installation.md)). It then holds Showcases and nothing else:
+
+- Nobody signs up and there is no trial. `docker/init.mjs` turns sign-up in Auth off.
+- No Workspace is made except by the Showcase Runner.
+- Every message stays in the Outbox, and nothing calls an address outside, not even a name lookup.
+- `docker/init.mjs` stops at start with a plain error if `ZIFFR_SMTP_URL`, any `SUPABASE_AUTH_EXTERNAL_*` sign-in provider or the Usage Feed keys (`ZIFFR_USAGE_KEY`, `ZIFFR_USAGE_FEED_KEY`) are set. Remove them.
+
+It is a setting of the app's environment (see [Running Ziffr yourself](self-hosting.md)), not an Installation setting like the ones below. You should still keep the rest apart yourself:
 
 - A separate server, database and domain, so a session cookie of a Showcase can never be sent to a real app and the real app's cookies never reach it.
-- Do not configure mail (no `SMTP_*`, no SES) and no chat apps (Slack, Teams, Telegram, WhatsApp), so nothing can leave the Installation. The addresses in a Showcase end in `.invalid` and cannot be mailed anyway.
 - Block outgoing connections from the server at your firewall, except what you need.
-- Turn the demo off (`ZIFFR_DEMO=0`) and offer no sign-up to the public.
+- Offer no sign-up to the public.
 - Pin it to a release and update it when you choose, so a demo does not change in the middle of a meeting. The Showcase File's format is checked on the server, so a new release may refuse a file that passed before.
 
 ## The settings
@@ -64,7 +70,7 @@ showcase doctor --key-file ~/.ziffr/showcase-key
 
 The server address must be `https` (plain `http` is only accepted for `localhost`), so put the Installation behind TLS, as [Running Ziffr yourself](self-hosting.md) describes.
 
-A Showcase Key is made by the core function `makeShowcaseKey` for an Installation Admin on the Installation's own Partner. There is no screen and no command for it yet. Until there is, a developer makes the first key for you; it is shown once, so give it to the person it is for. Do not share keys: one per person, and one per named purpose if a script uses it.
+There is no screen for making a Showcase Key: the operator of the Installation makes the first one, and it is shown once, so give it to the person it is for. With that key, `POST /api/showcase/v1/login` gives a one-time sign-in link to the Partner screen at `/showcase/partner` (see [Running Showcases with a Showcase Key](showcase-service.md)). Do not share keys: one per person, and one per named purpose if a script uses it.
 
 Do not turn on `ZIFFR_SHOWCASE_PARTNERS` unless you intend to host Showcases for other firms. That is the managed service ADR 0009 does not allow you.
 
@@ -72,7 +78,7 @@ Do not turn on `ZIFFR_SHOWCASE_PARTNERS` unless you intend to host Showcases for
 
 1. Run Ziffr as in [Running Ziffr yourself](self-hosting.md), on its own server and domain.
 2. Set `ZIFFR_SHOWCASES` to `true`, and `ZIFFR_SHOWCASE_API` to `true`. Set the reset hour and time zone that suit you.
-3. Get a Showcase Key from a developer as above. Check the whole way with `showcase doctor --key-file …`: it names each failure with its fix.
+3. Get a Showcase Key made as above. Check the whole way with `showcase doctor --key-file …`: it names each failure with its fix.
 4. Run `showcase run <folder>` for a folder that passes `check`. It ends with an Access Word and a sign-in link.
 5. Open the front page of your Installation at `/showcase`, type the word, and look around as your prospect would.
 
