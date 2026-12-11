@@ -1,12 +1,13 @@
 -- A value outside a Metric's Allowed range waits for Approval, with no Workflow needed (GLOSSARY: Allowed range, Approval,
 -- Period State; spec 0107, ticket 4a, #2579). Add-only. Nothing here touches demo rows. A Metric with no range behaves as before:
 -- the new write step treats "no range" as "fits".
+-- Renumbered from 20270616090000 (two migrations had that version); every statement can run again, in case an Installation already applied it under the old version.
 
 -- 1. What a held period and its task remember ------------------------------------------------------------------------------
 -- The id of the recording (value_recordings) of the value a range task showed: approving or rejecting refuses when the period's latest recording is another one (an overwrite keeps the observation's id, a recording is new every time).
 alter table public.actions add column held_recording_id bigint;
 -- At most one open range task per held period (the hold is safe to repeat).
-create unique index actions_one_open_range_task on public.actions (metric_id, period_start) where held_recording_id is not null and status = 'open';
+create unique index if not exists actions_one_open_range_task on public.actions (metric_id, period_start) where held_recording_id is not null and status = 'open';
 
 -- The period waits because of the range (not a Workflow step), and who approved a value that lies outside it, and when.
 alter table public.period_states add column held_for_range boolean not null default false;
@@ -15,19 +16,20 @@ alter table public.period_states add column outside_approved_at timestamptz;
 alter table public.period_states add column outside_approved_recording_id bigint;
 
 -- The hold can never outlive its state: whatever writes another state ends it (same shape as end_rejected).
-create function public.end_range_hold() returns trigger language plpgsql set search_path = public as $$
+create or replace function public.end_range_hold() returns trigger language plpgsql set search_path = public as $$
 begin
   if new.state <> 'approval' then new.held_for_range := false; end if;
   return new;
 end $$;
 revoke all on function public.end_range_hold() from public, anon, authenticated;
+drop trigger if exists period_states_range_hold on public.period_states;
 create trigger period_states_range_hold before insert or update on public.period_states for each row execute function public.end_range_hold();
 
 -- 2. The write step --------------------------------------------------------------------------------------------------------
 -- record_value, then in the same transaction: the rejected mark is cleared (a value arrived), and the period is held when the
 -- core says the value lies outside the range (p_hold: the sealed note and who sent it) or released from a range hold when it
 -- fits (p_fits). A crash cannot leave a value recorded but not held.
-create function public.record_value_checked(
+create or replace function public.record_value_checked(
   p_metric int, p_period date, p_op text, p_new_id bigint, p_value numeric, p_value_sealed text, p_submitter text, p_source text,
   p_access_key bigint, p_imported boolean, p_expect_id bigint, p_expect_count int, p_expect_value text, p_expect_rows int, p_rows jsonb,
   p_entered_by text default null, p_hold jsonb default null, p_fits boolean default false
@@ -57,7 +59,7 @@ grant execute on function public.record_value_checked(int, date, text, bigint, n
 -- Answers 'approved', 'rejected', 'not_yours', 'not_waiting' or 'changed'. Approving makes the value official (published),
 -- marks who approved it outside the range, and ends the sender's Undo; rejecting keeps the value, sets the period to
 -- 'submitted' and marks it rejected in the one statement (never state first and mark after).
-create function public.decide_range_hold(p_action int, p_by text, p_decision text, p_reject_note text default null, p_hand_back boolean default false) returns text
+create or replace function public.decide_range_hold(p_action int, p_by text, p_decision text, p_reject_note text default null, p_hand_back boolean default false) returns text
 language plpgsql security definer set search_path = public as $$
 declare a record; s record; v_latest bigint;
 begin
@@ -89,7 +91,7 @@ grant execute on function public.decide_range_hold(int, text, text, text, boolea
 -- 4. Holding a restored value ------------------------------------------------------------------------------------------------
 -- An Undo can bring back a value that lies outside the range. Hold its period under the same lock a write takes, and only if
 -- the latest value is still the one that was checked (a newer value has its own check). True when it was held.
-create function public.hold_period_for_range(p_metric int, p_period date, p_recording bigint, p_hold jsonb) returns boolean
+create or replace function public.hold_period_for_range(p_metric int, p_period date, p_recording bigint, p_hold jsonb) returns boolean
 language plpgsql security definer set search_path = public as $$
 declare v_latest bigint;
 begin
@@ -107,5 +109,6 @@ grant execute on function public.hold_period_for_range(int, date, bigint, jsonb)
 
 -- 5. Who approved a value outside the range (spec 0107): a person column, so erasing a person (spec 0071) must say what it does.
 -- It is history of a published value: kept, as the other decision columns are; the profile stays as a Deleted person.
-insert into person_references (table_name, column_name, treatment, erasing) values
-  ('period_states', 'outside_approved_by', 'kept', null);
+insert into person_references (table_name, column_name, treatment, erasing)
+  select 'period_states', 'outside_approved_by', 'kept', null
+  where not exists (select 1 from person_references where table_name = 'period_states' and column_name = 'outside_approved_by');
