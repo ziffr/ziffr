@@ -16,7 +16,7 @@ import { RANK_SPREAD, strengthOf, type StrengthWord } from "../takeaways/strengt
 export { RANK_SPREAD };
 import { chartUnit, pairCharts } from "../result-charts";
 import type { ValueUnit } from "../format";
-import { pairsAnswer, refusalTakeaway, sayIn, strengthWordIn, verdictLines, onLatest, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
+import { pairsAnswer, refusalTakeaway, sayIn, strengthWordIn, verdictLines, onLatest, seasonAdjusted, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import type { Point } from "../types";
 
 /** The word for a rank correlation over `n` pairs: a rank correlation scatters a little more than Pearson's r under no link (by
@@ -49,8 +49,12 @@ export function spearmanTakeaway(aName: string, bName: string, a: Point[], b: Po
 // The Takeaway itself, on the latest periods the series have in common.
 function spearmanWithin(aName: string, bName: string, a: Point[], b: Point[], span: Span, basis: Basis, ctx: TakeawayContext, units?: [ValueUnit, ValueUnit]): Takeaway {
   const method = sayIn("numbers-method-spearman", {}, ctx);
-  const found = spearman(a, b);
-  const pairs = found?.pairs ?? pairUp(readSeries(a), readSeries(b));
+  // Where both Metrics have a yearly pattern, the ranks of what is left of each once it and the trend are taken out are compared; the picture keeps the Metrics as they are.
+  const adj = seasonAdjusted(method, { name: aName, points: a }, { name: bName, points: b }, span, ctx);
+  if (adj.refusal) return adj.refusal;
+  const [ra, rb, lost] = [adj.ua, adj.ub, adj.lost];
+  const found = spearman(ra, rb);
+  const pairs = found?.pairs ?? pairUp(readSeries(ra), readSeries(rb));
   const [xs, ys] = [pairs.map((p) => ({ period: p.period, value: p.x })), pairs.map((p) => ({ period: p.period, value: p.y }))];
   const verdict = checkSuitability("spearman", {
     series: [{ name: aName, points: xs }, { name: bName, points: ys }],
@@ -65,19 +69,19 @@ function spearmanWithin(aName: string, bName: string, a: Point[], b: Point[], sp
     },
   });
   // Months follow their own past, so n pairs are worth fewer independent ones: the chance rule is read on that count (effective-count.ts), as for plain correlation.
-  const nEff = chanceCount(ranksOf(xs.map((p) => p.value)), ranksOf(ys.map((p) => p.value)));
+  const nEff = chanceCount(ranksOf(xs.map((p) => p.value)), ranksOf(ys.map((p) => p.value)), lost);
   const lines = verdictLines(verdict, ctx, pairs.length, (r, left) => rankStrength(r, left * (nEff / pairs.length)));
   if (lines.refusals.length > 0) return refusalTakeaway(method, lines.refusals);
   // The checks refuse fewer than MIN_PAIRS pairs and a series with fewer than 4 different values, so past them there is a rho.
   const { rho, n } = found!;
   const capped = lines.cautions.length > 0;
   const strength = rankStrength(rho, nEff, capped);
-  const allowed = strength !== rankStrength(rho, n, capped);
+  const allowed = strength !== rankStrength(rho, n, capped) || lost > 0;
   const strengthText = strengthWordIn(strength, ctx);
   // Stryker disable next-line EqualityOperator: a rho of 0 is "can't tell from these numbers" before this, so `<` and `<=` never differ.
   const key = strength === "cant-tell" ? "corr-cant-tell" : rho < 0 ? "corr-opposite" : "corr-together";
-  const basisPhrase = sayIn(basis === "changes" ? "basis-rank-changes" : "basis-rank-values", {}, ctx);
-  const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: aName, b: bName, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: basisPhrase, n, span }, ctx), lines, n, ...(allowed ? { allowed: { a: aName, b: bName, eff: nEff, span } } : {}) });
+  const basisPhrase = sayIn(lost > 0 ? "basis-rank-adjusted" : basis === "changes" ? "basis-rank-changes" : "basis-rank-values", {}, ctx);
+  const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: aName, b: bName, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: basisPhrase, n, span }, ctx), lines, n, ...(allowed ? { allowed: { a: aName, b: bName, eff: nEff, span, season: lost > 0 } } : {}) });
   return {
     ...answer,
     numbers: [
@@ -89,6 +93,6 @@ function spearmanWithin(aName: string, bName: string, a: Point[], b: Point[], sp
       { label: sayIn("numbers-strength", {}, ctx), text: strengthText },
     ],
     // The two Metrics over time and against each other: the very pairs the rank correlation was worked out on.
-    ...(ctx.charts && units ? { chart: pairCharts(chartUnit(aName, units[0]), chartUnit(bName, units[1]), span, pairs, basis) } : {}),
+    ...(ctx.charts && units ? { chart: pairCharts(chartUnit(aName, units[0]), chartUnit(bName, units[1]), span, lost > 0 ? pairUp(readSeries(a), readSeries(b)) : pairs, basis) } : {}),
   };
 }

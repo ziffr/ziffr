@@ -271,6 +271,8 @@ describe("the wording", () => {
     "switch-first-pass": [SAMPLE, "8 Metrics are more than 9 months can weigh, so the 4 that matter most were chosen first and the others left out."],
     "refuse-controls": [{ ...SAMPLE, have: 5 }, "Visits and Cost need 1 to 4 other Metrics held the same: 5 were given."],
     "refuse-collinear": [{}, "The Metrics held the same move so closely together that they cannot be told apart, so nothing can be held the same."],
+    "refuse-season-empty": [{}, "Once the yearly pattern and the trend are taken out, nothing is left of one of these Metrics to compare: it is exactly its pattern and trend."],
+    "refuse-season-wide": [{}, "These values are too large to take their yearly pattern out of: use a smaller unit, or round them."],
     "refuse-explained": [SAMPLE, "Once the others are held the same, nothing of Visits or Cost is left to compare."],
     "refuse-season": [SAMPLE, "Visits has no values at that place in the season to go by."],
     "refuse-rows": [{ ...SAMPLE, have: 1, need: 2 }, "Visits: 1 of 2 rows needed."],
@@ -401,6 +403,10 @@ describe("the wording", () => {
     "numbers-third-holt": [{}, "Typical miss on the last third, plain trend"], "numbers-third-holt-winters": [{}, "Typical miss on the last third, with the pattern"], "numbers-third-n": [{}, "Periods compared"],
     "numbers-periods": [{}, "Periods"], "numbers-basis": [{}, "Compared on"], "numbers-strength": [{}, "Strength"],
     "numbers-effective": [{ span: "month" }, "Effective number of months"],
+    "basis-adjusted": [{}, "compared after taking out each Metric's yearly pattern and trend"],
+    "basis-rank-adjusted": [{}, "compared by rank after taking out each Metric's yearly pattern and trend"],
+    "basis-held-adjusted": [SAMPLE, "holding Price and Cost the same, after taking out each Metric's yearly pattern and trend"],
+    "note-season": [{ a: "Visits", b: "Revenue", n: 24, eff: "7.5", span: "month" }, "Visits and Revenue both rise and fall with the time of year, which makes two Metrics look alike whether or not they have anything to do with each other. So this compares what is left of each once its yearly pattern and its straight-line trend are taken out: 24 months, worth about 7.5 separate months. If they are alike only in their year, it says it cannot tell."],
     "note-effective": [{ a: "Visits", b: "Revenue", n: 24, eff: "7.5", span: "month" }, "Visits and Revenue each follow their own past, so these 24 months are worth about 7.5 separate months: how clearly they move together is judged on that, and it is weaker than 24 separate months would show."],
   };
   it.each(LANGUAGES)("%s: every case is in the table, and says what the table says", (language) => {
