@@ -3,12 +3,17 @@
 // name as written and on every address it resolves to, and the connection is then made to the address that was
 // checked, so a name that changes its answer between the check and the connection (DNS rebinding) reaches nothing new.
 import { lookup } from "node:dns/promises";
+import { refuseWayOutInShowcaseOnly } from "./showcase-switch";
 import { BlockList, isIP, isIPv4, isIPv6 } from "node:net";
 
 /** The name lookup the checks use; tests put their own answers in. */
 export const mailHostResolver = {
   /** Every address of a name, as the system resolver answers. */
-  lookup: async (host: string): Promise<{ address: string; family: number }[]> => lookup(host, { all: true, verbatim: true }),
+  lookup: async (host: string): Promise<{ address: string; family: number }[]> => {
+    // Not even a name is looked up from a Showcase-only Installation (spec 0101 decision 30).
+    refuseWayOutInShowcaseOnly();
+    return lookup(host, { all: true, verbatim: true });
+  },
 };
 
 /** Thrown when a mail server's host is refused or cannot be found; `code` is EPRIVATEHOST or EDNS. */

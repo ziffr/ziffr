@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { claimSignInLink, networkAddress } from "@ziffr/core/sign-in-limits";
 import { neverRouted } from "@ziffr/core/practice";
+import { showcaseOnly } from "@ziffr/core/showcase-switch";
 import { forBrowser } from "@/lib/auth-settings";
 import { authClient, currentSessionClaim, DEMO_COOKIE, demoOnly, sessionUser, personFor, signedIn } from "@/lib/auth";
 import { atAdminAddress } from "@/lib/installation";
@@ -20,6 +21,7 @@ import { UNEXPECTED } from "@/lib/action-error";
 
 const TOO_MANY = "Too many links asked for. Wait a minute and try again.";
 const DEMO_ONLY = "Signing in is off here: this Ziffr is a public demo.";
+const SHOWCASE_ONLY_SIGN_IN = "Signing in by email or with a provider is off here: this Ziffr holds Showcases only. Use the link you were given.";
 const BOT_CHECK = "The check against bots did not pass. Try it again.";
 
 // Both return what went wrong instead of throwing it: a production build replaces a thrown message with a generic
@@ -30,6 +32,8 @@ export async function sendSignInLink(email: string, next?: string, check?: strin
   // The login page shows no form in a demo-only Ziffr; this holds for a call made without it. Auth refuses new
   // accounts there too (GOTRUE_DISABLE_SIGNUP, docker/init.mjs).
   if (demoOnly()) return { error: DEMO_ONLY };
+  // Showcases only: no sign-up and no mailed link (spec 0101 decision 30); a Builder signs in with a one-time link.
+  if (showcaseOnly()) return { error: SHOWCASE_ONLY_SIGN_IN };
   const address = String(email ?? "").trim().toLowerCase();
   // An address that can never be routed (a made-up person's, spec 0063) is refused before the auth service is asked.
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) || neverRouted(address)) return { error: "Enter a valid email address." };
@@ -49,6 +53,7 @@ export async function sendSignInLink(email: string, next?: string, check?: strin
 /** Starts signing in with a provider; only providers that are set up are accepted. */
 export async function signInWith(provider: Provider, next?: string, check?: string): Promise<{ error: string } | void> {
   if (demoOnly()) return { error: DEMO_ONLY };
+  if (showcaseOnly()) return { error: SHOWCASE_ONLY_SIGN_IN };
   // The same check against bots as for a link (spec 0021): a provider account makes a trial too.
   if (!(await turnstilePassed(check, networkAddress(await headers())))) return { error: BOT_CHECK };
   if (!enabledProviders().includes(provider)) return { error: "This way of signing in is not set up." };

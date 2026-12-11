@@ -424,6 +424,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `verifyShowcase` (showcase-runner.ts): a command-line step for Installation Admins (`pnpm showcase`), never an API route
 - `resetShowcase` (showcase-runner.ts): a command-line step for Installation Admins (`pnpm showcase`), never an API route
 - `applyWorkspace` (showcase-runner.ts): one step of a Showcase build, run only by the Showcase job (`/api/jobs/showcase`) as the service's Runner person, never an API route of its own
+- `partnerSeatsOf` (showcase-partner-page.ts): which Showcase Partners the signed-in person belongs to, for the Partner's screen (spec 0101 ticket 13); a person's read by their own session, which no API route reaches (a Showcase Key already names its Partner)
 - `finishApply` (showcase-runner.ts): the last step of a Showcase build, run only by the Showcase job (`/api/jobs/showcase`) as the service's Runner person, never an API route of its own
 - `teardownSome` (showcase-runner.ts): one step of taking a Showcase down, run only by the Showcase job (`/api/jobs/showcase`) as the service's Runner person, never an API route of its own
 - `createPartner` (showcase-service.ts): the Showcase service's ownership layer (spec 0101); its API comes with the admin API tickets, closed here
@@ -474,6 +475,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `archiveForRoom` (make-room.ts): making room when a limit is reached
 - `startSlackInstall` (slack-connection.ts): the Slack connection
 - `finishSlackInstall` (slack-connection.ts): the Slack connection
+- `finishSlackInstallNamed` (slack-connection.ts): the Slack connection, with the holding Workspace named to its members
 - `disconnectSlack` (slack-connection.ts): the Slack connection
 - `slackConnection` (slack-connection.ts): the Slack connection
 - `connectWhatsApp` (whatsapp-connection.ts): the WhatsApp connection, a browser-only setting of Owners and Admins
@@ -703,6 +705,8 @@ Ticketed. MCP follows where the ticket says so.
 - `periodsWithNotes` (value-notes.ts): Value Notes for programs, #1313
 - `writeValueNote` (value-notes.ts): Value Notes for programs, #1313
 - `correctValueNote` (value-notes.ts): Value Notes for programs, #1313
+- `askAboutHeldValue` (held-value-notes.ts): the screen for a held value comes with the allowed range switch-on, #2583
+- `answerAboutHeldValue` (held-value-notes.ts): the screen for a held value comes with the allowed range switch-on, #2583
 - `removeValueNote` (value-notes.ts): Value Notes for programs, #1313
 - `deleteValueNoteForGood` (value-notes.ts): Value Notes for programs, #1313
 
@@ -778,4 +782,4 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `exportContentRecord` (content-delete.ts): the one record download that unlocks a delete from the Content page (spec 0084 ticket C5, spec 0065); a person's read that no API or MCP route reaches and a key never may
 - `deleteContent` (content-delete.ts): deletes the ticked Decks and Deck Templates after the record was downloaded (spec 0084 ticket C5); a person's change that no API or MCP route reaches and a key never may
 - `listContent` (content-list.ts): the Content page's list of what people made (spec 0084 part C); a person's read for Owners, Admins and Members, which no API or MCP route reaches and a key never may
-- `peerValues` (peer-standing-peers.ts): the peers' final values for "Where does each stand?" on the Analysis Canvas (spec 0097 ticket 3), reached only through the gated `askStanding` of the paid feature; a person's read that no API or MCP route reaches yet (Offered peers and Part B come with tickets 4 and 5)
+- `peerValues` (peer-standing-peers.ts): the peers' final values for "Where does each stand?" on the Analysis Canvas (spec 0097 ticket 3), reached only through the gated `askStanding` of the paid feature; a person's read that no API or MCP route reaches yet (Offered peers, ticket 4, are read through the analysis adapter `offeredForPicker` as audience member and a person for themselves only; Part B comes later)

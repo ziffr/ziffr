@@ -3,7 +3,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { openSecret, sealSecret } from "./secrets";
-import { disconnectSlack, finishSlackInstall, slackBot, slackConnection, slackConnectionEnded, startSlackInstall } from "./slack-connection";
+import { disconnectSlack, finishSlackInstall, finishSlackInstallNamed, slackBot, slackConnection, slackConnectionEnded, startSlackInstall } from "./slack-connection";
 import { linkSlackByCode, mySlackLink, slackUserFor, startSlackLink } from "./slack-people";
 import { DEMO_WORKSPACE_ID } from "./team";
 import type { Actor } from "./actor";
@@ -103,6 +103,32 @@ describe("connecting Slack", () => {
     expect(slack.of("auth.revoke")).toHaveLength(0);
     expect(await slackBot(w.id)).not.toBeNull();
     await expect(startSlackInstall({ personId: "sara", workspaceId: DEMO_WORKSPACE_ID, role: "owner" })).rejects.toThrow();
+  });
+
+  it("names the Ziffr workspace that holds the Slack workspace only to a person who belongs to it", async () => {
+    const holder = await workspace("Holder Co"); cleanups.push(holder.cleanup);
+    const sara = await holder.person("owner");
+    expect(await connect(holder.actor(sara))).toBe("connected");
+    const again = async (w: Awaited<ReturnType<typeof workspace>>, who: string) => finishSlackInstallNamed(w.actor(who), { code: "code-1234567890", state: stateOf(await startSlackInstall(w.actor(who))) });
+    // Owner of the second workspace and also a member of the first: told which one.
+    const second = await workspace("Second Co"); cleanups.push(second.cleanup);
+    const both = await second.person("owner");
+    await db().from("memberships").insert({ workspace_id: holder.id, user_id: both, role: "member" });
+    expect(await again(second, both)).toEqual({ outcome: "elsewhere", holder: { id: holder.id, name: "Holder Co" } });
+    // Owner of a workspace of their own only: the same outcome, nothing more.
+    const third = await workspace("Third Co"); cleanups.push(third.cleanup);
+    const alone = await third.person("owner");
+    expect(await again(third, alone)).toEqual({ outcome: "elsewhere" });
+    // A Guest of the holding workspace is not told its name either.
+    const fourth = await workspace("Fourth Co"); cleanups.push(fourth.cleanup);
+    const guest = await fourth.person("owner");
+    await db().from("memberships").insert({ workspace_id: holder.id, user_id: guest, role: "guest" });
+    expect(await again(fourth, guest)).toEqual({ outcome: "elsewhere" });
+    // A Contact (no membership at all) of the holding workspace is a person there, not a member.
+    const fifth = await workspace("Fifth Co"); cleanups.push(fifth.cleanup);
+    const contact = await holder.contact({ email: mail("kim") });
+    await db().from("memberships").insert({ workspace_id: fifth.id, user_id: contact, role: "owner" });
+    expect(await again(fifth, contact)).toEqual({ outcome: "elsewhere" });
   });
 
   it("opens a token sealed under the previous key and seals it again under the current one (spec 0009)", async () => {

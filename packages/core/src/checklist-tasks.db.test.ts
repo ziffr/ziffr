@@ -368,6 +368,7 @@ describe("every reader of actions.metric_id", () => {
       "checklist-tasks.ts": "writes and steps them",
       "deliveries.ts": "deliver() names the Workflow and period where a Metric's name would be",
       "handover.ts": "the Webhook event of a handed-over Action skips a null Metric",
+      "held-value-notes.ts": "finds the open approval task by the number of one Metric and its held recording, so a Task with no Metric never matches it",
       "held-replies.ts": "reads the purpose only",
       "inbound-email.ts": "reads the purpose only",
       "internal/action-link-mail.ts": "adds a link only for a Question, Task or reminder of an open Action, and makeActionLink refuses a Checklist Item, so a Task with no Metric never gets one",

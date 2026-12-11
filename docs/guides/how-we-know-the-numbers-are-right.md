@@ -18,6 +18,7 @@ Two runs, each with a new random seed that is printed, so a failure can be run a
    - **Reach chance.** Many series are made from a known model, the Method is asked for its chance of reaching a Target, and the chances are compared, tenth by tenth, with how often the Target was reached.
    - **R.** Fixed monthly series are given to R (`cor.test`, `ppcor::pcor.test`, `forecast::ets`) and to Ziffr. The correlations must agree to nine decimals; the forecasts, whose start values differ by design, within half of R's typical miss.
    - **The demo's story.** The demo Workspace's three years of history have relations planted on purpose. Each must be found, with the right direction and at least a "moderate" word; pairs that were not planted must rarely get a word; forecasts must stay inside their bounds; and the figure a sentence prints is worked out again by plain arithmetic.
+   - **The allowed range.** A Metric may have an allowed range, the lowest and highest value it can hold. A forecast, a What-if and a usual range are never cut or moved because of it; they only say, in a plain note, that a number lies outside it. On made-up series, with and without a range, the night checks that a Metric with no range gives output byte for byte as before, that a range no recorded value touches changes nothing, that any range changes only the notes, and that a forecast (or an end of its range) outside the range carries the note, one inside never does, and the note names the end as printed.
 
 ## What a red night means
 
