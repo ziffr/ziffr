@@ -131,9 +131,9 @@ async function step(job: Claimed, opts: TickOptions, deadline: number): Promise<
   if (cursor.phase === "remove") {
     // The record goes only now, after the teardown: a Showcase that still has Workspaces or an Organisation is refused by the database.
     late();
-    // What a visitor or a Builder made for this Showcase goes first: Access Words, sessions and sign-in links carry only its id (no
+    // What a visitor or a Builder made for this Showcase goes first: Access Words, sessions, sign-in links and the visit log carry only its id (no
     // foreign key), so the record's deletion would leave them behind. The bundle and the jobs go with the record.
-    for (const table of ["showcase_visit_sessions", "showcase_visit_links", "showcase_access_words"]) {
+    for (const table of ["showcase_visit_sessions", "showcase_visit_links", "showcase_access_words", "showcase_visit_log"]) {
       const { error: gone } = await db().from(table).delete().eq("showcase_id", job.showcase_id);
       if (gone) throw new ShowcaseRefused("What visitors had for this Showcase could not be removed, so its record is kept. Queue the delete again.");
     }
