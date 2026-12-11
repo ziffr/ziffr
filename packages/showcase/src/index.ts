@@ -6,6 +6,7 @@ export { checkShowcase, checkShowcaseText, type CheckOptions, type CheckResult, 
 export { expandLoops, type Origin } from "./expand.js";
 export { explain, metaLine } from "./explain.js";
 export { handover } from "./handover.js";
+export { handoverHtml } from "./handover-html.js";
 export { generate, hashSeed, random, valueFacts, type SeriesSpec, type ValueFacts } from "./generate.js";
 export { ShowcaseFileSchema, isOfferedRef, showcaseJsonSchema, widgetMetricNames, type ExpandedShowcase, type ShowcaseFile, type ShowcaseMetric, type ShowcaseTheme, type ShowcaseWorkspace } from "./format.js";
 export { defaultOwner, metricOwner, resolveShares, type ResolvedShare } from "./owners.js";
@@ -15,3 +16,4 @@ export { doctorLines, EXAMPLES, OFFERS_OFF_MESSAGE, newFolder, peopleToVisit, sc
 export { escapeData, escapeMarkdown, escapeProperty, githubAnnotations } from "./github-format.js";
 export { checkRepoConfig, folderProblem, REPO_CONFIG_FILE, REPO_ID_MAX, type RepoCheckResult, type RepoConfig, type RepoShowcase } from "./repo-config.js";
 export { diffPlans, plan, planText, PLAN_BYTES, PLAN_FORMAT, type ShowcasePlan } from "./plan.js";
+export { DEFAULT_SERVER, readKey, REMOTE_COMMANDS, runRemote, serverAddress, type RemoteDeps } from "./remote.js";

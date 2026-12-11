@@ -281,6 +281,7 @@ export async function createShowcase(actor: ShowcaseServiceActor, name: string):
   const plain = plainRefusal(error);
   if (plain) throw new Refused(plain);
   if (error || !data) throw new Refused("That Showcase could not be made: is the name taken?");
+  await recordInstallationEvent(actor.personId, "showcase.record_created", `${partner.slug}-${n}`);
   return asRecord(data);
 }
 

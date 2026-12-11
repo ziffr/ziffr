@@ -4,3 +4,6 @@ export * from "./peer-allowance";
 export * from "./gate";
 export { peerStanding, QUARTILES_FROM } from "./standing";
 export type { PeerInput, PeerPlace, FarOff, StandingResult, StandingRefusal } from "./standing";
+export { standingTakeaway, standingChart, STANDING_METHOD } from "./takeaway";
+export { askStanding, standingEntryState } from "./ask";
+export type { StandingAnswer } from "./ask";

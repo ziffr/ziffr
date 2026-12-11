@@ -55,6 +55,8 @@ Later versions may add Threads, Findings, Snapshots, Alerts, Retentions and Deli
 
 The `otherNames` field of a `metric` record came later, in both versions. A file holds it only for a Metric that has Other Names; a Ziffr from before it refuses such a file as holding a field it does not know.
 
+The `allowedMin` and `allowedMax` fields of a `metric` record (the Metric's Allowed range, the lowest and highest value it can hold) came later too, in every version. A file holds them only for a Metric that has a range; a Derived Metric has none. An import sets the range after the targets and values are in and holds no value against it: it reports how many restored values lie outside. A Ziffr from before them refuses such a file as holding a field it does not know.
+
 The same goes for `fontSet`, the key of a picked Font Set: on the header's `workspace` (the team default), a `dashboard` and a `deck`. A file holds it only where one is picked. An import leaves out a key it does not list, and takes the rest of the file.
 
 A writer lists `target` and `projection` records sorted by Metric label and then period, comparing labels by JavaScript code units (in SQL, `COLLATE "C"`), so “m10” comes before “m9”.
