@@ -5,6 +5,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setAllowedRange } from "./allowed-range-set";
 import { db } from "./db";
+import { erasePerson } from "./erase-person";
+import { removeMember } from "./handover";
 import { share } from "./sharing";
 import { submitValue, type SubmissionEffects } from "./submissions";
 import { approve, moveApproval, onValue, sendBack } from "./workflow-engine";
@@ -33,6 +35,22 @@ async function setup() {
 }
 
 describe("a value outside the allowed range", () => {
+  it("erasing the person who approved keeps the decision without their name", async () => {
+    const { w, sara, ed, m, send, state, task } = await setup();
+    const other = await w.person("owner");
+    await setAllowedRange(w.actor(sara), m.id, { min: 1, max: 5 });
+    await send("9");
+    const [t] = await task();
+    await approve(w.id, t.id, sara);
+    expect((await state())?.outside_approved_by).toBe(sara);
+    await removeMember(w.actor(other), sara, other);
+    await erasePerson({ personId: sara });
+    // The decision stays (it is history of a published value); the marker names nobody who is gone.
+    expect((await state())?.state).toBe("published");
+    const text = (await approvedOutsideMarkers(w.id, ed, m.id)).map((x) => x.text).join(" ");
+    expect(other).toBeTruthy();
+    expect(text).not.toMatch(/Sara/i);
+  });
   it("inside the range, or with no range, nothing changes", async () => {
     const { w, sara, m, send, state, counted } = await setup();
     expect((await send("9")).ok).toBe(true);

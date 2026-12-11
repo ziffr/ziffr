@@ -104,3 +104,8 @@ begin
 end $$;
 revoke execute on function public.hold_period_for_range(int, date, bigint, jsonb) from public, anon, authenticated;
 grant execute on function public.hold_period_for_range(int, date, bigint, jsonb) to service_role;
+
+-- 5. Who approved a value outside the range (spec 0107): a person column, so erasing a person (spec 0071) must say what it does.
+-- It is history of a published value: kept, as the other decision columns are; the profile stays as a Deleted person.
+insert into person_references (table_name, column_name, treatment, erasing) values
+  ('period_states', 'outside_approved_by', 'kept', null);
