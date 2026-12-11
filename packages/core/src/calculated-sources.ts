@@ -2,6 +2,7 @@
 // the names for "Uses numbers offered by Alder" on its page and for the note in a Workspace Export. Only names, never a Metric of the source,
 // a value or an id of the source. Security: read for the target's own Metrics only (the Offer must name this Workspace as its target), and
 // shown only to members of it: a Guest never sees a calculated Metric over offered numbers that is closed to outsiders, and the callers do not ask for one.
+import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
 import { workspaceRows } from "./offered-metrics";
 import type { Metric } from "./types";
@@ -20,9 +21,12 @@ export function exportedCalculationNote(names: readonly string[]): string {
   return `Calculated from numbers offered by ${names.length ? names.join(", ") : "another Workspace"}.`;
 }
 
-/** The source Workspace names behind each of these Metrics of `workspaceId` that reads offered numbers, sorted and listed once. A Metric with
+/** The source Workspace names behind each of these Metrics of `workspaceId` that reads offered numbers, sorted and listed once. A source whose Offer is withdrawn is no longer named. A Metric with
  * no readable source maps to an empty list (the words then say "another Workspace"). A read that fails throws: nothing is guessed. */
-export async function calculationSources(workspaceId: string, metrics: readonly Pick<Metric, "id" | "uses_offered_inputs">[]): Promise<Map<number, string[]>> {
+export async function calculationSources(actor: Actor, metrics: readonly Pick<Metric, "id" | "uses_offered_inputs">[]): Promise<Map<number, string[]>> {
+  // A Guest is refused here, not only by the page: the names are for members of the Workspace.
+  if (actor.role === "guest" || (actor as { key?: unknown }).key) throw new Forbidden("Only members of the Workspace see where a calculation takes its numbers from.");
+  const workspaceId = actor.workspaceId;
   const out = new Map<number, string[]>();
   const calculated = metrics.filter((m) => m.uses_offered_inputs);
   if (!calculated.length) return out;
@@ -32,7 +36,7 @@ export async function calculationSources(workspaceId: string, metrics: readonly 
   const entries = new Map((stored.data ?? []).map((m) => [m.id as number, (Array.isArray(m.offered_inputs) ? (m.offered_inputs as { offer?: unknown }[]) : []).map((e) => e.offer).filter((o): o is string => typeof o === "string")]));
   const offerIdsOf = (m: Pick<Metric, "id">) => entries.get(m.id) ?? [];
   const ids = [...new Set(calculated.flatMap(offerIdsOf))];
-  const offers = ids.length ? await db().from("offers").select("id, source_workspace_id").eq("target_workspace_id", workspaceId).in("id", ids) : { data: [], error: null };
+  const offers = ids.length ? await db().from("offers").select("id, source_workspace_id").eq("target_workspace_id", workspaceId).is("withdrawn_at", null).in("id", ids) : { data: [], error: null };
   if (offers.error) throw new Error("The numbers this Metric reads could not be looked up.");
   const sourceOf = new Map((offers.data ?? []).map((o) => [o.id as string, o.source_workspace_id as string]));
   const sources = [...new Set(sourceOf.values())];

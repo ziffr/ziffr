@@ -278,7 +278,7 @@ async function metricRecords(c: Ctx): Promise<void> {
   const files = new Map<number, MetricFile>();
   // A Metric calculated from offered numbers is exported as a plain Metric (spec 0104 decision 12): no formula, because its inputs are not in the
   // file and a restore elsewhere has no such Offer, and a note that says where its numbers came from (the source's name, never an id).
-  const offeredFrom = await calculationSources(ws, candidates);
+  const offeredFrom = await calculationSources(actor, candidates);
   for (const m of candidates) {
     over.length = 0;
     const name = fit.plain(m.name, 120);
@@ -286,7 +286,14 @@ async function metricRecords(c: Ctx): Promise<void> {
     const fromOffered = m.uses_offered_inputs === true;
     const limit = WORKSPACE_EXPORT_LIMITS.metricCalculationNote;
     const offeredNote = fromOffered ? exportedCalculationNote(offeredFrom.get(m.id) ?? []) : "";
-    const note = fromOffered ? (fit.plain([m.calculation_note, offeredNote].filter(Boolean).join(" "), limit) ?? fit.plain(offeredNote, limit)) : fit.plain(m.calculation_note, limit);
+    let note = fit.plain(fromOffered ? [m.calculation_note, offeredNote].filter(Boolean).join(" ") : m.calculation_note, limit);
+    if (note === null && fromOffered) {
+      // The Owner's own note does not fit or is not plain text: carry the source sentence alone and say the note was left out. The reason of the
+      // first try is dropped from `over` so a later "Left out" for this Metric cannot quote it.
+      const why = over.splice(0).find(Boolean) ?? "it does not fit";
+      note = fit.plain(offeredNote, limit);
+      if (m.calculation_note) skip("Metric", fit.plain(m.name, 120) || m.name || "(unnamed)", `Its Calculation Note was left out: ${why}.`);
+    }
     const unit = fit.plain(m.unit, 20);
     if (!name || description === null || note === null || unit === null) { skip("Metric", m.name || "(unnamed)", `Left out: ${over[0] ?? "it has no name"}.`); continue; }
     let formula: string | undefined;

@@ -11,7 +11,8 @@ import { recomputeCalculatedMetric } from "./calculated-values";
 import { createDerivedMetric } from "./derived-metrics";
 import { exportPack, type ExportManifest } from "./pack-export";
 import { getMetrics } from "./workspace-data";
-import { exportWorkspace } from "./workspace-export";
+import { withdrawOffer } from "./offers";
+import { exportWorkspace, previewWorkspaceExport } from "./workspace-export";
 import { readWorkspaceExportAll } from "./workspace-export-file";
 import { forgetWorkspaceKey } from "./workspace-keys";
 import { organisationIdOf, workspace } from "./test/db-fixtures";
@@ -64,8 +65,9 @@ describe("where a calculated Metric names its source", () => {
   it("lists the source Workspace by name for the target's own Metric, and nothing for another Workspace", async () => {
     const s = await setup();
     const own = (await getMetrics(s.tgt.id)).find((m) => m.id === s.made.id)!;
-    expect((await calculationSources(s.tgt.id, [own])).get(own.id)).toEqual(["Alder dept"]);
-    expect((await calculationSources(s.src.id, [own])).get(own.id)).toEqual([]);
+    expect((await calculationSources(s.actor, [own])).get(own.id)).toEqual(["Alder dept"]);
+    expect((await calculationSources({ ...s.actor, workspaceId: s.src.id }, [own])).get(own.id)).toEqual([]);
+    await expect(calculationSources({ ...s.actor, role: "guest" }, [own])).rejects.toThrow(/members/);
     expect(usesOfferedWords(["Alder dept"])).toBe("Calculated from offered numbers. Uses numbers offered by Alder dept.");
     expect(exportedCalculationNote([])).toBe("Calculated from numbers offered by another Workspace.");
   });
@@ -83,20 +85,47 @@ describe("a Pack", () => {
   });
 });
 
+async function exported(actor: Awaited<ReturnType<typeof setup>>["actor"]) {
+  const file = await exportWorkspace(actor);
+  const chunks: Uint8Array[] = [];
+  for await (const c of file.stream) chunks.push(c);
+  const bytes = Buffer.concat(chunks);
+  const text = gunzipSync(bytes).toString("utf8");
+  const records = (await readWorkspaceExportAll(bytes)).map((r) => r.record) as Record<string, unknown>[];
+  const metric = records.find((r) => r.kind === "metric" && JSON.stringify(r).includes("Doubled")) as { metric: Record<string, unknown> } | undefined;
+  const values = records.filter((r) => r.kind === "value").map((r) => r.value).sort((x, y) => Number(x) - Number(y));
+  return { text, metric, values };
+}
+
 describe("a Workspace Export", () => {
   it("carries it as a plain Metric with its kept values, a note naming the source, no formula and no id of the source", async () => {
     const s = await setup();
-    const file = await exportWorkspace(s.actor);
-    const chunks: Uint8Array[] = [];
-    for await (const c of file.stream) chunks.push(c);
-    const bytes = Buffer.concat(chunks);
-    const text = gunzipSync(bytes).toString("utf8");
-    const records = (await readWorkspaceExportAll(bytes)).map((r) => r.record) as Record<string, unknown>[];
-    const metric = records.find((r) => r.kind === "metric" && JSON.stringify(r).includes("Doubled")) as { metric: Record<string, unknown> } | undefined;
+    const { text, metric, values } = await exported(s.actor);
     expect(metric).toBeTruthy();
     expect(metric!.metric.formula).toBeUndefined();
     expect(String(metric!.metric.calculationNote)).toContain("Calculated from numbers offered by Alder dept.");
     expect(text).not.toContain("offered:");
-    expect(records.filter((r) => r.kind === "value").map((r) => r.value).sort((a, b) => Number(a) - Number(b))).toEqual([2469134, 15308642]);
+    expect(values).toEqual([2469134, 15308642]);
+  });
+
+  it("after the Offer is withdrawn keeps the values and says another Workspace, with no id of the source", async () => {
+    const s = await setup();
+    const offer = (await must(db().from("offers").select("id").eq("source_workspace_id", s.src.id).limit(1)))![0].id as string;
+    const so = (await must(db().from("memberships").select("user_id").eq("workspace_id", s.src.id).eq("role", "owner")))![0].user_id as string;
+    await withdrawOffer(s.src.actor(so, "owner"), offer);
+    const { text, metric, values } = await exported(s.actor);
+    expect(String(metric!.metric.calculationNote)).toContain("Calculated from numbers offered by another Workspace.");
+    expect(text).not.toContain(offer);
+    expect(text).not.toContain(s.src.id);
+    expect(values).toEqual([2469134, 15308642]);
+  });
+
+  it("says so when the Owner's own note does not fit and only the source sentence is carried", async () => {
+    const s = await setup();
+    await must(db().from("metrics").update({ calculation_note: "long ".repeat(400) }).eq("id", s.made.id));
+    const preview = await previewWorkspaceExport(s.actor);
+    expect(preview.leftOut).toContainEqual(expect.objectContaining({ name: "Doubled", why: expect.stringMatching(/^Its Calculation Note was left out/) }));
+    const { metric } = await exported(s.actor);
+    expect(String(metric!.metric.calculationNote)).toBe("Calculated from numbers offered by Alder dept.");
   });
 });
