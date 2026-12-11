@@ -6,8 +6,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FEATURES, resolveFeature } from "./feature-access";
+import { findRepoRoot } from "./internal/repo-root.test-helper";
 
-const dir = join(__dirname, "..", "..", "..", "ee", "peer-standing", "src");
+const dir = join(findRepoRoot(__dirname, join("ee", "peer-standing", "src")), "ee", "peer-standing", "src");
 const files = readdirSync(dir).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f));
 const read = (f: string) => readFileSync(join(dir, f), "utf8");
 // "process" + ".env" is built here so this file does not match a scan of itself.
@@ -43,7 +44,7 @@ describe("the gate in ee/peer-standing", () => {
   });
 
   it("nothing outside ee/peer-standing imports the calculation without the gate: the app gets peerStanding only", () => {
-    const root = join(__dirname, "../../..");
+    const root = findRepoRoot(__dirname);
     const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.name === "node_modules" || e.name === ".next" || e.name.startsWith(".") ? [] : e.isDirectory() ? walk(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : []));
     const users = [...walk(join(root, "packages")), ...walk(join(root, "apps")), ...walk(join(root, "ee")), ...walk(join(root, "extensions"))].filter((f) => readFileSync(f, "utf8").includes(["peer", "StandingOf"].join(""))).map((f) => f.slice(root.length + 1));
     expect(users.filter((f) => !f.startsWith("ee/peer-standing/")).sort()).toEqual([]);

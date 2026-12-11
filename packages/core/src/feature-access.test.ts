@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Actor } from "./actor";
 import type { CloudCaller } from "./cloud-api";
 import { FEATURES, featureAccess, featureDefinition, InvalidFeatureInput, setCloudFeatureAccount, featureValueFits, licenseFloor, resolveFeature, UnknownFeatureKey } from "./feature-access";
+import { findRepoRoot } from "./internal/repo-root.test-helper";
 
 const now = new Date("2027-03-01T12:00:00Z");
 
@@ -70,7 +71,7 @@ describe("the registry", () => {
     expect(featureValueFits("release_list_recipients", true)).toBe(false);
   });
   it("is the only place keys come from: every key read in the code is defined", () => {
-    const root = join(__dirname, "..", "..", "..");
+    const root = findRepoRoot(__dirname);
     const files: string[] = [];
     const walk = (d: string) => {
       for (const n of readdirSync(d)) {
