@@ -176,3 +176,48 @@ describe("widenedWindow", () => {
     expect(widenedWindow([day1, overWeek], { from: "2026-03-10", to: "2026-03-20" }, 1)).toEqual({ from: "2026-03-02", to: "2026-03-29" });
   });
 });
+
+describe("full-period Comparisons count a week by most of its days", () => {
+  const wk = metric({ id: 1, slug: "orders", period: "week", aggregation: "sum" });
+  it("compares March with February once the next week is April's, though the latest week starts in March", async () => {
+    const { compare } = await import("./compare");
+    // Weeks of 5 Jan to 23 March 2026: January holds the weeks of 5, 12, 19, 26 Jan (4), February 2, 9, 16, 23 Feb (4), March 2, 9, 16, 23 March (4).
+    const values = Array.from({ length: 12 }, (_, i) => ({ period: day(i * 7, "2026-01-05"), value: i + 1 }));
+    const r = resolverFrom([wk], { orders: values });
+    const [mom] = compare(wk, r, { yearStart: 1, keys: ["mom"], full: true });
+    // The week of 30 March is April's, so March is over: 9+10+11+12 against 5+6+7+8.
+    expect(mom).toMatchObject({ available: true, current: 42, previous: 26 });
+  });
+  it("keeps the span open while the next week still counts in it", async () => {
+    const { compare } = await import("./compare");
+    const values = Array.from({ length: 11 }, (_, i) => ({ period: day(i * 7, "2026-01-05"), value: i + 1 }));
+    const [mom] = compare(wk, resolverFrom([wk], { orders: values }), { yearStart: 1, keys: ["mom"], full: true });
+    // Latest week 16 March: the week of 23 March is March's, so February against January.
+    expect(mom).toMatchObject({ available: true, current: 26, previous: 10 });
+  });
+});
+
+describe("months that start on a Thursday", () => {
+  const rev = metric({ id: 1, slug: "rev", period: "day", aggregation: "sum" });
+  const net = metric({ id: 2, slug: "net", period: "week", formula: "{rev}", aggregation: "none" });
+  const wk = metric({ id: 3, slug: "orders", period: "week", aggregation: "sum" });
+  it("names the first week of such a month the one whose Thursday is the 1st", async () => {
+    const { compare } = await import("./compare");
+    // October 2026 starts on a Thursday: the week of 28 September counts in it.
+    const values = Array.from({ length: 8 }, (_, i) => ({ period: day(i * 7, "2026-09-21"), value: i + 1 }));
+    const [mom] = compare(wk, resolverFrom([wk], { orders: values }), { yearStart: 1, keys: ["mom"] });
+    // Latest week 9 November: November so far is the weeks of 2 and 9 Nov (7 + 8); October to the same point is the weeks of 28 Sep (Thursday 1 Oct) and 5 Oct (2 + 3).
+    expect(mom).toMatchObject({ available: true, current: 15, previous: 5, currentSpan: "Week of 2 Nov 2026 to Week of 9 Nov 2026", previousSpan: "Week of 28 Sep 2026 to Week of 5 Oct 2026" });
+  });
+  it("counts the first week of a month starting on a Thursday once that week is over, not before", () => {
+    const shown = (n: number, today: string) => {
+      const built = buildSeries([rev, net], daily(rev, "2026-09-28", n, 1), undefined, undefined, 1, today);
+      const r = seriesBy(net, resolverFrom([rev, net], { rev: built.rev, net: built.net }), "month", { yearStart: 1, today });
+      return r.ok ? r.points.map((p) => [p.period, p.value]) : r.reason;
+    };
+    // The week of 28 September is over on Monday 5 October: October counts it (its Thursday is the 1st).
+    expect(shown(7, "2026-10-05")).toEqual([["2026-10-01", 7]]);
+    // Still running on Thursday 1 October: October has no value yet.
+    expect(shown(4, "2026-10-01")).toEqual([]);
+  });
+});

@@ -19,7 +19,7 @@ import { bitLength, fractionOf, fractionOfText, lowestTerms, minus, nearest, ove
 import { formulaInputs, FORMULA_MAX_BITS, inputsProblem, readFormula, targetInputs, usesPrevious, type FormulaNode } from "./formula";
 import { formatNumber, formatPercent, formatValue, type ValueUnit } from "./format";
 import type { NumberStyle } from "./number-style";
-import { dayAfter, periodCount, resolverFrom, shownSeries, targetOver, valueOver, type DisplayPeriod } from "./display-periods";
+import { dayAfter, daysOfPeriods, periodCount, resolverFrom, shownSeries, targetOver, valueOver, type DisplayPeriod } from "./display-periods";
 import { pointNote } from "./polar-marks";
 import { periodLabel } from "./periods";
 import type { CanvasData, Metric, WidgetSettings } from "./types";
@@ -298,7 +298,10 @@ export function treeFromData(metric: Metric | undefined, data: Pick<CanvasData, 
   const resolve = resolverFrom(data.metrics, data.series, data);
   const leaves: Record<string, TreeLeaf> = Object.fromEntries(parts.map(({ m, shown: s }) => {
     // Over the Metric's own span, as the Metric itself is combined: a part with a value later than the Metric's own latest does not add it to a running span.
-    const value = ownLatest ? valueOver(m.slug, ownLatest.period, ownLatest.through, resolve, periodCount(metric.period, ownLatest.period, ownLatest.through, data.yearStart)) : at(s.points)?.value;
+    // A week Metric's span is the days of the weeks counted in it (spec 0108 rule 7), not the calendar days of the span.
+    // The Metric has a point there, so at least one of its periods is counted in the span: the range exists.
+    const range = ownLatest ? daysOfPeriods(metric.period, ownLatest.period, ownLatest.through)! : undefined;
+    const value = ownLatest ? valueOver(m.slug, range![0], range![1], resolve, periodCount(metric.period, ownLatest.period, ownLatest.through, data.yearStart)) : at(s.points)?.value;
     const p = ownLatest ?? at(s.points);
     return [m.slug, { name: m.name, value: value ?? null, note: p ? pointNote(p, m.period) : undefined, unit: unitOf(m) }];
   }));

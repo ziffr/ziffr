@@ -88,8 +88,8 @@ export function compare(metric: Metric, resolve: Resolver, opts: { keys?: Compar
       let s: string;
       let points: DisplayPoint[];
       if (opts.full) {
-        // Last complete span vs the one before: the span the latest period ends is complete, one ending later is not.
-        const complete = periodEnd(gStart, g) <= periodEnd(last.period, P);
+        // Last complete span vs the one before: the span is complete once the next Metric period counts in a later one (a week counts by most of its days).
+        const complete = periodStart(countDay(shiftPeriod(last.period, P, 1), P), g, ys) > gStart;
         s = complete ? gStart : shiftPeriod(gStart, g, -1);
         cur = [firstIn(s), lastBy(periodEnd(s, g))];
         const r = seriesBy(metric, resolve, g, { yearStart: ys, today: shiftPeriod(last.period, P, 1) });

@@ -171,9 +171,9 @@ function valueWithin(slug: string, start: string, end: string, resolve: Resolver
   return combined(metric.aggregation, latestOfEach(points).filter((p) => countsIn(p.period, metric.period, start, end)), expected);
 }
 
-// The days from the first day of the first period of length `own` counted in [start, end] to the last day of the last one, or
-// null when none is: a week counts by its fourth day, so a month's weeks may begin before it and end after it (rule 7).
-function daysOfPeriods(own: Span, start: string, end: string): [string, string] | null {
+/** The days from the first day of the first period of length `own` counted in [start, end] to the last day of the last one, or
+ * null when none is: a week counts by its fourth day, so a month's weeks may begin before it and end after it (rule 7). */
+export function daysOfPeriods(own: Span, start: string, end: string): [string, string] | null {
   if (own !== "week") return [start, end];
   const lo = shiftPeriod(start, "day", -3);
   let first = periodStart(lo, "week", JANUARY);

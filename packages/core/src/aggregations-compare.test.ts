@@ -27,7 +27,9 @@ describe("Comparisons against the reference", () => {
     let s = gStart;
     let series;
     if (full) {
-      const complete = spanEnd(gStart, grain, ys) <= spanEnd(last, own, ys);
+      // Complete once the next Metric period is counted in a later span.
+      const next = spanEnd(last, own, ys) + 1;
+      const complete = spanStart(own === "week" ? next + 3 : next, grain, ys) > gStart;
       s = complete ? gStart : spanStart(gStart - 1, grain, ys);
       series = referenceSeries(points, own, grain, aggregation, { yearStart: ys, today: textOf(spanEnd(last, own, ys) + 1) });
     } else {
@@ -82,7 +84,7 @@ describe("Comparisons against the reference", () => {
     const [toDate] = compare(w, r, { yearStart: 1, keys: ["mom"] });
     expect(toDate).toMatchObject({ currentSpan: "Week of 2 Nov 2026 to Week of 23 Nov 2026", previousSpan: "Week of 28 Sep 2026 to Week of 19 Oct 2026" });
     const [full] = compare(w, r, { yearStart: 1, keys: ["mom"], full: true });
-    expect(full).toMatchObject({ currentSpan: "Week of 28 Sep 2026 to Week of 26 Oct 2026", previousSpan: "Week of 31 Aug 2026 to Week of 21 Sep 2026" });
+    expect(full).toMatchObject({ currentSpan: "Week of 2 Nov 2026 to Week of 23 Nov 2026", previousSpan: "Week of 28 Sep 2026 to Week of 26 Oct 2026" });
     expect(exactText(exactOf(toDate.current!))).toBe(String(toDate.current));
     // The week of 30 November counts in December, so December to date is that week alone and November has no week by then.
     const late = resolverFrom([w], { revenue: at(starts("2026-09-07", "week", 13, 1)) });
