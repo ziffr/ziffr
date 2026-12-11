@@ -3,6 +3,7 @@
 // only for a Metric the person sees; a press decides the values shown, each checked again (a changed value is skipped and
 // reported, a value that fits was released); the sender and a stranger cannot decide.
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as workflows from "./workflows";
 import type { FeedActor } from "./actor";
 import { actorForSecret } from "./access-keys";
 import { setAllowedRange } from "./allowed-range-set";
@@ -15,6 +16,8 @@ import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { waitingForYou } from "./waiting-for-you";
 import { workspace } from "./test/db-fixtures";
 import { getLatestObservations } from "./workspace-data";
+
+vi.mock("./workflows", async (orig) => { const m = await orig<typeof import("./workflows")>(); return { ...m, approveValue: vi.fn(m.approveValue) }; });
 
 const quiet = (): SubmissionEffects => ({ notifyCorrection: vi.fn(async () => {}), afterValue: submissionEffects.afterValue });
 const cleanups: (() => Promise<void>)[] = [];
@@ -119,5 +122,36 @@ describe("Approve all and Reject all", () => {
     const o = await t.w.metric(t.sara, { name: "Other", period: "month" });
     const { data: made } = await db().from("actions").insert({ workspace_id: t.w.id, metric_id: o.id, period_start: ago(1), asker_id: t.sara, assignee_id: t.sara, kind: "task", purpose: "approval", question: "x", held_recording_id: 1 }).select("id").single();
     await expect(decideHeldValues(t.w.actor(t.sara), [...ids, made!.id], "approve")).rejects.toThrow("Choose the values of one Metric.");
+  });
+  it("tells each sender once when values are rejected together, not once per value", async () => {
+    const t = await setup(3);
+    const other = await t.w.person("member");
+    const tasks = await t.tasks();
+    const mark = async (senders: string[]) => { for (const [i, p] of tasks.entries()) await db().from("period_states").update({ approval_for: senders[i] }).eq("metric_id", t.m.id).eq("period_start", p.period_start); };
+    // The notices of the decision, read from the Outbox rows made for the senders.
+    const notices = async (who: string[]) => ((await db().from("deliveries").select("id, recipient_id, kind").eq("workspace_id", t.w.id).eq("kind", "notice").in("recipient_id", who)).data ?? []);
+    await mark([t.ed, t.ed, other]);
+    await decideHeldValues(t.w.actor(t.sara), tasks.map((x) => x.id), "reject", "Please check the export");
+    const made = await notices([t.ed, other]);
+    expect(made.filter((d) => d.recipient_id === t.ed)).toHaveLength(1);
+    expect(made.filter((d) => d.recipient_id === other)).toHaveLength(1);
+    const one = await setup(3);
+    const tasks2 = await one.tasks();
+    for (const p of tasks2) await db().from("period_states").update({ approval_for: one.ed }).eq("metric_id", one.m.id).eq("period_start", p.period_start);
+    await decideHeldValues(one.w.actor(one.sara), tasks2.map((x) => x.id), "reject", "Please check the export");
+    const edNotices = (await db().from("deliveries").select("id").eq("workspace_id", one.w.id).eq("kind", "notice").eq("recipient_id", one.ed)).data ?? [];
+    expect(edNotices).toHaveLength(1);
+  });
+  it("shows only known reasons: an unknown error becomes plain words, still counted", async () => {
+    const t = await setup(2);
+    const ids = (await t.tasks()).map((x) => x.id);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(workflows.approveValue).mockRejectedValueOnce(new TypeError("relation \"secret_table\" does not exist"));
+    const r = await decideHeldValues(t.w.actor(t.sara), ids, "approve");
+    expect(r).toMatchObject({ decided: 1, refused: 1 });
+    expect(r.words).toContain("Something went wrong");
+    expect(r.words).not.toContain("secret_table");
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
   });
 });

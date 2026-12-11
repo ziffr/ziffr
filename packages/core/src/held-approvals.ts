@@ -14,7 +14,8 @@ import { periodLabel } from "./periods";
 import { yearStartFor } from "./fiscal-year";
 import { numberStyleOf } from "./workspace-settings";
 import { openNames, openRows } from "./sealed-columns";
-import { currentValue, rangeForWrite } from "./range-hold";
+import { currentValue, noticeSentBack, rangeForWrite, type SentBackBatch } from "./range-hold";
+import { Forbidden, Refused } from "./actor";
 import { approveValue, sendValueBack } from "./workflows";
 import type { WaitingRow } from "./waiting-for-you";
 import type { Metric } from "./types";
@@ -50,6 +51,17 @@ export function heldDecisionWords(decision: "approve" | "reject", t: { decided: 
   if (t.changed) parts.push(`${n(t.changed)} changed or ${t.changed === 1 ? "was" : "were"} already decided, so ${t.changed === 1 ? "it was" : "they were"} left for you to look at again.`);
   if (t.refused) parts.push(`${n(t.refused)} could not be ${decision === "approve" ? "approved" : "rejected"}${reason ? `: ${reason}` : ""}.`);
   return parts.join(" ");
+}
+
+/** The refusals of the core's own decision paths, which are written for people (range-hold.ts, workflow-engine.ts). */
+const KNOWN_REASONS = [/^Nobody approves (their own|a value they entered)/, /^This approval is not yours, or it is done\.$/, /^This value is not waiting for this approval\.$/, /^The decision could not be saved\. Try again\.$/, /^Say what they should check\.$/];
+
+/** The words of an error only when it is a known refusal; null for anything else, whose text must never reach a browser. */
+function peopleReason(e: unknown): string | null {
+  if (e instanceof Forbidden) return e.message === "Forbidden" ? "You may not do that here." : e.message;
+  if (e instanceof Refused) return e.message;
+  if (e instanceof Error && Object.getPrototypeOf(e) === Error.prototype && KNOWN_REASONS.some((r) => r.test(e.message))) return e.message;
+  return null;
 }
 
 type Task = { id: number; metric_id: number; period_start: string };
@@ -118,14 +130,23 @@ export async function decideHeldValues(actor: Actor, actionIds: unknown, decisio
   if (new Set(tasks.map((t) => t.metric_id)).size > 1) throw new Error("Choose the values of one Metric.");
   const t = { decided: 0, changed: ids.length - tasks.length, refused: 0 };
   let reason: string | null = null;
+  const batch: SentBackBatch = { metricName: "", bySender: new Map() };
   for (const task of tasks) {
     try {
-      if (decision === "approve") await approveValue(actor, task.id); else await sendValueBack(actor, task.id, String(note));
+      if (decision === "approve") await approveValue(actor, task.id); else await sendValueBack(actor, task.id, String(note), undefined, batch);
       t.decided++;
     } catch (e) {
       const why = e instanceof Error ? e.message : "";
-      if (why === CHANGED) t.changed++; else { t.refused++; reason ??= why || null; }
+      if (why === CHANGED) t.changed++;
+      else {
+        t.refused++;
+        // Only reasons the single decision already shows people; anything else is logged here and never shown.
+        const shown = peopleReason(e);
+        if (shown === null) console.error("A held value could not be decided:", e);
+        reason ??= shown ?? "Something went wrong";
+      }
     }
   }
+  if (decision === "reject" && batch.bySender.size) await noticeSentBack(actor.workspaceId, actor.personId, batch, String(note).trim().slice(0, 1000));
   return { ...t, words: heldDecisionWords(decision, t, reason) };
 }
