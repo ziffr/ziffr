@@ -580,6 +580,7 @@ const CASES: Record<string, Case> = {
   "workflow-actions:runTodayNow": { blocked: () => [] },
   "workflow-actions:approveValue": { nothing: "no Approval in the demo waits for Sara", open: (i) => [i.approval] },
   "workflow-actions:sendValueBack": { nothing: "no Approval in the demo waits for Sara", open: (i) => [i.approval, "Please check"] },
+  "workflow-actions:decideHeldGroup": { nothing: "no held value in the demo waits for Sara", open: (i) => [[i.approval], "approve", ""] },
   "workflow-actions:proposeValueCorrection": { open: (i) => [i.action, 1, "Please check"] },
   "workflow-actions:confirmOwnValue": { nothing: "no Self-check in the demo waits for Sara", open: (i) => [i.approval] },
   "workflow-actions:correctOwnValue": { nothing: "no Self-check in the demo waits for Sara", open: (i) => [i.approval, 1] },
