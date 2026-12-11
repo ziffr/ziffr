@@ -10,7 +10,6 @@
 // `usualRange` is the middle 80 % of the Metric's own history: the 10th to the 90th percentile, with the median and the
 // quartiles beside it (the same choice as the 80 % range of every other Method: "likely between"). With a season it takes
 // only the values at the same place in the season as the period asked about.
-import { judgeAgainstRange, type AllowedRange } from "../allowed-range";
 import { readSeries } from "../basis";
 import { builtInMethod } from "../extensions";
 import { formatNumber, formatValue, type ValueUnit } from "../format";
@@ -48,9 +47,8 @@ export type Standing = "below" | "within" | "above";
 /** The usual range of a series' history: null for fewer than `least` values. With `season` (a whole length in periods, 12 for
  * months) and `at` (a period), only the values at the same place in the season as `at` are used; give the history without
  * the value you ask about, so that it does not judge itself. */
-export function usualRange(points: Point[], span: Span, opts: { least?: number; season?: number; at?: string; range?: AllowedRange } = {}): UsualRange | null {
-  // With an Allowed range (spec 0107) the usual range is worked out from the values already inside it; with none, from all.
-  const rows = opts.range ? insideRange(readSeries(points), opts.range) : readSeries(points);
+export function usualRange(points: Point[], span: Span, opts: { least?: number; season?: number; at?: string } = {}): UsualRange | null {
+  const rows = readSeries(points);
   const [season, at] = [opts.season, opts.at];
   // A season is a whole number of periods of 1 or more; anything else has no place in a season to speak of.
   if (season !== undefined && !(Number.isInteger(season) && season >= 1)) return null;
@@ -59,11 +57,6 @@ export function usualRange(points: Point[], span: Span, opts: { least?: number; 
   const values = used.map((p) => p.value);
   const at_ = (p: number) => quantileOf(values, p);
   return { n: used.length, median: at_(0.5), q1: at_(0.25), q3: at_(0.75), low: at_(0.1), high: at_(0.9) };
-}
-
-/** The values of a series that lie inside an Allowed range (the ends included); with no range, all of them. */
-export function insideRange<P extends { value: number }>(rows: readonly P[], range: AllowedRange): P[] {
-  return rows.filter((p) => judgeAgainstRange(range, p.value).verdict === "inside");
 }
 
 /** Where a value stands against a usual range. */
@@ -78,22 +71,20 @@ const from = (points: Point[], period: string) => readSeries(points).filter((p) 
  * leaves only the values since it when at least the minimum remain, and says so), then "usually between …" in the Metric's
  * unit, the median and the quartiles under Show the numbers, and, where a `value` is asked about, whether it is above, below
  * or within. */
-export function usualRangeTakeaway(name: string, points: Point[], span: Span, unit: ValueUnit, ctx: TakeawayContext, opts: { value?: number; season?: number; at?: string; range?: AllowedRange } = {}): Takeaway {
+export function usualRangeTakeaway(name: string, points: Point[], span: Span, unit: ValueUnit, ctx: TakeawayContext, opts: { value?: number; season?: number; at?: string } = {}): Takeaway {
   // Stryker disable next-line StringLiteral: the Method's name in the refusal that only a spent work allowance writes; the wording of that refusal is held by the test of withinBudget.
   return onLatest("numbers-method-usual", ctx, span, [points], ([latest]) => usualRangeWithin(name, latest, span, unit, ctx, opts));
 }
 
 // The Takeaway itself, on the latest periods the series has.
-function usualRangeWithin(name: string, points: Point[], span: Span, unit: ValueUnit, ctx: TakeawayContext, opts: { value?: number; season?: number; at?: string; range?: AllowedRange }): Takeaway {
+function usualRangeWithin(name: string, points: Point[], span: Span, unit: ValueUnit, ctx: TakeawayContext, opts: { value?: number; season?: number; at?: string }): Takeaway {
   const method = sayIn("numbers-method-usual", {}, ctx);
   const verdict = checkSuitability("usualRange", { series: [{ name, points }], span, canSwitchTo: ["data-after"] });
   const lines = verdictLines(verdict, ctx, 0);
   if (lines.refusals.length > 0) return refusalTakeaway(method, lines.refusals);
   const shifted = verdict.switches.length > 0 ? levelShift(points, span) : null;
   const history = shifted ? from(points, shifted.period) : points;
-  const found = usualRange(history, span, { season: opts.season, at: opts.at, range: opts.range });
-  // Recorded values outside the range are not read (they stay recorded); the Takeaway says how many were left out of what it read.
-  const leftOut = opts.range ? readSeries(history).length - insideRange(readSeries(history), opts.range).length : 0;
+  const found = usualRange(history, span, { season: opts.season, at: opts.at });
   // Without a place in the season, or with none of its values, there is no range to give.
   if (!found) return refusalTakeaway(method, [sayIn("refuse-season", { name }, ctx)]);
   const write = (v: number) => formatValue(unit, v, ctx.style);
@@ -107,7 +98,7 @@ function usualRangeWithin(name: string, points: Point[], span: Span, unit: Value
     sentence,
     basis: sayIn(seasonal ? "basis-season" : "basis-history", { n: found.n, span }, ctx),
     cautions: lines.cautions,
-    notes: leftOut > 0 ? [...lines.notes, sayIn("usual-left-out", { n: leftOut }, ctx)] : lines.notes,
+    notes: lines.notes,
     figures: [
       { label: sayIn("numbers-low", {}, ctx), value: found.low, text: write(found.low) },
       { label: sayIn("numbers-high", {}, ctx), value: found.high, text: write(found.high) },

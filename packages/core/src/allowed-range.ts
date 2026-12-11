@@ -63,12 +63,3 @@ export function cleanAllowedRange(min: unknown, max: unknown): { range: AllowedR
 export function expectedOutside(range: AllowedRange, value: number | null | undefined): boolean {
   return value !== null && value !== undefined && judgeAgainstRange(range, Number(value)).verdict !== "inside";
 }
-
-/** A number held to an Allowed range: below the lowest it is the lowest, above the highest it is the highest, else itself
- * (spec 0107: a forecast's expected value and range are cut here). With no range, or a number that is not finite, nothing is cut. */
-export function cutAtRange(range: AllowedRange, value: number): number {
-  if (!Number.isFinite(value)) return value;
-  if (range.min !== null && value < range.min) return range.min;
-  if (range.max !== null && value > range.max) return range.max;
-  return value;
-}
