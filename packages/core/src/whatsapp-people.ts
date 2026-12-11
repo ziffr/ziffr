@@ -19,10 +19,9 @@ import { belongs, formContact, workspaceNameOf } from "./chat-people";
 import { db } from "./db";
 import { deliverEmailNotice, deliverNotice } from "./deliveries";
 import { refuseInDemo } from "./demo";
-import { addressIn, headerSafe, mailOn } from "./mail";
-import { heldBack } from "./practice";
+import { headerSafe, mailOn } from "./mail";
+import { confirmationAddressOrHelp, mailOnItsWay, mailStateOf } from "./confirm-mail";
 import { openRows, sealRow } from "./sealed-columns";
-import { trialHoldsBack } from "./trials";
 import { normaliseForIndex, workspaceCipher } from "./workspace-keys";
 import { whatsAppCredentials, whatsAppPreviewOn } from "./whatsapp-connection";
 
@@ -89,10 +88,7 @@ export async function startWhatsAppLink(actor: Actor): Promise<{ url: string; mi
 export async function whatsAppConfirmationAddress(workspaceId: string, personId: string): Promise<{ address: string } | { help: string }> {
   const cannot = "WhatsApp cannot be connected from this page";
   if (!(await mailOn())) return { help: `${cannot}: Ziffr cannot send the email that confirms it. Whoever runs this Ziffr can set up email.` };
-  if (await heldBack(workspaceId, "email", { recipientId: personId })) return { help: `${cannot}: nothing is sent from a Practice Workspace.` };
-  if (await trialHoldsBack(workspaceId, personId)) return { help: `${cannot}: this trial workspace sends nothing to Contacts.` };
-  const address = await addressIn(workspaceId, personId);
-  return address ? { address } : { help: `${cannot}: Ziffr has no email address for you to confirm it with. Ask an Owner or Admin of the workspace, or the person who asks you for these numbers, for help.` };
+  return confirmationAddressOrHelp(workspaceId, personId, "email", cannot);
 }
 
 async function isLinked(workspaceId: string, personId: string): Promise<boolean> {
@@ -232,11 +228,11 @@ async function askContactToConfirm(workspaceId: string, personId: string, who: W
       ].join("\n\n"),
       link: `/api/confirm-whatsapp/${secret}`,
     });
-    if (delivery) state = (await db().from("deliveries").select("mail_state").eq("id", delivery).eq("workspace_id", workspaceId).maybeSingle()).data?.mail_state;
+    if (delivery) state = await mailStateOf(workspaceId, delivery);
   } catch {
     // Nothing left: the request ends below.
   }
-  if (state !== "sent" && state !== "sending" && state !== "queued") {
+  if (!mailOnItsWay(state)) {
     await db().from("whatsapp_link_codes").delete().eq("code_hash", hash);
     return { linked: false, why: "no_email" };
   }

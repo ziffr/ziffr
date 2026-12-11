@@ -12,7 +12,7 @@ const OPENED_8 = [
   "connector-actions:askForMissingValues", "connector-actions:recordSimulatedPromptAnswer", "connector-actions:recordSimulatedReply", "connector-actions:recordSimulatedTicketClose", "connector-actions:sendDueReminders",
   "fill-in-actions:fillInForSubmitter", "home-waiting-actions:giveAllValues", "paste-actions:recordPaste",
   "series-actions:askMeNow", "series-actions:recordValue",
-  "workflow-actions:approveValue", "workflow-actions:closeWorkflowPeriod", "workflow-actions:confirmOwnValue", "workflow-actions:correctOwnValue", "workflow-actions:lockPeriod",
+  "workflow-actions:approveValue", "workflow-actions:closeWorkflowPeriod", "workflow-actions:confirmOwnValue", "workflow-actions:correctOwnValue", "workflow-actions:decideHeldGroup", "workflow-actions:lockPeriod",
   "workflow-actions:proposeValueCorrection", "workflow-actions:runWorkflowsNow", "workflow-actions:sendValueBack", "workflow-actions:setAway", "workflow-actions:setStandIn",
 ];
 /** What ticket 9 opened: dashboards, widgets, the Pool, Themes of a visitor's own, Versions and templates. */

@@ -15,7 +15,8 @@ import { chartUnit, pairCharts, pairsOn } from "../result-charts";
 import { MIN_PAIRS } from "../correlation";
 import type { Span } from "../periods";
 import { checkSuitability } from "../suitability";
-import { strengthOf, type StrengthWord } from "../takeaways/strength";
+import { linkJudgement } from "../takeaways/judging";
+import { CHANCE_BY_TRIES, strengthOf, type StrengthWord } from "../takeaways/strength";
 import { listOf, pairsAnswer, refusalTakeaway, seasonStep, sayIn, strengthWordIn, verdictLines, wideSeriesRefusal, onLatest, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import type { Point } from "../types";
 
@@ -150,7 +151,7 @@ function partialWithin(names: { a: string; b: string; held: string[] }, a: Point
   const key = strength === "cant-tell" ? "partial-cant-tell" : r < 0 ? "partial-opposite" : "partial-together";
   const listed = listOf(names.held, ctx);
   const allowance = allowed ? { allowed: { a: names.a, b: names.b, eff: nEff, span, season: lost > 0 } } : {};
-  const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: names.a, b: names.b, held: listed, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: sayIn(lost > 0 ? "basis-held-adjusted" : "basis-held", { held: listed }, ctx), n, span }, ctx), lines, n, ...allowance });
+  const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: names.a, b: names.b, held: listed, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: sayIn(lost > 0 ? "basis-held-adjusted" : "basis-held", { held: listed }, ctx), n, span }, ctx), lines, n, judged: linkJudgement({ strength, r, n: nEff - held, bar: CHANCE_BY_TRIES[0], caution: capped }), ...allowance });
   return {
     ...answer,
     numbers: [

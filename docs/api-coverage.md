@@ -475,6 +475,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `archiveForRoom` (make-room.ts): making room when a limit is reached
 - `startSlackInstall` (slack-connection.ts): the Slack connection
 - `finishSlackInstall` (slack-connection.ts): the Slack connection
+- `finishSlackInstallNamed` (slack-connection.ts): the Slack connection, with the holding Workspace named to its members
 - `disconnectSlack` (slack-connection.ts): the Slack connection
 - `slackConnection` (slack-connection.ts): the Slack connection
 - `connectWhatsApp` (whatsapp-connection.ts): the WhatsApp connection, a browser-only setting of Owners and Admins
@@ -704,6 +705,8 @@ Ticketed. MCP follows where the ticket says so.
 - `periodsWithNotes` (value-notes.ts): Value Notes for programs, #1313
 - `writeValueNote` (value-notes.ts): Value Notes for programs, #1313
 - `correctValueNote` (value-notes.ts): Value Notes for programs, #1313
+- `askAboutHeldValue` (held-value-notes.ts): the screen for a held value comes with the allowed range switch-on, #2583
+- `answerAboutHeldValue` (held-value-notes.ts): the screen for a held value comes with the allowed range switch-on, #2583
 - `removeValueNote` (value-notes.ts): Value Notes for programs, #1313
 - `deleteValueNoteForGood` (value-notes.ts): Value Notes for programs, #1313
 
@@ -780,3 +783,5 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `deleteContent` (content-delete.ts): deletes the ticked Decks and Deck Templates after the record was downloaded (spec 0084 ticket C5); a person's change that no API or MCP route reaches and a key never may
 - `listContent` (content-list.ts): the Content page's list of what people made (spec 0084 part C); a person's read for Owners, Admins and Members, which no API or MCP route reaches and a key never may
 - `peerValues` (peer-standing-peers.ts): the peers' final values for "Where does each stand?" on the Analysis Canvas (spec 0097 ticket 3), reached only through the gated `askStanding` of the paid feature; a person's read that no API or MCP route reaches yet (Offered peers, ticket 4, are read through the analysis adapter `offeredForPicker` as audience member and a person for themselves only; Part B comes later)
+- `groupHeldRows` (held-approvals.ts): folds a person's own held-value Approvals of one Metric into one row of Waiting for you (spec 0107, #2580); a person's read that no API or MCP route reaches and a key never may
+- `decideHeldValues` (held-approvals.ts): Approve all and Reject all for the held values a person was shown (spec 0107, #2580); each value is decided again by `approveValue` or `sendValueBack`, a person's change that no API or MCP route reaches and a key never may

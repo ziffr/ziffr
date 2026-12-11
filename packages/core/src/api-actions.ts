@@ -191,12 +191,12 @@ export async function selfCheckWithKey(actor: KeyActor, id: number, input: { dec
 /** Approves a value or sends it back as the creator (scope values:approve). Only a program's key, never an assistant's
  * connection (also checked here, whatever route reached it), and only as the Approver the Workflow names: nobody
  * approves their own value. */
-export async function decideApprovalWithKey(actor: KeyActor, id: number, input: { decision: "approve" } | { decision: "send_back"; comment: string }, source: ActionSource): Promise<ApiAction> {
+export async function decideApprovalWithKey(actor: KeyActor, id: number, input: { decision: "approve"; reason?: string } | { decision: "send_back"; comment: string }, source: ActionSource): Promise<ApiAction> {
   assertScope(actor, "values:approve");
   const { data: key } = await db().from("access_keys").select("kind, revoked_at").eq("id", Number(actor.key.id)).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!key || key.kind !== "program" || key.revoked_at) throw new Forbidden();
   const a = await load(actor, id);
   if (a.purpose !== "approval" || a.assignee_id !== actor.personId) throw new ActionRefused("This approval is not yours, or it is done.");
-  await refusing(async () => { if (input.decision === "approve") await approveValue(creatorOf(actor), a.id, source); else await sendValueBack(creatorOf(actor), a.id, input.comment, source); });
+  await refusing(async () => { if (input.decision === "approve") await approveValue(creatorOf(actor), a.id, source, input.reason ?? ""); else await sendValueBack(creatorOf(actor), a.id, input.comment, source); });
   return answer(actor, id);
 }
