@@ -228,7 +228,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
     record("metric", "A Metric: its Description, Other Names, Tags, owner and Submitters. Its values are separate records.", {
       id: id("this Metric"),
       key: itemKey("the Metric's key, which a Derived Metric's formula names as {key}: lower-case letters, digits and dashes, unique in the file"),
-      metric: { type: "object", description: "A ziffr.metric/1 or ziffr.metric/2 document, checked by its schema with the text rules of the app instead of the Pack's: any text without control or direction characters, a description and a Calculation Note of up to 2000 characters each and Target bounds up to 10^15." },
+      metric: { type: "object", description: "A ziffr.metric/1, ziffr.metric/2 or ziffr.metric/3 document, checked by its schema with the text rules of the app instead of the Pack's: any text without control or direction characters, a description and a Calculation Note of up to 2000 characters each and Target bounds up to 10^15." },
       otherNames: { type: "array", maxItems: L.otherNames, items: { ...appText(L.otherName), minLength: 1 }, description: "The Metric's Other Names, the other words it is known by. A file with such a record is read by a Ziffr that knows Other Names." },
       tags: { type: "array", maxItems: L.tags, items: { ...appText(L.tag), minLength: 1 }, description: "The Tags put on the Metric." },
       owner: ref("the person who owns it"),
