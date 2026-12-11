@@ -7,6 +7,7 @@ import { inDemoVisit } from "@/lib/demo-visit-action";
 import { demoTextForVisit } from "@ziffr/core/demo-text";
 import * as wf from "@ziffr/core/workflows";
 import * as questions from "@ziffr/core/questions";
+import { decideHeldValues } from "@ziffr/core/held-approvals";
 import type { WorkflowConfig } from "@ziffr/core/types";
 
 const done = () => revalidatePath("/", "layout");
@@ -68,6 +69,16 @@ export async function runTodayNow(workflowId?: number) {
 export async function approveValue(actionId: number) {
   return attempt(() => inDemoVisit("workflow-actions:approveValue", async () => {
     const r = await wf.approveValue(await currentActor(), Number(actionId));
+    done();
+    return r;
+  }));
+}
+
+/** Approves or rejects the held values (outside the Allowed range) a person was shown, in one press; the core decides each one again and reports the ones it left. */
+export async function decideHeldGroup(actionIds: number[], decision: "approve" | "reject", note: string) {
+  return attempt(() => inDemoVisit("workflow-actions:decideHeldGroup", async (visiting) => {
+    if (decision !== "approve" && decision !== "reject") throw new Error("Choose approve or reject.");
+    const r = await decideHeldValues(await currentActor(), actionIds, decision, demoTextForVisit(visiting, String(note ?? ""), "message"));
     done();
     return r;
   }));

@@ -11,7 +11,7 @@
 import { Refused } from "./actor";
 import { db } from "./db";
 import { freeAllowance } from "./free-allowances";
-import { assertGuestRoomInWorkspace, withGuestRoom } from "./guest-allowance";
+import { assertGuestRoomInWorkspace, countingOrganisation, withGuestRoom } from "./guest-allowance";
 import { eachOrganisationOnSize, organisationFeatureAccess, resolveFeature, withoutCloud } from "./feature-access";
 import { cloudEnabled } from "./cloud-api";
 
@@ -95,13 +95,6 @@ export async function assertPeopleRoom(organisationId: string, who: PersonToAdd 
   }
   const count = await counted(organisationId);
   if (count + 1 > allowance) throw new PeopleAllowanceReached(count, allowance, early);
-}
-
-/** The Organisation a Workspace's people count towards, or null when the Workspace is not a counted one (the demo, Practice, Trial, cancelled). */
-async function countingOrganisation(workspaceId: string): Promise<string | null> {
-  const { data, error } = await db().rpc("people_workspace_org", { p_workspace: workspaceId });
-  if (error) throw new Error("The Workspace could not be read.");
-  return (data as string | null) ?? null;
 }
 
 /** assertPeopleRoom for a person about to join a Workspace in `role` (for a Guest: the Guest Allowance); nothing for a Workspace that is not counted. */

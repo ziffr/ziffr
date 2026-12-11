@@ -4,7 +4,7 @@
 import { Forbidden } from "@ziffr/core/actor";
 import { DataDownloadLimit, DataSignInTooOld, downloadMyData } from "@ziffr/core/personal-data";
 import { isDemo, personFor, sessionUser } from "@/lib/auth";
-import { ownOrigins } from "@/lib/own-origins";
+import { refuseOtherSites } from "@/lib/own-origins";
 import { sessionStartedAt } from "@/lib/session-start";
 import { SITE_URL } from "@/lib/sign-in";
 
@@ -15,9 +15,8 @@ const notFound = () => new Response("Not found", { status: 404, headers: NO_STOR
 /** Sends the file. The demo and anyone not signed in get 404; an old sign-in is sent back to the page. */
 export async function POST(req: Request) {
   // Only from this site's own page: a page of another site, or of a sibling subdomain, cannot start a download.
-  const origin = req.headers.get("origin");
-  const site = req.headers.get("sec-fetch-site");
-  if ((origin !== null && !ownOrigins(new URL(req.url).origin).has(origin)) || (site && site !== "same-origin")) return new Response("Not from this site.", { status: 403, headers: NO_STORE });
+  const refused = refuseOtherSites(req, NO_STORE);
+  if (refused) return refused;
   if (await isDemo()) return notFound();
   const user = await sessionUser();
   if (!user) return notFound();

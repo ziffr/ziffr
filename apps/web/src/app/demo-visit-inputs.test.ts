@@ -26,6 +26,7 @@ const INPUTS: Record<string, { file: string; checks: string[]; why: string }> = 
   "workflow-actions:confirmOwnValue": { file: "workflow-actions.ts", checks: ["Number(actionId)"], why: "an id" },
   "workflow-actions:correctOwnValue": { file: "workflow-actions.ts", checks: ["Number(value)"], why: "an id and a number" },
   "workflow-actions:sendValueBack": { file: "workflow-actions.ts", checks: ['demoTextForVisit(visiting, String(comment ?? "")'], why: "comment" },
+  "workflow-actions:decideHeldGroup": { file: "workflow-actions.ts", checks: ["demoTextForVisit(visiting, String(note ?? \"\")"], why: "note text; ids by shape and count (core held-approvals.ts), the decision is one of two words" },
   "workflow-actions:proposeValueCorrection": { file: "workflow-actions.ts", checks: ['demoTextForVisit(visiting, String(why ?? "")'], why: "reason; value is a finite number" },
   "workflow-actions:lockPeriod": { file: "workflow-actions.ts", checks: ["demoTextForVisit(visiting, String(reason)"], why: "reason; period parsed as a day" },
   "workflow-actions:closeWorkflowPeriod": { file: "workflow-actions.ts", checks: ["Number(workflowId)"], why: "an id and a day within 90 days (core)" },
