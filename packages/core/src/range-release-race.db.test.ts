@@ -5,7 +5,7 @@ import { setAllowedRange } from "./allowed-range-set";
 import { db } from "./db";
 import { periodStart, JANUARY } from "./periods";
 import { holdBeforeCorrection, judgeCorrected, releaseAfterRefusedCorrection } from "./range-hold";
-import { insertSealed } from "./sealed-columns";
+import { insertSealed, sealRow } from "./sealed-columns";
 import { decideCorrection, submitValue, submissionEffects, type SubmissionEffects } from "./submissions";
 import { undoValue } from "./undo-value";
 import { share } from "./sharing";
@@ -16,6 +16,15 @@ const quiet = (): SubmissionEffects => ({ notifyCorrection: vi.fn(async () => {}
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { vi.restoreAllMocks(); for (const c of cleanups.splice(0)) await c(); });
 const thisMonth = () => periodStart(new Date(), "month", JANUARY);
+/** Overwrites the period's value as a writer would. CI runs with a secrets key, where the number lives sealed beside the plain
+ * column: a plain update would leave the sealed one (the one the core reads) unchanged, so it is sealed here like the core does. */
+async function setValue(metricId: number, workspaceId: string, value: number) {
+  const { data: row } = await db().from("observations").select("id").eq("metric_id", metricId).eq("period_start", thisMonth()).single();
+  const patch = await sealRow("observations", workspaceId, { id: row!.id, value });
+  delete patch.id;
+  const { error } = await db().from("observations").update(patch).eq("id", row!.id);
+  if (error) throw error;
+}
 
 async function setup(range: { min: number; max: number } | null = { min: 1, max: 5 }) {
   const w = await workspace(); cleanups.push(w.cleanup);
@@ -50,7 +59,7 @@ describe("the release race: a writer's judge cannot release another writer's hol
     const g = await t.hold(); const g2 = await t.hold();
     expect(g2).toBe(g);
     // B writes an outside value into the same recording, A's judge (which read a fitting value) releases.
-    await db().from("observations").update({ value: 9 }).eq("metric_id", t.m.id).eq("period_start", thisMonth());
+    await setValue(t.m.id, t.w.id, 9);
     expect(await release(t, g)).toBe(false);
     expect((await t.state())?.held_for_range).toBe(true);
     expect(await t.counted()).toBe(0);
@@ -153,7 +162,7 @@ describe("review fixes of #2640 (the release race)", () => {
     // Held by the write itself, with no writer in flight.
     expect(held?.hold_holders).toBe(0);
     const first = await holdBeforeCorrection(t.w.id, t.m.id, thisMonth(), t.ed);
-    await db().from("observations").update({ value: 4 }).eq("metric_id", t.m.id).eq("period_start", thisMonth());
+    await setValue(t.m.id, t.w.id, 4);
     expect(await judgeCorrected(t.w.id, t.m.id, thisMonth(), t.ed, first)).toBe(false);
     expect((await t.state())?.held_for_range ?? false).toBe(false);
     expect(await t.counted()).toBe(1);
@@ -163,14 +172,14 @@ describe("review fixes of #2640 (the release race)", () => {
     await t.send("3");
     const gA = await t.hold(); await t.hold();
     // B's value is outside: B settles, a task is made, and the Approver approves it (published, hold cleared).
-    await db().from("observations").update({ value: 9 }).eq("metric_id", t.m.id).eq("period_start", thisMonth());
+    await setValue(t.m.id, t.w.id, 9);
     await db().rpc("settle_range_hold", { p_metric: t.m.id, p_period: thisMonth(), p_generation: gA });
     const task = await taskFor(t);
     const { data: answer } = await db().rpc("decide_range_hold", { p_action: task, p_by: t.sara, p_decision: "approve" });
     expect(answer).toBe("approved");
     expect((await t.state())?.held_for_range ?? false).toBe(false);
     // A writes an outside value that still passes its own check, then settles: the period must be held again.
-    await db().from("observations").update({ value: 8 }).eq("metric_id", t.m.id).eq("period_start", thisMonth());
+    await setValue(t.m.id, t.w.id, 8);
     await db().rpc("settle_range_hold", { p_metric: t.m.id, p_period: thisMonth(), p_generation: gA, p_hold: { approval_for: t.ed, note: null } });
     expect((await t.state())?.held_for_range).toBe(true);
     expect(await t.counted()).toBe(0);
