@@ -79,7 +79,9 @@ create table peer_standing_views (
   company_workspace_id uuid not null references workspaces(id) on delete cascade,
   -- The company's own Metric: it must be one of the peers (rule 1). It is the company's, so deleting it removes the view.
   company_metric_id integer not null references metrics(id) on delete cascade,
-  -- The peers: a JSON list of Metric ids, each an Offer to the fund, 5 to 50, each from a company of its own.
+  -- The peers: a JSON list of Metric ids. The table checks only the list's size (5 to 50). That each id is an Offer to the fund with the
+  -- switch on, from a company of its own, and that the ids are distinct, is checked only in publish_peer_standing_view, at publish time;
+  -- the stored list is not kept safe afterwards (an Offer can end, a switch go off). A reader must re-check every peer at every read.
   peers jsonb not null,
   -- The fewest contributing peers the fund wants shown: never under 5 (rule 2), never more than the peers.
   min_peers integer not null,
