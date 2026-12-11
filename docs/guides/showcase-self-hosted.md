@@ -8,7 +8,7 @@ Start from [Running Ziffr yourself](self-hosting.md). Everything there applies. 
 
 ## Be clear about who answers for what
 
-You run the Installation, so **you answer for it**: its server, its updates, its mail, its backups and what is on it. Ziffr gives you the code under its [licence](../../LICENSE); it does not run or watch your Installation.
+You run the Installation, so you answer for it: its server, its updates, its mail, its backups and what is on it. Ziffr gives you the code under its [licence](../../LICENSE); it does not run or watch your Installation.
 
 A Showcase holds only made-up people and numbers, and you show it to a prospect as your own demo of your own work. That is the use the licence allows. Before you rely on it, check the point of [ADR 0009](../adr/0009-no-managed-service-by-others.md): you may set up, configure and support Ziffr for a client who uses it for their own business, but you may not run it for clients as a managed service. A Showcase you build and show yourself is your demo. A Showcase service that you offer to other firms, or an Installation that holds a client's real numbers and that you run for them, is not. If your use is in between, ask before you start.
 
