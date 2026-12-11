@@ -248,6 +248,7 @@
               "hubspot",
               "bigquery",
               "snowflake",
+              "airtable",
               "hubspot-forecast",
               "salesforce-forecast",
               "pipedrive-forecast",
