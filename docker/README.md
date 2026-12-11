@@ -39,7 +39,7 @@ curl -fsSL https://github.com/ziffr/ziffr/releases/latest/download/install.sh | 
 | `rest` | PostgREST, which Ziffr's core reads and writes through | inside only |
 | `init` | Makes the keys on the first start, then on every start writes each service a settings file only that service can read, then stops | — |
 | `migrate` | Applies new migrations on every start and fills in the demo the first time, then stops | — |
-| `clock` | Calls the jobs: Workflows every hour, emails due every five minutes, the demo's seed nightly (every 15 minutes where visitors may change it); with the two Usage Feed keys set, also starts the Usage Feed daily at 05:00 UTC | — |
+| `clock` | Calls the jobs: Workflows every hour, emails due every five minutes, the demo's seed nightly (every 15 minutes where visitors may change it), the Showcase jobs every 15 seconds where `ZIFFR_SHOWCASES` is on (a bare 404, and no log line, where it is not); with the two Usage Feed keys set, also starts the Usage Feed daily at 05:00 UTC | — |
 | `mail` | Mailpit: catches every email while no mail server is set. Anyone with a shell on the machine can read it, so on a server set a mail server before anyone else signs in | 127.0.0.1:8025 |
 
 ## Settings

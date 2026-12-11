@@ -54,6 +54,7 @@ const TABLE: Record<string, string> = {
   "packages/core/src/pack-after-invite.ts": RECORD,
   "packages/core/src/page-data.ts": RECORD,
   "packages/core/src/prompt-reply.ts": RECORD,
+  "packages/core/src/range-hold.ts": "reads the latest value of a held period to ask for its Approval, and for the marker only for who sees the Metric",
   "packages/core/src/record-value.ts": RECORD,
   "packages/core/src/replace-value.ts": RECORD,
   "packages/core/src/reply-offers.ts": RECORD,
