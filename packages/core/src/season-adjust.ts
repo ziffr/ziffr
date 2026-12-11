@@ -78,6 +78,7 @@ export function seasonTakenOut(series: Point[][], span: Span): { series: Point[]
     }
     out.push(left);
   }
+  // The 12 digits are a documented limit (see docs/reference/calculations.md), not a tested value: 6 or 15 digits would stay within the stated accuracy, so no test pins it.
   // Said only once both have been found to have a pattern: a pair without one is compared as it is.
   return { series: out.map((v) => periods.map((period, k) => ({ period, value: Number(v[k].toPrecision(12)) }))), removed: L, problem };
 }

@@ -74,3 +74,40 @@ describe("what the pair has left", () => {
     expect(seasonTakenOut([season(36, (k) => 1e6 + 0.3 * k + wave(k) + 0.01 * z()), season(36, (k) => 1e6 + wave(k + 2) + 0.01 * z())], "month")?.problem).toBeNull();
   });
 });
+
+describe("the lines it draws", () => {
+  // Eight quarters, a trend of 2 a quarter and a yearly pattern of 0, 3, 1, 4, with a little else on top (the two series are the same, the second shifted, and scaled).
+  const E = [0.3, -0.7, 0.5, 0.1, -0.4, 0.9, -0.2, -0.5];
+  const S = [0, 3, 1, 4];
+  const q = (a: number, shift: number) =>
+    Array.from({ length: 8 }, (_, k) => ({ period: `${2020 + Math.floor(k / 4)}-${String(1 + 3 * (k % 4)).padStart(2, "0")}-01`, value: 2 * k + a * S[(k + shift) % 4] + E[(k + shift) % 8] }));
+  const pair = (a: number) => seasonTakenOut([q(a, 0), q(a * 1.5, 1)], "quarter");
+
+  it("looks for a pattern against the F cutoff with n - 4 - 1 degrees of freedom: hand-worked cases just either side of it", () => {
+    // 8 quarters, 4 places in the year and a trend: 3 degrees of freedom, so the cutoff is 2.6 + 11 / 3 = 6.27. With 4 (n - L, the slip) it would be 2.6 + 11 / 4 = 5.35 and the F ratio a third larger,
+    // which lets amplitudes 0.7 and 0.8 through: they are not a pattern at 3 degrees of freedom.
+    expect(pair(0.6)).toBeNull();
+    expect(pair(0.8)).toBeNull();
+    expect(pair(0.9)).not.toBeNull();
+  });
+
+  it("calls what is left nothing only at 1e-9 of the size of the values: a leftover just under refuses, just over is compared", () => {
+    const base = (k: number) => 100 + 0.6 * k + 5 * Math.sin((2 * Math.PI * k) / 12);
+    const z = normalsOf(5);
+    const e = Array.from({ length: 36 }, () => z());
+    const size = (v: { value: number }[]) => v.reduce((t, p) => t + p.value * p.value, 0);
+    const withLeft = (shift: number, eps: number) => season(36, (k) => base(k + shift) + eps * e[(k + shift) % 36]);
+    // The part of the leftover that no trend and no month can take out is what the pair keeps: measure its share of the values, then scale it to the share wanted.
+    const scaled = (shift: number, share: number) => {
+      const probe = seasonTakenOut([withLeft(shift, 1e-6), withLeft(shift, 1e-6)], "month")!;
+      const got = size(probe.series[0]) / size(withLeft(shift, 0));
+      return 1e-6 * Math.sqrt(share / got);
+    };
+    const at = (share: number) => seasonTakenOut([withLeft(0, scaled(0, share)), withLeft(2, scaled(2, share))], "month")?.problem;
+    expect(at(0.25e-18)).toBe("nothing-left");
+    expect(at(0.5e-18)).toBe("nothing-left");
+    expect(at(2e-18)).toBeNull();
+    expect(at(4e-18)).toBeNull();
+  });
+});
+
