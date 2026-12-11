@@ -129,7 +129,7 @@ describe("a Partner's one-time sign-in", () => {
     await expect(makeOwnPartnerSignIn(keyed(ben, A.id, ["showcase:read"]))).rejects.toThrow(/every scope/);
     await expect(makeOwnPartnerSignIn(keyed(ben, A.id, [...ALL], "some-showcase"))).rejects.toThrow(/every scope/);
     await expect(makeOwnPartnerSignIn(keyed(dee, A.id, [...ALL]))).rejects.toThrow();
-    await expect(makeOwnPartnerSignIn(as(ben, A.id))).rejects.toThrow(/every scope/);
+    await expect(makeOwnPartnerSignIn(as(ben, A.id))).rejects.toThrow(/Only a Showcase Key/);
     // A key that does not exist (or is not this person's) makes no link.
     await expect(makeOwnPartnerSignIn(keyed(ben, A.id, [...ALL], null, randomUUID()))).rejects.toThrow();
   });
@@ -139,6 +139,8 @@ describe("a Partner's one-time sign-in", () => {
     const entry = (await enterPartnerScreen((await makeOwnPartnerSignIn(actor)).token))!;
     const session = partnerSessionActor((await partnerSessionOf(entry.secret))!);
     expect(session.viaKey).toBeTruthy();
+    await expect(makeOwnPartnerSignIn(session)).rejects.toThrow(/Only a Showcase Key/);
+    await expect(makeOwnPartnerSignIn({ ...keyed(ann, A.id, [...ALL]), viaKey: { scopes: [...ALL], onlyShowcase: null } })).rejects.toThrow(/Only a Showcase Key/);
     await expect(makeShowcaseKey(session, { name: "more" })).rejects.toThrow(/makes no key/);
     await expect(revokeShowcaseKey(session, id)).rejects.toThrow(/revokes no key/);
     await expect(addPartnerPerson(session, dee, "builder")).rejects.toThrow();

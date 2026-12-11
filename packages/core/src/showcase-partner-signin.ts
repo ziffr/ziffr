@@ -22,7 +22,7 @@ const PERSON = /^[A-Za-z0-9_-]{1,64}$/;
  * So a link session never does more than the Showcase Key that made it: it makes no key, revokes no key and manages no person (the
  * gates of showcase-service.ts and showcase-keys.ts refuse a key for those), whatever role the person holds. Never built from a request. */
 export function partnerSessionActor(session: PartnerSession): ShowcaseServiceActor {
-  return { personId: session.personId, partnerId: session.partnerId, viaKey: { scopes: ["showcase:read", "showcase:build", "showcase:words"], onlyShowcase: null } };
+  return { personId: session.personId, partnerId: session.partnerId, viaKey: { scopes: ["showcase:read", "showcase:build", "showcase:words"], onlyShowcase: null }, viaSession: true };
 }
 
 /** A Partner session as the app uses it: who, for which Partner, until when. */
@@ -52,8 +52,10 @@ export async function issuePartnerSignIn(input: { partnerId: string; personId: s
 export async function makeOwnPartnerSignIn(actor: ShowcaseServiceActor): Promise<{ token: string; expiresAt: string }> {
   const { partner } = await showcaseGate(actor, "builder");
   const key = actor.viaKey;
-  if (!key || key.onlyShowcase || !["showcase:read", "showcase:build", "showcase:words"].every((s) => key.scopes.includes(s))) throw new ShowcaseRefused("Only a key with every scope and no limit to one Showcase may open the Partner's screen.");
-  return issuePartnerSignIn({ partnerId: partner.id, personId: actor.personId, madeBy: actor.personId, keyId: key.keyId ?? null });
+  // A link session mints no link, and only a real key (one that can be revoked) may: a link tied to no key would never end.
+  if (actor.viaSession || !key?.keyId) throw new ShowcaseRefused("Only a Showcase Key may open the Partner's screen.");
+  if (key.onlyShowcase || !["showcase:read", "showcase:build", "showcase:words"].every((s) => key.scopes.includes(s))) throw new ShowcaseRefused("Only a key with every scope and no limit to one Showcase may open the Partner's screen.");
+  return issuePartnerSignIn({ partnerId: partner.id, personId: actor.personId, madeBy: actor.personId, keyId: key.keyId });
 }
 
 /** The result of using a link: the session's secret (for the cookie, shown to nobody) and for whom. */

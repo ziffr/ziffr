@@ -15,13 +15,16 @@ describe("the Partner's link", () => {
   it("is used by POST only, and a failed post says nothing of why", async () => {
     const route = await import("./route");
     expect(Object.keys(route).sort()).toEqual(["POST"]);
-    const body = new FormData();
-    body.set("t", "A".repeat(43));
-    const res = await route.POST(new Request("http://localhost:3000/showcase/partner/enter/go", { method: "POST", body }) as never);
+    const post = (body: string) => route.POST(new Request("http://localhost:3000/showcase/partner/enter/go", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body }) as never);
+    const res = await post(`t=${"A".repeat(43)}`);
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toContain("/showcase/partner/enter?failed=1");
     expect(res.headers.get("set-cookie")).toBeNull();
     expect(enter).toHaveBeenCalledTimes(1);
+    // A body over 1 KB is never read as a link, whatever its headers say.
+    const big = await post(`t=${"A".repeat(5000)}`);
+    expect(big.headers.get("location")).toContain("failed=1");
+    expect(enter).toHaveBeenLastCalledWith(null);
   });
   it("is never used by the page that a scanner fetches", () => {
     const here = dirname(fileURLToPath(import.meta.url));
