@@ -127,6 +127,33 @@ describe("a pattern too faint to read year on year", () => {
   });
 });
 
+describe("a claim on a pattern too faint to read year on year needs the year-on-year reading to back it (`backed`)", () => {
+  // Each series is 30 months before the date and 3 since, found by a search over seeded series (the reading of each part printed beside it):
+  // the first has all four parts, each of the others is short of exactly one. Removing any one part from `backed` turns that series true.
+  const at = (values: number[]) => ok(afterDate(series(values), "month", monthStart(30)));
+  const backed = [55, 54, 50, 49, 47, 43, 45, 45, 46, 49, 52, 55, 55, 54, 55, 54, 52, 50, 47, 47, 48, 50, 53, 53, 54, 53, 51, 45, 46, 46, 50, 51, 52];
+  const shortOfHalf = [52, 52, 53, 52, 52, 48, 47, 45, 40, 46, 48, 55, 54, 60, 59, 51, 48, 43, 44, 46, 43, 47, 48, 46, 57, 58, 49, 55, 52, 49, 44, 42, 40];
+  const wrongSign = [52, 44, 46, 46, 54, 50, 50, 53, 59, 47, 50, 42, 45, 44, 44, 50, 48, 54, 56, 55, 54, 54, 50, 46, 42, 48, 49, 51, 53, 53, 54, 52, 54];
+  const carriesOver = [48, 50, 52, 51, 50, 49, 46, 47, 45, 47, 48, 51, 52, 54, 57, 56, 55, 54, 54, 53, 52, 51, 53, 55, 56, 57, 57, 56, 55, 52, 49, 48, 44];
+  const straightLine = [...Array.from({ length: 30 }, (_, i) => 50 + i), 81, 82, 83];
+  it("holds where the year-on-year reading points the same way, clears half its range, is not a straight line and does not carry over", () => {
+    const got = at(backed);
+    expect([got.yearly, got.backed]).toEqual([false, true]);
+  });
+  it("does not hold where the year-on-year gap is no further from 0 than half its range", () => {
+    expect([at(shortOfHalf).yearly, at(shortOfHalf).backed]).toEqual([false, false]);
+  });
+  it("does not hold where the year-on-year gap points the other way from the plain line's", () => {
+    expect([at(wrongSign).yearly, at(wrongSign).backed]).toEqual([false, false]);
+  });
+  it("does not hold where the misses of the year-on-year line carry over from one period to the next", () => {
+    expect([at(carriesOver).yearly, at(carriesOver).backed]).toEqual([false, false]);
+  });
+  it("does not hold where the year-on-year changes before the date lie exactly on a straight line (nothing to judge a miss by)", () => {
+    expect([at(straightLine).yearly, at(straightLine).backed]).toEqual([false, false]);
+  });
+});
+
 describe("the words of a Takeaway read year on year, or short of history", () => {
   const pattern = [-5, -8, -4, 0, 2, 0, -6, -3, 2, 3, 10, 40];
   const wobble = [0.3, -0.2, 0.5, -0.4, 0.1, 0.6, -0.5, 0.2, -0.1, 0.4, -0.3, 0.2, -0.6, 0.1, 0.3];
