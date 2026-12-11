@@ -119,3 +119,19 @@ describe("the words", () => {
     }
   });
 });
+
+describe("the table over time", () => {
+  const at = (period: string, ...values: (number | null)[]) => peerStandingOf(values.map((v, i) => peer(String.fromCharCode(65 + i), v, { period })));
+  const over = (earlier: { period: string; result: ReturnType<typeof at> }[]) =>
+    standingTakeaway(at("2026-07-01", 5, 3, 9), NRR, "quarter", ctx, earlier).numbers.filter((n) => n.label.endsWith(", by period"));
+  it("says each peer's place in the chosen period and the ones before, and leaves a missing value and a thin period as they are", () => {
+    const rows = over([{ period: "2026-04-01", result: at("2026-04-01", 7, null, 1, 2) }, { period: "2026-01-01", result: at("2026-01-01", 1, null, null) }, { period: "2025-10-01", result: at("2025-10-01", 4, 4, 4) }]);
+    expect(rows.map((r) => r.label)).toEqual(["C, by period", "A, by period", "B, by period"]);
+    const b = rows.find((r) => r.label.startsWith("B"))!.text.split("; ");
+    expect(b).toEqual(["Q3 2026: 3rd of 3", "Q2 2026: no value", "Q1 2026: too few values to compare", "Q4 2025: shares 1st of 3"]);
+  });
+  it("adds nothing without earlier periods, and none of it names an id", () => {
+    expect(over([])).toEqual([]);
+    expect(JSON.stringify(over([{ period: "2026-04-01", result: at("2026-04-01", 7, 8, 1) }]))).not.toContain("id-");
+  });
+});

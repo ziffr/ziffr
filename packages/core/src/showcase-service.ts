@@ -18,12 +18,23 @@ export type ShowcaseServiceActor = InstallationActor & {
   partnerId?: string | null;
   /** Set only by `showcaseKeyActor` (showcase-keys.ts) for a person who comes with a Showcase Key: the key's scopes, the one
    * Showcase it is limited to, and that it is a key (which may make no key and manage no person). Never taken from a request. */
-  viaKey?: { scopes: string[]; onlyShowcase: string | null };
+  viaKey?: { scopes: string[]; onlyShowcase: string | null; keyId?: string };
+  /** Set only by `partnerSessionActor` (showcase-partner-signin.ts): the actor of a Partner link session, never taken from a request. */
+  viaSession?: true;
 };
 /** A Showcase Partner as its Admins and the Installation's Admins see it. */
 export type ShowcasePartner = { id: string; slug: string; name: string; status: "active" | "suspended"; maxShowcases: number };
 /** A Showcase's record: whose it is is not shown, since only its Partner's people read it. */
-export type ShowcaseRecord = { name: string; state: string; bundleDigest: string | null; expiresAt: string; buildDay: string | null; runnerVersion: number | null; createdAt: string };
+export type ShowcaseRecord = {
+  name: string; state: string; bundleDigest: string | null; expiresAt: string; buildDay: string | null; runnerVersion: number | null; createdAt: string;
+  /** The line a Builder reads in the last seven days before the Showcase ends (decision 24); null before that. */
+  warning: string | null;
+  /** Why the Showcase "needs attention" (its file no longer passes the check); null when it does not. */
+  attention: string | null;
+  /** When the Showcase was last reset, and what that did (decision 26). */
+  lastResetAt: string | null;
+  lastReset: { workspaces?: { built: number; rebuilt: number; unchanged: number }; seconds?: number } | null;
+};
 /** What a person is for a Partner. */
 export type ShowcaseRole = "admin" | "builder";
 
@@ -114,11 +125,24 @@ async function gate(actor: ShowcaseServiceActor, need: ShowcaseRole, scope?: "sh
   return r;
 }
 
+/** The warning line for a Showcase ending at `expiresAt`: from seven days before, and again from one day before, in plain words. No
+ * email carries it (decision 24): `status`, `list`, the CLI and the Partner's screen do. */
+export function expiryWarning(expiresAt: string, now: Date = new Date()): string | null {
+  const left = new Date(expiresAt).getTime() - now.getTime();
+  const day = 86_400_000;
+  if (!Number.isFinite(left) || left > 7 * day) return null;
+  if (left <= 0) return "This Showcase has ended and is being taken down. Build it again from your folder.";
+  const days = Math.ceil(left / day);
+  return days <= 1 ? "This Showcase ends within a day. Extend it now, or build it again from your folder afterwards." : `This Showcase ends in ${days} days. Extend it, or build it again from your folder afterwards.`;
+}
+
 const asRecord = (r: Record<string, unknown>): ShowcaseRecord => ({
   name: r.name as string, state: r.state as string, bundleDigest: (r.bundle_digest as string | null) ?? null, expiresAt: r.expires_at as string,
   buildDay: (r.build_day as string | null) ?? null, runnerVersion: (r.runner_version as number | null) ?? null, createdAt: r.created_at as string,
+  warning: expiryWarning(r.expires_at as string), attention: (r.attention as string | null) ?? null,
+  lastResetAt: (r.last_reset_at as string | null) ?? null, lastReset: (r.reset_report as ShowcaseRecord["lastReset"]) ?? null,
 });
-const COLUMNS = "name, state, bundle_digest, expires_at, build_day, runner_version, created_at";
+const COLUMNS = "name, state, bundle_digest, expires_at, build_day, runner_version, created_at, attention, last_reset_at, reset_report";
 
 function checkedName(name: unknown): string {
   if (typeof name !== "string" || !NAME.test(name)) throw new Refused("A Showcase's name is lower-case letters, digits and hyphens, starting with a letter.");
@@ -157,13 +181,18 @@ function plainRefusal(error: { message?: string } | null | undefined): string | 
   return null;
 }
 
-/** Suspends or restores a Partner (an Installation Admin only). Its Showcases stay; nothing is built, changed or listed for it meanwhile.
- * The implicit Partner of a self-hosted Installation is never suspended: the Installation Admin is its only person. */
-export async function suspendPartner(actor: InstallationActor, partnerId: string, suspended: boolean): Promise<void> {
+/** The common start of the operations on one Partner: a person (never a key), the service on, an Installation Admin, a well-formed id. */
+async function assertPartnerAdmin(actor: InstallationActor, partnerId: string): Promise<void> {
   if ((actor as { viaKey?: unknown } | null)?.viaKey) throw new Refused("A key does not manage Partners.");
   await switchedOn();
   await assertInstallationAdmin(actor);
   if (typeof partnerId !== "string" || !UUID.test(partnerId)) throw new Refused("No such Partner.");
+}
+
+/** Suspends or restores a Partner (an Installation Admin only). Its Showcases stay; nothing is built, changed or listed for it meanwhile.
+ * The implicit Partner of a self-hosted Installation is never suspended: the Installation Admin is its only person. */
+export async function suspendPartner(actor: InstallationActor, partnerId: string, suspended: boolean): Promise<void> {
+  await assertPartnerAdmin(actor, partnerId);
   const { data: current } = await db().from("showcase_partners").select("slug").eq("id", partnerId).maybeSingle();
   if (current?.slug === IMPLICIT_PARTNER_SLUG) throw new Refused("This Partner stays active.");
   const { data, error } = await db().from("showcase_partners").update({ status: suspended ? "suspended" : "active" }).eq("id", partnerId).select("slug").maybeSingle();
@@ -175,10 +204,7 @@ export async function suspendPartner(actor: InstallationActor, partnerId: string
  * deleted: the database refuses while a Showcase record, a Workspace, an Organisation or a visit still carries the Partner's slug,
  * so a later Partner cannot inherit them. The slug stays reserved. The staff Partner and the implicit Partner are never deleted. */
 export async function deletePartner(actor: InstallationActor, partnerId: string): Promise<{ showcases: number }> {
-  if ((actor as { viaKey?: unknown } | null)?.viaKey) throw new Refused("A key does not manage Partners.");
-  await switchedOn();
-  await assertInstallationAdmin(actor);
-  if (typeof partnerId !== "string" || !UUID.test(partnerId)) throw new Refused("No such Partner.");
+  await assertPartnerAdmin(actor, partnerId);
   const { data: partner } = await db().from("showcase_partners").select("slug").eq("id", partnerId).maybeSingle();
   if (!partner) throw new Refused("No such Partner.");
   if (partner.slug === STAFF_PARTNER_SLUG || partner.slug === IMPLICIT_PARTNER_SLUG) throw new Refused("This Partner stays.");

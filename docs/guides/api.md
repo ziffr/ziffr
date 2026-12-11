@@ -296,6 +296,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF475` | A Total adds up at most 50 Metrics |
 | `ZF476` | Only the owner changes what an open Total adds up; Only the owner opens a Total |
 | `ZF480` | A period keeps at most 50 notes |
+| `ZF481` | The allowed range changed while the targets were being saved |
 | `ZF490` | An Offer stays inside one Organisation; An Offer stays inside one Showcase; The demo takes no part in an Offer; This Workspace does not accept Offers |
 | `ZF491` | The Metric is not the source Workspace's |
 | `ZF492` | A withdrawn Offer does not change; An Offer is never moved to another Metric or Workspace; An Offer keeps the person who made it, or none |
@@ -305,6 +306,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF496` | This Offer does not allow sending the Metric outside the Workspace members |
 | `ZF497` | A canvas row on an Offered Metric is never moved; No live Offer of this Metric to this Workspace; Only a member of the Workspace keeps an Offered Metric on a canvas; The demo takes no part in an Offer |
 | `ZF498` | A pair with an Offered Metric has one Metric of its own Workspace; A pair with an Offered Metric is never moved; No live Offer of this Metric to this Workspace |
+| `ZF499` | A published view does not change; withdraw it and publish a new one; A withdrawn view does not change; Not a view; Too few |
 | `ZF4A1` | installation_announcements_cap |
 | `ZF4A2` | workspace_announcements_cap |
 | `ZF4A3` | workspace_announcements_move |
@@ -320,8 +322,8 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF4Q1` | This person has the most Pack Drafts one may have |
 | `ZF4Q2` | This person may have no Pack Draft in this Workspace |
 | `ZF4S0` | showcase_mark_is_fixed |
-| `ZF4S1` | showcase_id_in_use; showcase_last_admin; showcase_link_minutes; showcase_name_too_long; showcase_not_torn_down; showcase_owner_is_fixed; showcase_partner_not_empty; showcase_partner_slug_is_fixed; showcase_partner_slug_reserved; showcase_person_unknown; showcase_quota; showcase_too_many_links; showcase_workspace_unknown |
-| `ZF4S2` | showcase_build_quota; showcase_gone; showcase_job_active; showcase_job_gone; showcase_partner_quota; showcase_total_quota; showcase_upload_quota |
+| `ZF4S1` | showcase_id_in_use; showcase_last_admin; showcase_link_minutes; showcase_name_too_long; showcase_not_torn_down; showcase_owner_is_fixed; showcase_partner_not_empty; showcase_partner_person_unknown; showcase_partner_slug_is_fixed; showcase_partner_slug_reserved; showcase_person_unknown; showcase_quota; showcase_too_many_links; showcase_workspace_unknown |
+| `ZF4S2` | showcase_build_quota; showcase_gone; showcase_job_active; showcase_job_gone; showcase_nightly_busy; showcase_partner_quota; showcase_total_quota; showcase_upload_quota; showcase_version_state |
 | `ZF538` | Too many open Share Proposals. |
 | `ZF539` | Too many Share Proposals today. |
 <!-- /generated:refusal-codes -->

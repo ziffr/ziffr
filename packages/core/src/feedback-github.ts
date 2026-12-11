@@ -4,6 +4,7 @@
 // ever sent in the Authorization header to api.github.com; it is never logged, put in an error or returned. An error
 // carries a status and a fixed phrase, never GitHub's answer (which can repeat what was sent).
 import { isRelayedReply, markerFor, type GithubPost } from "./feedback-bridge";
+import { refuseWayOutInShowcaseOnly } from "./showcase-switch";
 
 /** Where a post ended up. */
 export type GithubPlace = { kind: "issue" | "discussion"; number: number; url: string };
@@ -55,7 +56,7 @@ export function feedbackGithubConfig(env: Record<string, string | undefined> = p
 type Fetch = typeof fetch;
 
 /** The real client: `fetchImpl` is only for tests of this file. */
-export function githubClient(config: FeedbackGithubConfig, fetchImpl: Fetch = fetch): GithubClient & GithubCommentClient {
+export function githubClient(config: FeedbackGithubConfig, fetchImpl: Fetch = ((...args: Parameters<Fetch>) => { refuseWayOutInShowcaseOnly(); return fetch(...args); }) as Fetch): GithubClient & GithubCommentClient {
   const headers = { authorization: `Bearer ${config.token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "content-type": "application/json", "user-agent": "ziffr-feedback-bridge" };
   let repositoryId: string | null = null;
   async function call(path: string, body?: unknown): Promise<unknown> {

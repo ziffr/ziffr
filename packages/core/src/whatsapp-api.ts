@@ -2,6 +2,7 @@
 // through here, to https://graph.facebook.com at a pinned version, or to ZIFFR_WHATSAPP_API_URL for tests, never to an
 // address taken from data: the path is made of segments that are checked one by one. Meta's own words in an error are
 // not kept: they may name people, numbers or settings. Ziffr says in plain words what to fix instead.
+import { refuseWayOutInShowcaseOnly } from "./showcase-switch";
 
 /** The Graph API version Ziffr talks to; check Meta's current one before changing it. */
 export const GRAPH_VERSION = "v27.0";
@@ -41,6 +42,7 @@ export type GraphOptions = { token?: string; query?: Record<string, string | und
  * and underscores only, so that nothing from outside can change where the call goes. Waits at most ten seconds and
  * throws a WhatsAppError, with plain words, for anything but success. */
 export async function callGraph(method: "GET" | "POST" | "DELETE", path: string[], options: GraphOptions = {}): Promise<Record<string, unknown>> {
+  refuseWayOutInShowcaseOnly();
   if (!path.length || path.some((s) => !/^[A-Za-z0-9_]{1,64}$/.test(s))) throw new WhatsAppError("That is not an address Ziffr may call.", 0);
   const url = new URL(`${graphBase()}/${path.join("/")}`);
   for (const [k, v] of Object.entries(options.query ?? {})) if (v !== undefined) url.searchParams.set(k, v);

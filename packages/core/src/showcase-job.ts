@@ -15,6 +15,7 @@ import { db } from "./db";
 import { checkBundleBytes } from "./showcase-api";
 import { applyWorkspace, finishApply, RUNNER_VERSION, teardownSome, verifyShowcase, type ShowcaseWorkspaceReport } from "./showcase-runner";
 import { showcaseRunnerActor } from "./showcase-runner-actor";
+import { liveVersionDigest, recordShowcaseVersion } from "./showcase-versions";
 import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
 import type { ExpandedShowcase } from "@ziffr/showcase";
 import type { CompileContext } from "./showcase-compile";
@@ -57,7 +58,7 @@ async function bounded<T>(work: Promise<T>, ms: number): Promise<T> {
 }
 
 /** The stored file of a Showcase (for the Partner's own reads of it too), checked again as `check` checks it: a file that no longer passes (a newer check) builds nothing. */
-export async function storedFile(showcaseUuid: string): Promise<{ file: ExpandedShowcase; files: ReadonlyMap<string, Uint8Array>; digest: string }> {
+export async function storedFile(showcaseUuid: string): Promise<{ file: ExpandedShowcase; files: ReadonlyMap<string, Uint8Array>; digest: string; bytes: Uint8Array; type: string }> {
   const { data, error } = await db().from("showcase_bundles").select("bytes, content_type, digest").eq("showcase_uuid", showcaseUuid).maybeSingle();
   if (error) throw new Error("The stored file could not be read.");
   if (!data) throw new ShowcaseRefused("This Showcase has no file to build from. Upload the Showcase File first.");
@@ -65,7 +66,7 @@ export async function storedFile(showcaseUuid: string): Promise<{ file: Expanded
   const bytes = new Uint8Array(Buffer.from(hex.startsWith("\\x") ? hex.slice(2) : hex, "hex"));
   const checked = checkBundleBytes(bytes, data.content_type as string);
   if (!checked.ok || !checked.expanded || !checked.files) throw new ShowcaseRefused("The stored file does not pass the check any more. Fix it and upload it again.");
-  return { file: checked.expanded, files: checked.files, digest: data.digest as string };
+  return { file: checked.expanded, files: checked.files, digest: data.digest as string, bytes, type: data.content_type as string };
 }
 
 /** "N of M requirements built" for a file with a brief: a requirement counts as built when the coverage map points at results
@@ -109,6 +110,15 @@ async function step(job: Claimed, opts: TickOptions, deadline: number): Promise<
   // The time is up for this call: nothing more is written (its job is failed once this work has really ended).
   const late = () => { if (Date.now() > deadline) throw new StepTooSlow(); };
 
+  if (kind === "reset" && job.cursor === null) {
+    // A reset takes everything down first, so the stored file is checked BEFORE that: one a newer check rejects leaves the live
+    // Showcase as it is, marked `needs attention` with the reason (decision 26), and the job fails in plain words.
+    try { await storedFile(job.showcase_uuid); } catch (e) {
+      if (e instanceof ShowcaseRefused) await db().from("showcases").update({ state: "needs_attention", attention: clip(e.message, 300) }).eq("id", job.showcase_uuid).eq("state", "ready");
+      throw e;
+    }
+  }
+
   if (cursor.phase === "teardown") {
     late();
     const { left } = await teardownSome(actor, job.showcase_id, opts.teardownPerStep ?? TEAR_PER_STEP, () => Date.now() > deadline);
@@ -122,12 +132,18 @@ async function step(job: Claimed, opts: TickOptions, deadline: number): Promise<
   if (cursor.phase === "remove") {
     // The record goes only now, after the teardown: a Showcase that still has Workspaces or an Organisation is refused by the database.
     late();
+    // What a visitor or a Builder made for this Showcase goes first: Access Words, sessions, sign-in links and the visit log carry only its id (no
+    // foreign key), so the record's deletion would leave them behind. The bundle and the jobs go with the record.
+    for (const table of ["showcase_visit_sessions", "showcase_visit_links", "showcase_access_words", "showcase_visit_log"]) {
+      const { error: gone } = await db().from(table).delete().eq("showcase_id", job.showcase_id);
+      if (gone) throw new ShowcaseRefused("What visitors had for this Showcase could not be removed, so its record is kept. Queue the delete again.");
+    }
     const { error } = await db().from("showcases").delete().eq("id", job.showcase_uuid);
     if (error) throw new ShowcaseRefused("The Showcase still has something built, so its record is kept. Queue the delete again.");
     return { cursor: null, progress: { done: 1, total: 1, step: "Deleted" }, finished: { state: "done", report: { deleted: true } } };
   }
 
-  const { file, files, digest } = await storedFile(job.showcase_uuid);
+  const { file, files, digest, bytes, type } = await storedFile(job.showcase_uuid);
   const ctx: CompileContext = { now: new Date(`${cursor.day}T12:00:00Z`), readFile: (p) => files.get(p) };
   const n = file.workspaces.length;
   const extra = kind === "reset" ? 1 : 0;
@@ -164,9 +180,20 @@ async function step(job: Claimed, opts: TickOptions, deadline: number): Promise<
   // finish: the Offers, the offered widgets and the read-back that must equal the file.
   late();
   const report = await finishApply(actor, job.showcase_id, file, ctx, cursor.reports);
-  await setShowcase(job.showcase_uuid, { state: "ready", built_digest: digest, build_day: cursor.day, runner_version: RUNNER_VERSION });
+  await setShowcase(job.showcase_uuid, { state: "ready", built_digest: digest, build_day: cursor.day, runner_version: RUNNER_VERSION, attention: null });
   const counts = { built: 0, rebuilt: 0, unchanged: 0 };
   for (const w of report.workspaces) counts[w.action]++;
+  // An apply of a file that is not the live Version's is a new Showcase Version; the same file again (a new day's rebuild) is not,
+  // and a reset is never one (spec 0102 decision 15).
+  if (kind === "apply" && (await liveVersionDigest(job.showcase_uuid)) !== digest) {
+    try {
+      const { data: made } = await db().from("showcase_jobs").select("created_by").eq("id", job.job_id).maybeSingle();
+      await recordShowcaseVersion(actor, { showcaseUuid: job.showcase_uuid, digest, runnerVersion: RUNNER_VERSION, file, type, bytes, state: "live", result: { workspaces: counts, offers: report.offers }, by: (made?.created_by as string | null) ?? null });
+    } catch (e) {
+      // The Showcase is built and ready: a history that could not be written must not turn a working build into a failed one.
+      console.error(`Showcase job ${job.job_id}: the Showcase Version was not recorded:`, e instanceof Error ? e.message : "unknown");
+    }
+  }
   return { cursor: null, progress: { done: extra + n + 1, total: extra + n + 1, step: "Built" }, finished: { state: "done", report: { workspaces: counts, offers: report.offers, todo: report.todo.slice(0, 20).map((t) => clip(t, 300)), coverage: coverageLine(file, true) } } };
 }
 
@@ -188,9 +215,19 @@ export async function showcaseJobTick(opts: TickOptions = {}): Promise<TickResul
   const fail = async (e: unknown) => {
     console.error(`Showcase job ${claimed.job_id} (${claimed.kind}) failed:`, e instanceof Error ? e.message : "unknown");
     const words = plainError(e);
+    // The file of a failed apply is read before the job is marked failed: once it is, a new upload may be queued and replace it.
+    const stored = claimed.kind === "apply" ? await storedFile(claimed.showcase_uuid).catch(() => null) : null;
     const { data: held } = await mine().update({ state: "failed", error: words, finished_at: new Date().toISOString(), lease_until: null, lease_token: null, heartbeat_at: new Date().toISOString() }).eq("id", claimed.job_id).eq("lease_token", claimed.lease_token).select("id");
     // A Showcase whose build failed says so; one whose delete failed stays as it was. Only if this call still held the job.
-    if ((held ?? []).length > 0 && (claimed.kind === "apply" || claimed.kind === "reset")) await db().from("showcases").update({ state: "failed" }).eq("id", claimed.showcase_uuid);
+    if ((held ?? []).length > 0 && (claimed.kind === "apply" || claimed.kind === "reset")) await db().from("showcases").update({ state: "failed" }).eq("id", claimed.showcase_uuid).neq("state", "needs_attention");
+    // A failed apply is kept in the history too, with its words (spec 0102 decision 15); the live Version stays as it was.
+    if ((held ?? []).length > 0 && stored) {
+      try {
+        const f = stored;
+        const { data: made } = await db().from("showcase_jobs").select("created_by").eq("id", claimed.job_id).maybeSingle();
+        await recordShowcaseVersion(await showcaseRunnerActor(), { showcaseUuid: claimed.showcase_uuid, digest: f.digest, runnerVersion: RUNNER_VERSION, file: f.file, type: f.type, bytes: f.bytes, state: "failed", result: { error: words }, by: (made?.created_by as string | null) ?? null });
+      } catch { /* the history is a help; a failure to write it must not hide the build's own failure */ }
+    }
     return words;
   };
   const ms = opts.stepMs ?? STEP_MS;
@@ -214,6 +251,13 @@ export async function showcaseJobTick(opts: TickOptions = {}): Promise<TickResul
   if (outcome.finished) {
     // A delete job outlives the record it belongs to (the job keeps the name; the claim also ends such a job if this call died first).
     await db().from("showcase_jobs").update({ state: outcome.finished.state, progress: outcome.progress, cursor: null, report: outcome.finished.report, finished_at: now, heartbeat_at: now, lease_until: null, lease_token: null }).eq("id", claimed.job_id).eq("lease_token", claimed.lease_token);
+    // A reset that ended keeps its report on the Showcase: what was rebuilt and how long it took (decision 26), for its status.
+    if (claimed.kind === "reset" && outcome.finished.state === "done") {
+      const { data: j } = await db().from("showcase_jobs").select("started_at").eq("id", claimed.job_id).maybeSingle();
+      const rep = outcome.finished.report as { workspaces?: unknown } | null;
+      const seconds = j?.started_at ? Math.max(0, Math.round((Date.now() - new Date(j.started_at as string).getTime()) / 1000)) : null;
+      await db().from("showcases").update({ last_reset_at: now, reset_report: { workspaces: rep?.workspaces ?? null, seconds }, nightly_skips: 0 }).eq("id", claimed.showcase_uuid);
+    }
     return { ran: true, kind: claimed.kind, state: outcome.finished.state, ...outcome.progress };
   }
   await db().from("showcase_jobs").update({ progress: outcome.progress, cursor: outcome.cursor, heartbeat_at: now, lease_until: null, lease_token: null }).eq("id", claimed.job_id).eq("lease_token", claimed.lease_token);
