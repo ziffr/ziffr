@@ -435,6 +435,11 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `revokeAccessWord` (showcase-word.ts): a command-line step for Installation Admins (`pnpm showcase revoke-word`), never an API route
 - `issueAccessWord` (showcase-word.ts): made only through the Showcase API (`POST /api/showcase/v1/showcases/{name}/words`, showcase-word-api.ts) or the command line, after the caller's role and the Showcase's owner are checked
 - `endAccessWord` (showcase-word.ts): revoked only through the Showcase API (`DELETE /api/showcase/v1/showcases/{name}/words/{id}`) or the command line, after the caller's role and the Showcase's owner are checked
+- `issuePartnerSignIn` (showcase-partner-signin.ts): made only by `makeOwnPartnerSignIn` or the operator command, never from a request's own person; the person and Partner are checked again in the database
+- `makeOwnPartnerSignIn` (showcase-partner-signin.ts): made only through the Showcase API (`POST /api/showcase/v1/login`), for the key's own person, after the role and the key's scopes are checked
+- `enterPartnerScreen` (showcase-partner-signin.ts): uses a one-time link, only from the post of the Partner's sign-in page (`/showcase/partner/enter/go`), never an API route
+- `partnerSessionOf` (showcase-partner-signin.ts): the Partner's screen asks who a cookie's session is (spec 0101 ticket 13); a session read, which no API route reaches
+- `leavePartnerScreen` (showcase-partner-signin.ts): signs out of the Partner's screen from its own post (`/showcase/partner/leave`), never an API route
 - `issueShowcaseLink` (showcase-visit.ts): made only through the Showcase API (`POST /api/showcase/v1/showcases/{name}/links`) or the command line, after the caller's role and the Showcase's owner are checked
 - `makeShowcaseLink` (showcase-visit.ts): a command-line step for Installation Admins (`pnpm showcase signin`), never an API route
 - `installLicense` (license.ts): the License page in the Installation admin area (spec 0087); an Installation Admin uploads the file, no program does
