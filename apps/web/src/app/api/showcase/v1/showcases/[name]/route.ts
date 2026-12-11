@@ -36,5 +36,6 @@ export const PATCH = showcaseRoute<Ctx>("showcase:build", async (actor, req, ctx
   if (!body) return showcaseError(400, "body_too_big", "The body is larger than it may be.");
   let days: unknown;
   try { days = (JSON.parse(new TextDecoder().decode(body)) as { extendDays?: unknown }).extendDays; } catch { return showcaseError(400, "bad_body", "The body is JSON like {\"extendDays\": 30}."); }
-  return showcaseJson({ showcase: await extendShowcase(actor, name, days as number) });
+  if (typeof days !== "number" || !Number.isInteger(days) || days < 1 || days > 60) return showcaseError(400, "bad_body", "extendDays is a whole number from 1 to 60.");
+  return showcaseJson({ showcase: await extendShowcase(actor, name, days) });
 });

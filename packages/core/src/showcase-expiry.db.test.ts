@@ -9,7 +9,7 @@ import { db } from "./db";
 import { showcasePartners } from "./test/showcase-fixtures";
 import { queueShowcaseJob, uploadShowcase } from "./showcase-upload";
 import { createShowcase, getShowcase, showcaseIdForRunner } from "./showcase-service";
-import { extendShowcase, showcaseScheduleTick } from "./showcase-expiry";
+import { deleteBackoffMs, extendShowcase, showcaseScheduleTick } from "./showcase-expiry";
 import { showcaseJobTick } from "./showcase-job";
 import { teardownShowcase } from "./showcase-runner";
 import { showcaseRunnerActor } from "./showcase-runner-actor";
@@ -98,6 +98,25 @@ describe("extending a Showcase", () => {
 });
 
 describe("a Showcase past its expiry", () => {
+  it("waits longer after each failed delete, up to a day", () => {
+    expect([0, 1, 2, 3].map(deleteBackoffMs)).toEqual([600_000, 1_200_000, 2_400_000, 4_800_000]);
+    expect(deleteBackoffMs(40)).toBe(86_400_000);
+  });
+  it("does not queue a second delete while one is going, and backs off after a failed one", async () => {
+    await createShowcase(A(), "stuck");
+    const u = (await row("stuck"))!;
+    await db().from("showcases").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("id", u.id);
+    const j = await db().from("showcase_jobs").insert({ showcase_uuid: u.id, partner_id: fx.A.id, kind: "delete", state: "failed", finished_at: new Date().toISOString(), created_by: null }).select("id").single();
+    expect(j.error).toBeNull();
+    await showcaseScheduleTick();
+    expect((await jobsOf(u.id as string)).filter((x) => x.kind === "delete")).toHaveLength(1);
+    await db().from("showcase_jobs").update({ created_at: new Date(Date.now() - 3_600_000).toISOString() }).eq("showcase_uuid", u.id);
+    await showcaseScheduleTick();
+    expect((await jobsOf(u.id as string)).filter((x) => x.kind === "delete").length).toBeGreaterThanOrEqual(2);
+    await db().from("showcase_jobs").delete().eq("showcase_uuid", u.id);
+    await db().from("showcases").delete().eq("id", u.id);
+  }, 60_000);
+
   it("is taken down with its Workspaces, stored file, Access Words, sessions and jobs, and nothing else of the Partner is touched", async () => {
     await built("gone");
     await built("stays");
@@ -191,6 +210,31 @@ describe("the nightly reset", () => {
     expect(await workspacesOf("old")).toBe(1);
     expect((await getShowcase(A(), "old")).state).toBe("needs_attention");
   }, 180_000);
+
+  it("goes on to the next Partner when the first one's due Showcase has a job going, and waits while a person's reset runs", async () => {
+    await built("starve-a");
+    await createShowcase(fx.B.admin, "starve-b");
+    await uploadShowcase(fx.B.admin, "starve-b", json(file("starve-b")), "application/json");
+    await queueShowcaseJob(fx.B.admin, "starve-b", "apply");
+    await drainAll();
+    const bRow = (await db().from("showcases").select("*").eq("name", "starve-b").eq("partner_id", fx.B.id).single()).data!;
+    expect(bRow.state).toBe("ready");
+    for (const id of [fx.A.id, fx.B.id]) await db().from("showcases").update({ nightly_day: "2999-01-01" }).eq("partner_id", id);
+    await db().from("showcases").update({ nightly_day: null, nightly_skips: 0, nightly_not_before: null }).in("name", ["starve-a", "starve-b"]);
+    const a = (await row("starve-a"))!;
+    // A's Showcase has a job going (a check), so the nightly reset cannot queue it; B's must still get its turn.
+    await db().from("showcase_jobs").insert({ showcase_uuid: a.id, partner_id: fx.A.id, kind: "verify", created_by: null });
+    expect(await showcaseScheduleTick()).toMatchObject({ reset: 1 });
+    expect((await jobsOf(bRow.id as string)).filter((j) => j.kind === "reset")).toHaveLength(1);
+    expect((await jobsOf(a.id as string)).filter((j) => j.kind === "reset")).toHaveLength(0);
+    // A reset a person asked for counts like any: while it is queued, no nightly reset is queued.
+    await db().from("showcases").update({ nightly_day: null }).eq("id", a.id);
+    await db().from("showcase_jobs").update({ state: "cancelled", finished_at: new Date().toISOString() }).eq("showcase_uuid", a.id);
+    expect((await showcaseScheduleTick()).reset).toBe(0);
+    await drainAll();
+    expect((await showcaseScheduleTick()).reset).toBe(1);
+    await drainAll();
+  }, 240_000);
 
   it("does nothing outside the window and for a suspended Partner", async () => {
     await built("late");

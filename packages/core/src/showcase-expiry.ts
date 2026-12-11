@@ -90,19 +90,26 @@ export async function showcaseScheduleTick(now: Date = new Date()): Promise<Sche
   return result;
 }
 
-const queueJob = (showcase: string, kind: "reset" | "delete", maxWorkspaces: number) =>
+const queueJob = (showcase: string, kind: "delete", maxWorkspaces: number) =>
   // The builds an hour of a Partner are for what its people ask for: the scheduler's own jobs are not counted against it (the
   // Installation's Workspace cap still is).
   db().rpc("showcase_job_queue", { p_showcase: showcase, p_kind: kind, p_by: null, p_builds_per_hour: 1_000_000, p_max_workspaces: maxWorkspaces, p_max_total: SHOWCASE_WORKSPACES_TOTAL });
 
-/** Queues the delete job of every Showcase past its expiry (its Partner may be suspended: an expiry is an expiry). A delete tried
- * in the last ten minutes is not queued again, so one that keeps failing does not fill the table. */
+/** How long a Showcase waits for its next delete after `failed` failed ones: ten minutes, doubling, at most a day. */
+export const deleteBackoffMs = (failed: number): number => Math.min(600_000 * 2 ** Math.min(failed, 8), DAY_MS);
+
+/** Queues the delete job of every Showcase past its expiry, the oldest first (its Partner may be suspended: an expiry is an
+ * expiry). One that has a job going is left alone, and one whose deletes keep failing is tried at growing gaps (10 minutes, 20, 40
+ * ... at most a day), so it does not fill the table for 30 days. */
 async function queueExpired(now: Date): Promise<number> {
-  const { data } = await db().from("showcases").select("id, partner_id, showcase_partners(max_workspaces)").lte("expires_at", now.toISOString()).limit(20);
+  const { data } = await db().from("showcases").select("id, partner_id, showcase_partners(max_workspaces)").lte("expires_at", now.toISOString()).order("expires_at", { ascending: true }).limit(100);
   let n = 0;
   for (const s of data ?? []) {
-    const { count } = await db().from("showcase_jobs").select("id", { count: "exact", head: true }).eq("showcase_uuid", s.id as string).eq("kind", "delete").gt("created_at", new Date(now.getTime() - 600_000).toISOString());
-    if ((count ?? 0) > 0) continue;
+    if (n >= 20) break;
+    const { data: jobs } = await db().from("showcase_jobs").select("state, created_at").eq("showcase_uuid", s.id as string).eq("kind", "delete").order("created_at", { ascending: false }).limit(12);
+    const list = jobs ?? [];
+    if (list.some((j) => j.state === "queued" || j.state === "running")) continue;
+    if (list[0] && now.getTime() - new Date(list[0].created_at as string).getTime() < deleteBackoffMs(list.filter((j) => j.state === "failed").length)) continue;
     const cap = (s.showcase_partners as unknown as { max_workspaces: number } | null)?.max_workspaces ?? 0;
     const { error } = await queueJob(s.id as string, "delete", cap);
     if (!error) n++;
@@ -128,14 +135,16 @@ async function storedFileStillPasses(showcaseUuid: string): Promise<boolean> {
   return checked.ok && Boolean(checked.expanded);
 }
 
-/** The nightly reset: inside the window after the quiet hour, queues one reset of the first Partner's next due Showcase while no
- * nightly reset is waiting or running. Each Showcase is queued once per local day (`nightly_day`). */
+/** The nightly reset: inside the window after the quiet hour, queues one reset of the next due Showcase, Partners in order of their
+ * name (a Partner with nothing to queue now, for instance every due Showcase has a job going, does not hold the others back), while
+ * no reset (a person's too) is waiting or running; the database checks that under a lock. Each Showcase is queued once per local day (`nightly_day`). */
 async function nightly(now: Date, result: ScheduleResult): Promise<void> {
   const { hour, timeZone } = await showcaseQuietHour();
   const clock = wallClock(now, timeZone);
   if (!inNightlyWindow(clock.hour, hour)) return;
-  // One at a time: the Installation has two slots and the second is left to what Partners ask for. A reset a person queued counts too.
-  const { count: busy } = await db().from("showcase_jobs").select("id", { count: "exact", head: true }).eq("kind", "reset").is("created_by", null).in("state", ["queued", "running"]);
+  // One at a time: the Installation has two slots and the second is left to what Partners ask for. A reset a person queued counts too
+  // (checked again under a lock where the job is queued).
+  const { count: busy } = await db().from("showcase_jobs").select("id", { count: "exact", head: true }).eq("kind", "reset").in("state", ["queued", "running"]);
   if ((busy ?? 0) > 0) return;
   const { data } = await db().from("showcases")
     .select("id, showcase_id, partner_id, name, nightly_skips, showcase_partners!inner(slug, status, max_workspaces)")
@@ -144,9 +153,8 @@ async function nightly(now: Date, result: ScheduleResult): Promise<void> {
     .gt("expires_at", now.toISOString()).eq("showcase_partners.status", "active").limit(500);
   type Row = { id: string; showcase_id: string; partner_id: string; name: string; nightly_skips: number; showcase_partners: { slug: string; status: string; max_workspaces: number } };
   const rows = ((data ?? []) as unknown as Row[]).sort((a, b) => a.showcase_partners.slug.localeCompare(b.showcase_partners.slug) || a.nightly_skips - b.nightly_skips || a.name.localeCompare(b.name));
-  // One Partner after another: only the first Partner's Showcases are looked at in this pass.
-  const first = rows[0]?.partner_id;
-  for (const s of rows.filter((r) => r.partner_id === first)) {
+  // One Partner after another; the next Partner is looked at only when this one had nothing to queue in this pass.
+  for (const s of rows) {
     if (!(await storedFileStillPasses(s.id))) {
       await db().from("showcases").update({ state: "needs_attention", nightly_day: clock.day, attention: "The stored file does not pass the check any more, so the Showcase was left as it is. Fix the file, upload it again and apply it." }).eq("id", s.id).eq("state", "ready");
       result.attention++;
@@ -157,8 +165,10 @@ async function nightly(now: Date, result: ScheduleResult): Promise<void> {
       result.skipped++;
       continue;
     }
-    const { error } = await queueJob(s.id, "reset", s.showcase_partners.max_workspaces);
-    // Another job is still going on this Showcase: try again at the next pass, the day is not used up.
+    const { error } = await db().rpc("showcase_nightly_queue", { p_showcase: s.id, p_max_workspaces: s.showcase_partners.max_workspaces, p_max_total: SHOWCASE_WORKSPACES_TOTAL });
+    // Another reset is going: nothing more this pass. Another job is going on this Showcase: try it again at the next pass (the day
+    // is not used up) and go on to the next one.
+    if (error?.message?.includes("showcase_nightly_busy")) return;
     if (error?.message?.includes("showcase_job_active")) continue;
     await db().from("showcases").update({ nightly_day: clock.day, nightly_skips: 0, nightly_not_before: null }).eq("id", s.id);
     if (error) { console.error(`Showcase ${s.showcase_id}: the nightly reset was not queued.`); continue; }

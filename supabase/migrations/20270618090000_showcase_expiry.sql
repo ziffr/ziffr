@@ -21,7 +21,7 @@ language plpgsql security definer set search_path = public as $$
 #variable_conflict use_column
 begin
   update showcase_visit_sessions s set last_seen_at = now()
-   where s.secret_hash = p_session_hash and (s.last_seen_at is null or s.last_seen_at < now() - interval '1 minute');
+   where s.secret_hash = p_session_hash and s.revoked_at is null and s.expires_at > now() and (s.last_seen_at is null or s.last_seen_at < now() - interval '1 minute');
   return query
   select s.person_id, s.showcase_id, s.expires_at from showcase_visit_sessions s
    where s.secret_hash = p_session_hash and s.revoked_at is null and s.expires_at > now()
@@ -41,3 +41,17 @@ create function showcase_tables_with_owner_columns() returns table (table_name t
 $$;
 revoke all on function showcase_tables_with_owner_columns() from public, anon, authenticated;
 grant execute on function showcase_tables_with_owner_columns() to service_role;
+
+-- 4. The nightly reset queues under one lock: two app instances cannot both see "no reset is going" and fill both job slots. Any
+-- reset counts, one a person asked for too (the Installation has two slots and the second is left to what Partners ask for).
+create function showcase_nightly_queue(p_showcase uuid, p_max_workspaces integer, p_max_total integer)
+returns uuid language plpgsql security definer set search_path = public as $$
+begin
+  perform pg_advisory_xact_lock(hashtext('showcase_nightly_queue'));
+  if exists (select 1 from showcase_jobs where kind = 'reset' and state in ('queued', 'running')) then
+    raise exception using errcode = 'ZF4S2', message = 'showcase_nightly_busy';
+  end if;
+  return showcase_job_queue(p_showcase, 'reset', null, 1000000, p_max_workspaces, p_max_total);
+end $$;
+revoke all on function showcase_nightly_queue(uuid, integer, integer) from public, anon, authenticated;
+grant execute on function showcase_nightly_queue(uuid, integer, integer) to service_role;
