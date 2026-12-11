@@ -1,7 +1,7 @@
 // `showcase handover --html` (GLOSSARY: Showcase File): the customer handover summary as ONE standalone HTML page, printable to PDF,
 // in the customer's own Theme. Pure: the checked, expanded file goes in, a string comes out; no network, no fonts to fetch, no script.
 // Every piece of text from the file is escaped; colours are re-checked as hex; the logo is accepted only as a PNG or JPEG data address.
-// Like `handover.ts` it never prints a seed, a comment or `meta.note`. Rough mock-up: the deep links use a placeholder base address.
+// Like `handover.ts` it never prints a seed, a comment or `meta.note`. The deep links use the Showcase's own https address (`baseUrl`), else a placeholder that opens nothing.
 import { formulaOfferedRefs, type ExpandedShowcase, type ShowcaseMetric, type ShowcaseWorkspace } from "./format.js";
 import { generate } from "./generate.js";
 
@@ -32,6 +32,7 @@ const DARK = { accent: "#7FB2E5", canvas: "#14171B", surface: "#1E2329", ink: "#
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 const LOGO = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
 const CAP = 12;
+const PLACEHOLDER = "https://showcase.example.invalid";
 
 /** Escapes text for HTML, attributes included. */
 export const esc = (s: unknown): string => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -42,10 +43,20 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 type Link = { label: string; href: string };
 
+/** The Metric page is named by the app's own slug of the Metric's name; a Catalog Metric's name is not in the file, so it gets the list. */
+const metricRoute = (m: ShowcaseMetric) => { const slug = m.name?.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); return slug ? `/metrics/${slug}` : "/metrics"; };
+
+/** The Showcase's own https origin, or the placeholder: nothing else is ever put into a link. */
+export function safeOrigin(given: string | undefined): string {
+  try { const u = new URL(given ?? ""); if (u.protocol === "https:" && !u.username && !u.password) return u.origin; } catch { /* placeholder */ }
+  return PLACEHOLDER;
+}
+
 /** Turns a place such as `workspaces[1].metrics[0]` into plain words and the screen where it is changed. */
 function place(file: ExpandedShowcase, path: string, base: string): Link {
   const t = [...path.matchAll(/\[(\d+)\]|([A-Za-z][A-Za-z0-9]*)/g)].map((m) => (m[1] !== undefined ? Number(m[1]) : m[2]!));
-  const href = (route: string, w?: ShowcaseWorkspace) => `${base}${route}${w ? `?workspace=${encodeURIComponent(w.slug)}` : ""}`;
+  // The app picks the Workspace from the person who signed in with the visit link, so a link is only an origin and a route.
+  const href = (route: string) => `${base}${route}`;
   if (t[0] === "themes") return { label: `Look: ${file.themes?.[Number(t[1])]?.name ?? "Theme"}`, href: href("/themes") };
   const w = t[0] === "workspaces" ? file.workspaces[Number(t[1])] : undefined;
   if (!w) return { label: "Organisation", href: href("/settings/workspace") };
@@ -53,15 +64,15 @@ function place(file: ExpandedShowcase, path: string, base: string): Link {
   const item = typeof t[3] === "number" ? t[3] : undefined;
   const at = <T,>(list: T[] | undefined) => (item === undefined ? undefined : list?.[item]);
   switch (kind) {
-    case "metrics": { const m = at(w.metrics); return { label: `${w.name}: Metric ${m ? metricName(m) : ""}`.trim(), href: href(`/metrics/${encodeURIComponent(m?.id ?? "")}`, w) }; }
-    case "dashboards": return { label: `${w.name}: Dashboard ${at(w.dashboards)?.name ?? ""}`.trim(), href: href("/dashboards", w) };
-    case "decks": return { label: `${w.name}: Deck ${at(w.decks)?.name ?? ""}`.trim(), href: href("/decks", w) };
-    case "workflows": return { label: `${w.name}: Workflow ${at(w.workflows)?.name ?? ""}`.trim(), href: href("/workflows", w) };
-    case "people": case "groups": case "shares": return { label: `${w.name}: who gets what`, href: href("/connectors/who-gets-what", w) };
-    case "connectors": case "feeds": { const c = kind === "connectors" ? at(w.connectors) : undefined; const out = c && ["email", "slack", "teams"].includes(c.kind); return { label: `${w.name}: ${kind === "feeds" ? "Feed" : "Connection"} ${c ? human(c.kind) : ""}`.trim(), href: href(out ? "/connectors/going-out" : "/connectors/coming-in", w) }; }
-    case "alerts": return { label: `${w.name}: Alert`, href: href("/settings/alerts", w) };
-    case "standIns": return { label: `${w.name}: Stand-in`, href: href("/workflows", w) };
-    default: return { label: w.name, href: href("/settings/workspace", w) };
+    case "metrics": { const m = at(w.metrics); return { label: `${w.name}: Metric ${m ? metricName(m) : ""}`.trim(), href: href(m ? metricRoute(m) : "/metrics") }; }
+    case "dashboards": return { label: `${w.name}: Dashboard ${at(w.dashboards)?.name ?? ""}`.trim(), href: href("/dashboards") };
+    case "decks": return { label: `${w.name}: Deck ${at(w.decks)?.name ?? ""}`.trim(), href: href("/decks") };
+    case "workflows": return { label: `${w.name}: Workflow ${at(w.workflows)?.name ?? ""}`.trim(), href: href("/workflows") };
+    case "people": case "groups": case "shares": return { label: `${w.name}: who gets what`, href: href("/connectors/who-gets-what") };
+    case "connectors": case "feeds": { const c = kind === "connectors" ? at(w.connectors) : undefined; const out = c && ["email", "slack", "teams"].includes(c.kind); return { label: `${w.name}: ${kind === "feeds" ? "Feed" : "Connection"} ${c ? human(c.kind) : ""}`.trim(), href: href(out ? "/connectors/going-out" : "/connectors/coming-in") }; }
+    case "alerts": return { label: `${w.name}: Alert`, href: href("/settings/alerts") };
+    case "standIns": return { label: `${w.name}: Stand-in`, href: href("/workflows") };
+    default: return { label: w.name, href: href("/settings/workspace") };
   }
 }
 
@@ -155,14 +166,29 @@ function whoGetsWhat(w: ShowcaseWorkspace): string {
     `<tr><td>${esc(p.name)}</td><td>${esc(ROLE[p.role] ?? p.role)}</td><td>${own(p.id)} / ${shared(p.id)}</td>${cols.map((c) => `<td class="${c.has(p.id) ? "yes" : "no"}">${c.has(p.id) ? "&#10003;" : "&ndash;"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 
-/** A small line chart of the Metric's made-up numbers (the same generator as the build, a stand-in for the real series). */
+/** The Metric's numbers as the build seeds them (same generator, same seed, same length), with the file's own corrections; a total adds its parts. */
+export function seriesOf(w: ShowcaseWorkspace, m: ShowcaseMetric, depth = 0): number[] {
+  if (m.totalOf && depth < 3) {
+    const parts = m.totalOf.map((id) => w.metrics.find((x) => x.id === id)).filter((x): x is ShowcaseMetric => x !== undefined).map((x) => seriesOf(w, x, depth + 1));
+    const n = Math.min(...parts.map((p) => p.length));
+    return parts.length && n > 0 ? Array.from({ length: n }, (_, k) => parts.reduce((t, p) => t + p[p.length - n + k]!, 0)) : [];
+  }
+  if (m.formula && !m.key) return [];
+  const n = m.values?.length ?? m.periods ?? 24;
+  const v = [...(m.values ?? generate({ shape: m.shape ?? "steady-growth", ...(m.level !== undefined ? { level: m.level } : {}), ...(m.from !== undefined ? { from: m.from } : {}), ...(m.to !== undefined ? { to: m.to } : {}), periods: n, seed: `${w.slug}/${m.id}/${m.seed ?? 0}` }))];
+  for (const p of m.points ?? []) if (p.value !== undefined && p.at >= 0 && p.at < v.length) v[p.at] = p.value;
+  return v;
+}
+
+/** A small line chart of the Metric's own numbers from the file; none for a number Ziffr works out from others it cannot add up here. */
 function spark(w: ShowcaseWorkspace, m: ShowcaseMetric): string {
-  const v = m.values ?? generate({ shape: m.shape ?? "steady-growth", ...(m.level !== undefined ? { level: m.level } : {}), ...(m.from !== undefined ? { from: m.from } : {}), ...(m.to !== undefined ? { to: m.to } : {}), periods: Math.min(m.periods ?? 24, 24), seed: `${w.slug}/${m.id}` });
+  const v = seriesOf(w, m);
+  if (v.length < 2) return `<small class="muted">Worked out by Ziffr</small>`;
   const lo = Math.min(...v), hi = Math.max(...v), span = hi - lo || 1;
   const pts = v.map((x, i) => `${(i / Math.max(v.length - 1, 1) * 118 + 1).toFixed(1)},${(30 - ((x - lo) / span) * 28).toFixed(1)}`).join(" ");
   const up = v[v.length - 1]! >= v[0]!;
   const good = (m.polarity ?? "higher") === "lower" ? !up : up;
-  return `<svg viewBox="0 0 120 32" width="120" height="32" role="img" aria-label="${esc(`Example trend of ${metricName(m)}`)}"><polyline fill="none" stroke="var(${good ? "--good" : "--bad"})" stroke-width="2" stroke-linejoin="round" points="${pts}"/></svg>`;
+  return `<svg viewBox="0 0 120 32" width="120" height="32" role="img" aria-label="${esc(`Trend of ${metricName(m)}, ${v.length} periods`)}"><polyline fill="none" stroke="var(${good ? "--good" : "--bad"})" stroke-width="2" stroke-linejoin="round" points="${pts}"/></svg>`;
 }
 
 function metricCards(w: ShowcaseWorkspace, wi: number, file: ExpandedShowcase, base: string): string {
@@ -207,7 +233,7 @@ function suggestions(file: ExpandedShowcase, base: string): string {
   const items = new Map<string, { names: string[]; link: Link }>();
   file.workspaces.forEach((w) => {
     const silent = w.metrics.filter((m) => !m.formula && !m.totalOf && !m.source && !(m.submitters ?? []).length);
-    const add = (text: string, route: string) => { const e = items.get(text) ?? { names: [], link: { label: w.name, href: `${base}${route}?workspace=${encodeURIComponent(w.slug)}` } }; e.names.push(w.name); items.set(text, e); };
+    const add = (text: string, route: string) => { const e = items.get(text) ?? { names: [], link: { label: w.name, href: `${base}${route}` } }; e.names.push(w.name); items.set(text, e); };
     if (silent.length) add(`${plural(silent.length, "number")} (${silent.slice(0, 4).map(metricName).join(", ")}${silent.length > 4 ? ", ..." : ""}) had no stated source, so we suggest a web form that a person fills in.`, "/connectors/coming-in");
     if (w.shares === undefined && (w.people ?? []).length > 1) add("Nothing was said about who sees what, so we suggest that everyone sees everything except the Owner's own settings.", "/connectors/who-gets-what");
     if (!w.workflows?.length && w.metrics.length) add("No review of figures was asked for, so we suggest none: values count as soon as they arrive.", "/workflows");
@@ -238,7 +264,7 @@ function nextSteps(file: ExpandedShowcase): string {
 
 /** The whole page. */
 export function handoverHtml(file: ExpandedShowcase, opts: HandoverHtmlOptions = {}): string {
-  const base = (opts.baseUrl ?? "https://showcase.example.invalid").replace(/\/+$/, "");
+  const base = safeOrigin(opts.baseUrl);
   const themeName = file.workspaces[0]?.theme;
   const theme = file.themes?.find((t) => t.name === themeName) ?? file.themes?.[0];
   const dark = theme?.base === "ziffr-dark";
@@ -266,7 +292,7 @@ ol.steps{display:flex;gap:0;list-style:none;padding:0;margin:10px 0;flex-wrap:wr
 ol.steps li:before{content:counter(s);position:absolute;left:8px;top:8px;font-weight:700;color:var(--accent)}ol.steps li:not(:last-child):after{content:"\\2192";position:absolute;right:-18px;top:8px;color:var(--accent)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}.mini{background:var(--surface);border-radius:10px;padding:10px 12px}.mini b{display:block;font-size:14px}
 .suggest .links span{margin-right:14px;font-size:14px}.next{border:3px solid var(--accent);border-radius:12px;padding:8px 24px 16px;margin-top:40px}code{font-size:13px;background:var(--surface);padding:1px 5px;border-radius:4px;word-break:break-word}
-footer{margin-top:48px;color:var(--muted);font-size:13px}@media print{main{max-width:none;padding:0}h2{break-after:avoid}.card,.mini,tr,.flow{break-inside:avoid}a.change{display:none}.next{break-inside:avoid}}`;
+footer{margin-top:48px;color:var(--muted);font-size:13px}@page{margin:14mm}@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-size:12px}main{max-width:none;padding:0}.scroll{overflow:visible}table{min-width:0;font-size:12px}thead{display:table-header-group}h2{break-before:auto}h3,h4{break-after:avoid}.node,.chip,.pill{border-color:var(--muted)}h2{break-after:avoid}.card,.mini,tr,.flow{break-inside:avoid}a.change{display:none}.next{break-inside:avoid}}`;
   const out: string[] = [];
   out.push(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}: what we set up for you</title><style>${css}</style></head><body><main>`);
   out.push(`<header class="top">${logo ? `<img src="${logo}" alt="">` : ""}<div><h1>${esc(title)}</h1><div class="muted">What we set up for you, and what is still open</div></div></header>`);
@@ -278,7 +304,7 @@ footer{margin-top:48px;color:var(--muted);font-size:13px}@media print{main{max-w
   out.push(grouped(ws, (w, i) => workflowDiagram(w, base, file, i)) || `<p class="muted">No Workflow is set up.</p>`);
   out.push(`<h2 id="access">Who gets what</h2>`);
   out.push(grouped(ws, (w) => whoGetsWhat(w)));
-  out.push(`<h2 id="numbers">Your numbers at a glance</h2><p class="muted">Example trends, made up for the Showcase.</p>`);
+  out.push(`<h2 id="numbers">Your numbers at a glance</h2><p class="muted">The made-up numbers of the Showcase, as they are built.</p>`);
   ws.slice(0, 4).forEach((w, i) => out.push(`<h3>${esc(w.name)}</h3>${metricCards(w, i, file, base)}`));
   if (ws.length > 4) out.push(`<p class="muted">and ${plural(ws.length - 4, "more Workspace")} set up the same way.</p>`);
   out.push(`<h2 id="suggestion">Our suggestion</h2>${suggestions(file, base)}`);

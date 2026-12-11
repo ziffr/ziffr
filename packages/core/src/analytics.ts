@@ -3,6 +3,7 @@
 // ZIFFR_ANALYTICS_SALT are set, so a self-hosted Installation sends nothing and needs no switch. Only the events and
 // property keys in EVENTS leave the system, and their values are short enums, numbers or booleans: never a name, a value,
 // a note, a comment or an address. The person is a salted hash, the Workspace a group, no profile and no IP address.
+import { showcaseOnly } from "./showcase-switch";
 import { createHash, createHmac } from "node:crypto";
 import { settingsInEffectStrict } from "./settings-in-effect";
 import { INCLUDED_PACK_ORDER } from "./included-pack-order";
@@ -165,6 +166,8 @@ export function track(who: TrackWho, event: EventName, props?: Record<string, un
     if (!key || !salt) return;
     const host = (env.ZIFFR_POSTHOG_HOST?.trim() || "https://eu.i.posthog.com").replace(/\/+$/, "");
     if (!host.startsWith("https://")) return;
+    // A Showcase-only Installation calls nothing outside (spec 0101 decision 30), not even to count.
+    if (showcaseOnly(env)) return;
     const body = captureBody(key, salt, who, event, props, opts.uuid);
     if (!body) return;
     void (async () => {

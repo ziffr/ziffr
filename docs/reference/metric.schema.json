@@ -68,7 +68,7 @@
         "quarter",
         "year"
       ],
-      "description": "How often it has a value."
+      "description": "How often it has a value. A Derived Metric (one with a formula) may have a longer period than the entries it reads, such as a week from daily entries, each combined by its own aggregation; never a shorter one."
     },
     "aggregation": {
       "enum": [

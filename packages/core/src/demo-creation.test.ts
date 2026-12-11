@@ -75,6 +75,7 @@ describe("the table of creating actions", () => {
       "canvas-actions:applyTemplate", // fills a widget that exists (a dashboard's widgets are capped per dashboard)
       "connector-actions:recordSimulatedTicketClose", // closes a Task that is open: once per Task, and the Task already exists
       "actions:decideCorrection", // decides a Correction that exists; the value it writes is the values' cap's (a trigger)
+      "workflow-actions:decideHeldGroup", // decides held values that exist (one by one through approveValue/sendValueBack); a value it publishes is the values' cap's
     ];
     for (const operation of demoOperations()) {
       if (demoClassOf(operation)?.class !== "open" || !MAKES.test(operation)) continue;

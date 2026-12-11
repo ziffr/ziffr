@@ -56,6 +56,8 @@ pnpm showcase handover my-showcase
 
 It writes `my-showcase/handover.md`: what the customer is looking at (a made-up company in their sector, with a note on every section that everything is invented), how to look around (each person with their role and what they see; a guided tour of 5 to 8 steps when the file has a `meta.tour` list, written for the customer), where each Metric's value would come from in their own company, what setting up the real Ziffr involves, next steps, and the author and licence from `meta`. It reads only the file, never `brief.md`; it never prints a seed, a comment, `meta.note` or the workarounds, so read it once before it goes out. The sign-in links are not in it: a person makes them with `pnpm showcase run` and sends them with the document.
 
+For the page to print or send as a PDF, `pnpm showcase handover my-showcase --html --base https://showcase.ziffr.net > summary.html` writes one standalone page in the customer's Theme. Each "Change this" link opens a real screen on the address you give (it must be an https address with no path; without `--base` the links point to a placeholder that opens nothing). The charts use the file's own numbers, built the same way as the Showcase. Open the page in a browser and choose Print, Save as PDF.
+
 ## The order to write a file in
 
 Work from the outside in. Run `pnpm showcase check <folder>` after each step; it lists every mistake at once with its line and a way to fix it.

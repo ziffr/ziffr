@@ -18,7 +18,9 @@ export type ShowcaseServiceActor = InstallationActor & {
   partnerId?: string | null;
   /** Set only by `showcaseKeyActor` (showcase-keys.ts) for a person who comes with a Showcase Key: the key's scopes, the one
    * Showcase it is limited to, and that it is a key (which may make no key and manage no person). Never taken from a request. */
-  viaKey?: { scopes: string[]; onlyShowcase: string | null };
+  viaKey?: { scopes: string[]; onlyShowcase: string | null; keyId?: string };
+  /** Set only by `partnerSessionActor` (showcase-partner-signin.ts): the actor of a Partner link session, never taken from a request. */
+  viaSession?: true;
 };
 /** A Showcase Partner as its Admins and the Installation's Admins see it. */
 export type ShowcasePartner = { id: string; slug: string; name: string; status: "active" | "suspended"; maxShowcases: number };
@@ -179,13 +181,18 @@ function plainRefusal(error: { message?: string } | null | undefined): string | 
   return null;
 }
 
-/** Suspends or restores a Partner (an Installation Admin only). Its Showcases stay; nothing is built, changed or listed for it meanwhile.
- * The implicit Partner of a self-hosted Installation is never suspended: the Installation Admin is its only person. */
-export async function suspendPartner(actor: InstallationActor, partnerId: string, suspended: boolean): Promise<void> {
+/** The common start of the operations on one Partner: a person (never a key), the service on, an Installation Admin, a well-formed id. */
+async function assertPartnerAdmin(actor: InstallationActor, partnerId: string): Promise<void> {
   if ((actor as { viaKey?: unknown } | null)?.viaKey) throw new Refused("A key does not manage Partners.");
   await switchedOn();
   await assertInstallationAdmin(actor);
   if (typeof partnerId !== "string" || !UUID.test(partnerId)) throw new Refused("No such Partner.");
+}
+
+/** Suspends or restores a Partner (an Installation Admin only). Its Showcases stay; nothing is built, changed or listed for it meanwhile.
+ * The implicit Partner of a self-hosted Installation is never suspended: the Installation Admin is its only person. */
+export async function suspendPartner(actor: InstallationActor, partnerId: string, suspended: boolean): Promise<void> {
+  await assertPartnerAdmin(actor, partnerId);
   const { data: current } = await db().from("showcase_partners").select("slug").eq("id", partnerId).maybeSingle();
   if (current?.slug === IMPLICIT_PARTNER_SLUG) throw new Refused("This Partner stays active.");
   const { data, error } = await db().from("showcase_partners").update({ status: suspended ? "suspended" : "active" }).eq("id", partnerId).select("slug").maybeSingle();
@@ -197,10 +204,7 @@ export async function suspendPartner(actor: InstallationActor, partnerId: string
  * deleted: the database refuses while a Showcase record, a Workspace, an Organisation or a visit still carries the Partner's slug,
  * so a later Partner cannot inherit them. The slug stays reserved. The staff Partner and the implicit Partner are never deleted. */
 export async function deletePartner(actor: InstallationActor, partnerId: string): Promise<{ showcases: number }> {
-  if ((actor as { viaKey?: unknown } | null)?.viaKey) throw new Refused("A key does not manage Partners.");
-  await switchedOn();
-  await assertInstallationAdmin(actor);
-  if (typeof partnerId !== "string" || !UUID.test(partnerId)) throw new Refused("No such Partner.");
+  await assertPartnerAdmin(actor, partnerId);
   const { data: partner } = await db().from("showcase_partners").select("slug").eq("id", partnerId).maybeSingle();
   if (!partner) throw new Refused("No such Partner.");
   if (partner.slug === STAFF_PARTNER_SLUG || partner.slug === IMPLICIT_PARTNER_SLUG) throw new Refused("This Partner stays.");

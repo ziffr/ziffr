@@ -5,16 +5,13 @@
 // titled with its question and the Metrics it is about. Above the Takeaway sits the chart of the result (ticket #1076), drawn from the very
 // numbers of its words; the words are its text alternative. A result carries only what the core gave this person: the Takeaway and the ids and names of Metrics they see.
 import { useEffect, useRef, useState, useTransition } from "react";
-import { toast } from "sonner";
 import { BookmarkPlus, ChevronDown, FileDown } from "lucide-react";
 import type { EntryView, PickerRun } from "@ziffr/core/analysis-picker";
 import { TakeawayView } from "@/components/takeaway-view";
 import { ResultCharts } from "@/views/result";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { YearStart } from "@ziffr/core/periods";
-import { saveToPool } from "@/app/canvas-actions";
-import { told } from "@/lib/action-toast";
-import { TEMPLATES } from "@/views/templates";
+import { keepAsWidget } from "./save-widget";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
@@ -73,14 +70,9 @@ function ResultCard({ item, focus, writing }: { item: ResultItem; focus: boolean
   }, [focus]);
   const save = () => {
     const { done, title } = item;
-    const template = done.widget!.template;
     const name = window.prompt("Save to your widgets as:", done.widget!.offered ? item.entry.generic : title);
     if (!name) return;
-    start(async () => {
-      const settings = { ...TEMPLATES[template].settings, ...(done.widget!.showTarget ? { showTarget: true } : {}), ...(done.widget!.analysis ? { analysis: done.widget!.analysis } : {}) };
-      const res = await saveToPool({ type: "spec", template, metricIds: done.widget!.metricIds, settings }, name);
-      if (!told(res, "Not saved")) toast.success("Saved to My Widgets", { description: "Add it to any dashboard with Add widget." });
-    });
+    start(() => keepAsWidget(done.widget!, name));
   };
   const body = `result-${item.key}`;
   return (

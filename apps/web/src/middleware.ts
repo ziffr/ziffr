@@ -40,7 +40,7 @@ const overHttps = (req: NextRequest) => (req.headers.get("x-forwarded-proto")?.s
 
 // The user guide holds only its own text, so it can be read before signing in.
 /** What a Showcase visit never opens: its person is made up, so nothing that could make a key, a Webhook, an assistant, a plan or a way to sign in. */
-const SHOWCASE_BLOCKED = [/^\/settings\/(keys|your-webhooks|assistants|profile|plan|export|workspace|feeds|webhooks|deliveries|size|usage|emails|release-lists)(\/|$)/, /^\/(themes|connectors|organisation)(\/|$)/, /^\/api\/workspace-import(\/|$)/, /^\/installation(\/|$)/, /^\/my-data(\/|$)/, /^\/first-steps(\/|$)/, /^\/welcome(\/|$)/, /^\/oauth(\/|$)/];
+export const SHOWCASE_BLOCKED = [/^\/settings\/(keys|your-webhooks|assistants|profile|plan|export|workspace|feeds|webhooks|deliveries|size|usage|emails|release-lists)(\/|$)/, /^\/(themes|connectors|organisation)(\/|$)/, /^\/api\/workspace-import(\/|$)/, /^\/installation(\/|$)/, /^\/showcase\/partner(\/|$)/, /^\/my-data(\/|$)/, /^\/first-steps(\/|$)/, /^\/welcome(\/|$)/, /^\/oauth(\/|$)/];
 const OPEN = [/^\/login(\/|$)/, /^\/auth\//, /^\/v\//, /^\/submit\//, /^\/act$/, /^\/r(\/|$)/, /^\/guide(\/|$)/];
 
 // What assistants call without a session (spec 0023): exactly these paths, nothing under them.
@@ -54,16 +54,17 @@ async function sessionClaims(req: NextRequest) {
   return supabase.auth.getClaims().then(({ data }) => data?.claims ?? null, () => null);
 }
 
-/** Whether a Showcase session secret names a live session, asked of the database (the same function the pages use, showcase_visit_check,
- * through the service role: the hash of the secret is all the database sees). Any failure to ask is no. */
-async function showcaseSessionLives(secret: string): Promise<boolean> {
+/** Whether a session secret names a live session, asked of the database (the same function the pages use, showcase_visit_check for a
+ * made-up person's visit or showcase_partner_check for a Partner's screen, through the service role: the hash of the secret is all
+ * the database sees). Any failure to ask is no. */
+async function showcaseSessionLives(secret: string, check: "showcase_visit_check" | "showcase_partner_check" = "showcase_visit_check"): Promise<boolean> {
   const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return false;
   try {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
     const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-    const res = await fetch(`${url.replace(/\/$/, "")}/rest/v1/rpc/showcase_visit_check`, {
+    const res = await fetch(`${url.replace(/\/$/, "")}/rest/v1/rpc/${check}`, {
       method: "POST",
       headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({ p_session_hash: hash }),
@@ -210,6 +211,12 @@ async function handle(req: NextRequest) {
   // Showcase Visit (spec 0098): the entry and the exit need no session; the link's secret is checked by the route itself.
   // The front page that asks for an Access Word (ticket 5) is open too: it answers 404 itself where Showcases are off.
   if (path === "/showcase" || path === "/showcase/enter" || path === "/showcase/leave") return NextResponse.next({ request: { headers } });
+  // A Showcase Partner's one-time link (spec 0101 decision 35): its page, the post that uses it and the sign-out need no session. The two
+  // posts must come from this app's own pages, so another site cannot sign anyone in (as someone else) or out.
+  if (path === "/showcase/partner/enter" || path === "/showcase/partner/enter/go" || path === "/showcase/partner/leave") {
+    if (req.method === "POST" && !ownOrigins(req.nextUrl.origin).has(req.headers.get("origin") ?? "")) return new NextResponse("Not from this site.", { status: 403 });
+    return NextResponse.next({ request: { headers } });
+  }
   let res = NextResponse.next({ request: { headers } });
   // A Showcase visit (cookie of the same name as SHOWCASE_COOKIE in lib/auth.ts, which is server-only): a cookie that merely has
   // the right shape passes nothing. The session is confirmed against the database (showcase_visit_check) here; anything else
@@ -222,6 +229,10 @@ async function handle(req: NextRequest) {
     if (req.method === "GET" && !req.headers.get("next-router-prefetch") && (req.headers.get("sec-fetch-dest") === "document" || (req.headers.get("accept") ?? "").includes("text/html"))) await noteShowcasePage(showcaseCookie, path, req.headers.get("user-agent") ?? "");
     return res;
   }
+  // A Partner session (cookie of the same name as PARTNER_COOKIE in lib/showcase-partner.ts, sent only under this path): it opens the
+  // Partner's screen and nothing else; every other path goes on to the normal check, where it counts for nothing. Confirmed against the database.
+  const partnerCookie = req.cookies.get("ziffr-showcase-partner")?.value ?? "";
+  if (process.env.ZIFFR_DEMO_ONLY !== "1" && (path === "/showcase/partner" || path.startsWith("/showcase/partner/")) && /^[A-Za-z0-9_-]{43}$/.test(partnerCookie) && (await showcaseSessionLives(partnerCookie, "showcase_partner_check"))) return res;
   // Whether the demo is offered is an Installation Setting (spec 0025). The middleware reads only the environment,
   // which wins over the page: there ZIFFR_DEMO=0 closes the demo outright. Otherwise the page may decide, so the
   // middleware sets and passes the demo's cookie and every page and action asks isDemo(), which reads the setting in

@@ -13,11 +13,21 @@ export async function readAllowedRange(ws: string, metricId: number): Promise<Al
 
 /** Refuses Target Series values outside the Metric's range, before anything is written. The words name the range, which
  * the person changing the Metric's targets may see (they see the Metric). */
-export async function assertTargetSeriesInside(ws: string, metricId: number, kind: string, values: readonly number[]): Promise<void> {
-  if (kind !== "target" || !values.length) return;
-  const range = await readAllowedRange(ws, metricId);
-  if (hasRange(range) && values.some((v) => expectedOutside(range, v))) throw new Refused(`A target must lie inside the allowed range (${rangeWords(range)}).`);
+export async function assertTargetSeriesInside(ws: string, metricId: number, kind: string, values: readonly number[]): Promise<RangeStamp | null> {
+  if (kind !== "target") return null;
+  const { data } = await db().from("metrics").select("id, allowed_min, allowed_max, allowed_min_sealed, allowed_max_sealed").eq("id", metricId).eq("workspace_id", ws).maybeSingle();
+  const stamp: RangeStamp = { min: (data?.allowed_min as number | null) ?? null, max: (data?.allowed_max as number | null) ?? null, min_sealed: (data?.allowed_min_sealed as string | null) ?? null, max_sealed: (data?.allowed_max_sealed as string | null) ?? null };
+  const range = rangeOf(await openOne("metrics", ws, data));
+  if (values.length && hasRange(range) && values.some((v) => expectedOutside(range, v))) throw new Refused(`A target must lie inside the allowed range (${rangeWords(range)}).`);
+  return stamp;
 }
+
+/** The four range columns of a Metric exactly as read, which `set_series_values` compares under a row lock so a range
+ * narrowed in between refuses the save (#2594). Sealed ends stay sealed: nothing here is a number a person may not see. */
+export type RangeStamp = { min: number | null; max: number | null; min_sealed: string | null; max_sealed: string | null };
+
+/** The words for a save the database refused because the allowed range changed under it (error ZF481). */
+export const RANGE_CHANGED_WORDS = "The allowed range changed while the targets were being saved. Try again.";
 
 /** Refuses a Target Range (from, to) outside the range. */
 export function assertTargetRangeInside(range: AllowedRange, from: number | null | undefined, to: number | null | undefined): void {

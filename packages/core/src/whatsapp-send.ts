@@ -9,7 +9,7 @@
 import type { Actor } from "./actor";
 import { db } from "./db";
 import { deliverNotice } from "./deliveries";
-import { failForGood, neverGoesOut, queuedChatDelivery, withFormLink } from "./internal/delivery-send";
+import { failForGood, startChatSend, withFormLink } from "./internal/delivery-send";
 import { withApprovalNote } from "./internal/approval-note";
 import { giveUpAfter, OPT_OUT_KINDS, type SendResult } from "./mail";
 import { sendingLimit } from "./sending-limit";
@@ -190,12 +190,10 @@ function valuesFor(kind: TemplateKind, deliveryKind: string, text: string, site:
 
 /** Sends one queued WhatsApp Delivery. It is claimed first, so the immediate send and the retry job never both send it. */
 export async function sendWhatsAppDelivery(id: number): Promise<SendResult> {
-  const maxAttempts = await sendingLimit("sendAttempts");
-  const d = await queuedChatDelivery(id, "whatsapp", maxAttempts);
-  if (!d) return "skipped";
+  const start = await startChatSend(id, "whatsapp");
+  if ("done" in start) return start.done;
+  const { d, maxAttempts } = start;
   const never = (why: string) => failForGood(id, why);
-  const gone = await neverGoesOut(id, d);
-  if (gone) return gone;
   // A Practice Workspace (spec 0063) sends nothing by WhatsApp; a trial reaches only people who accepted; nothing reaches a Blocked User.
   if (await heldBack(d.workspace_id, "whatsapp", { recipientId: d.recipient_id })) return keepInOutbox(id, PRACTICE_HELD);
   const held = await sendingHeldBack(d.workspace_id, d.recipient_id);

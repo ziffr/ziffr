@@ -537,6 +537,10 @@ export type Alert = {
 export type Takeaway = {
   kind: "answer" | "refusal"; method: string; sentence: string | null; refusal: string | null; strength: string | null; strengthText: string | null;
   range: { lo: number; hi: number; text: string } | null; basis: string | null; assumptions: string[]; cautions: string[]; notes: string[]; track: string | null; footer: string | null;
+  /** What the check found: "found", "nothing" (nothing stands out) or "too-early" (too early to tell); null on a refusal and on a Method that makes no claim. */
+  state: "found" | "nothing" | "too-early" | null;
+  /** How sure, 1 (not very sure) to 3 (quite sure); null exactly where `state` is. */
+  sureness: 1 | 2 | 3 | null;
   figures: { label: string; value: number; text: string }[]; numbers: { label: string; text: string }[];
   /** The picture of the result, as the numbers it is drawn from, where the Method has one. */
   chart?: Record<string, unknown>;
@@ -989,8 +993,8 @@ export class Ziffr {
     confirm: async (id: number): Promise<Action> => (await this.request<Action>("POST", `/actions/${id}/self-check`, undefined, { decision: "confirm" })).body,
     /** Corrects the creator's own value in a Self-check. */
     correct: async (id: number, value: number): Promise<Action> => (await this.request<Action>("POST", `/actions/${id}/self-check`, undefined, { decision: "correct", value })).body,
-    /** Approves a value waiting for the creator (scope values:approve, a program's key only). Refused for their own value. */
-    approve: async (id: number): Promise<Action> => (await this.request<Action>("POST", `/actions/${id}/approval`, undefined, { decision: "approve" })).body,
+    /** Approves a value waiting for the creator (scope values:approve, a program's key only), with an optional reason kept beside a value held outside the allowed range. Refused for their own value. */
+    approve: async (id: number, reason?: string): Promise<Action> => (await this.request<Action>("POST", `/actions/${id}/approval`, undefined, reason === undefined ? { decision: "approve" } : { decision: "approve", reason })).body,
     /** Sends a value back with what to check (scope values:approve, a program's key only). */
     sendBack: async (id: number, comment: string): Promise<Action> => (await this.request<Action>("POST", `/actions/${id}/approval`, undefined, { decision: "send_back", comment })).body,
   };

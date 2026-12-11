@@ -59,6 +59,8 @@ type Props = {
   onRowContext?: (metricId: number, label: string, period: string) => void;
   /** Draw the chart only when the widget is near the screen (a dashboard of many widgets); its box is there at once. */
   lazy?: boolean;
+  /** True only where a signed-in person has this widget on their own screen (a dashboard frame): a pinned standing is asked of the server for them. A link, a slide or a preview leaves it off. */
+  forPerson?: boolean;
 };
 
 /** The widget's Metrics that the viewer may see, in its order. */
@@ -73,7 +75,7 @@ function TagEmpty({ view }: { view?: Widget["settings"]["tagView"] }) {
 }
 
 /** A widget's body, drawn by its View. */
-export function WidgetBody({ widget, data: live, onPointContext, onRowContext, lazy }: Props) {
+export function WidgetBody({ widget, data: live, onPointContext, onRowContext, lazy, forPerson }: Props) {
   const Design = lazy ? LazyDesignView : DesignView;
   const Story = lazy ? LazyStoryBody : StoryBody;
   const later = (node: React.ReactNode) => (lazy ? <WhenSeen fallback={<ChartSkeleton />}>{node}</WhenSeen> : node);
@@ -98,7 +100,7 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   // A Slide Element draws on a slide only (decks/elements); nothing else places one.
   if (widget.template === "slide") return null;
   // A pinned analysis works its own result out, own and offered inputs alike (spec 0100 ticket 7b).
-  if (widget.template === "analysis") return later(<AnalysisBody widget={widget} data={data} />);
+  if (widget.template === "analysis") return later(<AnalysisBody widget={widget} data={data} forPerson={forPerson} />);
   // An Offered Metric has its own block of data (never the Workspace's Metrics). It is laid over a copy of the data scoped to this
   // Widget only (spec 0100 decision 3), so the Metric list, search and every other reader still see nothing offered.
   const offeredIds = widgetMetricIds(widget.metric_ids, widget.settings).filter((id) => data.offered?.[id]);

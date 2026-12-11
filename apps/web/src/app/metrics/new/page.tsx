@@ -51,7 +51,7 @@ const RULE_HINT: Record<SubmissionRule, string> = {
   reject: "The first value for a period is final.",
   overwrite: "Good for figures reported again in full: the latest report wins.",
   add: "Good for counts reported in pieces (“3 deals”, then “2 more”).",
-  keep_both: "Good for repeated measurements, e.g. weight twice a day.",
+  keep_both: "Every value is stored; the period shows the newest. Nothing is added or averaged.",
 };
 
 const BLANK: MetricDescription = {

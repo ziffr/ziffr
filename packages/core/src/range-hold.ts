@@ -16,6 +16,7 @@ import { periodLabel } from "./periods";
 import { yearStartFor } from "./fiscal-year";
 import { numberStyleOf } from "./workspace-settings";
 import { FROM_APP, type ChangeSource } from "./webhook-events";
+import { noteOnDecision } from "./held-value-notes";
 import type { Metric } from "./types";
 
 /** What the write step passes to the database: hold the period (the sealed note, who sent it), or say the value fits. */
@@ -73,14 +74,14 @@ async function latestRecordingId(metricId: number, period: string): Promise<numb
 }
 
 /** The mark of the period's value now there (the database's history of its values): what a range task is tied to. Fails closed. */
-async function valueMark(metricId: number, period: string): Promise<number> {
+async function valueMark(metricId: number, period: string): Promise<string> {
   const { data, error } = await db().rpc("range_value_mark", { p_metric: metricId, p_period: period });
-  if (error || typeof data !== "number") throw new Error("The value could not be checked. Try again in a moment.");
+  if (error || typeof data !== "string") throw new Error("The value could not be checked. Try again in a moment.");
   return data;
 }
 
 /** The number the period's latest value has now, for the task to show; null when it cannot be read as a number. */
-async function currentValue(ws: string, metricId: number, period: string): Promise<number | null> {
+export async function currentValue(ws: string, metricId: number, period: string): Promise<number | null> {
   const { data } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
   const [latest] = (await openRows("observations", ws, (data ?? []) as Record<string, unknown>[])) as { value: number | null }[];
   return latest && typeof latest.value === "number" ? latest.value : null;
@@ -95,6 +96,10 @@ async function metricOf(ws: string, metricId: number): Promise<Metric | null> {
  * value changed. Sends once. Safe to repeat: the database allows one open range task per period. Nobody to ask: no task,
  * the value waits. Returns the task id or null. */
 export async function settleRangeTask(ws: string, metricId: number, period: string, value: number, sender: string | null, enteredBy: string | null): Promise<number | null> {
+  // Only a period still held for the range gets a task: a fitting value may have released it, or a Lock landed, since the
+  // caller's step committed, and a task or message for a value already published or Locked would be false.
+  const { data: held } = await db().from("period_states").select("state, held_for_range").eq("metric_id", metricId).eq("period_start", period).maybeSingle();
+  if (!held || held.state !== "approval" || held.held_for_range !== true) return null;
   const metric = await metricOf(ws, metricId);
   if (!metric) return null;
   const range = await rangeForWrite(ws, metricId);
@@ -105,6 +110,7 @@ export async function settleRangeTask(ws: string, metricId: number, period: stri
   const mark = await valueMark(metricId, period);
   const shown = await currentValue(ws, metricId, period);
   if (shown !== null) value = shown;
+  else if (Number.isNaN(value)) return null; // nothing readable to show (the caller had no number either)
   const assignee = await chooseApprover(ws, metric, sender, enteredBy);
   const { data: openTask } = await db().from("actions").select("id, held_recording_id, held_value_mark, assignee_id, question").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).eq("status", "open").not("held_recording_id", "is", null).maybeSingle();
   if (!assignee) {
@@ -122,13 +128,13 @@ export async function settleRangeTask(ws: string, metricId: number, period: stri
   // A Correction changes the value under the same recording: the task that showed the old number is closed and a new one
   // asked, so an approval given for the old number can never approve the new one.
   let open = openTask;
-  if (open && (Number(open.held_recording_id) === recordingId || open.held_value_mark !== null) && ((await openRows("actions", ws, [open as Record<string, unknown>]))[0]?.question !== question || (open.held_value_mark === null ? null : Number(open.held_value_mark)) !== mark)) {
+  if (open && (Number(open.held_recording_id) === recordingId || open.held_value_mark !== null) && ((await openRows("actions", ws, [open as Record<string, unknown>]))[0]?.question !== question || (open.held_value_mark ?? null) !== mark)) {
     await changeActionState(ws, Number(open.id), { to: "closed", from: ["open"], reason: "closed" }, FROM_APP);
     open = null;
   }
   let id: number | null = open ? Number(open.id) : null;
   if (open) {
-    if (Number(open.held_recording_id) === recordingId && open.assignee_id === assignee && Number(open.held_value_mark) === mark) return id;
+    if (Number(open.held_recording_id) === recordingId && open.assignee_id === assignee && open.held_value_mark === mark) return id;
     const sealed = await sealRow("actions", ws, { question });
     await db().from("actions").update({ question: sealed.question, held_recording_id: recordingId, held_value_mark: mark, assignee_id: assignee }).eq("id", id).eq("workspace_id", ws).eq("status", "open");
   } else {
@@ -151,23 +157,47 @@ export async function closeRangeTask(ws: string, metricId: number, period: strin
   for (const t of open ?? []) await changeActionState(ws, Number(t.id), { to: "closed", from: ["open"], reason }, FROM_APP);
 }
 
+/** Senders of values sent back in one group decision, counted, so each is told once instead of once per value. */
+export type SentBackBatch = { metricName: string; bySender: Map<string, number> };
+
+/** Tells each sender once how many of their values were sent back in a group decision, with the reason note. A failure to
+ * tell never undoes the decision. The sender wrote the values, so naming their number discloses nothing. */
+export async function noticeSentBack(ws: string, by: string, batch: SentBackBatch, comment: string): Promise<void> {
+  for (const [sender, n] of batch.bySender) {
+    const what = n === 1 ? "Your value" : `${n} of your values`;
+    await deliverNotice(ws, { recipientId: sender, senderId: by, subject: `${what} for ${batch.metricName} ${n === 1 ? "was" : "were"} not approved`, text: `${what} for ${batch.metricName} ${n === 1 ? "was" : "were"} not approved: ${comment || "outside what this Metric allows"}. Send new values if it was a mistake.`, link: null }).catch((e) => console.error("The sender could not be told of rejected values:", e instanceof Error ? e.message : e));
+  }
+}
+
 /** Approves or rejects a range task. The database decides under the period's row lock and refuses when the latest value is
  * no longer the one the task showed. Returns the words for the person. */
-export async function decideRangeTask(ws: string, a: { id: number; metric_id: number; period_start: string; asker_id: string }, by: string, decision: "approve" | "reject", comment: string, who: { sender: string | null; enteredBy: string | null }, source: ChangeSource = FROM_APP, handBack = false): Promise<string> {
+export async function decideRangeTask(ws: string, a: { id: number; metric_id: number; period_start: string; asker_id: string }, by: string, decision: "approve" | "reject", comment: string, who: { sender: string | null; enteredBy: string | null }, source: ChangeSource = FROM_APP, handBack = false, batch?: SentBackBatch): Promise<string> {
   if (by === who.sender) throw new Error("Nobody approves their own value. Ask someone else to approve it.");
   if (who.enteredBy && by === who.enteredBy) throw new Error("Nobody approves a value they entered. Ask someone else to approve it.");
   const metric = await metricOf(ws, a.metric_id);
   if (!metric || !(await mayDecide(ws, metric, by, who.sender, who.enteredBy))) throw new Error("This approval is not yours, or it is done.");
   const { data: answer, error } = await db().rpc("decide_range_hold", { p_action: a.id, p_by: by, p_decision: decision, p_reject_note: decision === "reject" ? `rejected: ${OUTSIDE_RANGE_REASON}` : null, p_hand_back: handBack });
   if (error) throw new Error("The decision could not be saved. Try again.");
-  if (answer === "changed") throw new Error("The value changed. Look at it again.");
+  if (answer === "changed") {
+    // Make the task again for the value now there (an old task, or one whose settle died, would otherwise stay open and keep the
+    // re-check away); the person is still told, and the new task shows the new number.
+    await settleRangeTask(ws, a.metric_id, a.period_start, Number.NaN, who.sender, who.enteredBy).catch((e) => console.error("The task of a changed value could not be made; the re-check makes it:", e instanceof Error ? e.message : e));
+    throw new Error("The value changed. Look at it again.");
+  }
   if (answer !== "approved" && answer !== "rejected") throw new Error("This value is not waiting for this approval.");
   await changeActionState(ws, a.id, { to: decision === "approve" ? "closed" : "answered", from: ["open"], reason: "done", guard: { purpose: "approval", assigneeId: by } }, source);
-  const text = decision === "approve" ? "Approved." : `Rejected: ${comment}`;
+  const reason = comment.trim();
+  const text = decision === "approve" ? (reason ? `Approved: ${reason}` : "Approved.") : `Rejected: ${comment}`;
   await insertSealed("thread_messages", ws, [{ action_id: a.id, author_id: by, body: text }]);
+  // The reason also stays beside the value as a Value Note (spec 0107 follow-up, #2620): read by whoever sees the value, no one else.
+  await noteOnDecision(ws, { metricId: a.metric_id, period: a.period_start }, by, reason, source);
   const range = await rangeForWrite(ws, a.metric_id);
   await recordAudit(ws, by, { kind: decision === "approve" ? "value.approved_outside_range" : "approval.sent_back", object: { type: "metric", id: a.metric_id, name: metric.name }, details: { period: a.period_start, ...(decision === "approve" ? { range: rangeWords(range) } : {}) } });
-  if (decision === "reject" && who.sender) {
+  if (decision === "reject" && who.sender && batch) {
+    // A group decision: counted here, told once per sender by the caller.
+    batch.metricName = metric.name;
+    batch.bySender.set(who.sender, (batch.bySender.get(who.sender) ?? 0) + 1);
+  } else if (decision === "reject" && who.sender) {
     // Only that it was not approved: the sender may not see the Metric's range, so it is not named.
     await deliverNotice(ws, { recipientId: who.sender, senderId: by, subject: `Your value for ${metric.name} was not approved`, text: `Your value for ${metric.name} was not approved: ${comment || "it lies outside what this Metric allows"}. Send a new value if it was a mistake.`, link: null }).catch((e) => console.error("The sender could not be told of a rejected value:", e instanceof Error ? e.message : e));
   }

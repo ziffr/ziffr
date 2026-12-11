@@ -1,0 +1,37 @@
+// The words of a result's state, how sure it is, what the check can see and what would help (GLOSSARY: Takeaway; spec 0109, ticket 3; spec 0041, rule 10).
+// One writer, so a widget, a View Link, a deck, an email and the API text all read the same lines. The rule that decides the state and the step is judging.ts;
+// this file only says it. The sizes and the number of further periods are given by the caller: they come from the committed tables of spec 0109 ticket 2,
+// never typed here, and where no table or function exists the caller gives none and the line says "More months will help." without a number.
+import type { Span } from "../periods";
+import type { Judgement, Sureness } from "./judging";
+import { say, type SayContext } from "./wording";
+
+/** What a result is about: a change over time, or a link between Metrics. The phrase of "found" differs; the other two states read the same. */
+export type JudgementFamily = "change" | "link";
+
+/** Above this many further periods the line gives no number: it says the change is too small to show (spec 0109, "What would make it clearer"). */
+export const HELP_CAP = 24;
+
+/** The dots of a sureness: filled for the step, empty for the rest. Decoration beside the words, which carry the meaning. */
+export function surenessDots(s: Sureness): string {
+  return "●".repeat(s) + "○".repeat(3 - s);
+}
+
+/** The state row of a claim: "Yes, something changed · ●●○ Fairly sure". No percent, no number. */
+export function stateRow(j: Judgement, family: JudgementFamily, ctx: SayContext): string {
+  const state = say(j.state === "found" ? (family === "change" ? "state-found-change" : "state-found-link") : j.state === "nothing" ? "state-nothing" : "state-too-early", {}, ctx);
+  return say("state-row", { state, dots: surenessDots(j.sureness), sure: say(`sure-${j.sureness}`, {}, ctx) }, ctx);
+}
+
+/** What the check can see, in the person's own periods: `size` is the smallest step seen 4 times in 5, already written in the Metric's unit. */
+export function seesLine(o: { n: number; span: Span; size: string }, ctx: SayContext): string {
+  return say("sees-step", { n: o.n, span: o.span, size: o.size }, ctx);
+}
+
+/** What would make it clearer. `more` is the number of further periods after which the result would clear the bar if it holds, or null where no function gives one
+ * (then a plain sentence, never an invented number); above `HELP_CAP`, or `Infinity` where a result this small can never clear, the line says so and gives no number. */
+export function helpLine(more: number | null, span: Span, ctx: SayContext): string {
+  if (more === null) return say("help-plain", { span }, ctx);
+  if (!(more <= HELP_CAP)) return say("help-cap", { span }, ctx);
+  return say("help-more", { span, more: Math.max(1, Math.ceil(more)) }, ctx);
+}
