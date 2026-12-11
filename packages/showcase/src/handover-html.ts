@@ -56,7 +56,7 @@ export function safeOrigin(given: string | undefined): string {
 function place(file: ExpandedShowcase, path: string, base: string): Link {
   const t = [...path.matchAll(/\[(\d+)\]|([A-Za-z][A-Za-z0-9]*)/g)].map((m) => (m[1] !== undefined ? Number(m[1]) : m[2]!));
   // The app picks the Workspace from the person who signed in with the visit link, so a link is only an origin and a route.
-  const href = (route: string, _w?: ShowcaseWorkspace) => `${base}${route}`;
+  const href = (route: string) => `${base}${route}`;
   if (t[0] === "themes") return { label: `Look: ${file.themes?.[Number(t[1])]?.name ?? "Theme"}`, href: href("/themes") };
   const w = t[0] === "workspaces" ? file.workspaces[Number(t[1])] : undefined;
   if (!w) return { label: "Organisation", href: href("/settings/workspace") };
@@ -64,15 +64,15 @@ function place(file: ExpandedShowcase, path: string, base: string): Link {
   const item = typeof t[3] === "number" ? t[3] : undefined;
   const at = <T,>(list: T[] | undefined) => (item === undefined ? undefined : list?.[item]);
   switch (kind) {
-    case "metrics": { const m = at(w.metrics); return { label: `${w.name}: Metric ${m ? metricName(m) : ""}`.trim(), href: href(m ? metricRoute(m) : "/metrics", w) }; }
-    case "dashboards": return { label: `${w.name}: Dashboard ${at(w.dashboards)?.name ?? ""}`.trim(), href: href("/dashboards", w) };
-    case "decks": return { label: `${w.name}: Deck ${at(w.decks)?.name ?? ""}`.trim(), href: href("/decks", w) };
-    case "workflows": return { label: `${w.name}: Workflow ${at(w.workflows)?.name ?? ""}`.trim(), href: href("/workflows", w) };
-    case "people": case "groups": case "shares": return { label: `${w.name}: who gets what`, href: href("/connectors/who-gets-what", w) };
-    case "connectors": case "feeds": { const c = kind === "connectors" ? at(w.connectors) : undefined; const out = c && ["email", "slack", "teams"].includes(c.kind); return { label: `${w.name}: ${kind === "feeds" ? "Feed" : "Connection"} ${c ? human(c.kind) : ""}`.trim(), href: href(out ? "/connectors/going-out" : "/connectors/coming-in", w) }; }
-    case "alerts": return { label: `${w.name}: Alert`, href: href("/settings/alerts", w) };
-    case "standIns": return { label: `${w.name}: Stand-in`, href: href("/workflows", w) };
-    default: return { label: w.name, href: href("/settings/workspace", w) };
+    case "metrics": { const m = at(w.metrics); return { label: `${w.name}: Metric ${m ? metricName(m) : ""}`.trim(), href: href(m ? metricRoute(m) : "/metrics") }; }
+    case "dashboards": return { label: `${w.name}: Dashboard ${at(w.dashboards)?.name ?? ""}`.trim(), href: href("/dashboards") };
+    case "decks": return { label: `${w.name}: Deck ${at(w.decks)?.name ?? ""}`.trim(), href: href("/decks") };
+    case "workflows": return { label: `${w.name}: Workflow ${at(w.workflows)?.name ?? ""}`.trim(), href: href("/workflows") };
+    case "people": case "groups": case "shares": return { label: `${w.name}: who gets what`, href: href("/connectors/who-gets-what") };
+    case "connectors": case "feeds": { const c = kind === "connectors" ? at(w.connectors) : undefined; const out = c && ["email", "slack", "teams"].includes(c.kind); return { label: `${w.name}: ${kind === "feeds" ? "Feed" : "Connection"} ${c ? human(c.kind) : ""}`.trim(), href: href(out ? "/connectors/going-out" : "/connectors/coming-in") }; }
+    case "alerts": return { label: `${w.name}: Alert`, href: href("/settings/alerts") };
+    case "standIns": return { label: `${w.name}: Stand-in`, href: href("/workflows") };
+    default: return { label: w.name, href: href("/settings/workspace") };
   }
 }
 
