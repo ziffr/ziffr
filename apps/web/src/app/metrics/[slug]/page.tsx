@@ -289,7 +289,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     above: (
       <>
         <ArchivedNote archivedAt={metric.archived_at ?? null} />
-        <UsesOffered actor={actor} demo={demo} metric={metric} />
+        <UsesOffered actor={actor} demo={demo} metricId={metric.id} calculated={metric.uses_offered_inputs === true} />
         {calculationStopped && <StoppedCalculation metricId={metric.id} canResume={canEdit && !demo} words={CALCULATION_STOPPED_WORDS} />}
         <MetricTagChips actor={actor} metricId={metric.id} />
         <StopNotes stops={stops} viewer={viewer} /><UndoNotes offers={undo.offers} more={undo.more} moreAtLeast={undo.moreAtLeast} />
