@@ -75,15 +75,37 @@ export type SlackInstallOutcome = "connected" | "refused" | "elsewhere" | "org_i
 /** The Workspace that already holds a Slack workspace, named only to a person who is a member of it. */
 export type SlackHolder = { id: string; name: string };
 
-/** Which Workspace holds the Slack workspace `teamId`, for a person who belongs to it; null for anyone else, so a non-member
- * (or a Guest, or a Contact) learns nothing beyond "connected elsewhere". Closed and importing Workspaces are nobody's. */
-async function holderFor(actor: Actor, teamId: string): Promise<SlackHolder | null> {
-  const { data: held } = await db().from("slack_installations").select("workspace_id").eq("team_id", teamId).is("revoked_at", null).neq("workspace_id", actor.workspaceId);
+/** What a person may be told about who holds a Slack workspace (spec 0112): its Workspace, if they are a member of it;
+ * else the holding Organisation's name, if they are a member of any of its Workspaces; else nothing. */
+export type SlackHolderAnswer = { holder?: SlackHolder; organisation?: { id: string; name: string } };
+
+/** Who holds the Slack workspace `teamId`, as far as the acting person may know. Only memberships of the person count
+ * (Owner, Admin, Member of a Workspace that is neither closed nor importing): being an Organisation Admin, a Guest or a
+ * Contact shows nothing, so no Workspace name reaches anyone who is not in that Workspace and the Organisation's name
+ * only reaches someone who is in one of its Workspaces. Empty for anyone else. */
+async function holderFor(actor: Actor, teamId: string): Promise<SlackHolderAnswer> {
+  const { data: held } = await db().from("slack_installations").select("workspace_id, workspaces!inner(organisation_id)").eq("team_id", teamId).is("revoked_at", null).neq("workspace_id", actor.workspaceId);
   const ids = (held ?? []).map((h) => h.workspace_id as string);
-  if (!ids.length) return null;
+  if (!ids.length) return {};
   const { data } = await db().from("memberships").select("workspace_id, workspaces!inner(id, name)").eq("user_id", actor.personId).in("workspace_id", ids).in("role", ["owner", "admin", "member"]).is("workspaces.importing_at", null).is("workspaces.closed_by_admin_at", null).limit(1);
   const w = (data?.[0]?.workspaces ?? null) as unknown as { id: string; name: string } | null;
-  return w ? { id: w.id, name: w.name } : null;
+  if (w) return { holder: { id: w.id, name: w.name } };
+  const orgIds = [...new Set((held ?? []).map((h) => (h.workspaces as unknown as { organisation_id: string | null } | null)?.organisation_id).filter((o): o is string => Boolean(o)))];
+  if (!orgIds.length) return {};
+  for (const id of orgIds) {
+    const organisation = await organisationNameForMember(actor.personId, id);
+    if (organisation) return { organisation };
+  }
+  return {};
+}
+
+/** The Organisation's id and name, only when the person has a role (Owner, Admin, Member) in one of its Workspaces now;
+ * null for anyone else, so an Organisation Admin outside its Workspaces, a Guest or a stranger learns nothing. */
+export async function organisationNameForMember(personId: string, organisationId: string): Promise<{ id: string; name: string } | null> {
+  const { data: inOrg } = await db().from("memberships").select("workspace_id, workspaces!inner(organisation_id)").eq("user_id", personId).in("role", ["owner", "admin", "member"]).eq("workspaces.organisation_id", organisationId).is("workspaces.importing_at", null).is("workspaces.closed_by_admin_at", null).limit(1);
+  if (!inOrg?.length) return null;
+  const { data: org } = await db().from("organisations").select("id, name").eq("id", organisationId).single();
+  return org?.name ? { id: String(org.id), name: String(org.name) } : null;
 }
 
 /** Finishes "Add to Slack" when Slack sends the person back. Only with the state Ziffr made, within ten minutes, once,
@@ -92,9 +114,10 @@ export async function finishSlackInstall(actor: Actor, input: { code: string; st
   return (await finishSlackInstallNamed(actor, input)).outcome;
 }
 
-/** As `finishSlackInstall`, and for "elsewhere" also the Workspace that holds the Slack workspace, only when the acting
- * person is a member of it (spec 0007); anyone else gets no `holder`. */
-export async function finishSlackInstallNamed(actor: Actor, input: { code: string; state: string }): Promise<{ outcome: SlackInstallOutcome; holder?: SlackHolder }> {
+/** As `finishSlackInstall`, and for "elsewhere" also the Workspace that holds the Slack workspace when the acting person
+ * is a member of it (spec 0007), else the holding Organisation's name when they are a member of one of its Workspaces
+ * (spec 0112); anyone else gets neither. */
+export async function finishSlackInstallNamed(actor: Actor, input: { code: string; state: string }): Promise<{ outcome: SlackInstallOutcome } & SlackHolderAnswer> {
   await assertNotMadeUp(actor, "do that in a Showcase");
   mayManage(actor);
   const settings = await settingsInEffect();
@@ -133,7 +156,7 @@ export async function finishSlackInstallNamed(actor: Actor, input: { code: strin
   // One Slack workspace answers to one Ziffr workspace. Its token is the same bot token the other one holds, so it
   // is not revoked here: that would cut the other off.
   const { data: other } = await db().from("slack_installations").select("workspace_id").eq("team_id", teamId).is("revoked_at", null).neq("workspace_id", actor.workspaceId).maybeSingle();
-  if (other) return { outcome: "elsewhere", holder: (await holderFor(actor, teamId)) ?? undefined };
+  if (other) return { outcome: "elsewhere", ...(await holderFor(actor, teamId)) };
   // A Slack workspace connected before, and a different one now: its bot token is revoked once the new one is kept, so
   // no token is left working at Slack with nowhere to be used.
   const before = await slackBot(actor.workspaceId).catch(() => null);
@@ -143,7 +166,7 @@ export async function finishSlackInstallNamed(actor: Actor, input: { code: strin
     installed_by: actor.personId, installed_at: new Date().toISOString(), revoked_at: null,
   };
   const { error } = await db().from("slack_installations").upsert(row, { onConflict: "workspace_id" });
-  if (error?.code === "23505") return { outcome: "elsewhere", holder: (await holderFor(actor, teamId)) ?? undefined };
+  if (error?.code === "23505") return { outcome: "elsewhere", ...(await holderFor(actor, teamId)) };
   if (error) return { outcome: "failed" };
   if (before && before.teamId !== teamId) {
     try { await callSlack("auth.revoke", {}, before.token); } catch (e) { if (!(e instanceof SlackError)) throw e; }

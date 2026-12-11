@@ -16,7 +16,7 @@ import { SetupGuide } from "./channels";
 
 /** Connect, disconnect and link Slack. `link` is how the viewer is known there; `stopped`, whether they stopped
  * Prompts and reminders on Slack; `notice`, what "Add to Slack" did; `holder`, the person's own Workspace that already has that Slack workspace. */
-export function SlackPanel({ connection, link, stopped, notice, holder, head }: { connection: SlackConnectionView; link: "code" | "email" | null; stopped: boolean; notice?: string; holder?: { id: string; name: string }; head: ChannelHead }) {
+export function SlackPanel({ connection, link, stopped, notice, holder, organisation, head }: { connection: SlackConnectionView; link: "code" | "email" | null; stopped: boolean; notice?: string; holder?: { id: string; name: string }; organisation?: { name: string }; head: ChannelHead }) {
   const [pending, start] = useTransition();
   const { confirm, dialog } = useConfirm();
   const [code, setCode] = useState<{ code: string; minutes: number } | null>(null);
@@ -75,6 +75,8 @@ export function SlackPanel({ connection, link, stopped, notice, holder, head }: 
           That Slack workspace is already connected to {holder.name}, another of your Ziffr workspaces. You can switch Workspace at the top of the menu.
           <Button size="sm" variant="outline" className={TAP} disabled={pending} onClick={() => run(() => switchWorkspace(holder.id))}>Switch to {holder.name}</Button>
         </p>
+      ) : organisation ? (
+        <p role="status" className="mt-2 font-medium">That Slack workspace is already connected to {organisation.name}. Ask whoever connected it there, or disconnect it there first.</p>
       ) : notice && <p role="status" className="mt-2 font-medium">{notice}</p>}
     </ChannelRow>
   );
