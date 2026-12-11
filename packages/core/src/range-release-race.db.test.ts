@@ -3,9 +3,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setAllowedRange } from "./allowed-range-set";
 import { db } from "./db";
+import { addCorrectedValue } from "./replace-value";
 import { periodStart, JANUARY } from "./periods";
 import { decideRangeTask, holdBeforeCorrection, judgeCorrected, releaseAfterRefusedCorrection, settleRangeTask } from "./range-hold";
-import { insertSealed, sealRow } from "./sealed-columns";
+import { insertSealed, openRows, sealRow } from "./sealed-columns";
 import { decideCorrection, submitValue, submissionEffects, type SubmissionEffects } from "./submissions";
 import { undoValue } from "./undo-value";
 import { share } from "./sharing";
@@ -293,6 +294,48 @@ describe("an approval is tied to the value, and a Lock is never overwritten (#26
     expect(made).not.toBe(first);
     expect((await db().from("actions").select("status").eq("id", first).single()).data!.status).not.toBe("open");
     expect((await db().rpc("decide_range_hold", { p_action: made, p_by: t.sara, p_decision: "approve" })).data).toBe("approved");
+  });
+  const mark = async (t: T) => (await db().rpc("range_value_mark", { p_metric: t.m.id, p_period: thisMonth() })).data as string;
+  const decideOld = async (t: T, id: number) => (await db().rpc("decide_range_hold", { p_action: id, p_by: t.sara, p_decision: "approve" })).data;
+  it("9, then 8, then 9 again: the mark moved, so the old approval is not reused", async () => {
+    const t = await setup();
+    await t.send("9");
+    const id = await openTask(t);
+    const first = await mark(t);
+    await setValue(t.m.id, t.w.id, 8);
+    await setValue(t.m.id, t.w.id, 9);
+    expect(await mark(t)).not.toBe(first);
+    expect(await decideOld(t, id)).toBe("changed");
+  });
+  it("a value only added beside the others (keep every value, a Correction beside) moves the mark, also a lower reserved id", async () => {
+    const t = await setup();
+    await t.send("9");
+    const id = await openTask(t);
+    const before = await mark(t);
+    await addCorrectedValue({ workspaceId: t.w.id, metricId: t.m.id, period: thisMonth() }, 8, t.ed, false);
+    expect(await mark(t)).not.toBe(before);
+    expect(await decideOld(t, id)).toBe("changed");
+    // The mark of the history alone did not move here: it is the added row that moved it.
+    expect((await mark(t)).split(":")[0]).toBe(before.split(":")[0]);
+  });
+  it("deciding a changed task makes it again for the new number; a task with no mark is made again too", async () => {
+    const t = await setup();
+    await t.send("9");
+    const first = await openTask(t);
+    await addCorrectedValue({ workspaceId: t.w.id, metricId: t.m.id, period: thisMonth() }, 8, t.ed, false);
+    const a = { id: first, metric_id: t.m.id, period_start: thisMonth(), asker_id: t.sara };
+    await expect(decideRangeTask(t.w.id, a, t.sara, "approve", "", { sender: t.ed, enteredBy: null })).rejects.toThrow(/value changed/);
+    const second = await openTask(t);
+    expect(second).not.toBe(first);
+    const [row] = (await openRows("actions", t.w.id, [(await db().from("actions").select("*").eq("id", second).single()).data!])) as { question: string }[];
+    expect(row.question).toMatch(/: 8,|: 8 /);
+    // An old task from before the marks (none stored) is made again the same way.
+    await db().from("actions").update({ held_value_mark: null }).eq("id", second);
+    const b = { id: second, metric_id: t.m.id, period_start: thisMonth(), asker_id: t.sara };
+    await expect(decideRangeTask(t.w.id, b, t.sara, "approve", "", { sender: t.ed, enteredBy: null })).rejects.toThrow(/value changed/);
+    const third = await openTask(t);
+    expect(third).not.toBe(second);
+    expect(await decideOld(t, third)).toBe("approved");
   });
   it("a Lock that lands between a Correction's write and its settle is kept by the stale judge's re-hold", async () => {
     const t = await setup();
