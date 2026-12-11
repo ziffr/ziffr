@@ -10,7 +10,6 @@ import { NOT_AVAILABLE_SAVED } from "@ziffr/core/offered-saved-analysis";
 import type { Takeaway } from "@ziffr/core/takeaways/takeaway";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { YearStart } from "@ziffr/core/periods";
-import { standingRun } from "@/app/picker-actions";
 import { TakeawayView } from "@/components/takeaway-view";
 import { ResultCharts } from "@/views/result";
 
@@ -26,7 +25,8 @@ export function StandingBody({ recipe, forPerson }: { recipe: PinnedRecipe; forP
     if (!forPerson) return;
     let current = true;
     const r = JSON.parse(key) as PinnedRecipe;
-    standingRun({ peers: r.slots.peers, on: r.settings.on }).then(
+    // Loaded when a standing is actually shown, so the many views that only draw other widgets never pull the server action in.
+    import("@/app/picker-actions").then((m) => m.standingRun({ peers: r.slots.peers, on: r.settings.on })).then(
       (res) => { if (current) setShown(res.ok ? { takeaway: res.takeaway, style: res.style, yearStart: res.yearStart } : { message: res.message }); },
       () => { if (current) setShown({ message: NOT_AVAILABLE_SAVED }); },
     );
