@@ -23,12 +23,13 @@ export function exportedCalculationNote(names: readonly string[]): string {
 
 /** The source Workspace names behind each of these Metrics of `workspaceId` that reads offered numbers, sorted and listed once. A source whose Offer is withdrawn is no longer named. A Metric with
  * no readable source maps to an empty list (the words then say "another Workspace"). A read that fails throws: nothing is guessed. */
-export async function calculationSources(actor: Actor, metrics: readonly Pick<Metric, "id" | "uses_offered_inputs">[]): Promise<Map<number, string[]>> {
+export async function calculationSources(actor: Actor, metrics: readonly Pick<Metric, "id">[]): Promise<Map<number, string[]>> {
   // A Guest is refused here, not only by the page: the names are for members of the Workspace.
   if (actor.role === "guest" || (actor as { key?: unknown }).key) throw new Forbidden("Only members of the Workspace see where a calculation takes its numbers from.");
   const workspaceId = actor.workspaceId;
   const out = new Map<number, string[]>();
-  const calculated = metrics.filter((m) => m.uses_offered_inputs);
+  // The read below keeps only Metrics that really read offered numbers, so a caller needs no flag of its own (and none is trusted).
+  const calculated = metrics;
   if (!calculated.length) return out;
   // The loaders drop `offered_inputs` from the Metric, so it is read here, for this Workspace's own Metrics only.
   const stored = await db().from("metrics").select("id, offered_inputs").eq("workspace_id", workspaceId).eq("uses_offered_inputs", true).in("id", calculated.map((m) => m.id));

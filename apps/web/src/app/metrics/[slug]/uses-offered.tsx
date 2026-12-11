@@ -6,6 +6,6 @@ import type { Actor } from "@ziffr/core/actor";
 /** "Calculated from offered numbers. Uses numbers offered by Alder." Nothing for another Metric, a Guest or the demo. */
 export async function UsesOffered({ actor, demo, metricId, calculated }: { actor: Actor; demo: boolean; metricId: number; calculated: boolean }) {
   if (!calculated || actor.role === "guest" || demo) return null;
-  const words = usesOfferedWords((await calculationSources(actor, [{ id: metricId, uses_offered_inputs: true }])).get(metricId) ?? []);
+  const words = usesOfferedWords((await calculationSources(actor, [{ id: metricId }])).get(metricId) ?? []);
   return <p className="mb-3 text-sm text-muted-foreground">{words}</p>;
 }
