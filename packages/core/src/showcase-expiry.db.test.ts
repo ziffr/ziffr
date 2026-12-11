@@ -146,7 +146,7 @@ describe("a Showcase past its expiry", () => {
 
   it("every table that holds a Showcase's or a Partner's rows is known to the expiry (a new one must be decided here)", async () => {
     const { data } = await db().rpc("showcase_tables_with_owner_columns");
-    const known = new Set(["showcases", "showcase_partners", "showcase_partner_people", "showcase_keys", "showcase_key_failures", "showcase_bundles", "showcase_jobs", "showcase_upload_log", "showcase_access_words", "showcase_visit_sessions", "showcase_visit_links", "showcase_visit_log", "workspaces", "organisations"]);
+    const known = new Set(["showcases", "showcase_partners", "showcase_partner_people", "showcase_keys", "showcase_key_failures", "showcase_bundles", "showcase_jobs", "showcase_upload_log", "showcase_access_words", "showcase_visit_sessions", "showcase_visit_links", "showcase_visit_log", "showcase_trusts", "workspaces", "organisations"]);
     const found = ((data ?? []) as { table_name: string }[]).map((r) => r.table_name);
     expect(found.filter((t) => !known.has(t))).toEqual([]);
   });
