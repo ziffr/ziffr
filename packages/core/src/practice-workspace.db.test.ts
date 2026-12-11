@@ -43,7 +43,9 @@ async function demoCounts(): Promise<Record<string, number>> {
   // such a Metric out: it is not a Metric the copy is expected to hold.
   const { data: formulas } = await db().from("metrics").select("formula").eq("workspace_id", DEMO_WORKSPACE_ID).not("formula", "is", null);
   const uncarried = (formulas ?? []).filter((m) => /\b(?:change|prev)\s*\(/.test(String(m.formula))).length;
-  return { ...counts, metrics: counts.metrics - uncarried };
+  // Nor can it carry a deck Ziffr made (a Workspace Export leaves it out); a demo reset leaves every demo deck so.
+  const { count: madeDecks } = await db().from("decks").select("id", { count: "exact", head: true }).eq("workspace_id", DEMO_WORKSPACE_ID).eq("made", true);
+  return { ...counts, decks: counts.decks - (madeDecks ?? 0), metrics: counts.metrics - uncarried };
 }
 const count = async (table: string, ws: string) => (await db().from(table).select("*", { count: "exact", head: true }).eq("workspace_id", ws)).count ?? 0;
 
@@ -91,7 +93,12 @@ describe("making a Practice Workspace", () => {
       const first = async (table: string, ascending: boolean) => (await db().from(table).select("period_start").eq("metric_id", m.id).order("period_start", { ascending }).limit(1)).data?.[0]?.period_start as string | undefined;
       const span = madeUpPeriods(m.period, today, JANUARY);
       if (await first("observations", true)) expect([m.name, (await first("observations", true))! <= span[0]]).toEqual([m.name, true]);
-      if (m.polarity !== "target") expect([m.name, (await first("series_values", false))! >= madeUpPeriods(m.period, today, JANUARY, true).at(-1)!]).toEqual([m.name, true]);
+      // A Metric the demo gives targets of its own keeps just those, so it ends where the demo's end (a Demo Reset seeds
+      // them to a different month than the migration's seed); any other is made up to the end of this year.
+      const { data: own } = await db().from("metrics").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).eq("name", m.name).maybeSingle();
+      const demoEnd = own ? ((await db().from("series_values").select("period_start").eq("metric_id", own.id).eq("kind", "target").order("period_start", { ascending: false }).limit(1)).data?.[0]?.period_start as string | undefined) : undefined;
+      const wanted = demoEnd ?? madeUpPeriods(m.period, today, JANUARY, true).at(-1)!;
+      if (m.polarity !== "target") expect([m.name, (await first("series_values", false))! >= wanted]).toEqual([m.name, true]);
     }
 
     // Everyone but the maker is made up, with an address that cannot be routed and no sign-in; nobody is a demo person.

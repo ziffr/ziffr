@@ -62,6 +62,9 @@ export type MetricDescription = {
   polarity: Polarity;
   target_min: number | null;
   target_max: number | null;
+  /** The lowest and the highest value it can hold (GLOSSARY: Allowed range; spec 0107); null for no end. A Derived Metric has none. */
+  allowed_min?: number | null;
+  allowed_max?: number | null;
   sources: SourceId[];
   /** How its Attainment is computed (GLOSSARY: Attainment); null follows the Workspace's default. */
   attainment_method: AttainmentMethod | null;

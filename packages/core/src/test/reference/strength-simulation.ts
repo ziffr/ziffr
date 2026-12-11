@@ -58,7 +58,7 @@ export function takeawayOfPair(family: string, n: number, seed: number) {
   return { strength: t.kind === "answer" ? t.strength : null, before, basis: c.ok ? c.basis : null };
 }
 
-/** Of `pairs` independent pairs, the share that get a strength word other than "can't tell from chance" (`claimed`), the share the rule
+/** Of `pairs` independent pairs, the share that get a strength word other than "can't tell from these numbers" (`claimed`), the share the rule
  * before the correction would have given one (`before`), and the share compared on changes. */
 export function falseClaimRate(family: string, n: number, pairs: number, seed = 1): { claimed: number; before: number; changes: number } {
   let [claimed, before, changes] = [0, 0, 0];

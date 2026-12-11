@@ -146,7 +146,7 @@ function partialWithin(names: { a: string; b: string; held: string[] }, a: Point
   const strength = partialStrength(r, nEff, held, capped);
   const allowed = strength !== partialStrength(r, n, held, capped) || lost > 0;
   const strengthText = strengthWordIn(strength, ctx);
-  // Stryker disable next-line EqualityOperator: an r of 0 is "can't tell from chance" before this, so `<` and `<=` never differ.
+  // Stryker disable next-line EqualityOperator: an r of 0 is "can't tell from these numbers" before this, so `<` and `<=` never differ.
   const key = strength === "cant-tell" ? "partial-cant-tell" : r < 0 ? "partial-opposite" : "partial-together";
   const listed = listOf(names.held, ctx);
   const allowance = allowed ? { allowed: { a: names.a, b: names.b, eff: nEff, span, season: lost > 0 } } : {};

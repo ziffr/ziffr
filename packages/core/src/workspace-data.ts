@@ -62,7 +62,8 @@ export async function openObservations(ws: string, rows: Record<string, unknown>
 }
 
 /** Every value of a workspace, optionally of some Metrics only, oldest period first: all of them when the Submission
- * Rule keeps both. Charts need only the latest of each period (getLatestObservations). */
+ * Rule keeps both. Charts need only the latest of each period (getLatestObservations). This reads EVERY value, those
+ * waiting for approval too: for records and checks only, never for a number a person is shown (held-readers.test.ts). */
 export async function getObservations(ws: string, metricIds?: number[]): Promise<Observation[]> {
   const rows = await allRows<Record<string, unknown>>((from, to) => {
     let q = db().from("observations").select("*").eq("workspace_id", ws);
@@ -83,14 +84,18 @@ async function valuesRead(ws: string, { data, error }: { data: unknown; error: {
 }
 
 /** The latest value of each period (what a chart plots), optionally of some Metrics and periods only (period starts,
- * both included), ordered by Metric, then period. One answer from the database, so no row limit cuts it. */
-export async function getLatestObservations(ws: string, filter: { metricIds?: number[]; from?: string | null; to?: string | null } = {}): Promise<Observation[]> {
-  return valuesRead(ws, await db().rpc("latest_observations", { p_workspace: ws, p_metric_ids: filter.metricIds ?? null, p_from: filter.from ?? null, p_to: filter.to ?? null }));
+ * both included), ordered by Metric, then period. One answer from the database, so no row limit cuts it.
+ * SECURITY (AGENTS.md rule 3, spec 0107): a period waiting for approval, or rejected, has NO number here, so no chart,
+ * Derived Metric, Total, Method, Snapshot, export, API or MCP answer can carry a value nobody has vouched for. `withHeld`
+ * is for the few readers that must see it (listed in held-readers.test.ts), each saying why at its call. */
+export async function getLatestObservations(ws: string, filter: { metricIds?: number[]; from?: string | null; to?: string | null; withHeld?: boolean } = {}): Promise<Observation[]> {
+  return valuesRead(ws, await db().rpc("latest_observations", { p_workspace: ws, p_metric_ids: filter.metricIds ?? null, p_from: filter.from ?? null, p_to: filter.to ?? null, p_with_held: filter.withHeld === true }));
 }
 
-/** The latest value of each of a Metric's last `points` periods, for lists with a trend line. */
-export async function getRecentObservations(ws: string, points: number, metricIds?: number[]): Promise<Observation[]> {
-  return valuesRead(ws, await db().rpc("recent_observations", { p_workspace: ws, p_points: Math.max(0, Math.trunc(points)), p_metric_ids: metricIds ?? null }));
+/** The latest value of each of a Metric's last `points` periods, for lists with a trend line. A period waiting for
+ * approval or rejected has no number here (see getLatestObservations); `withHeld` is for readers that show no number. */
+export async function getRecentObservations(ws: string, points: number, metricIds?: number[], opts: { withHeld?: boolean } = {}): Promise<Observation[]> {
+  return valuesRead(ws, await db().rpc("recent_observations", { p_workspace: ws, p_points: Math.max(0, Math.trunc(points)), p_metric_ids: metricIds ?? null, p_with_held: opts.withHeld === true }));
 }
 
 /** One value of a workspace by id, or null. */
@@ -100,11 +105,21 @@ export async function getObservation(ws: string, id: number | null | undefined):
   return data ? (await openObservations(ws, [data]))[0] ?? null : null;
 }
 
-/** The last `n` values of one Metric, oldest first: every one of them when the rule keeps both. */
-export async function getLastValues(ws: string, metricId: number, n: number): Promise<Observation[]> {
+/** The last `n` values of one Metric, oldest first: every one of them when the rule keeps both. This is the History:
+ * a value waiting for approval is in it. `forGuest` leaves out those of periods waiting for approval or rejected: a Guest is
+ * never shown a value nobody has vouched for (AGENTS.md rule 3). */
+export async function getLastValues(ws: string, metricId: number, n: number, opts: { forGuest?: boolean } = {}): Promise<Observation[]> {
+  const held = opts.forGuest ? await heldPeriods(ws, metricId) : null;
   const { data } = await db().from("observations").select("*").eq("workspace_id", ws).eq("metric_id", metricId)
     .order("period_start", { ascending: false }).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(n);
-  return (await openObservations(ws, data, true)).reverse();
+  return (await openObservations(ws, data, true)).filter((o) => !held?.has(o.period_start)).reverse();
+}
+
+/** The periods of one Metric that wait for approval or were rejected: their values stay in the record, and in no number. */
+export async function heldPeriods(ws: string, metricId: number): Promise<Set<string>> {
+  const { data, error } = await db().from("period_states").select("period_start").eq("workspace_id", ws).eq("metric_id", metricId).or("state.eq.approval,rejected.eq.true");
+  if (error) throw new Error("The periods could not be read. Try again in a moment.");
+  return new Set((data ?? []).map((r) => String(r.period_start)));
 }
 
 /** These Metrics and what their series are computed from: the inputs of the Derived Metrics among them, and the parts
@@ -188,10 +203,10 @@ async function seriesOnly(ws: string, metrics: Metric[], ids: number[], targets:
 /** The plotted series of some Metrics only, read with what the Derived ones among them are computed from; optionally
  * of some periods only (period starts, both included). `reader` says what the reader of these series sees: without it
  * no Total has a value, nor a formula that reads one. */
-export async function getSeriesOf(ws: string, metrics: Metric[], ids: number[], window: { from?: string | null; to?: string | null } = {}, reader?: TotalsReader) {
+export async function getSeriesOf(ws: string, metrics: Metric[], ids: number[], window: { from?: string | null; to?: string | null } = {}, reader?: TotalsReader, opts: { withHeld?: boolean } = {}) {
   const wanted = withInputs(metrics, ids);
   if (!wanted.length) return buildSeries(metrics, []);
-  const [values, targets, totals] = await Promise.all([getLatestObservations(ws, { metricIds: wanted, ...window }), formulaTargets(ws, metrics, wanted), reader ? totalParts(ws, metrics, reader) : undefined]);
+  const [values, targets, totals] = await Promise.all([getLatestObservations(ws, { metricIds: wanted, ...window, withHeld: opts.withHeld }), formulaTargets(ws, metrics, wanted), reader ? totalParts(ws, metrics, reader) : undefined]);
   return buildSeries(metrics, values, targets, totals);
 }
 

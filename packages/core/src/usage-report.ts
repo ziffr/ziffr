@@ -157,7 +157,7 @@ export async function workspaceUsage(actor: Actor, now: Date = new Date()): Prom
   // limit is never listed.
   const own = visible.filter((m) => !m.formula);
   const latest = new Map<number, string>();
-  if (own.length) for (const o of await getRecentObservations(ws, 1, own.map((m) => m.id))) {
+  if (own.length) for (const o of await getRecentObservations(ws, 1, own.map((m) => m.id), { withHeld: true })) {
     if (o.period_start > (latest.get(o.metric_id) ?? "")) latest.set(o.metric_id, o.period_start);
   }
   const projections = new Set<number>();

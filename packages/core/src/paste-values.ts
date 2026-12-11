@@ -283,7 +283,7 @@ async function judge(s: Setting, c: Checked, values: PasteValue[]): Promise<Past
   const ids = [...new Set(go.map((v) => v.metricId!))];
   if (ids.length) {
     const [latest, { data: states }, { data: targetRows }, outlooks, spans] = await Promise.all([
-      getLatestObservations(s.ws, { metricIds: ids }),
+      getLatestObservations(s.ws, { metricIds: ids, withHeld: true }),
       db().from("period_states").select("metric_id, period_start, state").eq("workspace_id", s.ws).in("metric_id", ids).eq("state", "locked"),
       db().from("series_values").select("metric_id, kind, period_start, value, value_sealed").eq("workspace_id", s.ws).in("metric_id", ids).eq("kind", "target"),
       // Values are recorded under the person pasting, also through a Token they hold as a Stand-in.
@@ -411,7 +411,7 @@ export async function recordPastedValues(actor: Actor, input: PasteInput, effect
   }
   // The values there now, kept up to date while recording, so a row names the value it replaced or added to.
   const ids = [...new Set(go.map((v) => v.metricId!))];
-  const now = new Map((ids.length ? await getLatestObservations(s.ws, { metricIds: ids }) : []).map((o) => [`${o.metric_id} ${o.period_start}`, Number(o.value)]));
+  const now = new Map((ids.length ? await getLatestObservations(s.ws, { metricIds: ids, withHeld: true }) : []).map((o) => [`${o.metric_id} ${o.period_start}`, Number(o.value)]));
   for (const v of inRecordingOrder(go)) {
     const m = s.visible.get(v.metricId!)!;
     const key = `${m.id} ${v.period}`;

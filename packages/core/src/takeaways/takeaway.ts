@@ -37,7 +37,7 @@ export type Takeaway = {
   sentence: string | null;
   refusal: string | null;
   strength: StrengthWord | null;
-  /** The strength as a person reads it: "strong", "moderate", "weak" or "can't tell from chance". */
+  /** The strength as a person reads it: "strong", "moderate", "weak" or "can't tell from these numbers". */
   strengthText: string | null;
   /** The range the Method gives ("likely between"); a correlation gives none. */
   range: { lo: number; hi: number; text: string } | null;
@@ -201,7 +201,7 @@ export function correlationTakeaway(a: Metric, b: Metric, c: Correlation, ctx: T
   // Where allowing for it changed the word, it says so, and the numbers hold the count.
   const allowed = strength !== strengthOf(r, c.n, capped) || lost > 0;
   const [n, style] = [c.n, ctx.style];
-  // Stryker disable next-line EqualityOperator: an r of 0 is "can't tell from chance" before this, so `<` and `<=` never differ.
+  // Stryker disable next-line EqualityOperator: an r of 0 is "can't tell from these numbers" before this, so `<` and `<=` never differ.
   const key: CaseKey = strength === "cant-tell" ? "corr-cant-tell" : r < 0 ? "corr-opposite" : "corr-together";
   const strengthText = word(strength, ctx);
   const text = (k: CaseKey) => say(k, {}, ctxOf(ctx));

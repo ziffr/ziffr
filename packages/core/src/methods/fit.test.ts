@@ -381,7 +381,7 @@ describe("needs equals the reference and inverts predict", () => {
       const star = exactOf(nd.value);
       const range = referenceNeedsRange(rf, m.n, 2, t, exactOf(goal), j, held, star, m.drivers[j].spread);
       if (nd.lo === null) {
-        // Outside what was seen, or an effect that cannot be told from chance: no range.
+        // Outside what was seen, or an effect that cannot be told from these numbers: no range.
         expect(nd.outside.length > 0 || range === null).toBe(true);
         continue;
       }

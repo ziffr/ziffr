@@ -91,7 +91,7 @@ function laggedWithin(aName: string, bName: string, a: Point[], b: Point[], span
   const strength = strengthOf(r, nEff, capped, tries);
   const allowed = strength !== strengthOf(r, n, capped, tries) || lost > 0;
   const strengthText = strengthWordIn(strength, ctx);
-  // Stryker disable next-line EqualityOperator: an r of 0 is "can't tell from chance" before the sign is looked at, so `<` and `<=` never differ.
+  // Stryker disable next-line EqualityOperator: an r of 0 is "can't tell from these numbers" before the sign is looked at, so `<` and `<=` never differ.
   const opposite = r < 0;
   const key = strength === "cant-tell" ? "lag-cant-tell" : lag === 0 ? (opposite ? "lag-same-opposite" : "lag-same") : opposite ? "lag-leads-opposite" : "lag-leads";
   const basisPhrase = sayIn(lost > 0 ? "basis-adjusted" : basis === "changes" ? "basis-changes" : "basis-values", {}, ctx);

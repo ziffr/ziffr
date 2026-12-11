@@ -18,7 +18,7 @@
   "Drivers": {
     "use": "You have a Metric you care about and want a short list of where to look first.",
     "dont": [
-      "You want to know what would happen if one Metric changed, or what drives what: Drivers only shows what has gone together. It is a ranking of pairs, so with many Metrics some will look related by chance; the Takeaway says \"can't tell from chance\" where the data cannot rule that out."
+      "You want to know what would happen if one Metric changed, or what drives what: Drivers only shows what has gone together. It is a ranking of pairs, so with many Metrics some will look related by chance; the Takeaway says \"can't tell from these numbers\" where the data cannot rule that out."
     ]
   },
   "Rank correlation": {
@@ -103,7 +103,7 @@
   "Needs (What does B need?)": {
     "use": "You have a value wanted for B and want to know what to work on, and the driver's effect has been clear.",
     "dont": [
-      "The effect cannot be told from chance, or is exactly 0: only a point, or a refusal (\"has not moved with it at all\").",
+      "The effect cannot be told from these numbers, or is exactly 0: only a point, or a refusal (\"has not moved with it at all\").",
       "The value is higher or lower than the driver has ever been: the point is a guess, and with a curved link Ziffr refuses.",
       "You expect the other drivers to change: they are held at their latest values unless you give others."
     ]
@@ -135,7 +135,7 @@
     "dont": [
       "You have fewer than 6 periods before the date: refusal, with how many there are.",
       "Something else changed on the same date: the Takeaway says it compares with the earlier trend and does not show what made the difference; a Metric set beside it, which the change should not have touched, helps, and a caution says when it moved too.",
-      "The values before the date lie exactly on a line: the range has no spread to go by (a caution says so)."
+      "The values before the date lie exactly on a line (year on year: the changes do): the range has no spread to go by, so no change is claimed and the sentence says the check cannot judge the gap."
     ]
   },
   "Change point": {
