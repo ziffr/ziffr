@@ -136,18 +136,119 @@ A monthly Metric fed 1000 times a day would store 30,000 raw records a month. St
 7. **Allowed range on the figure.** Confirm that the range judges the figure and not each reading (above).
 8. **Average of averages.** Confirm the plain caveat is enough, or whether Average between periods should offer a weighted choice later.
 
+## How we prove it
+
+Owner requirement (2026-12-11): "this needs very thorough testing ... test this with all sort of extreme feeds that it really works". The feature changes how every figure is made, so it is not built until the way to prove it is built. Nothing here weakens an existing test.
+
+### 1. Reference model and property tests
+
+- A **plain in-memory calculator** (no database, no sealing, no shortcuts) applies the Metric's in-period aggregation to the full list of live raw values. It is the oracle: slow, simple, obviously right.
+- A **seeded random generator** (the seed is printed on failure and can be replayed) runs thousands of operation sequences against the **real database through the core**: submit, void, correct, fold, consolidate, a Feed set replacing the same Feed's earlier set, Lock, Undo, and a restart in the middle (the process is dropped and the next step starts cold).
+- After **every step** the stored Period Figure must equal the model's.
+- Invariants checked on every run:
+
+| Invariant | Meaning |
+| --- | --- |
+| Fold keeps the figure | For every aggregation, folding changes no figure. Average is kept as an exact sum and count, never an average of averages. |
+| Repeat changes nothing | The same set sent again: no history row, no Approval, no Workflow run, no notification. |
+| No decimal noise | Figures are exact (spec 0022): 0.1 + 0.2 is 0.3, however many values and in whatever order. |
+| Order does not matter | The same values in any order give the same figure and the same fingerprint. |
+| Nothing leaks | The answer to a Feed says only unchanged, changed or refused. |
+
+### 2. Extreme Feeds
+
+Fixtures in one shared folder, each run in both State and Events mode, with the expected answer written down before the feature exists.
+
+| Case | What is sent | What must happen |
+| --- | --- | --- |
+| Size | 100,000 items in one call | Accepted or refused cleanly within the stated limit and the time budget; never a half-write. |
+| Duplicates | The same value many times | Counted as sent in Events; one set with repeats in State; figure equals the model. |
+| Order | The same set in a different order | Same fingerprint, so "unchanged". |
+| Empty set | Nothing for a period | See open question A below. Until decided, the test only requires a clear answer and no change by accident. |
+| Numbers | Zero, negative, huge, tiny, many decimals | Exact figures, no overflow, no noise, no rounding surprise. |
+| Not numbers | Text, empty text, NaN, Infinity, null, booleans | The whole call is refused with a plain reason; nothing stored. |
+| Periods and Metrics | Wrong period boundaries, future periods, unknown Metrics, a Metric the Feed may not write | Refused (item by item or as a whole call, as decided in the ticket); never written to the wrong place. |
+| Failure halfway | A batch that fails at item 5,000 | All or nothing; the earlier set stays. |
+| Retry storm | The same Idempotency-Key, hundreds of times, in parallel | One effect. |
+| Two Feeds | Two Feeds on one period | Each replaces only its own earlier set. |
+| Alternating | A Feed switching between set A and set B | Each switch is a change, each repeat is nothing; history shows only real changes. |
+| Mixed with people | A Feed and human values on one period | Human values are never touched by a Feed replacement. |
+| Locked period | A Feed value for a locked period | Becomes a proposed Correction; the figure is unchanged until approved. |
+| Held value | A value outside the allowed range | Held as today; the range judges the figure. |
+
+### 3. Concurrency
+
+- **Hundreds of writers** on one period at once: the final figure equals the model run on the same values; no lost update, no deadlock.
+- **A fold running while values arrive:** no value is counted twice or lost.
+- **A crash in the middle of a fold** (the process is killed at each step in turn): the next run resumes or rolls back safely; the figure is the same as before.
+- **A Lock arriving mid-write:** each write is either before the Lock (in the figure) or after it (a proposed Correction); never in between.
+- **Lock order:** one written order for the locks (period, then Metric, then Workspace counters), and a test that fails if two code paths take them in a different order.
+
+### 4. Conversion
+
+Seed a large, varied dataset: all four Submission Rules, Breakdown rows, Superseded Values, held periods, sealed and not yet sealed rows, and a key rotation in progress. Capture every figure and every history row before the migration, run it, capture again: **byte-identical**. The same test runs in the upgrade test (`scripts/upgrade-test.sh`).
+
+### 5. Consolidation at volume
+
+1,000 values a day for a month on a monthly Metric (30,000 values). Measure and write down: rows stored, time to recompute, memory. The figure equals the model at each stage (before, during and after the fold, after the roll-up). Also: history thinning keeps the figure's own changes; a sealed Workspace without its key (the fold must refuse, not corrupt); **key rotation during a fold**.
+
+### 6. A real source
+
+The Airtable run happens again, end to end, by hand with a key (not in CI): an edit, rapid edits, a replay from the cursor, the nightly full read twice with no change, and a changed row in a Sum Metric.
+
+### 7. Speed budgets
+
+Stated as numbers in the tickets, measured on the CI machine class, with a test that fails when they are broken:
+
+- Recompute of a figure within a stated time for K raw records (K = 300 by default, and a 30,000 case).
+- A 10,000-item Feed call within a stated time.
+- **No full table scans:** the query plans of the write, recompute, fold and Feed-replace queries use an index; a test fails if a sequential scan appears on `raw_records`.
+
+### 8. Safeguards beyond tests
+
+- **Shadow mode.** For a stated time the new code computes its figure **beside** the old one on every write on next.ziffr.net and logs any difference; readers still use the old figure. Readers switch only when the difference stays at zero for the stated time (proposal: 7 days and at least 10,000 writes). Any difference blocks the switch and becomes a ticket.
+- **Nightly soak.** A scheduled job with seeded randomness, like the Methods nightly (`.github/workflows/methods-nightly.yml`, a cron entry), runs the model-versus-database generator for longer than a pull request may take, with a new seed each night; a failure prints the seed and opens an issue.
+- **Mutation testing** (Stryker, already used in this repo) on the new aggregation module: surviving mutants are fixed by tests, not ignored.
+- **100 % coverage** (lines and branches) on the new aggregation module, enforced in CI.
+
+### Definition of done
+
+- The reference model and generator pass thousands of sequences, with the seed of the last run recorded in the pull request.
+- Every extreme-Feed case above has a test, in State and in Events mode.
+- The concurrency and crash tests pass ten runs in a row.
+- The conversion test shows every figure and history row byte-identical.
+- The volume run and the speed budgets are written down and met; no sequential scan.
+- The Airtable run passed by hand and is described in the pull request.
+- Shadow mode ran the stated time with zero differences on next.ziffr.net before readers switched.
+- The nightly soak is green for 7 nights.
+- Mutation score and 100 % coverage on the aggregation module.
+
+### Added open question
+
+A. **What does an empty set mean in State mode?** Options: (1) "nothing for this period": the Feed's earlier set is removed and the figure recomputed (the period may become empty); (2) refused as probably a mistake (an export that failed), unless the Feed sends an explicit "this period is empty" flag. Proposal: option 2, because an empty export from a broken source would otherwise erase a month of figures.
+
 ## Tickets (to be opened after the owner has answered; not opened)
 
-Order is the build order. Sizes in Claude Code time: **S** under an hour, **M** one to three hours, **L** three to six hours, in a worktree, without waiting for CI. Opus review where the ticket decides who can see or change a value.
+Order is the build order. Sizes in Claude Code time: **S** under an hour, **M** one to three hours, **L** three to six hours, in a worktree, without waiting for CI. Opus review where the ticket decides who can see or change a value. **The test harness comes first: it is built before the feature and fails (or is skipped with a reason) until the feature exists.**
 
-1. **Conversion migration (M, Opus).** `raw_records` table (sealed value, state, source, Feed call), in-period aggregation column on Metrics, each existing period row becomes a raw record, Keep every value's older rows too, rule mapped as above; demo-seed flag set; upgrade test. Done when a before-and-after test shows every figure identical.
-2. **Core write path and figure per aggregation, sealed (L, Opus).** `record_value` stores a raw record and recomputes and writes the figure for Last, First, Sum, Average, Min, Max in one transaction; Lock, Approval, allowed range, daily limit as today. Needs: 1.
+**Test harness (built before the feature)**
+
+- **H1. Reference model and operation generator (L).** The plain calculator, the seeded generator, the invariants, the replay of a seed, the real-database runner on the shared test stack. Done when it passes on today's four Submission Rules (the old behaviour is the first thing the model must match).
+- **H2. Extreme-feed fixtures (M).** All cases of section 2 as data plus the expected answers, usable in State and Events mode. Needs: H1.
+- **H3. Shadow mode (M, Opus).** The comparison hook that computes both figures on every write and logs a difference, a switch for readers, and a view of the count for the operator. Needs: H1. Built beside ticket 2 and finished before readers switch.
+- **H4. Nightly soak (S).** A workflow with a cron entry like the Methods nightly, a fresh seed each night, a failure that prints the seed and opens an issue. Needs: H1.
+
+**Feature**
+
+1. **Conversion migration (M, Opus).** `raw_records` table (sealed value, state, source, Feed call), in-period aggregation column on Metrics, each existing period row becomes a raw record, Keep every value's older rows too, rule mapped as above; demo-seed flag set; upgrade test. Done when the byte-identical conversion test (section 4) passes. Needs: H1.
+2. **Core write path and figure per aggregation, sealed (L, Opus).** `record_value` stores a raw record and recomputes and writes the figure for Last, First, Sum, Average, Min, Max in one transaction; Lock, Approval, allowed range, daily limit as today; the aggregation module at 100 % coverage and mutation-tested. Needs: 1, H1, H3.
 3. **Void, Undo and Correction recompute (M, Opus).** Taking back a raw record recomputes the figure; folded or locked says so and offers a Correction. Needs: 2.
-4. **Rolling fold and the roll-up job (L).** The summary record, folding at K, roll-up at the Lock and N days after the period ends, a Workspace default and a Metric override. Needs: 2, 3.
+4. **Rolling fold and the roll-up job (L).** The summary record, folding at K, roll-up at the Lock and N days after the period ends, a Workspace default and a Metric override; crash-safe and resumable (section 3). Needs: 2, 3.
 5. **Manual consolidation with preview (M).** The button, the preview wording, confirmation, open and closed periods. Needs: 4.
 6. **History thinning (M).** Fold the per-reading history of folded records; keep the figure's own changes; Retention's delete cleans leftovers. Needs: 4.
-7. **Feed State and Events with supersede (L, Opus).** The Feed setting and endpoint field, existing Feeds on Events, new on State; replacement of the Feed's earlier set, summary record with fingerprint, identical set does nothing, size and rate limits. Needs: 2, 4.
+7. **Feed State and Events with supersede (L, Opus).** The Feed setting and endpoint field, existing Feeds on Events, new on State; replacement of the Feed's earlier set, summary record with fingerprint, identical set does nothing, size and rate limits; all of H2 passes. Needs: 2, 4, H2.
 8. **Template "How it updates" (M).** Airtable first: schedule, change, both; signature check; webhook refresh within 7 days; the free-plan limit. Needs: 7.
 9. **Form, guide and glossary (M).** The Metric form fields and wording, the two-levels explanation, average of averages, the folding trade-off, the Feed page ("last call: unchanged / changed"), glossary entries and retirement of Submission Rule; chapters `04-connecting.md` and `10-metrics.md`. Needs: 2, 7.
-10. **Tests, including a real Airtable run (M).** A script against a real base, run by hand with a key, not in CI: scheduled read twice (no change), an edit, a removed row, a forged ping, a repeat from the cursor. Needs: 8.
+10. **Real Airtable run, volume run and speed budgets (M).** Sections 5, 6 and 7: the by-hand Airtable script (not in CI), the 30,000-value run with measured numbers written into the spec, the budget tests and the query-plan check. Needs: 8, 4.
 11. **Plan allowance (S).** The safeguard on raw records per Workspace, its message to Owners, and a measure of the real record size. Needs: 2.
+12. **Switch readers over (S).** Only after shadow mode has shown zero differences for the stated time; the old figure path is removed in a later ticket. Needs: H3, 2, 7.
