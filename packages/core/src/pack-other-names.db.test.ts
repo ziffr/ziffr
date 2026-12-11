@@ -79,6 +79,15 @@ describe("Other Names from a Pack", () => {
     expect(data!.every((c) => !/flowers|deco|party/i.test(c.word_key))).toBe(true);
   });
 
+  it("treat look-alike words the matcher folds together as one word", async () => {
+    const w = await ws();
+    const first = w.actor(await w.person("owner"));
+    const second = w.actor(await w.person("member"));
+    expect(await claimKitWords(first, ["flowers", "λόγος"])).toEqual({ won: ["flowers", "λόγος"], lost: 0 });
+    // Full-width letters, the fl ligature and a final sigma written as a plain one fold to the same words.
+    expect(await claimKitWords(second, ["Ｆｌｏｗｅｒｓ", "ﬂowers", "λόγοσ"])).toEqual({ won: [], lost: 3 });
+  });
+
   it("give two people making a Metric from the same entry at once the word to one of them only", async () => {
     const w = await ws();
     const owner = w.actor(await w.person("owner"));

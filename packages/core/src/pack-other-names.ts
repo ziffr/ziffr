@@ -111,8 +111,12 @@ export async function otherNamesFromEntry(actor: Actor, metricName: string, entr
 /** How long a claim holds its word: longer than the words are kept for one request, so a read made before another Metric
  * existed cannot take its word after the claim is gone. */
 const CLAIM_MS = 2 * 60_000;
-const claimKey = (cipher: Awaited<ReturnType<typeof workspaceCipher>>, word: string): string =>
-  cipher.blindIndex("metrics.other_names", word) ?? `p1.${createHash("sha256").update(`${cipher.workspaceId}\0${normaliseForIndex(word)}`, "utf8").digest("base64url")}`;
+// The word is folded exactly as the matcher folds it (otherNameKey: case, width forms, ligatures, joiners, final sigma), so two
+// words the matcher treats as one always get one claim; folding less would let a kit slip a look-alike past the guard.
+const claimKey = (cipher: Awaited<ReturnType<typeof workspaceCipher>>, word: string): string => {
+  const folded = otherNameKey(word);
+  return cipher.blindIndex("metrics.other_names", folded) ?? `p1.${createHash("sha256").update(`${cipher.workspaceId}\0${normaliseForIndex(folded)}`, "utf8").digest("base64url")}`;
+};
 
 /** Takes the words in the database before a Metric is made with them: of two kits set up at the same moment only one
  * gets a word, the other leaves it out. Returns the words won and how many were lost; a failure loses them all
