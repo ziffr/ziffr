@@ -15,7 +15,8 @@
 import { formatNumber } from "../format";
 import type { Span } from "../periods";
 import { strengthOf } from "../takeaways/strength";
-import { answerTakeaway, footerText, sayIn, strengthWordIn, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
+import { headsUpJudgement } from "../takeaways/judging";
+import { answerTakeaway, footerText, stamp, sayIn, strengthWordIn, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import { adjustedChances, benjaminiHochberg } from "./false-discovery";
 import { HEADS_UP, type PairRow, type Window } from "./pair-scan";
 
@@ -95,6 +96,7 @@ function movingTakeaway(row: PairRow, names: ReadonlyMap<number, string>, looked
   const basis = sayIn("basis-changes", {}, ctx);
   return {
     ...answerTakeaway(method),
+    ...stamp(headsUpJudgement(adjusted)),
     sentence: sayIn(key, { a: names.get(leader)!, b: names.get(follower)!, lag, n: full.n, span, strength: strengthText }, ctx),
     strength,
     strengthText,
@@ -134,6 +136,7 @@ function stoppedTakeaway(row: PairRow, names: ReadonlyMap<number, string>, looke
   const text = (n: number, d = 0) => formatNumber(n, d, ctx.style);
   return {
     ...answerTakeaway(method),
+    ...stamp(headsUpJudgement(adjusted)),
     sentence: sayIn(key, { a: first, b: second, lag, recent: recent.n, span: row.span }, ctx),
     basis: sayIn("basis-over", { basis: sayIn("basis-changes", {}, ctx), n: before.n, span: row.span }, ctx),
     footer: footerText(ctx),

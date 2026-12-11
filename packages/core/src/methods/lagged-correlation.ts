@@ -11,7 +11,8 @@ import { chanceCountOf } from "../effective-count";
 import { formatNumber } from "../format";
 import { shiftPeriod, type Span } from "../periods";
 import { checkSuitability } from "../suitability";
-import { strengthOf } from "../takeaways/strength";
+import { linkJudgement } from "../takeaways/judging";
+import { CHANCE_BY_TRIES, strengthOf } from "../takeaways/strength";
 import { lagChart } from "../result-charts";
 import { pairsAnswer, refusalTakeaway, sayIn, strengthWordIn, verdictLines, seasonAdjusted, onLatest, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import type { Point } from "../types";
@@ -95,7 +96,7 @@ function laggedWithin(aName: string, bName: string, a: Point[], b: Point[], span
   const opposite = r < 0;
   const key = strength === "cant-tell" ? "lag-cant-tell" : lag === 0 ? (opposite ? "lag-same-opposite" : "lag-same") : opposite ? "lag-leads-opposite" : "lag-leads";
   const basisPhrase = sayIn(lost > 0 ? "basis-adjusted" : basis === "changes" ? "basis-changes" : "basis-values", {}, ctx);
-  const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: aName, b: bName, lag, longest: MAX_LAG, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: basisPhrase, n, span }, ctx), lines, n, ...(allowed ? { allowed: { a: aName, b: bName, eff: nEff, span, season: lost > 0 } } : {}) });
+  const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: aName, b: bName, lag, longest: MAX_LAG, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: basisPhrase, n, span }, ctx), lines, n, judged: linkJudgement({ strength, r, n: nEff, bar: CHANCE_BY_TRIES[tries - 1], caution: capped }), ...(allowed ? { allowed: { a: aName, b: bName, eff: nEff, span, season: lost > 0 } } : {}) });
   return {
     ...answer,
     figures: [{ label: sayIn("numbers-lag", {}, ctx), value: lag, text: formatNumber(lag, 0, ctx.style) }, ...answer.figures],
