@@ -1,5 +1,5 @@
 # The Methods on data they were not made for, every night with a new seed (docs/guides/how-we-know-the-numbers-are-right.md; ticket #2490):
-# wrong-model simulations (false alarms, range coverage), reach-chance calibration, the story check on the demo's history, and the Methods
+# wrong-model simulations (false alarms, range coverage), reach-chance calibration, the allowed range never leaking into a Method (#2613), the story check on the demo's history, and the Methods
 # against R on fixed datasets. Also runs on demand with a seed to reproduce a night. Its own file so a failure here is not mistaken for the Numbers run's.
 name: Methods nightly
 on:
