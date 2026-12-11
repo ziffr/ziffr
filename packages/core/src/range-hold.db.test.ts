@@ -114,7 +114,7 @@ describe("a value outside the allowed range", () => {
   });
 
   it("the nightly pass and a new Group member give a held period its task", async () => {
-    const { w, sara, ed, eve, m, send, task } = await setup();
+    const { w, sara, ed, m, send, task } = await setup();
     await setAllowedRange(w.actor(sara), m.id, { min: 1, max: 5 });
     await db().from("metrics").update({ owner_id: ed }).eq("id", m.id);
     await db().from("memberships").update({ role: "member" }).eq("workspace_id", w.id).eq("user_id", sara);
@@ -224,7 +224,7 @@ describe("a Metric with a Workflow", () => {
   });
 
   it("an Away run or a hand-over never turns a range task into a Workflow task that publishes", async () => {
-    const { w, ed, m, ada, send, state, open } = await flow();
+    const { w, ed, ada, send, state, open } = await flow();
     await send("9");
     const [t] = await open();
     await expect(moveApproval(w.id, t.id, ed, { kind: "away" })).rejects.toThrow();
