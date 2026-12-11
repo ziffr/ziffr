@@ -5,6 +5,7 @@
 // Billing Owner (a database trigger clears it, and any offer to them), so promoting them again does not revive it. Stricter on purpose: when the Billing Owner is no longer an
 // Owner, `billingOwnerOf` answers null and the gate says "no feature" until an Owner takes billing over by an offer to
 // themselves, which they accept: billing never moves silently to whoever is next in line. An offer does not expire.
+import { assertNotMadeUp } from "./made-up-person";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
@@ -102,6 +103,7 @@ function assertSignedInOwner(actor: Actor): void {
  * Owner (none recorded, or they are no longer an Owner). The person offered must be an Owner of this Workspace; nothing
  * changes until they accept. A second offer replaces the first. */
 export async function offerBilling(actor: Actor, personId: string): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertSignedInOwner(actor);
   const to = String(personId);
   const b = await read(actor.workspaceId);
@@ -118,6 +120,7 @@ export async function offerBilling(actor: Actor, personId: string): Promise<void
 /** The person offered takes billing over: they must still be an Owner and be the one offered. Written only over the
  * offer that was read, so two answers at once cannot both stand. */
 export async function acceptBilling(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertSignedInOwner(actor);
   if (!(await isOwner(actor.workspaceId, actor.personId))) throw new Forbidden("Billing was not offered to you.");
   const { data, error } = await db().from("workspace_billing").update({ billing_owner_id: actor.personId, pending_billing_owner_id: null, updated_at: new Date().toISOString() })
@@ -129,6 +132,7 @@ export async function acceptBilling(actor: Actor): Promise<void> {
 
 /** The person offered says no: the offer is cleared and the Billing Owner stays. */
 export async function declineBilling(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   if (actor.key || actor.workspaceId === DEMO_WORKSPACE_ID) throw new Forbidden("Billing was not offered to you.");
   const { data, error } = await db().from("workspace_billing").update({ pending_billing_owner_id: null, updated_at: new Date().toISOString() })
     .eq("workspace_id", actor.workspaceId).eq("pending_billing_owner_id", actor.personId).select("workspace_id");
@@ -139,6 +143,7 @@ export async function declineBilling(actor: Actor): Promise<void> {
 
 /** The Billing Owner (or any Owner while there is none) withdraws an open offer. */
 export async function cancelBillingOffer(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertSignedInOwner(actor);
   const b = await read(actor.workspaceId);
   const current = b.billing_owner_id && (await isOwner(actor.workspaceId, b.billing_owner_id)) ? b.billing_owner_id : null;

@@ -11,6 +11,7 @@
 // after fixed text). The job runs only on an Installation that is not hosted Ziffr, for a person who may make a
 // Workspace and has room for one where they are not paying, one at a time per person and two at a time on an Installation; the file is read from a temporary file the
 // upload route wrote within the size limit, which is deleted however the job ends.
+import { assertNotMadeUp } from "./made-up-person";
 import { refuseNewWorkspaceInDemoOnly } from "./demo-only";
 import { createReadStream } from "node:fs";
 import { readdir, rm, stat } from "node:fs/promises";
@@ -202,6 +203,7 @@ export async function dropUpload(personId: string, job: string, path?: string): 
  * settles when the job ends (the upload route ignores it; tests wait for it). The file is deleted when the job ends,
  * whatever the outcome. */
 export async function beginImport(personId: string, job: string, path: string, options: { limits?: WorkspaceExportReaderLimits } = {}): Promise<{ id: string; done: Promise<void> }> {
+  await assertNotMadeUp({ personId }, "do that in a Showcase");
   // Under the lock that counts the imports that run: the Installation's limit is held now, after the file has arrived.
   const { data: began } = await db().rpc("begin_workspace_import", { p_job: job, p_person: personId, p_max: MAX_RUNNING_IMPORTS, p_temp: path.slice(0, 300) });
   if (began !== "ok") {
@@ -213,6 +215,7 @@ export async function beginImport(personId: string, job: string, path: string, o
 
 /** Claims a place and starts the import of the file at `path` in one go (for a file that is already on disk). */
 export async function startWorkspaceImport(personId: string, path: string, options: { limits?: WorkspaceExportReaderLimits } = {}): Promise<{ id: string; done: Promise<void> }> {
+  await assertNotMadeUp({ personId }, "do that in a Showcase");
   let job: string;
   try {
     job = await claimUpload(personId);
@@ -390,6 +393,7 @@ export type ShowcaseMark = { id: string; slug: string; organisationId: string };
  * and not shown to anyone until what fills it ends. The key is made before anything is written to it. `practiceFor`
  * marks it as that person's Practice Workspace, which only the insert can (spec 0063). */
 export async function createPlace(personId: string, header: HeaderRecord, practiceFor?: string, showcase?: ShowcaseMark): Promise<string> {
+  await assertNotMadeUp({ personId }, "do that in a Showcase");
   // A Practice Workspace is never counted; any other imported Workspace is, so the Workspace Allowance is checked (spec 0087 D9).
   // It lands where a Workspace the person starts would, so an import never goes round an allowance with a new Organisation.
   // A Showcase's Workspace is not counted either: it lands in the Showcase's own Organisation, marked at the insert (spec 0098).

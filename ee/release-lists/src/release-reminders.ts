@@ -5,6 +5,7 @@
 // Owner's Delivery Preference and Quiet Hours and the ordinary Sending Limit for messages. It names only Metrics the Owner sees at
 // send time and holds no number. Nothing goes, and "skipped" is recorded, when no Metric has a new final value since its last Release.
 // Lapse (decision 7): it adds an update, so it stops with the feature access; turning it off never needs the feature.
+import { assertNotMadeUp } from "@ziffr/core/made-up-person";
 import { Refused, type Actor } from "@ziffr/core/actor";
 import { visibleMetricIds } from "@ziffr/core/access";
 import { db } from "@ziffr/core/db";
@@ -28,6 +29,7 @@ export type ReminderRun = { sent: number; skipped: number; held: number; none: n
  * how many working days after the period ends (0 to 20, or 0 to 4 for "week"; 3 when not given). Owner only, on their own live list; switching it on
  * needs the Release Lists feature, switching it off never does. Both values come from a browser: only those words and whole numbers pass. */
 export async function setReleaseReminder(actor: Actor, listId: string, every: unknown, workingDays: unknown = REMIND_WORKING_DAY, now = new Date()): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertOwner(actor);
   const list = await ownList(actor, listId);
   if (every !== null && !isRemindEvery(every)) throw new Refused("Choose off, every week, every month, every quarter, every half year or every year.");

@@ -10,6 +10,7 @@
 // window in which free text may be sent. A confirmation message to the chat is OWED after a link, and the four digits of
 // a Contact's confirmation are owed to their chat: `confirmation_owed_at` and `digits_told_at` say so, and the sending
 // (whatsapp-send.ts) clears them.
+import { assertNotMadeUp } from "./made-up-person";
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { Forbidden, type Actor } from "./actor";
 import { tellConnected } from "./connection-notices";
@@ -77,6 +78,7 @@ async function codeFor(workspaceId: string, personId: string, kind: "member" | "
 
 /** "Connect WhatsApp" for a signed-in member, in their workspace. A key or a Guest-less actor without a person gets nothing. */
 export async function startWhatsAppLink(actor: Actor): Promise<{ url: string; minutes: number }> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   if (actor.key || !actor.personId) throw new Forbidden();
   if ((await belongs(actor.workspaceId, actor.personId)) !== "member") throw new Forbidden();
   return codeFor(actor.workspaceId, actor.personId, "member");
@@ -117,6 +119,7 @@ export async function myWhatsAppLink(actor: Actor): Promise<{ linkedAt: string }
 
 /** Forgets the actor's WhatsApp link in their workspace. */
 export async function unlinkWhatsApp(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   if (actor.key || !actor.personId) throw new Forbidden();
   await db().from("whatsapp_link_codes").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
   await db().from("whatsapp_links").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);

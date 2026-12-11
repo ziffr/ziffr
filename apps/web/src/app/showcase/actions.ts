@@ -26,7 +26,7 @@ export async function openShowcaseWithWord(formData: FormData): Promise<void> {
   // The same refusal as the one-time link's door: a demo-only Installation (the public demo) shows no Showcase.
   if (demoOnly()) redirect("/login");
   const h = await headers();
-  const entry = await openWithWord(formData.get("word"), { address: connectingAddress(h) });
+  const entry = await openWithWord(formData.get("word"), { address: connectingAddress(h), work: { challenge: formData.get("challenge"), nonce: formData.get("nonce") } });
   if (!entry) redirect("/showcase?no=1");
   const secure = (h.get("x-forwarded-proto")?.split(",")[0]?.trim() ?? (process.env.NODE_ENV === "production" ? "https" : "http")) === "https";
   const jar = await cookies();
