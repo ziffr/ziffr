@@ -186,9 +186,8 @@ function plainRefusal(error: { message?: string } | null | undefined): string | 
   return null;
 }
 
-/** Suspends or restores a Partner (an Installation Admin only). Its Showcases stay; nothing is built, changed or listed for it meanwhile.
- * The implicit Partner of a self-hosted Installation is never suspended: the Installation Admin is its only person. */
-export async function suspendPartner(actor: InstallationActor, partnerId: string, suspended: boolean): Promise<void> {
+/** The common start of the operations on one Partner: a person (never a key), the service on, an Installation Admin, a well-formed id. */
+async function assertPartnerAdmin(actor: InstallationActor, partnerId: string): Promise<void> {
   if ((actor as { viaKey?: unknown } | null)?.viaKey) throw new Refused("A key does not manage Partners.");
   await switchedOn();
   await assertInstallationAdmin(actor);
@@ -199,6 +198,12 @@ export async function suspendPartner(actor: InstallationActor, partnerId: string
 /** The write of `suspendPartner` with NO check of who asks (callers: that function and the operator's command, which audit); answers the slug. */
 export async function setPartnerSuspended(partnerId: string, suspended: boolean): Promise<string> {
   if (typeof partnerId !== "string" || !UUID.test(partnerId)) throw new Refused("No such Partner.");
+}
+
+/** Suspends or restores a Partner (an Installation Admin only). Its Showcases stay; nothing is built, changed or listed for it meanwhile.
+ * The implicit Partner of a self-hosted Installation is never suspended: the Installation Admin is its only person. */
+export async function suspendPartner(actor: InstallationActor, partnerId: string, suspended: boolean): Promise<void> {
+  await assertPartnerAdmin(actor, partnerId);
   const { data: current } = await db().from("showcase_partners").select("slug").eq("id", partnerId).maybeSingle();
   if (current?.slug === IMPLICIT_PARTNER_SLUG) throw new Refused("This Partner stays active.");
   const { data, error } = await db().from("showcase_partners").update({ status: suspended ? "suspended" : "active" }).eq("id", partnerId).select("slug").maybeSingle();
@@ -210,10 +215,7 @@ export async function setPartnerSuspended(partnerId: string, suspended: boolean)
  * deleted: the database refuses while a Showcase record, a Workspace, an Organisation or a visit still carries the Partner's slug,
  * so a later Partner cannot inherit them. The slug stays reserved. The staff Partner and the implicit Partner are never deleted. */
 export async function deletePartner(actor: InstallationActor, partnerId: string): Promise<{ showcases: number }> {
-  if ((actor as { viaKey?: unknown } | null)?.viaKey) throw new Refused("A key does not manage Partners.");
-  await switchedOn();
-  await assertInstallationAdmin(actor);
-  if (typeof partnerId !== "string" || !UUID.test(partnerId)) throw new Refused("No such Partner.");
+  await assertPartnerAdmin(actor, partnerId);
   const { data: partner } = await db().from("showcase_partners").select("slug").eq("id", partnerId).maybeSingle();
   if (!partner) throw new Refused("No such Partner.");
   if (partner.slug === STAFF_PARTNER_SLUG || partner.slug === IMPLICIT_PARTNER_SLUG) throw new Refused("This Partner stays.");
