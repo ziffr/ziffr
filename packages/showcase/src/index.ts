@@ -16,3 +16,4 @@ export { doctorLines, EXAMPLES, OFFERS_OFF_MESSAGE, newFolder, peopleToVisit, sc
 export { escapeData, escapeMarkdown, escapeProperty, githubAnnotations } from "./github-format.js";
 export { checkRepoConfig, folderProblem, REPO_CONFIG_FILE, REPO_ID_MAX, type RepoCheckResult, type RepoConfig, type RepoShowcase } from "./repo-config.js";
 export { diffPlans, plan, planText, PLAN_BYTES, PLAN_FORMAT, type ShowcasePlan } from "./plan.js";
+export { DEFAULT_SERVER, readKey, REMOTE_COMMANDS, runRemote, serverAddress, type RemoteDeps } from "./remote.js";
