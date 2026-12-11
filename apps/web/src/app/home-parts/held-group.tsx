@@ -4,6 +4,7 @@
 // core decides each one again and says which it left (changed, or decided meanwhile). Nothing here decides who may.
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,7 +23,10 @@ export function HeldGroupActions({ held, title }: { held: HeldGroup; title: stri
   const run = (decision: "approve" | "reject") => start(async () => {
     setRefused(null);
     try {
-      setSaid(unwrap(await decideHeldGroup(ids, decision, note)).words);
+      const words = unwrap(await decideHeldGroup(ids, decision, note)).words;
+      // The action revalidates Home, so the row can leave at once and take its own message with it: a toast survives that.
+      toast.success(words);
+      setSaid(words);
       setTimeout(() => router.refresh(), 2500);
     } catch (e) { setRefused(shown(e)); }
   });
