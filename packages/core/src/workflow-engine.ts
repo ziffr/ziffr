@@ -19,7 +19,8 @@ import { visibleMetricIds } from "./access";
 import { getMetrics } from "./workspace-data";
 import type { Metric, Period, PeriodState, Workflow, WorkflowStep } from "./types";
 import { recordAudit } from "./audit-log";
-import { decideRangeTask, holdRestoredIfOutside, recheckWorkspaceHeld, restoreHold } from "./range-hold";
+import { decideRangeTask, holdBeforeCorrection, holdRestoredIfOutside, judgeCorrected, releaseAfterRefusedCorrection, recheckWorkspaceHeld, restoreHold, rangeForWrite } from "./range-hold";
+import { hasRange } from "./allowed-range";
 import { changeActionState, closeActions } from "./action-state";
 import { FROM_APP, queueWebhookEvent, type ChangeSource } from "./webhook-events";
 import { afterLock, runSendSnapshot } from "./send-snapshot";
@@ -551,6 +552,11 @@ export async function rejudgeRestored(metricId: number, period: string, submitte
   // A restored value outside the Allowed range waits for that Approval again; the Workflow does not release it.
   const { data: wsRow } = await db().from("metrics").select("workspace_id").eq("id", metricId).maybeSingle();
   if (wsRow && (await holdRestoredIfOutside(String(wsRow.workspace_id), metricId, period, submitterId))) return [];
+  // With a range and no Workflow, a restored value that fits is published (the Undo left the period "submitted", which nothing
+  // else would move on). Never a rejected period, a running total or one the Workflow looks at.
+  if (wsRow && !(await metricCtx(metricId, period)) && hasRange(await rangeForWrite(String(wsRow.workspace_id), metricId))) {
+    await db().from("period_states").update({ state: "published", updated_at: new Date().toISOString() }).eq("metric_id", metricId).eq("period_start", period).eq("state", "submitted").eq("so_far", false).eq("rejected", false);
+  }
   const state = await getState(metricId, period);
   // Without a Workflow nothing will take it onward, so the step below releases it.
   if (state?.state === "submitted" && state.so_far && (await metricCtx(metricId, period))) return [];
@@ -811,13 +817,20 @@ export async function correctSelfCheck(ws: string, actionId: number, by: string,
   // The task is claimed first, so that a confirmation at the same moment cannot decide too; it stays open when the value
   // is not written. The number is the submitter's own now, typed by them: a value someone else had entered for them is
   // theirs (spec 0046).
-  await claimTask(ws, actionId, by, source, () => replaceValue(place, was, value, true));
+  // With a range the period is held before the number is written (and the Correction refused if it cannot be), judged after.
+  let heldFirst: unknown = null;
+  await claimTask(ws, actionId, by, source, async () => {
+    heldFirst = await holdBeforeCorrection(ws, place.metricId, place.period, by);
+    try { await replaceValue(place, was, value, true); } catch (e) { await releaseAfterRefusedCorrection(ws, place.metricId, place.period, by, heldFirst); throw e; }
+  });
   // The notes of the value it replaced become history (spec 0064).
   await notesAfterValue(ws, { metricId: place.metricId, period: place.period, observationId: was.id, before: was.value, after: value, replaces: true });
   await insertSealed("thread_messages", ws, [{ action_id: actionId, author_id: by, body: "Corrected by the submitter.", correction_value: value, correction_status: "accepted" }]);
   const m = await openOne("metrics", ws, (await db().from("metrics").select("id, name").eq("id", a.metric_id).eq("workspace_id", ws).maybeSingle()).data);
   await recordAudit(ws, by, { kind: "self_check.corrected", object: { type: "metric", id: a.metric_id, name: m?.name ?? null }, details: { period: a.period_start, action_id: actionId } });
-  await setState(a.metric_id, a.period_start, { state: "submitted", approval_step: null, approval_action_id: null });
+  // The corrected value meets the Allowed range like a new one: outside it, the period waits for that Approval, not the Self-check.
+  if (heldFirst) await judgeCorrected(ws, a.metric_id, a.period_start, by, heldFirst);
+  else await setState(a.metric_id, a.period_start, { state: "submitted", approval_step: null, approval_action_id: null });
   return (await onValue(a.metric_id, a.period_start, by, { selfChecked: was.id, finish: true })).join("; ");
 }
 

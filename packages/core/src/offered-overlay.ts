@@ -31,6 +31,8 @@ export function overlayMetric(o: OfferedMetric): Metric {
     id: o.id, slug: offeredKey(o.id), owner_id: "", formula: null, from_catalog_id: null, created_at: "",
     name: o.name, description: o.description, aggregation: "none", unit: o.unit, unit_position: o.unit_position, format: o.format, decimals: o.decimals,
     period: o.period as Period, submission_rule: "overwrite", polarity: o.polarity, target_min: o.target_min, target_max: o.target_max, sources: [], attainment_method: null,
+    // Read-only: carried only when the source Metric has a range, so a Metric without one draws exactly as before.
+    ...(o.allowed_min !== undefined ? { allowed_min: o.allowed_min, allowed_max: o.allowed_max ?? null } : {}),
   };
 }
 

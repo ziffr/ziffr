@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/saas-metrics",
   "name": "SaaS metrics",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "summary": "MRR and its movements, customers, churn, retention, CAC, cash and runway, with a monthly management report as dashboard and deck, a quarterly board deck, and the Workflows for the monthly and quarterly close.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.23",
+  "ziffr": ">=0.35",
   "audience": {
     "industries": [
       "saas"
@@ -281,7 +281,7 @@
           "by": "person"
         },
         "metric": {
-          "format": "ziffr.metric/2",
+          "format": "ziffr.metric/3",
           "name": "Churn rate",
           "description": "Share of subscribers who cancelled during the month.",
           "calculationNote": "Subscribers who cancelled during the month divided by the subscribers at its start, in percent. Downgrades and subscribers who joined during the month are left out.",
@@ -310,7 +310,9 @@
             "Customers",
             "Monthly report",
             "Board"
-          ]
+          ],
+          "allowedMin": 0,
+          "allowedMax": 100
         }
       },
       {

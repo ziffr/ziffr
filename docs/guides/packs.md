@@ -23,7 +23,7 @@ The exact formats are JSON Schemas in `docs/reference/`, generated from the defi
 | What | Format | Schema |
 | --- | --- | --- |
 | The Pack and its manifest | `ziffr.pack/1`, `/2`, `/3` or `/4` | [`pack.schema.json`](../reference/pack.schema.json), [`pack-2.schema.json`](../reference/pack-2.schema.json), [`pack-3.schema.json`](../reference/pack-3.schema.json) and [`pack-4.schema.json`](../reference/pack-4.schema.json), see [Who does what](#who-does-what-ziffrpack2), [What the set-up asks](#what-the-set-up-asks-ziffrpack3) and [Widgets](#widgets-ziffrpack4) |
-| A Metric Catalog entry | `ziffr.metric/1` or `ziffr.metric/2` | [`metric.schema.json`](../reference/metric.schema.json) and [`metric-2.schema.json`](../reference/metric-2.schema.json), see [How a Metric is calculated](#how-a-metric-is-calculated) |
+| A Metric Catalog entry | `ziffr.metric/1`, `ziffr.metric/2` or `ziffr.metric/3` | [`metric.schema.json`](../reference/metric.schema.json), [`metric-2.schema.json`](../reference/metric-2.schema.json) and [`metric-3.schema.json`](../reference/metric-3.schema.json), see [How a Metric is calculated](#how-a-metric-is-calculated) |
 | A Dashboard Template | `ziffr.dashboard-template/1` | [`dashboard-template.schema.json`](../reference/dashboard-template.schema.json) |
 | A Widget Template | `ziffr.widget-template/1` | [`widget-template.schema.json`](../reference/widget-template.schema.json), see [Widgets](#widgets-ziffrpack4) |
 | A Deck Template | `ziffr.deck-template/1`, `/2`, `/3` or `/4` | [`deck-template.schema.json`](../reference/deck-template.schema.json), [`deck-template-2.schema.json`](../reference/deck-template-2.schema.json), [`deck-template-3.schema.json`](../reference/deck-template-3.schema.json) and [`deck-template-4.schema.json`](../reference/deck-template-4.schema.json), see [Slides that look designed](#slides-that-look-designed), [Live values in text and boxes](#live-values-in-text-and-boxes) and [Decks Ziffr makes](#decks-ziffr-makes-ziffrdeck-template4) |
@@ -106,6 +106,8 @@ An entry in the format `ziffr.metric/2` may carry a `calculationNote`: exactly w
 ```json
 { "key": "mrr", "metric": { "format": "ziffr.metric/2", "name": "MRR", "period": "month", "aggregation": "last", "polarity": "higher", "calculationNote": "Active subscriptions at month end, after discounts. One-off fees are left out." } }
 ```
+
+An entry in the format `ziffr.metric/3` may also carry an allowed range as a suggestion: `allowedMin` and `allowedMax`, the lowest and highest value the Metric can hold, such as 0 to 100 for a share. They are numbers of the same size as a Target Range, the lowest not above the highest, and the Target Range must lie inside them. A Derived Metric and a Total carry none. For now Ziffr checks the fields in a file and does not install them. Entries in `ziffr.metric/1` and `/2` have no allowed range.
 
 Write `ziffr.metric/1` for an entry without a note. A Ziffr from before the note refuses a Pack with a `ziffr.metric/2` entry and names the formats it reads, so set the Pack's `ziffr` minimum to the release you tested it with. A Metric made from the entry gets the note, which its owner may then change. A slide shows it with the `definitions` Slide Element, or with the `{calculation note}` Placeholder in a widget's words or a Slide Element. A slide's `text` and `box` shapes hold that Placeholder only in `ziffr.deck-template/3` ([Live values in text and boxes](#live-values-in-text-and-boxes)); like their other values it is filled each time the slide is shown.
 
