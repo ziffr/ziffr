@@ -675,7 +675,7 @@ The most Metrics all Workspaces of one Organisation may hold together, in place 
 _Avoid_: Metric Allowance, quota
 
 **Peer standing**:
-The paid Analysis "Where does each stand?" (spec 0097): it compares the same Metric of several units (the peers) in one period and says where each stands, the middle and the middle half. It is worked out on each read from what the person may see and stores nothing. Free for up to 3 peers, more with Feature Access (`peer_standing_peers`, up to 50); it is the read that is gated, so a saved widget with more peers shows "Needs more" when a grant ends. Not a benchmark across other customers: only Metrics the person may already see.
+The paid Analysis "Where does each stand?" (spec 0097): it compares the same Metric of several units (the peers) in one period and says where each stands, the middle and the middle half. It is worked out on each read from what the person may see and stores nothing. Free for up to 3 peers, more with Feature Access (`peer_standing_peers`, up to 50); it is the read that is gated, so a saved widget with more peers shows "Needs more" when a grant ends. It can be kept as a **saved widget** (an analysis widget whose recipe is the peers and an optional day, never the result), worked out on the server for the signed-in person only; links, decks, slides and Snapshots show "Not available", and one with offered peers marks its Snapshot "includes offered numbers" and is never kept as a Finding. Not a benchmark across other customers: only Metrics the person may already see.
 _Avoid_: benchmark, percentile rank, league table, leaderboard
 
 **Release List**:

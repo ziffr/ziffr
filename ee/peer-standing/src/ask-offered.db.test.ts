@@ -6,7 +6,9 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "@ziffr/core/actor";
-import { canvasAdd } from "@ziffr/core/dashboards";
+import { canvasAdd, createDashboard, placeWidget } from "@ziffr/core/dashboards";
+import { takeSnapshot } from "@ziffr/core/snapshots";
+import { createViewLink, openViewLink } from "@ziffr/core/view-links";
 import { db } from "@ziffr/core/db";
 import { organisationIdOf, workspace } from "@ziffr/core/test/db-fixtures";
 import { forgetWorkspaceKey } from "@ziffr/core/workspace-keys";
@@ -174,5 +176,75 @@ describe("offered peers in a standing", () => {
     const four = await askStanding(s.mine, { peers: [own.id, a.id, b.id, c.id] });
     expect(four).toMatchObject({ ok: false, message: expect.stringContaining("3 peers") });
     expect(text(four)).not.toContain("Acme");
+  });
+});
+
+describe("a standing kept as a widget and its table over time (spec 0097 ticket 5)", () => {
+  const spec = (peers: number[], on?: string) => ({ type: "spec" as const, template: "analysis" as const, metricIds: [], settings: { analysis: { entry: "standing", slots: { peers }, settings: on ? { on } : {} } } as never });
+
+  it("hands back the picks as the widget, never the result, and marks an offered one: no Finding may keep it", async () => {
+    const s = await setup();
+    const { own, a, b } = await fundWithPeers(s);
+    const r = await askStanding(s.mine, { peers: [own.id, a.id, b.id] });
+    expect(r.ok && r.widget).toEqual({ template: "analysis", metricIds: [own.id, a.id, b.id], showTarget: false, analysis: { entry: "standing", slots: { peers: [own.id, a.id, b.id] }, settings: {} }, offered: true });
+    expect(r.ok && r.keepRefused).toContain("can't be kept as a Finding");
+    expect(text(r.ok && r.widget)).not.toMatch(/Acme|Beta|takeaway|middle/);
+    // Control: own peers only are not marked and may be kept.
+    const o2 = await s.ownMetric("Eve NRR", 70); const o3 = await s.ownMetric("Fay NRR", 60);
+    const plain = await askStanding(s.mine, { peers: [own.id, o2.id, o3.id], on: "2026-05-14" });
+    expect(plain.ok && plain.keepRefused).toBeUndefined();
+    expect(plain.ok && plain.widget).toEqual({ template: "analysis", metricIds: [own.id, o2.id, o3.id], showTarget: false, analysis: { entry: "standing", slots: { peers: [own.id, o2.id, o3.id] }, settings: { on: "2026-05-14" } } });
+  });
+
+  it("shows each peer's place over the last 4 periods, from final values only, and fills nothing in", async () => {
+    const s = await setup();
+    const { own, a, b } = await fundWithPeers(s);
+    // Acme's May value waits for Approval at the source: in May it has no value and the table says so.
+    await must(db().from("period_states").insert({ metric_id: a.id, period_start: month(4), state: "approval", workspace_id: s.src.id }));
+    const r = await askStanding(s.mine, { peers: [own.id, a.id, b.id] });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const rows = r.takeaway.numbers.filter((n) => n.label.endsWith(", by period"));
+    expect(rows).toHaveLength(3);
+    const acme = rows.find((n) => n.label.startsWith("Acme"))!;
+    expect(acme.text.split("; ")).toHaveLength(4);
+    expect(acme.text).toContain("May 2026: too few values to compare");
+    expect(acme.text).toContain("April 2026:");
+    expect(acme.text).toContain("March 2026:");
+    // A period before any value is "too few to compare", never a number.
+    expect(text(r.takeaway.numbers)).not.toContain("NaN");
+    expect(text(r.takeaway.numbers)).not.toMatch(/\bid\b/);
+  });
+
+  it("re-evaluates every period with the live Offers: a withdrawn peer is in none of them", async () => {
+    const s = await setup();
+    const { own, a, b, c } = await fundWithPeers(s);
+    await s.withdraw(c.offer);
+    const r = await askStanding(s.mine, { peers: [own.id, a.id, b.id, c.id] });
+    expect(r.ok && text(r.takeaway.numbers)).not.toContain("Cora");
+    expect(r.ok && r.takeaway.numbers.filter((n) => n.label.endsWith(", by period"))).toHaveLength(3);
+  });
+
+  it("keeps the offered ids in a pinned widget, marks the Snapshot, and leaves the widget and every name out of a View Link", async () => {
+    const s = await setup();
+    const { own, a, b } = await fundWithPeers(s);
+    const board = await createDashboard(s.mine, "Fund board");
+    await placeWidget(s.mine, board, spec([own.id, a.id, b.id]));
+    const snap = await takeSnapshot(s.mine, board, { kind: "month", start: "2026-01-01" });
+    const frozen = (await must(db().from("dashboard_snapshots").select("frozen").eq("id", snap).single())).frozen as { includesOffered?: boolean };
+    expect(frozen.includesOffered).toBe(true);
+    const token = await createViewLink(s.mine, "dashboard", board, { label: "S", expires: new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10), frozen: false });
+    const link = text(await openViewLink(token));
+    expect(link).not.toMatch(/Acme|Beta|Company A|"offered"|standing/);
+    expect(link).not.toContain('"template":"analysis"');
+  });
+
+  it("refuses a pinned standing a person may not see, as for any Metric, and one with too few peers", async () => {
+    const s = await setup();
+    const { own, a } = await fundWithPeers(s);
+    const hidden = await s.ownMetric("Hidden NRR", 40, await s.colleague());
+    const board = await createDashboard(s.mine, "Board");
+    await expect(placeWidget(s.mine, board, spec([own.id, a.id, hidden.id]))).rejects.toThrow();
+    await expect(placeWidget(s.mine, board, spec([own.id, a.id]))).rejects.toThrow();
   });
 });
