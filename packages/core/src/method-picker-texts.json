@@ -145,5 +145,13 @@
       "You already know the date: use before and after.",
       "The Metric changed more than once (it finds the one best date, not several), or has a pattern through the year that is not a change (a season looks like a change in trend)."
     ]
+  },
+  "Where does each stand? (Peer standing)": {
+    "use": "Several units report the same Metric (every company's NRR, every shop's margin) and you want to see who is where.",
+    "dont": [
+      "The numbers are not defined the same way across the peers: the Method cannot know; the footer says so.",
+      "The peers are very different in size and the Metric is a rate: a percentage of a tiny base counts like one of a large base.",
+      "The Metrics aim for a range rather than a side (polarity target), or disagree on which side is better: refusal, with the reason."
+    ]
   }
 }
