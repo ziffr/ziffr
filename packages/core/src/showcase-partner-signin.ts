@@ -18,17 +18,24 @@ export const PARTNER_SESSION_HOURS = 8;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PERSON = /^[A-Za-z0-9_-]{1,64}$/;
 
+/** The actor of a Partner session: marked as a key with every scope and no one-Showcase limit, which is all a link may be made with.
+ * So a link session never does more than the Showcase Key that made it: it makes no key, revokes no key and manages no person (the
+ * gates of showcase-service.ts and showcase-keys.ts refuse a key for those), whatever role the person holds. Never built from a request. */
+export function partnerSessionActor(session: PartnerSession): ShowcaseServiceActor {
+  return { personId: session.personId, partnerId: session.partnerId, viaKey: { scopes: ["showcase:read", "showcase:build", "showcase:words"], onlyShowcase: null } };
+}
+
 /** A Partner session as the app uses it: who, for which Partner, until when. */
 export type PartnerSession = { personId: string; partnerId: string; expiresAt: string };
 
 /** Makes the link for a person who holds a role in a Partner. Callable only by `makeOwnPartnerSignIn` below (a key's own person) and
  * by the operator command (any person of a Partner): neither is a request's word, so the person and the Partner are checked again in
  * the database (an active Partner, a role held, a real person). The token is returned once and kept only as a hash. */
-export async function issuePartnerSignIn(input: { partnerId: string; personId: string; madeBy: string }): Promise<{ token: string; expiresAt: string }> {
+export async function issuePartnerSignIn(input: { partnerId: string; personId: string; madeBy: string; keyId?: string | null }): Promise<{ token: string; expiresAt: string }> {
   if (!(await showcasesAreOn())) throw new ShowcaseRefused("Showcases are switched off on this Installation (ZIFFR_SHOWCASES).");
   if (!UUID.test(input.partnerId) || !PERSON.test(input.personId)) throw new ShowcaseRefused("That person has no place in a Partner.");
   const token = newShowcaseSecret();
-  const { data, error } = await db().rpc("showcase_partner_link_make", { p_hash: hashShowcaseSecret(token), p_partner: input.partnerId, p_person: input.personId, p_minutes: PARTNER_LINK_MINUTES, p_by: input.madeBy });
+  const { data, error } = await db().rpc("showcase_partner_link_make", { p_hash: hashShowcaseSecret(token), p_partner: input.partnerId, p_person: input.personId, p_minutes: PARTNER_LINK_MINUTES, p_by: input.madeBy, p_key: input.keyId ?? null });
   const row = (data as { expires_at: string }[] | null)?.[0];
   if (error || !row) {
     const why = String(error?.message ?? "");
@@ -46,7 +53,7 @@ export async function makeOwnPartnerSignIn(actor: ShowcaseServiceActor): Promise
   const { partner } = await showcaseGate(actor, "builder");
   const key = actor.viaKey;
   if (!key || key.onlyShowcase || !["showcase:read", "showcase:build", "showcase:words"].every((s) => key.scopes.includes(s))) throw new ShowcaseRefused("Only a key with every scope and no limit to one Showcase may open the Partner's screen.");
-  return issuePartnerSignIn({ partnerId: partner.id, personId: actor.personId, madeBy: actor.personId });
+  return issuePartnerSignIn({ partnerId: partner.id, personId: actor.personId, madeBy: actor.personId, keyId: key.keyId ?? null });
 }
 
 /** The result of using a link: the session's secret (for the cookie, shown to nobody) and for whom. */

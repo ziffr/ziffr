@@ -5,8 +5,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { workspace } from "./test/db-fixtures";
-import { makeShowcaseKey, showcaseKeyActor, type ShowcaseKeyAuth } from "./showcase-keys";
-import { enterPartnerScreen, issuePartnerSignIn, leavePartnerScreen, makeOwnPartnerSignIn, partnerSessionOf } from "./showcase-partner-signin";
+import { makeShowcaseKey, revokeShowcaseKey, showcaseKeyActor, type ShowcaseKeyAuth } from "./showcase-keys";
+import { enterPartnerScreen, issuePartnerSignIn, leavePartnerScreen, makeOwnPartnerSignIn, partnerSessionActor, partnerSessionOf } from "./showcase-partner-signin";
 import { addPartnerPerson, createPartner, removePartnerPerson, suspendPartner, type ShowcaseServiceActor } from "./showcase-service";
 
 const must = async <T,>(p: PromiseLike<{ data: T; error: { message: string } | null }>) => { const r = await p; if (r.error) throw new Error(r.error.message); return r.data; };
@@ -24,8 +24,8 @@ let ann: string, ben: string, cy: string, dee: string;
 let A: { id: string }, B: { id: string };
 const as = (personId: string, partnerId: string | null): ShowcaseServiceActor => ({ personId, partnerId });
 /** A key's actor with the scopes and limit given, as `showcaseKeyActor` builds it. */
-const keyed = (personId: string, partnerId: string, scopes: ShowcaseKeyAuth["scopes"], onlyShowcase: string | null = null) =>
-  showcaseKeyActor({ keyId: randomUUID(), prefix: "p", partnerId, partnerSlug: "x", personId, scopes, onlyShowcase });
+const keyed = (personId: string, partnerId: string, scopes: ShowcaseKeyAuth["scopes"], onlyShowcase: string | null = null, keyId: string = randomUUID()) =>
+  showcaseKeyActor({ keyId, prefix: "p", partnerId, partnerSlug: "x", personId, scopes, onlyShowcase });
 const ALL = ["showcase:read", "showcase:build", "showcase:words"] as const;
 
 beforeAll(async () => {
@@ -116,14 +116,67 @@ describe("a Partner's one-time sign-in", () => {
     await expect(issuePartnerSignIn({ partnerId: B.id, personId: cy, madeBy: cy })).rejects.toThrow(/Too many/);
   });
 
+  /** A real full key of the person, as its actor. */
+  const fullKey = async (who: string, partner: string) => {
+    const k = await makeShowcaseKey(as(who, partner), { name: "login", scopes: [...ALL] });
+    return { id: k.id, actor: keyed(who, partner, [...ALL], null, k.id) };
+  };
+
   it("makes the key's own person's link only for a key with every scope and no one-Showcase limit", async () => {
-    await makeShowcaseKey(as(ben, A.id), { name: "ben" });
-    const ok = await makeOwnPartnerSignIn(keyed(ben, A.id, [...ALL]));
+    const { actor } = await fullKey(ben, A.id);
+    const ok = await makeOwnPartnerSignIn(actor);
     expect((await enterPartnerScreen(ok.token))?.personId).toBe(ben);
     await expect(makeOwnPartnerSignIn(keyed(ben, A.id, ["showcase:read"]))).rejects.toThrow(/every scope/);
     await expect(makeOwnPartnerSignIn(keyed(ben, A.id, [...ALL], "some-showcase"))).rejects.toThrow(/every scope/);
     await expect(makeOwnPartnerSignIn(keyed(dee, A.id, [...ALL]))).rejects.toThrow();
     await expect(makeOwnPartnerSignIn(as(ben, A.id))).rejects.toThrow(/every scope/);
+    // A key that does not exist (or is not this person's) makes no link.
+    await expect(makeOwnPartnerSignIn(keyed(ben, A.id, [...ALL], null, randomUUID()))).rejects.toThrow();
+  });
+
+  it("gives the session no more than the key: it makes no key, revokes no key, manages no person", async () => {
+    const { id, actor } = await fullKey(ann, A.id);
+    const entry = (await enterPartnerScreen((await makeOwnPartnerSignIn(actor)).token))!;
+    const session = partnerSessionActor((await partnerSessionOf(entry.secret))!);
+    expect(session.viaKey).toBeTruthy();
+    await expect(makeShowcaseKey(session, { name: "more" })).rejects.toThrow(/makes no key/);
+    await expect(revokeShowcaseKey(session, id)).rejects.toThrow(/revokes no key/);
+    await expect(addPartnerPerson(session, dee, "builder")).rejects.toThrow();
+    await expect(removePartnerPerson(session, ben, "builder")).rejects.toThrow();
+  });
+
+  it("ends when the key behind the link is revoked, and a link of a revoked or expired key opens nothing", async () => {
+    const { id, actor } = await fullKey(ben, A.id);
+    const waiting = (await makeOwnPartnerSignIn(actor)).token;
+    const live = (await enterPartnerScreen((await makeOwnPartnerSignIn(actor)).token))!;
+    expect(await partnerSessionOf(live.secret)).not.toBeNull();
+    await revokeShowcaseKey(as(ann, A.id), id);
+    expect(await partnerSessionOf(live.secret)).toBeNull();
+    expect(await enterPartnerScreen(waiting)).toBeNull();
+    await expect(makeOwnPartnerSignIn(actor)).rejects.toThrow();
+    const second = await fullKey(ben, A.id);
+    const t2 = (await makeOwnPartnerSignIn(second.actor)).token;
+    const s2 = (await enterPartnerScreen((await makeOwnPartnerSignIn(second.actor)).token))!;
+    await must(db().from("showcase_keys").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("id", second.id));
+    expect(await partnerSessionOf(s2.secret)).toBeNull();
+    expect(await enterPartnerScreen(t2)).toBeNull();
+  });
+
+  it("ends for a blocked person", async () => {
+    const { data: au, error } = await db().auth.admin.createUser({ email: `fakekey-${tag}@example.invalid`, email_confirm: true });
+    if (error || !au.user) throw new Error(error?.message ?? "no user");
+    try {
+      const who = await person("Blocked", { auth_user_id: au.user.id });
+      made.push(who);
+      await addPartnerPerson(as(ann, A.id), who, "builder");
+      const entry = (await enterPartnerScreen(await link(who, A.id)))!;
+      expect(await partnerSessionOf(entry.secret)).not.toBeNull();
+      await db().auth.admin.updateUserById(au.user.id, { ban_duration: "24h" });
+      expect(await partnerSessionOf(entry.secret)).toBeNull();
+      await expect(issuePartnerSignIn({ partnerId: A.id, personId: who, madeBy: ann })).rejects.toThrow();
+    } finally {
+      await db().auth.admin.deleteUser(au.user.id);
+    }
   });
 
   it("does nothing while Showcases are off", async () => {

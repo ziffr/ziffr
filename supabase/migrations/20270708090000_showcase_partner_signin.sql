@@ -13,6 +13,8 @@ create table showcase_partner_links (
   partner_id uuid not null references showcase_partners (id) on delete cascade,
   person_id text not null references profiles (id) on delete cascade,
   made_by text not null check (char_length(made_by) <= 64),
+  -- The Showcase Key the link was made with, when it was (the operator's command leaves it empty). The session lives only while that key does.
+  key_id uuid references showcase_keys (id) on delete cascade,
   expires_at timestamptz not null,
   used_at timestamptz,
   created_at timestamptz not null default now(),
@@ -27,6 +29,7 @@ create table showcase_partner_sessions (
   secret_hash text not null unique check (secret_hash ~ '^[0-9a-f]{64}$'),
   partner_id uuid not null references showcase_partners (id) on delete cascade,
   person_id text not null references profiles (id) on delete cascade,
+  key_id uuid references showcase_keys (id) on delete cascade,
   expires_at timestamptz not null,
   revoked_at timestamptz,
   created_at timestamptz not null default now(),
@@ -44,26 +47,35 @@ create function showcase_partner_seat(p_partner uuid, p_person text) returns boo
       join showcase_partner_people pp on pp.partner_id = sp.id and pp.person_id = p_person
       join profiles p on p.id = pp.person_id
      where sp.id = p_partner and sp.status = 'active' and p.made_up_in is null and p.erased_at is null
+       and not person_blocked(p.id)
+  )
+$$;
+
+-- The credential behind a link or session is still alive: no key (the operator's command), or a key that is neither revoked nor expired
+-- and that still belongs to this person and Partner.
+create function showcase_partner_credential_ok(p_key uuid, p_partner uuid, p_person text) returns boolean language sql stable security definer set search_path = public as $$
+  select p_key is null or exists (
+    select 1 from showcase_keys k where k.id = p_key and k.partner_id = p_partner and k.person_id = p_person and k.revoked_at is null and k.expires_at > now()
   )
 $$;
 
 -- 1. Makes a link for one person of one Partner. The caller is the service role (the core decides who may ask). At most 5 links wait
 -- for one person and 20 for one Partner.
-create function showcase_partner_link_make(p_hash text, p_partner uuid, p_person text, p_minutes int, p_by text)
+create function showcase_partner_link_make(p_hash text, p_partner uuid, p_person text, p_minutes int, p_by text, p_key uuid)
 returns table (expires_at timestamptz)
 language plpgsql security definer set search_path = public as $$
 declare
   due timestamptz;
 begin
   if p_minutes is null or p_minutes < 1 or p_minutes > 60 then raise exception using errcode = 'ZF4S1', message = 'showcase_link_minutes'; end if;
-  if not showcase_partner_seat(p_partner, p_person) then raise exception using errcode = 'ZF4S1', message = 'showcase_partner_person_unknown'; end if;
+  if not showcase_partner_seat(p_partner, p_person) or not showcase_partner_credential_ok(p_key, p_partner, p_person) then raise exception using errcode = 'ZF4S1', message = 'showcase_partner_person_unknown'; end if;
   delete from showcase_partner_links where created_at < now() - interval '1 day';
   if (select count(*) from showcase_partner_links l where l.person_id = p_person and l.used_at is null and l.expires_at > now()) >= 5
      or (select count(*) from showcase_partner_links l where l.partner_id = p_partner and l.used_at is null and l.expires_at > now()) >= 20 then
     raise exception using errcode = 'ZF4S1', message = 'showcase_too_many_links';
   end if;
   due := now() + make_interval(mins => p_minutes);
-  insert into showcase_partner_links (token_hash, partner_id, person_id, made_by, expires_at) values (p_hash, p_partner, p_person, left(p_by, 64), due);
+  insert into showcase_partner_links (token_hash, partner_id, person_id, made_by, key_id, expires_at) values (p_hash, p_partner, p_person, left(p_by, 64), p_key, due);
   return query select due;
 end $$;
 
@@ -80,10 +92,10 @@ begin
   select * into l from showcase_partner_links k where k.token_hash = p_hash and k.used_at is null and k.expires_at > now() for update;
   if not found then return; end if;
   update showcase_partner_links set used_at = now() where id = l.id;
-  if not showcase_partner_seat(l.partner_id, l.person_id) then return; end if;
+  if not showcase_partner_seat(l.partner_id, l.person_id) or not showcase_partner_credential_ok(l.key_id, l.partner_id, l.person_id) then return; end if;
   delete from showcase_partner_sessions d where d.expires_at < now() - interval '1 day';
   due := now() + make_interval(hours => p_hours);
-  insert into showcase_partner_sessions (secret_hash, partner_id, person_id, expires_at) values (p_session_hash, l.partner_id, l.person_id, due);
+  insert into showcase_partner_sessions (secret_hash, partner_id, person_id, key_id, expires_at) values (p_session_hash, l.partner_id, l.person_id, l.key_id, due);
   return query select l.person_id, l.partner_id, due, l.made_by;
 end $$;
 
@@ -92,7 +104,7 @@ create function showcase_partner_check(p_session_hash text)
 returns table (person_id text, partner_id uuid, expires_at timestamptz)
 language sql stable security definer set search_path = public as $$
   select s.person_id, s.partner_id, s.expires_at from showcase_partner_sessions s
-   where s.secret_hash = p_session_hash and s.revoked_at is null and s.expires_at > now() and showcase_partner_seat(s.partner_id, s.person_id)
+   where s.secret_hash = p_session_hash and s.revoked_at is null and s.expires_at > now() and showcase_partner_seat(s.partner_id, s.person_id) and showcase_partner_credential_ok(s.key_id, s.partner_id, s.person_id)
 $$;
 
 -- 4. Ends a session (Sign out). Nothing happens for one that is not known.
@@ -100,7 +112,7 @@ create function showcase_partner_end(p_session_hash text) returns void language 
   update showcase_partner_sessions set revoked_at = now() where secret_hash = p_session_hash and revoked_at is null
 $$;
 
-revoke execute on function showcase_partner_seat(uuid, text), showcase_partner_link_make(text, uuid, text, int, text), showcase_partner_redeem(text, text, int),
+revoke execute on function showcase_partner_seat(uuid, text), showcase_partner_credential_ok(uuid, uuid, text), showcase_partner_link_make(text, uuid, text, int, text, uuid), showcase_partner_redeem(text, text, int),
   showcase_partner_check(text), showcase_partner_end(text) from public, anon, authenticated;
-grant execute on function showcase_partner_seat(uuid, text), showcase_partner_link_make(text, uuid, text, int, text), showcase_partner_redeem(text, text, int),
+grant execute on function showcase_partner_seat(uuid, text), showcase_partner_credential_ok(uuid, uuid, text), showcase_partner_link_make(text, uuid, text, int, text, uuid), showcase_partner_redeem(text, text, int),
   showcase_partner_check(text), showcase_partner_end(text) to service_role;

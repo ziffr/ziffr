@@ -5,7 +5,7 @@
 
 People of a **Showcase Partner** manage their Showcases at `/showcase/partner`. Only they see it, and only on an Installation set up for Showcases.
 
-**Signing in.** A Showcase Installation takes no password and sends no mail. Run `showcase login` with your Key: it prints a link that works once, for ten minutes. Open it, press **Sign in** (opening the link alone does nothing, so a mail scanner cannot use it up) and the screen opens for eight hours. It opens this screen for you and your Partner and nothing else. **Sign out** ends it at once. If you lose your place in the Partner, or the Partner is paused, the screen closes by itself. Only a Key with every scope, not limited to one Showcase, can make the link.
+**Signing in.** A Showcase Installation takes no password and sends no mail. Run `showcase login` with your Key: it prints a link that works once, for ten minutes. Open it, press **Sign in** (opening the link alone does nothing, so a mail scanner cannot use it up) and the screen opens for eight hours. It opens this screen for you and your Partner and nothing else. The screen opened this way can do what the Key can do, no more: it makes no Key and manages no people, so Admins do that with the Showcase command. **Sign out** ends it at once; revoking the Key, removing you from the Partner, blocking you or pausing the Partner closes it too. Only a Key with every scope, not limited to one Showcase, can make the link.
 
 **Your Showcases** lists each Showcase with its state and the days it has left. Open one to see:
 

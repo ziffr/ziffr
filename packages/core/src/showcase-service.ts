@@ -18,7 +18,7 @@ export type ShowcaseServiceActor = InstallationActor & {
   partnerId?: string | null;
   /** Set only by `showcaseKeyActor` (showcase-keys.ts) for a person who comes with a Showcase Key: the key's scopes, the one
    * Showcase it is limited to, and that it is a key (which may make no key and manage no person). Never taken from a request. */
-  viaKey?: { scopes: string[]; onlyShowcase: string | null };
+  viaKey?: { scopes: string[]; onlyShowcase: string | null; keyId?: string };
 };
 /** A Showcase Partner as its Admins and the Installation's Admins see it. */
 export type ShowcasePartner = { id: string; slug: string; name: string; status: "active" | "suspended"; maxShowcases: number };

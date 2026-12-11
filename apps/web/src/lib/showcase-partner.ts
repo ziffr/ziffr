@@ -6,7 +6,7 @@ import "server-only";
 // (showcase-service.ts `resolve`) and refuses anyone who has none, with the same words as for no Partner.
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { partnerSessionOf, type PartnerSession } from "@ziffr/core/showcase-partner-signin";
+import { partnerSessionActor, partnerSessionOf, type PartnerSession } from "@ziffr/core/showcase-partner-signin";
 import { demoOnly } from "./auth";
 import { signedInActor } from "./installation";
 import type { ShowcaseServiceActor } from "@ziffr/core/showcase-service";
@@ -27,7 +27,7 @@ export const partnerSession = cache(async (): Promise<PartnerSession | null> => 
 export async function partnerActor(partnerId: unknown): Promise<ShowcaseServiceActor | null> {
   if (demoOnly()) return null;
   const session = await partnerSession();
-  if (session) return { personId: session.personId, partnerId: session.partnerId };
+  if (session) return partnerSessionActor(session);
   const who = await signedInActor();
   return who ? { ...who, partnerId: typeof partnerId === "string" ? partnerId : null } : null;
 }
