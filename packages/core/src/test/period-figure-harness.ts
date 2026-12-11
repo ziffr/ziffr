@@ -1,0 +1,137 @@
+// Test harness for Period Figures (spec 0110 "How we prove it", ticket H1; GLOSSARY: Period Figure, Submission Rule,
+// Undo, Correction, Lock). The plain in-memory model (the oracle), a seeded operation generator and the one small
+// interface (`FigureAdapter`) behind which a path to the database sits. Today's path is the four Submission Rules;
+// the Raw Records path plugs in behind the same interface later, and the same sequences then run against it.
+import { exactTotal, fractionOf, nearest, over, plus, type Fraction } from "../exact";
+import type { SubmissionRule } from "../types";
+
+/** How a Period Figure is made from the live values of its period (spec 0110): the Metric's In-period Aggregation. */
+export type Aggregation = "last" | "first" | "sum" | "average" | "min" | "max";
+
+/** Every aggregation, for tests that run all of them. */
+export const AGGREGATIONS: readonly Aggregation[] = ["last", "first", "sum", "average", "min", "max"];
+
+/** What today's Submission Rules make of the live values: the figure is the first value (reject), the last (replace, keep every value) or their sum (add up). */
+export const RULE_AGGREGATION: Record<SubmissionRule, Aggregation> = { reject: "first", overwrite: "last", add: "sum", keep_both: "last" };
+
+/** The figure of the values, oldest first; null for none. Exact: the sum is worked out on the digits (spec 0022), the average is the exact sum over the exact count. */
+export function aggregate(kind: Aggregation, values: readonly number[]): number | null {
+  if (!values.length) return null;
+  if (kind === "last") return values[values.length - 1];
+  if (kind === "first") return values[0];
+  if (kind === "min") return Math.min(...values);
+  if (kind === "max") return Math.max(...values);
+  return exactTotal(values, kind === "sum" ? 1 : values.length);
+}
+
+/** What a fold keeps of many values so that no figure changes: the first and last, the smallest and largest, the exact sum and the count. */
+export type Fold = { first: number; last: number; min: number; max: number; sum: Fraction; count: number };
+
+/** Folds values (oldest first, at least one) into one summary. */
+export function fold(values: readonly number[]): Fold {
+  return { first: values[0], last: values[values.length - 1], min: Math.min(...values), max: Math.max(...values), sum: values.reduce((a, v) => plus(a, fractionOf(v)), { num: BigInt(0), den: BigInt(1) }), count: values.length };
+}
+
+/** The figure of folds in time order (each made of older values than the next); Average is the exact sum over the exact count, never an average of averages. */
+export function figureOfFolds(kind: Aggregation, folds: readonly Fold[]): number | null {
+  if (!folds.length) return null;
+  if (kind === "last") return folds[folds.length - 1].last;
+  if (kind === "first") return folds[0].first;
+  if (kind === "min") return Math.min(...folds.map((f) => f.min));
+  if (kind === "max") return Math.max(...folds.map((f) => f.max));
+  const sum = folds.reduce((a, f) => plus(a, f.sum), { num: BigInt(0), den: BigInt(1) });
+  const count = folds.reduce((a, f) => a + f.count, 0);
+  return nearest(kind === "sum" ? sum : over(sum, { num: BigInt(count), den: BigInt(1) }));
+}
+
+/** One step of a sequence. */
+export type Op = { kind: "submit"; value: number } | { kind: "undo" } | { kind: "lock" } | { kind: "decide"; accept: boolean } | { kind: "restart" };
+
+/** What a step did. */
+export type Outcome = "recorded" | "rejected" | "proposed" | "undone" | "undo_refused" | "locked" | "decided" | "ignored" | "restarted";
+
+/** One path to the database for one Metric and one period, seen through the steps only. The figure is read as the stored Period Figure. */
+export interface FigureAdapter {
+  /** Applies a step and says what it did. */
+  apply(op: Op): Promise<Outcome>;
+  /** The Period Figure as stored now; null when the period has no value. */
+  figure(): Promise<number | null>;
+}
+
+/** The oracle: the live values of one period under one rule, and what each step must do. No database, no sealing. */
+export class PeriodModel {
+  private live: number[] = [];
+  private pending: number[] = [];
+  private locked = false;
+  private undoable = false;
+  constructor(readonly rule: SubmissionRule) {}
+
+  /** The figure the stored Period Figure must equal. */
+  figure(): number | null {
+    return aggregate(RULE_AGGREGATION[this.rule], this.live);
+  }
+
+  /** Applies a step and returns what it must do. */
+  apply(op: Op): Outcome {
+    if (op.kind === "restart") return "restarted";
+    if (op.kind === "lock") {
+      if (this.locked) return "ignored";
+      this.locked = true;
+      this.undoable = false;
+      return "locked";
+    }
+    if (op.kind === "submit") {
+      if (this.locked) { this.pending.push(op.value); return "proposed"; }
+      if (this.rule === "reject" && this.live.length) return "rejected";
+      this.live.push(op.value);
+      this.undoable = true;
+      return "recorded";
+    }
+    if (op.kind === "undo") {
+      if (this.locked || !this.undoable || !this.live.length) return "undo_refused";
+      this.live.pop();
+      this.undoable = false;
+      return "undone";
+    }
+    const value = this.pending.shift();
+    if (value === undefined) return "ignored";
+    // An accepted Correction joins the values, except under "reject", where its figure replaces the first value.
+    // Finding 1: today accepting a Correction also ends the Lock (the period goes back to "submitted"), so the next value is recorded, not proposed.
+    if (op.accept) { this.live = this.rule === "reject" ? [value] : [...this.live, value]; this.locked = false; this.undoable = false; }
+    return "decided";
+  }
+}
+
+/** A small seeded generator (mulberry32): the same seed gives the same numbers on every machine. */
+export function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Values that have broken adders before: zero, negatives, tiny, huge and the famous 0.1 and 0.2. */
+const VALUES = [0, 1, -1, 0.1, 0.2, 0.3, 2.5, -7.25, 10, 100, 0.001, 1234567.89, 1e9, -1e9, 3.14];
+
+/** The steps of one sequence for a seed: 4 to 14 steps, mostly values, now and then Undo, a restart, a Lock and a decision on a Correction. */
+export function generateOps(seed: number): { rule: SubmissionRule; ops: Op[] } {
+  const next = seeded(seed);
+  const pick = <T,>(list: readonly T[]) => list[Math.floor(next() * list.length)];
+  const rules: SubmissionRule[] = ["reject", "overwrite", "add", "keep_both"];
+  const ops: Op[] = [];
+  for (let i = 4 + Math.floor(next() * 11); i > 0; i--) {
+    const r = next();
+    ops.push(r < 0.55 ? { kind: "submit", value: pick(VALUES) } : r < 0.72 ? { kind: "undo" } : r < 0.8 ? { kind: "restart" } : r < 0.86 ? { kind: "lock" } : { kind: "decide", accept: next() < 0.6 });
+  }
+  return { rule: pick(rules), ops };
+}
+
+/** How many sequences a run makes and from which seed: 200 by default (PERIOD_FIGURE_RUNS raises it, as the nightly run does); PERIOD_FIGURE_SEED replays (with PERIOD_FIGURE_RUNS=1, the seed a failure printed). */
+export function sequenceRun(): { runs: number; seed: number } {
+  const asked = Number(process.env.PERIOD_FIGURE_SEED);
+  return { runs: Number(process.env.PERIOD_FIGURE_RUNS) || 200, seed: Number.isInteger(asked) && process.env.PERIOD_FIGURE_SEED ? asked : Math.floor(Math.random() * 2 ** 31) };
+}
