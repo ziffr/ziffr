@@ -191,12 +191,6 @@ async function assertPartnerAdmin(actor: InstallationActor, partnerId: string): 
   if ((actor as { viaKey?: unknown } | null)?.viaKey) throw new Refused("A key does not manage Partners.");
   await switchedOn();
   await assertInstallationAdmin(actor);
-  const slug = await setPartnerSuspended(partnerId, suspended);
-  await recordInstallationEvent(actor.personId, suspended ? "showcase.partner_suspended" : "showcase.partner_restored", slug);
-}
-
-/** The write of `suspendPartner` with NO check of who asks (callers: that function and the operator's command, which audit); answers the slug. */
-export async function setPartnerSuspended(partnerId: string, suspended: boolean): Promise<string> {
   if (typeof partnerId !== "string" || !UUID.test(partnerId)) throw new Refused("No such Partner.");
 }
 
@@ -204,6 +198,13 @@ export async function setPartnerSuspended(partnerId: string, suspended: boolean)
  * The implicit Partner of a self-hosted Installation is never suspended: the Installation Admin is its only person. */
 export async function suspendPartner(actor: InstallationActor, partnerId: string, suspended: boolean): Promise<void> {
   await assertPartnerAdmin(actor, partnerId);
+  const slug = await setPartnerSuspended(partnerId, suspended);
+  await recordInstallationEvent(actor.personId, suspended ? "showcase.partner_suspended" : "showcase.partner_restored", slug);
+}
+
+/** The write of `suspendPartner` with NO check of who asks (callers: that function and the operator's command, which audit); answers the slug. */
+export async function setPartnerSuspended(partnerId: string, suspended: boolean): Promise<string> {
+  if (typeof partnerId !== "string" || !UUID.test(partnerId)) throw new Refused("No such Partner.");
   const { data: current } = await db().from("showcase_partners").select("slug").eq("id", partnerId).maybeSingle();
   if (current?.slug === IMPLICIT_PARTNER_SLUG) throw new Refused("This Partner stays active.");
   const { data, error } = await db().from("showcase_partners").update({ status: suspended ? "suspended" : "active" }).eq("id", partnerId).select("slug").maybeSingle();
