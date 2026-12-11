@@ -14,7 +14,7 @@ import { peerStanding } from "./standing";
 import { standingTakeaway } from "./takeaway";
 
 /** The answer of one request: the Takeaway (with its chart) and how to write its numbers, or why there is none. */
-export type StandingAnswer = { ok: true; takeaway: Takeaway; style: NumberStyle; yearStart: YearStart } | { ok: false; message: string };
+export type StandingAnswer = { ok: true; takeaway: Takeaway; style: NumberStyle; yearStart: YearStart; /** True when a peer is an Offered Metric: whatever keeps this result must mark it so (spec 0088, D5). */ offered: boolean } | { ok: false; message: string };
 
 /** Asks "Where does each stand?" of the Metrics a person picked, in a period (a day inside it, or the newest with 3 final values). */
 export async function askStanding(actor: Actor, request: unknown): Promise<StandingAnswer> {
@@ -27,7 +27,9 @@ export async function askStanding(actor: Actor, request: unknown): Promise<Stand
     if (!got.ok) return got;
     const result = await peerStanding(actor, got.rows);
     const takeaway = standingTakeaway(result, got.measure, got.span, { style: got.style, yearStart: got.yearStart, charts: true });
-    return { ok: true, takeaway, style: got.style, yearStart: got.yearStart };
+    // "9 of 10 inputs used" and the window of offered values are said under the result, naming no peer (spec 0097, decision 7).
+    const notes = got.offered ? [...got.notes, "Includes numbers offered by other Workspaces."] : got.notes;
+    return { ok: true, takeaway: { ...takeaway, notes: [...takeaway.notes, ...notes] }, style: got.style, yearStart: got.yearStart, offered: got.offered };
   } catch (e) {
     if (e instanceof PeerStandingLimit) return { ok: false, message: e.message };
     throw e;

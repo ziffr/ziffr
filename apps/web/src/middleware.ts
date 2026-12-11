@@ -40,7 +40,7 @@ const overHttps = (req: NextRequest) => (req.headers.get("x-forwarded-proto")?.s
 
 // The user guide holds only its own text, so it can be read before signing in.
 /** What a Showcase visit never opens: its person is made up, so nothing that could make a key, a Webhook, an assistant, a plan or a way to sign in. */
-const SHOWCASE_BLOCKED = [/^\/settings\/(keys|your-webhooks|assistants|profile|plan|export|workspace|feeds|webhooks|deliveries|size|usage|emails|release-lists)(\/|$)/, /^\/(themes|connectors|organisation)(\/|$)/, /^\/api\/workspace-import(\/|$)/, /^\/installation(\/|$)/, /^\/my-data(\/|$)/, /^\/first-steps(\/|$)/, /^\/welcome(\/|$)/, /^\/oauth(\/|$)/];
+export const SHOWCASE_BLOCKED = [/^\/settings\/(keys|your-webhooks|assistants|profile|plan|export|workspace|feeds|webhooks|deliveries|size|usage|emails|release-lists)(\/|$)/, /^\/(themes|connectors|organisation)(\/|$)/, /^\/api\/workspace-import(\/|$)/, /^\/installation(\/|$)/, /^\/showcase\/partner(\/|$)/, /^\/my-data(\/|$)/, /^\/first-steps(\/|$)/, /^\/welcome(\/|$)/, /^\/oauth(\/|$)/];
 const OPEN = [/^\/login(\/|$)/, /^\/auth\//, /^\/v\//, /^\/submit\//, /^\/act$/, /^\/r(\/|$)/, /^\/guide(\/|$)/];
 
 // What assistants call without a session (spec 0023): exactly these paths, nothing under them.

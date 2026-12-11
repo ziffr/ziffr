@@ -16,6 +16,7 @@ import { periodLabel } from "./periods";
 import { yearStartFor } from "./fiscal-year";
 import { numberStyleOf } from "./workspace-settings";
 import { FROM_APP, type ChangeSource } from "./webhook-events";
+import { noteOnDecision } from "./held-value-notes";
 import type { Metric } from "./types";
 
 /** What the write step passes to the database: hold the period (the sealed note, who sent it), or say the value fits. */
@@ -95,6 +96,10 @@ async function metricOf(ws: string, metricId: number): Promise<Metric | null> {
  * value changed. Sends once. Safe to repeat: the database allows one open range task per period. Nobody to ask: no task,
  * the value waits. Returns the task id or null. */
 export async function settleRangeTask(ws: string, metricId: number, period: string, value: number, sender: string | null, enteredBy: string | null): Promise<number | null> {
+  // Only a period still held for the range gets a task: a fitting value may have released it, or a Lock landed, since the
+  // caller's step committed, and a task or message for a value already published or Locked would be false.
+  const { data: held } = await db().from("period_states").select("state, held_for_range").eq("metric_id", metricId).eq("period_start", period).maybeSingle();
+  if (!held || held.state !== "approval" || held.held_for_range !== true) return null;
   const metric = await metricOf(ws, metricId);
   if (!metric) return null;
   const range = await rangeForWrite(ws, metricId);
@@ -169,8 +174,11 @@ export async function decideRangeTask(ws: string, a: { id: number; metric_id: nu
   }
   if (answer !== "approved" && answer !== "rejected") throw new Error("This value is not waiting for this approval.");
   await changeActionState(ws, a.id, { to: decision === "approve" ? "closed" : "answered", from: ["open"], reason: "done", guard: { purpose: "approval", assigneeId: by } }, source);
-  const text = decision === "approve" ? "Approved." : `Rejected: ${comment}`;
+  const reason = comment.trim();
+  const text = decision === "approve" ? (reason ? `Approved: ${reason}` : "Approved.") : `Rejected: ${comment}`;
   await insertSealed("thread_messages", ws, [{ action_id: a.id, author_id: by, body: text }]);
+  // The reason also stays beside the value as a Value Note (spec 0107 follow-up, #2620): read by whoever sees the value, no one else.
+  await noteOnDecision(ws, { metricId: a.metric_id, period: a.period_start }, by, reason, source);
   const range = await rangeForWrite(ws, a.metric_id);
   await recordAudit(ws, by, { kind: decision === "approve" ? "value.approved_outside_range" : "approval.sent_back", object: { type: "metric", id: a.metric_id, name: metric.name }, details: { period: a.period_start, ...(decision === "approve" ? { range: rangeWords(range) } : {}) } });
   if (decision === "reject" && who.sender) {

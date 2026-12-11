@@ -8,6 +8,7 @@ import { restsOnTotal } from "../totals";
 import { db } from "../db";
 import { openRows } from "../sealed-columns";
 import { ARCHIVED_BEFORE_SENT } from "../archived-metrics";
+import { numberIsIn } from "../period-still-asked";
 import { visibleDashboards, visibleMetricIds } from "../access";
 import { getMetrics } from "../workspace-data";
 import { offerServedTo } from "../offered-served";
@@ -99,6 +100,8 @@ export async function withResumeLink(body: string, d: { workspace_id: string; re
 
 /** Why a Delivery of an already answered Prompt is not sent. */
 export const PROMPT_ANSWERED = "Not sent: the request was answered another way first.";
+/** Why a Delivery of a Prompt is not sent when its number came in some other way (a Feed's, say) after it was queued. */
+export const NUMBER_ALREADY_IN = "Not sent: the number is already in.";
 
 /** What a Delivery is about, as far as its Metric goes. */
 type AboutMetric = { id: number; alert_id?: number | null; workspace_id: string; kind: string; recipient_id?: string; alert_metric_id?: number | null; heads_up_metric_a?: number | null; heads_up_metric_b?: number | null; heads_up_key?: string | null; heads_up_told_id?: number | null; tell_workflow_id?: number | null; snapshot_dashboard_id?: number | null; prompt_id?: number | null; form_token_id?: number | null; action_id?: number | null; sender_id?: string | null; filled_in_observation_id?: number | null; total_rests?: unknown; /** A Combined Prompt, with the words read from the row: they are written anew as it leaves. */ combined?: boolean | null; subject?: unknown; body?: unknown };
@@ -200,12 +203,15 @@ export async function archivedMetricHolds(d: AboutMetric): Promise<string | null
   let metricId: number | null = null;
   if (d.kind === "prompt") {
     const [{ data: p }, { data: t }] = await Promise.all([
-      d.prompt_id ? db().from("prompts").select("metric_id, answered_at").eq("id", d.prompt_id).eq("workspace_id", ws).maybeSingle() : Promise.resolve({ data: null }),
+      d.prompt_id ? db().from("prompts").select("metric_id, answered_at, period_start").eq("id", d.prompt_id).eq("workspace_id", ws).maybeSingle() : Promise.resolve({ data: null }),
       d.form_token_id ? db().from("tokens").select("metric_id").eq("id", d.form_token_id).eq("workspace_id", ws).maybeSingle() : Promise.resolve({ data: null }),
     ]);
     // A Prompt that goes by several ways, answered on one while another waits (quiet hours, a limit, a retry), asks no more
     // (#613): the waiting Delivery is not sent.
     if (p?.answered_at) return PROMPT_ANSWERED;
+    // The number came in some other way (a Feed's) after this was queued: it asks for nothing. Kept as "Not sent" with its
+    // reason, like an archived Metric's; not a failure of the send.
+    if (p?.metric_id && await numberIsIn(ws, p.metric_id as number, p.period_start as string)) return NUMBER_ALREADY_IN;
     metricId = (p?.metric_id ?? t?.metric_id ?? null) as number | null;
   } else if ((d.kind === "reminder" || d.kind === "question") && d.action_id) {
     const { data: a } = await db().from("actions").select("metric_id, kind, purpose").eq("id", d.action_id).eq("workspace_id", ws).maybeSingle();

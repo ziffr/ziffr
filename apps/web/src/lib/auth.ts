@@ -14,6 +14,7 @@ import { PERSON_COLORS } from "@ziffr/core/profile";
 import { linkedPerson } from "@ziffr/core/erase-person";
 import { showcaseVisitOf, type ShowcaseVisit } from "@ziffr/core/showcase-visit";
 
+import { showcaseOnly } from "@ziffr/core/showcase-switch";
 import { demoEnabled, demoOnly } from "./demo-mode";
 import { visitIdOf } from "./demo-visit-cookie";
 export { demoEnabled, demoOnly } from "./demo-mode";
@@ -69,6 +70,9 @@ export const sessionUser = cache(async () => {
   // A demo-only Ziffr ignores any real session, e.g. one left from before it became demo-only (lib/demo-only-session.ts):
   // nobody is signed in there, so the visitor gets the demo entry and no stale session reaches a Workspace or a write.
   if (demoOnly()) return null;
+  // A Showcase-only Installation takes no real sign-in either: a session an Auth call made directly (nothing sends the link, sign-up is off) counts for nothing.
+  // Builders come in by the Showcase visit above (viewer.ts reads it first), the Runner by its key.
+  if (showcaseOnly()) return null;
   // A Showcase visit shuts out any real sign-in the browser still holds: a made-up person's pages must never be reached with it, nor it with theirs.
   if (await showcaseVisit()) return null;
   const { data } = await (await authClient()).auth.getUser();

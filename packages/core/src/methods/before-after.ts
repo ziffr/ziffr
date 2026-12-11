@@ -24,7 +24,8 @@ import type { ChartPart } from "../result-chart";
 import { afterChart } from "../result-charts";
 import { checkSuitability, SEASON_LENGTH, type Finding } from "../suitability";
 import { decimalsApart, plainValue, SHARE_UNIT, signedText, sizeText } from "../takeaways/sizes";
-import { answerTakeaway, refusalTakeaway, sayIn, type Figure, type NumberRow, withinBudget, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
+import { atMost, gapJudgement, type Judgement } from "../takeaways/judging";
+import { answerTakeaway, refusalTakeaway, sayIn, stamp, type Figure, type NumberRow, withinBudget, type Takeaway, type TakeawayContext } from "../takeaways/takeaway";
 import type { CaseKey, Slots } from "../takeaways/wording";
 import type { Point } from "../types";
 import { carriesOver } from "./carry-over";
@@ -348,7 +349,7 @@ function line(before: Row[], after: Row[], span: Span, base: Fraction | null, li
 
 /** One series said in words for `afterDateTakeaway`: the lines that refuse, or the sentence and the lines that go with it. */
 type Refused = { refusals: string[] };
-type Piece = { chart?: ChartPart; sentence: string; clear: boolean; counts: { before: number; after: number }; yearly: boolean; back: string; cycle: string; cautions: string[]; notes: string[]; numbers: NumberRow[]; figures: Figure[]; range: NonNullable<Takeaway["range"]> };
+type Piece = { chart?: ChartPart; sentence: string; clear: boolean; counts: { before: number; after: number }; yearly: boolean; back: string; cycle: string; cautions: string[]; notes: string[]; numbers: NumberRow[]; figures: Figure[]; range: NonNullable<Takeaway["range"]>; judged: Judgement };
 const refused = (x: Refused | Piece): x is Refused => "refusals" in x;
 
 // One series' Takeaway pieces: the date, the checks, the gap and its range written in the unit (or as a share of the trend).
@@ -419,9 +420,13 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   const written = (v: number) => plainValue(v, unit, unit.decimals, style);
   const between = (a: string, b: string) => `${a} \u2013 ${b}`;
   const row = (label: CaseKey, value: string): NumberRow => ({ label: main ? text(label) : `${name}: ${text(label)}`, text: value });
+  // Spec 0109: found where the bar is cleared; else "nothing stands out" only where a clear step (3 times the usual misses) would have shown. Where the pattern cannot be told
+  // from a change, the misses carry over or the values lie on an exact line, the reading cannot be trusted, so it is never "nothing".
+  const judged = gapJudgement({ claims, gap: result.gap, bar: result.bar, spread: result.spread, blind: noClaim || result.fits || result.carries, caution: cautions.length > 0 });
   return {
     sentence,
     clear: claims,
+    judged,
     // Only the Metric asked about is drawn: its values with the day marked, and the two levels the sentence compares since that day.
     ...(main && ctx.charts ? { chart: afterChart(name, unit, span, whole, later, date, result, split.straddle) } : {}),
     counts: { before: result.before, after: result.after },
@@ -471,12 +476,14 @@ function afterDateTakeawayWithin(name: string, points: Point[], span: Span, date
   const notes = [...main.notes];
   const sentences = [main.sentence];
   const numbers = [{ label: sayIn("numbers-method", {}, ctx), text: method }, { label: sayIn("numbers-date", {}, ctx), text: since }, ...main.numbers];
+  let besideMoved = false;
   if (beside) {
     const other = lookAt(beside.name, beside.points, span, date, beside.unit, ctx, false);
     if (refused(other)) notes.push(sayIn("ba-beside-refused", { name: beside.name }, ctx), ...other.refusals);
     else {
       sentences.push(other.sentence);
       // A Metric that should not have been touched but moved as well says that something else may be at work.
+      if (other.clear) besideMoved = true;
       if (other.clear) cautions.push(sayIn("caution-ba-beside-moved", { name: beside.name }, ctx));
       cautions.push(...other.cautions);
       notes.push(...other.notes);
@@ -485,6 +492,8 @@ function afterDateTakeawayWithin(name: string, points: Point[], span: Span, date
   }
   return {
     ...answerTakeaway(method),
+    // The Metric asked about decides; a Metric beside it that moved as well caps how sure (something else may be at work).
+    ...stamp(beside && besideMoved ? atMost(main.judged, 2) : main.judged),
     sentence: sentences.join(" "),
     range: main.range,
     basis: sayIn(main.yearly ? "ba-basis-year" : "ba-basis", { n: main.counts.before, m: main.counts.after, since, span, back: main.back }, ctx),
