@@ -215,12 +215,32 @@ A folded section below Target. Opening it shows the fields below; leave it close
 | **Stands** | Whether the unit stands **after** the number ("1.200 €", "12 d", with a space) or **before** it ("$1,200", without one; a unit such as "CHF " keeps the space it ends with). |
 | **Decimals** | How many digits after the decimal point, from 0 to 4. A line under Format and Unit shows how a value will read, in the Workspace's Number Style. |
 | **A second value for the same period** | The **Submission Rule**: what happens when another value arrives for a period that already has one. See the table below. |
-| **Aggregation** | How values combine into a longer period, for comparisons such as QoQ or YoY and for Widgets shown by quarter or year (**Show by**, see the Dashboards chapter): **Sum** (counts and amounts, such as revenue or deals), **Average** (levels, such as a score or a delivery time), **Last value** (stocks, such as a balance or headcount) or **Does not combine** (rates and ratios). |
+| **Aggregation** | How the periods of a Metric combine into a **longer period**, for comparisons such as QoQ or YoY and for Widgets shown by quarter or year (**Show by**, see the Dashboards chapter): **Sum** (counts and amounts, such as revenue or deals), **Average** (levels, such as a score or a delivery time), **Last value** (stocks, such as a balance or headcount) or **Does not combine** (rates and ratios). It never looks inside one period: that is the Submission Rule's job, see [Two different questions](#two-different-questions). |
 | **Sources** | The ways values may arrive: **Slack**, **Mail**, **Telegram**, **Web form** and **API and Feeds**, and **Teams** where [Microsoft Teams](16-workspace-settings.md#microsoft-teams) is set up and **WhatsApp** in the [WhatsApp preview](16-workspace-settings.md#whatsapp). All are ticked for a new Metric, so each Submitter can use what suits them. A value that arrives another way is refused. In the demo, Slack and Mail are marked "(played in the demo)": nothing is really sent. |
 | **Attainment** | How the percentage of target is computed: **As the workspace** (the default, set on **Workspace → General**), **By ratio** or **By distance**. See [Comparisons](#comparisons). |
 | **Ask for a note** | When Ziffr asks whoever sent only a number what is behind it: **Always** (the default), **Only when off target or unusual** or **Never**. See [Asking for a note](#asking-for-a-note). |
 
 Defaults: the unit stands where its sign suggests (before a "$", after a "%" or "d"), **Decimals** 0, **A second value** overwrites, **Aggregation** is Sum, all **Sources** are ticked, **Attainment** follows the Workspace, and **Ask for a note** is **Always**.
+
+#### Two different questions
+
+Two settings sound alike and answer two different questions. Do not mix them up.
+
+**1. What if a second value arrives for the same period?** That is the **Submission Rule**. It works inside one period. Example: Revenue is counted by the month, and a second value for March arrives.
+
+- **Overwrite with the newer value**: March shows the newer one.
+- **Add up all values**: "three deals", then "two more": March shows 5.
+- **Reject a second value**: March keeps the first one.
+- **Keep every value**: both are stored, and March shows the newest one.
+
+**2. How do the periods add up into a longer period?** That is the **Aggregation**. It works across periods and never looks inside one. Example: the quarter that Jan, Feb and Mar belong to.
+
+- **Sum** (Revenue): the quarter is Jan + Feb + Mar.
+- **Average** (a score): the quarter is the average of the three months.
+- **Last value** (headcount): the quarter is March's value.
+- **Does not combine** (a rate): there is no quarter figure.
+
+So Keep every value does **not** average or add the values of a period, and Aggregation does not decide what a period's value is. Each period has one figure first (by its Submission Rule); only then do the periods combine.
 
 The four Submission Rules:
 
@@ -229,7 +249,7 @@ The four Submission Rules:
 | **Reject a second value** | It is refused; the first value is final. | Numbers that must not change once given. |
 | **Overwrite with the newer value** | It replaces the first. The first is kept as a **Superseded Value**. | Figures reported again in full, where the latest report wins. |
 | **Add up all values** | It is added to the first. Values that arrive at the same moment all count. | Counts reported in pieces: "3 deals", then "2 more". |
-| **Keep every value** | Both are kept. | Repeated measurements, such as weight twice a day. |
+| **Keep every value** | It is stored as one more value for the period. The period's figure, on every chart, comparison and Widget, is the **newest** one; the older ones are not averaged or added in. They stay in the record: **Download values** has a row for each, and so does a Widget's History panel. | When you want a full record of every report, and the newest one is the answer: for example, a status that is reported several times in a month. If you want the pieces to count together, use **Add up all values**. |
 
 #### When a running total counts
 
