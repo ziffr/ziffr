@@ -126,6 +126,7 @@ export const AUDIT_KINDS = {
   "away.cleared": "cleared the Away dates of",
   "value.filled_in": "filled in a value for someone, of",
   "approval.given": "approved a value of",
+  "value.approved_outside_range": "approved a value outside the allowed range of",
   "approval.sent_back": "sent back a value of",
   "approval.moved": "moved an Approval to someone else, for a value of",
   "approval.skipped": "counted without Approval, as nobody else could approve it, a value of",

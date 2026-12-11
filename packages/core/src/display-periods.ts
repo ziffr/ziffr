@@ -5,7 +5,7 @@ import { exactTotal } from "./exact";
 import { inCondensed, partOfCondensed, partOfPoint, targetOfParts, valueOfParts, type CondensedPoint, type CondensedSpan, type Part } from "./condensed-parts";
 import { format } from "date-fns";
 import { evaluate, formulaInputs, inputsNotCombined, inputsProblem, rangeNumber, targetInputs, usesPrevious } from "./formula";
-import { isPeriodStart, periodEnd, periodLabel, periodsBetween, periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
+import { isLonger, isPeriodStart, periodEnd, periodLabel, periodsBetween, periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
 import type { CanvasData, Metric, Point, TemplateId } from "./types";
 
 /** A period a widget shows a Metric by: its own, or a longer one (GLOSSARY: Display Period). */
@@ -62,7 +62,6 @@ export type DisplayPoint = Point & {
 /** A Metric's series by a Display Period, or why it cannot be combined into one. */
 export type SeriesBy = { ok: true; points: DisplayPoint[] } | { ok: false; reason: string; points: [] };
 
-const RANK: Record<Span, number> = { day: 0, week: 1, month: 2, quarter: 3, half: 4, year: 5 };
 const ORDER: DisplayPeriod[] = ["week", "month", "quarter", "half", "year"];
 
 /** Why a Metric with Aggregation "none" is not shown by a longer period (shown where the setting is offered). */
@@ -87,13 +86,10 @@ export function combines(metric: Pick<Metric, "formula" | "aggregation" | "total
 
 /** The Display Periods longer than a Metric's own, shortest first (a monthly Metric: quarter, half-year, year). */
 export function displayPeriodsFor(period: Span): DisplayPeriod[] {
-  return ORDER.filter((d) => RANK[d] > RANK[period]);
+  return ORDER.filter((d) => isLonger(d, period));
 }
 
-/** Whether a span is longer than another. */
-export function isLonger(a: Span, b: Span): boolean {
-  return RANK[a] > RANK[b];
-}
+export { isLonger };
 
 /** How many periods of length `p` start between two days (inclusive): weeks belong to the month they start in. */
 export function periodCount(p: Span, from: string, to: string, yearStart: YearStart): number {
@@ -165,7 +161,7 @@ export function latestOfEach(points: readonly Point[]): Point[] {
 
 /** The values of a span (oldest first) combined by an Aggregation, once at least half of the `expected` periods
  * have one; undefined otherwise and for none. */
-function combined(aggregation: Metric["aggregation"], inSpan: readonly Point[], expected: number): number | undefined {
+export function combined(aggregation: Metric["aggregation"], inSpan: readonly Point[], expected: number): number | undefined {
   // Some metrics skip periods (no deals on weekends); a span counts when at least half of it has values.
   if (!inSpan.length || inSpan.length < Math.ceil(expected / 2)) return undefined;
   if (inSpan.length === 1) return inSpan[0].value;
