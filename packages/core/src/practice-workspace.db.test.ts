@@ -5,6 +5,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
+import { markDemoSeedDone, readDemoState } from "./demo-reset";
 import { PRACTICE_HELD } from "./practice";
 import { madeUpPeriods } from "./practice-numbers";
 import { JANUARY } from "./periods";
@@ -16,7 +17,14 @@ import { workspaceToday } from "./workspace-clock";
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
 const saved = process.env.ZIFFR_SECRETS_KEY;
-beforeAll(() => { process.env.ZIFFR_SECRETS_KEY ??= randomBytes(32).toString("base64"); });
+beforeAll(async () => {
+  process.env.ZIFFR_SECRETS_KEY ??= randomBytes(32).toString("base64");
+  // The demo as supabase/seed.sql leaves it, whatever an earlier file in the shard did to it (the order changes with the shards): the copy is checked against it.
+  for (const fn of ["demo_reset", "prototype_seed_history", "prototype_seed_pins", "prototype_seed_close", "prototype_seed_fill_in", "prototype_seed_calculation_notes", "prototype_seed_metric_words", "prototype_seed_showcase"]) {
+    expect((await db().rpc(fn, fn === "demo_reset" ? { min_gap: "0 seconds" } : {})).error, fn).toBeNull();
+  }
+  await markDemoSeedDone(Number((await readDemoState())?.generation));
+}, 180_000);
 afterAll(() => { if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; });
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
