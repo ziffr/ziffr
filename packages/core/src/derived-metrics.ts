@@ -12,7 +12,7 @@ import { checkFormula, formulaInputs, FORMULA_MAX_LENGTH, type FormulaInput } fr
 import { createMetric, deleteMetric, editableMetric, metricEffects, type MetricEffects } from "./metrics";
 import { audit } from "./audit-log";
 import { recordVersion } from "./versions";
-import { asFormulaInput, assertFormulaMayStayShared, offeredColumns, offeredPeriodProblem, resolveOfferedInputs, type OfferedInput } from "./derived-offered";
+import { asFormulaInput, assertFormulaMayStayShared, offeredColumns, recordCalculationMade, offeredPeriodProblem, resolveOfferedInputs, type OfferedInput } from "./derived-offered";
 import { offeredInputIds } from "./formula";
 import { getMetrics } from "./workspace-data";
 import { visitorDerivedRoom, visitorFormula } from "./demo-visitor-metrics";
@@ -132,6 +132,7 @@ export async function createDerivedMetric(actor: Actor, input: DerivedMetricInpu
     throw new Error("The Metric could not be made.");
   }
   await recordVersion("metric", made.id, actor.personId, { message: "Calculated from other Metrics" });
+  await recordCalculationMade(actor, { id: made.id, name: self!.name }, offered);
   return { id: made.id, slug: made.slug, name: self!.name, period, defaults };
 }
 
@@ -189,6 +190,7 @@ export async function setMetricFormula(actor: Actor, metricId: number, formula: 
   }
   await recordVersion("metric", m.id, actor.personId, { message: "Changed its formula" });
   await audit(actor, { kind: "metric.details_changed", object: { type: "metric", id: m.id, name: m.name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null, details: { fields: ["formula"] } });
+  await recordCalculationMade(actor, { id: m.id, name: m.name }, offered);
 }
 
 /** A formula as it may be written into the Derived Metric `m` by the actor, trimmed, or `Refused` with the reason: read

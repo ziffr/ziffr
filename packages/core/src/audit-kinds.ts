@@ -170,6 +170,12 @@ export const AUDIT_KINDS = {
   "offer.received_ended": "ended an Offer of a Metric to",
   "offer.beyond_changed": "switched, for an Offer of the Metric, whether people outside the other Workspace's members may see it, to",
   "offer.calculations_changed": "switched, for an Offer of the Metric, whether the other Workspace may keep a copy of its numbers inside a calculation, to",
+  // Calculations over offered numbers (spec 0104 decision 8): counts and ids only, never a value or the name of a calculated Metric in the source's log.
+  "offer.calculations_stopped": "had calculated Metrics stop, because an Offer of the Metric ended or its calculation switch went off, for",
+  "offer.calculation_made": "calculated a Metric from numbers offered by another Workspace:",
+  "offer.calculation_recalculated": "had the values of a calculated Metric worked out again after an offered number changed:",
+  "offer.calculation_stopped": "had a calculated Metric stop taking values:",
+  "offer.calculation_share_refused": "was refused sharing a calculated Metric outside the Workspace:",
   "offer.received_beyond_changed": "changed whether people outside the Workspace's members may see an offered Metric, for",
   "workspace.accepts_offers_changed": "switched Accepts Offers on or off for the Workspace",
   "workspace.settable_limit_changed": "changed a limit of the workspace",
