@@ -142,6 +142,9 @@ export function storedItems(pack: Pack) {
       format: m.valueFormat ?? "number", decimals: m.decimals ?? 0, period: m.period, submission_rule: m.submissionRule ?? "overwrite", polarity: m.polarity,
       target_min: m.targetMin ?? null, target_max: m.targetMax ?? null, sources: m.formula ? [] : (m.sources ?? ["web_form", "mail", "slack", "teams", "telegram", "whatsapp", "api"]),
       aggregation: m.aggregation, industries: m.industries ?? null, segments: m.segments ?? null, formula: m.formula ?? null,
+      // An Allowed range is the author's suggestion (spec 0107): only an entry that suggests one has the fields, so no earlier
+      // hash changes. It lives on the entry; nothing turns it into a Metric's range while the range is off for people.
+      ...(m.allowedMin !== undefined || m.allowedMax !== undefined ? { allowed_min: m.allowedMin ?? null, allowed_max: m.allowedMax ?? null } : {}),
       // Only an entry that brings Tags has the field, so the hash of every entry installed before Tags existed stays what it was.
       ...(m.tags?.length ? { tags: tagNamesOf(m.tags, TAGS_PER_ENTRY) } : {}),
       // Likewise only a Total has this one. It takes no values, so it has no Sources either.

@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/people",
   "name": "People and HR",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "summary": "Headcount, hires, leavers, open roles, time to hire, absence and engagement, with attrition worked out, a monthly dashboard, a monthly people report deck and a Workflow that asks HR for the month's figures.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.23",
+  "ziffr": ">=0.35",
   "audience": {
     "functions": [
       "people"
@@ -215,7 +215,7 @@
           "by": "person"
         },
         "metric": {
-          "format": "ziffr.metric/2",
+          "format": "ziffr.metric/3",
           "name": "Absence rate",
           "description": "Days of sickness absence as a share of the working days in the month.",
           "calculationNote": "Working days lost to sickness divided by the working days employees were due to work in the month, in percent. Holidays and parental leave are not sickness.",
@@ -239,7 +239,9 @@
           "tags": [
             "People",
             "Monthly report"
-          ]
+          ],
+          "allowedMin": 0,
+          "allowedMax": 100
         }
       },
       {
