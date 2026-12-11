@@ -12,9 +12,13 @@ import type { FeedActor } from "./actor";
 import { NUMBER_ALREADY_IN } from "./internal/delivery-send";
 import { sendWaiting } from "./mail";
 import { numberIsIn, periodStillAsked } from "./period-still-asked";
-import { sendBack } from "./workflow-engine";
+import { correctSelfCheck, getState, onValue, sendBack } from "./workflow-engine";
+import { submitObservation } from "./api-submissions";
+import { JANUARY, periodStart, shiftPeriod } from "./periods";
+import { saveWorkflow, setMetricWorkflow } from "./workflows";
+import { undoValue } from "./undo-value";
 import { submissionForm } from "./page-data";
-import { submissionEffects, submitValue, type SubmissionEffects } from "./submissions";
+import { decideCorrection, submissionEffects, submitValue, type SubmissionEffects } from "./submissions";
 import { workspace } from "./test/db-fixtures";
 
 const SETTINGS = { ZIFFR_SMTP_URL: process.env.TEST_SMTP_URL ?? "smtp://127.0.0.1:55425", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" };
@@ -118,5 +122,95 @@ describe("a number already in is never asked for", () => {
     expect((await prompts(m.id)).map((p) => p.answered_at)).toEqual([null, null]);
     expect(await submitValue({ source: "web_form", sender: benCode, text: "5", workspaceId: w.id }, quiet())).toMatchObject({ ok: true });
     expect((await prompts(m.id)).every((p) => p.answered_at)).toBe(true);
+  });
+});
+
+/** The stored signs of a send-back or a rejection, and nothing else: a value that is merely `submitted` is in. */
+describe("only a value sent back or rejected is asked for again", () => {
+  const month = () => periodStart(new Date(), "month", JANUARY);
+  const lastMonth = () => shiftPeriod(month(), "month", -1);
+  const asked = async (ws: string, metricId: number, period: string) => ({ in: await numberIsIn(ws, metricId, period), again: await periodStillAsked(ws, metricId, period) });
+  /** One Metric with a Workflow whose Approver is Ada, and Ben who submits. */
+  async function flow(steps: object[]) {
+    const { w, sara, ben, m, benCode } = await setup();
+    const ada = await w.person("admin");
+    await setMetricWorkflow(w.actor(sara), m.id, await saveWorkflow(w.actor(sara), null, "Close", { dueWorkingDays: 2, steps: steps.map((x) => ({ ...x, approvers: [ada] })) as never }));
+    return { w, sara, ben, ada, m, benCode };
+  }
+  const openApproval = async (metricId: number) => (await db().from("actions").select("id").eq("metric_id", metricId).eq("purpose", "approval").eq("status", "open").single()).data!.id as number;
+
+  it("asks again for a value the Workflow sent back", async () => {
+    const { w, ada, m, ben, benCode } = await flow([{ type: "approve", values: "every" }, { type: "publish", lock: false }]);
+    expect(await submitValue({ source: "web_form", sender: benCode, text: "5" }, quiet())).toMatchObject({ ok: true });
+    const period = (await db().from("observations").select("period_start").eq("metric_id", m.id).single()).data!.period_start as string;
+    // Waiting for Approval: in.
+    expect(await asked(w.id, m.id, period)).toEqual({ in: true, again: false });
+    await sendBack(w.id, await openApproval(m.id), ada, "a typo?");
+    expect(await getState(m.id, period)).toMatchObject({ state: "submitted", so_far: false, rejected: false });
+    expect(await asked(w.id, m.id, period)).toEqual({ in: false, again: true });
+    // Known limit, fails closed: a new value writes the period's note and an Undo restores the state only, so a sent-back
+    // value that an Undo brings back reads as in until it is judged again (no migration here; the range's rejection is kept
+    // by the database and is still asked for).
+    expect(await submitObservation(w.actor(ben, "member"), m.slug, { value: 7, period }, quiet())).toMatchObject({ ok: true });
+    await undoValue(w.actor(ben, "member"), { metric: m.slug, period });
+    expect((await getState(m.id, period))?.state).toBe("submitted");
+    expect(await asked(w.id, m.id, period)).toEqual({ in: true, again: false });
+  });
+
+  it("asks again for a value the Allowed range rejected", async () => {
+    const { w, sara, m, benCode } = await setup();
+    await setAllowedRange(w.actor(sara), m.id, { min: 1, max: 5 });
+    await submitValue({ source: "web_form", sender: benCode, text: "9" }, quiet());
+    const { data: t } = await db().from("actions").select("id, period_start").eq("metric_id", m.id).not("held_recording_id", "is", null).eq("status", "open").single();
+    await sendBack(w.id, t!.id, sara, "no");
+    expect(await getState(m.id, t!.period_start)).toMatchObject({ state: "submitted", rejected: true });
+    expect(await asked(w.id, m.id, t!.period_start)).toEqual({ in: false, again: true });
+  });
+
+  it("does not ask again for a value just corrected by an accepted Correction, while it waits to be judged", async () => {
+    const { w, sara, m, benCode } = await setup();
+    const fx = { notifyCorrection: vi.fn(async () => {}), afterValue: vi.fn(async () => []) };
+    await submitValue({ source: "web_form", sender: benCode, text: "5" }, fx);
+    const period = (await db().from("observations").select("period_start").eq("metric_id", m.id).single()).data!.period_start as string;
+    await w.lock(m.id, period);
+    await submitValue({ source: "web_form", sender: benCode, text: "6" }, fx);
+    const actionId = (fx.notifyCorrection.mock.calls[0] as unknown as [{ actionId: number }])[0].actionId;
+    const { data: msg } = await db().from("thread_messages").select("id").eq("action_id", actionId).single();
+    // The after-value step is left out, so the period stays as the Correction wrote it.
+    await decideCorrection(w.actor(sara), msg!.id, true, { notifyDecision: async () => {}, afterValue: async () => [] });
+    expect(await getState(m.id, period)).toMatchObject({ state: "submitted", so_far: false, rejected: false });
+    expect(await asked(w.id, m.id, period)).toEqual({ in: true, again: false });
+  });
+
+  it("does not ask again for a value a Self-check was corrected, nor for a corrected one whose earlier send-back left its note", async () => {
+    const { w, sara, m } = await setup();
+    const check = await saveWorkflow(w.actor(sara), null, "Close", { dueWorkingDays: 2, steps: [{ type: "approve", approvers: [sara], values: "every", nobodyElse: "self-check" }, { type: "publish", lock: false }] });
+    await setMetricWorkflow(w.actor(sara), m.id, check);
+    await w.value(m.id, month(), 1000, sara);
+    await onValue(m.id, month(), sara);
+    const { data: task } = await db().from("actions").select("id").eq("metric_id", m.id).eq("purpose", "self_check").eq("status", "open").single();
+    // A send-back's note from an earlier round is still on the period when the Correction comes.
+    await db().from("period_states").update({ note: "Sent back by someone: check" }).eq("metric_id", m.id).eq("period_start", month());
+    await correctSelfCheck(w.id, task!.id, sara, 100);
+    expect(await asked(w.id, m.id, month())).toEqual({ in: true, again: false });
+    // And the rule itself: a `submitted` period without the signs is in, with either sign it is asked for again.
+    const read = (state: object) => async () => ({ hasValue: true, state: { state: "submitted", so_far: false, ...state } as never });
+    expect(await numberIsIn("w", 1, "p", read({ note: null }))).toBe(true);
+    expect(await numberIsIn("w", 1, "p", read({ rejected: true }))).toBe(false);
+    expect(await numberIsIn("w", 1, "p", read({ note: "Sent back by x: y" }))).toBe(false);
+    void lastMonth;
+  });
+
+  it("does not ask again for a value an Undo restored, one the Workflow has not judged yet", async () => {
+    const { w, m, ben } = await flow([{ type: "approve", values: "every" }, { type: "publish", lock: false }]);
+    await w.share(m.id, ben);
+    const period = lastMonth();
+    const ann = w.actor(ben, "member");
+    expect(await submitObservation(ann, m.slug, { value: 10, period }, { notifyCorrection: vi.fn(async () => {}), afterValue: async () => [] })).toMatchObject({ ok: true });
+    expect(await submitObservation(ann, m.slug, { value: 20, period }, quiet())).toMatchObject({ ok: true });
+    await undoValue(ann, { metric: m.slug, period });
+    // The restored value is judged again at once (here it waits for Approval); `submitted` is the state it passes through.
+    expect(["submitted", "approval"]).toContain((await getState(m.id, period))?.state);
+    expect(await asked(w.id, m.id, period)).toEqual({ in: true, again: false });
   });
 });
