@@ -15,9 +15,12 @@ describe("a Method over Offered Metrics (rank now, the peer standing when built)
   it("is pure: no Method file reads an Offered Metric, so it can only be handed inputs by the adapter", () => {
     expect(methodFiles.filter((f) => OFFERED_READS.test(read(`methods/${f}`)))).toEqual([]);
   });
+  // Reason for peer-standing-peers.ts in the two lists below (spec 0097 ticket 4): it is the standing's own input reader, the open core's half
+  // of the paid Method, which cannot live in ee/. It takes offered peers from the adapter `offeredForPicker` and nothing else, and drops an
+  // ended Offer with `reduceSlots` for a person's own canvas only.
   it("is reached through the Method picker, which gets its offered inputs from the adapter and from nowhere else", () => {
     expect(ENTRIES.some((e) => e.id === "rank")).toBe(true);
-    expect(analysisFiles.filter((f) => f !== "offered-canvas.ts" && read(f).includes("offeredForPicker(") && !f.startsWith("offered-"))).toEqual(["analysis-picker.ts"]);
+    expect(analysisFiles.filter((f) => f !== "offered-canvas.ts" && read(f).includes("offeredForPicker(") && !f.startsWith("offered-"))).toEqual(["analysis-picker.ts", "peer-standing-peers.ts"]);
     expect(read("analysis-picker.ts")).not.toContain("readOfferedMetrics(");
   });
   it("gets nothing for a Guest, a key or a link: the adapter answers only a person for themselves, and reads as a member", () => {
@@ -32,7 +35,7 @@ describe("a Method over Offered Metrics (rank now, the peer standing when built)
   it("has one reduced-result function, so a result is whole or \"Not available\", never the result with an input left out", () => {
     // Spec 0100 decision 13; the floor and the bands of spec 0097 Part B are the only reduction and are written once.
     // The pinned analysis (spec 0100 ticket 7b) calls the same function for a member's own pinned result; it adds no reduction of its own.
-    expect(analysisFiles.filter((f) => read(f).includes("reduceSlots(")).sort()).toEqual(["analysis-picker.ts", "offered-saved-analysis.ts", "pinned-analysis.ts"]);
+    expect(analysisFiles.filter((f) => read(f).includes("reduceSlots(")).sort()).toEqual(["analysis-picker.ts", "offered-saved-analysis.ts", "peer-standing-peers.ts", "pinned-analysis.ts"]);
   });
   it("holds for the peer standing Method too: nothing in ee/peer-standing reads an Offered Metric or reduces Slots (ticket 3 adds its caller to the list above, with a reason)", () => {
     const dir = join(__dirname, "../../../ee/peer-standing/src");
