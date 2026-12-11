@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { privateMailHost } from "./mail-hosts";
 import { settingsInEffect, type Settings } from "./settings-in-effect";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { refuseWayOutInShowcaseOnly } from "./showcase-switch";
 
 /** The one host the bot's messages go to: Microsoft Teams' Bot Connector. */
 export const TEAMS_MESSAGES_HOST = "smba.trafficmanager.net";
@@ -89,6 +90,7 @@ export const offeredWays = <T extends string>(ways: readonly T[], teams: boolean
 
 /** One request to Microsoft: never redirected, at most ten seconds, a JSON object back. */
 async function ask(url: string, init: RequestInit = {}): Promise<Record<string, unknown>> {
+  refuseWayOutInShowcaseOnly();
   let res: Response;
   try {
     res = await fetch(url, { ...init, redirect: "error", signal: AbortSignal.timeout(10_000) });

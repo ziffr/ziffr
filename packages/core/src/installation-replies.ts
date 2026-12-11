@@ -5,6 +5,7 @@
 // once, for thirty minutes, for its admin only.
 import { createHash, randomBytes } from "node:crypto";
 import { resolveMx } from "node:dns/promises";
+import { showcaseOnly } from "./showcase-switch";
 import { db } from "./db";
 import type { InboundEmail } from "./inbound-email";
 import { assertInstallationAdmin, isInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
@@ -47,7 +48,8 @@ export async function makeInboundSecret(actor: InstallationActor): Promise<{ sec
 export async function inboundMx(actor: InstallationActor, lookup: (domain: string) => Promise<{ exchange: string; priority: number }[]> = resolveMx): Promise<MxView | null> {
   await assertInstallationAdmin(actor);
   const domain = String((await settingsInEffect()).ZIFFR_INBOUND_DOMAIN ?? "").toLowerCase();
-  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) return null;
+  // No replies are received on a Showcase-only Installation, so no name is looked up for them.
+  if (showcaseOnly() || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) return null;
   try {
     const found = await Promise.race([lookup(domain), new Promise<never>((_, no) => setTimeout(() => no(Object.assign(new Error("timeout"), { code: "ETIMEOUT" })), 4000))]);
     const records = found.sort((a, b) => a.priority - b.priority).slice(0, 10).map((r) => `${r.priority} ${String(r.exchange).replace(/[^a-z0-9.-]/gi, "").slice(0, 253)}`);

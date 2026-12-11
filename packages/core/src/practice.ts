@@ -11,6 +11,7 @@ import { Forbidden } from "./actor";
 import { db } from "./db";
 import { isInstallationAdmin } from "./installation-admins";
 import { ServerFault } from "./server-fault";
+import { showcaseOnly } from "./showcase-switch";
 
 /** Why a Delivery of a Practice Workspace stays in the Outbox, as the Outbox says it. */
 export const PRACTICE_HELD = "Practice Workspace: nothing is sent.";
@@ -147,6 +148,8 @@ async function allowed(workspaceId: string, way: WayOut, madeFor: string, reache
 /** Whether this must not leave the Workspace by this way. Asked where it would leave, with who and where it would reach.
  * Throws, so nothing leaves, when it cannot be answered. */
 export async function heldBack(workspaceId: string, way: WayOut, reaches: Reaches = {}): Promise<boolean> {
+  // A Showcase-only Installation allows no way out for any Workspace (spec 0101 decision 30).
+  if (showcaseOnly()) return true;
   // A Showcase Workspace allows no way out at all: not a View Link, not a Webhook, not a message to its own owner.
   const m = await marks(workspaceId);
   if (m?.showcase) return true;
@@ -157,6 +160,7 @@ export async function heldBack(workspaceId: string, way: WayOut, reaches: Reache
 /** Whether Ziffr may answer a chat that wrote to it: in a Practice Workspace only the account recorded for its person,
  * never whoever else writes to the bot. */
 export async function mayAnswer(workspaceId: string, way: "slack" | "telegram" | "teams", destination: string): Promise<boolean> {
+  if (showcaseOnly()) return false;
   if (await isShowcaseWorkspace(workspaceId)) return false;
   const madeFor = await practiceFor(workspaceId);
   return madeFor === null || !(await heldBack(workspaceId, way, { recipientId: madeFor, destination }));
@@ -164,7 +168,7 @@ export async function mayAnswer(workspaceId: string, way: "slack" | "telegram" |
 
 /** Refuses, in plain words, what a Practice Workspace does not do. */
 export async function assertMayLeave(workspaceId: string, way: WayOut, reaches: Reaches = {}): Promise<void> {
-  if (await heldBack(workspaceId, way, reaches)) throw new PracticeRefused((await isShowcaseWorkspace(workspaceId)) ? SHOWCASE_REFUSED : PRACTICE_REFUSED);
+  if (await heldBack(workspaceId, way, reaches)) throw new PracticeRefused(showcaseOnly() || (await isShowcaseWorkspace(workspaceId)) ? SHOWCASE_REFUSED : PRACTICE_REFUSED);
 }
 
 /** Refuses to set up a way to oneself that is not switched on, saying where it is switched on. */

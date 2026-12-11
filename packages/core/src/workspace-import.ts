@@ -55,6 +55,7 @@ import { assertWorkspaceRoom, organisationOfNewWorkspace, withWorkspaceRoom } fr
 import { installationIsHosted } from "./organisations";
 import { assertMayStart } from "./trials";
 import { assertPeopleRoom, PEOPLE_ALLOWANCE_CODE } from "./people-allowance";
+import { refuseNewWorkspaceInShowcaseOnly } from "./showcase-switch";
 
 /** The most imports running on one Installation at once: each holds a file open and writes for minutes. */
 export const MAX_RUNNING_IMPORTS = 2;
@@ -162,6 +163,7 @@ function wordsOf(e: unknown): string | null {
  * import begins. Words for the person. The upload route calls this first, then `beginImport` or `dropUpload`. */
 export async function claimUpload(personId: string): Promise<string> {
   refuseNewWorkspaceInDemoOnly();
+  refuseNewWorkspaceInShowcaseOnly();
   if (!importOffered()) throw new Error("A new Workspace on hosted Ziffr is a trial: import a Workspace Export on an Installation of your own.");
   await assertMayOwnDefault(personId);
   await endStaleImports();
@@ -385,6 +387,8 @@ export type ShowcaseMark = { id: string; slug: string; organisationId: string };
  * and not shown to anyone until what fills it ends. The key is made before anything is written to it. `practiceFor`
  * marks it as that person's Practice Workspace, which only the insert can (spec 0063). */
 export async function createPlace(personId: string, header: HeaderRecord, practiceFor?: string, showcase?: ShowcaseMark): Promise<string> {
+  // Where only Showcases live, the Runner's Workspaces (marked) are the only ones that may be made, whoever asks.
+  refuseNewWorkspaceInShowcaseOnly(showcase !== undefined);
   // A Practice Workspace is never counted; any other imported Workspace is, so the Workspace Allowance is checked (spec 0087 D9).
   // It lands where a Workspace the person starts would, so an import never goes round an allowance with a new Organisation.
   // A Showcase's Workspace is not counted either: it lands in the Showcase's own Organisation, marked at the insert (spec 0098).
