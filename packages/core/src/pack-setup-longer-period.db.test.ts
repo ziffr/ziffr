@@ -21,7 +21,7 @@ async function kit() {
     const { error } = await db().from("catalog_metrics").insert({ workspace_id: w.id, pack_install_id: install, category: "Day", description: "", unit: "", unit_position: "after", format: "number", decimals: 0, period: "day", submission_rule: "overwrite", polarity: "higher", sources: ["web_form"], aggregation: "average", ...row });
     if (error) throw new Error(error.message);
   };
-  const made = async () => opened("metrics", w.id, (await db().from("metrics").select("name, slug, period, formula, aggregation").eq("workspace_id", w.id).order("id")).data);
+  const made = async () => opened("metrics", w.id, (await db().from("metrics").select("id, name, slug, period, formula, aggregation").eq("workspace_id", w.id).order("id")).data, { dropId: true });
   return { w, sara, install, entry, made };
 }
 
