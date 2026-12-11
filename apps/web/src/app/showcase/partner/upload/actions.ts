@@ -48,7 +48,7 @@ export async function uploadShowcaseAction(_: UploadState, fd: FormData): Promis
   const name = String(fd.get("name") ?? "");
   const intent = fd.get("intent");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose a file first." };
-  if (file.size > BROWSER_UPLOAD_BYTES) return { error: "That file is too big for the browser (4 MB). Send it with the Showcase command, which takes up to 5 MB." };
+  if (file.size > BROWSER_UPLOAD_BYTES) return { error: "That file is too big for the browser (3.9 MB). Send it with the Showcase command, which takes up to 5 MB." };
   if (intent !== "check" && intent !== "build") return { error: "Choose Check or Check and build." };
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());

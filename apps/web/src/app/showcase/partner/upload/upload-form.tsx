@@ -55,7 +55,7 @@ export function UploadForm({ partner, showcases }: { partner: string; showcases:
       <label className="block text-sm"><span className="mb-1 block font-medium">Showcase File (a zip of your folder, or a JSON bundle)</span>
         <input type="file" name="file" required accept=".zip,.json,application/zip,application/json" onChange={(e) => setBig((e.target.files?.[0]?.size ?? 0) > MOST_BYTES)} className="block min-h-11 w-full text-base" />
       </label>
-      {big && <p className="text-sm text-destructive">That file is too big for the browser (4 MB). Send it with the Showcase command, which takes up to 5 MB.</p>}
+      {big && <p className="text-sm text-destructive">That file is too big for the browser (3.9 MB). Send it with the Showcase command, which takes up to 5 MB.</p>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" name="intent" value="check" variant="outline" disabled={pending || big} className="min-h-11 md:min-h-8">{pending ? "Working…" : "Check only"}</Button>
         <Button type="submit" name="intent" value="build" disabled={pending || big} className="min-h-11 md:min-h-8">{pending ? "Working…" : "Check and build"}</Button>

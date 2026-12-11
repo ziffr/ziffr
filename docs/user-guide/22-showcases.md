@@ -18,7 +18,7 @@ A Showcase Builder may extend or delete any of the Partner's Showcases, not only
 
 ## Upload a Showcase File
 
-**Upload a Showcase File** (a link above your Showcases) takes a zip of your folder or a JSON bundle, up to 4 MB here; bigger files go with the Showcase command.
+**Upload a Showcase File** (a link above your Showcases) takes a zip of your folder or a JSON bundle, up to 3.9 MB here; bigger files go with the Showcase command.
 
 1. Choose the Showcase and the file.
 2. **Check only** reads the file and lists every mistake: the path in the file, what is wrong, what is allowed and how to fix it. Nothing is stored.
