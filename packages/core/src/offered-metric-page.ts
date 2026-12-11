@@ -17,8 +17,8 @@ import { visibleDashboards, visibleDecks } from "./access";
 import { db } from "./db";
 import { describedDeck, describedMetricIds } from "./deck-form";
 import { offeredOnMyCanvas } from "./offered-canvas";
-import { readOfferedMetrics } from "./offered-metrics";
-import type { Format, Metric, Period, Point, Polarity, UnitPosition } from "./types";
+import { readOfferedMetrics, type OfferedMetric } from "./offered-metrics";
+import type { Metric } from "./types";
 import { widgetMetricIds } from "./widget-metrics";
 
 /** Most values of the series one page carries; when the history is longer the page says so. */
@@ -27,27 +27,9 @@ export const OFFERED_PAGE_CAP = 1000;
 /** How many Dashboards and Decks of the reader's own Workspace use this Offered Metric, and whether it is on their Analyze canvas: counts of what the person may open, never names. */
 export type OfferedUse = { dashboards: number; decks: number; onCanvas: boolean };
 
-/** One Offered Metric as its page needs it. */
-export type OfferedMetricPage = {
-  /** The Metric's id in its source, the key every offered screen uses. */
-  id: number;
-  name: string;
-  unit: string;
-  unit_position: UnitPosition;
-  format: Format;
-  decimals: number;
-  period: Period;
-  polarity: Polarity;
-  target_min: number | null;
-  target_max: number | null;
-  /** The source's Allowed range, read-only; only when it has one. */
-  allowed_min?: number | null;
-  allowed_max?: number | null;
-  source_workspace_name: string;
-  owner_name: string | null;
-  /** Final values, oldest first, at most OFFERED_PAGE_CAP of the latest. */
-  series: Point[];
-  /** How many older values are not carried (0 when the whole history is). */
+/** One Offered Metric as its page needs it: the offered data without its description and Breakdowns, with the cut and the use. */
+export type OfferedMetricPage = Omit<OfferedMetric, "description" | "breakdowns"> & {
+  /** How many older values are not carried (0 when the whole history is); `series` holds at most OFFERED_PAGE_CAP of the latest. */
   cut: number;
   use: OfferedUse;
 };

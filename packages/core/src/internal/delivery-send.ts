@@ -14,6 +14,7 @@ import { getMetrics } from "../workspace-data";
 import { offerServedTo } from "../offered-served";
 import { approvalsStand } from "../approval-digest";
 import { composeAtSend, withCombinedLink } from "./combined-delivery";
+import { sendingLimit } from "../sending-limit";
 
 /** Stands in a Prompt's stored text for the recipient's personal form link, which is added only when it is sent. */
 export const FORM_LINK = "[your personal form link]";
@@ -26,6 +27,16 @@ export async function queuedChatDelivery(id: number, connector: "slack" | "teleg
   if (!found) return null;
   const [d] = await openRows("deliveries", found.workspace_id, [found]);
   return d;
+}
+
+/** The start of every chat send: the queued Delivery and the attempts allowed, or `done`, the answer when there is nothing
+ * to send ("skipped": no longer queued) or what never goes out was marked failed for good. */
+export async function startChatSend(id: number, connector: "slack" | "telegram" | "teams" | "whatsapp"): Promise<{ done: "skipped" | "failed" } | { d: NonNullable<Awaited<ReturnType<typeof queuedChatDelivery>>>; maxAttempts: number }> {
+  const maxAttempts = await sendingLimit("sendAttempts");
+  const d = await queuedChatDelivery(id, connector, maxAttempts);
+  if (!d) return { done: "skipped" as const };
+  const gone = await neverGoesOut(id, d);
+  return gone ? { done: "failed" } : { d, maxAttempts };
 }
 
 /** What never goes out, whatever the limits, marks the queued Delivery failed for good and answers "failed": words that do

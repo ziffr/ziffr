@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const sent: unknown[] = [];
 const state = { allowed: 3, greyed: false, reason: null as string | null };
 vi.mock("server-only", () => ({}));
+vi.mock("@/app/canvas-actions", () => ({ saveToPool: async () => ({ ok: true }) }));
 vi.mock("@/app/picker-actions", () => ({
   standingRun: async (request: unknown) => { sent.push(request); return { ok: false, message: "No period has a final value for at least 3 of these Metrics." }; },
   standingState: async (n: number) => (n > 3 ? { allowed: 3, greyed: true, reason: "Your Ziffr includes 3 peers" } : state),

@@ -18,7 +18,7 @@ import { periodStart } from "./periods";
 import { openRows } from "./sealed-columns";
 import { isLocked, peopleToHide } from "./submissions";
 import { restsOnTotal } from "./totals";
-import { addEntry, cleanNote, isPast, noteEntries, noteThreads, NOTES_FULL, NOTES_PER_PERIOD, wordsShown, type NoteEntry, type NoteThread } from "./value-note-store";
+import { addEntry, cleanNote, isPast, noteEntries, noteThreads, NOTES_FULL, NOTES_PER_PERIOD, wordsShown, type NoteEntry, type NoteThread, saidOfAtWrite } from "./value-note-store";
 import { allRows, getMetrics, heldPeriods, mustRead } from "./workspace-data";
 import type { Metric } from "./types";
 
@@ -252,7 +252,7 @@ export async function writeValueNote(actor: Actor, input: { metricId: number; pe
   const target = input.observationId === undefined ? own.at(-1) : own.find((c) => c.id === input.observationId);
   if (s.metric.formula ? !s.editor || input.observationId !== undefined : !target) throw new Forbidden(NOT_YOURS);
   const words = wordsOf(input.words);
-  const saidOf = target ? target.value : s.calculated!;
+  const saidOf = await saidOfAtWrite(ws, s.metric.id, input.period, target ? target.value : s.calculated!);
   const entries = await noteEntries(ws, s.metric.id, input.period);
   const there = noteThreads(entries).find((t) => stands(s, t) && t.latest.words === words && t.latest.said_of === saidOf && t.first.observation_id === (target?.id ?? null));
   if (there) return { id: there.first.id };

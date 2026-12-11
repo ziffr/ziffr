@@ -28,6 +28,8 @@ export async function showcasePartners() {
   await createShowcase({ personId: cy, partnerId: B.id }, "secret-of-b");
   const people = [staff, ann, cy];
   return {
+    /** An Installation Admin who is a member of no Partner. */
+    staff,
     A: { id: A.id, admin: { personId: ann, partnerId: A.id } },
     B: { id: B.id, admin: { personId: cy, partnerId: B.id } },
     /** Makes a key count as run out. */
