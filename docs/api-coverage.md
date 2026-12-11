@@ -237,7 +237,6 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `workflowFillIns` (fill-in-offer.ts): reads whom the viewer may be offered to fill in for on the Workflows page, to draw the buttons in the app; changes nothing, and the API and the MCP Server do not fill in for anyone
 - `guestStandIns` (fill-in-offer.ts): reads which Stand-ins are Guests, for the note on the Stand-ins list in the app; changes nothing
 - `editSnapshotWords` (snapshots.ts): a Snapshot's words, showing it and deleting it stay with people (programs take and read Snapshots)
-- `showSnapshot` (snapshots.ts): a Snapshot's words, showing it and deleting it stay with people (programs take and read Snapshots)
 - `deleteSnapshot` (snapshots.ts): a Snapshot's words, showing it and deleting it stay with people (programs take and read Snapshots)
 - `snapshotChoices` (snapshots.ts): what the Take a Snapshot dialog offers; programs name a period, and a taken one is refused
 - `resolveOfferedInputs` (derived-offered.ts): checks the offered inputs of a calculation inside making or changing a Derived Metric, for a signed-in member only; a key and a Guest are refused (spec 0104 ticket 2)
@@ -725,7 +724,6 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `changeMetricTags` (tags.ts): the one change behind setMetricTags, addMetricTags and removeMetricTags; the API reaches it through `tags` on create and update
 - `resolveTagWidgets` (tag-widgets.ts): works out the Metrics of a widget of all Metrics tagged X for one viewer when a dashboard is drawn; read by the pages
 - `followMergedTag` (tag-lists.ts): part of merging Tags, which is not in the API or the MCP Server on purpose (spec 0038)
-- `recordedWidgets` (tag-widgets.ts): the same, for a deck or Snapshot that records the Metrics of the moment
 - `applyWebhookAction` (webhook-inbound.ts): a Webhook's own signed route, `POST /api/webhooks/{id}/in`, not an Access Key's
 - `askMeNowBy` (ask-now.ts): used by the Connectors' reply handling
 - `handover` (cloud-api.ts): hands a Workspace over, for Ziffr Cloud

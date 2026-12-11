@@ -1,6 +1,7 @@
 // Sharing (GLOSSARY: Share, Viewer, Editor, Group, View Link): sharing a Metric, dashboard or deck with a person or
 // a Group, "who can see this", and asking for access. Every function takes the Actor first; only the owner shares
 // their own things, only with members of the same Workspace, and Guests share nothing.
+import { recheckHeldPeriods } from "./range-hold";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { db } from "./db";
 import { assertOutsidersMayReceive } from "./derived-offered";
@@ -140,6 +141,8 @@ export async function share(actor: Actor, type: ObjectType, id: number, personId
   else if (!was?.length) { const { error } = await db().from("shares").insert({ object_type: type, object_id: id, user_id: personId, role, workspace_id: actor.workspaceId }); if (!error) track(actor, "share_created", { kind: "person", on: type }); }
   else if (was[0].role !== role) await db().from("shares").update({ role }).eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("user_id", personId);
   const { data: p } = await db().from("profiles").select("name").eq("id", personId).maybeSingle();
+  // A Share may make someone able to decide a value held outside the Allowed range: it gets its task (range-hold.ts).
+  if (role && type === "metric") await recheckHeldPeriods(actor.workspaceId, id).catch((e) => console.error("Held values could not be asked again:", e instanceof Error ? e.message : e));
   await auditShare(actor, type, obj, (was?.[0]?.role as ShareRole | undefined) ?? null, role, { to_type: "person", to_id: personId, to_name: (p?.name as string | undefined) ?? null });
 }
 
@@ -160,6 +163,7 @@ export async function shareWithGroup(actor: Actor, type: ObjectType, id: number,
   if (!role) { if (was?.length) await db().from("shares").delete().eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("group_id", groupId); }
   else if (!was?.length) { const { error } = await db().from("shares").insert({ object_type: type, object_id: id, group_id: groupId, role, workspace_id: actor.workspaceId }); if (!error) track(actor, "share_created", { kind: "group", on: type }); }
   else if (was[0].role !== role) await db().from("shares").update({ role }).eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("group_id", groupId);
+  if (role && type === "metric") await recheckHeldPeriods(actor.workspaceId, id).catch((e) => console.error("Held values could not be asked again:", e instanceof Error ? e.message : e));
   await auditShare(actor, type, obj, (was?.[0]?.role as ShareRole | undefined) ?? null, role, { to_type: "group", to_id: groupId, to_name: g.name as string });
 }
 
