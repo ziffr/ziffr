@@ -8,6 +8,7 @@ import { openWorkflowRow, openWorkflowRows } from "./workflow-rows";
 import { format } from "date-fns";
 import { db } from "./db";
 import { takerRefusal, type ApprovalRound } from "./approval-takers";
+import { sentBackNote } from "./period-still-asked";
 import { insertSealed, openNames, openOne, openRows, sealRow } from "./sealed-columns";
 import { formatValue } from "./format";
 import { normalizeMetric } from "./metric-row";
@@ -830,7 +831,7 @@ export async function correctSelfCheck(ws: string, actionId: number, by: string,
   await recordAudit(ws, by, { kind: "self_check.corrected", object: { type: "metric", id: a.metric_id, name: m?.name ?? null }, details: { period: a.period_start, action_id: actionId } });
   // The corrected value meets the Allowed range like a new one: outside it, the period waits for that Approval, not the Self-check.
   if (heldFirst) await judgeCorrected(ws, a.metric_id, a.period_start, by, heldFirst);
-  else await setState(a.metric_id, a.period_start, { state: "submitted", approval_step: null, approval_action_id: null });
+  else await setState(a.metric_id, a.period_start, { state: "submitted", approval_step: null, approval_action_id: null, note: null });
   return (await onValue(a.metric_id, a.period_start, by, { selfChecked: was.id, finish: true })).join("; ");
 }
 
@@ -1124,7 +1125,7 @@ export async function sendBack(ws: string, actionId: number, by: string, comment
   // Decided first, in one conditional update, so two presses at once send it back once.
   if (!(await changeActionState(ws, actionId, { to: "answered", from: ["open"], reason: "done", guard: { purpose: "approval", assigneeId: by } }, source)).changed) throw new Error("This approval is not yours, or it is done.");
   await insertSealed("thread_messages", ws, [{ action_id: actionId, author_id: by, body: `Sent back: ${comment}` }]);
-  await setState(a.metric_id, a.period_start, { state: "submitted", approval_step: null, approval_action_id: null, note: `Sent back by ${by}: ${comment}` });
+  await setState(a.metric_id, a.period_start, { state: "submitted", approval_step: null, approval_action_id: null, note: sentBackNote(by, comment) });
   // The period only: the comment is a message and stays in the Thread.
   const m = await openOne("metrics", ws, (await db().from("metrics").select("id, name").eq("id", a.metric_id).eq("workspace_id", ws).maybeSingle()).data);
   await recordAudit(ws, by, { kind: "approval.sent_back", object: { type: "metric", id: a.metric_id, name: m?.name ?? null }, details: { period: a.period_start } });

@@ -7,6 +7,7 @@ import { nameHider } from "./hide-names";
 import { peopleToHide } from "./submissions";
 import { randomBytes } from "node:crypto";
 import { db } from "./db";
+import { numberIsIn } from "./period-still-asked";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
 import { CONNECTORS, PREFERENCE_KIND, choosable, type ConnectorId, type DeliveryKind } from "./connectors/index";
@@ -151,6 +152,14 @@ export async function deliver(input: { kind: DeliveryKind; actionId: number; sen
  * stays in the Outbox because that Connector does not really send here (outbox), or failed. */
 export type PromptOutcome = { connector: ConnectorId; state: "sent" | "queued" | "outbox" | "failed"; /** Whether it went the way the person chose (else the first way the Metric allows that reaches them). */ chosen: boolean; /** Why it was not sent, when no allowed way reaches them. */ notSent?: string; /** Nothing leaves: the person stopped requests by every way this one would go. */ stopped?: true };
 
+/** Whether the number of a Metric's current period is already in (see numberIsIn): why Ask me now may have asked nothing. */
+export async function currentNumberIsIn(metricId: number): Promise<boolean> {
+  const { data: m } = await db().from("metrics").select("workspace_id, period").eq("id", metricId).single();
+  if (!m) return false;
+  const ys = await yearStartFor(m.workspace_id, m.period as Period);
+  return numberIsIn(m.workspace_id, metricId, periodStart(await workspaceToday(m.workspace_id), m.period as Period, ys));
+}
+
 /** Asks a submitter for a value through their reminder Connector (GLOSSARY: Prompt). Returns false if nobody was asked
  * (no Token, a Feed, a Derived or Archived Metric), else what became of the Prompt, read back after sending.
  * With `queue`, an email is only queued, for the deliveries job to send. */
@@ -201,6 +210,9 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   const ys = await yearStartFor(metric.workspace_id, metric.period as Period);
   const current = periodStart(await workspaceToday(metric.workspace_id), metric.period as Period, ys);
   const period = input.period ?? current;
+  // A number already in (a value, one waiting for Approval too) is never asked for again, by Ask me now, a Combined Prompt or a
+  // reminder alike. Only a value counts here: a locked period without one may still be asked for a late value.
+  if (await numberIsIn(metric.workspace_id, metric.id, period)) return false;
   const label = period !== current ? `for ${periodLabel(period, metric.period as Period, ys)}` : CURRENT_PERIOD[metric.period as Period];
   const question = `${input.note ? `${input.note} ` : ""}What’s the number for ${metric.name} ${label}?`;
   // The person's chosen ways count only where the Metric accepts answers; else the first way both allow that reaches
