@@ -1,7 +1,7 @@
 // The reference model of Period Figures and its generator (spec 0110 "How we prove it", ticket H1): the oracle is
 // checked on its own, without a database, so that when a database run differs, the model is known to be right.
 import { describe, expect, it } from "vitest";
-import { AGGREGATIONS, aggregate, figureOfFolds, fold, generateOps, PeriodModel, seeded } from "./test/period-figure-harness";
+import { AGGREGATIONS, aggregate, figureOfFolds, fold, generateOps, PeriodModel, seeded, SKIPPED_FINDINGS, skippedFinding } from "./test/period-figure-harness";
 
 describe("the reference model", () => {
   it("makes each aggregation from the live values, oldest first", () => {
@@ -68,5 +68,20 @@ describe("the model of a period under each Submission Rule", () => {
     expect(run("add", send(1), { kind: "lock" }, send(2), { kind: "decide", accept: true })).toEqual({ out: ["recorded", "locked", "proposed", "decided"], figure: 3 });
     expect(run("add", send(1), { kind: "lock" }, send(2), { kind: "decide", accept: false })).toEqual({ out: ["recorded", "locked", "proposed", "decided"], figure: 1 });
     expect(run("reject", send(1), { kind: "lock" }, send(2), { kind: "decide", accept: true }).figure).toBe(2);
+  });
+});
+
+describe("the steps left out on purpose", () => {
+  it("lists the sealed no-change Undo with its issue, and skips exactly that step", () => {
+    expect(SKIPPED_FINDINGS.map((f) => [f.name, f.issue])).toEqual([["sealed-no-change-undo", "#2724"]]);
+    const m = new PeriodModel("add");
+    m.apply({ kind: "submit", value: 5 });
+    m.apply({ kind: "submit", value: 0 });
+    expect(skippedFinding(m, { kind: "undo" }, true)).toBe("sealed-no-change-undo");
+    expect(skippedFinding(m, { kind: "undo" }, false)).toBeNull();
+    expect(skippedFinding(m, { kind: "submit", value: 1 }, true)).toBeNull();
+    const changed = new PeriodModel("add");
+    changed.apply({ kind: "submit", value: 5 });
+    expect(skippedFinding(changed, { kind: "undo" }, true)).toBeNull();
   });
 });

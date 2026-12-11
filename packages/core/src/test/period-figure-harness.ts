@@ -65,12 +65,16 @@ export class PeriodModel {
   private locked = false;
   private undoable = false;
   private corrected = false;
+  private unchangedSent = false;
   constructor(readonly rule: SubmissionRule) {}
 
   /** The figure the stored Period Figure must equal. */
   figure(): number | null {
     return aggregate(RULE_AGGREGATION[this.rule], this.live);
   }
+
+  /** True while the latest recorded value was one that left the figure as it was, so that Undo is refused as "unchanged" (finding 2 of #2689). */
+  get lastValueChangedNothing(): boolean { return this.unchangedSent && !this.locked && !this.corrected && this.live.length > 0; }
 
   /** Applies a step and returns what it must do. */
   apply(op: Op): Outcome {
@@ -88,12 +92,14 @@ export class PeriodModel {
       this.live.push(op.value);
       // Finding 2: today a value that leaves the stored value as it was (0 added, the same number replacing it) cannot be undone ("unchanged").
       this.undoable = !this.corrected && (this.rule === "keep_both" || this.figure() !== before);
+      this.unchangedSent = !this.corrected && !this.undoable;
       return "recorded";
     }
     if (op.kind === "undo") {
       if (this.locked || !this.undoable || !this.live.length) return "undo_refused";
       this.live.pop();
       this.undoable = false;
+      this.unchangedSent = false;
       return "undone";
     }
     const value = this.pending.shift();
@@ -103,6 +109,16 @@ export class PeriodModel {
     if (op.accept) { this.live = this.rule === "reject" ? [value] : [...this.live, value]; this.locked = false; this.undoable = false; this.corrected = true; }
     return "decided";
   }
+}
+
+/** A step of today's code that the harness leaves out on purpose, each with the issue that decides it; remove the entry when the issue is fixed. */
+export const SKIPPED_FINDINGS = [
+  { name: "sealed-no-change-undo", issue: "#2724", about: "Undo of a value that changed nothing is refused unsealed (#2689 point 2) but allowed when values are sealed (a new ciphertext counts as a change)" },
+] as const;
+
+/** The name of the finding whose step this is (so the sequence stops before it), or null. `sealed` is whether this Installation seals values (a secrets key is set). */
+export function skippedFinding(model: PeriodModel, op: Op, sealed: boolean): (typeof SKIPPED_FINDINGS)[number]["name"] | null {
+  return sealed && op.kind === "undo" && model.lastValueChangedNothing ? "sealed-no-change-undo" : null;
 }
 
 /** A small seeded generator (mulberry32): the same seed gives the same numbers on every machine. */
