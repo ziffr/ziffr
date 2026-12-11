@@ -31,6 +31,7 @@ import { cleanSlideShapes, storedCovers, storedSlides } from "./templates";
 import { deckFile, settingsOf, slideShapeOf, titleOf, type TextFit } from "./pack-export";
 import { themeToFile } from "./theme-file";
 import { offerRecords } from "./workspace-export-offers";
+import { calculationSources, exportedCalculationNote } from "./calculated-sources";
 import { writeWorkspaceExport } from "./workspace-export-file";
 import { carriedRange } from "./allowed-range-carry";
 import { exportDocumentProblem, exportNumbersProblem, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_TOTALS_FORMAT, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
@@ -286,23 +287,36 @@ async function metricRecords(c: Ctx): Promise<void> {
   }
   const bySlug = new Map(candidates.map((m) => [m.slug, m] as const));
   const files = new Map<number, MetricFile>();
+  // A Metric calculated from offered numbers is exported as a plain Metric (spec 0104 decision 12): no formula, because its inputs are not in the
+  // file and a restore elsewhere has no such Offer, and a note that says where its numbers came from (the source's name, never an id).
+  const offeredFrom = await calculationSources(actor, candidates);
   for (const m of candidates) {
     over.length = 0;
     const name = fit.plain(m.name, 120);
     const description = fit.plain(m.description, WORKSPACE_EXPORT_LIMITS.metricDescription);
-    const note = fit.plain(m.calculation_note, WORKSPACE_EXPORT_LIMITS.metricCalculationNote);
+    const fromOffered = m.uses_offered_inputs === true;
+    const limit = WORKSPACE_EXPORT_LIMITS.metricCalculationNote;
+    const offeredNote = fromOffered ? exportedCalculationNote(offeredFrom.get(m.id) ?? []) : "";
+    let note = fit.plain(fromOffered ? [m.calculation_note, offeredNote].filter(Boolean).join(" ") : m.calculation_note, limit);
+    if (note === null && fromOffered) {
+      // The Owner's own note does not fit or is not plain text: carry the source sentence alone and say the note was left out. The reason of the
+      // first try is dropped from `over` so a later "Left out" for this Metric cannot quote it.
+      const why = over.splice(0).find(Boolean) ?? "it does not fit";
+      note = fit.plain(offeredNote, limit);
+      if (m.calculation_note) skip("Metric", fit.plain(m.name, 120) || m.name || "(unnamed)", `Its Calculation Note was left out: ${why}.`);
+    }
     const unit = fit.plain(m.unit, 20);
     if (!name || description === null || note === null || unit === null) { skip("Metric", m.name || "(unnamed)", `Left out: ${over[0] ?? "it has no name"}.`); continue; }
     let formula: string | undefined;
     // A Total's formula only names its parts for the core's own rules: its list goes in a record of its own.
-    if (m.formula && !m.total) formula = m.formula.replace(/\{([a-z0-9-]+)\}/g, (all, slug: string) => (bySlug.has(slug) ? `{${keyOf.get(bySlug.get(slug)!.id)}}` : all));
+    if (m.formula && !m.total && !fromOffered) formula = m.formula.replace(/\{([a-z0-9-]+)\}/g, (all, slug: string) => (bySlug.has(slug) ? `{${keyOf.get(bySlug.get(slug)!.id)}}` : all));
     const file: MetricFile = {
       // The newer format only for a Metric that has a Calculation Note, so an older Ziffr reads every other (spec 0060).
       format: note ? "ziffr.metric/2" : "ziffr.metric/1", name, ...(description ? { description } : {}), ...(note ? { calculationNote: note } : {}), period: m.period, aggregation: m.aggregation, polarity: m.polarity,
       ...(unit ? { unit } : {}), unitPosition: m.unit_position, valueFormat: m.format, decimals: m.decimals, submissionRule: m.submission_rule,
       ...(m.target_min !== null && m.target_min !== undefined ? { targetMin: Number(m.target_min) } : {}), ...(m.target_max !== null && m.target_max !== undefined ? { targetMax: Number(m.target_max) } : {}),
       ...(m.attainment_method ? { attainmentMethod: m.attainment_method } : {}),
-      ...(formula ? { formula } : m.total ? {} : { sources: (m.sources ?? []).filter((s) => SOURCES.has(s)) as MetricFile["sources"] }),
+      ...(formula ? { formula } : m.total ? {} : { sources: fromOffered ? [] : (m.sources ?? []).filter((s) => SOURCES.has(s)) as MetricFile["sources"] }),
     };
     const problem = exportDocumentProblem("metric", file);
     if (problem) { skip("Metric", name, `Left out: ${problem}`); continue; }
@@ -336,7 +350,7 @@ async function metricRecords(c: Ctx): Promise<void> {
     if (!file) continue;
     const label = `m${metricLabel.size + 1}`;
     metricLabel.set(m.id, label);
-    metrics.push({ label, id: m.id, period: m.period, polarity: m.polarity, derived: m.formula !== null, name: file.name, ...(m.total?.targets === "parts" ? { noTargets: true } : {}) });
+    metrics.push({ label, id: m.id, period: m.period, polarity: m.polarity, derived: m.formula !== null && !m.uses_offered_inputs, name: file.name, ...(m.total?.targets === "parts" ? { noTargets: true } : {}) });
     const seenTag = new Set<string>();
     const names = (tags.get(m.id) ?? []).filter((t) => {
       const key = t.toLowerCase();
