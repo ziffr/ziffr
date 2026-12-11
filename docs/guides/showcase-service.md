@@ -1,0 +1,198 @@
+# Running Showcases with a Showcase Key
+
+This guide is for a **Showcase Partner**: a consultant, a consulting firm or a member of Ziffr staff who shows Ziffr to a prospect with a made-up company. You write a Showcase File on your own machine, send it to a Showcase service with a **Showcase Key**, and hand your prospect one **Access Word**. You need no copy of the Ziffr code and no database key.
+
+If you have never seen a Showcase File, read [Writing a Showcase File](showcases.md) first, or let a model write it with the skill described there. This guide starts where you have a folder with a `showcase.json` in it.
+
+## What you need
+
+- **A Showcase Key** and the address of the Showcase service. The key starts with `zsk_`. It is shown once, when it is made, so keep it safe. There is no screen for making keys yet: the operator of the service (for Ziffr's own service, Ziffr) makes one for you and gives it to you once.
+- **Node.js 20 or newer** on your machine.
+- **A folder with a Showcase File** that passes `check` (see below).
+
+Put the key in a file that only you can read:
+
+```bash
+mkdir -p ~/.ziffr && printf '%s' 'zsk_…your key…' > ~/.ziffr/showcase-key
+chmod 600 ~/.ziffr/showcase-key
+```
+
+The command refuses a key file that other people can read. It never takes the key from the arguments, never prints it and never puts it in an address. If you give no file, it asks you for the key without showing it.
+
+## Make a folder, check it, run it
+
+The commands come from the `@ziffr/showcase` package (`ziffr-showcase`). In the examples below, `showcase` stands for that command; inside the Ziffr repository it is `pnpm showcase`.
+
+```bash
+showcase new acme                   # a folder that already passes check, with a brief.md and a .gitignore
+showcase check acme                 # every mistake at once, with its line; no key, no network
+showcase doctor acme --key-file ~/.ziffr/showcase-key
+showcase run acme --key-file ~/.ziffr/showcase-key
+```
+
+`showcase new` writes a folder to start from and a `.gitignore` that keeps keys and Access Words out of git. Write your file in it, with the [interview and the order of work](showcases.md) in the format guide.
+
+`showcase doctor` changes nothing. It prints one line for each thing a run needs, and for each one that is wrong it prints the fix: whether the server answers, whether your key works and which scopes it has, whether your clock is close enough to the server's, how many Showcases your quota allows, when your Showcases end, and whether your key may make Access Words.
+
+`showcase run` does the whole job in one command:
+
+1. It checks the folder on your machine. A mistake stops it before anything is sent.
+2. It sends the folder to the service, which checks it again. The service never trusts your check.
+3. It builds the Showcase and shows a progress line while it waits. A big file builds one Workspace at a time, so it takes minutes, not seconds.
+4. It reads the live Showcase back and compares it with your file, item by item.
+5. It prints the **Access Word**, once, and a **one-time sign-in link** for the first made-up person of each Workspace (at most five links).
+
+The result looks like this:
+
+```text
+acme is ready and ends on 2027-02-09.
+Access Word for Anna Weber, shown only now. Write it down; it cannot be shown again:
+  abcd-efgh-jkmn-pqrs-tuvw
+One-time sign-in links (each works once, for a few minutes):
+  Anna Weber (Owner, Acme Holding): https://showcase.example.com/showcase/enter?t=…
+```
+
+Send your prospect the address of the service and the Access Word. The word is shown only when it is made. A second `run` of the same folder does not make a second word; it says that live words exist. Ask for another with `--new-word`.
+
+Useful options of `run`:
+
+| Option | What it does |
+| --- | --- |
+| `--name <name>` | The Showcase's name: lower-case letters, digits and hyphens, starting with a letter. Default: the folder's name. |
+| `--person <id>` | Which made-up person of your file the Access Word opens as. Default: the first person written out. |
+| `--label <text>` | A label for the word, for your own list (for example "Anna at Orion"). Up to 80 characters. |
+| `--days <n>` | How long the word works, 1 to 365 days. The default is 30. It never works past the Showcase's end. |
+| `--new-word` | Make another word even though one exists. |
+| `--json` | Print the result for a program. |
+
+The server's address is `--server <address>` or `ZIFFR_SHOWCASE_SERVER`. The default is `https://showcase.ziffr.net`. Only an `https` address is used, apart from this machine (`localhost`).
+
+## The steps one at a time
+
+`run` is a wrapper. When you want a step alone:
+
+| Command | What it does |
+| --- | --- |
+| `showcase status` | Your Partner, its quota, and which file format and Runner version the server builds. |
+| `showcase list` | Your Showcases, their state and when each ends. |
+| `showcase push <name> <folder>` | Check the folder and store it as the file of `<name>`. The Showcase is made if it is new. |
+| `showcase apply <name> [<folder>]` | Build or bring up to date from the stored file (push first when you give a folder). |
+| `showcase verify <name>` | Read the live Showcase back against the stored file. Changes nothing. |
+| `showcase reset <name>` | Take it down and build it again from the stored file. |
+| `showcase teardown <name>` | Take it down and delete it with its stored file. |
+| `showcase extend <name> <days>` | Move its end date out by 1 to 60 days. |
+| `showcase link <name> <person>` | A one-time sign-in link for one made-up person. |
+
+Sending the same file twice changes nothing: the server compares a fingerprint of the file and answers that it is unchanged. A second `apply` while one is running is refused.
+
+## What the key allows
+
+A key has one or more **scopes**:
+
+| Scope | Allows |
+| --- | --- |
+| `showcase:read` | List, status, check, explain, the list of words, progress of a job. |
+| `showcase:build` | Push, apply, verify, reset, teardown, extend and sign-in links. |
+| `showcase:words` | Make and revoke Access Words and read the visit log. |
+
+A key can be limited to one Showcase. It lasts 90 days unless asked otherwise, at most 365. To renew, make a new key. It stops working when it expires, is revoked, when its person leaves the Partner and when the Partner is suspended. A key cannot make other keys.
+
+A key that does not work gets one answer ("The key does not work.") whatever the reason, so it cannot be used to find out which keys exist. After 20 wrong keys in an hour from one network address, every key from that address is refused for a while.
+
+## The quotas
+
+These are the defaults. The operator can change them for a Partner.
+
+| Limit | Default |
+| --- | --- |
+| Showcases at once | 10 |
+| Workspaces in one Showcase | 50 |
+| Workspaces in all your Showcases together | 100 |
+| Uploads an hour | 20 |
+| Builds an hour | 20 |
+| The folder you send | 5 MB packed, 20 MB unpacked, 2 MB for one file |
+
+The whole service also has a limit on the Workspaces of all Partners together, 2,000 unless the operator sets another number. A file that is within the format but over a quota is refused with a sentence that names the limit. `showcase status` shows how many Showcases you use of how many you may have.
+
+## Expiry
+
+A Showcase lasts **60 days** from its start. From seven days before the end, `status` and `list` carry a warning line, and one again at one day. The service sends no email, so look at those lines, or run `showcase doctor`, which lists the end dates.
+
+`showcase extend <name> <days>` adds 1 to 60 days each time, and a Showcase never lives longer than 180 days from its start. At the end, the service takes the Showcase down: its Workspaces, people, Access Words, sessions and stored file. Your own folder is the original, so a rebuild is one `run`.
+
+## The nightly reset
+
+Each night, at a quiet hour that the operator sets, the service builds every live Showcase again from its stored file. Whatever visitors changed is gone, and the periods reach today again. A Showcase with a visitor in the last ten minutes is moved to the end of the line, and after two such skips it is reset anyway.
+
+If the stored file no longer passes the check (the format moved on), the live Showcase is left as it is and marked **needs attention**. `status` says why. A new release never silently empties a demo.
+
+## What a prospect sees and can do
+
+Your prospect opens the service's address and types the Access Word. No account, no email address, no sign-up.
+
+- They land in the Showcase as the made-up person you chose, and can move between the made-up people and Workspaces of your file.
+- The session lasts 8 hours, belongs to one Showcase and is not renewed.
+- Every wrong word, expired word, revoked word, suspended Partner or ended Showcase gets the same answer, "That word does not open anything", so nobody can tell which Showcases exist. After a few wrong tries from one network address, the page makes the visitor wait.
+- They can read, and change and add values, Metrics, Dashboards, Decks and so on, within the limits of your file. What they change is gone at the next reset.
+- They cannot reach any Workspace outside your Showcase, and nothing they do reaches a real person: every address in a Showcase ends in `.invalid`.
+
+You can end one visit without ending others. Revoke the word that opened it: the sessions it made stop on their next request.
+
+## The Access Words of a Showcase
+
+A Showcase can have several words, each with a label, its own end date and a switch. The visit log shows which word opened a visit, so you know who looked.
+
+With the key's `showcase:words` scope, the service's address and `$KEY` as the key (replace `<name>` and `<person>`):
+
+```bash
+# make another word (the answer holds the word once)
+curl -sS -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"person":"<person>","label":"board","days":14}' \
+  https://showcase.ziffr.net/api/showcase/v1/showcases/<name>/words
+
+# list the words (never shows a word, only its label, end date and state)
+curl -sS -H "Authorization: Bearer $KEY" https://showcase.ziffr.net/api/showcase/v1/showcases/<name>/words
+
+# revoke one
+curl -sS -X DELETE -H "Authorization: Bearer $KEY" https://showcase.ziffr.net/api/showcase/v1/showcases/<name>/words/<id>
+```
+
+Words are stored only as hashes, so nobody, not even the operator, can read one back. If you lose a word, make another.
+
+## The visit log
+
+```bash
+curl -sS -H "Authorization: Bearer $KEY" https://showcase.ziffr.net/api/showcase/v1/showcases/<name>/visits
+```
+
+Your key needs `showcase:words`. The answer lists the visits, newest first. For each visit it holds:
+
+- the label of the word that opened it,
+- when it opened,
+- the made-up person it started as and the made-up people it moved to,
+- how many times each kind of page was opened (`dashboard`, `deck`, `metric` and so on, a count, not a trail of addresses),
+- how long it lasted, from the first to the last request,
+- a device class, `phone` or `desktop`.
+
+It records **no** IP address, **no** browser string and no tracker. Visits are deleted 90 days after they happen, or when the Showcase is taken down, whichever comes first. The entry page tells your prospect that a Showcase was opened, when and which pages, not who they are.
+
+The label is yours, and so is the duty that goes with it: it is the only thing in the log that can point at a real person. Do not put a prospect's full name in a label that you could not justify keeping.
+
+## If something goes wrong
+
+Every error comes with a sentence and a fix; none shows a path on the server or a database message. The common ones:
+
+| You see | What to do |
+| --- | --- |
+| The file has mistakes; nothing was sent | Fix the lines `check` printed and run again. |
+| The key does not work | Look at `showcase doctor`. The key may be expired or revoked, the person may have left, or you may have sent too many wrong keys. Ask your operator for a new key. |
+| A quota sentence naming a limit | Tear down a Showcase you no longer need, or ask your operator for more. |
+| The service answers that it has no such Showcase | The name is wrong, or the Showcase belongs to another Partner. Both look the same on purpose. |
+| The Showcase is built, but the last step did not work | The Showcase stands. Run the same `run` again with `--new-word`. |
+| Needs attention | The stored file no longer passes the service's check. Fix the folder and `push` it again. |
+
+## Related
+
+- [Writing a Showcase File](showcases.md): the format, every field and the four examples.
+- [Running a Showcase service yourself](showcase-self-hosted.md): for a firm that runs its own Installation.
+- [`@ziffr/showcase`](../../packages/showcase/README.md): the package and its commands.
