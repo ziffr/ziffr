@@ -31,6 +31,7 @@ import { AUDIT_WARN_BELOW_DAYS, DAYS_SETTINGS, daysOutOfRange, daysProblem, days
 import { feedbackPromptOn } from "./feedback-prompt-rules";
 import { FEEDBACK_MODE_SETTING, feedbackMode } from "./feedback-rules";
 import { forgetStoredSettings, settingContext, settingSources, settingsInEffect, settingsInEffectStrict, storedSettings, type SettingSource } from "./settings-in-effect";
+import { refuseWayOutInShowcaseOnly } from "./showcase-switch";
 
 /** One setting as the page shows it. `value` only for a setting that is not secret; `hint` (the last four
  * characters) only for a secret saved on the page. Only what the page needs goes to the browser. */
@@ -187,6 +188,7 @@ async function telegramCannotReach(settings: Record<string, string | undefined>)
 export const turnstileVerifier = {
   /** Cloudflare's error codes for the secret with an answer no widget gave. */
   ask: async (secret: string): Promise<string[]> => {
+    refuseWayOutInShowcaseOnly();
     const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
       method: "POST", body: new URLSearchParams({ secret, response: "ziffr-settings-check" }), signal: AbortSignal.timeout(5000), cache: "no-store",
     });

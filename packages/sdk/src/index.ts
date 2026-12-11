@@ -993,8 +993,8 @@ export class Ziffr {
     confirm: async (id: number): Promise<Action> => (await this.request<Action>("POST", `/actions/${id}/self-check`, undefined, { decision: "confirm" })).body,
     /** Corrects the creator's own value in a Self-check. */
     correct: async (id: number, value: number): Promise<Action> => (await this.request<Action>("POST", `/actions/${id}/self-check`, undefined, { decision: "correct", value })).body,
-    /** Approves a value waiting for the creator (scope values:approve, a program's key only). Refused for their own value. */
-    approve: async (id: number): Promise<Action> => (await this.request<Action>("POST", `/actions/${id}/approval`, undefined, { decision: "approve" })).body,
+    /** Approves a value waiting for the creator (scope values:approve, a program's key only), with an optional reason kept beside a value held outside the allowed range. Refused for their own value. */
+    approve: async (id: number, reason?: string): Promise<Action> => (await this.request<Action>("POST", `/actions/${id}/approval`, undefined, reason === undefined ? { decision: "approve" } : { decision: "approve", reason })).body,
     /** Sends a value back with what to check (scope values:approve, a program's key only). */
     sendBack: async (id: number, comment: string): Promise<Action> => (await this.request<Action>("POST", `/actions/${id}/approval`, undefined, { decision: "send_back", comment })).body,
   };
