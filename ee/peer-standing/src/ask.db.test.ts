@@ -5,8 +5,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@ziffr/core/db";
 import { workspace } from "@ziffr/core/test/db-fixtures";
+import { createDerivedMetric } from "@ziffr/core/derived-metrics";
 import { askStanding } from "./ask";
 
+const noEffects = { recordCreated: async () => undefined, promptSubmitter: async () => false as const };
 const KEY = "k".repeat(40);
 const cleanups: (() => Promise<void>)[] = [];
 beforeEach(() => { process.env.ZIFFR_CLOUD_KEY = KEY; });
@@ -89,6 +91,23 @@ describe("the standing as a person asks it", () => {
     const [q1, q2] = [await quarterly("Q one"), await quarterly("Q two")];
     const r = await askStanding(t.actors.owner, { peers: [none.id, q1.id, q2.id] });
     expect(r).toMatchObject({ ok: false, message: expect.stringContaining("Spot NRR") });
+  });
+
+  it("does not count a waiting week inside a Derived peer worked out for a longer period", async () => {
+    const t = await setup();
+    const weekly = await t.w.metric(t.owner, { name: "Weekly NRR", unit: "%", period: "week" });
+    for (let i = 0; i < 13; i++) {
+      const d = new Date(Date.UTC(2026, 0, 5 + 7 * i));
+      await t.w.value(weekly.id, d.toISOString().slice(0, 10), 90, t.owner);
+    }
+    const derived = await createDerivedMetric(t.actors.owner, { name: "Derived NRR", unit: "%", formula: `{${weekly.slug}} * 1` }, noEffects);
+    const before = await askStanding(t.actors.owner, { peers: [derived.id, t.b.id, t.c.id], on: "2026-02-15" });
+    expect(before.ok ? before.takeaway.kind : before.message).toBe("answer");
+    await must(db().from("period_states").insert({ metric_id: weekly.id, period_start: "2026-02-09", state: "approval", workspace_id: t.w.id }));
+    const r = await askStanding(t.actors.owner, { peers: [derived.id, t.b.id, t.c.id], on: "2026-02-15" });
+    // February is not whole for the Derived peer once its waiting week is left out: only two peers have a February value.
+    expect(r.ok ? "ok" : r.message).toBe("ok");
+    expect(r.ok && r.takeaway.kind).toBe("refusal");
   });
 
   it("counts what was picked before it reads anything: more than the free 3 is refused in words", async () => {

@@ -76,7 +76,7 @@ function measureName(names: string[]): string {
 }
 
 // The periods waiting for Approval of every Metric a number is worked out from, by Metric id. A Total is the Total's to say.
-async function waitingFor(ws: string, all: Metric[], shown: Metric[], series: Record<string, Point[]>): Promise<Map<number, string[]>> {
+async function waitingFor(ws: string, all: Metric[], shown: Metric[], series: Record<string, Point[]>): Promise<{ forPeer: Map<number, string[]>; own: Map<number, string[]> }> {
   const upToTotals = all.map((m) => (m.total ? { ...m, formula: null } : m));
   const inputs = new Map(shown.map((m) => [m.id, withInputs(upToTotals, [m.id])]));
   const reached = [...new Set([...inputs.values()].flat())];
@@ -93,7 +93,9 @@ async function waitingFor(ws: string, all: Metric[], shown: Metric[], series: Re
     metric: byId.get(id)!,
     points: shown.filter((m) => inputs.get(m.id)!.includes(id)).flatMap((m) => series[m.slug] ?? []),
   })));
-  return new Map(shown.map((m) => [m.id, inputs.get(m.id)!.flatMap((i) => (totals.has(i) ? hidden[i] ?? [] : rows.filter((r) => r.metric_id === i).map((r) => r.period_start)))]));
+  // Each reached Metric's own waiting periods: a Derived peer over another period is worked out from its inputs' series, so those must be cleaned one by one.
+  const own = new Map(reached.map((i) => [i, totals.has(i) ? hidden[i] ?? [] : rows.filter((r) => r.metric_id === i).map((r) => r.period_start)]));
+  return { own, forPeer: new Map(shown.map((m) => [m.id, inputs.get(m.id)!.flatMap((i) => own.get(i) ?? [])])) };
 }
 
 /**
@@ -122,12 +124,12 @@ export async function peerValues(actor: Actor, request: PeerRequest): Promise<Pe
   const waiting = await waitingFor(ws, all, peers, data.series);
   // Only the visible Metrics are in the world, so a lookup never finds another; a Derived Metric's series was worked out for this person.
   const world = [...visible.values()];
-  const final = (m: Metric): Point[] => {
-    const starts = waiting.get(m.id) ?? [];
-    const drop = (p: Point) => starts.some((s) => s === p.period || periodStart(s, m.period as Span, yearStart) === p.period);
-    return (data.series[m.slug] ?? []).filter((p) => !drop(p));
-  };
-  const resolve = resolverFrom(world, Object.fromEntries(world.map((m) => [m.slug, peers.includes(m) ? final(m) : data.series[m.slug] ?? []])), { targets: data.targets, yearStart, condensed: data.condensed });
+  const without = (m: Metric, starts: string[]): Point[] =>
+    (data.series[m.slug] ?? []).filter((p) => !starts.some((st) => st === p.period || periodStart(st, m.period as Span, yearStart) === p.period));
+  // Every Metric a peer is worked out from is cleaned of its own waiting periods, so a Derived peer over another period never counts one. The peer itself also loses any period one of its inputs waits in.
+  // A Condensed Value cannot hold an unapproved value (condensed-values.ts and the retention job refuse waiting periods), so those need no filter here.
+  const cleaned = Object.fromEntries(world.map((m) => [m.slug, peers.includes(m) ? without(m, waiting.forPeer.get(m.id) ?? []) : waiting.own.has(m.id) ? without(m, waiting.own.get(m.id)!) : data.series[m.slug] ?? []]));
+  const resolve = resolverFrom(world, cleaned, { targets: data.targets, yearStart, condensed: data.condensed });
   const levels = new Map<number, Map<string, number>>();
   for (const m of peers) {
     const s = seriesBy(m, resolve, span, { yearStart, today, condensed: data.condensed?.[m.id] });
