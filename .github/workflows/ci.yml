@@ -2,7 +2,7 @@
 # secrets, prose, docs, guide and release note). The merge queue tests each group of pull requests on top of main
 # with the full checks too (core-db, sharded, and numbers), and so does every push to main, whose run the release
 # asks for (ADR 0014). main is the one branch, and releases are its tags (ADR 0004).
-# The heavy checks (the unit shards, the slides, core-db and numbers) run on a pull request only when it changes code
+# The heavy checks (the slides, core-db and numbers, and the unit shards unless only specs, ADRs and reviews changed) run on a pull request only when it changes code
 # AND carries the label `full-checks`: open a pull request for the quick checks; when it is ready to merge, add the label,
 # the heavy checks run, and you merge when green. A change to code without the label fails `core-db` and `numbers` (the
 # required checks) with a message, so it cannot merge unchecked; a change of documents only needs no label.

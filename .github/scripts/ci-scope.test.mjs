@@ -82,8 +82,17 @@ test("the label full-checks: a code pull request without it is unlabelled, docum
   assert.deepEqual(gate(code, { event: "pull_request", labelled: false }), { slides: false, pictures: false, database: false, numbers: false, unit: false, code: true, unlabelled: true });
   assert.equal(gate(code, { event: "pull_request", labelled: true }).database, true);
   assert.equal(gate(code, { event: "pull_request", labelled: true }).unit, true);
-  const docs = gate(pull(["docs/specs/0001-hardening.md"]), { event: "pull_request", labelled: false });
-  assert.deepEqual([docs.code, docs.unit, docs.unlabelled], [false, false, false]);
+  const specs = ["docs/specs/0001-hardening.md", "docs/adr/0001-x.md"];
+  const only = gate(pull(specs), { event: "pull_request", labelled: false, files: specs });
+  assert.deepEqual([only.code, only.unit, only.unlabelled], [false, false, false]);
+  // Documents that unit tests read still run them, with no label needed; code needs the label for them too.
+  for (const file of [".changeset/x.md", "docs/api-coverage.md", "CONTRIBUTING.md", "docs/reference/a.md"]) {
+    const g = gate(pull([file]), { event: "pull_request", labelled: false, files: [file] });
+    assert.deepEqual([g.code, g.unit, g.unlabelled], [false, true, false], file);
+  }
+  assert.equal(gate(pull(specs), { event: "pull_request", labelled: false, files: [...specs, ".changeset/x.md"] }).unit, true);
+  const mixed = gate(code, { event: "pull_request", labelled: false, files: ["docs/specs/a.md", "packages/core/src/format.ts"] });
+  assert.deepEqual([mixed.unit, mixed.unlabelled], [false, true]);
   for (const event of ["push", "merge_group"]) assert.deepEqual([gate(code, { event, labelled: false }).unit, gate(code, { event, labelled: false }).unlabelled], [true, false]);
   assert.deepEqual([hasFullChecks('["a","full-checks"]'), hasFullChecks("[]"), hasFullChecks("nonsense"), hasFullChecks(undefined)], [true, false, false, false]);
 });

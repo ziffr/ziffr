@@ -8,14 +8,19 @@ import { fileURLToPath } from "node:url";
 
 // Documents that no database test, app build or app test reads. Not here, because they are read there: README.md,
 // GLOSSARY.md, docs/guides and docs/user-guide (their examples run against the app, the guide is built into it), the
-// packages' READMEs and docs/automations (imported by the core). The unit tests that read documents run in `check`,
-// which is never skipped.
+// packages' READMEs and docs/automations (imported by the core). The unit tests that read documents still run
+// (see NO_UNIT for the few documents they do not read).
 const NO_DATABASE = [
   /^docs\/(adr|specs|reviews|security|reference)\/.+\.md$/,
   /^docs\/api-coverage\.md$/,
   /^\.changeset\/[^/]+\.md$/,
   /^(AGENTS|CHANGELOG|CLA|CLAUDE|CODE_OF_CONDUCT|CONTRIBUTING|SECURITY)\.md$/,
 ];
+
+// Documents no unit test reads (checked with git grep: the only mentions are strings in tests of path rules, and the
+// agent's corpus walk leaves these folders out). Not here: .changeset, CHANGELOG, docs/api-coverage.md, docs/reference and
+// docs/security, which unit tests read. A pull request of only these files runs no unit tests, labelled or not.
+const NO_UNIT = [/^docs\/(specs|adr|reviews)\/.+\.md$/];
 
 // What cannot change how a slide is laid out. ci-scope.test.mjs holds this list against everything the browser tests and
 // the PowerPoint check import: none of those files may be on it.
@@ -54,15 +59,18 @@ export function scope({ event, files, calculates }) {
 }
 
 /**
- * The label rule on top of `scope`: on a pull request the heavy parts (database, numbers, slides, unit tests) run only when
- * the change touches code (any part wanted) and the label `full-checks` is set. Without it `unlabelled` is true and `core-db`
- * and `numbers`, the required checks, fail. A change of documents only needs no label. Other events run everything.
+ * The label rule on top of `scope`: on a pull request the heavy parts (database, numbers, slides) run only when the change
+ * touches code (any part wanted) and the label `full-checks` is set. Without it `unlabelled` is true and `core-db` and
+ * `numbers`, the required checks, fail. A change of documents only needs no label. The unit tests run unless every changed
+ * file is in NO_UNIT; on a change of code they also wait for the label. Other events run everything.
  */
-export function gate(result, { event, labelled }) {
+export function gate(result, { event, labelled, files }) {
   const code = result.slides || result.database || result.numbers;
   if (event !== "pull_request") return { ...result, unit: true, code, unlabelled: false };
   const run = code && labelled;
-  return { slides: result.slides && run, pictures: result.pictures, database: result.database && run, numbers: result.numbers && run, unit: run, code, unlabelled: code && !labelled };
+  const known = Array.isArray(files) && files.length > 0;
+  const unit = !(known && files.every((file) => matches(NO_UNIT, file))) && (labelled || !code);
+  return { slides: result.slides && run, pictures: result.pictures, database: result.database && run, numbers: result.numbers && run, unit, code, unlabelled: code && !labelled };
 }
 
 /** Whether the label names (JSON, as the workflow passes them) include `full-checks`; anything unreadable means no. */
@@ -91,6 +99,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // Exit 1 is the script's "no calculation path changed"; anything else, a failure included, runs them.
   const calculates = spawnSync("bash", [fileURLToPath(new URL("calculation-paths-touched.sh", import.meta.url)), base], { stdio: ["ignore", 2, 2] }).status !== 1;
   const event = process.env.EVENT;
-  const result = gate(scope({ event, files: changedFiles(base), calculates }), { event, labelled: hasFullChecks(process.env.LABELS) });
+  const files = changedFiles(base);
+  const result = gate(scope({ event, files, calculates }), { event, labelled: hasFullChecks(process.env.LABELS), files });
   for (const [name, value] of Object.entries(result)) console.log(`${name}=${value}`);
 }
