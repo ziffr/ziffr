@@ -341,9 +341,9 @@ async function makeCalculated(showcase: string, owner: Actor, people: { id: stri
       const slug = own === undefined ? undefined : mine.find((x) => x.name === own)?.slug;
       return slug === undefined ? all : `{${slug}}`;
     });
-    // Acted as the made-up person who owns it, else as the Workspace's Owner; never as anyone who signs in.
+    // Acted as the made-up person who owns it; never as the Runner's own admin or anyone who signs in (see actorOwning).
     const person = m.owner === null ? undefined : people.find((p) => p.id === m.owner);
-    let by = owner;
+    let by: Actor | null = null;
     if (person) {
       const email = person.email.toLowerCase().replace(/\.invalid$/i, `.${showcase}.invalid`);
       const { data, error } = await db().from("profiles").select("id").eq("email", email).eq("made_up_in", owner.workspaceId).maybeSingle();
@@ -351,6 +351,7 @@ async function makeCalculated(showcase: string, owner: Actor, people: { id: stri
       const acting = data ? await actorOwning(owner.workspaceId, data.id as string) : null;
       if (acting && acting.role !== "guest") by = acting;
     }
+    if (by === null) { todo.push(`${c.slug}: the Metric “${m.name.slice(0, 80)}” is not made: its owner is not a made-up person of this Showcase.`); continue; }
     try {
       const made = await createDerivedMetric(by, { name: m.name, formula, ...(m.period ? { period: m.period } : {}), ...(m.unit !== null ? { unit: m.unit, format: m.format ?? undefined } : {}), ...(m.polarity ? { polarity: m.polarity } : {}) });
       await recomputeCalculatedMetric(made.id);

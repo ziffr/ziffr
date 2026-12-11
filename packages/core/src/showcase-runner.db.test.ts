@@ -217,6 +217,18 @@ describe("the Showcase Runner", () => {
     await teardownShowcase(admin, ID);
   });
 
+  it("makes no calculated Metric whose owner is not a made-up person, and says so", async () => {
+    const fund = file.workspaces.find((w) => w.slug === "fund")!;
+    const alder = file.workspaces.find((w) => w.slug === "alder-software")!;
+    // No made-up people: the Runner's own admin would own it, and the Runner never acts as that admin.
+    const noOwner = { ...fund, people: [], groups: [], shares: [], dashboards: [], decks: [], workflows: [], standIns: [], alerts: [], history: undefined, metrics: fund.metrics.filter((m) => m.name === "ARR per head").map((m) => ({ ...m, owner: undefined })) };
+    const report = await applyShowcase(admin, ID, { ...file, workspaces: [alder, noOwner] } as typeof file, ctx);
+    expect(report.todo.join("\n")).toContain("“ARR per head” is not made: its owner is not a made-up person of this Showcase");
+    const rows = await ids(ID);
+    expect((await getMetrics(rows.find((r) => r.showcase_slug === "fund")!.id)).some((m) => m.name === "ARR per head")).toBe(false);
+    await teardownShowcase(admin, ID);
+  });
+
   it("the command finds the person by the exact address: % and _ are no wildcards", async () => {
     const out = await runRunner(["teardown", folder, "--as", "%", "--id", ID]);
     expect(out.code).toBe(1);

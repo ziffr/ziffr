@@ -30,7 +30,7 @@ const listOf = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.
 /** A name from the file as shown in a message: at most 80 characters, so a huge one cannot blow up a message. */
 /** Most mistakes one check lists; the rest are counted in one line. */
 const MAX_MISTAKES_SHOWN = 200;
-const s80 = (v: unknown): string => { const t = String(v); return t.length > LIMITS.name ? `${t.slice(0, LIMITS.name)}...` : t; };
+const s80 = (v: unknown): string => { const t = String(v).replace(/[\u0000-\u001f\u007f]/g, " "); return t.length > LIMITS.name ? `${t.slice(0, LIMITS.name)}...` : t; };
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 /** A value as a string, or undefined when it is none. */
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
