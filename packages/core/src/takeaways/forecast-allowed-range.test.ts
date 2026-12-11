@@ -2,7 +2,6 @@
 // range checks what is entered, a forecast says where the numbers are heading); a plain note names the side, and a Metric with no range, or a
 // forecast inside it, gets exactly what it got before. Seeded, no database.
 import { describe, expect, it } from "vitest";
-import { withTakeawayBand } from "../methods/forecast-choice";
 import { metric, months } from "../test/fixtures";
 import { forecastTakeaway } from "./forecast";
 
