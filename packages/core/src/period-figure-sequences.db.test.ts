@@ -53,8 +53,10 @@ async function todaysPath({ w, owner, ann }: Fixture, rule: SubmissionRule): Pro
       }
       if (op.kind === "undo") return undoValue(actor, { metric: m.slug, period }).then(() => "undone" as const, () => "undo_refused" as const);
       if (op.kind === "lock") {
-        const { error } = await db().from("period_states").insert({ metric_id: m.id, period_start: period, state: "locked" });
-        return error ? "ignored" : "locked";
+        // A period that was opened again by a Correction has its row already: it is locked again by setting the state.
+        const { data: had } = await db().from("period_states").update({ state: "locked" }).eq("metric_id", m.id).eq("period_start", period).select("metric_id");
+        if (!had?.length) await db().from("period_states").insert({ metric_id: m.id, period_start: period, state: "locked" });
+        return "locked";
       }
       const actionId = proposals.shift();
       if (actionId === undefined) return "ignored";
