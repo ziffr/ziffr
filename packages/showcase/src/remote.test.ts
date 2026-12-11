@@ -1,0 +1,147 @@
+// Tests of the remote mode (GLOSSARY: Showcase Key): a folder goes from check to a built Showcase against a stand-in server with no
+// database key on the machine, and the key is never printed, never in an address, and only read from a file only its owner may read.
+import { chmodSync, cpSync, mkdtempSync, writeFileSync } from "node:fs";
+import { createServer, type IncomingMessage, type Server } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readKey, runRemote, serverAddress, type RemoteDeps } from "./remote.js";
+
+const KEY = "zsk_abcd1234_SECRETSECRETSECRET";
+const JOB = "11111111-1111-4111-8111-111111111111";
+const EXAMPLE = join(__dirname, "../../../docs/guides/examples/showcases/fund");
+
+let server: Server;
+let base: string;
+let seen: { method: string; url: string; auth: string | undefined; body: Buffer }[];
+let formats: string[];
+let polls: number;
+let made: boolean;
+let deps: RemoteDeps;
+let progress: string[];
+
+const json = (res: import("node:http").ServerResponse, status: number, body: unknown) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
+const read = (req: IncomingMessage) => new Promise<Buffer>((r) => { const c: Buffer[] = []; req.on("data", (d) => c.push(d)); req.on("end", () => r(Buffer.concat(c))); });
+
+beforeEach(async () => {
+  seen = []; formats = ["ziffr.showcase/1"]; polls = 0; made = false; progress = [];
+  server = createServer(async (req, res) => {
+    const body = await read(req);
+    seen.push({ method: req.method!, url: req.url!, auth: req.headers.authorization, body });
+    const u = req.url!;
+    if (req.headers.authorization !== `Bearer ${KEY}`) return json(res, 401, { error: { code: "unauthorized", message: "The key does not work." } });
+    if (u === "/api/showcase/v1/status") return json(res, 200, { formats, runnerVersion: 3, partner: { name: "Acme Consulting", slug: "acme" }, quota: { used: 1, max: 10 } });
+    if (u === "/api/showcase/v1/showcases" && req.method === "POST") { made = true; return json(res, 201, { showcase: { name: "demo" } }); }
+    if (u === "/api/showcase/v1/showcases/demo" && req.method === "GET") return made ? json(res, 200, { showcase: {} }) : json(res, 404, { error: { code: "not_found", message: "No such Showcase." } });
+    if (u === "/api/showcase/v1/showcases/demo" && req.method === "PUT") return json(res, 201, { status: "stored", digest: req.headers["x-showcase-digest"], workspaces: 2 });
+    if (u === "/api/showcase/v1/showcases/demo/apply") return json(res, 202, { job: { id: JOB, kind: "apply", state: "queued" } });
+    if (u === "/api/showcase/v1/showcases/demo/verify") return json(res, 202, { job: { id: JOB, kind: "verify", state: "queued" } });
+    if (u === "/api/showcase/v1/showcases/demo" && req.method === "DELETE") return json(res, 202, { job: { id: JOB, kind: "delete", state: "queued" } });
+    if (u === "/api/showcase/v1/showcases/demo" && req.method === "PATCH") return json(res, 200, { showcase: { expiresAt: "2027-02-01T00:00:00Z" } });
+    if (u === `/api/showcase/v1/jobs/${JOB}`) {
+      polls++;
+      const last = [...seen].reverse().find((s) => s.method !== "GET")!;
+      const kind = last.url.endsWith("/verify") ? "verify" : last.method === "DELETE" ? "delete" : "apply";
+      if (polls === 1) return json(res, 200, { job: { id: JOB, kind, state: "running", progress: { done: 1, total: 3, step: "Built Workspace 1 of 2" } } });
+      const report = kind === "verify" ? { ok: true, total: 40 } : kind === "delete" ? { deleted: true } : { workspaces: { built: 2, rebuilt: 0, unchanged: 0 }, todo: ["Connect the CRM"] };
+      return json(res, 200, { job: { id: JOB, kind, state: "done", progress: { done: 3, total: 3, step: "Built" }, report } });
+    }
+    res.writeHead(404); res.end();
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  deps = { fetch, env: { ZIFFR_SHOWCASE_KEY: KEY }, sleep: async () => {}, progress: (l) => progress.push(l), now: (() => { let t = 0; return () => (t += 1000); })(), checkMode: true };
+});
+afterEach(() => new Promise<void>((r) => server.close(() => r())));
+
+const go = (...a: string[]) => runRemote([...a, "--server", base], deps);
+const everything = (r: { out: string[] }) => [...r.out, ...progress, JSON.stringify(seen.map((s) => [s.method, s.url]))].join("\n");
+
+describe("a folder from check to a built Showcase", () => {
+  it("needs no database key on the machine, and never shows the Showcase Key", async () => {
+    for (const k of Object.keys(process.env)) if (k.startsWith("SUPABASE_")) vi.stubEnv(k, "");
+    for (const k of ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_ANON_KEY"]) vi.stubEnv(k, undefined as unknown as string);
+    const folder = mkdtempSync(join(tmpdir(), "sc-"));
+    cpSync(EXAMPLE, folder, { recursive: true });
+    const pushed = await go("push", "demo", folder);
+    expect(pushed.code, pushed.out.join("\n")).toBe(0);
+    expect(pushed.out[0]).toBe("Stored: demo (2 Workspaces).");
+    expect(made).toBe(true);
+    const put = seen.find((s) => s.method === "PUT")!;
+    expect(put.body.subarray(0, 2).toString()).toBe("PK");
+    const applied = await go("apply", "demo");
+    expect(applied.code).toBe(0);
+    expect(applied.out).toEqual(["Built: 2 new, 0 rebuilt, 0 unchanged Workspaces.", "Left for a person to connect:", "  - Connect the CRM"]);
+    expect(progress.some((l) => l.startsWith("Built Workspace 1 of 2 (1 of 3)"))).toBe(true);
+    for (const text of [everything(pushed), everything(applied)]) expect(text).not.toContain("SECRETSECRET");
+    expect(seen.every((s) => !s.url.includes("SECRET") && s.auth === `Bearer ${KEY}`)).toBe(true);
+  });
+
+  it("refuses a file the server does not build, before sending it", async () => {
+    formats = ["ziffr.showcase/2"];
+    const folder = mkdtempSync(join(tmpdir(), "sc-"));
+    cpSync(EXAMPLE, folder, { recursive: true });
+    const r = await go("push", "demo", folder);
+    expect(r.code).toBe(1);
+    expect(r.out[0]).toContain("Update it: npm install -g @ziffr/showcase@latest");
+    expect(seen.some((s) => s.method === "PUT")).toBe(false);
+  });
+
+  it("does not send a folder with mistakes", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "sc-"));
+    writeFileSync(join(folder, "showcase.json"), '{"format":"ziffr.showcase/1","bogus":1}');
+    const r = await go("push", "demo", folder);
+    expect(r.code).toBe(1);
+    expect(r.out[0]).toContain("nothing was sent");
+    expect(seen.some((s) => s.method === "PUT")).toBe(false);
+  });
+});
+
+describe("the other commands", () => {
+  it("status, verify, teardown and extend", async () => {
+    expect((await go("status")).out[0]).toBe("Showcase Partner: Acme Consulting (acme)");
+    expect((await go("verify", "demo")).out[0]).toBe("The live Showcase matches the file (40 items checked).");
+    polls = 0;
+    expect((await go("teardown", "demo")).out).toEqual(["Taken down and deleted."]);
+    expect((await go("extend", "demo", "30")).out[0]).toBe("demo now ends on 2027-02-01.");
+    expect((await go("extend", "demo", "99")).code).toBe(2);
+  });
+
+  it("says plainly when the server has no sign-in links yet", async () => {
+    const r = await go("link", "demo", "anna");
+    expect(r).toEqual({ out: ["This server cannot make sign-in links yet."], code: 1 });
+  });
+
+  it("tells a wrong key in the server's one sentence", async () => {
+    const r = await runRemote(["status", "--server", base], { ...deps, env: { ZIFFR_SHOWCASE_KEY: "zsk_wrongwrong_000000" } });
+    expect(r).toEqual({ out: ["The key does not work."], code: 1 });
+  });
+});
+
+describe("the key", () => {
+  it("is refused from a file others may read, and read from one only its owner may", async () => {
+    const file = join(mkdtempSync(join(tmpdir(), "sc-")), "key");
+    writeFileSync(file, `${KEY}\n`);
+    chmodSync(file, 0o644);
+    await expect(readKey(file, deps)).rejects.toThrow("may be read by others");
+    chmodSync(file, 0o600);
+    expect(await readKey(file, deps)).toBe(KEY);
+    const r = await go("status", "--key-file", file);
+    expect(r.code).toBe(0);
+  });
+
+  it("is never taken from the arguments, and a malformed one is not repeated", async () => {
+    const r = await runRemote(["status", "--key", KEY, "--server", base], { ...deps, env: {} });
+    expect(r.code).toBe(2);
+    expect(r.out.join("\n")).not.toContain("SECRET");
+    const bad = await runRemote(["status", "--server", base], { ...deps, env: { ZIFFR_SHOWCASE_KEY: "hunter2 and more" } });
+    expect(bad.out.join("")).not.toContain("hunter2");
+  });
+
+  it("goes only over https, or plain http to this machine", () => {
+    expect(() => serverAddress("http://showcase.example.com")).toThrow("only over https");
+    expect(() => serverAddress("https://user:pw@showcase.example.com")).toThrow();
+    expect(serverAddress("https://showcase.example.com/")).toBe("https://showcase.example.com");
+    expect(serverAddress("http://localhost:3000")).toBe("http://localhost:3000");
+  });
+});
