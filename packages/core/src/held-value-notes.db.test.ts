@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { setAllowedRange } from "./allowed-range-set";
 import { db } from "./db";
 import { answerAboutHeldValue, askAboutHeldValue } from "./held-value-notes";
+import { insertSealed } from "./sealed-columns";
+import { saveWorkflow } from "./workflows";
 import { share } from "./sharing";
 import { submitValue, type SubmissionEffects } from "./submissions";
 import { periodValueNotes } from "./value-notes";
@@ -87,6 +89,18 @@ describe("a question about a held value and its answer", () => {
     const { data: st } = await db().from("period_states").select("state, held_for_range").eq("metric_id", t.m.id).single();
     expect(st).toMatchObject({ state: "approval", held_for_range: true });
     expect((await t.task()).assignee_id).toBe(t.sara);
+  });
+  it("an open Task with no Metric in the same period is never taken for the held value's approval", async () => {
+    const t = await setup();
+    const wf = await saveWorkflow(t.w.actor(t.sara, "owner"), null, "Close", { dueWorkingDays: 3, steps: [{ type: "publish", lock: false }] });
+    await insertSealed("actions", t.w.id, [{
+      metric_id: null, workflow_id: wf, checklist_item_id: "tick-bank-aaaa", period_start: thisMonth(), asker_id: t.sara, assignee_id: t.eve,
+      question: "Reconcile the bank", kind: "task", purpose: "checklist",
+    }]);
+    await askAboutHeldValue(t.w.actor(t.sara), t.m.id, thisMonth(), "Is 9 right?");
+    await answerAboutHeldValue(t.w.actor(t.ed), t.m.id, thisMonth(), "Yes");
+    expect((await t.words(t.ed))!.sort()).toEqual(["Is 9 right?", "Yes"]);
+    expect(await t.words(t.eve)).toBeNull();
   });
   it("only the person the task is asked of may ask, only the sender may answer, and only while it waits", async () => {
     const t = await setup();
