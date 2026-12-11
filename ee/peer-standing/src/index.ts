@@ -7,3 +7,4 @@ export type { PeerInput, PeerPlace, FarOff, StandingResult, StandingRefusal } fr
 export { standingTakeaway, standingChart, STANDING_METHOD } from "./takeaway";
 export { askStanding, standingEntryState } from "./ask";
 export type { StandingAnswer } from "./ask";
+export * from "./anonymous";
