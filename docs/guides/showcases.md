@@ -583,6 +583,8 @@ Draft with `run`, as often as you change the file: it takes seconds and needs no
 
 Change the file and run again: only a Workspace whose content changed is rebuilt. `pnpm showcase verify my-showcase --as <admin email>` names any difference, and `teardown` deletes only what carries this Showcase's mark.
 
+Against a Showcase service, `showcase apply --dry-run <name> [<folder>]` says what an apply would do before you do it: which Workspaces would be built, rebuilt or left as they are, which would be taken down, and what differs from the live Version. It writes nothing, takes no place in the queue and stores no Version; it counts as a read, so a key that may only read can use it. Without a folder it looks at the stored file. `--expect-live <n>` (or `none` when there is no Version yet) makes an apply refuse, and change nothing, unless Version `n` is the live one; use it in a pipeline so that two builds that started from the same Version cannot overwrite each other. `--source <owner/name>@<commit>` says which repository and commit the file comes from; it is kept on the Version as "stated", because a key cannot prove it. A Showcase linked to a repository takes a file only from that repository.
+
 A language model writes and checks the file (`new`, `check`, `explain`) and hands the folder to a person for `run`.
 
 ## The skill and the MCP check tool
