@@ -15,7 +15,7 @@ export async function insertKey(row: { workspace_id: string; created_by: string;
   // A made-up person (Practice or Showcase, GLOSSARY: Showcase Visit) makes no key: a key outlives the visit, and the person is nobody.
   // Fails closed: when the profile cannot be read, nobody may tell it is a real person, so no key is made.
   const { data: maker, error: makerError } = await db().from("profiles").select("made_up_in").eq("id", row.created_by).maybeSingle();
-  if (makerError) throw new Error("The key could not be created.");
+  if (makerError || !maker) throw new Error("The key could not be created.");
   if (maker?.made_up_in) throw new Error("A made-up person cannot make a key.");
   // A taken prefix is all but impossible (48 random bits); one more try covers it.
   for (let attempt = 0; attempt < 2; attempt++) {
