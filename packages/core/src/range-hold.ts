@@ -74,9 +74,9 @@ async function latestRecordingId(metricId: number, period: string): Promise<numb
 }
 
 /** The mark of the period's value now there (the database's history of its values): what a range task is tied to. Fails closed. */
-async function valueMark(metricId: number, period: string): Promise<number> {
+async function valueMark(metricId: number, period: string): Promise<string> {
   const { data, error } = await db().rpc("range_value_mark", { p_metric: metricId, p_period: period });
-  if (error || typeof data !== "number") throw new Error("The value could not be checked. Try again in a moment.");
+  if (error || typeof data !== "string") throw new Error("The value could not be checked. Try again in a moment.");
   return data;
 }
 
@@ -106,6 +106,7 @@ export async function settleRangeTask(ws: string, metricId: number, period: stri
   const mark = await valueMark(metricId, period);
   const shown = await currentValue(ws, metricId, period);
   if (shown !== null) value = shown;
+  else if (Number.isNaN(value)) return null; // nothing readable to show (the caller had no number either)
   const assignee = await chooseApprover(ws, metric, sender, enteredBy);
   const { data: openTask } = await db().from("actions").select("id, held_recording_id, held_value_mark, assignee_id, question").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).eq("status", "open").not("held_recording_id", "is", null).maybeSingle();
   if (!assignee) {
@@ -123,13 +124,13 @@ export async function settleRangeTask(ws: string, metricId: number, period: stri
   // A Correction changes the value under the same recording: the task that showed the old number is closed and a new one
   // asked, so an approval given for the old number can never approve the new one.
   let open = openTask;
-  if (open && (Number(open.held_recording_id) === recordingId || open.held_value_mark !== null) && ((await openRows("actions", ws, [open as Record<string, unknown>]))[0]?.question !== question || (open.held_value_mark === null ? null : Number(open.held_value_mark)) !== mark)) {
+  if (open && (Number(open.held_recording_id) === recordingId || open.held_value_mark !== null) && ((await openRows("actions", ws, [open as Record<string, unknown>]))[0]?.question !== question || (open.held_value_mark ?? null) !== mark)) {
     await changeActionState(ws, Number(open.id), { to: "closed", from: ["open"], reason: "closed" }, FROM_APP);
     open = null;
   }
   let id: number | null = open ? Number(open.id) : null;
   if (open) {
-    if (Number(open.held_recording_id) === recordingId && open.assignee_id === assignee && Number(open.held_value_mark) === mark) return id;
+    if (Number(open.held_recording_id) === recordingId && open.assignee_id === assignee && open.held_value_mark === mark) return id;
     const sealed = await sealRow("actions", ws, { question });
     await db().from("actions").update({ question: sealed.question, held_recording_id: recordingId, held_value_mark: mark, assignee_id: assignee }).eq("id", id).eq("workspace_id", ws).eq("status", "open");
   } else {
@@ -161,7 +162,12 @@ export async function decideRangeTask(ws: string, a: { id: number; metric_id: nu
   if (!metric || !(await mayDecide(ws, metric, by, who.sender, who.enteredBy))) throw new Error("This approval is not yours, or it is done.");
   const { data: answer, error } = await db().rpc("decide_range_hold", { p_action: a.id, p_by: by, p_decision: decision, p_reject_note: decision === "reject" ? `rejected: ${OUTSIDE_RANGE_REASON}` : null, p_hand_back: handBack });
   if (error) throw new Error("The decision could not be saved. Try again.");
-  if (answer === "changed") throw new Error("The value changed. Look at it again.");
+  if (answer === "changed") {
+    // Make the task again for the value now there (an old task, or one whose settle died, would otherwise stay open and keep the
+    // re-check away); the person is still told, and the new task shows the new number.
+    await settleRangeTask(ws, a.metric_id, a.period_start, Number.NaN, who.sender, who.enteredBy).catch((e) => console.error("The task of a changed value could not be made; the re-check makes it:", e instanceof Error ? e.message : e));
+    throw new Error("The value changed. Look at it again.");
+  }
   if (answer !== "approved" && answer !== "rejected") throw new Error("This value is not waiting for this approval.");
   await changeActionState(ws, a.id, { to: decision === "approve" ? "closed" : "answered", from: ["open"], reason: "done", guard: { purpose: "approval", assigneeId: by } }, source);
   const reason = comment.trim();
