@@ -181,6 +181,16 @@ describe("a Partner's one-time sign-in", () => {
     }
   });
 
+  it("leaves no link or session behind when the Partner goes (cascade)", async () => {
+    const P = await createPartner(staff, { slug: `c${tag}`, name: "Firm C", adminPersonId: dee });
+    const token = await link(dee, P.id);
+    const entry = (await enterPartnerScreen(await link(dee, P.id)))!;
+    expect(token).toBeTruthy();
+    await must(db().from("showcase_partners").delete().eq("id", P.id));
+    expect(await partnerSessionOf(entry.secret)).toBeNull();
+    for (const t of ["showcase_partner_links", "showcase_partner_sessions"]) expect((await db().from(t).select("id").eq("partner_id", P.id)).data, t).toEqual([]);
+  });
+
   it("does nothing while Showcases are off", async () => {
     const token = await link(ben, A.id);
     await setting("ZIFFR_SHOWCASES", "false");

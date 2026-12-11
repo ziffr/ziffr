@@ -116,3 +116,9 @@ revoke execute on function showcase_partner_seat(uuid, text), showcase_partner_c
   showcase_partner_check(text), showcase_partner_end(text) from public, anon, authenticated;
 grant execute on function showcase_partner_seat(uuid, text), showcase_partner_credential_ok(uuid, uuid, text), showcase_partner_link_make(text, uuid, text, int, text, uuid), showcase_partner_redeem(text, text, int),
   showcase_partner_check(text), showcase_partner_end(text) to service_role;
+
+-- What erasing a person does with these (spec 0071): their links and sessions go with them (and with their Partner or key, by cascade).
+insert into person_references (table_name, column_name, treatment, erasing) values
+  ('showcase_partner_links', 'person_id', 'erased', 'row'),
+  ('showcase_partner_links', 'made_by', 'erased', 'value'),
+  ('showcase_partner_sessions', 'person_id', 'erased', 'row');
