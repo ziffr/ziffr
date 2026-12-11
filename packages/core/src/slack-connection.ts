@@ -7,7 +7,7 @@ import { assertCan, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
 import { track } from "./analytics";
-import { openSecretRotating, sealSecret, slackBotContext } from "./secrets";
+import { openSecretRotating, sealSecret, slackBotContext, slackOrganisationContext } from "./secrets";
 import { isSealed, workspaceCipher } from "./workspace-keys";
 import { settingsInEffect } from "./settings-in-effect";
 import { callSlack, slackApiBase, slackEnabled, slackOn, SlackError } from "./slack-api";
@@ -162,7 +162,7 @@ export async function finishSlackInstallNamed(actor: Actor, input: { code: strin
   const before = await slackBot(actor.workspaceId).catch(() => null);
   const row = {
     workspace_id: actor.workspaceId, team_id: teamId, team_name: String(team?.name ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 120),
-    app_id: appId, bot_user_id: botUserId, bot_token: await sealToken(actor.workspaceId, token), scopes: String(r.scope ?? "").slice(0, 500),
+    app_id: appId, bot_user_id: botUserId, bot_token: await sealToken(actor.workspaceId, token), token_sealed_by: "workspace", scopes: String(r.scope ?? "").slice(0, 500),
     installed_by: actor.personId, installed_at: new Date().toISOString(), revoked_at: null,
   };
   const { error } = await db().from("slack_installations").upsert(row, { onConflict: "workspace_id" });
@@ -209,16 +209,22 @@ export async function slackConnection(actor: Actor): Promise<SlackConnectionView
   return { enabled: (await slackOn()) && actor.workspaceId !== DEMO_WORKSPACE_ID, canManage, team: data ? (guest ? { name: "", connectedAt: "", customizes: null } : { name: data.team_name, connectedAt: data.installed_at, customizes: canCustomize(data.scopes) }) : null };
 }
 
+/** Whether a Workspace's Slack bot may be handed out at all: none for the demo, none while Slack is off, none for a
+ * Practice Workspace (spec 0063) unless Slack is switched on there. Where a message would then go is compared by whoever sends it. */
+export async function slackBotMayBeUsed(workspaceId: string): Promise<boolean> {
+  return workspaceId !== DEMO_WORKSPACE_ID && (await slackOn()) && (await wayOpen(workspaceId, "slack"));
+}
+
 /** The workspace's connected bot with its token, for the core's Slack code only. */
 export async function slackBot(workspaceId: string): Promise<SlackBot | null> {
-  // The one place a Workspace's bot is handed out: none for a Practice Workspace (spec 0063) unless Slack is switched on
-  // there. Where a message would then go is compared by whoever sends it.
-  if (workspaceId === DEMO_WORKSPACE_ID || !(await slackOn()) || !(await wayOpen(workspaceId, "slack"))) return null;
-  const { data } = await db().from("slack_installations").select("team_id, app_id, bot_user_id, bot_token, scopes").eq("workspace_id", workspaceId).is("revoked_at", null).maybeSingle();
+  if (!(await slackBotMayBeUsed(workspaceId))) return null;
+  const { data } = await db().from("slack_installations").select("team_id, app_id, bot_user_id, bot_token, scopes, organisation_id, token_sealed_by").eq("workspace_id", workspaceId).is("revoked_at", null).maybeSingle();
   if (!data) return null;
   let token: string | null;
+  // A token already sealed again under the Organisation (spec 0112) is opened there, never with the Workspace Key.
+  if (data.token_sealed_by === "organisation") token = openSecretRotating(data.bot_token, slackOrganisationContext(data.organisation_id))?.plain ?? null;
   // A Workspace whose key cannot be opened has no usable bot: nothing is sent, and nothing throws.
-  if (isSealed(data.bot_token)) token = await workspaceCipher(workspaceId).then((c) => c.open(tokenAt(workspaceId), data.bot_token), () => null);
+  else if (isSealed(data.bot_token)) token = await workspaceCipher(workspaceId).then((c) => c.open(tokenAt(workspaceId), data.bot_token), () => null);
   else {
     // Sealed before spec 0028 with ZIFFR_SECRETS_KEY (or its previous value): sealed again with the Workspace Key, so
     // it dies with the Workspace and the retiring key can go (spec 0009). Only if nobody changed it meanwhile.
