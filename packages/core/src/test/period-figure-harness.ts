@@ -64,6 +64,7 @@ export class PeriodModel {
   private pending: number[] = [];
   private locked = false;
   private undoable = false;
+  private corrected = false;
   constructor(readonly rule: SubmissionRule) {}
 
   /** The figure the stored Period Figure must equal. */
@@ -86,7 +87,7 @@ export class PeriodModel {
       const before = this.figure();
       this.live.push(op.value);
       // Finding 2: today a value that leaves the stored value as it was (0 added, the same number replacing it) cannot be undone ("unchanged").
-      this.undoable = this.rule === "keep_both" || this.figure() !== before;
+      this.undoable = !this.corrected && (this.rule === "keep_both" || this.figure() !== before);
       return "recorded";
     }
     if (op.kind === "undo") {
@@ -98,8 +99,8 @@ export class PeriodModel {
     const value = this.pending.shift();
     if (value === undefined) return "ignored";
     // An accepted Correction joins the values, except under "reject", where its figure replaces the first value.
-    // Finding 1: today accepting a Correction also ends the Lock (the period goes back to "submitted"), so the next value is recorded, not proposed.
-    if (op.accept) { this.live = this.rule === "reject" ? [value] : [...this.live, value]; this.locked = false; this.undoable = false; }
+    // Finding 1: today accepting a Correction also ends the Lock (the period goes back to "submitted"), so the next value is recorded, not proposed. Finding 3: and the period can no longer be undone ("corrected").
+    if (op.accept) { this.live = this.rule === "reject" ? [value] : [...this.live, value]; this.locked = false; this.undoable = false; this.corrected = true; }
     return "decided";
   }
 }
