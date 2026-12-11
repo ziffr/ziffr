@@ -56,6 +56,8 @@ const READS: readonly string[] = [
   "picker-actions:pickerExample",
   "picker-actions:pickerList",
   "picker-actions:pickerRun",
+  "picker-actions:standingRun",
+  "picker-actions:standingState",
   "home-waiting-actions:approvalAbout",
   "home-waiting-actions:giveAllForm",
   "quick-look-actions:metricQuickLook",
