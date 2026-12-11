@@ -6,7 +6,7 @@ import { db } from "./db";
 import { previewValues, recordPastedValues } from "./paste-values";
 import { JANUARY, periodStart } from "./periods";
 import { recordingOffer, recordOwnValue } from "./record-own-value";
-import { submissionEffects, type SubmissionEffects } from "./submissions";
+import { guestMayNotSeeEarlier, submissionEffects, type SubmissionEffects } from "./submissions";
 import { workspace } from "./test/db-fixtures";
 
 vi.setConfig({ testTimeout: 240_000, hookTimeout: 120_000 });
@@ -72,5 +72,19 @@ describe("a Guest who submits a Metric", () => {
     await put();
     const pre = await previewValues(member, { text: `Field visits\t${month.slice(0, 7)}\t5` });
     expect(JSON.stringify(pre)).toMatch(/7[,.]?777/);
+  });
+
+  it("fails closed: no number for a Contact, a person with no membership or a failed read, one for a member", async () => {
+    const { w, m, put, member } = await setUp("reject");
+    await put();
+    const contact = await w.contact({ email: `c-${Math.random().toString(36).slice(2)}@example.test` });
+    expect(await guestMayNotSeeEarlier(w.id, m.id, month, contact)).toBe(true);
+    expect(await guestMayNotSeeEarlier(w.id, m.id, month, "nobody")).toBe(true);
+    expect(await guestMayNotSeeEarlier(w.id, m.id, month, null)).toBe(true);
+    // A read that fails (an id the database cannot read as a number) hides it as well.
+    expect(await guestMayNotSeeEarlier(w.id, Number.NaN, month, member.personId)).toBe(true);
+    expect(await guestMayNotSeeEarlier(w.id, m.id, month, member.personId)).toBe(false);
+    // A period nobody holds shows it to anyone.
+    expect(await guestMayNotSeeEarlier(w.id, m.id, "2020-01-01", contact)).toBe(false);
   });
 });

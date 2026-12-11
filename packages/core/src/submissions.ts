@@ -324,7 +324,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if (limited) return log({ ...base, ok: false, ...limited });
   // A Guest is never told a number nobody has vouched for: when the period waits for approval or was rejected, the answer
   // does not name the value there (AGENTS.md rule 3, ticket #2595). Read before the write, which may change the state.
-  const hideEarlier = await guestMayNotSeeEarlier(workspaceId, metric.id, period, filled?.by ?? senderId);
+  const hideEarlier = await guestMayNotSeeEarlier(workspaceId, metric.id, period, [filled, senderId]);
   // The core applies the rule and seals what it writes; the database only checks and stores (record-value.ts, spec 0028).
   const { data, error } = await record(workspaceId, may.rules, period, value, row, mayImport, breakdown?.rows ?? []);
   // Archived between the check above and the write: the database refuses it the same way.
@@ -429,14 +429,18 @@ async function tokenFor(captured: Captured | undefined, ...rest: Parameters<type
   return { token, prompt: null, how: "metric named in the message" };
 }
 
-/** Whether the sender is a Guest and the period holds a value waiting for approval or rejected: then the reply must not
+/** Whether the sender may not be shown the number there: not positively an Owner, Admin or member, and the period holds a value waiting for approval or rejected: then the reply must not
  * name the value there. Asks the Guest question only when the period is held. */
-async function guestMayNotSeeEarlier(ws: string, metricId: number, period: string, personId: string | null | undefined): Promise<boolean> {
-  if (!personId) return false;
-  const { data: held } = await db().from("period_states").select("period_start").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).or("state.eq.approval,rejected.eq.true").limit(1);
+export async function guestMayNotSeeEarlier(ws: string, metricId: number, period: string, who: [{ by: string } | null | undefined, string | null | undefined] | string | null): Promise<boolean> {
+  // The reply goes to whoever typed the value: the one who filled it in, else the sender.
+  const personId = Array.isArray(who) ? who[0]?.by ?? who[1] : who;
+  // Fails closed: a read that fails, a sender with no id, a Contact or anyone without a membership row is told no number.
+  if (!personId) return true;
+  const { data: held, error } = await db().from("period_states").select("period_start").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).or("state.eq.approval,rejected.eq.true").limit(1);
+  if (error) return true;
   if (!held?.length) return false;
-  const { data } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", personId).maybeSingle();
-  return data?.role === "guest";
+  const { data, error: roleError } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", personId).maybeSingle();
+  return Boolean(roleError) || !data || !["owner", "admin", "member"].includes(data.role);
 }
 
 /** What a recording answers the sender, in words (the intake's reply). */
