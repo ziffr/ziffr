@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { cannotChangeSlides, scope } from "./ci-scope.mjs";
+import { cannotChangeSlides, gate, hasFullChecks, scope } from "./ci-scope.mjs";
 
 const pull = (files, calculates = false) => scope({ event: "pull_request", files, calculates });
 const all = { slides: true, pictures: true, database: true, numbers: true };
@@ -75,4 +75,15 @@ test("nothing the slide check imports counts as unable to change slides", async 
   const files = Object.keys(metafile.inputs).filter((file) => !file.includes("node_modules"));
   assert.ok(files.some((file) => file.startsWith("packages/core/src/deck-drawing/")), "the drawing is among the imports");
   assert.deepEqual(files.filter(cannotChangeSlides), []);
+});
+
+test("the label full-checks: a code pull request without it is unlabelled, documents need none, other events run all", () => {
+  const code = pull(["packages/core/src/format.ts"]);
+  assert.deepEqual(gate(code, { event: "pull_request", labelled: false }), { slides: false, pictures: false, database: false, numbers: false, unit: false, code: true, unlabelled: true });
+  assert.equal(gate(code, { event: "pull_request", labelled: true }).database, true);
+  assert.equal(gate(code, { event: "pull_request", labelled: true }).unit, true);
+  const docs = gate(pull(["docs/specs/0001-hardening.md"]), { event: "pull_request", labelled: false });
+  assert.deepEqual([docs.code, docs.unit, docs.unlabelled], [false, false, false]);
+  for (const event of ["push", "merge_group"]) assert.deepEqual([gate(code, { event, labelled: false }).unit, gate(code, { event, labelled: false }).unlabelled], [true, false]);
+  assert.deepEqual([hasFullChecks('["a","full-checks"]'), hasFullChecks("[]"), hasFullChecks("nonsense"), hasFullChecks(undefined)], [true, false, false, false]);
 });

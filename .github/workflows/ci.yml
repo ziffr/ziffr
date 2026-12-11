@@ -2,9 +2,15 @@
 # secrets, prose, docs, guide and release note). The merge queue tests each group of pull requests on top of main
 # with the full checks too (core-db, sharded, and numbers), and so does every push to main, whose run the release
 # asks for (ADR 0014). main is the one branch, and releases are its tags (ADR 0004).
+# The heavy checks (the unit shards, the slides, core-db and numbers) run on a pull request only when it changes code
+# AND carries the label `full-checks`: open a pull request for the quick checks; when it is ready to merge, add the label,
+# the heavy checks run, and you merge when green. A change to code without the label fails `core-db` and `numbers` (the
+# required checks) with a message, so it cannot merge unchecked; a change of documents only needs no label.
 name: CI
 on:
+  # `labeled` starts a run when the label `full-checks` is added (see the rule above); the other types are the defaults.
   pull_request:
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
   # The merge queue tests each group of pull requests on top of main before it lands, with the same required checks
   # (check, core-db, numbers). Steps about the pull request itself (its labels, docs, release note) ran on it already
   # and are skipped here.
@@ -173,6 +179,8 @@ jobs:
   # that each write a blob report with their coverage; the modules under the 100 %
   # coverage rule (spec 0022) are checked on the merged coverage, in `unit` below, so no threshold is lower and no test skipped.
   unit-core:
+    needs: scope
+    if: needs.scope.outputs.unit == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -205,6 +213,8 @@ jobs:
   # Every other package's unit tests (not the core's, and not the root package, whose test script would run every package again),
   # and the scripts' own.
   unit-other:
+    needs: scope
+    if: needs.scope.outputs.unit == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -222,7 +232,8 @@ jobs:
 
   # The answer for the unit tests: merges the shards' reports (and their coverage) and enforces the core's thresholds.
   unit:
-    needs: [unit-core, unit-other]
+    needs: [scope, unit-core, unit-other]
+    if: needs.scope.outputs.unit == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -255,14 +266,18 @@ jobs:
     steps:
       - name: Every part of check passed
         env:
-          RESULTS: ${{ needs.hygiene.result }} ${{ needs.bookkeeping.result }} ${{ needs.static.result }} ${{ needs.unit.result }} ${{ needs.scope.result }}
+          RESULTS: ${{ needs.hygiene.result }} ${{ needs.bookkeeping.result }} ${{ needs.static.result }} ${{ needs.scope.result }}
           WANTED: ${{ needs.scope.outputs.slides }}
           SLIDES: ${{ needs.slides.result }}
+          UNIT_WANTED: ${{ needs.scope.outputs.unit }}
+          UNIT: ${{ needs.unit.result }}
         run: |
-          echo "hygiene, bookkeeping, static, unit, scope: $RESULTS; slides wanted: $WANTED, slides: $SLIDES"
+          echo "hygiene, bookkeeping, static, scope: $RESULTS; slides wanted: $WANTED, slides: $SLIDES; unit wanted: $UNIT_WANTED, unit: $UNIT"
           for r in $RESULTS; do [ "$r" = success ] || { echo "::error::A part of check did not pass ($r)."; exit 1; }; done
           case "$WANTED" in true) want=success ;; false) want=skipped ;; *) echo "::error::No answer."; exit 1 ;; esac
           [ "$SLIDES" = "$want" ] || { echo "::error::The slides did not pass ($SLIDES)."; exit 1; }
+          case "$UNIT_WANTED" in true) want=success ;; false) want=skipped ;; *) echo "::error::No answer."; exit 1 ;; esac
+          [ "$UNIT" = "$want" ] || { echo "::error::The unit tests did not pass ($UNIT)."; exit 1; }
 
   # What this change needs (.github/scripts/ci-scope.mjs): only a pull request may skip anything. The slide check is
   # skipped when no changed file can change a slide, the database tests when every changed file is a document no test of
@@ -277,6 +292,8 @@ jobs:
       pictures: ${{ steps.scope.outputs.pictures }}
       database: ${{ steps.scope.outputs.database }}
       numbers: ${{ steps.scope.outputs.numbers }}
+      unit: ${{ steps.scope.outputs.unit }}
+      unlabelled: ${{ steps.scope.outputs.unlabelled }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -285,6 +302,8 @@ jobs:
         id: scope
         env:
           EVENT: ${{ github.event_name }}
+          # The pull request's label names as JSON; read by ci-scope.mjs, never put into a shell command.
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event_name == 'merge_group' && github.event.merge_group.base_sha || 'HEAD^1' }}
         run: |
           node .github/scripts/ci-scope.mjs "$BASE" > "$RUNNER_TEMP/scope"
@@ -366,9 +385,11 @@ jobs:
         env:
           ASKED: ${{ needs.scope.result }}
           WANTED: ${{ needs.scope.outputs.numbers }}
+          UNLABELLED: ${{ needs.scope.outputs.unlabelled }}
           RESULTS: ${{ needs.numbers-reference.result }} ${{ needs.numbers-mutation.result }}
         run: |
           echo "asked: $ASKED; wanted: $WANTED; references, mutation: $RESULTS"
+          [ "$UNLABELLED" != true ] || { echo "::error::Add the label full-checks to run the full checks before merging"; exit 1; }
           [ "$ASKED" = success ] || { echo "::error::What this change needs was not answered ($ASKED)."; exit 1; }
           case "$WANTED" in true) want=success ;; false) want=skipped ;; *) echo "::error::No answer."; exit 1 ;; esac
           for r in $RESULTS; do [ "$r" = "$want" ] || { echo "::error::A part of numbers did not pass ($r)."; exit 1; }; done
@@ -526,9 +547,11 @@ jobs:
         env:
           ASKED: ${{ needs.scope.result }}
           WANTED: ${{ needs.scope.outputs.database }}
+          UNLABELLED: ${{ needs.scope.outputs.unlabelled }}
           RESULTS: ${{ needs.core-db-shard.result }} ${{ needs.core-db-app.result }} ${{ needs.core-db-upgrade.result }}
         run: |
           echo "asked: $ASKED; wanted: $WANTED; shards, app, upgrade: $RESULTS"
+          [ "$UNLABELLED" != true ] || { echo "::error::Add the label full-checks to run the full checks before merging"; exit 1; }
           [ "$ASKED" = success ] || { echo "::error::What this change needs was not answered ($ASKED)."; exit 1; }
           case "$WANTED" in true) want=success ;; false) want=skipped ;; *) echo "::error::No answer."; exit 1 ;; esac
           for r in $RESULTS; do [ "$r" = "$want" ] || { echo "::error::A database job did not pass ($r)."; exit 1; }; done

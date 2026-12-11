@@ -1,7 +1,7 @@
 // What a change needs of CI (.github/workflows/ci.yml, job "what this change needs"): whether the slide check, its
 // pictures, the database tests (`core-db`) and the full verification of calculations (`numbers`) run. Only a pull request
 // may skip any of them, and only for paths named here; a push to main runs them all. When it cannot tell what changed,
-// everything runs, and a path nobody named runs everything too. Prints `name=true|false` lines for $GITHUB_OUTPUT.
+// everything runs, and a path nobody named runs everything too. On a pull request they run only with the label `full-checks`. Prints `name=true|false` lines for $GITHUB_OUTPUT.
 // Use: node .github/scripts/ci-scope.mjs <base ref>, with EVENT naming the event.
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -53,6 +53,28 @@ export function scope({ event, files, calculates }) {
   return { slides: needs(NO_SLIDES), pictures, database: needs(NO_DATABASE), numbers: !known || calculates !== false };
 }
 
+/**
+ * The label rule on top of `scope`: on a pull request the heavy parts (database, numbers, slides, unit tests) run only when
+ * the change touches code (any part wanted) and the label `full-checks` is set. Without it `unlabelled` is true and `core-db`
+ * and `numbers`, the required checks, fail. A change of documents only needs no label. Other events run everything.
+ */
+export function gate(result, { event, labelled }) {
+  const code = result.slides || result.database || result.numbers;
+  if (event !== "pull_request") return { ...result, unit: true, code, unlabelled: false };
+  const run = code && labelled;
+  return { slides: result.slides && run, pictures: result.pictures, database: result.database && run, numbers: result.numbers && run, unit: run, code, unlabelled: code && !labelled };
+}
+
+/** Whether the label names (JSON, as the workflow passes them) include `full-checks`; anything unreadable means no. */
+export function hasFullChecks(json) {
+  try {
+    const names = JSON.parse(json ?? "[]");
+    return Array.isArray(names) && names.includes("full-checks");
+  } catch {
+    return false;
+  }
+}
+
 /** The paths that differ from the base, or null. Without renames, so a file moved among documents still names where it was. */
 function changedFiles(base) {
   const diff = (...range) => execFileSync("git", ["diff", "--name-only", "--no-renames", "-z", ...range], { encoding: "utf8", maxBuffer: 1 << 26 });
@@ -68,6 +90,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const base = process.argv[2] || "origin/main";
   // Exit 1 is the script's "no calculation path changed"; anything else, a failure included, runs them.
   const calculates = spawnSync("bash", [fileURLToPath(new URL("calculation-paths-touched.sh", import.meta.url)), base], { stdio: ["ignore", 2, 2] }).status !== 1;
-  const result = scope({ event: process.env.EVENT, files: changedFiles(base), calculates });
+  const event = process.env.EVENT;
+  const result = gate(scope({ event, files: changedFiles(base), calculates }), { event, labelled: hasFullChecks(process.env.LABELS) });
   for (const [name, value] of Object.entries(result)) console.log(`${name}=${value}`);
 }
