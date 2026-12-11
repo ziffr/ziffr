@@ -100,8 +100,9 @@ async function editTelegram(ws: string, chatId: number, messageId: number, text:
 
 /** A value that came without naming a Prompt (typed on the form link, which belongs to no message) answers the
  * Submitter's open Prompts for that Metric and period too, so the first answer by any way counts. */
-export async function closeOpenPrompts(ws: string, metricId: number, personId: string, period: string, source: SourceId, said: string): Promise<void> {
-  const { data: open } = await db().from("prompts").select("id").eq("workspace_id", ws).eq("metric_id", metricId).eq("submitter_id", personId).eq("period_start", period).is("answered_at", null);
+export async function closeOpenPrompts(ws: string, metricId: number, personId: string | null, period: string, source: SourceId, said: string): Promise<void> {
+  const query = db().from("prompts").select("id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).is("answered_at", null);
+  const { data: open } = await (personId ? query.eq("submitter_id", personId) : query);
   for (const p of open ?? []) await closePrompt(ws, p.id as number, source, said);
 }
 
@@ -111,13 +112,17 @@ export async function closeOpenPrompts(ws: string, metricId: number, personId: s
  * value typed on the form link names no Prompt and answers the Submitter's open ones for that Metric and period, and so
  * does one sent without being asked (`captured`, spec 0077), by whichever way: only the sender's own are closed. */
 export async function settlePrompts(i: { ws: string; prompt: { id: number; answered_source: string | null } | null; metricId: number; senderId: string | null; source: SourceId; captured?: boolean; period: string; said: string }): Promise<string> {
+  let note = "";
   if (i.prompt) {
-    if (await closePrompt(i.ws, i.prompt.id, i.source, i.said)) return "";
-    const where = i.prompt.answered_source && i.prompt.answered_source in SOURCE_LABEL ? ` on ${SOURCE_LABEL[i.prompt.answered_source as SourceId]}` : "";
-    return ` The request was already answered${where}; the Metric’s rule decided what this value did.`;
-  }
-  if (i.senderId && (i.source === "web_form" || i.captured)) await closeOpenPrompts(i.ws, i.metricId, i.senderId, i.period, i.source, i.said);
-  return "";
+    if (!(await closePrompt(i.ws, i.prompt.id, i.source, i.said))) {
+      const where = i.prompt.answered_source && i.prompt.answered_source in SOURCE_LABEL ? ` on ${SOURCE_LABEL[i.prompt.answered_source as SourceId]}` : "";
+      note = ` The request was already answered${where}; the Metric’s rule decided what this value did.`;
+    }
+  } else if (i.senderId && (i.source === "web_form" || i.captured)) await closeOpenPrompts(i.ws, i.metricId, i.senderId, i.period, i.source, i.said);
+  // A number is in, from anyone (a Feed's included): nobody is asked for it any more, so every Prompt still open for this Metric
+  // and period closes, a Stand-in's too. Their words say only that it is in, never the number (they may not see it).
+  await closeOpenPrompts(i.ws, i.metricId, null, i.period, i.source, "the number is already in.");
+  return note;
 }
 
 /** A message sent after its Prompt was answered on another way (it waited for quiet hours or a retry, and the answer came

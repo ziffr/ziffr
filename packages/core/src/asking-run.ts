@@ -202,11 +202,7 @@ async function stillMissing(ws: string, asOf: string, like: Asking, have: Set<st
     // Their own figure only while they hold their own Token, and not while their Stand-in is asked in their place.
     const own = tokens?.find((t) => t.metric_id === c.metricId);
     if (!c.standsInFor && (!own || (away?.length && own.stand_in_id))) continue;
-    const [{ data: values }, { data: state }] = await Promise.all([
-      db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", c.metricId).eq("period_start", c.period).limit(1),
-      db().from("period_states").select("state").eq("workspace_id", ws).eq("metric_id", c.metricId).eq("period_start", c.period).maybeSingle(),
-    ]);
-    if (values?.length || (state && state.state !== "asked")) continue;
+    // A figure that has its value by now is left out by deliverPrompt itself (period-still-asked.ts).
     await deliverPrompt({ metricId: c.metricId, submitterId: person, senderId: flow.ownerId, period: c.period, queue: like.queue, note: `Reminder, due ${due}.`, reminder: true, quietly: true, standingInFor: c.standsInFor ?? undefined, into: (a) => out.push(a) });
   }
   return out;

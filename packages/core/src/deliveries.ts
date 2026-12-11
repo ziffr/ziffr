@@ -7,6 +7,7 @@ import { nameHider } from "./hide-names";
 import { peopleToHide } from "./submissions";
 import { randomBytes } from "node:crypto";
 import { db } from "./db";
+import { periodStillAsked } from "./period-still-asked";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
 import { CONNECTORS, PREFERENCE_KIND, choosable, type ConnectorId, type DeliveryKind } from "./connectors/index";
@@ -201,6 +202,8 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   const ys = await yearStartFor(metric.workspace_id, metric.period as Period);
   const current = periodStart(await workspaceToday(metric.workspace_id), metric.period as Period, ys);
   const period = input.period ?? current;
+  // A number already in is never asked for again, by Ask me now, a Combined Prompt or a reminder alike.
+  if (!(await periodStillAsked(metric.workspace_id, metric.id, period))) return false;
   const label = period !== current ? `for ${periodLabel(period, metric.period as Period, ys)}` : CURRENT_PERIOD[metric.period as Period];
   const question = `${input.note ? `${input.note} ` : ""}What’s the number for ${metric.name} ${label}?`;
   // The person's chosen ways count only where the Metric accepts answers; else the first way both allow that reaches
