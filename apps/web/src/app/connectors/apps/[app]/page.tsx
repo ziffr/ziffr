@@ -29,13 +29,13 @@ const SLACK_OUTCOME: Record<string, string> = {
   connected: "Slack is connected.",
   cancelled: "Slack was not connected.",
   refused: "That did not work: start “Add to Slack” again from here.",
-  elsewhere: "That Slack workspace is already connected to another Ziffr workspace.",
+  elsewhere: "That Slack workspace is already connected to another Ziffr workspace. You can switch Workspace at the top of the menu. Ask whoever set it up there, or disconnect it in that Workspace first.",
   org_install: "Connect one Slack workspace, not a whole Enterprise organisation.",
   failed: "Slack did not answer as expected. Try again in a moment.",
 };
 
-export default async function AppPage({ params, searchParams }: { params: Promise<{ app: string }>; searchParams: Promise<{ slack?: string }> }) {
-  const [{ app }, { slack: outcome }, view, demo] = await Promise.all([params, searchParams, appsView(), isDemo()]);
+export default async function AppPage({ params, searchParams }: { params: Promise<{ app: string }>; searchParams: Promise<{ slack?: string; holder?: string }> }) {
+  const [{ app }, { slack: outcome, holder: holderId }, view, demo] = await Promise.all([params, searchParams, appsView(), isDemo()]);
   const { actor, guest, apps, connected, wayOf, slack, teams, teamsLink, telegram, hasSlack, hasTeams } = view;
   const id = apps.find((a) => a === app);
   if (!id) redirect("/connectors");
@@ -58,7 +58,10 @@ export default async function AppPage({ params, searchParams }: { params: Promis
     if (id === "slack") {
       if (!hasSlack) return unoffered(id);
       const [link, stopped] = await Promise.all([mySlackLink(actor), slackOptedOut(actor)]);
-      return <SlackPanel connection={slack} link={link} stopped={stopped} notice={outcome ? SLACK_OUTCOME[String(outcome)] : undefined} head={head(id)} />;
+      // The Workspace that holds the Slack workspace is named only from the person's own memberships: whatever the address
+      // says is looked up there, so a made-up id names nothing, and the page cannot be made to show another Workspace.
+      const holder = outcome === "elsewhere" && holderId ? mine.find((w) => w.id === String(holderId) && w.id !== actor.workspaceId) : undefined;
+      return <SlackPanel connection={slack} link={link} stopped={stopped} notice={outcome ? SLACK_OUTCOME[String(outcome)] : undefined} holder={holder ? { id: holder.id, name: holder.name } : undefined} head={head(id)} />;
     }
     if (id === "teams") return hasTeams ? <TeamsPanel connection={teams.enabled ? teams : null} link={teamsLink} stopped={await teamsOptedOut(actor)} head={head(id)} /> : unoffered(id);
     if (id === "telegram") {
