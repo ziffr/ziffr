@@ -478,6 +478,9 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `finishSlackInstallNamed` (slack-connection.ts): the Slack connection, with the holding Workspace named to its members
 - `disconnectSlack` (slack-connection.ts): the Slack connection
 - `slackConnection` (slack-connection.ts): the Slack connection
+- `linkSlackAccount` (slack-organisation.ts): linking oneself to Slack, held by the Organisation (chat apps only, no REST route)
+- `unlinkSlackAccount` (slack-organisation.ts): linking oneself to Slack, held by the Organisation (chat apps only, no REST route)
+- `switchChatWorkspace` (chat-current-workspace.ts): choosing the Current Workspace of a chat app (chat apps only, no REST route)
 - `connectWhatsApp` (whatsapp-connection.ts): the WhatsApp connection, a browser-only setting of Owners and Admins
 - `disconnectWhatsApp` (whatsapp-connection.ts): the WhatsApp connection
 - `setWhatsAppCap` (whatsapp-connection.ts): the WhatsApp connection
