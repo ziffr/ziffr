@@ -15,6 +15,7 @@ import { db } from "./db";
 import { checkBundleBytes } from "./showcase-api";
 import { applyWorkspace, finishApply, RUNNER_VERSION, teardownSome, verifyShowcase, type ShowcaseWorkspaceReport } from "./showcase-runner";
 import { showcaseRunnerActor } from "./showcase-runner-actor";
+import { liveVersionDigest, recordShowcaseVersion } from "./showcase-versions";
 import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
 import type { ExpandedShowcase } from "@ziffr/showcase";
 import type { CompileContext } from "./showcase-compile";
@@ -57,7 +58,7 @@ async function bounded<T>(work: Promise<T>, ms: number): Promise<T> {
 }
 
 /** The stored file of a Showcase, checked again as `check` checks it: a file that no longer passes (a newer check) builds nothing. */
-async function storedFile(showcaseUuid: string): Promise<{ file: ExpandedShowcase; files: ReadonlyMap<string, Uint8Array>; digest: string }> {
+async function storedFile(showcaseUuid: string): Promise<{ file: ExpandedShowcase; files: ReadonlyMap<string, Uint8Array>; digest: string; bytes: Uint8Array; type: string }> {
   const { data, error } = await db().from("showcase_bundles").select("bytes, content_type, digest").eq("showcase_uuid", showcaseUuid).maybeSingle();
   if (error) throw new Error("The stored file could not be read.");
   if (!data) throw new ShowcaseRefused("This Showcase has no file to build from. Upload the Showcase File first.");
@@ -65,7 +66,7 @@ async function storedFile(showcaseUuid: string): Promise<{ file: ExpandedShowcas
   const bytes = new Uint8Array(Buffer.from(hex.startsWith("\\x") ? hex.slice(2) : hex, "hex"));
   const checked = checkBundleBytes(bytes, data.content_type as string);
   if (!checked.ok || !checked.expanded || !checked.files) throw new ShowcaseRefused("The stored file does not pass the check any more. Fix it and upload it again.");
-  return { file: checked.expanded, files: checked.files, digest: data.digest as string };
+  return { file: checked.expanded, files: checked.files, digest: data.digest as string, bytes, type: data.content_type as string };
 }
 
 /** "N of M requirements built" for a file with a brief: a requirement counts as built when the coverage map points at results
@@ -127,7 +128,7 @@ async function step(job: Claimed, opts: TickOptions, deadline: number): Promise<
     return { cursor: null, progress: { done: 1, total: 1, step: "Deleted" }, finished: { state: "done", report: { deleted: true } } };
   }
 
-  const { file, files, digest } = await storedFile(job.showcase_uuid);
+  const { file, files, digest, bytes, type } = await storedFile(job.showcase_uuid);
   const ctx: CompileContext = { now: new Date(`${cursor.day}T12:00:00Z`), readFile: (p) => files.get(p) };
   const n = file.workspaces.length;
   const extra = kind === "reset" ? 1 : 0;
@@ -167,6 +168,12 @@ async function step(job: Claimed, opts: TickOptions, deadline: number): Promise<
   await setShowcase(job.showcase_uuid, { state: "ready", built_digest: digest, build_day: cursor.day, runner_version: RUNNER_VERSION });
   const counts = { built: 0, rebuilt: 0, unchanged: 0 };
   for (const w of report.workspaces) counts[w.action]++;
+  // An apply of a file that is not the live Version's is a new Showcase Version; the same file again (a new day's rebuild) is not,
+  // and a reset is never one (spec 0102 decision 15).
+  if (kind === "apply" && (await liveVersionDigest(job.showcase_uuid)) !== digest) {
+    const { data: made } = await db().from("showcase_jobs").select("created_by").eq("id", job.job_id).maybeSingle();
+    await recordShowcaseVersion(actor, { showcaseUuid: job.showcase_uuid, digest, runnerVersion: RUNNER_VERSION, file, type, bytes, state: "live", result: { workspaces: counts, offers: report.offers }, by: (made?.created_by as string | null) ?? null });
+  }
   return { cursor: null, progress: { done: extra + n + 1, total: extra + n + 1, step: "Built" }, finished: { state: "done", report: { workspaces: counts, offers: report.offers, todo: report.todo.slice(0, 20).map((t) => clip(t, 300)), coverage: coverageLine(file, true) } } };
 }
 
@@ -191,6 +198,14 @@ export async function showcaseJobTick(opts: TickOptions = {}): Promise<TickResul
     const { data: held } = await mine().update({ state: "failed", error: words, finished_at: new Date().toISOString(), lease_until: null, lease_token: null, heartbeat_at: new Date().toISOString() }).eq("id", claimed.job_id).eq("lease_token", claimed.lease_token).select("id");
     // A Showcase whose build failed says so; one whose delete failed stays as it was. Only if this call still held the job.
     if ((held ?? []).length > 0 && (claimed.kind === "apply" || claimed.kind === "reset")) await db().from("showcases").update({ state: "failed" }).eq("id", claimed.showcase_uuid);
+    // A failed apply is kept in the history too, with its words (spec 0102 decision 15); the live Version stays as it was.
+    if ((held ?? []).length > 0 && claimed.kind === "apply") {
+      try {
+        const f = await storedFile(claimed.showcase_uuid);
+        const { data: made } = await db().from("showcase_jobs").select("created_by").eq("id", claimed.job_id).maybeSingle();
+        await recordShowcaseVersion(await showcaseRunnerActor(), { showcaseUuid: claimed.showcase_uuid, digest: f.digest, runnerVersion: RUNNER_VERSION, file: f.file, type: f.type, bytes: f.bytes, state: "failed", result: { error: words }, by: (made?.created_by as string | null) ?? null });
+      } catch { /* the history is a help; a failure to write it must not hide the build's own failure */ }
+    }
     return words;
   };
   const ms = opts.stepMs ?? STEP_MS;
