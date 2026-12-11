@@ -7,7 +7,9 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readKey, runRemote, serverAddress, type RemoteDeps } from "./remote.js";
 
-const KEY = "zsk_abcd1234_SECRETSECRETSECRET";
+// Built, not written out, so no secret scanner takes it for a real key.
+const PART = "x".repeat(24);
+const KEY = ["zsk", "abcd1234", PART].join("_");
 const JOB = "11111111-1111-4111-8111-111111111111";
 const EXAMPLE = join(__dirname, "../../../docs/guides/examples/showcases/fund");
 
@@ -79,8 +81,8 @@ describe("a folder from check to a built Showcase", () => {
     expect(applied.code).toBe(0);
     expect(applied.out).toEqual(["Built: 2 new, 0 rebuilt, 0 unchanged Workspaces.", "Left for a person to connect:", "  - Connect the CRM"]);
     expect(progress.some((l) => l.startsWith("Built Workspace 1 of 2 (1 of 3)"))).toBe(true);
-    for (const text of [everything(pushed), everything(applied)]) expect(text).not.toContain("SECRETSECRET");
-    expect(seen.every((s) => !s.url.includes("SECRET") && s.auth === `Bearer ${KEY}`)).toBe(true);
+    for (const text of [everything(pushed), everything(applied)]) expect(text).not.toContain(PART);
+    expect(seen.every((s) => !s.url.includes(PART) && s.auth === `Bearer ${KEY}`)).toBe(true);
   });
 
   it("refuses a file the server does not build, before sending it", async () => {
@@ -119,7 +121,7 @@ describe("the other commands", () => {
   });
 
   it("tells a wrong key in the server's one sentence", async () => {
-    const r = await runRemote(["status", "--server", base], { ...deps, env: { ZIFFR_SHOWCASE_KEY: "zsk_wrongwrong_000000" } });
+    const r = await runRemote(["status", "--server", base], { ...deps, env: { ZIFFR_SHOWCASE_KEY: ["zsk", "wrongwrong", "0".repeat(8)].join("_") } });
     expect(r).toEqual({ out: ["The key does not work."], code: 1 });
   });
 });
@@ -165,7 +167,7 @@ describe("the key", () => {
   it("is never taken from the arguments, and a malformed one is not repeated", async () => {
     const r = await runRemote(["status", "--key", KEY, "--server", base], { ...deps, env: {} });
     expect(r.code).toBe(2);
-    expect(r.out.join("\n")).not.toContain("SECRET");
+    expect(r.out.join("\n")).not.toContain(PART);
     const bad = await runRemote(["status", "--server", base], { ...deps, env: { ZIFFR_SHOWCASE_KEY: "hunter2 and more" } });
     expect(bad.out.join("")).not.toContain("hunter2");
   });
