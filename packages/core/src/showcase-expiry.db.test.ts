@@ -58,7 +58,13 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => {
   const actor = await showcaseRunnerActor();
-  for (const name of mine) { const id = await showcaseIdForRunner(A(), name).catch(() => null); if (id) await teardownShowcase(actor, id).catch(() => undefined); }
+  // Everything a test built, whichever Partner it belongs to: Workspaces and Organisations go through the teardown, the rest by id.
+  const { data: all } = await db().from("showcases").select("id, showcase_id").in("partner_id", [fx.A.id, fx.B.id]);
+  for (const s of all ?? []) {
+    await db().from("showcase_jobs").delete().eq("showcase_uuid", s.id as string);
+    await teardownShowcase(actor, s.showcase_id as string).catch(() => undefined);
+    for (const t of ["showcase_access_words", "showcase_visit_sessions", "showcase_visit_links"]) await db().from(t).delete().eq("showcase_id", s.showcase_id as string);
+  }
   for (const n of NAMES) { if (saved[n] === null) await db().from("installation_settings").delete().eq("name", n); else await db().from("installation_settings").upsert({ name: n, value: saved[n] }); }
   await fx.cleanup();
 }, 120_000);
