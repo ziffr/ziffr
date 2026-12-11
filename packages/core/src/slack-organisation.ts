@@ -8,6 +8,7 @@ import { Forbidden } from "./actor";
 import { db } from "./db";
 import { openSecretRotating, sealSecret, slackOrganisationContext } from "./secrets";
 import { isSealed, workspaceCipher } from "./workspace-keys";
+import { slackBotMayBeUsed } from "./slack-connection";
 import { isSlackId } from "./slack-people";
 import { organisationActor } from "./organisations";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -19,9 +20,18 @@ export type SlackOrganisationBot = { organisationId: string; teamId: string; app
  * token does not open. A token still sealed with its installing Workspace's key is sealed again under the Organisation
  * here, once, only if nobody changed it meanwhile; where that cannot be done the token is still used as it is. No
  * actor: the caller (a Slack event or send) has already decided who may ask. */
-export async function slackBotOfOrganisation(organisationId: string): Promise<SlackOrganisationBot | null> {
-  const { data } = await db().from("slack_installations").select("workspace_id, team_id, app_id, bot_user_id, bot_token, token_sealed_by, scopes").eq("organisation_id", organisationId).is("revoked_at", null).limit(1).maybeSingle();
-  if (!data) return null;
+export async function slackBotOfOrganisation(organisationId: string, teamId?: string): Promise<SlackOrganisationBot | null> {
+  // The Installation's implicit Organisation may hold one Slack team per Workspace, so "its" bot is not one: refused, the
+  // Workspace's own bot (slackBot) is the way there. Two active installs anywhere are refused too, never one picked.
+  const { data: org } = await db().from("organisations").select("implicit").eq("id", organisationId).maybeSingle();
+  if (!org || org.implicit) return null;
+  let q = db().from("slack_installations").select("workspace_id, team_id, app_id, bot_user_id, bot_token, token_sealed_by, scopes").eq("organisation_id", organisationId).is("revoked_at", null);
+  if (teamId !== undefined) q = q.eq("team_id", teamId);
+  const { data: rows } = await q.limit(2);
+  if (!rows || rows.length !== 1) return null;
+  const data = rows[0];
+  // The same gates as the Workspace's own bot, on the Workspace that installed it.
+  if (!(await slackBotMayBeUsed(data.workspace_id))) return null;
   let token: string | null = null;
   if (data.token_sealed_by === "organisation") {
     const opened = openSecretRotating(data.bot_token, slackOrganisationContext(organisationId));

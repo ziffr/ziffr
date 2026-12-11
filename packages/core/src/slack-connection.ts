@@ -209,11 +209,15 @@ export async function slackConnection(actor: Actor): Promise<SlackConnectionView
   return { enabled: (await slackOn()) && actor.workspaceId !== DEMO_WORKSPACE_ID, canManage, team: data ? (guest ? { name: "", connectedAt: "", customizes: null } : { name: data.team_name, connectedAt: data.installed_at, customizes: canCustomize(data.scopes) }) : null };
 }
 
+/** Whether a Workspace's Slack bot may be handed out at all: none for the demo, none while Slack is off, none for a
+ * Practice Workspace (spec 0063) unless Slack is switched on there. Where a message would then go is compared by whoever sends it. */
+export async function slackBotMayBeUsed(workspaceId: string): Promise<boolean> {
+  return workspaceId !== DEMO_WORKSPACE_ID && (await slackOn()) && (await wayOpen(workspaceId, "slack"));
+}
+
 /** The workspace's connected bot with its token, for the core's Slack code only. */
 export async function slackBot(workspaceId: string): Promise<SlackBot | null> {
-  // The one place a Workspace's bot is handed out: none for a Practice Workspace (spec 0063) unless Slack is switched on
-  // there. Where a message would then go is compared by whoever sends it.
-  if (workspaceId === DEMO_WORKSPACE_ID || !(await slackOn()) || !(await wayOpen(workspaceId, "slack"))) return null;
+  if (!(await slackBotMayBeUsed(workspaceId))) return null;
   const { data } = await db().from("slack_installations").select("team_id, app_id, bot_user_id, bot_token, scopes, organisation_id, token_sealed_by").eq("workspace_id", workspaceId).is("revoked_at", null).maybeSingle();
   if (!data) return null;
   let token: string | null;

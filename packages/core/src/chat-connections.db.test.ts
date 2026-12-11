@@ -8,6 +8,7 @@ import { chatWorkspacesOf, currentChatWorkspace, switchChatWorkspace } from "./c
 import { db } from "./db";
 import { openSecret, sealSecret, slackBotContext, slackOrganisationContext } from "./secrets";
 import { linkSlackAccount, mySlackAccountLink, slackBotOfOrganisation, slackOfOrganisation, unlinkSlackAccount } from "./slack-organisation";
+import { fakeSlack } from "./test/fake-slack";
 import { hostedInstallation, organisationIdOf, workspace } from "./test/db-fixtures";
 import { workspaceCipher } from "./workspace-keys";
 
@@ -17,8 +18,10 @@ afterAll(() => { if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; 
 const cleanups: (() => Promise<void>)[] = [];
 // Hosted, so each Workspace made here gets an Organisation of its own (a self-hosted one has a single implicit Organisation).
 let unhost: () => Promise<void>;
-beforeAll(async () => { unhost = await hostedInstallation(); });
-afterAll(async () => { await unhost(); });
+let slack: Awaited<ReturnType<typeof fakeSlack>>;
+// Slack is on for the tests, as the bot of an Organisation is only handed out where it is (the gates of slackBot).
+beforeAll(async () => { unhost = await hostedInstallation(); slack = await fakeSlack(); });
+afterAll(async () => { await slack.stop(); await unhost(); });
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 const team = () => `T${randomUUID().replace(/[^0-9a-f]/g, "").slice(0, 9).toUpperCase()}`;
 const slackUser = () => `U${randomUUID().replace(/[^0-9a-f]/g, "").slice(0, 9).toUpperCase()}`;
@@ -54,6 +57,31 @@ describe("the installation belongs to the Organisation", () => {
     // An installation cannot claim another Organisation than its Workspace's.
     const wrong = await db().from("slack_installations").update({ organisation_id: await organisationIdOf(other.id) }).eq("workspace_id", a.id);
     expect(wrong.error).not.toBeNull();
+    // An Organisation holding no Slack team yet would pass the one-team rule: only the belonging rule refuses this one.
+    const empty = await ws();
+    const alone = await db().from("slack_installations").update({ organisation_id: await organisationIdOf(empty.id) }).eq("workspace_id", a.id);
+    expect(alone.error?.message).toMatch(/belongs to the Organisation/);
+    // Nor by an update of the Organisation alone; the row is unchanged, and other changes still work.
+    expect((await db().from("slack_installations").select("organisation_id").eq("workspace_id", a.id).single()).data?.organisation_id).toBe(await organisationIdOf(a.id));
+    expect((await db().from("slack_installations").update({ team_name: "Renamed" }).eq("workspace_id", a.id)).error).toBeNull();
+  });
+
+  it("gives no bot of an Organisation with two active installs (implicit one) or while Slack is off", async () => {
+    const implicit = (await db().from("organisations").select("id").eq("implicit", true).limit(1).maybeSingle()).data?.id as string | undefined;
+    if (implicit) {
+      const ids: string[] = [];
+      for (let i = 0; i < 2; i++) { const id = randomUUID(); await db().from("workspaces").insert({ id, name: `Imp${i}`, organisation_id: implicit }).throwOnError(); ids.push(id); cleanups.push(async () => { await db().from("slack_installations").delete().eq("workspace_id", id); await db().from("workspaces").delete().eq("id", id); }); await install(id, team()); }
+      expect(await slackBotOfOrganisation(implicit)).toBeNull();
+    }
+    const a = await ws(); const t = team(); await install(a.id, t);
+    const org = await organisationIdOf(a.id);
+    expect((await slackBotOfOrganisation(org, t))?.teamId).toBe(t);
+    expect(await slackBotOfOrganisation(org, team())).toBeNull();
+    // Slack switched off (a gate of slackBot, reused): no bot, though the install is there.
+    await slack.stop();
+    expect(await slackBotOfOrganisation(org, t)).toBeNull();
+    slack = await fakeSlack();
+    await db().from("slack_installations").delete().eq("organisation_id", org);
   });
 
   it("seals the token again under the Organisation, and opens it nowhere else", async () => {

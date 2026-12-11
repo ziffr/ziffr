@@ -39,8 +39,9 @@ export async function chatWorkspacesOf(actor: Actor, place: ChatPlace): Promise<
   let organisationId: string | null = null;
   if (at.app === "slack") {
     // The Organisation that holds this Slack team now: no row, or a revoked one, means nobody may use it.
-    const { data: held } = await db().from("slack_installations").select("organisation_id").eq("team_id", at.teamKey).is("revoked_at", null).maybeSingle();
-    organisationId = (held?.organisation_id as string | undefined) ?? null;
+    // Exactly one holder, else nobody (a team held twice is never guessed at).
+    const { data: held } = await db().from("slack_installations").select("organisation_id").eq("team_id", at.teamKey).is("revoked_at", null).limit(2);
+    organisationId = held?.length === 1 ? (held[0].organisation_id as string) : null;
     if (!organisationId) return [];
   }
   let q = db().from("memberships").select("workspace_id, created_at, workspaces!inner(id, name, organisation_id)").eq("user_id", actor.personId).in("role", ["owner", "admin", "member", "guest"]).is("workspaces.importing_at", null).is("workspaces.closed_by_admin_at", null).neq("workspace_id", DEMO_WORKSPACE_ID);

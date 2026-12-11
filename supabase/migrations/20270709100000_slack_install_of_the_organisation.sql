@@ -42,7 +42,7 @@ begin
   if new.workspace_id is not null then
     select organisation_id into org from workspaces where id = new.workspace_id;
     if new.organisation_id is null then new.organisation_id := org;
-    elsif org is distinct from new.organisation_id and (tg_op = 'INSERT' or new.workspace_id is distinct from old.workspace_id) then
+    elsif org is distinct from new.organisation_id and (tg_op = 'INSERT' or new.organisation_id is distinct from old.organisation_id or new.workspace_id is distinct from old.workspace_id) then
       raise exception 'A Slack installation belongs to the Organisation of the Workspace it was made from.';
     end if;
   end if;
