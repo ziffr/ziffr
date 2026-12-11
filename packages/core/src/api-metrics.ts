@@ -10,7 +10,7 @@ import { ASK_NOTE } from "./ask-note";
 import { openWorkflowRow } from "./workflow-rows";
 import { cleanAllowedRange } from "./allowed-range";
 import { assertRangeOnForPeople, NOT_AVAILABLE_YET } from "./allowed-range-view";
-import { assertTargetSeriesInside, RANGE_CHANGED_WORDS } from "./allowed-range-check";
+import { assertTargetRangeInside, assertTargetSeriesInside, RANGE_CHANGED_WORDS } from "./allowed-range-check";
 import { assertScope, can, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { createDerivedMetric, setMetricFormula } from "./derived-metrics";
 import { describeMetric, toApi, type ApiFirstMessage, type ApiMetric, type ApiMetricDeletion, type ApiMetricDetail } from "./api";
@@ -169,6 +169,8 @@ export async function createMetricWithKey(actor: Actor | KeyActor, input: ApiMet
   assertOtherNames(input.other_names, input.name);
   if (input.formula !== undefined) return createDerivedWithKey(actor, creator, input, effects, tags);
   const range = rangeAsked(input);
+  // The targets are held against the range now, by the rule the update uses, so a refused range creates nothing and prompts nobody.
+  if (range) targetsInsideAsked(range, input.target_min, input.target_max);
   const sources = input.sources === undefined ? SOURCE_IDS : sourcesFrom(input.sources);
   const named = input.submitters ?? [];
   if (named.length) assertScope(actor, "metrics:edit");
@@ -348,6 +350,12 @@ const FORMAT_WORDS = ["number", "currency", "percent"];
 const PERIOD_WORDS = ["day", "week", "month", "quarter", "year"];
 const RULE_WORDS = ["reject", "overwrite", "add", "keep_both"];
 const POLARITY_WORDS = ["higher", "lower", "target"];
+
+/** Refuses, before the Metric exists, a Target Range that lies outside the range asked for (the rule of assertTargetRangeInside). */
+function targetsInsideAsked(range: { allowedMin?: number | null; allowedMax?: number | null }, from: unknown, to: unknown): void {
+  const num = (v: unknown) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+  try { assertTargetRangeInside({ min: range.allowedMin ?? null, max: range.allowedMax ?? null }, num(from), num(to)); } catch (e) { if (e instanceof Refused) throw new MetricChangeRefused(e.message); throw e; }
+}
 
 /** What a request says about the Allowed range, checked before anything is changed: refused while the range is off for people,
  * and when an end is not a finite number of reasonable size or the lowest is above the highest. The answer never names a number

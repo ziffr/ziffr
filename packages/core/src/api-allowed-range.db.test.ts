@@ -7,6 +7,7 @@ import { actorForKey, createAccessKey } from "./access-keys";
 import { createMetricWithKey, MetricChangeRefused, updateMetricWithKey } from "./api-metrics";
 import { getMetric } from "./api";
 import { db } from "./db";
+import { metricEffects } from "./metrics";
 import { share } from "./sharing";
 import { workspace } from "./test/db-fixtures";
 
@@ -70,6 +71,24 @@ describe("the Allowed range through the API", () => {
     const m = await createMetricWithKey(key, { name: "Signups", period: "month", polarity: "higher" });
     await expect(updateMetricWithKey(key, m.slug, { allowed_min: 5, allowed_max: 1 })).rejects.toBeInstanceOf(MetricChangeRefused);
     await expect(updateMetricWithKey(key, m.slug, { allowed_min: Number.POSITIVE_INFINITY })).rejects.toBeInstanceOf(MetricChangeRefused);
+  });
+
+  it("refuses a bad range on create before anything exists: no Metric, no Prompt", async () => {
+    state.on = true;
+    const { w, owner } = await setup();
+    const other = await w.person("member");
+    const key = await keyFor(w, owner, ["metrics:write", "metrics:read", "metrics:edit"]);
+    const count = async () => (await db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", w.id)).count;
+    const prompted = vi.fn(async () => false as const);
+    const effects = { ...metricEffects, promptSubmitter: prompted };
+    const before = await count();
+    const base = { name: "Signups", period: "month" as const, polarity: "higher" as const, submitters: [other] };
+    for (const bad of [{ target_min: 500, allowed_max: 100 }, { allowed_min: 5, allowed_max: 1 }, { allowed_min: Number.POSITIVE_INFINITY }, { target_max: 500, allowed_max: 100 }]) {
+      await expect(createMetricWithKey(key, { ...base, ...bad }, effects)).rejects.toBeInstanceOf(MetricChangeRefused);
+    }
+    await expect(createMetricWithKey(key, { ...base, formula: "1+1", submitters: undefined, allowed_max: 100 }, effects)).rejects.toBeInstanceOf(MetricChangeRefused);
+    expect(await count()).toBe(before);
+    expect(prompted).not.toHaveBeenCalled();
   });
 
   it("is not set by another member, even an Editor", async () => {
