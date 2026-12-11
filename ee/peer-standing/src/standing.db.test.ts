@@ -21,7 +21,7 @@ async function team() {
   const guest = await w.person("guest");
   return { owner, actors: { owner: w.actor(owner), guest: w.actor(guest) } };
 }
-const peers = (values: number[]): PeerInput[] => values.map((v, i) => ({ id: `m${i}`, name: `Peer ${i}`, value: v, unit: "%", polarity: "higher", period: "2026-Q3" }));
+const peers = (values: number[]): PeerInput[] => values.map((v, i) => ({ id: `m${i}`, name: `Peer ${i}`, value: v, unit: "%", format: "percent", polarity: "higher", period: "2026-Q3" }));
 
 describe("the Method behind the gate", () => {
   it("works out 3 peers for anyone with the free taste, and refuses 4 before any number is worked out", async () => {

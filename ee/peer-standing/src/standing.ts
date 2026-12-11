@@ -1,7 +1,7 @@
 // Peer standing (spec 0097, ticket 1; GLOSSARY: Peer standing, Method, Metric, Polarity): the Method `standing`, "Where does each
 // stand?". Given the peers' values for one period it works out the middle (median), the middle half (first to third quartile),
-// the lowest and the highest, and each peer's place, best first. Pure and exact: the quartile is the built-in Extension
-// `ziffr/quantile` (Hyndman and Fan's type 7, position (n - 1) * p, worked out on the values' text), called as `usualRange` does.
+// the lowest and the highest, and each peer's place, best first. Pure; the quartile is the built-in Extension
+// `ziffr/quantile` (Hyndman and Fan's type 7, position (n - 1) * p, worked out on the values' text), called as `usualRange` does. The quartiles are exact; the far-off caution is ordinary arithmetic, so values beyond 1e300 in size are refused.
 //
 // Visibility (AGENTS.md rule 3): this module reads nothing. The caller hands it only values the person may see, and it returns only
 // each peer's name, value and place, never a Metric's inputs, formula or slug. It stores nothing. The wording and the chart are
@@ -11,7 +11,7 @@
 // distinct peers the gate counted, so the count that was checked and the numbers that are shown cannot differ.
 import type { Actor } from "@ziffr/core/actor";
 import { builtInMethod } from "@ziffr/core/extensions";
-import type { Polarity } from "@ziffr/core/types";
+import type { Format, Polarity } from "@ziffr/core/types";
 import { gatePeerStanding } from "./gate";
 import { PEER_STANDING_MIN_PEERS } from "./peer-allowance";
 
@@ -23,9 +23,9 @@ const FAR_OFF_MADS = 4;
 const FAR_OFF_AT_MOST = 3;
 
 /** One peer for one period: the Metric's id and name, its value (null: no final value in the period), unit, polarity and period. */
-export type PeerInput = { id: string; name: string; value: number | null; unit: string; polarity: Polarity; period: string };
+export type PeerInput = { id: string; name: string; value: number | null; unit: string; format: Format; polarity: Polarity; period: string };
 
-/** One peer in the answer: name, value and place only (1 is best). A peer with no value has no place; peers with the same value share one. */
+/** One peer in the answer: name, value and place only (1 is best); the id is the caller's own handle to join the answer back to its pick, and must be dropped before anything reaches a Guest, a View Link or a Part B (an `offered:<id>` never leaves). A peer with no value has no place; peers with the same value share one. */
 export type PeerPlace = { id: string; name: string; value: number | null; place: number | null; tied: boolean };
 
 /** A peer far from the rest, with the middle worked out without it (and without any further far-off peer, up to 3 in all). */
@@ -75,9 +75,11 @@ function farOffOf(valued: { id: string; name: string; value: number }[], middle:
 }
 
 /** The standing of already gated peers (distinct ids) in one period: a refusal in words, or the numbers. Pure. */
-export function standingOf(peers: readonly PeerInput[]): StandingResult | StandingRefusal {
+export function peerStandingOf(peers: readonly PeerInput[]): StandingResult | StandingRefusal {
   const refuse = (reason: string): StandingRefusal => ({ kind: "refusal", reason });
   if (peers.some((p) => p.value !== null && !Number.isFinite(p.value))) return refuse("A value is not a number, so nothing is worked out.");
+  if (peers.some((p) => p.value !== null && Math.abs(p.value) > 1e300)) return refuse("A value is too large to work with, so nothing is worked out.");
+  if (new Set(peers.map((p) => p.format)).size > 1) return refuse("These Metrics are not shown the same way (number, currency or percent). Pick Metrics that are.");
   if (new Set(peers.map((p) => p.unit)).size > 1) return refuse("These Metrics are not in one unit. Pick Metrics that measure the same thing in the same unit.");
   if (new Set(peers.map((p) => p.period)).size > 1) return refuse("These Metrics are not for the same period. Pick one period they share.");
   if (new Set(peers.map((p) => p.polarity)).size > 1) return refuse("These Metrics do not agree on which side is better. Pick Metrics where higher is better, or all where lower is better.");
@@ -125,5 +127,5 @@ export async function peerStanding(actor: Actor, peers: readonly PeerInput[]): P
   const gated = await gatePeerStanding(actor, peers.map((p) => p.id));
   const first = new Map<string, PeerInput>();
   for (const p of peers) if (!first.has(p.id)) first.set(p.id, p);
-  return standingOf(gated.peers.map((id) => first.get(id)!));
+  return peerStandingOf(gated.peers.map((id) => first.get(id)!));
 }
