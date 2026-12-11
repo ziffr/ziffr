@@ -107,13 +107,17 @@ const HOSTILE: [string, string, string, Where][] = [
   ["a formula naming an entry not in the Pack", withContents({ metrics: [{ key: "arpa", metric: { ...METRIC, formula: "{revenue} / 2" } }] }), "{revenue} is not a Metric Catalog entry of this Pack", '"formula"'],
   ["a formula naming itself", withContents({ metrics: [{ key: "arpa", metric: { ...METRIC, formula: "{arpa} + 1" } }] }), "{arpa} is this entry itself", '"formula"'],
   ["a formula of a Derived Metric", withContents({ metrics: [{ key: "a", metric: METRIC }, { key: "b", metric: { ...METRIC, formula: "{a} * 2" } }, { key: "c", metric: { ...METRIC, formula: "{b} * 2" } }] }), "is a Derived Metric itself", '"formula": "{b} * 2"'],
-  ["a formula over another period", withContents({ metrics: [{ key: "a", metric: { ...METRIC, period: "week" } }, { key: "b", metric: { ...METRIC, formula: "{a} * 2" } }] }), "Its inputs are counted by week, it by month", '"formula"'],
+  ["a formula over a shorter period than its inputs", withContents({ metrics: [{ key: "a", metric: { ...METRIC, period: "quarter" } }, { key: "b", metric: { ...METRIC, formula: "{a} * 2" } }] }), "Its inputs are counted by quarter, it by month. An entry cannot be split into shorter periods", '"formula"'],
 ];
 
 /** The line a `Where` names: the line of the first place the text is found. */
 const lineOf = (file: string, where: Where) => (where === null ? null : file.slice(0, file.indexOf(where)).split("\n").length);
 
 describe("the Pack format", () => {
+  it("accepts a formula over a shorter period of its inputs, as the new-Metric form does (spec 0108)", () => {
+    const res = checkPack(text(withContents({ metrics: [{ key: "a", metric: { ...METRIC, period: "week" } }, { key: "b", metric: { ...METRIC, formula: "{a} * 2" } }] })));
+    expect(res.ok ? [] : res.problems.map((p) => p.message)).not.toContainEqual(expect.stringContaining("counted by"));
+  });
   it("passes a Pack with an item of every kind, naming each other", () => {
     const res = checkPack(text(PACK));
     expect(res.ok ? [] : res.problems).toEqual([]);

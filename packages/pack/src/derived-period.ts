@@ -34,7 +34,7 @@ export function derivedPeriodProblem(own: string, used: PeriodInput[], readsPrev
     // A formula that reaches back is never combined into longer periods, so an input without an Aggregation is fine.
     return checkSame && none.length && !readsPrevious ? `${names(none)}: set ${none.length === 1 ? "it" : "them"} to sum, average or last value, so this ${noun} can be combined into longer periods.` : null;
   }
-  if (splitsInputs(own, p)) return `Its inputs are counted by ${p}, it by ${own}. A ${noun} cannot be split into shorter periods: give it the period of its inputs or a longer one.`;
+  if (splitsInputs(own, p)) return `Its inputs are counted by ${p}, it by ${own}. ${noun === "entry" ? "An entry" : "A Metric"} cannot be split into shorter periods: give it the period of its inputs or a longer one.`;
   if (readsPrevious) return `Its inputs are counted by ${p}, it by ${own}: it cannot reach back to the previous period (prev or change) as well. Give it the period of its inputs, or take prev and change out.`;
   return none.length ? `${names(none)}, so it cannot be combined into a ${own}: set ${none.length === 1 ? "it" : "them"} to sum, average or last value.` : null;
 }

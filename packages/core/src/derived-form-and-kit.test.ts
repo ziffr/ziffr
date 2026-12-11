@@ -26,6 +26,6 @@ describe("the form and the starter kit check", () => {
     const kit = checkPackFormula(c.formula, entries, { key: "x", period: c.own });
     expect(kit === null).toBe(form === null);
     // The same words, only the noun differs ("Metric" in the app, "entry" in a starter kit).
-    expect(kit?.replace(/entry/g, "Metric") ?? null).toBe(form);
+    expect(kit?.replace(/An entry/g, "A Metric").replace(/entry/g, "Metric") ?? null).toBe(form);
   });
 });
