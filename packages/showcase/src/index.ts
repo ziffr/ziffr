@@ -6,6 +6,7 @@ export { checkShowcase, checkShowcaseText, type CheckOptions, type CheckResult, 
 export { expandLoops, type Origin } from "./expand.js";
 export { explain, metaLine } from "./explain.js";
 export { handover } from "./handover.js";
+export { handoverHtml } from "./handover-html.js";
 export { generate, hashSeed, random, valueFacts, type SeriesSpec, type ValueFacts } from "./generate.js";
 export { ShowcaseFileSchema, isOfferedRef, showcaseJsonSchema, widgetMetricNames, type ExpandedShowcase, type ShowcaseFile, type ShowcaseMetric, type ShowcaseTheme, type ShowcaseWorkspace } from "./format.js";
 export { defaultOwner, metricOwner, resolveShares, type ResolvedShare } from "./owners.js";
