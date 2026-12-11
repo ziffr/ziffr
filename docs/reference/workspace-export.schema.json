@@ -219,7 +219,7 @@
         },
         "metric": {
           "type": "object",
-          "description": "A ziffr.metric/1 or ziffr.metric/2 document, checked by its schema with the text rules of the app instead of the Pack's: any text without control or direction characters, a description and a Calculation Note of up to 2000 characters each and Target bounds up to 10^15."
+          "description": "A ziffr.metric/1, ziffr.metric/2 or ziffr.metric/3 document, checked by its schema with the text rules of the app instead of the Pack's: any text without control or direction characters, a description and a Calculation Note of up to 2000 characters each and Target bounds up to 10^15."
         },
         "otherNames": {
           "type": "array",
@@ -260,6 +260,18 @@
             "description": "the label of the people who send its values of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
           },
           "description": "The labels of the people who send its values."
+        },
+        "allowedMin": {
+          "type": "number",
+          "minimum": -1000000000000000,
+          "maximum": 1000000000000000,
+          "description": "The lowest value the Metric can hold (its Allowed range), as a number of at most 10^15 either way. Left out when it has none; a Derived Metric has none. A restore does not check the values against it."
+        },
+        "allowedMax": {
+          "type": "number",
+          "minimum": -1000000000000000,
+          "maximum": 1000000000000000,
+          "description": "The highest value the Metric can hold (its Allowed range); not below the lowest. Left out when it has none."
         }
       },
       "required": [

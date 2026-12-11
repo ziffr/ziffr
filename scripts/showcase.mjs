@@ -10,9 +10,13 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 
-if (["apply", "reset", "teardown", "verify", "signin", "word", "words", "revoke-word", "run", "gate", "doctor"].includes(args[0] ?? "")) {
+// apply, reset, teardown and verify build on this machine (local mode) only with --as or --local; otherwise they are the remote commands
+// of the package (a Showcase Key against a Showcase service) and fall through to it below.
+const REMOTE_TOO = ["apply", "reset", "teardown", "verify"];
+const local = args.includes("--local") || args.includes("--as");
+if (["signin", "word", "words", "revoke-word", "run", "gate", "doctor"].includes(args[0] ?? "") || (REMOTE_TOO.includes(args[0] ?? "") && local)) {
   const isGate = args[0] === "gate" || (args[0] === "run" && args.includes("--conformance"));
-  const runnerArgs = args[0] === "gate" ? ["run", ...args.slice(1)] : args.filter((a) => a !== "--conformance");
+  const runnerArgs = (args[0] === "gate" ? ["run", ...args.slice(1)] : args).filter((a) => a !== "--conformance" && a !== "--local");
   const { createServer } = await import("vite");
   const server = await createServer({
     root, configFile: false, appType: "custom", logLevel: "error",

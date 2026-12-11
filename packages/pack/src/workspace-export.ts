@@ -100,7 +100,9 @@ export type ThemeRecord = { kind: "theme"; id: string; theme: ThemeFile };
 export type PersonRecord = { kind: "person"; id: string; name: string; email: string; role: "admin" | "member" | "guest"; groups?: string[] };
 /** A Metric: its Description as the Metric file format, its key (how formulas name it), Other Names, Tags, owner and
  * Submitters. */
-export type MetricRecord = { kind: "metric"; id: string; key: string; metric: MetricFile; otherNames?: string[]; tags?: string[]; owner?: string; submitters?: string[] };
+export type MetricRecord = { kind: "metric"; id: string; key: string; metric: MetricFile; otherNames?: string[]; tags?: string[]; owner?: string; submitters?: string[];
+  /** The Metric's Allowed range, the lowest and the highest value it can hold (spec 0107); each optional, both left out when it has none. A Derived Metric has none. */
+  allowedMin?: number; allowedMax?: number };
 /** What makes a Metric of this file a Total (GLOSSARY: Total): the Metrics of the file it adds up, each from the first
  * period it counts in and, once it has left, up to its last, and where its target comes from. `open` says its owner had
  * opened it to people who do not see every one of them; an import leaves it closed. */
@@ -226,11 +228,13 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
     record("metric", "A Metric: its Description, Other Names, Tags, owner and Submitters. Its values are separate records.", {
       id: id("this Metric"),
       key: itemKey("the Metric's key, which a Derived Metric's formula names as {key}: lower-case letters, digits and dashes, unique in the file"),
-      metric: { type: "object", description: "A ziffr.metric/1 or ziffr.metric/2 document, checked by its schema with the text rules of the app instead of the Pack's: any text without control or direction characters, a description and a Calculation Note of up to 2000 characters each and Target bounds up to 10^15." },
+      metric: { type: "object", description: "A ziffr.metric/1, ziffr.metric/2 or ziffr.metric/3 document, checked by its schema with the text rules of the app instead of the Pack's: any text without control or direction characters, a description and a Calculation Note of up to 2000 characters each and Target bounds up to 10^15." },
       otherNames: { type: "array", maxItems: L.otherNames, items: { ...appText(L.otherName), minLength: 1 }, description: "The Metric's Other Names, the other words it is known by. A file with such a record is read by a Ziffr that knows Other Names." },
       tags: { type: "array", maxItems: L.tags, items: { ...appText(L.tag), minLength: 1 }, description: "The Tags put on the Metric." },
       owner: ref("the person who owns it"),
       submitters: refs("the people who send its values", L.submitters),
+      allowedMin: number("The lowest value the Metric can hold (its Allowed range), as a number of at most 10^15 either way. Left out when it has none; a Derived Metric has none. A restore does not check the values against it."),
+      allowedMax: number("The highest value the Metric can hold (its Allowed range); not below the lowest. Left out when it has none."),
     }, ["id", "key", "metric"]),
     record("total", "What makes a Metric of the file a Total, a sum over a list of Metrics: its record then has no formula. A file with such a record is read by a Ziffr that knows Totals.", {
       metric: ref("the Metric that is the Total"),
@@ -490,6 +494,9 @@ export class WorkspaceExportChecker {
         this.metrics.set(r.id, { key: r.key, period: m.period, line: this.n, derived: m.formula !== undefined, adds: [m.period, m.aggregation, m.unit ?? "", m.valueFormat ?? "number"].join("\u0000"), aggregation: m.aggregation });
         this.metricEntries.set(r.id, { entry: { key: r.key, name: m.name, period: m.period, aggregation: m.aggregation, derived: m.formula !== undefined }, formula: m.formula, line: this.n });
         if (r.owner !== undefined) known("person", r.owner, "owner");
+        // The Allowed range (spec 0107): the same finite, bounded numbers as a Target, the lowest not above the highest, none on a Derived Metric.
+        if (r.allowedMin !== undefined && r.allowedMax !== undefined && r.allowedMin > r.allowedMax) at("allowedMin", "is above allowedMax: the lowest allowed cannot be above the highest allowed.");
+        if ((r.allowedMin !== undefined || r.allowedMax !== undefined) && m.formula !== undefined) at("allowedMin", "a Derived Metric has no allowed range: nobody sends it values.");
         r.submitters?.forEach((p, i) => known("person", p, `submitters[${i}]`));
         distinct("submitters", r.submitters ?? [], "person");
         distinct("tags", r.tags ?? [], "Tag");
