@@ -280,6 +280,37 @@ describe("excel-feed.json: from the rows of an Excel table to plain rows", () =>
   });
 });
 
+describe("shopify-feed.json: from orders and a customer count to three figures", () => {
+  const wf = load("shopify-feed.json");
+  const settings = (o: Param = {}) => ({ ziffrUrl: "https://z.example", shopName: "my-shop", ordersMetric: "orders", revenueMetric: "revenue", customersMetric: "new-customers", allOrders: "yes", ...o });
+  const order = (amount: string, extra: Param = {}, currencyCode = "EUR") => ({ test: false, cancelledAt: null, currentTotalPriceSet: { shopMoney: { amount, currencyCode } }, ...extra });
+  const page = (nodes: Param[], hasNextPage = false) => ({ json: { data: { orders: { pageInfo: { hasNextPage, endCursor: "c" }, nodes } } } });
+  const count = (n: unknown, precision = "EXACT") => [{ json: { data: { customersCount: { count: n, precision } } } }];
+  const run = (s: Param, orders: { json: Param }[], customers: { json: Param }[] = count(4)) => shaped(wf, { nodes: { Settings: [{ json: s }], "Read orders": orders, "Count new customers": customers } }, []).then((x) => x[0].json as { items: Param[]; key: string });
+
+  it("only reads: two POST queries to the shop's own address, no mutation, the token in n8n's credential", () => {
+    const reads = wf.nodes.filter((n) => n.name === "Read orders" || n.name === "Count new customers");
+    expect(reads.length).toBe(2);
+    for (const n of reads) {
+      expect(JSON.stringify(n.parameters)).not.toMatch(/mutation/i);
+      expect(String(n.parameters.url)).toContain(".myshopify.com/admin/api/");
+      expect(n.parameters).toMatchObject({ authentication: "genericCredentialType", genericAuthType: "httpHeaderAuth" });
+    }
+    expect((reads[1] as unknown as { executeOnce?: boolean }).executeOnce).toBe(true);
+    expect(JSON.stringify(wf)).not.toMatch(/shpat_[A-Za-z0-9]{8,}/);
+  });
+  it("counts real orders over every page, adds the current totals, and takes the customer count", async () => {
+    const out = await run(settings(), [page([order("10.10"), order("5.20")], true), page([order("1.00"), order("99", { test: true }), order("50", { cancelledAt: "2025-10-03T00:00:00Z" })])]);
+    expect(out.items).toEqual([{ metric: "orders", period: "2025-10-01", value: 3 }, { metric: "revenue", period: "2025-10-01", value: 16.3 }, { metric: "new-customers", period: "2025-10-01", value: 4 }]);
+  });
+  it("sends no figure rather than a wrong one: more pages, two currencies, a graphql error or an inexact count", async () => {
+    await expect(run(settings(), [page([order("1")], true)])).rejects.toThrow(/more orders/);
+    await expect(run(settings(), [page([order("1"), order("1", {}, "USD")])])).rejects.toThrow(/more than one shop currency/);
+    await expect(run(settings(), [{ json: { errors: [{ message: "Access denied" }] } }])).rejects.toThrow(/Access denied/);
+    await expect(run(settings(), [page([order("1")])], count(10000, "AT_LEAST"))).rejects.toThrow(/exact count/);
+  });
+});
+
 describe("bigquery-feed.json and snowflake-feed.json: the rows of one query", () => {
   const SETUP = { bigquery: ["n8n-nodes-base.googleBigQuery", "sqlQuery", "googleBigQueryOAuth2Api"], snowflake: ["n8n-nodes-base.snowflake", "query", "snowflake"] } as const;
   for (const [id, [type, field, cred]] of Object.entries(SETUP)) {
@@ -467,6 +498,14 @@ describe("every Feed template meets the same contract", () => {
         Settings: [{ json: { mrrMetric: "m-a", customersMetric: "m-b", churnedMetric: "", currency: "eur" } }],
         "Read current subscriptions": [{ json: { data: [{ status: "active", customer: "c1", items: { data: [{ price: { unit_amount: 1000, currency: "eur", recurring: { interval: "month", interval_count: 1 } } }] } }], has_more: false } }],
         "Read cancelled subscriptions": [{ json: { data: [], has_more: false } }],
+      },
+      past: "2025-10-01",
+    },
+    shopify: {
+      nodes: {
+        Settings: [{ json: { ordersMetric: "m-a", revenueMetric: "m-b", customersMetric: "", allOrders: "yes" } }],
+        "Read orders": [{ json: { data: { orders: { pageInfo: { hasNextPage: false }, nodes: [{ test: false, cancelledAt: null, currentTotalPriceSet: { shopMoney: { amount: "10.50", currencyCode: "EUR" } } }] } } } }],
+        "Count new customers": [{ json: { data: { customersCount: { count: 3, precision: "EXACT" } } } }],
       },
       past: "2025-10-01",
     },

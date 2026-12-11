@@ -11,6 +11,7 @@
 import sheetsFeed from "../../../docs/automations/google-sheets-feed.json";
 import excelFeed from "../../../docs/automations/excel-feed.json";
 import stripeFeed from "../../../docs/automations/stripe-feed.json";
+import shopifyFeed from "../../../docs/automations/shopify-feed.json";
 import hubspotFeed from "../../../docs/automations/hubspot-feed.json";
 import bigqueryFeed from "../../../docs/automations/bigquery-feed.json";
 import snowflakeFeed from "../../../docs/automations/snowflake-feed.json";
@@ -36,6 +37,7 @@ const WORKFLOWS: Record<string, Workflow> = {
   "google-sheets-feed.json": sheetsFeed as unknown as Workflow,
   "excel-feed.json": excelFeed as unknown as Workflow,
   "stripe-feed.json": stripeFeed as unknown as Workflow,
+  "shopify-feed.json": shopifyFeed as unknown as Workflow,
   "hubspot-feed.json": hubspotFeed as unknown as Workflow,
   "bigquery-feed.json": bigqueryFeed as unknown as Workflow,
   "snowflake-feed.json": snowflakeFeed as unknown as Workflow,
