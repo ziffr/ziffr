@@ -8,6 +8,8 @@ import { useActionState, useRef, useState } from "react";
 import { createDerivedMetric } from "@/app/actions";
 import type { ActionError } from "@/lib/action-error";
 import type { FormulaChoice } from "@ziffr/core/derived-metrics";
+import { combineWords, derivedPeriodProblem, splitsInputs } from "@ziffr/pack/derived-period";
+import { formulaKeys } from "@ziffr/pack/formula-check";
 import { POLARITY_LABEL } from "@ziffr/core/format";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
 import type { Period, Polarity } from "@ziffr/core/types";
@@ -41,6 +43,14 @@ export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
   const box = useRef<HTMLInputElement>(null);
   // A function chosen: the next Metric picked goes inside it, as change({slug}).
   const [wrap, setWrap] = useState<Wrap | null>(null);
+  const [period, setPeriod] = useState("");
+  // The Metrics the formula names (formulaKeys is the starter kit check's reader too) and, with the one shared period
+  // rule, what the chosen period would mean for them: the same words the core refuses with.
+  const used = formulaKeys(formula).flatMap((k) => choices.find((c) => c.slug === k) ?? []);
+  const inputsPeriod = used.length && used.every((c) => c.period === used[0].period) ? used[0].period : null;
+  const own = period || inputsPeriod || "";
+  const problem = own && used.length ? derivedPeriodProblem(own, used, /\b(?:prev|change)\s*\(/.test(formula)) : null;
+  const longerPeriod = !!inputsPeriod && !!period && period !== inputsPeriod && !problem;
   // Inserted where the cursor stands, so a formula is built by clicking and typing the signs between.
   const insert = (text: string) => {
     const el = box.current;
@@ -127,9 +137,10 @@ export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
             </div>
             <div>
               <Label htmlFor="derived-period" className="mb-1.5 block">Period</Label>
-              <NativeSelect id="derived-period" name="period" defaultValue="" className="w-full">
+              <NativeSelect id="derived-period" name="period" value={period} onChange={(e) => setPeriod(e.target.value)} className="w-full" aria-describedby="derived-period-help">
                 <option value="">Same as its Metrics</option>
-                {(Object.keys(PERIOD_LABEL) as Period[]).map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}
+                {/* Only the period of its Metrics or a longer one: a shorter one is refused. */}
+                {(Object.keys(PERIOD_LABEL) as Period[]).filter((p) => !inputsPeriod || !splitsInputs(p, inputsPeriod)).map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}
               </NativeSelect>
             </div>
             <div>
@@ -138,6 +149,17 @@ export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
                 {(Object.keys(POLARITY_LABEL) as Polarity[]).map((p) => <option key={p} value={p}>{POLARITY_LABEL[p]}</option>)}
               </NativeSelect>
             </div>
+          </div>
+          <div id="derived-period-help" aria-live="polite" className="mt-4 space-y-1 text-sm">
+            {problem ? <p role="status" className="text-destructive">{problem}</p> : longerPeriod && (
+              <>
+                <p>Each value is worked out for a whole {own}, from the values of its {inputsPeriod}s. A {own} that is not over yet has no value.</p>
+                <ul className="list-disc pl-5 text-muted-foreground">
+                  {used.map((c) => <li key={c.slug}>{c.name}: {combineWords(c.aggregation)}</li>)}
+                </ul>
+                <p className="text-xs text-muted-foreground">Each Metric is combined the way its own Aggregation says. To change that, change it on the Metric.</p>
+              </>
+            )}
           </div>
         </section>
       </div>
