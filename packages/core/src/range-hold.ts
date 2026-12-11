@@ -80,7 +80,7 @@ async function valueMark(metricId: number, period: string): Promise<string> {
 }
 
 /** The number the period's latest value has now, for the task to show; null when it cannot be read as a number. */
-async function currentValue(ws: string, metricId: number, period: string): Promise<number | null> {
+export async function currentValue(ws: string, metricId: number, period: string): Promise<number | null> {
   const { data } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
   const [latest] = (await openRows("observations", ws, (data ?? []) as Record<string, unknown>[])) as { value: number | null }[];
   return latest && typeof latest.value === "number" ? latest.value : null;
