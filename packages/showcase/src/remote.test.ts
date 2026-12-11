@@ -17,6 +17,10 @@ let seen: { method: string; url: string; auth: string | undefined; body: Buffer 
 let formats: string[];
 let polls: number;
 let made: boolean;
+let linkAnswer: string | undefined;
+let evilReport: boolean;
+let evilMistake: boolean;
+const ESC = "\u001b[31mX\u001b]0;pwn\u0007";
 let deps: RemoteDeps;
 let progress: string[];
 
@@ -24,7 +28,7 @@ const json = (res: import("node:http").ServerResponse, status: number, body: unk
 const read = (req: IncomingMessage) => new Promise<Buffer>((r) => { const c: Buffer[] = []; req.on("data", (d) => c.push(d)); req.on("end", () => r(Buffer.concat(c))); });
 
 beforeEach(async () => {
-  seen = []; formats = ["ziffr.showcase/1"]; polls = 0; made = false; progress = [];
+  seen = []; formats = ["ziffr.showcase/1"]; polls = 0; made = false; linkAnswer = undefined; evilReport = false; evilMistake = false; progress = [];
   server = createServer(async (req, res) => {
     const body = await read(req);
     seen.push({ method: req.method!, url: req.url!, auth: req.headers.authorization, body });
@@ -33,6 +37,8 @@ beforeEach(async () => {
     if (u === "/api/showcase/v1/status") return json(res, 200, { formats, runnerVersion: 3, partner: { name: "Acme Consulting", slug: "acme" }, quota: { used: 1, max: 10 } });
     if (u === "/api/showcase/v1/showcases" && req.method === "POST") { made = true; return json(res, 201, { showcase: { name: "demo" } }); }
     if (u === "/api/showcase/v1/showcases/demo" && req.method === "GET") return made ? json(res, 200, { showcase: {} }) : json(res, 404, { error: { code: "not_found", message: "No such Showcase." } });
+    if (u === "/api/showcase/v1/showcases/demo/links" && linkAnswer !== undefined) return json(res, 200, { link: linkAnswer });
+    if (u === "/api/showcase/v1/showcases/demo" && req.method === "PUT" && evilMistake) return json(res, 422, { ok: false, errors: [{ message: ESC, fix: ESC }], mistakes: [{ path: ESC, message: ESC, fix: ESC, line: ESC, allowed: [ESC], limit: ESC, didYouMean: ESC, extra: ESC }] });
     if (u === "/api/showcase/v1/showcases/demo" && req.method === "PUT") return json(res, 201, { status: "stored", digest: req.headers["x-showcase-digest"], workspaces: 2 });
     if (u === "/api/showcase/v1/showcases/demo/apply") return json(res, 202, { job: { id: JOB, kind: "apply", state: "queued" } });
     if (u === "/api/showcase/v1/showcases/demo/verify") return json(res, 202, { job: { id: JOB, kind: "verify", state: "queued" } });
@@ -43,7 +49,7 @@ beforeEach(async () => {
       const last = [...seen].reverse().find((s) => s.method !== "GET")!;
       const kind = last.url.endsWith("/verify") ? "verify" : last.method === "DELETE" ? "delete" : "apply";
       if (polls === 1) return json(res, 200, { job: { id: JOB, kind, state: "running", progress: { done: 1, total: 3, step: "Built Workspace 1 of 2" } } });
-      const report = kind === "verify" ? { ok: true, total: 40 } : kind === "delete" ? { deleted: true } : { workspaces: { built: 2, rebuilt: 0, unchanged: 0 }, todo: ["Connect the CRM"] };
+      const report = evilReport ? { workspaces: { built: ESC, rebuilt: ESC, unchanged: ESC }, todo: [ESC] } : kind === "verify" ? { ok: true, total: 40 } : kind === "delete" ? { deleted: true } : { workspaces: { built: 2, rebuilt: 0, unchanged: 0 }, todo: ["Connect the CRM"] };
       return json(res, 200, { job: { id: JOB, kind, state: "done", progress: { done: 3, total: 3, step: "Built" }, report } });
     }
     res.writeHead(404); res.end();
@@ -115,6 +121,32 @@ describe("the other commands", () => {
   it("tells a wrong key in the server's one sentence", async () => {
     const r = await runRemote(["status", "--server", base], { ...deps, env: { ZIFFR_SHOWCASE_KEY: "zsk_wrongwrong_000000" } });
     expect(r).toEqual({ out: ["The key does not work."], code: 1 });
+  });
+});
+
+describe("text from the server", () => {
+  const clean = (text: string) => expect(text).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/);
+  it("is cleaned in counts, to-dos and mistakes", async () => {
+    evilReport = true;
+    const applied = await go("apply", "demo");
+    clean(applied.out.join("\n"));
+    expect(applied.out[0]).toBe("Built: 0 new, 0 rebuilt, 0 unchanged Workspaces.");
+    evilMistake = true; made = true;
+    const folder = mkdtempSync(join(tmpdir(), "sc-"));
+    cpSync(EXAMPLE, folder, { recursive: true });
+    const pushed = await go("push", "demo", folder);
+    expect(pushed.code).toBe(1);
+    clean(pushed.out.join("\n"));
+  });
+
+  it("makes a link only of a plain address on the server's own origin", async () => {
+    for (const bad of [`${base}/x${ESC}`, "https://evil.example.com/x", "javascript:alert(1)", "not a link"]) {
+      linkAnswer = bad;
+      expect(await go("link", "demo", "anna")).toEqual({ out: ["The server did not send a link."], code: 1 });
+    }
+    linkAnswer = `${base}/visit/abc`;
+    const r = await go("link", "demo", "anna");
+    expect(r.out[1]).toBe(`${base}/visit/abc`);
   });
 });
 

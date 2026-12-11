@@ -207,7 +207,10 @@ function serverMistakes(body: Record<string, unknown>): string[] {
   for (const e of errors) out.push(`  ${plain(e.message)}`, `  Fix: ${plain(e.fix)}`);
   const mistakes = Array.isArray(body.mistakes) ? (body.mistakes as CheckResult["mistakes"]) : [];
   if (mistakes.length) {
-    const clean = mistakes.slice(0, 100).map((m) => ({ ...m, path: plain(m.path), message: plain(m.message), fix: plain(m.fix), allowed: Array.isArray(m.allowed) ? m.allowed.map(plain) : undefined, ...(m.limit ? { limit: plain(m.limit) } : {}), ...(m.didYouMean ? { didYouMean: plain(m.didYouMean) } : {}) }));
+    const clean = mistakes.slice(0, 100).map((m) => ({
+      path: plain(m.path), message: plain(m.message), fix: plain(m.fix), line: Number(m.line) || undefined,
+      ...(Array.isArray(m.allowed) ? { allowed: m.allowed.slice(0, 100).map(plain) } : {}), ...(m.limit ? { limit: plain(m.limit) } : {}), ...(m.didYouMean ? { didYouMean: plain(m.didYouMean) } : {}),
+    }));
     out.push(...mistakeLines("showcase.json", { ok: false, mistakes: clean, warnings: [] } as unknown as CheckResult));
   }
   return out;
@@ -224,8 +227,8 @@ function reportLines(kind: string, report: unknown): { lines: string[]; failed: 
   }
   const lines: string[] = [];
   const w = r.workspaces as { built?: number; rebuilt?: number; unchanged?: number } | number | undefined;
-  if (r.unchanged) lines.push(`Already built today: nothing to do${typeof w === "number" ? ` (${w} Workspaces)` : ""}.`);
-  else if (w && typeof w === "object") lines.push(`Built: ${w.built ?? 0} new, ${w.rebuilt ?? 0} rebuilt, ${w.unchanged ?? 0} unchanged Workspaces.`);
+  if (r.unchanged) lines.push(`Already built today: nothing to do${typeof w === "number" ? ` (${Number(w) || 0} Workspaces)` : ""}.`);
+  else if (w && typeof w === "object") lines.push(`Built: ${Number(w.built) || 0} new, ${Number(w.rebuilt) || 0} rebuilt, ${Number(w.unchanged) || 0} unchanged Workspaces.`);
   const todo = Array.isArray(r.todo) ? r.todo : [];
   if (todo.length) lines.push("Left for a person to connect:", ...todo.slice(0, 20).map((t) => `  - ${plain(t)}`));
   return { lines, failed: false };
@@ -265,6 +268,15 @@ async function follow(ctx: Ctx, job: Record<string, unknown>, json: boolean): Pr
     if (ctx.deps.now() - started > WAIT_LIMIT_MS) throw new Failed("It is still running after 30 minutes. Run showcase list later to see where it stands.");
     await ctx.deps.sleep(POLL_MS);
   }
+}
+
+/** The link the server sent, only when it is a plain address on the server's own origin; else undefined. */
+export function safeLink(raw: string, base: string): string | undefined {
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(raw)) return undefined;
+  try {
+    const u = new URL(raw);
+    return (u.protocol === "https:" || (u.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname))) && u.origin === base ? u.href : undefined;
+  } catch { return undefined; }
 }
 
 /** Takes `--flag value` out of the arguments. */
@@ -322,8 +334,9 @@ export async function runRemote(argv: string[], deps: RemoteDeps): Promise<RunRe
         const a = await call(ctx, "POST", `${path}/links`, { bytes: JSON.stringify({ person: extra }), type: "application/json" });
         if (a.status === 404 && !a.body) return { out: ["This server cannot make sign-in links yet."], code: 1 };
         if (!ok(a)) throw new Failed(refusal(a));
-        const link = String((a.body as { link?: unknown; url?: unknown }).link ?? (a.body as { url?: unknown }).url ?? "");
-        if (!/^https?:\/\//.test(link)) throw new Failed("The server did not send a link.");
+        const raw = String((a.body as { link?: unknown; url?: unknown }).link ?? (a.body as { url?: unknown }).url ?? "");
+        const link = safeLink(raw, base);
+        if (!link) throw new Failed("The server did not send a link.");
         return { out: json ? [JSON.stringify({ link })] : ["One-time sign-in link (it works once, for a few minutes):", link], code: 0 };
       }
       default: {
