@@ -227,7 +227,7 @@ function changePointTakeawayWithin(name: string, points: Point[], span: Span, un
   const picture = (found: typeof result | null): { chart?: ChartPart[] } => (ctx.charts ? { chart: [changeChart(name, unit, span, rows, found && found.ok ? found : null)] } : {});
   const basis = text("cp-basis", { n: result.n, tries: result.tries });
   if (!result.found) {
-    return { ...answer, sentence: text("cp-none", { name, n: result.n }), basis, assumptions: [text("cp-assumes")], cautions, notes, footer: text("footer-change-point"), numbers: base, figures: [{ label: text("numbers-periods-used"), value: result.n, text: n }], ...picture(null) };
+    return { ...answer, sentence: text(answer.state === "too-early" ? "cp-too-early" : "cp-none", { name, n: result.n }), basis, assumptions: [text("cp-assumes")], cautions, notes, footer: text("footer-change-point"), numbers: base, figures: [{ label: text("numbers-periods-used"), value: result.n, text: n }], ...picture(null) };
   }
   // Different slopes are written with digits that tell them apart, so "up 1 a month; since, up 1 a month" never hides 1.011 and 0.886.
   const decimals = decimalsApart([result.before, result.after, result.step], unit.decimals, style);
