@@ -8,7 +8,7 @@ import { restsOnTotal } from "../totals";
 import { db } from "../db";
 import { openRows } from "../sealed-columns";
 import { ARCHIVED_BEFORE_SENT } from "../archived-metrics";
-import { periodStillAsked } from "../period-still-asked";
+import { numberIsIn } from "../period-still-asked";
 import { visibleDashboards, visibleMetricIds } from "../access";
 import { getMetrics } from "../workspace-data";
 import { offerServedTo } from "../offered-served";
@@ -200,7 +200,7 @@ export async function archivedMetricHolds(d: AboutMetric): Promise<string | null
     if (p?.answered_at) return PROMPT_ANSWERED;
     // The number came in some other way (a Feed's) after this was queued: it asks for nothing. Kept as "Not sent" with its
     // reason, like an archived Metric's; not a failure of the send.
-    if (p?.metric_id && !(await periodStillAsked(ws, p.metric_id as number, p.period_start as string))) return NUMBER_ALREADY_IN;
+    if (p?.metric_id && await numberIsIn(ws, p.metric_id as number, p.period_start as string)) return NUMBER_ALREADY_IN;
     metricId = (p?.metric_id ?? t?.metric_id ?? null) as number | null;
   } else if ((d.kind === "reminder" || d.kind === "question") && d.action_id) {
     const { data: a } = await db().from("actions").select("metric_id, kind, purpose").eq("id", d.action_id).eq("workspace_id", ws).maybeSingle();

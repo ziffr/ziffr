@@ -5,7 +5,7 @@ import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { CHOOSABLE_CONNECTOR_IDS, CONNECTOR_IDS, CONNECTORS, type ConnectorId } from "./connectors/index";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { deliverPrompt } from "./deliveries";
+import { currentNumberIsIn, deliverPrompt } from "./deliveries";
 import { TEAMS_NOT_FOUND } from "./teams-people";
 import { TEAMS_NOT_CONNECTED } from "./teams-words";
 import { isNotSentReason, STOPPED_REASON, STOPPED_SELF, type PromptWay } from "./prompt-route";
@@ -84,7 +84,9 @@ export async function askMeNowBy(actor: Actor, metricId: number, via: ConnectorI
       console.error("Ask me now could not make a Prompt:", (e as Error).message);
     }
     if (!asked) {
-      out.push({ connector: fallback, label: CONNECTORS[fallback].label, state: "failed", note: NOT_ASKED, chosen: true });
+      // Nothing to ask for when the number came in some other way: say so, not the generic line.
+      const note = (await currentNumberIsIn(metricId).catch(() => false)) ? NUMBER_ALREADY_IN : NOT_ASKED;
+      out.push({ connector: fallback, label: CONNECTORS[fallback].label, state: "failed", note, chosen: true });
       continue;
     }
     if (asked.stopped) {
@@ -97,7 +99,7 @@ export async function askMeNowBy(actor: Actor, metricId: number, via: ConnectorI
     const state = (["sent", "queued", "outbox", "failed"].includes(d?.mail_state) ? d!.mail_state : "outbox") as AskNowResult["state"];
     out.push({ connector, label: CONNECTORS[connector].label, state, note: shownReason(d?.last_error as string | null), chosen: asked.chosen });
   }
-  // Nothing could go because they stopped it: they may switch it on and ask again at once.
-  if (out.every((r) => r.stopped)) await db().from("ask_now_claims").delete().eq("metric_id", metricId);
+  // Nothing could go because they stopped it, or the number is already in: they may ask again at once.
+  if (out.every((r) => r.stopped || r.note === NUMBER_ALREADY_IN)) await db().from("ask_now_claims").delete().eq("metric_id", metricId);
   return out;
 }

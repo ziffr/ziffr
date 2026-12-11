@@ -3,6 +3,7 @@
 // at its end sends one message per person and way; a reminder lists everything still missing. With the switch off
 // (combined-switch.ts) there is no run, and every figure is sent at once in a message of its own.
 import { db } from "./db";
+import { periodStillAsked } from "./period-still-asked";
 import { combinedPromptsOn } from "./combined-switch";
 import { combinedChunks } from "./combined-words";
 import { answerSourceFor, deliverPrompt, insertDelivery, insertPromptRow, sendSingle, type Asking } from "./deliveries";
@@ -202,7 +203,8 @@ async function stillMissing(ws: string, asOf: string, like: Asking, have: Set<st
     // Their own figure only while they hold their own Token, and not while their Stand-in is asked in their place.
     const own = tokens?.find((t) => t.metric_id === c.metricId);
     if (!c.standsInFor && (!own || (away?.length && own.stand_in_id))) continue;
-    // A figure that has its value by now is left out by deliverPrompt itself (period-still-asked.ts).
+    // Not a figure that has its value by now, nor one whose period is locked or waiting without it (period-still-asked.ts).
+    if (!(await periodStillAsked(ws, c.metricId, c.period))) continue;
     await deliverPrompt({ metricId: c.metricId, submitterId: person, senderId: flow.ownerId, period: c.period, queue: like.queue, note: `Reminder, due ${due}.`, reminder: true, quietly: true, standingInFor: c.standsInFor ?? undefined, into: (a) => out.push(a) });
   }
   return out;
