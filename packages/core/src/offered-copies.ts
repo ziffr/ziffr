@@ -62,7 +62,11 @@ export async function offeredToKeep(actor: Actor, ids: number[], end: string): P
     const cut = dataAsOf({ metrics: [m], series: { [m.slug]: tile.metric.series }, breakdowns: { [m.id]: tile.metric.breakdowns } } as unknown as CanvasData, end);
     // A copy that may go beyond members (switch on) stores nothing meant for people inside only (finding 3): no description.
     const beyondNow = Boolean(onNow[Number(id)]);
-    kept[Number(id)] = { state: "available", ...(beyondNow ? { beyond: true as const } : {}), metric: { ...(beyondNow ? { ...tile.metric, description: "" } : tile.metric), owner_name: null, series: cut.series[m.slug] ?? [], breakdowns: (cut.breakdowns?.[m.id] ?? {}) as OfferedMetric["breakdowns"] } };
+    // Nor the source's Allowed range: it travels to members of the receiving Workspace only (spec 0107).
+    const withoutRange: OfferedMetric = { ...tile.metric };
+    delete withoutRange.allowed_min;
+    delete withoutRange.allowed_max;
+    kept[Number(id)] = { state: "available", ...(beyondNow ? { beyond: true as const } : {}), metric: { ...(beyondNow ? { ...withoutRange, description: "" } : tile.metric), owner_name: null, series: cut.series[m.slug] ?? [], breakdowns: (cut.breakdowns?.[m.id] ?? {}) as OfferedMetric["breakdowns"] } };
   }
   return Object.keys(kept).length ? kept : undefined;
 }

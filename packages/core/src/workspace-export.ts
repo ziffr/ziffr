@@ -32,6 +32,7 @@ import { deckFile, settingsOf, slideShapeOf, titleOf, type TextFit } from "./pac
 import { themeToFile } from "./theme-file";
 import { offerRecords } from "./workspace-export-offers";
 import { writeWorkspaceExport } from "./workspace-export-file";
+import { carriedRange } from "./allowed-range-carry";
 import { exportDocumentProblem, exportNumbersProblem, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_TOTALS_FORMAT, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { readParents } from "@ziffr/pack/breakdown-parents";
 import { checkPackFormula, type FormulaEntry } from "@ziffr/pack/formula-check";
@@ -255,6 +256,13 @@ async function groupsThemesPeople(c: Ctx): Promise<void> {
 
 }
 
+/** The range of a Metric as a record carries it (spec 0107): its own ends, only where it has a range and takes values; the Metric is one the
+ * Owner sees (the caller's filter), so nothing travels about a Metric they may not read. Values are exported as they are, whatever the range. */
+function exportedRange(m: Metric): { allowedMin?: number; allowedMax?: number } {
+  const r = carriedRange(m);
+  return { ...(r.allowed_min != null ? { allowedMin: r.allowed_min } : {}), ...(r.allowed_max != null ? { allowedMax: r.allowed_max } : {}) };
+}
+
 /** The Metrics the actor sees, with their documents, Tags, owners and Submitters. */
 async function metricRecords(c: Ctx): Promise<void> {
   const { actor, ws, records, skip, fit, over, allMetrics, personLabel, metricLabel, metrics } = c;
@@ -343,7 +351,7 @@ async function metricRecords(c: Ctx): Promise<void> {
     contactSubmitters += subs.filter((p) => !personLabel.has(p)).length;
     const owner = personLabel.get(m.owner_id);
     const others = otherNames.get(m.id) ?? [];
-    const rec: MetricRecord = { kind: "metric", id: label, key: keyOf.get(m.id)!, metric: file, ...(others.length ? { otherNames: others } : {}), ...(names.length ? { tags: names.slice(0, MAX_TAGS) } : {}), ...(owner ? { owner } : {}), ...(submitters.length ? { submitters } : {}) };
+    const rec: MetricRecord = { kind: "metric", id: label, key: keyOf.get(m.id)!, metric: file, ...(others.length ? { otherNames: others } : {}), ...(names.length ? { tags: names.slice(0, MAX_TAGS) } : {}), ...(owner ? { owner } : {}), ...(submitters.length ? { submitters } : {}), ...exportedRange(m) };
     records.push(rec);
   }
   // After every Metric, so a list names only Metrics already read.

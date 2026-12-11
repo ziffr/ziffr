@@ -21,6 +21,7 @@ pnpm showcase verify <folder> --as <admin email> [--id <id>] [--json] [--today <
 pnpm showcase teardown <folder> --as <admin email> [--id <id>] # delete only what carries this Showcase mark
 ```
 
+- With a Showcase Key against a Showcase service (no database on your machine): `showcase status`, `list`, `push <name> <folder>`, `apply <name> [<folder>]`, `verify <name>`, `reset <name>`, `teardown <name>`, `extend <name> <days>` and `link <name> <person>`. The server is `--server <address>` or `ZIFFR_SHOWCASE_SERVER` (default `https://showcase.ziffr.net`). The key comes from `--key-file <file>` (the file must be mode 0600), `ZIFFR_SHOWCASE_KEY_FILE`, `ZIFFR_SHOWCASE_KEY` or a prompt, never from the arguments, and is never printed. A build shows a progress line. `--local` keeps the old mode that builds on this machine.
 - A Claude skill (`skill/showcase-file/SKILL.md`, generated) and an offline MCP server (`ziffr-showcase-mcp`: `showcase_check`, `showcase_vocabulary`, `showcase_explain`; no key, no network, builds nothing) let a model write and check a file; see the guide's last chapter.
 - The guide to writing a file, with every field, is `docs/guides/showcases.md`. A file may hold `//` and `/* */` comments and a `meta` block (name, version, author, licence); the files you write are yours, only the format and tools are MIT.
 - The neutral example is `docs/guides/examples/showcases/fund/` (a brief and a file, written with a loop).
