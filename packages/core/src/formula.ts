@@ -4,6 +4,7 @@
 // one's (ticket #619). target({commit}) reads a Metric's target for the period (spec 0062). A formula is read
 // whole or refused (spec 0022): anything it cannot read gives no value, never a number from the part it could read.
 import { bitLength, fractionOf, fractionOfText, lowestTerms, minus, nearest, over, plus, times, type Fraction } from "./exact";
+import { isLonger } from "./periods";
 import type { Metric, Point } from "./types";
 import { spendOn, widthOf } from "./work-bound";
 
@@ -316,8 +317,12 @@ export function inputsProblem(metric: Pick<Metric, "formula" | "period" | "input
   const periods = new Set(used.map((m) => m.period));
   if (periods.size > 1) return "Its inputs are counted by different periods, so no period has a value of each. Give them the same period.";
   const [p] = periods;
-  if (p && p !== metric.period) return `Its inputs are counted by ${p}, it by ${metric.period}. Give it the period of its inputs.`;
-  return null;
+  if (!p || p === metric.period) return null;
+  if (isLonger(p, metric.period)) return `Its inputs are counted by ${p}, it by ${metric.period}. A Metric cannot be split into shorter periods: give it the period of its inputs or a longer one.`;
+  // A longer period than its inputs (spec 0108): each input is combined into it by its own Aggregation first.
+  if (usesPrevious(metric.formula)) return `Its inputs are counted by ${p}, it by ${metric.period}: it cannot reach back to the previous period (prev or change) as well. Give it the period of its inputs, or take prev and change out.`;
+  const none = notCombining(metric.formula, inputs);
+  return none.length ? `${noneWords(none)}, so it cannot be combined into a ${metric.period}: set ${none.length === 1 ? "it" : "them"} to sum, average or last value.` : null;
 }
 
 /** The inputs of a formula set to Aggregation none, by name; they have no quarter of months. */
