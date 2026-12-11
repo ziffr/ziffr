@@ -12,7 +12,7 @@ import { checkFormula, formulaInputs, FORMULA_MAX_LENGTH, type FormulaInput } fr
 import { createMetric, deleteMetric, editableMetric, metricEffects, type MetricEffects } from "./metrics";
 import { audit } from "./audit-log";
 import { recordVersion } from "./versions";
-import { asFormulaInput, assertFormulaMayStayShared, offeredColumns, resolveOfferedInputs, type OfferedInput } from "./derived-offered";
+import { asFormulaInput, assertFormulaMayStayShared, offeredColumns, offeredPeriodProblem, resolveOfferedInputs, type OfferedInput } from "./derived-offered";
 import { offeredInputIds } from "./formula";
 import { getMetrics } from "./workspace-data";
 import { visitorDerivedRoom, visitorFormula } from "./demo-visitor-metrics";
@@ -97,6 +97,8 @@ export async function createDerivedMetric(actor: Actor, input: DerivedMetricInpu
   const period = (input.period as Period | undefined) ?? named[0]?.period ?? "month";
   const why = viewOnly(formula, all, seen, mayShare) ?? checkFormula(formula, [...inputs.map((m): FormulaInput => m), ...offered.map(asFormulaInput)], { slug: "-", period });
   if (why) throw new Refused(why);
+  const offeredWhy = offered.length ? offeredPeriodProblem(period, named) : null;
+  if (offeredWhy) throw new Refused(offeredWhy);
 
   const defaults: string[] = [];
   if (input.period === undefined) defaults.push(`Counted by ${period}, like the Metrics it is calculated from.`);
@@ -208,6 +210,9 @@ export async function checkedFormula(actor: Actor, m: Pick<Metric, "id" | "slug"
   const ownerMay = m.owner_id === actor.personId ? mayShare : await shareableBy(actor.workspaceId, m.owner_id, all);
   const why = viewOnly(next, all, seen, mayShare) ?? checkFormula(next, all.filter((x) => mayShare.has(x.id) && ownerMay.has(x.id) && x.id !== m.id).map((x): FormulaInput => x).concat(offered.map(asFormulaInput)), { slug: m.slug, period: m.period });
   if (why) throw new Refused(why);
+  const inputs = formulaInputs(next).flatMap((s) => all.find((x) => x.slug === s) ?? []).concat(offered.map((o) => ({ period: o.period }) as Metric));
+  const offeredWhy = offered.length ? offeredPeriodProblem(m.period, inputs) : null;
+  if (offeredWhy) throw new Refused(offeredWhy);
   return next;
 }
 

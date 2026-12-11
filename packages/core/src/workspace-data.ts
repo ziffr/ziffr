@@ -5,7 +5,7 @@ import { withoutRound } from "./approval-takers";
 import { openRow, openRows } from "./sealed-columns";
 import { workspaceCipher } from "./workspace-keys";
 import { formulaInputs, targetInputs } from "./formula";
-import { buildSeries } from "./series";
+import { buildSeries, widenedWindow } from "./series";
 import { yearStartOf } from "./fiscal-year";
 import { workspaceToday } from "./workspace-clock";
 import { withheldDerived } from "./derived-owner";
@@ -211,8 +211,16 @@ async function seriesOnly(ws: string, metrics: Metric[], ids: number[], targets:
 export async function getSeriesOf(ws: string, metrics: Metric[], ids: number[], window: { from?: string | null; to?: string | null } = {}, reader?: TotalsReader, opts: { withHeld?: boolean } = {}) {
   const wanted = withInputs(metrics, ids);
   if (!wanted.length) return buildSeries(metrics, []);
-  const [values, targets, totals] = await Promise.all([getLatestObservations(ws, { metricIds: wanted, ...window, withHeld: opts.withHeld }), formulaTargets(ws, metrics, wanted), reader ? totalParts(ws, metrics, reader) : undefined]);
-  return buildSeries(metrics, values, targets, totals, await yearStartOf(ws), await workspaceToday(ws));
+  const yearStart = await yearStartOf(ws);
+  // A Derived Metric over a longer period than its inputs (spec 0108) combines them over its whole period: a window that cuts one
+  // would give its edge periods a value from part of their inputs, so the inputs are read from the start of the period the window
+  // begins in to the end of the one it ends in (a week may begin three days before its month), and the series cut to the window after.
+  const reach = widenedWindow(metrics.filter((m) => wanted.includes(m.id)), window, yearStart);
+  const [values, targets, totals] = await Promise.all([getLatestObservations(ws, { metricIds: wanted, ...reach, withHeld: opts.withHeld }), formulaTargets(ws, metrics, wanted), reader ? totalParts(ws, metrics, reader) : undefined]);
+  const series = buildSeries(metrics, values, targets, totals, yearStart, await workspaceToday(ws));
+  if (reach === window) return series;
+  for (const slug of Object.keys(series)) series[slug] = series[slug].filter((p) => (!window.from || p.period >= window.from) && (!window.to || p.period <= window.to));
+  return series;
 }
 
 /** A workspace's Actions, newest first; who may read them is decided in access.ts. */

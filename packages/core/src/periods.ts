@@ -122,6 +122,12 @@ export function owningStart(start: string, own: Span, span: Span, yearStart: Yea
   return inFirst * 2 >= all ? first : last;
 }
 
+/** The day a period counts by when it is placed in a longer span (spec 0108 rule 7): a week by its fourth day, so it belongs
+ * to the span holding most of its days (the same as `owningStart`), any other period by its first. */
+export function countDay(start: string, own: Span): string {
+  return own === "week" ? shiftPeriod(start, "day", 3) : start;
+}
+
 /** The starts of the periods of length `own` that count in the longer span starting on `start`, oldest first. */
 export function ownedStarts(start: string, own: Span, span: Span, yearStart: YearStart): string[] {
   const out: string[] = [];

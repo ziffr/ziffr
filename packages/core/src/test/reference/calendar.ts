@@ -70,6 +70,20 @@ export function weekday(day: Day): number {
   return (((day + 3) % 7) + 7) % 7;
 }
 
+/** The day a Metric period counts by when it is placed in a longer span (spec 0108 rule 7): a week by its Thursday, the day most of its days are in the month of. */
+export function countedDay(day: Day, own: Span): Day {
+  return own === "week" ? day + 3 : day;
+}
+
+/** The Metric periods counted in the span from `start` to `end`, found day by day: each as the day it starts on. */
+export function periodsCountedIn(start: Day, end: Day, own: Span, yearStart: YearStart): Day[] {
+  const out: Day[] = [];
+  for (let d = start; d <= end; d++) {
+    if (own === "week" ? weekday(d) === 3 : startsSpan(d, own, yearStart)) out.push(own === "week" ? d - 3 : d);
+  }
+  return out;
+}
+
 /** Months per span from a month up, counted from the Fiscal Year's first month. */
 const MONTHS: Record<"month" | "quarter" | "half" | "year", number> = { month: 1, quarter: 3, half: 6, year: 12 };
 

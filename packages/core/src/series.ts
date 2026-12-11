@@ -1,9 +1,9 @@
 // Plotted series (GLOSSARY: Metric, Derived Metric, Submission Rule): what a chart draws for each Metric, from the
 // observations the database holds. Pure, so the series and the Derived Metrics' values are checked against the
 // references (derived.test.ts) without a database. workspace-data.ts loads the observations and calls this.
-import { combined } from "./display-periods";
+import { combined, targetOver } from "./display-periods";
 import { evaluate, formulaInputs, inputsProblem, targetInputs, targetReader, usesPrevious } from "./formula";
-import { isLonger, JANUARY, ownedStarts, owningStart, periodEnd, shiftPeriod, type YearStart } from "./periods";
+import { isLonger, JANUARY, ownedStarts, owningStart, periodEnd, periodStart, shiftPeriod, type YearStart } from "./periods";
 import { totalSeries, type TotalsRead } from "./totals";
 import type { Metric, Observation, Point } from "./types";
 
@@ -54,7 +54,12 @@ function derivedSeries(m: Metric, formula: string, metrics: Metric[], raw: Recor
   // What target() reads, by input: nothing where the Target Series were not given, never the range in their place.
   const goals = targetInputs(formula).flatMap((slug) => {
     const input = metrics.find((x) => x.slug === slug);
-    return input && targets ? [{ slug, read: targetReader(input, targets[input.id] ?? []) }] : [];
+    if (!input || !targets) return [];
+    // Over a longer period than the input's, target() is what a Display Period of that length gives (spec 0108, `targetOver`):
+    // the input's Target Series combined by its Aggregation where every period of it in the span has one, else its Target Range
+    // for an average or last value, and nothing for a sum.
+    if (from && isLonger(m.period, from)) return [{ slug, read: (period: string) => targetOver(input, { targets: targets[input.id] ?? [], yearStart }, period, periodEnd(period, m.period)) }];
+    return [{ slug, read: targetReader(input, targets[input.id] ?? []) }];
   });
   return periods.flatMap((period) => {
     // An input with no value in the period is NaN, which evaluate takes as missing: the period then has no value.
@@ -86,4 +91,14 @@ function combinedInto(period: Metric["period"], from: Metric["period"], aggregat
     if (value !== undefined) out.set(span, value);
   }
   return out;
+}
+
+/** The window to read the inputs of `metrics` in: the one asked for, widened to whole periods where a Derived Metric is counted by a longer period than its inputs (spec 0108). */
+export function widenedWindow(metrics: readonly Metric[], window: { from?: string | null; to?: string | null }, yearStart: YearStart): { from?: string | null; to?: string | null } {
+  const longest = metrics.filter((m) => m.formula && !m.total && formulaInputs(m.formula).some((s) => metrics.find((x) => x.slug === s && isLonger(m.period, x.period)))).map((m) => m.period).sort((a, b) => (isLonger(a, b) ? -1 : 1))[0];
+  if (!longest || (!window.from && !window.to)) return window;
+  return {
+    from: window.from ? shiftPeriod(periodStart(window.from, longest, yearStart), "week", -1) : window.from,
+    to: window.to ? shiftPeriod(periodEnd(periodStart(window.to, longest, yearStart), longest), "week", 1) : window.to,
+  };
 }

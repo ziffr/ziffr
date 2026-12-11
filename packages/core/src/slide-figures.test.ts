@@ -82,11 +82,17 @@ describe("a unit that is a word", () => {
 });
 
 describe("a quarter's weeks", () => {
-  it("counts the weeks that begin in the quarter", () => {
-    expect(quarterWeeks("2026-11-23", "week", 1)).toEqual({ quarter: "Q4", week: 8, weeks: 13 });
-    expect(quarterWeeks("2026-10-05", "week", 1)).toEqual({ quarter: "Q4", week: 1, weeks: 13 });
-    // The week of 28 September belongs to the third quarter, where its Monday is.
-    expect(quarterWeeks("2026-09-28", "week", 1).quarter).toBe("Q3");
+  it("counts the weeks whose Thursday is in the quarter", () => {
+    // Q4 2026 counts the weeks whose Thursday is in it: 28 September (Thursday 1 October) to 28 December (Thursday 31 December), 14 weeks.
+    expect(quarterWeeks("2026-11-23", "week", 1)).toEqual({ quarter: "Q4", week: 9, weeks: 14 });
+    expect(quarterWeeks("2026-10-05", "week", 1)).toEqual({ quarter: "Q4", week: 2, weeks: 14 });
+    expect(quarterWeeks("2026-09-28", "week", 1)).toEqual({ quarter: "Q4", week: 1, weeks: 14 });
+    expect(quarterWeeks("2026-12-28", "week", 1)).toEqual({ quarter: "Q4", week: 14, weeks: 14 });
+  });
+
+  it("puts the week of 29 December 2025 into the first quarter, as every reader counts it", () => {
+    expect(quarterWeeks("2025-12-29", "week", 1)).toEqual({ quarter: "Q1", week: 1, weeks: 13 });
+    expect(quarterWeeks("2025-12-22", "week", 1).quarter).toBe("Q4");
   });
 
   it("has no week number for a month", () => {
@@ -96,7 +102,7 @@ describe("a quarter's weeks", () => {
 
 describe("an element's words", () => {
   it("fills the quarter, the change and the gap, with the news they bring", () => {
-    expect(fillSlideWords("{quarter}, week {quarter week} of {quarter weeks}; {weeks left} left", ctx(commit)).text).toBe("Q4, week 8 of 13; five weeks left");
+    expect(fillSlideWords("{quarter}, week {quarter week} of {quarter weeks}; {weeks left} left", ctx(commit)).text).toBe("Q4, week 9 of 14; five weeks left");
     expect(fillSlideWords("{change} on last week", ctx(commit)).text).toBe("+0.12 M€ on last week");
     expect(fillSlideWords("{gap 2 1}", ctx(quota, commit))).toEqual({ text: "0.19 M€ short", signal: "bad", missing: false });
     expect(fillSlideWords("{left 2 3} left, {left 3 2}", ctx(coverage, quota, closed)).text).toBe("1.35 M€ left, 0 €");
@@ -141,8 +147,8 @@ describe("figures", () => {
     const c = columnsModel({ kind: "columns", reference: true, title: "Commit, {scale}" }, ctx(commit, quota));
     if (c.denied) throw new Error("denied");
     expect(c.title).toBe("Commit, M€");
-    expect(c.columns.map((x) => x.label)).toEqual(["Week 1", "Week 2", "Week 3", "Week 4", "Week 5", "Week 6", "Week 7", "Week 8"]);
-    expect(c.columns[7].text).toBe("3.01");
+    expect(c.columns.map((x) => x.label)).toEqual(["Week 1", "Week 2", "Week 3", "Week 4", "Week 5", "Week 6", "Week 7", "Week 8", "Week 9"]);
+    expect(c.columns[8].text).toBe("3.01");
     expect(c.reference).toEqual({ value: 3_200_000, label: "Quota" });
   });
 

@@ -152,7 +152,7 @@ const seedOf = (set: MadeUpSet, line: MadeUpMember["line"]) => set.members.find(
  * quarter's other weeks theirs; a quarter without one follows the nearest quarter that has one; with none anywhere it
  * is made up. */
 function quotaOf(set: MadeUpSet, line: MadeUpMember["line"], targets: MadeUpMember["targets"]): (week: string) => number {
-  const quarter = (week: string) => periodStart(week, "quarter", set.yearStart);
+  const quarter = (week: string) => quarterOfWeek(week, set.yearStart);
   const said = new Map<number, number>();
   for (const [week, value] of [...targets].sort((a, b) => a[0].localeCompare(b[0]))) said.set(quarterNumber(quarter(week)), value);
   const seed = seedOf(set, line);
@@ -167,12 +167,16 @@ function quotaOf(set: MadeUpSet, line: MadeUpMember["line"], targets: MadeUpMemb
   };
 }
 
-/** The weeks of a quarter, oldest first: those that start in it. */
+/** The quarter a week belongs to: the one holding most of its days, that of its Thursday (spec 0108 rule 7). */
+const quarterOfWeek = (week: string, yearStart: YearStart): string => periodStart(shiftPeriod(week, "day", 3), "quarter", yearStart);
+
+/** The weeks of a quarter, oldest first: those whose Thursday is in it. */
 function weeksOf(quarter: string, yearStart: YearStart): string[] {
-  let week = periodStart(quarter, "week", yearStart);
-  if (week < quarter) week = shiftPeriod(week, "week", 1);
+  const lo = shiftPeriod(quarter, "day", -3);
+  let week = periodStart(lo, "week", yearStart);
+  if (week < lo) week = shiftPeriod(week, "week", 1);
   const out: string[] = [];
-  for (; periodStart(week, "quarter", yearStart) === quarter; week = shiftPeriod(week, "week", 1)) out.push(week);
+  for (; quarterOfWeek(week, yearStart) === quarter; week = shiftPeriod(week, "week", 1)) out.push(week);
   return out;
 }
 
@@ -187,7 +191,7 @@ function forecastOf(set: MadeUpSet, line: MadeUpMember["line"], periods: string[
   const out = Object.fromEntries(FORECAST_KEYS.map((k) => [k, new Map<string, number>()])) as Record<ForecastKey, Map<string, number>>;
   const quarters = new Map<string, string[]>();
   for (const p of periods) {
-    const q = periodStart(p, "quarter", set.yearStart);
+    const q = quarterOfWeek(p, set.yearStart);
     if (!quarters.has(q)) quarters.set(q, weeksOf(q, set.yearStart));
     const weeks = quarters.get(q)!;
     const week = weeks.indexOf(p);
@@ -205,7 +209,7 @@ function forecastOf(set: MadeUpSet, line: MadeUpMember["line"], periods: string[
     const won = toBeSent ? Math.min(wonBy(week), Math.max(OPEN_WEEK.closed * due, wonBy(week - 1))) : wonBy(week);
     // Closed never falls within a quarter, also between values that are there already: not below an earlier one, not
     // above a later one, nor above a call of this week or a later one.
-    const inQuarter = (key: ForecastKey) => [...known(key)].filter(([w]) => periodStart(w, "quarter", set.yearStart) === q);
+    const inQuarter = (key: ForecastKey) => [...known(key)].filter(([w]) => quarterOfWeek(w, set.yearStart) === q);
     const least = Math.max(0, ...inQuarter("closed-quarter").filter(([w]) => w < p).map(([, v]) => v));
     const most = Math.min(Infinity, ...inQuarter("closed-quarter").filter(([w]) => w > p).map(([, v]) => v), ...[...inQuarter("commit"), ...inQuarter("best-case")].filter(([w]) => w >= p).map(([, v]) => v));
     const closed = known("closed-quarter").get(p) ?? Math.max(least, Math.min(most, hundreds(won)));
