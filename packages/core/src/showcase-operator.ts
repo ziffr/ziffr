@@ -5,7 +5,7 @@
 // object identity, like the Runner's person (showcase-runner-actor.ts): only `showcaseOperator()` makes an operator, so no request
 // field can stand for one. Every function checks it. A key is made as the PERSON it is for, through the same gate as that person's
 // own call (so a person with no role in the Partner gets none, and a key makes no key); the secret is returned once to the route
-// and kept nowhere. Every call leaves a line in the Installation's audit as the service "Showcase operator", never a secret.
+// and kept nowhere. Every change leaves a line in the Installation's audit as the service "Showcase operator", never a secret; listings change nothing and leave none.
 import { randomUUID } from "node:crypto";
 import { Refused } from "./actor";
 import { db } from "./db";

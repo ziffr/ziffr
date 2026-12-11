@@ -52,7 +52,13 @@ export function toRequest(argv) {
     return { command: "key.make", partner: flags.partner, person: flags.person, name: flags.name, scopes, days: flags.days === undefined ? undefined : whole(flags.days, "--days"), showcase: flags.showcase };
   }
   if (group === "key" && action === "list" && rest.length === 1) { known([]); return { command: "key.list", partner: rest[0] }; }
-  if (group === "key" && action === "revoke" && rest.length === 1) { known([]); return { command: "key.revoke", prefix: rest[0].replace(/^zsk_/, "").slice(0, 12) }; }
+  if (group === "key" && action === "revoke" && rest.length === 1) {
+    // Only the prefix: a whole key typed here is refused, never cut down to its first characters.
+    const m = /^(?:zsk_)?([0-9a-f]{12})$/.exec(rest[0]);
+    if (!m) throw new Error("Give the key's prefix: zsk_ and 12 hex characters, as `key list` shows it.");
+    known([]);
+    return { command: "key.revoke", prefix: m[1] };
+  }
   throw new Error("Use: partner create|list|suspend|restore, or key make|list|revoke. See the comment at the top of docker/showcase-admin.mjs.");
 }
 

@@ -15,7 +15,9 @@ test("keys are made, listed and revoked; scope words are the short ones", () => 
   const r = toRequest(["key", "make", "--partner", "acme", "--person", "a@b.co", "--name", "laptop", "--scopes", "read,build", "--days", "30"]);
   assert.deepEqual(r.scopes, ["showcase:read", "showcase:build"]);
   assert.equal(r.days, 30);
-  assert.deepEqual(toRequest(["key", "revoke", "zsk_0123456789ab_secret"]), { command: "key.revoke", prefix: "0123456789ab" });
+  assert.deepEqual(toRequest(["key", "revoke", "zsk_0123456789ab"]), { command: "key.revoke", prefix: "0123456789ab" });
+  assert.deepEqual(toRequest(["key", "revoke", "0123456789ab"]).prefix, "0123456789ab");
+  assert.throws(() => toRequest(["key", "revoke", "zsk_0123456789ab_secret"]), /prefix/);
   assert.deepEqual(toRequest(["key", "list", "acme"]), { command: "key.list", partner: "acme" });
 });
 

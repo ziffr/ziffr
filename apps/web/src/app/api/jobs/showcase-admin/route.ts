@@ -10,12 +10,10 @@ import {
 } from "@ziffr/core/showcase-operator";
 import { ShowcaseRefused, showcasesAreOn } from "@ziffr/core/showcase-switch";
 import { jobAuthorized, jobNotFound } from "@/lib/jobs";
+import { checked } from "@/lib/showcase-admin-command";
 
 const HEADERS = { "cache-control": "no-store" };
 const MAX_BODY = 4096;
-const str = (v: unknown, max = 200): string | undefined => (typeof v === "string" && v.length <= max ? v : undefined);
-const need = (v: string | undefined): string => { if (v === undefined) throw new Refused("A field is missing or too long."); return v; };
-const num = (v: unknown): number | undefined => (v === undefined ? undefined : typeof v === "number" ? v : NaN);
 
 /** Runs one operator command. */
 export async function POST(req: Request) {
@@ -32,25 +30,23 @@ export async function POST(req: Request) {
   }
   const op = showcaseOperator();
   try {
-    const scopes = Array.isArray(b.scopes) && b.scopes.length <= 3 && b.scopes.every((s) => typeof s === "string") ? (b.scopes as string[]) : undefined;
-    switch (b.command) {
+    const c = checked(b);
+    switch (c.command) {
       case "partner.create":
-        return Response.json({ partner: await operatorMakePartner(op, { slug: need(str(b.slug, 12)), name: need(str(b.name, 120)), maxShowcases: num(b.max), adminAddress: str(b.admin, 254) }) }, { headers: HEADERS });
+        return Response.json({ partner: await operatorMakePartner(op, c.input) }, { headers: HEADERS });
       case "partner.list":
         return Response.json({ partners: await operatorListPartners(op) }, { headers: HEADERS });
       case "partner.suspend":
       case "partner.restore":
-        await operatorSuspendPartner(op, need(str(b.slug, 12)), b.command === "partner.suspend");
+        await operatorSuspendPartner(op, c.slug, c.command === "partner.suspend");
         return Response.json({ ok: true }, { headers: HEADERS });
       case "key.make":
-        return Response.json({ key: await operatorMakeKey(op, { partner: str(b.partner, 12), personAddress: need(str(b.person, 254)), name: need(str(b.name, 80)), scopes, expiresInDays: num(b.days), showcase: str(b.showcase, 40) }) }, { headers: HEADERS });
+        return Response.json({ key: await operatorMakeKey(op, c.input) }, { headers: HEADERS });
       case "key.list":
-        return Response.json({ keys: await operatorListKeys(op, need(str(b.partner, 12))) }, { headers: HEADERS });
+        return Response.json({ keys: await operatorListKeys(op, c.partner) }, { headers: HEADERS });
       case "key.revoke":
-        await operatorRevokeKey(op, need(str(b.prefix, 12)));
+        await operatorRevokeKey(op, c.prefix);
         return Response.json({ ok: true }, { headers: HEADERS });
-      default:
-        return Response.json({ error: "Unknown command." }, { status: 400, headers: HEADERS });
     }
   } catch (e) {
     if (e instanceof Refused || e instanceof ShowcaseRefused) return Response.json({ error: e.message }, { status: 400, headers: HEADERS });
