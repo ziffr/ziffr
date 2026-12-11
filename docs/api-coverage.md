@@ -477,6 +477,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `finishSlackInstall` (slack-connection.ts): the Slack connection
 - `finishSlackInstallNamed` (slack-connection.ts): the Slack connection, with the holding Workspace named to its members
 - `disconnectSlack` (slack-connection.ts): the Slack connection
+- `useSlackHere` (slack-connection.ts): the Slack switch of one Workspace (web screen only, like the connection itself)
 - `slackConnection` (slack-connection.ts): the Slack connection
 - `linkSlackAccount` (slack-organisation.ts): linking oneself to Slack, held by the Organisation (chat apps only, no REST route)
 - `unlinkSlackAccount` (slack-organisation.ts): linking oneself to Slack, held by the Organisation (chat apps only, no REST route)

@@ -219,6 +219,7 @@ const CASES: Record<string, Case> = {
   "connector-actions:emailRemindersAgain": { nothing: "nobody in the demo stopped email reminders", blocked: () => [] },
   "connector-actions:connectSlack": { blocked: () => [] },
   "connector-actions:disconnectSlack": { blocked: () => [] },
+  "connector-actions:useSlackHere": { blocked: () => [] },
   "connector-actions:connectWhatsApp": { blocked: () => [] },
   "connector-actions:disconnectWhatsApp": { blocked: () => [] },
   "connector-actions:setWhatsAppCap": { blocked: () => [] },

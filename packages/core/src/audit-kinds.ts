@@ -184,6 +184,8 @@ export const AUDIT_KINDS = {
   "whatsapp.marketing_templates_changed": "changed whether WhatsApp templates Meta classes as marketing may be used",
   "slack.connected": "connected a Slack workspace",
   "slack.disconnected": "disconnected Slack",
+  "slack.enabled": "switched on Slack for this Workspace",
+  "slack.disabled": "switched off Slack for this Workspace",
   "slack.account_disconnected": "disconnected, from the email's link, the Slack account of",
   "teams.account_disconnected": "disconnected, from the email's link, the Teams account of",
   "teams.connected": "connected a Microsoft Teams organisation",

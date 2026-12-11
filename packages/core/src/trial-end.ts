@@ -139,7 +139,11 @@ async function disconnect(workspaceId: string, at: string): Promise<void> {
   // The Workspace is closing: its open Actions close with their events, so external tasks do not linger.
   await closeForSystem(workspaceId, { statuses: ["open", "answered"] }, "workspace_closing");
   await db().from("access_keys").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null);
-  await db().from("slack_installations").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null);
+  // A hosted Organisation's install is shared: a closing Workspace only stops using it; the install ends with its Organisation's Admin.
+  const { data: org } = await db().from("workspaces").select("organisations!inner(implicit)").eq("id", workspaceId).maybeSingle();
+  if ((org?.organisations as unknown as { implicit: boolean } | null)?.implicit !== false) await db().from("slack_installations").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null);
+  await db().from("workspaces").update({ slack_used_at: null }).eq("id", workspaceId);
+  await db().from("slack_links").delete().eq("workspace_id", workspaceId);
   await db().from("telegram_links").delete().eq("workspace_id", workspaceId);
   // Logged, not thrown: the Workspaces are already marked, so the rest of this batch is never looked at again.
   await endTeamsConnection(workspaceId).catch(() => console.error("Teams: an ended trial's connection could not be removed"));

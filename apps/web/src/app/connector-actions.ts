@@ -162,7 +162,15 @@ export async function connectSlack() {
   });
 }
 
-/** Disconnects the workspace's Slack (Owners and Admins; the core checks). */
+/** "Use Slack in this Workspace": an Owner or Admin switches the Organisation's Slack on or off for this Workspace (the core checks). */
+export async function useSlackHere(on: boolean) {
+  return attempt(async () => {
+    await slackConnection.useSlackHere(await currentActor(), Boolean(on));
+    revalidatePath("/connectors", "layout");
+  });
+}
+
+/** Disconnects Slack: the Workspace's own on a self-hosted Installation, the Organisation's (an Organisation Admin only) where hosted; the core checks. */
 export async function disconnectSlack() {
   return attempt(async () => {
     await slackConnection.disconnectSlack(await currentActor());
