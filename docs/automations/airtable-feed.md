@@ -18,7 +18,7 @@ Make an Airtable table with these fields. The order does not matter, other field
 | `value` | Number, Currency, Percent, Rating or a Formula that gives a number | A plain number: `42`, `3.5`, `-12`. A Percent field arrives as a fraction (50% is `0.5`). A field of another type (text, a lookup, a list), or an empty one, is refused. |
 | `period` | Date | Optional. The first day of the period the value is for, such as `2026-10-01`. Only the day is used. Left empty, the value is for the current period. Use it to fill past months. |
 
-A row Ziffr would refuse (a name that is not a slug, a value that is not a number, a period that is not a day, the same Metric and period twice) is skipped, and the run's output says which row and why. At most 500 rows are sent in one run; the rows after the 500th are ignored.
+A row Ziffr would refuse (a name that is not a slug, a value that is not a number, a period that is not a day or lies in the future, the same Metric and period twice, where a row without a period counts as the current period) is skipped, and the run's output says which row and why. At most 500 rows are sent in one run; the rows after the 500th are ignored.
 
 ## Set up
 
