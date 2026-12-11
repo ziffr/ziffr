@@ -113,17 +113,17 @@ describe("one Trust a Showcase, checked twice", () => {
   it("is held by the database as well: a row the core would not make is refused", async () => {
     const { data: s } = await db().from("showcases").select("id").eq("partner_id", A.id).eq("name", "other").single();
     const base = { partner_id: A.id, showcase_id: s!.id, repository: "o/r", repository_id: 1, owner_id: 2, refs: ["refs/heads/main"], workflow: ".github/workflows/a.yml@refs/heads/main" };
-    for (const bad of [{ refs: ["refs/heads/*"] }, { refs: ["refs/tags/v1"] }, { refs: ["refs/heads/a..b"] }, { refs: [] }, { repository: "o r" }, { repository_id: 0 }, { owner_id: -1 }, { workflow: "a.yml" }, { environment: "a b" }, { max_previews: 11 }, { issuer: "https://evil.example" }]) {
+    for (const bad of [{ refs: ["refs/heads/*"] }, { refs: ["refs/tags/v1"] }, { refs: ["refs/heads/a..b"] }, { refs: [] }, { refs: ["refs/heads/main", null] }, { partner_id: B.id }, { repository: "o r" }, { repository_id: 0 }, { owner_id: -1 }, { workflow: "a.yml" }, { environment: "a b" }, { max_previews: 11 }, { issuer: "https://evil.example" }]) {
       const { error } = await db().from("showcase_trusts").insert({ ...base, ...bad });
       expect(error, JSON.stringify(bad)).not.toBeNull();
     }
     expect((await must(db().from("showcase_trusts").insert(base).select("id"))).length).toBe(1);
     await db().from("showcase_trusts").delete().eq("showcase_id", s!.id);
   });
-  it("is not readable by the browser's roles", async () => {
-    const url = process.env.SUPABASE_URL, anon = process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!url || !anon) return;
-    const res = await fetch(`${url}/rest/v1/showcase_trusts?select=id`, { headers: { apikey: anon, Authorization: `Bearer ${anon}` } });
+  const url = process.env.SUPABASE_URL, anon = process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  // Skipped out loud (shown as skipped) when the address or the browser key is not set, never passing silently.
+  it.skipIf(!url || !anon)("is not readable by the browser's roles", async () => {
+    const res = await fetch(`${url}/rest/v1/showcase_trusts?select=id`, { headers: { apikey: anon!, Authorization: `Bearer ${anon}` } });
     expect(res.ok ? await res.json() : []).toEqual([]);
   });
 });

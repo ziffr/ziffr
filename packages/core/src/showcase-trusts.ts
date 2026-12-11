@@ -87,7 +87,7 @@ export async function addShowcaseTrust(actor: ShowcaseServiceActor, showcase: st
   }).select(TRUST_COLUMNS).single();
   if (error?.code === "23505") throw new Refused("This Showcase already has a Trust. Remove it first.");
   if (error || !data) throw new Error("The Trust could not be made.");
-  await recordInstallationEvent(actor.personId, "showcase.trust_added", `${partner.slug}/${showcase}`);
+  await recordInstallationEvent(actor.personId, "showcase.trust_added", auditWords(`${partner.slug}/${showcase}`));
   return asTrust(data as Record<string, unknown>);
 }
 

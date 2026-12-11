@@ -15,7 +15,7 @@ create table showcase_trusts (
   repository text not null check (repository ~ '^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$'),
   repository_id bigint not null check (repository_id > 0 and repository_id <= 9007199254740991),
   owner_id bigint not null check (owner_id > 0 and owner_id <= 9007199254740991),
-  refs text[] not null check (cardinality(refs) between 1 and 5),
+  refs text[] not null check (cardinality(refs) between 1 and 5 and array_position(refs, null) is null),
   workflow text not null check (char_length(workflow) <= 300 and workflow ~ '^\.github/workflows/[A-Za-z0-9._-]{1,100}\.ya?ml@refs/heads/[A-Za-z0-9._/-]{1,200}$'),
   environment text check (environment is null or environment ~ '^[A-Za-z0-9._-]{1,60}$'),
   -- Whether pull requests of the repository may make Preview Showcases, and how many may be open at once.
@@ -29,3 +29,14 @@ create table showcase_trusts (
 create index showcase_trusts_partner on showcase_trusts (partner_id);
 alter table showcase_trusts enable row level security;
 revoke all on showcase_trusts from public, anon, authenticated;
+
+-- The Trust's Partner is the Showcase's own Partner, on insert and on update (no foreign key can say it without changing `showcases`).
+create function showcase_trusts_own_partner() returns trigger language plpgsql set search_path = public as $$
+begin
+  if not exists (select 1 from showcases where id = new.showcase_id and partner_id = new.partner_id) then
+    raise exception 'a Trust belongs to the Partner of its Showcase';
+  end if;
+  return new;
+end $$;
+create trigger showcase_trusts_own_partner before insert or update of partner_id, showcase_id on showcase_trusts for each row execute function showcase_trusts_own_partner();
+revoke all on function showcase_trusts_own_partner() from public, anon, authenticated;
