@@ -131,13 +131,16 @@ describe("a Showcase past its expiry", () => {
     const gid = g.showcase_id as string;
     await db().from("showcase_access_words").insert({ showcase_id: gid, label: "Anna", word_hash: randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, ""), person_id: who, made_by: "x", expires_at: new Date(Date.now() + 86_400_000).toISOString() });
     await db().from("showcase_visit_sessions").insert({ secret_hash: randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, ""), showcase_id: gid, person_id: who, made_by: "x", expires_at: new Date(Date.now() + 3_600_000).toISOString() });
+    // The Versions and their stored files go with the Showcase: a Partner's uploaded file must not outlive it (spec 0102 decision 16).
+    expect(((await db().from("showcase_versions").select("seq").eq("showcase_uuid", g.id as string)).data ?? []).length, "a Version was recorded").toBeGreaterThan(0);
+    expect(((await db().from("showcase_version_bundles").select("digest").eq("showcase_uuid", g.id as string)).data ?? []).length, "its file was kept").toBeGreaterThan(0);
     await db().from("showcase_visit_log").insert({ showcase_id: gid, label: "Anna", started_as: "Test Person" });
     await db().from("showcases").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("id", g.id);
     const result = await showcaseScheduleTick();
     expect(result.expired).toBeGreaterThanOrEqual(1);
     await drainAll();
     expect(await row("gone")).toBeNull();
-    for (const [table, column] of [["showcase_bundles", "showcase_uuid"], ["showcase_jobs", "showcase_uuid"]] as const) expect((await db().from(table).select(column).eq(column, g.id as string)).data).toEqual([]);
+    for (const [table, column] of [["showcase_bundles", "showcase_uuid"], ["showcase_jobs", "showcase_uuid"], ["showcase_versions", "showcase_uuid"], ["showcase_version_bundles", "showcase_uuid"]] as const) expect((await db().from(table).select(column).eq(column, g.id as string)).data).toEqual([]);
     for (const table of ["showcase_access_words", "showcase_visit_sessions", "showcase_visit_links", "showcase_visit_log", "workspaces", "organisations"]) expect((await db().from(table).select("showcase_id").eq("showcase_id", gid)).data, table).toEqual([]);
     expect(await row("stays")).not.toBeNull();
     expect(await workspacesOf("stays")).toBe(1);
@@ -146,7 +149,7 @@ describe("a Showcase past its expiry", () => {
 
   it("every table that holds a Showcase's or a Partner's rows is known to the expiry (a new one must be decided here)", async () => {
     const { data } = await db().rpc("showcase_tables_with_owner_columns");
-    const known = new Set(["showcases", "showcase_partners", "showcase_partner_people", "showcase_keys", "showcase_key_failures", "showcase_partner_links", "showcase_partner_sessions", "showcase_bundles", "showcase_jobs", "showcase_upload_log", "showcase_access_words", "showcase_visit_sessions", "showcase_visit_links", "showcase_visit_log", "workspaces", "organisations"]);
+    const known = new Set(["showcases", "showcase_partners", "showcase_partner_people", "showcase_keys", "showcase_key_failures", "showcase_partner_links", "showcase_partner_sessions", "showcase_bundles", "showcase_versions", "showcase_version_bundles", "showcase_jobs", "showcase_upload_log", "showcase_access_words", "showcase_visit_sessions", "showcase_visit_links", "showcase_visit_log", "workspaces", "organisations"]);
     const found = ((data ?? []) as { table_name: string }[]).map((r) => r.table_name);
     expect(found.filter((t) => !known.has(t))).toEqual([]);
   });

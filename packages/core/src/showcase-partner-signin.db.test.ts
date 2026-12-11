@@ -4,6 +4,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
+import { erasePerson } from "./erase-person";
 import { workspace } from "./test/db-fixtures";
 import { makeShowcaseKey, revokeShowcaseKey, showcaseKeyActor, type ShowcaseKeyAuth } from "./showcase-keys";
 import { enterPartnerScreen, issuePartnerSignIn, leavePartnerScreen, makeOwnPartnerSignIn, partnerSessionActor, partnerSessionOf } from "./showcase-partner-signin";
@@ -189,6 +190,24 @@ describe("a Partner's one-time sign-in", () => {
     await must(db().from("showcase_partners").delete().eq("id", P.id));
     expect(await partnerSessionOf(entry.secret)).toBeNull();
     for (const t of ["showcase_partner_links", "showcase_partner_sessions"]) expect((await db().from(t).select("id").eq("partner_id", P.id)).data, t).toEqual([]);
+  });
+
+  it("erasing a person works and takes their links and sessions, and links they or their key made", async () => {
+    const maker = await person("Maker");
+    const target = await person("Target");
+    made.push(maker, target);
+    await addPartnerPerson(as(ann, A.id), maker, "builder");
+    await addPartnerPerson(as(ann, A.id), target, "builder");
+    const forTarget = (await issuePartnerSignIn({ partnerId: A.id, personId: target, madeBy: maker })).token;
+    const entry = (await enterPartnerScreen(await link(maker, A.id)))!;
+    const key = await makeShowcaseKey(as(maker, A.id), { name: "erase", scopes: [...ALL] });
+    await makeOwnPartnerSignIn(keyed(maker, A.id, [...ALL], null, key.id));
+    await expect(erasePerson({ personId: maker })).resolves.toBeDefined();
+    expect(await partnerSessionOf(entry.secret)).toBeNull();
+    expect(await enterPartnerScreen(forTarget)).toBeNull();
+    for (const t of ["showcase_partner_links", "showcase_partner_sessions"]) expect((await db().from(t).select("id").eq("person_id", maker)).data, t).toEqual([]);
+    expect((await db().from("showcase_partner_links").select("id").eq("made_by", maker)).data).toEqual([]);
+    await expect(erasePerson({ personId: target })).resolves.toBeDefined();
   });
 
   it("does nothing while Showcases are off", async () => {

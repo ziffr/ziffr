@@ -13,8 +13,7 @@ import { currentValueNotes } from "./value-notes";
 import { assertSeesMetrics } from "./sharing";
 import { assertOfferedFit, assertSeesMetricsOrOffered, notOwn } from "./offered-dashboards";
 import { offeredViewRefusal } from "./offered-limits";
-import { entryOf } from "./method-picker";
-import { readRecipe, recipeMetricIds } from "./pinned-analysis";
+import { readRecipe, recipeMetricIds, recipeName } from "./pinned-analysis";
 import { assertOfferedForCanvas, clearOfferedCanvas, markOfferedExplained, offeredCanvasRows, removeOfferedFromCanvas, writeOfferedCanvas } from "./offered-canvas";
 import { fillsComplete, fromTemplate } from "./team-templates";
 import { widgetMetricIds } from "./widget-metrics";
@@ -63,7 +62,7 @@ async function analysisTitle(actor: Actor, template: string, metricIds: number[]
   const recipe = readRecipe(settings?.analysis);
   if (!recipe) return text;
   if (!(await notOwn(actor.workspaceId, [...new Set([...metricIds, ...recipeMetricIds(recipe)])])).length) return text;
-  return title(entryOf(recipe.entry)?.name ?? "Analysis");
+  return title(recipeName(recipe));
 }
 /** The settings a pinned analysis keeps: its recipe and the plain display flags, never text a browser could add (headline, footnote,
  * kicker, subline, source, note, panels, callouts). A pinned analysis over Offered Metrics shows only what the Method computes. */

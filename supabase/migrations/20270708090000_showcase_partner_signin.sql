@@ -117,8 +117,8 @@ revoke execute on function showcase_partner_seat(uuid, text), showcase_partner_c
 grant execute on function showcase_partner_seat(uuid, text), showcase_partner_credential_ok(uuid, uuid, text), showcase_partner_link_make(text, uuid, text, int, text, uuid), showcase_partner_redeem(text, text, int),
   showcase_partner_check(text), showcase_partner_end(text) to service_role;
 
--- What erasing a person does with these (spec 0071): their links and sessions go with them (and with their Partner or key, by cascade).
+-- What erasing a person does with these (spec 0071): their links and sessions go with them, and so does a link they made for someone else (made_by is a required text, so the row goes, as the visitor links' does); all go with their Partner or key by cascade. key_id and partner_id are never a person.
 insert into person_references (table_name, column_name, treatment, erasing) values
   ('showcase_partner_links', 'person_id', 'erased', 'row'),
-  ('showcase_partner_links', 'made_by', 'erased', 'value'),
+  ('showcase_partner_links', 'made_by', 'erased', 'row'),
   ('showcase_partner_sessions', 'person_id', 'erased', 'row');
