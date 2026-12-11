@@ -260,6 +260,18 @@
             "description": "the label of the people who send its values of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
           },
           "description": "The labels of the people who send its values."
+        },
+        "allowedMin": {
+          "type": "number",
+          "minimum": -1000000000000000,
+          "maximum": 1000000000000000,
+          "description": "The lowest value the Metric can hold (its Allowed range), as a number of at most 10^15 either way. Left out when it has none; a Derived Metric has none. A restore does not check the values against it."
+        },
+        "allowedMax": {
+          "type": "number",
+          "minimum": -1000000000000000,
+          "maximum": 1000000000000000,
+          "description": "The highest value the Metric can hold (its Allowed range); not below the lowest. Left out when it has none."
         }
       },
       "required": [
