@@ -1,7 +1,8 @@
 // Guard for the peer-standing Method over Offered Metrics (spec 0097 ticket 4, spec 0100 ticket 8; GLOSSARY: Method, Offered Metric).
-// The Method `standing` is not built yet; `rank` (the rank correlation) is the closest Method that orders values, so it stands in
-// for the rule every Method follows: it reads an Offered Metric only through the analysis adapter, never by a read of its own.
+// The Method `standing` (ee/peer-standing, ticket 1) is pure: it is handed values and reads nothing. `rank` (the rank correlation)
+// stands beside it for the rule every Method follows: it reads an Offered Metric only through the analysis adapter, never by a read of its own.
 import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ENTRIES } from "./method-picker";
 
@@ -32,5 +33,12 @@ describe("a Method over Offered Metrics (rank now, the peer standing when built)
     // Spec 0100 decision 13; the floor and the bands of spec 0097 Part B are the only reduction and are written once.
     // The pinned analysis (spec 0100 ticket 7b) calls the same function for a member's own pinned result; it adds no reduction of its own.
     expect(analysisFiles.filter((f) => read(f).includes("reduceSlots(")).sort()).toEqual(["analysis-picker.ts", "offered-saved-analysis.ts", "pinned-analysis.ts"]);
+  });
+  it("holds for the peer standing Method too: nothing in ee/peer-standing reads an Offered Metric or reduces Slots (ticket 3 adds its caller to the list above, with a reason)", () => {
+    const dir = join(__dirname, "../../../ee/peer-standing/src");
+    const files = readdirSync(dir).filter((f) => f.endsWith(".ts") && !/\.test\.ts$/.test(f));
+    expect(files).toContain("standing.ts");
+    expect(files.filter((f) => OFFERED_READS.test(readFileSync(join(dir, f), "utf8")))).toEqual([]);
+    expect(files.filter((f) => readFileSync(join(dir, f), "utf8").includes("reduceSlots("))).toEqual([]);
   });
 });

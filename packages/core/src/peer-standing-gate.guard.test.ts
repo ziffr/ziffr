@@ -41,4 +41,11 @@ describe("the gate in ee/peer-standing", () => {
     expect(gate).toContain("throw new PeerStandingLimit(");
     expect(gate.match(/featureAccess\(/g)?.length).toBe(1);
   });
+
+  it("nothing outside ee/peer-standing imports the calculation without the gate: the app gets peerStanding only", () => {
+    const root = join(__dirname, "../../..");
+    const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.name === "node_modules" || e.name === ".next" || e.name.startsWith(".") ? [] : e.isDirectory() ? walk(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : []));
+    const users = [...walk(join(root, "packages")), ...walk(join(root, "apps")), ...walk(join(root, "ee")), ...walk(join(root, "extensions"))].filter((f) => readFileSync(f, "utf8").includes(["peer", "StandingOf"].join(""))).map((f) => f.slice(root.length + 1));
+    expect(users.filter((f) => !f.startsWith("ee/peer-standing/")).sort()).toEqual([]);
+  });
 });
