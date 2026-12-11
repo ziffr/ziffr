@@ -296,12 +296,16 @@ async function handle(ctx: Ctx, m: Metric, a: Row, view: View, imported: boolean
   // who may have it early. For anyone else nothing about the Alert's state changes, also not silently (after an Import,
   // or when sight comes back): it neither sends, fires nor arms again, so it is judged when the total is final.
   if (view.held && !(await mayHaveEarly(ctx.ws, a, m, view.period))) return;
+  await settleAlert(ctx.ws, a, view.period, step, was, () => send(ctx, m, a, c, view));
+}
+
+/** Applies one Alert's step: a fire is claimed first (only the call that changed the row sends), otherwise a change of state is stored. */
+async function settleAlert(ws: string, a: Row, period: string, step: ReturnType<typeof alertStep>, was: { state: Row["state"]; firedPeriod: string | null }, send: () => Promise<void>): Promise<void> {
   if (step.fire) {
-    // Claimed before it is sent: only the call that changed the row sends.
-    const { data: claimed } = await db().rpc("claim_alert_fire", { p_id: a.id, p_ws: ctx.ws, p_period: view.period, p_per_period: isPerPeriod(a.kind) });
-    if (claimed === true) await send(ctx, m, a, c, view);
+    const { data: claimed } = await db().rpc("claim_alert_fire", { p_id: a.id, p_ws: ws, p_period: period, p_per_period: isPerPeriod(a.kind) });
+    if (claimed === true) await send();
   } else if (step.next.state !== was.state || step.next.firedPeriod !== was.firedPeriod) {
-    await db().from("alerts").update({ state: step.next.state, fired_period: step.next.firedPeriod, updated_at: new Date().toISOString() }).eq("id", a.id).eq("workspace_id", ctx.ws).eq("state", was.state);
+    await db().from("alerts").update({ state: step.next.state, fired_period: step.next.firedPeriod, updated_at: new Date().toISOString() }).eq("id", a.id).eq("workspace_id", ws).eq("state", was.state);
   }
 }
 
@@ -444,12 +448,7 @@ async function handleOffered(ctx: OfferedCtx, a: OfferedRow, imported: boolean):
   const holds = alertHolds(c, { metric: wordsOf(o) as Metric, workspaceMethod: ctx.method, value: view.value, previous: view.previous, target: view.target });
   const was = { state: a.state, firedPeriod: a.fired_period };
   const step = alertStep(a.kind, was, holds, view.period, imported);
-  if (step.fire) {
-    const { data: claimed } = await db().rpc("claim_alert_fire", { p_id: a.id, p_ws: ctx.ws, p_period: view.period, p_per_period: isPerPeriod(a.kind) });
-    if (claimed === true) await sendOffered(ctx, a, c, view);
-  } else if (step.next.state !== was.state || step.next.firedPeriod !== was.firedPeriod) {
-    await db().from("alerts").update({ state: step.next.state, fired_period: step.next.firedPeriod, updated_at: new Date().toISOString() }).eq("id", a.id).eq("workspace_id", ctx.ws).eq("state", was.state);
-  }
+  await settleAlert(ctx.ws, a, view.period, step, was, () => sendOffered(ctx, a, c, view));
 }
 
 /** Sends the message of a fired Alert on an Offered Metric: the Offer is asked again at this moment, then the target's daily

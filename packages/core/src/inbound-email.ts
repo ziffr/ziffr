@@ -67,6 +67,14 @@ export function authResults(value: string): string[] {
   return unquoted(value).bare.split(";").map((part) => part.replace(/\s+/g, " ").trim().toLowerCase());
 }
 
+/** The results the provider wrote in the topmost Authentication-Results, or null when there is none or it names another provider. */
+function topVerdicts(headers: { key: string; value: string }[], authservId: string): string[] | null {
+  const top = headers.find((h) => h.key.trim().toLowerCase() === "authentication-results");
+  if (top?.key.toLowerCase() !== "authentication-results") return null;
+  const [id, ...results] = authResults(top.value);
+  return id.split(/\s+/)[0] === authservId.toLowerCase() ? results : null;
+}
+
 /** Whether the provider that received the message vouched for its From address. A From header is written by whoever
  * sends, so on its own it proves nothing: only the topmost Authentication-Results header counts, and only when it is
  * by the provider named in ZIFFR_INBOUND_AUTHSERV_ID (it adds it above all others), with DMARC passed for the
@@ -77,10 +85,8 @@ export function senderVerified(headers: { key: string; value: string }[], from: 
   // Only the topmost one: the receiving provider adds its own above everything the sender wrote, and a sender can
   // write one that names the provider further down.
   // A topmost one whose name has space around it is still the topmost, and vouches for nothing.
-  const top = headers.find((h) => h.key.trim().toLowerCase() === "authentication-results");
-  if (top?.key.toLowerCase() !== "authentication-results") return false;
-  const [id, ...results] = authResults(top.value);
-  if (id.split(/\s+/)[0] !== authservId.toLowerCase()) return false;
+  const results = topVerdicts(headers, authservId);
+  if (!results) return false;
   return results.some((r) => {
     const method = /^(dmarc|dkim)\s*=\s*([a-z]+)/.exec(r);
     if (!method || method[2] !== "pass") return false;
@@ -96,10 +102,8 @@ export function senderFailed(headers: { key: string; value: string }[], from: st
   if (!authservId || !from) return false;
   // Found the way senderVerified finds it, with the key trimmed, and a topmost one whose name has space around it
   // names no provider's verdict.
-  const top = headers.find((h) => h.key.trim().toLowerCase() === "authentication-results");
-  if (top?.key.toLowerCase() !== "authentication-results") return false;
-  const [id, ...results] = authResults(top.value);
-  if (id.split(/\s+/)[0] !== authservId.toLowerCase()) return false;
+  const results = topVerdicts(headers, authservId);
+  if (!results) return false;
   const fromDomain = from.split("@")[1] ?? "";
   return results.some((r) => /^dmarc\s*=\s*fail\b/.test(r) && /(?:^|\s)header\.from\s*=\s*([^\s]+)/.exec(r)?.[1] === fromDomain);
 }
