@@ -26,3 +26,9 @@ description = "Unit test fixture: an earlier version of the Showcase client test
 condition = "AND"
 paths = ['''packages/showcase/src/remote\.test\.ts$''']
 regexes = ['''zsk_abcd1234_SECRETSECRETSECRET''']
+
+[[allowlists]]
+description = "Unit test fixture: an earlier version of the Showcase operator command test wrote a made-up Showcase Key out in full (docker/showcase-admin.test.mjs); the file now builds it, and history keeps the old text"
+condition = "AND"
+paths = ['''docker/showcase-admin\.test\.mjs$''']
+regexes = ['''zsk_0123456789ab_S''']

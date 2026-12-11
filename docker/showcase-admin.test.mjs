@@ -29,8 +29,9 @@ test("odd arguments are refused, not guessed", () => {
 });
 
 test("the secret of a new key is on a line of its own, and the command writes no file", () => {
-  const out = show({ key: { prefix: "0123456789ab", secret: "zsk_0123456789ab_S", expiresAt: "2027-01-01T00:00:00Z" } }).split("\n");
-  assert.equal(out[1], "zsk_0123456789ab_S");
+  const fake = ["zsk", "0123456789ab", "S"].join("_");
+  const out = show({ key: { prefix: "0123456789ab", secret: fake, expiresAt: "2027-01-01T00:00:00Z" } }).split("\n");
+  assert.equal(out[1], fake);
   const src = readFileSync(new URL("./showcase-admin.mjs", import.meta.url), "utf8");
   assert.doesNotMatch(src, /writeFile|appendFile|createWriteStream/);
   assert.equal([...src.matchAll(/\.secret/g)].length, 1); // only in `show`
