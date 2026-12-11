@@ -7,6 +7,7 @@ import { SHOWCASE_BODY_BYTES } from "@ziffr/core/showcase-api";
 import { makeShowcaseKey } from "@ziffr/core/showcase-keys";
 import { showcasePartners } from "@ziffr/core/test/showcase-fixtures";
 import { PUT, DELETE as deleteShowcase, GET } from "./showcases/[name]/route";
+import { POST as createRoute, GET as listRoute } from "./showcases/route";
 import { POST as apply } from "./showcases/[name]/apply/route";
 import { GET as getJob, DELETE as cancelJob } from "./jobs/[id]/route";
 
@@ -31,6 +32,44 @@ beforeAll(async () => {
 afterAll(async () => {
   await fx.cleanup();
   if (hops === undefined) delete process.env.ZIFFR_PROXY_HOPS; else process.env.ZIFFR_PROXY_HOPS = hops;
+});
+
+describe("POST /showcases", () => {
+  const make = (secret: string | undefined, body: string) => createRoute(req("POST", "showcases", secret, { body }), undefined);
+  it("makes a Showcase for the key's Partner (201), lists it, and refuses a name that is taken, a bad name, a read-only key and no key", async () => {
+    const made = await make(build.secret, JSON.stringify({ name: "brand-new" }));
+    expect(made.status).toBe(201);
+    expect((await made.json()).showcase).toMatchObject({ name: "brand-new", state: "new" });
+    const list = await (await listRoute(req("GET", "showcases", read.secret), undefined)).json();
+    expect(JSON.stringify(list)).toContain("brand-new");
+    expect((await make(build.secret, JSON.stringify({ name: "brand-new" }))).status).toBe(409);
+    expect((await make(build.secret, JSON.stringify({ name: "Bad Name" }))).status).toBe(400);
+    expect((await make(build.secret, "not json")).status).toBe(400);
+    expect((await make(build.secret, JSON.stringify({ name: 5 }))).status).toBe(400);
+    expect((await make(read.secret, JSON.stringify({ name: "by-reader" }))).status).toBe(403);
+    expect((await make(undefined, JSON.stringify({ name: "no-key" }))).status).toBe(401);
+    // The name is the Partner's own: another Partner's key may use "secret-of-b" for itself, and A's list never shows B's.
+    expect(JSON.stringify(list)).not.toContain("secret-of-b");
+  });
+
+  it("refuses past the Partner's quota in plain words, and a key limited to one Showcase", async () => {
+    await fx.setQuota("max_showcases", 1);
+    const over = await make(build.secret, JSON.stringify({ name: "one-too-many" }));
+    expect(over.status).toBe(403);
+    expect(JSON.stringify(await over.json())).toMatch(/may have 1 Showcases/);
+    await fx.setQuota("max_showcases", 20);
+    const one = await makeShowcaseKey(fx.A.admin, { name: "one", scopes: ["showcase:read", "showcase:build"], showcase: "fund" });
+    const limited = await make(one.secret, JSON.stringify({ name: "from-limited" }));
+    expect(limited.status).toBe(403);
+    expect(JSON.stringify(await limited.json())).toMatch(/limited to one Showcase/);
+  });
+
+  it("does not let another Partner's key use or see the name", async () => {
+    const bKey = await makeShowcaseKey(fx.B.admin, { name: "b2", scopes: ["showcase:read", "showcase:build"] });
+    const same = await make(bKey.secret, JSON.stringify({ name: "brand-new" }));
+    expect(same.status).toBe(201);
+    expect(JSON.stringify(await (await listRoute(req("GET", "showcases", build.secret), undefined)).json())).not.toContain("secret-of-b");
+  });
 });
 
 describe("PUT /showcases/{name}", () => {

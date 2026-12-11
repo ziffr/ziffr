@@ -65,11 +65,12 @@ Builds on spec 0098 (Showcases: the file, the Runner, Access Word, ticket 5), sp
     | `POST /check` | check a bundle without storing it; all mistakes at once, each with path, plain sentence, allowed values and a fix | read |
     | `POST /explain` | the plain-language summary and the to-do list for connections only a person can make | read |
     | `GET /showcases`, `GET /showcases/{name}` | the Partner's Showcases; state, digest, expiry, build day, quotas used, last job | read |
+    | `POST /showcases` | make a new, empty Showcase from `{"name"}` (Partner quota and name rules; a key limited to one Showcase may not); `201` with its record | build |
     | `PUT /showcases/{name}` | store or replace the bundle (checked first); idempotent on the same bytes; returns the digest and the check result | build |
     | `POST /showcases/{name}/apply` | build or bring up to date; answers `202` with a job id | build |
     | `POST /showcases/{name}/verify` | read the live Showcase back against the file; a job | build |
     | `POST /showcases/{name}/reset` | teardown then apply; a job | build |
-    | `DELETE /showcases/{name}` | teardown; a job; the stored bundle is deleted with it | build |
+    | `DELETE /showcases/{name}` | teardown; a job (it outlives the Showcase: `GET /jobs/{id}` answers `done` after the record is gone, for as long as finished jobs are kept); the stored bundle is deleted with it | build |
     | `PATCH /showcases/{name}` | extend the expiry (within the quota) | build |
     | `GET /jobs/{id}` | state, progress (see 4), the report when done | read |
     | `POST /showcases/{name}/links` | a one-time sign-in link for one made-up person (as `showcase signin`) | build |

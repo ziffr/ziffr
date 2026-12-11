@@ -212,7 +212,7 @@ export async function showcaseJobTick(opts: TickOptions = {}): Promise<TickResul
   }
   const now = new Date().toISOString();
   if (outcome.finished) {
-    // A delete job ends with the record it belongs to (the job row goes with it); the update then changes nothing.
+    // A delete job outlives the record it belongs to (the job keeps the name; the claim also ends such a job if this call died first).
     await db().from("showcase_jobs").update({ state: outcome.finished.state, progress: outcome.progress, cursor: null, report: outcome.finished.report, finished_at: now, heartbeat_at: now, lease_until: null, lease_token: null }).eq("id", claimed.job_id).eq("lease_token", claimed.lease_token);
     return { ran: true, kind: claimed.kind, state: outcome.finished.state, ...outcome.progress };
   }
