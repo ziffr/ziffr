@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const sent: unknown[] = [];
-let state = { allowed: 3, greyed: false, reason: null as string | null };
+const state = { allowed: 3, greyed: false, reason: null as string | null };
 vi.mock("server-only", () => ({}));
 vi.mock("@/app/picker-actions", () => ({
   standingRun: async (request: unknown) => { sent.push(request); return { ok: false, message: "No period has a final value for at least 3 of these Metrics." }; },
