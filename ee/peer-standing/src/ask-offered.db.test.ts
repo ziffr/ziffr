@@ -90,7 +90,7 @@ describe("offered peers in a standing", () => {
     expect(out).toContain("Acme NRR");
     expect(out).toContain("Includes numbers offered by other Workspaces.");
     expect(r.takeaway.kind).toBe("answer");
-    for (const m of [own, a, b, c]) { expect(out).not.toContain(m.slug); expect(out).not.toContain(`"id":${m.id}`); }
+    for (const m of [own, a, b, c]) { expect(out).not.toContain(m.slug); expect(out).not.toContain(`"id":"${m.id}"`); expect(out).not.toContain(`"${m.id}"`); expect(r.takeaway ? text(r.takeaway) : "").not.toContain(String(m.id)); }
     expect(out).not.toContain("offered:");
     // An own-only standing is not marked.
     const o2 = await s.ownMetric("Eve NRR", 70); const o3 = await s.ownMetric("Fay NRR", 60);
