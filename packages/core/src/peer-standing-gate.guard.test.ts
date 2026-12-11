@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FEATURES, resolveFeature } from "./feature-access";
-import { findRepoRoot } from "./repo-root.test-helper";
+import { findRepoRoot } from "./internal/repo-root.test-helper";
 
 const dir = join(findRepoRoot(__dirname, join("ee", "peer-standing", "src")), "ee", "peer-standing", "src");
 const files = readdirSync(dir).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f));

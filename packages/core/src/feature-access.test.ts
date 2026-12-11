@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Actor } from "./actor";
 import type { CloudCaller } from "./cloud-api";
 import { FEATURES, featureAccess, featureDefinition, InvalidFeatureInput, setCloudFeatureAccount, featureValueFits, licenseFloor, resolveFeature, UnknownFeatureKey } from "./feature-access";
-import { findRepoRoot } from "./repo-root.test-helper";
+import { findRepoRoot } from "./internal/repo-root.test-helper";
 
 const now = new Date("2027-03-01T12:00:00Z");
 

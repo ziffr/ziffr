@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { TEST_PUBLIC_KEY } from "./test-support/license-test-key";
-import { findRepoRoot } from "./repo-root.test-helper";
+import { findRepoRoot } from "./internal/repo-root.test-helper";
 
 const root = findRepoRoot(__dirname);
 const seed = readFileSync(join(__dirname, "test-support", "license-test-key.ts"), "utf8").match(/TEST_SEED = "([^"]+)"/)![1];

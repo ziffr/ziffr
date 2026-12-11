@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { findRepoRoot } from "./repo-root.test-helper";
+import { findRepoRoot } from "./internal/repo-root.test-helper";
 
 const ROOT = findRepoRoot(__dirname);
 const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
