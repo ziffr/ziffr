@@ -98,7 +98,8 @@ async function assertRoom(organisationId: string, who: GuestToAdd, workspaceId: 
   if (count + 1 > allowance) throw new GuestAllowanceReached(count, allowance, early);
 }
 
-async function countingOrganisation(workspaceId: string): Promise<string | null> {
+/** The Organisation a Workspace's people count towards, or null when the Workspace is not a counted one (the demo, Practice, Trial, cancelled). */
+export async function countingOrganisation(workspaceId: string): Promise<string | null> {
   const { data, error } = await db().rpc("people_workspace_org", { p_workspace: workspaceId });
   if (error) throw new Error("The Workspace could not be read.");
   return (data as string | null) ?? null;
