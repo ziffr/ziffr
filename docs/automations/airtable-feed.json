@@ -134,7 +134,8 @@
         "airtableTokenApi": {
           "name": "Airtable account"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {

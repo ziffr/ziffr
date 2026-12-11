@@ -386,7 +386,8 @@ const airtableFeed = () => feedFlow({ ...AIRTABLE, figures: fill(code("airtable-
     base: { __rl: true, value: "={{ $('Settings').first().json.baseId }}", mode: "id" },
     table: { __rl: true, value: "={{ $('Settings').first().json.tableId }}", mode: "id" },
     returnAll: true, options: {},
-  }, x, y, 2.1, { credentials: { airtableTokenApi: { name: "Airtable account" } } });
+    // alwaysOutputData: an empty table still reaches the check, which fails the run in words instead of ending it quietly (tried in n8n).
+}, x, y, 2.1, { credentials: { airtableTokenApi: { name: "Airtable account" } }, alwaysOutputData: true });
   return ["Read the table"];
 });
 

@@ -2,7 +2,7 @@
 
 One n8n workflow that reads one Airtable table every morning and sends the numbers in it to Ziffr as the values of your Metrics. It is an [Automation Template](../../GLOSSARY.md): a file in this repository that you import into your own n8n. Ziffr never runs it, never reads your Airtable and never holds your Airtable login; the Feed Key it sends with lives in an n8n credential. It sends through a [Feed](../guides/feeds.md), the same way as the [Google Sheets](google-sheets-feed.md) and [Microsoft Excel](excel-feed.md) templates, and it is built on the same shared steps and tested by the same checks.
 
-**Tried against a real n8n and Airtable account:** not tried against a real account yet. The workflow is checked against n8n's description of the Airtable node and by tests of its own steps, nothing more. Whoever tries it first, please say so in the pull request.
+**Tried against a real n8n and Airtable account:** the reading half, on 2026-12-11: a real Airtable base through n8n's Airtable node (8 records, German field names, a currency and a date field, an empty result), with the sending step replaced by a node that returns what it would send. The values read were the values in the table. The sending half, with a real Ziffr Feed Key, is not tried yet. Whoever tries it first, please say so in the pull request.
 
 | File | Direction | What it does |
 |---|---|---|
@@ -15,7 +15,7 @@ Make an Airtable table with these fields. The order does not matter, other field
 | Field | Type | What it holds |
 |---|---|---|
 | `metric` | Single line text, Long text or Single select | The Metric's slug, as Ziffr shows it in the Metric's address (`headcount`, `monthly-absence`): lower case letters, digits and hyphens. |
-| `value` | Number, Currency, Percent, Rating or a Formula that gives a number | A plain number: `42`, `3.5`, `-12`. A field of another type (text, a lookup, a list), or an empty one, is refused. |
+| `value` | Number, Currency, Percent, Rating or a Formula that gives a number | A plain number: `42`, `3.5`, `-12`. A Percent field arrives as a fraction (50% is `0.5`). A field of another type (text, a lookup, a list), or an empty one, is refused. |
 | `period` | Date | Optional. The first day of the period the value is for, such as `2026-10-01`. Only the day is used. Left empty, the value is for the current period. Use it to fill past months. |
 
 A row Ziffr would refuse (a name that is not a slug, a value that is not a number, a period that is not a day, the same Metric and period twice) is skipped, and the run's output says which row and why. At most 500 rows are sent in one run; the rows after the 500th are ignored.
@@ -42,6 +42,8 @@ A row Ziffr would refuse (a name that is not a slug, a value that is not a numbe
 ## Limits
 
 - **Numbers only.** Text in the `value` field is not read as a number: use a Number field, or a Formula that returns one.
+- **One row per Metric and period.** The workflow does not add rows up: if two records have the same `metric` and `period`, only the first one Airtable returns is sent (Airtable does not return records in the order you see them) and the other is reported as skipped. Sum them first, in an Airtable view or a Formula field.
+- **Your own field names.** A table that already exists, such as a CRM table, has no `metric`, `value` and `period` fields. Add Formula fields with these names, or put a Code node between **Read the table** and **Figures**. Names with capitals or spaces around them are read without regard to either, but an umlaut or a space in a Metric slug is refused.
 - **One table.** For several, import the workflow again for each.
 - **500 rows a run.** The node reads every record of the table, but only the first 500 are used. Keep the table short, or filter it with a view in a copy of the workflow.
 - **Ziffr allows 10,000 values a day** per Feed unless the Installation set another limit, and one batch of at most 500 at a time.
