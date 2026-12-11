@@ -11,6 +11,7 @@ import { Refused } from "./actor";
 import { db } from "./db";
 import { assertInstallationAdmin, isInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
+import { deleteVisitLog } from "./showcase-visit";
 
 /** Who acts: the person, and the Partner they act for (from their key; ignored where the one implicit Partner stands). */
 export type ShowcaseServiceActor = InstallationActor & {
@@ -286,11 +287,13 @@ export async function getShowcase(actor: ShowcaseServiceActor, name: string): Pr
 export async function deleteShowcase(actor: ShowcaseServiceActor, name: string): Promise<void> {
   const { partner } = await gate(actor, "builder", "showcase:build");
   if (typeof name !== "string" || !NAME.test(name) || (actor.viaKey?.onlyShowcase && actor.viaKey.onlyShowcase !== name)) throw new ShowcaseNotFound();
-  const { data, error } = await db().from("showcases").delete().eq("partner_id", partner.id).eq("name", name).select("id");
+  const { data, error } = await db().from("showcases").delete().eq("partner_id", partner.id).eq("name", name).select("id, showcase_id");
   const plain = plainRefusal(error);
   if (plain) throw new Refused(plain);
   if (error) throw new Error("The Showcase could not be deleted.");
   if (!data?.length) throw new ShowcaseNotFound();
+  // The visit log goes with the Showcase (decision 40); the words and sessions go with its Workspaces' people.
+  await deleteVisitLog(data[0].showcase_id as string);
   await recordInstallationEvent(actor.personId, "showcase.record_deleted", `${partner.slug}-${name}`);
 }
 

@@ -56,8 +56,8 @@ async function bounded<T>(work: Promise<T>, ms: number): Promise<T> {
   try { return await Promise.race([work, late]); } finally { clearTimeout(timer); }
 }
 
-/** The stored file of a Showcase, checked again as `check` checks it: a file that no longer passes (a newer check) builds nothing. */
-async function storedFile(showcaseUuid: string): Promise<{ file: ExpandedShowcase; files: ReadonlyMap<string, Uint8Array>; digest: string }> {
+/** The stored file of a Showcase (for the Partner's own reads of it too), checked again as `check` checks it: a file that no longer passes (a newer check) builds nothing. */
+export async function storedFile(showcaseUuid: string): Promise<{ file: ExpandedShowcase; files: ReadonlyMap<string, Uint8Array>; digest: string }> {
   const { data, error } = await db().from("showcase_bundles").select("bytes, content_type, digest").eq("showcase_uuid", showcaseUuid).maybeSingle();
   if (error) throw new Error("The stored file could not be read.");
   if (!data) throw new ShowcaseRefused("This Showcase has no file to build from. Upload the Showcase File first.");

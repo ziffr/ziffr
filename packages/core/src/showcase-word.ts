@@ -16,6 +16,7 @@ import { recordAudit } from "./audit-log";
 import { db } from "./db";
 import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { noteWrongTry } from "./showcase-keys";
+import { checkWork, workBits } from "./showcase-work";
 import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
 import { SESSION_HOURS, type ShowcaseEntry } from "./showcase-visit";
 
@@ -53,16 +54,24 @@ export function newAccessWord(): string {
 }
 
 /** An Access Word as the operator sees it in a list: never the word or its hash. */
-export type AccessWordInfo = { id: string; showcase: string; label: string; person: string; expiresAt: string; revoked: boolean; lastUsedAt: string | null; uses: number; createdAt: string };
+export type AccessWordInfo = { id: string; showcase: string; label: string; person: string; expiresAt: string; revoked: boolean; lastUsedAt: string | null; uses: number; createdAt: string; lookupTag: string | null };
 
 /** Makes a word for one Showcase, opening as one made-up person of it. Only an Installation Admin, only where Showcases are on. Returns
  * the word, once: nothing keeps it. `days` is 1 to 365 (default 30). Logged in the Workspace's Audit Log and the Installation's own. */
-export async function makeAccessWord(actor: InstallationActor, input: { showcase: string; workspaceSlug: string; email: string; label: string; days?: number }): Promise<{ id: string; word: string; expiresAt: string; person: string; workspace: string }> {
+export async function makeAccessWord(actor: InstallationActor, input: { showcase: string; workspaceSlug: string; email: string; label: string; days?: number; lookupTag?: string }): Promise<{ id: string; word: string; expiresAt: string; person: string; workspace: string }> {
   await assertInstallationAdmin(actor);
+  return issueAccessWord(actor, input);
+}
+
+/** Makes the word once the caller has decided the actor may (an Installation Admin above, a Partner's key or Builder in
+ * showcase-word-api.ts, which checks the Showcase is the Partner's own). Everything about the Showcase and the person is checked here. */
+export async function issueAccessWord(actor: InstallationActor, input: { showcase: string; workspaceSlug: string; email: string; label: string; days?: number; lookupTag?: string }): Promise<{ id: string; word: string; expiresAt: string; person: string; workspace: string }> {
   if (!(await showcasesAreOn())) throw new ShowcaseRefused("Showcases are switched off on this Installation (ZIFFR_SHOWCASES).");
   if (typeof input?.showcase !== "string" || !SHOWCASE_ID.test(input.showcase)) throw new ShowcaseRefused("That is not a Showcase id.");
   const label = String(input.label ?? "").trim();
   if (!label || label.length > 80 || /[\u0000-\u001f\u007f]/.test(label)) throw new Refused("A word needs a name of at most 80 characters, for your own list.");
+  const lookupTag = input.lookupTag === undefined ? null : String(input.lookupTag);
+  if (lookupTag !== null && !/^[A-Za-z0-9._:/@+-]{1,64}$/.test(lookupTag)) throw new Refused("A lookup tag is up to 64 letters, digits and . _ : / @ + -.");
   const days = input.days ?? ACCESS_WORD_DEFAULT_DAYS;
   if (!Number.isInteger(days) || days < 1 || days > ACCESS_WORD_MAX_DAYS) throw new Refused(`A word lasts 1 to ${ACCESS_WORD_MAX_DAYS} days.`);
   const { data: ws } = await db().from("workspaces").select("id, name").eq("showcase_id", input.showcase).eq("showcase_slug", String(input.workspaceSlug).slice(0, 40)).maybeSingle();
@@ -75,9 +84,13 @@ export async function makeAccessWord(actor: InstallationActor, input: { showcase
   const { count } = await db().from("showcase_access_words").select("id", { count: "exact", head: true }).eq("showcase_id", input.showcase).is("revoked_at", null).gt("expires_at", now);
   if ((count ?? 0) >= MAX_LIVE_WORDS) throw new ShowcaseRefused(`A Showcase has at most ${MAX_LIVE_WORDS} live words. Revoke one first.`);
   const word = newAccessWord();
-  const expiresAt = new Date(Date.now() + days * DAY).toISOString();
+  // A word never outlives its Showcase (decision 34); a Showcase made by the command line has no record and no earlier end.
+  const { data: record } = await db().from("showcases").select("expires_at").eq("showcase_id", input.showcase).maybeSingle();
+  const ends = record?.expires_at ? Math.min(Date.now() + days * DAY, new Date(record.expires_at as string).getTime()) : Date.now() + days * DAY;
+  if (ends <= Date.now()) throw new ShowcaseRefused("That Showcase has run out. Extend it first.");
+  const expiresAt = new Date(ends).toISOString();
   const { data: row, error } = await db().from("showcase_access_words").insert({
-    showcase_id: input.showcase, label, word_hash: hashOf(normaliseAccessWord(word) as string), person_id: who.id, made_by: actor.personId.slice(0, 64), expires_at: expiresAt, created_at: now,
+    showcase_id: input.showcase, label, word_hash: hashOf(normaliseAccessWord(word) as string), person_id: who.id, lookup_tag: lookupTag, made_by: actor.personId.slice(0, 64), expires_at: expiresAt, created_at: now,
   }).select("id").single();
   if (error || !row) throw new ShowcaseRefused("The word could not be made.");
   await recordAudit(ws.id as string, actor.personId, { kind: "showcase.word_made", object: { type: "person", id: who.id as string, name: who.name as string } });
@@ -88,11 +101,16 @@ export async function makeAccessWord(actor: InstallationActor, input: { showcase
 /** The words of one Showcase, newest first; never a word or its hash. Only an Installation Admin. */
 export async function listAccessWords(actor: InstallationActor, showcase: string): Promise<AccessWordInfo[]> {
   await assertInstallationAdmin(actor);
+  return readAccessWords(showcase);
+}
+
+/** The list, once the caller has decided the actor may see this Showcase's words (see `issueAccessWord`). */
+export async function readAccessWords(showcase: string): Promise<AccessWordInfo[]> {
   if (typeof showcase !== "string" || !SHOWCASE_ID.test(showcase)) throw new ShowcaseRefused("That is not a Showcase id.");
-  const { data } = await db().from("showcase_access_words").select("id, showcase_id, label, expires_at, revoked_at, last_used_at, uses, created_at, profiles!showcase_access_words_person_id_fkey(name)").eq("showcase_id", showcase).order("created_at", { ascending: false }).limit(200);
+  const { data } = await db().from("showcase_access_words").select("id, showcase_id, label, lookup_tag, expires_at, revoked_at, last_used_at, uses, created_at, profiles!showcase_access_words_person_id_fkey(name)").eq("showcase_id", showcase).order("created_at", { ascending: false }).limit(200);
   return (data ?? []).map((r) => ({
     id: r.id as string, showcase: r.showcase_id as string, label: r.label as string, person: String((r.profiles as unknown as { name?: string } | null)?.name ?? ""),
-    expiresAt: r.expires_at as string, revoked: Boolean(r.revoked_at), lastUsedAt: (r.last_used_at as string | null) ?? null, uses: Number(r.uses ?? 0), createdAt: r.created_at as string,
+    expiresAt: r.expires_at as string, revoked: Boolean(r.revoked_at), lastUsedAt: (r.last_used_at as string | null) ?? null, uses: Number(r.uses ?? 0), createdAt: r.created_at as string, lookupTag: (r.lookup_tag as string | null) ?? null,
   }));
 }
 
@@ -100,9 +118,14 @@ export async function listAccessWords(actor: InstallationActor, showcase: string
  * a revoked one, change nothing and give no more away. */
 export async function revokeAccessWord(actor: InstallationActor, id: string): Promise<void> {
   await assertInstallationAdmin(actor);
+  await endAccessWord(actor, id);
+}
+
+/** Revokes the word and ends its sessions, once the caller has decided the actor may (see `issueAccessWord`). */
+export async function endAccessWord(actor: InstallationActor, id: string, onlyShowcases?: readonly string[]): Promise<void> {
   if (typeof id !== "string" || !UUID.test(id)) throw new Refused("No such word.");
   const { data: w } = await db().from("showcase_access_words").select("id, showcase_id, person_id, revoked_at").eq("id", id).maybeSingle();
-  if (!w) throw new Refused("No such word.");
+  if (!w || (onlyShowcases && !onlyShowcases.includes(w.showcase_id as string))) throw new Refused("No such word.");
   if (!w.revoked_at) {
     const at = new Date().toISOString();
     const { error } = await db().from("showcase_access_words").update({ revoked_at: at }).eq("id", id).is("revoked_at", null);
@@ -123,8 +146,23 @@ async function wrongWordLimit(): Promise<number> {
 /** Opens a Showcase with the word a visitor typed: a session of the word's one person, or null, one answer, for everything else (see
  * the top of this file). `address` is the connecting address the server's own proxy wrote (installation-address.ts `connectingAddress`);
  * with none, the answer is no, and nothing is noted against anyone. */
-export async function openWithWord(typed: unknown, opts: { address: string | null | undefined }): Promise<ShowcaseEntry | null> {
+export async function openWithWord(typed: unknown, opts: { address: string | null | undefined; work?: { challenge: unknown; nonce: unknown } }): Promise<ShowcaseEntry | null> {
+  const started = Date.now();
+  const entry = await tryWord(typed, opts);
+  // The same time for every refusal (spec 0101 decision 34): whatever the reason, the answer is not sent before the floor, so an
+  // unknown, expired, revoked, suspended or torn-down word cannot be told apart by how long the answer took.
+  if (!entry) await new Promise((r) => setTimeout(r, Math.max(0, ANSWER_FLOOR_MS - (Date.now() - started))));
+  return entry;
+}
+
+/** The least time a refusal takes, in milliseconds (the slowest path, a wrong word that is noted, takes well under it). */
+export const ANSWER_FLOOR_MS = 400;
+
+async function tryWord(typed: unknown, opts: { address: string | null | undefined; work?: { challenge: unknown; nonce: unknown } }): Promise<ShowcaseEntry | null> {
   try {
+    // The lever, when it is pulled: a form without a solved puzzle is a refusal like any other, and is not counted against the address.
+    const bits = await workBits();
+    if (bits > 0 && !checkWork(opts.work?.challenge, opts.work?.nonce, bits)) return null;
     if (typeof opts?.address !== "string" || opts.address.length === 0) return null;
     const limit = await wrongWordLimit();
     const addressKey = hashOf(`address:${opts.address.slice(0, 64)}`);

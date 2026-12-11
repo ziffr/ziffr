@@ -37,6 +37,12 @@ export type ShowcaseLink = { token: string; expiresAt: string; person: string; w
  * Installation's own. The secret is returned once and kept only as a hash. */
 export async function makeShowcaseLink(actor: InstallationActor, input: { showcase: string; workspaceSlug: string; email: string; minutes?: number }): Promise<ShowcaseLink> {
   await assertInstallationAdmin(actor);
+  return issueShowcaseLink(actor, input);
+}
+
+/** Makes the link once the caller has decided the actor may (an Installation Admin above; a Partner's Builder or key in
+ * showcase-word-api.ts, which checks the Showcase is the Partner's own). The Showcase and the person are checked here. */
+export async function issueShowcaseLink(actor: InstallationActor, input: { showcase: string; workspaceSlug: string; email: string; minutes?: number }): Promise<ShowcaseLink> {
   if (!(await showcasesAreOn())) throw new ShowcaseRefused("Showcases are switched off on this Installation (ZIFFR_SHOWCASES).");
   if (typeof input.showcase !== "string" || !SHOWCASE_ID.test(input.showcase)) throw new ShowcaseRefused("That is not a Showcase id.");
   const minutes = input.minutes ?? LINK_MINUTES;
@@ -121,4 +127,40 @@ export async function switchShowcasePerson(secret: unknown, personId: unknown): 
   const visit = await showcaseVisitOf(next);
   if (!visit) throw new Forbidden("Not found.");
   return { secret: next, personId: row.person_id, workspaceId: row.workspace_id, showcase: visit.showcase, expiresAt: row.expires_at };
+}
+
+/** How a Showcase's banner reads (spec 0101 decision 36): who prepared it and where "Talk to us" goes. Names and one address only. */
+export type ShowcaseLine = { partner: string | null; talkTo: string };
+/** Where "Talk to us" goes when the Partner has set no address. */
+export const DEFAULT_TALK_URL = "https://ziffr.net/contact";
+
+/** The banner's words for a Showcase: its Partner's name and address (the default address when none is set). A Showcase made by
+ * the command line has no Partner, so no "Prepared by". Any failure to ask gives the plain default. */
+export async function showcaseLine(showcase: string): Promise<ShowcaseLine> {
+  try {
+    const { data } = await db().from("showcases").select("showcase_partners(name, talk_url)").eq("showcase_id", showcase).maybeSingle();
+    const p = (data as unknown as { showcase_partners?: { name?: string; talk_url?: string | null } | null } | null)?.showcase_partners;
+    const url = typeof p?.talk_url === "string" && /^https:\/\/[^\s<>"]{4,200}$/.test(p.talk_url) ? p.talk_url : DEFAULT_TALK_URL;
+    return { partner: p?.name ? String(p.name) : null, talkTo: url };
+  } catch {
+    return { partner: null, talkTo: DEFAULT_TALK_URL };
+  }
+}
+
+/** One visit of the log (spec 0101 decision 38): what is kept and nothing else. No address, no browser string. */
+export type ShowcaseVisitRow = { label: string; lookupTag: string | null; openedAt: string; startedAs: string; switchedTo: string[]; areas: Record<string, number>; durationSeconds: number; device: string };
+
+/** The visit log of one Showcase, newest first, at most 200. The caller has decided the actor may read it (showcase-word-api.ts). */
+export async function readVisitLog(showcase: string): Promise<ShowcaseVisitRow[]> {
+  const { data } = await db().from("showcase_visit_log").select("label, lookup_tag, opened_at, last_seen_at, started_as, switched_to, areas, device").eq("showcase_id", showcase).gt("opened_at", new Date(Date.now() - 90 * 86_400_000).toISOString()).order("opened_at", { ascending: false }).limit(200);
+  return (data ?? []).map((r) => ({
+    label: r.label as string, lookupTag: (r.lookup_tag as string | null) ?? null, openedAt: r.opened_at as string, startedAs: r.started_as as string,
+    switchedTo: (r.switched_to as string[] | null) ?? [], areas: (r.areas as Record<string, number> | null) ?? {},
+    durationSeconds: Math.max(0, Math.round((new Date(r.last_seen_at as string).getTime() - new Date(r.opened_at as string).getTime()) / 1000)), device: r.device as string,
+  }));
+}
+
+/** Takes a Showcase's visit rows away (with the Showcase, spec 0101 decision 40). */
+export async function deleteVisitLog(showcase: string): Promise<void> {
+  await db().from("showcase_visit_log").delete().eq("showcase_id", showcase);
 }
