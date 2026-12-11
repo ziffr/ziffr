@@ -10,6 +10,7 @@
 // where the Builder already looks) and writes no visitor data: only whether a session was used lately is read.
 import { Refused } from "./actor";
 import { db } from "./db";
+import { localTime } from "./workspace-clock";
 import { recordInstallationEvent } from "./installation-admins";
 import { checkBundleBytes } from "./showcase-api";
 import { getShowcase, showcaseGate, ShowcaseNotFound, type ShowcaseRecord, type ShowcaseServiceActor } from "./showcase-service";
@@ -69,11 +70,8 @@ export async function showcaseQuietHour(): Promise<{ hour: number; timeZone: str
   return { hour, timeZone };
 }
 
-/** The date (YYYY-MM-DD) and hour on the wall clock of `timeZone` at `at`. */
-export function wallClock(at: Date, timeZone: string): { day: string; hour: number } {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(at).map((p) => [p.type, p.value]));
-  return { day: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
-}
+/** The date (YYYY-MM-DD) and hour on the wall clock of `timeZone` at `at` (the same reading as `localTime`). */
+export const wallClock = localTime;
 
 /** Whether `hour` lies in the nightly window that opens at the quiet hour. */
 export const inNightlyWindow = (hour: number, quiet: number): boolean => (hour - quiet + 24) % 24 < NIGHTLY_WINDOW_HOURS;
