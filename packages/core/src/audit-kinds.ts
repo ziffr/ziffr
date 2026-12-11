@@ -170,6 +170,12 @@ export const AUDIT_KINDS = {
   "offer.received_ended": "ended an Offer of a Metric to",
   "offer.beyond_changed": "switched, for an Offer of the Metric, whether people outside the other Workspace's members may see it, to",
   "offer.calculations_changed": "switched, for an Offer of the Metric, whether the other Workspace may keep a copy of its numbers inside a calculation, to",
+  "offer.anonymous_changed": "switched, for an Offer of the Metric, whether the other Workspace may count it in its anonymous standing view, to",
+  "offer.received_anonymous_changed": "changed whether an offered Metric may count in this Workspace's anonymous standing view, for",
+  "peer_standing.published": "published an anonymous standing view to the Workspace",
+  "peer_standing.withdrawn": "withdrew the anonymous standing view of the Workspace",
+  "peer_standing.received_published": "received an anonymous standing view of how it stands among its peers, from",
+  "peer_standing.received_withdrawn": "lost an anonymous standing view, withdrawn by",
   "offer.received_beyond_changed": "changed whether people outside the Workspace's members may see an offered Metric, for",
   "workspace.accepts_offers_changed": "switched Accepts Offers on or off for the Workspace",
   "workspace.settable_limit_changed": "changed a limit of the workspace",
@@ -231,7 +237,7 @@ export type AuditKind = keyof typeof AUDIT_KINDS;
 export const AUDIT_CATEGORIES = {
   member: "Members", invitation: "Invitations", join_request: "Join requests", domain_joining: "Domain Joining", contact: "Contacts",
   share: "Shares", group: "Groups", view_link: "View Links", share_proposal: "Share Proposals", access_key: "Access Keys", calendar_link: "Calendar Links", spreadsheet_link: "Spreadsheet Links", release_import_link: "Import Links", action_link: "Action links", schedule: "Schedules", assistant: "Assistants", feed: "Feeds", webhook: "Webhooks", view_design: "View Designs", theme: "Themes", pack: "Packs", dashboard: "Dashboards", content: "Content", metric: "Metrics", organisation: "Organisation", offer: "Offers", tag: "Tags", period: "Locks", value: "Filled-in Values", away: "Away",
-  showcase: "Showcase visits", workflow: "Workflow runs", retention: "Retention runs", approval: "Approvals", self_check: "Self-checks", correction: "Corrections", value_note: "Value Notes", workspace: "Settings", setup: "Setup Guide", connector: "Connectors", slack: "Slack", telegram: "Telegram", teams: "Microsoft Teams", whatsapp: "WhatsApp", snapshot: "Snapshots", export: "Exports", email_reply: "Email replies", quick_add_address: "Quick add", person: "Sign-ins", announcement: "Announcements", billing: "Billing",
+  peer_standing: "Peer standing", showcase: "Showcase visits", workflow: "Workflow runs", retention: "Retention runs", approval: "Approvals", self_check: "Self-checks", correction: "Corrections", value_note: "Value Notes", workspace: "Settings", setup: "Setup Guide", connector: "Connectors", slack: "Slack", telegram: "Telegram", teams: "Microsoft Teams", whatsapp: "WhatsApp", snapshot: "Snapshots", export: "Exports", email_reply: "Email replies", quick_add_address: "Quick add", person: "Sign-ins", announcement: "Announcements", billing: "Billing",
 } as const;
 
 /** What an Audit Log event can be about. */
