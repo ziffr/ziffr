@@ -159,7 +159,7 @@ describe("the Takeaway of a partial correlation", () => {
     expect(t.numbers[2].text).toBe("Price");
     expect(t.figures).toEqual([{ label: "Pairs of periods", value: 30, text: "30" }]);
     expect(take(a, b.map((v) => -v), [z, w]).sentence).toBe("With Price and Cost held the same, Visits and Revenue tend to move in opposite directions over 30 months (strong).");
-    expect(take(a, wavy(30, 13), [z, w, wavy(30, 17), wavy(30, 19)]).sentence).toMatch(/^With Price, Cost, Tickets and Staff held the same, over 30 months, Visits and Revenue do not clearly move together: can't tell from chance\.$/);
+    expect(take(a, wavy(30, 13), [z, w, wavy(30, 17), wavy(30, 19)]).sentence).toMatch(/^With Price, Cost, Tickets and Staff held the same, over 30 months, Visits and Revenue do not clearly move together: can't tell from these numbers\.$/);
   });
   it("refuses with a wrong number of controls, naming how many were given", () => {
     expect(take(a, b, [], []).refusal).toBe("Visits and Revenue need 1 to 4 other Metrics held the same: 0 were given.");

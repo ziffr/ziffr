@@ -26,7 +26,7 @@ import { answerTakeaway, footerText, listOf, refusalTakeaway, wideRefusal, sayIn
 import type { CaseKey, Slots } from "./wording";
 
 /** What a row of the picture is: a value worked out from a formula (no range), estimated with a range, estimated with only a point
- * (outside what was seen: a guess), one whose direction cannot be told from chance, or one nothing can be said of. */
+ * (outside what was seen: a guess), one whose direction cannot be told from these numbers, or one nothing can be said of. */
 export type WhatIfKind = "worked-out" | "estimated" | "guess" | "unclear" | "refused";
 
 /** One Metric a change reaches, in the numbers the picture draws (a bar, with a band only where estimated) and the sentence it is said in. */
@@ -94,7 +94,7 @@ export function whatIfTakeaway(start: Metric, metrics: Metric[], result: WhatIf,
     const strengthText = strengthWordIn(lowest, ctx);
     cautions.push(...lines(r.verdict, ctx).cautions);
     numbers.push({ label: text("numbers-rests-on", ctx, { name: r.name }), text: formatNumber(r.coefficients, 0, ctx.style) });
-    // Strong links whose effects cancel are said as that, with the range; a link that cannot be told from chance is said as that.
+    // Strong links whose effects cancel are said as that, with the range; a link that cannot be told from these numbers is said as that.
     if (lowest !== "cant-tell" && r.effect === 0) return { ...base, kind: "estimated", effect: 0, lo: r.lo, hi: r.hi, strength: lowest, strengthText, sentence: text("whatif-row-cancel", ctx, { name: r.name, through }) };
     if (lowest === "cant-tell") return { ...base, kind: "unclear", effect: null, lo: null, hi: null, strength: "cant-tell", strengthText: strengthWordIn("cant-tell", ctx), sentence: text("whatif-row-unclear", ctx, { name: r.name, start: start.name, through }) };
     // Stryker disable next-line EqualityOperator: an estimated effect of exactly 0 is said as cancelling before this
@@ -274,7 +274,7 @@ export function recipeNotes(o: { left: string[]; cutFirst: string[]; dropped: st
 /** "What if A changes?": `others` are the Metrics a person may see (nothing else is read or named), the history in `resolve`. The Metrics that
  * clearly moved with `start` (a straight line through each pair's history; a Derived Metric built from it is worked out exactly) are the
  * first step. Each Metric that moved with the first step is then fitted on `start` and the first-step Metrics that move it, so that the
- * effect of `start` direct and the effect through each one are told apart; a driver that cannot be told from chance is left out and the
+ * effect of `start` direct and the effect through each one are told apart; a driver that cannot be told from these numbers is left out and the
  * fit made again. The second step is what the Method follows from those links. */
 export function whatIfRecipe(start: Metric, change: WhatIfChange, others: Metric[], resolve: Resolver, opts: FitRecipeOptions, budget: number = WORK_BUDGET): WhatIfTakeaway {
   return withWork(() => whatIfRecipeWithin(start, change, others, resolve, opts), budget) ?? { ...refusalTakeaway(text("numbers-method-what-if", opts.ctx), [text("refuse-exact-work", opts.ctx)]), rows: [] };
@@ -359,8 +359,8 @@ function whatIfRecipeWithin(start: Metric, change: WhatIfChange, others: Metric[
     let f = fitOn(t, drivers);
     // Stryker disable next-line ArrayDeclaration: a fit that was refused has no driver to be clear, and the fit is made again only where it was made
     const clear = f.ok ? f.drivers.filter((d) => d.strength !== "cant-tell").map((d) => d.name) : [];
-    // A driver that cannot be told from chance is left out and the fit made again, so that the one that matters is not hidden by it.
-    // Stryker disable next-line ConditionalExpression,LogicalOperator,EqualityOperator: the fit is made again only to leave out drivers that cannot be told from chance; made again with all of them, or with none, it is the same fit or one that is refused
+    // A driver that cannot be told from these numbers is left out and the fit made again, so that the one that matters is not hidden by it.
+    // Stryker disable next-line ConditionalExpression,LogicalOperator,EqualityOperator: the fit is made again only to leave out drivers that cannot be told from these numbers; made again with all of them, or with none, it is the same fit or one that is refused
     if (f.ok && clear.length > 0 && clear.length < f.drivers.length) f = fitOn(t, drivers.filter((m) => clear.includes(m.name)));
     // Stryker disable next-line MethodExpression: after the fit is made again its drivers are all clear or all unclear, so `some` and `every` say the same
     return f.ok && f.drivers.some((d) => d.strength !== "cant-tell") ? estimated(t, f) : null;

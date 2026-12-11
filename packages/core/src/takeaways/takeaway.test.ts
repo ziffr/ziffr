@@ -101,7 +101,7 @@ describe("the strength words", () => {
       expect(strengthOf(below, n), `n=${n} below`).toBe("cant-tell");
       expect(strengthOf(above, n), `n=${n} above`).not.toBe("cant-tell");
     }
-    // A strong r on 6 pairs is not told from chance; on 7 it is.
+    // A strong r on 6 pairs is not told from these numbers; on 7 it is.
     expect(strengthOf(0.71, 6)).toBe("cant-tell");
     expect(strengthOf(0.99, 7)).toBe("strong");
     // With 4 pairs only |r| of 0.96 or more can clear it; with 3, nothing.
@@ -126,7 +126,7 @@ describe("the wording", () => {
   const FIT: Slots = { ...SAMPLE, driver: "Visits", step: "1,000", direction: "gone up", effect: "2,400 €", lo: "1,800 €", hi: "3,000 €", held: ", with Price held the same", others: "Price and Cost", share: "about half", given: "Visits at 60,000", value: "54,000", goal: "120,000 €", compared: "12 % above today", outside: "This is higher than Visits has ever been (highest 51,000)", limit: "51,000", pct: "12 %", what: "The fit", strength: "strong", name: "Visits", names: "Visits, Price" };
   /** Each case with its slots and the sentence it must come to: a table of cases, per language that exists. */
   const TABLE: Record<Exclude<CaseKey, keyof typeof HEADS_UP_EN | keyof typeof HEADLINE_EN>, [Slots, string]> = {
-    "strength-strong": [{}, "strong"], "strength-moderate": [{}, "moderate"], "strength-weak": [{}, "weak"], "strength-cant-tell": [{}, "can't tell from chance"],
+    "strength-strong": [{}, "strong"], "strength-moderate": [{}, "moderate"], "strength-weak": [{}, "weak"], "strength-cant-tell": [{}, "can't tell from these numbers"],
     footer: [{}, FOOTER], "footer-forecast": [{}, "This carries the past forward; it is not a promise."],
     "basis-values": [{}, "compared by value"], "basis-changes": [{}, "compared by change, growth removed"],
     "basis-over": [SAMPLE, "compared by value, over 18 months"], "basis-combined": [SAMPLE, "compared by value, by month (18 months)"],
@@ -134,13 +134,13 @@ describe("the wording", () => {
     "corr-opposite": [SAMPLE, "Visits and Revenue tend to move in opposite directions over 18 months (strong)."],
     "corr-cant-tell": [SAMPLE, "Over 18 months, Visits and Revenue do not clearly move together: strong."],
     "drivers-some": [SAMPLE, "Over 18 months, Visits and Price moved with Revenue the most."],
-    "drivers-none": [SAMPLE, "Over 18 months, no Metric moved with Revenue clearly enough to tell from chance."],
+    "drivers-none": [SAMPLE, "Over 18 months, no Metric moved with Revenue clearly enough to show in these numbers."],
     "drivers-empty": [SAMPLE, "No other Metric has enough in common with Revenue to compare."],
     "drivers-row": [SAMPLE, "Visits: strong"], "list-and": [{}, " and "], "list-comma": [{}, ", "],
     // Fit, predict and needs (spec 0041, ticket 4).
     "moves-some": [SAMPLE, "Over 18 months, Visits and Price moved with Revenue the most, with the others held the same."],
     "moves-one": [SAMPLE, "Over 18 months, Visits and Price moved with Revenue the most."],
-    "moves-none": [SAMPLE, "Over 18 months, none of the other Metrics clearly moved with Revenue: can't tell from chance."],
+    "moves-none": [SAMPLE, "Over 18 months, none of the other Metrics clearly moved with Revenue: can't tell from these numbers."],
     "moves-row": [FIT, "Visits: about half of the movement in Revenue, strong"],
     "moves-all": [SAMPLE, "Over 18 months, Visits and Price all moved with Revenue, the first the most, with the others held the same."],
     "effect-per-step": [{ amount: "2,400 €", step: "1,000", name: "Visits" }, "2,400 € for each step of 1,000 in Visits"],
@@ -194,7 +194,7 @@ describe("the wording", () => {
     "whatif-row-worked-same": [SAMPLE, "Visits does not change: worked out from its formula."],
     "whatif-row-range": [{ name: "Revenue", moves: "go up", effect: "2,400 €", lo: "1,800 €", hi: "3,000 €", through: ", through Visits" }, "Revenue is estimated to go up by about 2,400 € (likely between 1,800 € and 3,000 €), through Visits."],
     "whatif-row-guess": [{ name: "Revenue", moves: "go up", effect: "2,400 €", through: "", outside: "This is higher than Visits has ever been (highest 51,000)" }, "Revenue is estimated to go up by about 2,400 €. This is higher than Visits has ever been (highest 51,000), so treat it as a guess."],
-    "whatif-row-unclear": [{ name: "Revenue", start: "Visits", through: "" }, "Revenue: it cannot be told from chance how it moves when Visits changes."],
+    "whatif-row-unclear": [{ name: "Revenue", start: "Visits", through: "" }, "Revenue: it cannot be told from these numbers how it moves when Visits changes."],
     "whatif-through": [SAMPLE, ", through Visits and Price"],
     "whatif-end-up": [{ amount: "300 €" }, "300 € up"], "whatif-end-down": [{ amount: "300 €" }, "300 € down"], "whatif-end-none": [{}, "no change"],
     "whatif-more": [SAMPLE, "18 more are in the numbers below."],
@@ -427,7 +427,7 @@ describe("the wording", () => {
     expect(say("basis-over", { basis: "x", n: 1, span: "month" }, ctx)).toBe("x, over 1 month");
     expect(say("caution-level-shift", { name: "A", from: "2025-03-01", span: "month" }, { ...ctx, yearStart: 4 })).toBe("The level of A changed around March 2025, so older values may mislead.");
     expect(say("caution-level-shift", { name: "A", from: "2025-04-01", span: "quarter" }, { ...ctx, yearStart: 4 })).toContain("Q1 FY 2025/26");
-    expect(say("caution-link-weaker", { latest: "cant-tell" }, ctx)).toBe("This link was stronger earlier than it has been since; the latest half reads can't tell from chance.");
+    expect(say("caution-link-weaker", { latest: "cant-tell" }, ctx)).toBe("This link was stronger earlier than it has been since; the latest half reads can't tell from these numbers.");
     expect(say("refuse-vary", { name: "Cost" }, { style: ctx.style, language: "en" })).toBe("Cost has hardly changed, so there is nothing to compare.");
     // A value in the Metric's unit goes through the same writer as everywhere (a unit stands on its side).
     expect(say("drivers-row", { name: { value: 1234.5, unit: { unit: "€", unit_position: "after", decimals: 0 } }, strength: 0.5 }, ctx)).toBe("1,235 €: 0.50");
@@ -444,7 +444,7 @@ describe("the wording", () => {
   it("says a far-off finding's result without them as a strength word judged on the pairs that are left", () => {
     // r = 0.7 clears chance on 10 pairs (moderate) and not on 6: 8 pairs less 2 left out are 6.
     const far = { refusals: [], cautions: [{ case: "caution-far-off" as const, slots: { count: 2, without: 0.7, span: "month" as const } }], switches: [] };
-    expect(verdictLines(far, ctx, 8).cautions).toEqual(["This result is pulled by 2 months far from the rest; without them it reads can't tell from chance."]);
+    expect(verdictLines(far, ctx, 8).cautions).toEqual(["This result is pulled by 2 months far from the rest; without them it reads can't tell from these numbers."]);
     expect(verdictLines(far, ctx, 12).cautions).toEqual(["This result is pulled by 2 months far from the rest; without them it reads moderate."]);
   });
   it("is the one footer, and it is the text of every Takeaway's footer", () => {
@@ -475,7 +475,7 @@ describe("a correlation's Takeaway", () => {
     expect(takeaway(ys, together.map((v) => -v)).sentence).toBe("Visits and Revenue tend to move in opposite directions over 24 months (strong).");
     const none = takeaway(wavy(24, 10, 7), random(3, 24));
     expect(none.strength).toBe("cant-tell");
-    expect(none.sentence).toMatch(/^Over 24 months, Visits and Revenue do not clearly move together: can't tell from chance\.$/);
+    expect(none.sentence).toMatch(/^Over 24 months, Visits and Revenue do not clearly move together: can't tell from these numbers\.$/);
     expect(none.footer).toBe(FOOTER);
   });
   it("says the Common Period when one Metric was combined to the other's, and growth removed where both grow", () => {
@@ -487,7 +487,7 @@ describe("a correlation's Takeaway", () => {
     const grows = (k: number, e: number) => Array.from({ length: 24 }, (_, i) => 100 + k * i + ((i * i * e) % 13));
     expect(takeaway(grows(10, 3), grows(3, 2)).basis).toBe("compared by change, growth removed, over 23 months");
   });
-  it("a Metric pair that only shares a trend is can't tell from chance, never strong (spec 0041)", () => {
+  it("a Metric pair that only shares a trend is can't tell from these numbers, never strong (spec 0041)", () => {
     const noise = (k: number, n: number) => Array.from({ length: n }, (_, i) => ((i * i * k * 7919 + 13 * i) % 97) / 10 - 5);
     const grow = (slope: number, e: number[]) => e.map((x, i) => 100 + slope * i + x);
     const t = takeaway(grow(10, noise(1, 24)), grow(3, noise(5, 24)));
@@ -512,7 +512,7 @@ describe("a correlation's Takeaway", () => {
     zs[10] = 400;
     const t = takeaway(xs, zs);
     expect(t.kind).toBe("answer");
-    expect(t.cautions[0]).toMatch(/^This result is pulled by 1 month far from the rest; without them it reads (moderate|weak|can't tell from chance)\.$/);
+    expect(t.cautions[0]).toMatch(/^This result is pulled by 1 month far from the rest; without them it reads (moderate|weak|can't tell from these numbers)\.$/);
     expect(t.strength).not.toBe("strong");
     expect(t.strength).toBe("moderate");
   });
@@ -560,7 +560,7 @@ describe("allowing for a Metric following its own past (spec 0041, ticket 17)", 
   // Worked by hand on exact fractions (fixtures: none, the sums are small): x repeats 2, 5, 3, 6 and y is 3 5 4 7 2 6 3 7 3 5 4 6, 12 months
   // each, no trend, so they are compared by value. r = 0.95223 (Sxy ÷ √(Sxx·Syy)). The first 4 autocorrelations (a third of 12) of x are
   // 7/12 or so and of y alike; Σ ρx(k)·ρy(k) = 264617 ÷ 133560, so the 12 months are worth 12 ÷ (1 + 2 · 264617 ÷ 133560) = 801360 ÷ 331397 = 2.418
-  // separate ones: under the 4 Fisher's z needs, so "can't tell from chance" where 12 separate months would be "strong".
+  // separate ones: under the 4 Fisher's z needs, so "can't tell from these numbers" where 12 separate months would be "strong".
   const x = [2, 5, 3, 6, 2, 5, 3, 6, 2, 5, 3, 6];
   const y = [3, 5, 4, 7, 2, 6, 3, 7, 3, 5, 4, 6];
   it("turns a strong word into can't tell where the months are worth too few, says so, and still names the real number of months", () => {
@@ -570,7 +570,7 @@ describe("allowing for a Metric following its own past (spec 0041, ticket 17)", 
     expect(strengthOf(0.9522281997895218, 12)).toBe("strong");
     const t = takeaway(x, y);
     expect(t.strength).toBe("cant-tell");
-    expect(t.sentence).toBe("Over 12 months, Visits and Revenue do not clearly move together: can't tell from chance.");
+    expect(t.sentence).toBe("Over 12 months, Visits and Revenue do not clearly move together: can't tell from these numbers.");
     expect(t.basis).toBe("compared by value, over 12 months");
     expect(t.notes).toEqual(["Visits and Revenue each follow their own past, so these 12 months are worth about 2.4 separate months: how clearly they move together is judged on that, and it is weaker than 12 separate months would show."]);
     expect(t.numbers.map((n) => [n.label, n.text])).toContainEqual(["Effective number of months", "2.4"]);
@@ -585,10 +585,10 @@ describe("allowing for a Metric following its own past (spec 0041, ticket 17)", 
   });
   it("judges a far-off finding's result without them on the same allowance: 17 pairs left of 18, worth 17 × 16.40 ÷ 18 = 15.49, not 17", () => {
     // Worked in Python on exact fractions: r without the far-off month is 0.48562, the 18 months are worth 16.3987 (autocorrelations up to delay 6),
-    // z = atanh(0.48562) · √(15.49 − 3) = 1.92 is under 1.96 so "can't tell from chance", where 17 separate pairs (z = 1.97) would be "moderate".
+    // z = atanh(0.48562) · √(15.49 − 3) = 1.92 is under 1.96 so "can't tell from these numbers", where 17 separate pairs (z = 1.97) would be "moderate".
     const [fx, fy] = [[12, 9, 2, 8, -8, -3, -2, 15, 16, 213, 5, 1, 1, -3, -13, -27, -31, -20], [15, 6, -2, 7, 3, 0, 25, 19, 22, 208, 5, 0, 11, 8, 11, -7, -1, 14]];
     expect(strengthOf(0.4856184984268092, 17)).toBe("moderate");
-    expect(takeaway(fx, fy).cautions[0]).toBe("This result is pulled by 1 month far from the rest; without them it reads can't tell from chance.");
+    expect(takeaway(fx, fy).cautions[0]).toBe("This result is pulled by 1 month far from the rest; without them it reads can't tell from these numbers.");
   });
   it("writes the effective number in the Number Style, and the periods in the common period's name", () => {
     expect(takeaway(x, y, { style: "1.234,5" }).numbers.map((n) => [n.label, n.text])).toContainEqual(["Effective number of months", "2,4"]);
@@ -678,14 +678,14 @@ describe("Drivers' Takeaway", () => {
     expect(run([others[0]]).t.sentence).toBe("Over 24 months, Visits moved with Revenue the most.");
     expect(run([others[0], others[1]]).t.sentence).toMatch(/^Over 24 months, (Visits and Price|Price and Visits) moved with Revenue the most\.$/);
   });
-  it("names only the Metrics that can be told from chance, though the others are in the list", () => {
+  it("names only the Metrics that can be told from these numbers, though the others are in the list", () => {
     const t = run([others[0], others[2]]).t;
     expect(t.sentence).toBe("Over 24 months, Visits moved with Revenue the most.");
     expect(t.rows.map((r) => r.takeaway.strength)).toEqual(["strong", "cant-tell"]);
   });
-  it("names none when no Metric can be told from chance, and never a Metric that is a refusal", () => {
+  it("names none when no Metric can be told from these numbers, and never a Metric that is a refusal", () => {
     const t = run([others[2]]).t;
-    expect(t.sentence).toBe("Over 24 months, no Metric moved with Revenue clearly enough to tell from chance.");
+    expect(t.sentence).toBe("Over 24 months, no Metric moved with Revenue clearly enough to show in these numbers.");
     expect(t.strength).toBe("cant-tell");
   });
   it("is a refusal when there is nothing to compare, and a Metric whose own checks refuse stays out of the sentence", () => {

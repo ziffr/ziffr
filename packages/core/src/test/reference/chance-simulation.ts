@@ -1,6 +1,6 @@
 // Simulation of the strength words of the correlation-type Methods on pairs of INDEPENDENT Metrics, and on pairs that share a real driver
 // (GLOSSARY: Takeaway, Analysis; issue 2488). The real code paths of rank correlation, partial correlation, lagged correlation and the
-// fit's "What moves B?" are run on seeded series; the share that gets a strength word other than "can't tell from chance" is the false-claim
+// fit's "What moves B?" are run on seeded series; the share that gets a strength word other than "can't tell from these numbers" is the false-claim
 // rate (the chance rule allows about 5 %), and for planted pairs the share found "strong" or "moderate" is the power. Seeded and
 // deterministic. Used by takeaways/chance-rule-simulation.test.ts at two sizes and by the measurement that docs/guides/methods.md quotes.
 import { basisFor, changes } from "../../basis";

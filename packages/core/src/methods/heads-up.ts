@@ -7,7 +7,7 @@
 // not whatever the person cannot see (Benjamini-Hochberg at 10 %, false-discovery.ts). A pair is reported as
 //  - moving together when it meets the conditions of the pair scan (pair-scan.ts: 12 pairs, |r| at least 0.7 over all of them and in
 //    each half, every suitability check passed cleanly), its chance after the delays is reported by the correction, and the
-//    chance rule of the strength words does not call it "can't tell from chance";
+//    chance rule of the strength words does not call it "can't tell from these numbers";
 //  - stopped moving together when its history before the last 6 periods would have been reported as moving together (the same
 //    conditions and correction, over the history before), its last 6 periods have |r| under 0.3, and the chance that the link
 //    dropped is reported by the same correction over the pairs that had been moving together. A pair that has stopped is not
@@ -62,7 +62,7 @@ function valid(row: PairRow): boolean {
   return validWindow(before) && (recent === null || (finite(recent.r, recent.n, recent.dropP) && Math.abs(recent.r) <= 1 && recent.n === HEADS_UP.recent && unit(recent.dropP) && typeof recent.low === "boolean"));
 }
 
-// Whether the chance rule of the strength words leaves a window with some strength to say: not "can't tell from chance".
+// Whether the chance rule of the strength words leaves a window with some strength to say: not "can't tell from these numbers".
 const clearOfChance = (w: Window) => strengthOf(w.r, w.nEff, undefined, w.tries) !== "cant-tell";
 
 // The order is by a number kept to 12 digits: a row read back from the database may differ from the scan's in the last digit.

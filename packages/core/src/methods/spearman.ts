@@ -74,7 +74,7 @@ function spearmanWithin(aName: string, bName: string, a: Point[], b: Point[], sp
   const strength = rankStrength(rho, nEff, capped);
   const allowed = strength !== rankStrength(rho, n, capped);
   const strengthText = strengthWordIn(strength, ctx);
-  // Stryker disable next-line EqualityOperator: a rho of 0 is "can't tell from chance" before this, so `<` and `<=` never differ.
+  // Stryker disable next-line EqualityOperator: a rho of 0 is "can't tell from these numbers" before this, so `<` and `<=` never differ.
   const key = strength === "cant-tell" ? "corr-cant-tell" : rho < 0 ? "corr-opposite" : "corr-together";
   const basisPhrase = sayIn(basis === "changes" ? "basis-rank-changes" : "basis-rank-values", {}, ctx);
   const answer = pairsAnswer(method, ctx, { sentence: sayIn(key, { a: aName, b: bName, n, span, strength: strengthText }, ctx), strength, basis: sayIn("basis-over", { basis: basisPhrase, n, span }, ctx), lines, n, ...(allowed ? { allowed: { a: aName, b: bName, eff: nEff, span } } : {}) });
