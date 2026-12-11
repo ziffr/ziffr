@@ -72,6 +72,20 @@ async function latestRecordingId(metricId: number, period: string): Promise<numb
   return data?.[0] ? Number(data[0].id) : null;
 }
 
+/** The mark of the period's value now there (the database's history of its values): what a range task is tied to. Fails closed. */
+async function valueMark(metricId: number, period: string): Promise<number> {
+  const { data, error } = await db().rpc("range_value_mark", { p_metric: metricId, p_period: period });
+  if (error || typeof data !== "number") throw new Error("The value could not be checked. Try again in a moment.");
+  return data;
+}
+
+/** The number the period's latest value has now, for the task to show; null when it cannot be read as a number. */
+async function currentValue(ws: string, metricId: number, period: string): Promise<number | null> {
+  const { data } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+  const [latest] = (await openRows("observations", ws, (data ?? []) as Record<string, unknown>[])) as { value: number | null }[];
+  return latest && typeof latest.value === "number" ? latest.value : null;
+}
+
 async function metricOf(ws: string, metricId: number): Promise<Metric | null> {
   const { data } = await db().from("metrics").select("*").eq("id", metricId).eq("workspace_id", ws).maybeSingle();
   return (await openOne("metrics", ws, data)) as Metric | null;
@@ -86,8 +100,13 @@ export async function settleRangeTask(ws: string, metricId: number, period: stri
   const range = await rangeForWrite(ws, metricId);
   const recordingId = await latestRecordingId(metricId, period);
   if (recordingId === null) return null;
+  // The task is tied to the value (spec 0107): the mark is read BEFORE the value shown, so a value written in between only
+  // makes the task older than the number it shows, which is refused as changed, never approved for another number.
+  const mark = await valueMark(metricId, period);
+  const shown = await currentValue(ws, metricId, period);
+  if (shown !== null) value = shown;
   const assignee = await chooseApprover(ws, metric, sender, enteredBy);
-  const { data: openTask } = await db().from("actions").select("id, held_recording_id, assignee_id, question").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).eq("status", "open").not("held_recording_id", "is", null).maybeSingle();
+  const { data: openTask } = await db().from("actions").select("id, held_recording_id, held_value_mark, assignee_id, question").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).eq("status", "open").not("held_recording_id", "is", null).maybeSingle();
   if (!assignee) {
     // The newer value has nobody who qualifies: the old task shows the old value and could not be decided any more, so it closes
     // and the period waits for the re-check (a Share, a Group member, the nightly pass).
@@ -103,17 +122,17 @@ export async function settleRangeTask(ws: string, metricId: number, period: stri
   // A Correction changes the value under the same recording: the task that showed the old number is closed and a new one
   // asked, so an approval given for the old number can never approve the new one.
   let open = openTask;
-  if (open && Number(open.held_recording_id) === recordingId && (await openRows("actions", ws, [open as Record<string, unknown>]))[0]?.question !== question) {
+  if (open && (Number(open.held_recording_id) === recordingId || open.held_value_mark !== null) && ((await openRows("actions", ws, [open as Record<string, unknown>]))[0]?.question !== question || (open.held_value_mark === null ? null : Number(open.held_value_mark)) !== mark)) {
     await changeActionState(ws, Number(open.id), { to: "closed", from: ["open"], reason: "closed" }, FROM_APP);
     open = null;
   }
   let id: number | null = open ? Number(open.id) : null;
   if (open) {
-    if (Number(open.held_recording_id) === recordingId && open.assignee_id === assignee) return id;
+    if (Number(open.held_recording_id) === recordingId && open.assignee_id === assignee && Number(open.held_value_mark) === mark) return id;
     const sealed = await sealRow("actions", ws, { question });
-    await db().from("actions").update({ question: sealed.question, held_recording_id: recordingId, assignee_id: assignee }).eq("id", id).eq("workspace_id", ws).eq("status", "open");
+    await db().from("actions").update({ question: sealed.question, held_recording_id: recordingId, held_value_mark: mark, assignee_id: assignee }).eq("id", id).eq("workspace_id", ws).eq("status", "open");
   } else {
-    const [made] = (await insertSealed("actions", ws, [{ metric_id: metricId, period_start: period, held_recording_id: recordingId, asker_id: asker, assignee_id: assignee, question, kind: "task", purpose: "approval" }], "id")) as { id: number }[];
+    const [made] = (await insertSealed("actions", ws, [{ metric_id: metricId, period_start: period, held_recording_id: recordingId, held_value_mark: mark, asker_id: asker, assignee_id: assignee, question, kind: "task", purpose: "approval" }], "id")) as { id: number }[];
     id = made ? Number(made.id) : null;
   }
   if (id === null) return null;
