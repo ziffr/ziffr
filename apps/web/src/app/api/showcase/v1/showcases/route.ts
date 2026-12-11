@@ -5,6 +5,7 @@
 // Partner's quota of Showcases and that the key is not limited to one Showcase; the Partner comes from the key, never the body.
 import { listShowcasesWithQuota } from "@ziffr/core/showcase-api";
 import { createShowcase } from "@ziffr/core/showcase-service";
+import { Refused } from "@ziffr/core/actor";
 import { showcaseError, showcaseJson, showcaseRoute } from "@/lib/showcase-api";
 import { readLimited } from "@/lib/limited-body";
 
@@ -22,5 +23,13 @@ export const POST = showcaseRoute("showcase:build", async (actor, req) => {
     name = undefined;
   }
   if (typeof name !== "string") return showcaseError(400, "bad_request", 'Send JSON like {"name": "my-showcase"}.');
-  return showcaseJson({ showcase: await createShowcase(actor, name) }, 201);
+  try {
+    return showcaseJson({ showcase: await createShowcase(actor, name) }, 201);
+  } catch (e) {
+    // The core's own plain sentences: a name that is not well formed is 400, one that is taken is 409; the rest (quota, key) stay 403.
+    const words = e instanceof Error ? e.message : "";
+    if (e instanceof Refused && /lower-case/.test(words)) return showcaseError(400, "bad_name", words);
+    if (e instanceof Refused && /name taken\?|already/.test(words)) return showcaseError(409, "conflict", words);
+    throw e;
+  }
 });

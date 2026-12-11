@@ -201,6 +201,32 @@ describe("one Showcase of three Workspaces", () => {
   }, 120_000);
 });
 
+describe("a job whose Showcase is gone", () => {
+  it("ends at the next claim and holds no slot: a delete job at its last step is done, any other is failed", async () => {
+    await made("ghost", 1);
+    await made("ghost-b", 1);
+    const gone = await showcaseRow("ghost");
+    const goneB = await showcaseRow("ghost-b");
+    const a = await queueShowcaseJob(A(), "ghost", "delete");
+    const b = await queueShowcaseJob(A(), "ghost-b", "verify");
+    // The worker died after the record went and before the job was marked: leases ran out, jobs still running, Showcases deleted.
+    await db().from("showcase_jobs").update({ state: "running", started_at: new Date().toISOString(), lease_until: new Date(Date.now() - 1000).toISOString(), cursor: { phase: "remove", next: 0 } }).eq("id", a.id);
+    await db().from("showcase_jobs").update({ state: "running", started_at: new Date().toISOString(), lease_until: new Date(Date.now() - 1000).toISOString(), cursor: { phase: "verify", next: 0 } }).eq("id", b.id);
+    await db().from("showcases").delete().in("id", [gone.id, goneB.id]);
+    mine.splice(mine.indexOf("ghost"), 1);
+    mine.splice(mine.indexOf("ghost-b"), 1);
+    expect((await jobRow(a.id)).showcase_uuid).toBeNull();
+    await showcaseJobTick({ maxRunning: 1 });
+    expect(await jobRow(a.id)).toMatchObject({ state: "done", report: { deleted: true } });
+    expect(await jobRow(b.id)).toMatchObject({ state: "failed" });
+    expect(await getShowcaseJob(A(), a.id)).toMatchObject({ state: "done" });
+    // The slots are free: a new job runs at once.
+    await made("after-ghost", 1);
+    const next = await queueShowcaseJob(A(), "after-ghost", "apply");
+    expect(await drain(next.id, { maxRunning: 1 })).toBe("done");
+  }, 120_000);
+});
+
 describe("turns and bounds", () => {
   it("at most two jobs run at once, a big file cannot keep a small one waiting, and the rest wait", async () => {
     await made("big", 3);

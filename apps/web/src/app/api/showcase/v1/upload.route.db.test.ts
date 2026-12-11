@@ -42,8 +42,8 @@ describe("POST /showcases", () => {
     expect((await made.json()).showcase).toMatchObject({ name: "brand-new", state: "new" });
     const list = await (await listRoute(req("GET", "showcases", read.secret), undefined)).json();
     expect(JSON.stringify(list)).toContain("brand-new");
-    expect((await make(build.secret, JSON.stringify({ name: "brand-new" }))).status).toBe(403);
-    expect((await make(build.secret, JSON.stringify({ name: "Bad Name" }))).status).toBe(403);
+    expect((await make(build.secret, JSON.stringify({ name: "brand-new" }))).status).toBe(409);
+    expect((await make(build.secret, JSON.stringify({ name: "Bad Name" }))).status).toBe(400);
     expect((await make(build.secret, "not json")).status).toBe(400);
     expect((await make(build.secret, JSON.stringify({ name: 5 }))).status).toBe(400);
     expect((await make(read.secret, JSON.stringify({ name: "by-reader" }))).status).toBe(403);
