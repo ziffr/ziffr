@@ -142,7 +142,8 @@ export async function decideHeldValues(actor: Actor, actionIds: unknown, decisio
         t.refused++;
         // Only reasons the single decision already shows people; anything else is logged here and never shown.
         const shown = peopleReason(e);
-        if (shown === null) console.error("A held value could not be decided:", e);
+        // Name and message only: a database error's details or hint can carry row values (a held number).
+        if (shown === null) console.error("A held value could not be decided:", e instanceof Error ? `${e.name}: ${e.message}` : "unknown");
         reason ??= shown ?? "Something went wrong";
       }
     }
