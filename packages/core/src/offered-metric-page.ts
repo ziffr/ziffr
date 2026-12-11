@@ -40,6 +40,9 @@ export type OfferedMetricPage = {
   polarity: Polarity;
   target_min: number | null;
   target_max: number | null;
+  /** The source's Allowed range, read-only; only when it has one. */
+  allowed_min?: number | null;
+  allowed_max?: number | null;
   source_workspace_name: string;
   owner_name: string | null;
   /** Final values, oldest first, at most OFFERED_PAGE_CAP of the latest. */
@@ -61,7 +64,7 @@ export async function offeredMetricPage(actor: Actor, id: unknown): Promise<Offe
     const cut = Math.max(0, read.series.length - OFFERED_PAGE_CAP);
     return {
       id: read.id, name: read.name, unit: read.unit, unit_position: read.unit_position, format: read.format, decimals: read.decimals, period: read.period,
-      polarity: read.polarity, target_min: read.target_min, target_max: read.target_max, source_workspace_name: read.source_workspace_name, owner_name: read.owner_name,
+      polarity: read.polarity, target_min: read.target_min, target_max: read.target_max, ...(read.allowed_min !== undefined ? { allowed_min: read.allowed_min, allowed_max: read.allowed_max ?? null } : {}), source_workspace_name: read.source_workspace_name, owner_name: read.owner_name,
       series: read.series.slice(cut), cut, use: await useOf(actor, id),
     };
   } catch {
@@ -76,6 +79,7 @@ export function pageMetric(p: OfferedMetricPage): Metric {
     id: p.id, slug: "", owner_id: "", formula: null, from_catalog_id: null, created_at: "",
     name: p.name, description: "", aggregation: "none", unit: p.unit, unit_position: p.unit_position, format: p.format, decimals: p.decimals,
     period: p.period, submission_rule: "overwrite", polarity: p.polarity, target_min: p.target_min, target_max: p.target_max, sources: [], attainment_method: null,
+    ...(p.allowed_min !== undefined ? { allowed_min: p.allowed_min, allowed_max: p.allowed_max ?? null } : {}),
   };
 }
 

@@ -62,6 +62,10 @@ function expectedWorking(c: CompiledWorkspace, email: Map<string, string>, nameO
   };
 }
 
+/** The range a Metric record of the file states, as the expected side: nothing when it states none. */
+const rangeStated = (r: { allowedMin?: number; allowedMax?: number }): { allowedMin?: number | null; allowedMax?: number | null } =>
+  r.allowedMin === undefined && r.allowedMax === undefined ? {} : { allowedMin: r.allowedMin ?? null, allowedMax: r.allowedMax ?? null };
+
 /** The file's side of one Workspace, from what the Runner compiles. */
 function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedShowcase["workspaces"][number], offered: (ref: string) => string): SideWorkspace {
   const email = new Map(c.people.map((p) => [p.id, storedEmail(showcase, p.email)] as const));
@@ -76,6 +80,7 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
     return {
       name: m.name, unit: m.unit, format: m.format, decimals: f.decimals ?? null, unitPosition: f.unitPosition ?? null, period: m.period, polarity: m.polarity, aggregation: m.aggregation,
       formula: m.formula, targetMin: f.targetMin ?? null, targetMax: f.targetMax ?? null, owner: ownerEmail(metricRecord.get(m.id)!.owner), values: m.values,
+      ...rangeStated(metricRecord.get(m.id)!),
       ...(m.sources.length ? { sources: Object.fromEntries(m.sources.map((s) => [s.period, s.source])) } : {}),
       ...(m.targets.length ? { targets: Object.fromEntries(m.targets.map((s) => [s.period, s.value])) } : {}),
       ...(m.projections.length ? { projections: Object.fromEntries(m.projections.map((s) => [s.period, s.value])) } : {}),
@@ -263,7 +268,7 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     name: m.name, unit: m.unit, format: m.format, decimals: m.decimals, unitPosition: m.unit_position, period: m.period, polarity: m.polarity, aggregation: m.aggregation,
     // A Total's formula is the add-up of its parts, which the file does not write as one.
     formula: m.formula === null || m.total ? null : m.formula.replace(/\{([^}]+)\}/g, (all, s: string) => (slugToName.has(s) ? `{${slugToName.get(s)}}` : all)),
-    targetMin: m.target_min ?? null, targetMax: m.target_max ?? null,
+    targetMin: m.target_min ?? null, targetMax: m.target_max ?? null, allowedMin: m.allowed_min ?? null, allowedMax: m.allowed_max ?? null,
     owner: emailOf.get(m.owner_id) ?? null,
     values: observations.filter((o) => o.metric_id === m.id).map((o) => ({ period: String(o.period_start).slice(0, 10), value: o.value })),
     // An Import reads as "import", whatever channel it was recorded under (as the Workspace Export does).
