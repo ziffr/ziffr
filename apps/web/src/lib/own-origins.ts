@@ -11,3 +11,11 @@ export function ownOrigins(requestOrigin: string): Set<string> {
   }
   return own;
 }
+
+/** A 403 when a form post was not started from this site's own page (another site, or a sibling subdomain), else null. */
+export function refuseOtherSites(req: Request, headers: Record<string, string>): Response | null {
+  const origin = req.headers.get("origin");
+  const site = req.headers.get("sec-fetch-site");
+  if ((origin !== null && !ownOrigins(new URL(req.url).origin).has(origin)) || (site && site !== "same-origin")) return new Response("Not from this site.", { status: 403, headers });
+  return null;
+}

@@ -3,14 +3,21 @@
 // person and workspace.
 // The person lands on the Connectors page with the outcome's name, never Slack's own words.
 import { finishSlackInstallNamed } from "@ziffr/core/slack-connection";
+import { SLACK_HOLDER_COOKIE } from "@/lib/slack-holder-cookie";
 import { currentActor } from "@/lib/viewer";
 
 /** Finishes "Add to Slack". */
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const site = String(process.env.ZIFFR_SITE_URL ?? url.origin).replace(/\/+$/, "");
-  // `holder` is set only when the core found the person to be a member of that Workspace; the page checks it again.
-  const back = (outcome: string, holder?: string) => Response.redirect(`${site}/connectors/apps/slack?slack=${encodeURIComponent(outcome)}${holder ? `&holder=${encodeURIComponent(holder)}` : ""}`, 303);
+  // Who holds the Slack workspace is what the core returned for this request, handed to the page in a short-lived cookie
+  // that only this server sets: a link typed or sent by someone else carries none, so it can name nothing.
+  const back = (outcome: string, holder?: string) => {
+    const res = Response.redirect(`${site}/connectors/apps/slack?slack=${encodeURIComponent(outcome)}`, 303);
+    const headers = new Headers(res.headers);
+    if (holder) headers.append("set-cookie", `${SLACK_HOLDER_COOKIE}=${encodeURIComponent(holder)}; Path=/connectors/apps/slack; Max-Age=120; HttpOnly; SameSite=Lax${site.startsWith("https:") ? "; Secure" : ""}`);
+    return new Response(null, { status: 303, headers });
+  };
   // The person said no at Slack: nothing to take.
   if (url.searchParams.get("error")) return back("cancelled");
   const actor = await currentActor();
@@ -19,7 +26,7 @@ export async function GET(req: Request) {
   try {
     const r = await finishSlackInstallNamed(actor, { code: url.searchParams.get("code") ?? "", state: url.searchParams.get("state") ?? "" });
     outcome = r.outcome;
-    holder = r.holder?.id;
+    holder = r.holder ? JSON.stringify({ w: r.holder.id }) : r.organisation ? JSON.stringify({ o: r.organisation.id }) : undefined;
   } catch {
     outcome = "refused";
   }

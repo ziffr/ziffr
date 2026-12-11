@@ -514,6 +514,7 @@ const OPEN: readonly string[] = [
   "workflow-actions:closeWorkflowPeriod",
   "workflow-actions:confirmOwnValue",
   "workflow-actions:correctOwnValue",
+  "workflow-actions:decideHeldGroup",
   "workflow-actions:lockPeriod",
   "workflow-actions:sendValueBack",
   "workflow-actions:setAway",

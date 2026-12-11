@@ -537,6 +537,10 @@ export type Alert = {
 export type Takeaway = {
   kind: "answer" | "refusal"; method: string; sentence: string | null; refusal: string | null; strength: string | null; strengthText: string | null;
   range: { lo: number; hi: number; text: string } | null; basis: string | null; assumptions: string[]; cautions: string[]; notes: string[]; track: string | null; footer: string | null;
+  /** What the check found: "found", "nothing" (nothing stands out) or "too-early" (too early to tell); null on a refusal and on a Method that makes no claim. */
+  state: "found" | "nothing" | "too-early" | null;
+  /** How sure, 1 (not very sure) to 3 (quite sure); null exactly where `state` is. */
+  sureness: 1 | 2 | 3 | null;
   figures: { label: string; value: number; text: string }[]; numbers: { label: string; text: string }[];
   /** The picture of the result, as the numbers it is drawn from, where the Method has one. */
   chart?: Record<string, unknown>;
