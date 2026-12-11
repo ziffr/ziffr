@@ -120,10 +120,13 @@ function fitForecastWithin(metric: ForecastMetric, points: Point[], ctx: Takeawa
   const allowed = rangeOf(metric);
   const printed = (v: number) => Number(v.toFixed(Math.max(0, metric.decimals)));
   const [value, lo, hi] = [target.value, range.lo, range.hi].map(printed);
-  if (allowed.max !== null && value > allowed.max) notes.push(text("fc-allowed-above", { bound: { value: allowed.max, unit: metric } }));
-  else if (allowed.max !== null && hi > allowed.max) notes.push(text("fc-allowed-end-above", { bound: { value: allowed.max, unit: metric } }));
-  if (allowed.min !== null && value < allowed.min) notes.push(text("fc-allowed-below", { bound: { value: allowed.min, unit: metric } }));
-  else if (allowed.min !== null && lo < allowed.min) notes.push(text("fc-allowed-end-below", { bound: { value: allowed.min, unit: metric } }));
+  // The allowed ends are rounded the same way, so a forecast shown as 90.2 is never said to be above an end shown as 90.2.
+  const max = allowed.max === null ? null : printed(allowed.max);
+  const min = allowed.min === null ? null : printed(allowed.min);
+  if (max !== null && value > max) notes.push(text("fc-allowed-above", { bound: { value: max, unit: metric } }));
+  else if (max !== null && hi > max) notes.push(text("fc-allowed-end-above", { bound: { value: max, unit: metric } }));
+  if (min !== null && value < min) notes.push(text("fc-allowed-below", { bound: { value: min, unit: metric } }));
+  else if (min !== null && lo < min) notes.push(text("fc-allowed-end-below", { bound: { value: min, unit: metric } }));
   return { rows, season, ahead, best, method, target, cautions, notes };
 }
 

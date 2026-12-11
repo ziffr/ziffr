@@ -42,7 +42,7 @@ Quoted from the issue and its comments, in short.
 2. **No difference by way in.** The owner's understanding is that one function handles every value. This spec checks it: the answer is below, "The one-check answer".
 3. **Values already recorded stay untouched** when a range is set or changed later. Optionally the Metric page shows how many recorded values lie outside the range now. Nothing is changed or hidden. (What happens to values that are **held** at that moment is in "Changing the range".)
 4. **A Derived Metric has no allowed range.**
-5. **Invariant: an expected value cannot lie outside the allowed range.** A Target Range **and every value of a Target Series** (per-period Targets, `series_values` kind `target`, set by `set_series_values`) outside it is refused when it is set. The usual range is computed from values already inside. The forecast and What-if "likely between" are cut at the range. The invariants are stated as tests below.
+5. **Invariant: an expected value cannot lie outside the allowed range.** A Target Range **and every value of a Target Series** (per-period Targets, `series_values` kind `target`, set by `set_series_values`) outside it is refused when it is set. The forecast and What-if "likely between" are not cut: a note says where one runs past the range, and the usual range is worked out from all official values. The invariants are stated as tests below.
 6. **Percent is stored as 0 to 100.** An allowed range for a share is 0 to 100. It is not an automatic default for every Percent Metric: growth rates can be negative, and net retention, utilisation or attainment can exceed 100. A Pack sets 0 to 100 for shares that cannot leave it and nothing for the rest.
 7. **An Import** (Feed, history backfill, paste, API batch) records the values that fit and holds the ones outside the range for Approval, and reports them. No difference by way in.
 
@@ -247,7 +247,7 @@ This change adds the entry **Allowed range** next to **Target Range** in `GLOSSA
 6. **A range change on a Metric whose Target lies outside it** must be refused with the Target named.
 7. **The Pack update flow** could change a person's Metric if `CATALOG_FIELDS` is extended without the "kept as changed" rule.
 8. **Showcase verify drift** (a range not compared).
-9. **#2510's note** becomes a cut: two changes touch the same Takeaway words; order them.
+9. **#2510's note** and this ticket's note touch the same Takeaway words (both only note, neither cuts); order them.
 10. **Idempotency:** a crash between the write and the stored progress re-runs the item; the hold must be repeatable and the write keyed on the item.
 11. **Many held values** (a bad backfill, or many single values) must be one message, grouped on screen, with the cap of 100 open tasks per Metric.
 12. **Showing a value to someone who may not see the Metric** through an Approval task (Owners do not see every Metric).
@@ -297,7 +297,7 @@ Each way in is tested for: inside (recorded), outside below (held), outside abov
 
 ### Nightly check
 
-A check that sets a range that no recorded value touches on every Metric of the demo Workspace and runs every Method **except the forecast and What-if** (their "likely between" band can run past the range and be cut): no result changes. For the forecast and What-if only the **inputs** are compared (the recorded values they read are the same with and without the range), and the printed band is checked to lie inside the range. A second run sets a range that does cut recorded input values: only results that read those values may change.
+A check that sets a range that no recorded value touches on every Metric of the demo Workspace and runs every Method **except the forecast and What-if** (their "likely between" band can run past the range and carries a note): no result changes. For the forecast and What-if only the **inputs** are compared (the recorded values they read are the same with and without the range), and the note is checked to appear exactly where the printed band runs past the range. A second run sets a range that does cut recorded input values: only results that read those values may change.
 
 ## Review notes (independent Opus review of 2026-12-10, NO-GO until fixed)
 

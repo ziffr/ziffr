@@ -283,7 +283,7 @@ No new page and no new Route Tier. The changes sit inside screens that exist: th
 | #2562 (change point: a real turn is missed on short series) | a better carry-over estimate may raise the power; today a turn is found in about 43 of 100 at 24 periods | the numbers in the stance text come from the committed table, so a better estimate moves the text and the lines with it; no wording here depends on today's number |
 | #2541 (change point wording: stale carry-over sentence, "can't tell from these numbers") | `cp-assumes` is stale; a date short of the new bar reads wrongly | **absorbed by ticket 3**: it is the same text; closing that ticket closes #2541 |
 | #2561 (forecast "likely between" read from the Method's own misses) | the range holds about 4 in 5; `fc-track` already says how often it held | the forecast's sureness reads that record; do not change the range here |
-| #2510 (forecasts no longer show impossible values) and spec 0107 (allowed range) | a forecast range cut at the Metric's limits | the "likely between" sentence is not changed; a range cut at a limit keeps its own line |
+| #2510 (forecasts no longer show impossible values) and spec 0107 (allowed range) | a note where a forecast runs past the allowed range | the "likely between" sentence is not changed; a note at a limit keeps its own line |
 | #2506 (explain every question, Method and result in plain words) | the picker, names, extras, Heads-up texts, the guides | **this spec is its frame**: ticket 7 below builds #2506 in the shared form; #2506 stays the ticket for the text work |
 
 No other open pull request touches `wording.ts` except these; builders rebase on `main` after each merges, because `wording.ts` is one file everybody edits.

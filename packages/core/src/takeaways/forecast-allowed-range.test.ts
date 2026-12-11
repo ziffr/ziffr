@@ -68,4 +68,17 @@ describe("a forecast and the allowed range", () => {
     expect(notes(forecastTakeaway(ranged(null, 90.2, m), fine, ctx))).not.toContain("allowed");
     expect(notes(forecastTakeaway(ranged(90.3, null, m), fine, ctx))).toContain("The forecast is below the lowest allowed value, 90.3.");
   });
+  it("reads a missing end as no limit, not as 0 (a forecast below 0 with no range, or only a highest end, is unchanged)", () => {
+    const below0 = months("2022-01", [30, 25, 20, 15, 10, 5]);
+    const plainOne = forecastTakeaway(plain, below0, ctx);
+    expect(plainOne.figures[0].value).toBe(-10);
+    expect(notes(plainOne)).toBe("The range goes below 0. Share has never been below 0.");
+    expect(forecastTakeaway(ranged(null, null), below0, ctx)).toEqual(plainOne);
+    expect(forecastTakeaway(ranged(null, 1000), below0, ctx)).toEqual(plainOne);
+  });
+  it("rounds the allowed end like the forecast (end 90.15 at one decimal is shown 90.2, as is the forecast: no note)", () => {
+    const fine = months("2022-01", [10, 20.02, 30.04, 40.06, 50.08, 60.1]);
+    const t = forecastTakeaway(ranged(null, 90.15, { decimals: 1 }), fine, ctx);
+    expect(notes(t)).not.toContain("allowed");
+  });
 });
