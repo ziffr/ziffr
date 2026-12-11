@@ -56,4 +56,17 @@ describe("a forecast and the allowed range", () => {
     const t = forecastTakeaway(ranged(0, 90), line, ctx);
     expect(notes(t)).not.toContain("allowed");
   });
+  it("treats an end equal to the allowed end as inside, on both sides", () => {
+    expect(notes(forecastTakeaway(ranged(20, null), months("2022-01", [100, 90, 80, 70, 60, 50]), ctx))).not.toContain("allowed");
+    const wide = forecastTakeaway(plain, noisy, ctx);
+    const t = forecastTakeaway(ranged(Math.round(wide.range!.lo), Math.round(wide.range!.hi)), noisy, ctx);
+    expect(notes(t)).not.toContain("allowed");
+  });
+  it("judges the numbers as printed, with the Metric's decimals (line ahead 90.2 at one decimal)", () => {
+    const fine = months("2022-01", [10, 20.02, 30.04, 40.06, 50.08, 60.1]);
+    const m = { decimals: 1 };
+    expect(notes(forecastTakeaway(ranged(null, 90.1, m), fine, ctx))).toContain("The forecast is above the highest allowed value, 90.1.");
+    expect(notes(forecastTakeaway(ranged(null, 90.2, m), fine, ctx))).not.toContain("allowed");
+    expect(notes(forecastTakeaway(ranged(90.3, null, m), fine, ctx))).toContain("The forecast is below the lowest allowed value, 90.3.");
+  });
 });
