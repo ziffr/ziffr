@@ -11,7 +11,7 @@ vi.mock("sonner", () => ({ toast: {} }));
 vi.mock("./forecast-chart", () => ({ ForecastChart: () => <div data-chart="forecast" /> }));
 import { ReadyCards } from "./ready-cards";
 
-const takeaway = (sentence: string): Takeaway => ({ kind: "answer", method: "x", sentence, refusal: null, strength: null, strengthText: null, range: null, basis: null, assumptions: [], cautions: [], notes: [], track: null, footer: "This carries the past forward; it is not a promise.", figures: [], numbers: [] });
+const takeaway = (sentence: string): Takeaway => ({ kind: "answer", method: "x", sentence, refusal: null, strength: null, strengthText: null, range: null, basis: null, assumptions: [], cautions: [], notes: [], track: null, footer: "This carries the past forward; it is not a promise.", figures: [], numbers: [], state: null, sureness: null });
 const card = (entry: ReadyCard["entry"], title: string, widget: ReadyCard["widget"] = null): ReadyCard => ({ entry, title, takeaway: takeaway(`Sentence of ${title}`), widget });
 const metric = { id: 1, name: "Orders", slug: "orders", period: "month" } as Metric;
 const draw = (cards: ReadyCard[]) => renderToStaticMarkup(<ReadyCards cards={cards} metric={metric} points={[]} forecast={[]} numberStyle={"1,234.5" as never} yearStart={1 as never} />);
