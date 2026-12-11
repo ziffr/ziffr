@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { setAllowedRange } from "./allowed-range-set";
 import { db } from "./db";
 import { periodStart, JANUARY } from "./periods";
-import { holdBeforeCorrection, releaseAfterRefusedCorrection } from "./range-hold";
+import { holdBeforeCorrection, judgeCorrected, releaseAfterRefusedCorrection } from "./range-hold";
 import { insertSealed } from "./sealed-columns";
 import { decideCorrection, submitValue, submissionEffects, type SubmissionEffects } from "./submissions";
 import { undoValue } from "./undo-value";
@@ -135,6 +135,59 @@ describe("the release race: a writer's judge cannot release another writer's hol
     expect(ended?.hold_generation).toBeNull();
     expect(ended?.hold_holders).toBeNull();
     expect(rec).toBeTruthy();
+  });
+});
+
+describe("review fixes of #2640 (the release race)", () => {
+  const latestRec = async (t: T) => Number((await db().from("value_recordings").select("id").eq("metric_id", t.m.id).order("id", { ascending: false }).limit(1).single()).data!.id);
+  const taskFor = async (t: T) => {
+    const [task] = (await insertSealed("actions", t.w.id, [{ metric_id: t.m.id, period_start: thisMonth(), asker_id: t.sara, assignee_id: t.sara, question: "Approve?", kind: "task", purpose: "approval", held_recording_id: await latestRec(t) }], "id")) as { id: number }[];
+    await db().from("period_states").update({ approval_action_id: task.id }).eq("metric_id", t.m.id).eq("period_start", thisMonth());
+    return task.id;
+  };
+  it("a held outside value that is corrected to a fitting one is released and counts", async () => {
+    const t = await setup();
+    await t.send("9");
+    const held = await t.state();
+    expect(held?.held_for_range).toBe(true);
+    // Held by the write itself, with no writer in flight.
+    expect(held?.hold_holders).toBe(0);
+    const first = await holdBeforeCorrection(t.w.id, t.m.id, thisMonth(), t.ed);
+    await db().from("observations").update({ value: 4 }).eq("metric_id", t.m.id).eq("period_start", thisMonth());
+    expect(await judgeCorrected(t.w.id, t.m.id, thisMonth(), t.ed, first)).toBe(false);
+    expect((await t.state())?.held_for_range ?? false).toBe(false);
+    expect(await t.counted()).toBe(1);
+  });
+  it("a hold ended by another value's approval is taken again by the writer whose own value is outside", async () => {
+    const t = await setup();
+    await t.send("3");
+    const gA = await t.hold(); await t.hold();
+    // B's value is outside: B settles, a task is made, and the Approver approves it (published, hold cleared).
+    await db().from("observations").update({ value: 9 }).eq("metric_id", t.m.id).eq("period_start", thisMonth());
+    await db().rpc("settle_range_hold", { p_metric: t.m.id, p_period: thisMonth(), p_generation: gA });
+    const task = await taskFor(t);
+    const { data: answer } = await db().rpc("decide_range_hold", { p_action: task, p_by: t.sara, p_decision: "approve" });
+    expect(answer).toBe("approved");
+    expect((await t.state())?.held_for_range ?? false).toBe(false);
+    // A writes an outside value that still passes its own check, then settles: the period must be held again.
+    await db().from("observations").update({ value: 8 }).eq("metric_id", t.m.id).eq("period_start", thisMonth());
+    await db().rpc("settle_range_hold", { p_metric: t.m.id, p_period: thisMonth(), p_generation: gA, p_hold: { approval_for: t.ed, note: null } });
+    expect((await t.state())?.held_for_range).toBe(true);
+    expect(await t.counted()).toBe(0);
+  });
+  it("two Corrections that race: the one refused as last holder does not publish the other's value without the Workflow", async () => {
+    const t = await setup();
+    await t.send("3");
+    await db().from("period_states").upsert({ metric_id: t.m.id, period_start: thisMonth(), state: "published" });
+    const g = await t.hold(); await t.hold();
+    const rec = await latestRec(t);
+    // A wrote and its judge found it fitting: not the last holder, so the hold stays.
+    expect((await db().rpc("release_range_hold", { p_metric: t.m.id, p_period: thisMonth(), p_recording: rec, p_generation: g, p_give: "after" })).data).toBe(false);
+    // B was refused (the value changed) and is the last holder: it gives back "was".
+    expect((await db().rpc("release_range_hold", { p_metric: t.m.id, p_period: thisMonth(), p_recording: rec, p_generation: g, p_give: "was" })).data).toBe(true);
+    const after = await t.state();
+    expect(after?.held_for_range).toBe(false);
+    expect(after?.state).toBe("submitted");
   });
 });
 

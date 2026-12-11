@@ -13,6 +13,7 @@ alter table public.period_states add column if not exists held_was jsonb;
 
 drop function if exists public.hold_period_now(int, date, jsonb);
 drop function if exists public.release_range_hold(int, date, bigint, text, boolean, boolean);
+drop function if exists public.settle_range_hold(int, date, bigint);
 drop function if exists public.release_range_hold(int, date, bigint, bigint, text, boolean, boolean, int, int, text, text);
 
 -- Every hold path (this one, record_value_checked, hold_period_for_range, undo_value) gets a fresh generation when it makes a
@@ -24,7 +25,9 @@ begin
     new.hold_generation := null; new.hold_holders := null; new.held_was := null;
   elsif tg_op = 'INSERT' or not old.held_for_range then
     new.hold_generation := nextval('public.period_hold_generation');
-    new.hold_holders := coalesce(new.hold_holders, 1);
+    -- A hold made by a write that already judged itself (record_value_checked, hold_period_for_range) has no writer in flight: 0.
+    -- A writer that holds before it writes (hold_period_now) counts itself in, explicitly.
+    new.hold_holders := coalesce(new.hold_holders, 0);
   end if;
   return new;
 end $$;
@@ -54,16 +57,30 @@ end $$;
 revoke execute on function public.hold_period_now(int, date, jsonb) from public, anon, authenticated;
 grant execute on function public.hold_period_now(int, date, jsonb) to service_role;
 
--- A writer's judge found its value outside the range: the period stays held, and this writer is no longer in flight.
-create function public.settle_range_hold(p_metric int, p_period date, p_generation bigint) returns void
+-- A writer's judge found its value outside the range: the period stays held, and this writer is no longer in flight. If the
+-- hold it was given has ended meanwhile (another writer's value was approved, or a fitting value ended it), this value is still
+-- outside: the period is held again, with nobody in flight. A newer hold (another generation) is left as it is: it is held.
+create function public.settle_range_hold(p_metric int, p_period date, p_generation bigint, p_hold jsonb default null) returns void
 language plpgsql security definer set search_path = public as $$
+declare s record;
 begin
   perform pg_advisory_xact_lock(p_metric, hashtext('add_to_observation:' || p_period::text));
-  update period_states set hold_holders = greatest(coalesce(hold_holders, 1) - 1, 0)
-    where metric_id = p_metric and period_start = p_period and held_for_range and state = 'approval' and hold_generation is not distinct from p_generation;
+  select * into s from period_states where metric_id = p_metric and period_start = p_period for update;
+  if found and s.held_for_range and s.state = 'approval' then
+    if s.hold_generation is not distinct from p_generation then
+      update period_states set hold_holders = greatest(coalesce(hold_holders, 0) - 1, 0) where metric_id = p_metric and period_start = p_period;
+    end if;
+    return;
+  end if;
+  insert into period_states as x (metric_id, period_start, state, so_far, lock_waits, approval_step, approval_action_id, approval_for, note, held_for_range, rejected, hold_holders, held_was, updated_at)
+    values (p_metric, p_period, 'approval', false, false, 0, null, p_hold->>'approval_for', p_hold->>'note', true, false, 0, jsonb_build_object('state', null), now())
+    on conflict (metric_id, period_start) do update set state = 'approval', so_far = false, lock_waits = false, approval_step = 0, approval_action_id = null,
+      approval_for = excluded.approval_for, note = excluded.note, held_for_range = true, rejected = false, hold_holders = 0,
+      held_was = jsonb_build_object('state', x.state, 'so_far', x.so_far, 'rejected', x.rejected, 'step', x.approval_step, 'action', x.approval_action_id, 'for', x.approval_for, 'note', x.note),
+      updated_at = now();
 end $$;
-revoke execute on function public.settle_range_hold(int, date, bigint) from public, anon, authenticated;
-grant execute on function public.settle_range_hold(int, date, bigint) to service_role;
+revoke execute on function public.settle_range_hold(int, date, bigint, jsonb) from public, anon, authenticated;
+grant execute on function public.settle_range_hold(int, date, bigint, jsonb) to service_role;
 
 -- A writer's judge found its value inside the range. Ends the hold only if this is the hold it was given (p_generation), the
 -- latest value is still the one judged AND no other writer is in flight (they hold before they write, so their value would
@@ -79,7 +96,11 @@ begin
   select * into s from period_states where metric_id = p_metric and period_start = p_period for update;
   if not found or not s.held_for_range or s.state <> 'approval' or s.hold_generation is distinct from p_generation or s.held_was is null then return false; end if;
   if coalesce(s.hold_holders, 1) > 1 then
-    update period_states set hold_holders = s.hold_holders - 1 where metric_id = p_metric and period_start = p_period;
+    -- A Correction that is not the last holder has written (or is judged); a refused one may be the last, and must not give back
+    -- a published state to the value another Correction wrote: what is left to give back is 'submitted', never the old state.
+    update period_states set hold_holders = s.hold_holders - 1,
+      held_was = case when p_give = 'after' then jsonb_build_object('state', 'submitted', 'so_far', coalesce((s.held_was->>'so_far')::boolean, false), 'rejected', coalesce((s.held_was->>'rejected')::boolean, false)) else held_was end
+      where metric_id = p_metric and period_start = p_period;
     return false;
   end if;
   w := s.held_was;
