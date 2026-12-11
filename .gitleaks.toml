@@ -20,3 +20,9 @@ description = "Unit test fixture: base64 of a 'for a test only' string (View Lin
 condition = "AND"
 paths = ['''apps/web/src/app/v/\[token\]/route\.test\.ts$''']
 regexes = ['''Zm9yLWEtdGVzdC1vbmx5LW5vdC1hLXJlYWwtbGlu''']
+
+[[allowlists]]
+description = "Unit test fixture: an earlier version of the Showcase client test wrote a made-up Showcase Key out in full (packages/showcase remote.test.ts); the file now builds it, and history keeps the old text"
+condition = "AND"
+paths = ['''packages/showcase/src/remote\.test\.ts$''']
+regexes = ['''zsk_abcd1234_SECRETSECRETSECRET''']

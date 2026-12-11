@@ -49,10 +49,10 @@ export const DEMO_WORDS_COLUMNS: Readonly<Record<string, DemoTableWords>> = {
   team_templates: { words: ["name", "description", "body", "slots"], other: ["owner_id", "view", "kind", "pack_key", "pack_hash", "pack_offer"], keepRows: true },
   tags: { words: ["name", "name_index"], other: ["created_by"], keepRows: true },
   dashboard_snapshots: { words: ["label", "words", "frozen"], kept: ["deleted_at", "deleted_by", "shown_at", "shown_by"], other: ["period_kind", "taken_by"], keepRows: true },
-  actions: { words: ["question", "breakdown_label"], other: ["kind", "status", "asker_id", "assignee_id", "purpose", "checklist_item_id", "previous_assignee_id", "earlier_approvers", "moved_from", "moved_by", "held_recording_id"] },
+  actions: { words: ["question", "breakdown_label"], other: ["kind", "status", "asker_id", "assignee_id", "purpose", "checklist_item_id", "previous_assignee_id", "earlier_approvers", "moved_from", "moved_by", "held_recording_id", "held_value_mark"] },
   thread_messages: { words: ["body", "correction_rows"], other: ["author_id", "correction_status", "correction_apply", "via", "correction_value_sealed"] },
   series_values: { words: ["note"], other: ["kind", "value_sealed"] },
-  period_states: { words: ["note"], other: ["state", "done_steps", "approval_for", "row_key", "so_far", "rejected", "held_for_range", "outside_approved_by", "outside_approved_at", "outside_approved_recording_id"] },
+  period_states: { words: ["note"], other: ["state", "done_steps", "approval_for", "row_key", "so_far", "rejected", "held_for_range", "outside_approved_by", "outside_approved_at", "outside_approved_recording_id", "held_was"] },
   prompts: { words: ["text"], other: ["submitter_id", "source", "answered_source", "stands_in_for"] },
   deliveries: {
     words: ["subject", "body"],

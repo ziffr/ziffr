@@ -4,6 +4,7 @@
 // category are read from Meta (`GET /{waba}/message_templates`) when the Connectors page is opened and by the delivery job,
 // so nothing depends on a webhook. A template Meta classes as marketing costs more and is used only once an Owner or Admin
 // allows it. Nothing here is personal data or secret: the names and states of Ziffr's own templates.
+import { assertNotMadeUp } from "./made-up-person";
 import { assertCan, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
@@ -131,6 +132,7 @@ export async function refreshWhatsAppTemplates(workspaceId: string, maxAgeSecond
 
 /** The page being opened by an Owner or Admin: refreshes the templates at most once a minute. */
 export async function refreshWhatsAppTemplatesForPage(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   if (actor.workspaceId === DEMO_WORKSPACE_ID || (actor.role !== "owner" && actor.role !== "admin")) return;
   await refreshWhatsAppTemplates(actor.workspaceId, 60);
 }
@@ -173,6 +175,7 @@ export async function submitWhatsAppTemplates(creds: WhatsAppCredentials): Promi
 
 /** Submits the templates again for an Owner or Admin: the ones not submitted yet or no longer at Meta. */
 export async function resubmitWhatsAppTemplates(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   mayManage(actor);
   const creds = await whatsAppCredentials(actor.workspaceId);
   if (!creds) throw new Error("WhatsApp is not connected.");
@@ -183,6 +186,7 @@ export async function resubmitWhatsAppTemplates(actor: Actor): Promise<void> {
 
 /** Allows or stops templates Meta classes as marketing, for an Owner or Admin. They cost more, so they are off until allowed. */
 export async function setWhatsAppMarketingAllowed(actor: Actor, allowed: boolean): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   mayManage(actor);
   const { data, error } = await db().from("whatsapp_connections").update({ marketing_allowed: Boolean(allowed), changed_by: actor.personId, changed_at: new Date().toISOString() }).eq("workspace_id", actor.workspaceId).select("workspace_id");
   if (error) throw new Error("That could not be saved. Try again in a moment.");

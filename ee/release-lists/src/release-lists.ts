@@ -6,6 +6,7 @@
 // sees only their own lists. Lapse (spec 0081, decision 7): creating a list, adding a Metric and publishing a Release call
 // assertFeature("release_lists") and stop when access is missing; reading and withdrawing never do. Nothing here is sent to
 // a Recipient; the Recipient reader and the notices are later tickets.
+import { assertNotMadeUp } from "@ziffr/core/made-up-person";
 import { randomUUID } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
@@ -123,6 +124,7 @@ async function insertItem(actor: Actor, listId: string, metricId: number): Promi
 
 /** Makes a Release List, empty or with one Metric in it. Owner only; needs the Release Lists feature. */
 export async function createReleaseList(actor: Actor, input: { name: string; metricId?: number }): Promise<{ id: string }> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertOwner(actor);
   await assertFeature(actor, "release_lists");
   const name = plain(input.name, "A list's name", NAME_MAX);
@@ -157,6 +159,7 @@ export async function previewAddMetricToReleaseList(actor: Actor, listId: string
 /** Adds a Metric to the end of an existing list. When the list has Recipients, `confirmed` must be true or it throws
  * ConfirmationNeeded naming them. Owner only; needs the Release Lists feature. */
 export async function addMetricToReleaseList(actor: Actor, listId: string, metricId: number, confirmed = false): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertOwner(actor);
   await assertFeature(actor, "release_lists");
   const list = await ownList(actor, listId);
@@ -172,6 +175,7 @@ export async function addMetricToReleaseList(actor: Actor, listId: string, metri
 /** Publishes a Release: copies the Metric's latest value as it is now, with the reason. Owner only; needs the Release Lists
  * feature. The Metric must be in the list and the Owner must still see it. */
 export async function publishRelease(actor: Actor, listId: string, metricId: number, reason: string): Promise<{ id: string; version: number; unchanged?: true }> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertOwner(actor);
   await assertFeature(actor, "release_lists");
   const why = plain(reason, "A reason", REASON_MAX);
@@ -212,6 +216,7 @@ export async function publishRelease(actor: Actor, listId: string, metricId: num
 /** Withdraws a Release: it stays in the record, marked withdrawn with the reason. Owner only. Never needs the feature, so an
  * Owner whose access has lapsed can still take a wrong number back. */
 export async function withdrawRelease(actor: Actor, releaseId: string, reason: string): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertOwner(actor);
   const why = plain(reason, "A reason", REASON_MAX);
   if (typeof releaseId !== "string" || !/^[0-9a-f-]{36}$/.test(releaseId)) throw new Forbidden();

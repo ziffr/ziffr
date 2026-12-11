@@ -234,7 +234,10 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   const designKey = new Map([...(from.designs ?? []), ...designs.map((d) => [canonical(d.r.body), d.key] as const)]);
 
   // Metrics and catalog entries: the entries a Pack holds. A formula names others by their key in this Pack.
-  const metricRows = ids("metrics").filter((id) => seen.has(id)).map((id) => seen.get(id)!);
+  // A Metric calculated from offered numbers is never in a Pack (spec 0104 decision 12): a Pack must work in a Workspace that has no such Offer. One that
+  // is calculated from it then says its input is not in the Pack, as for any left-out Metric.
+  const usable = leaveOutOfferedCalculations(ids("metrics"), seen, leftOut);
+  const metricRows = ids("metrics").filter((id) => usable.has(id)).map((id) => usable.get(id)!);
   for (const id of ids("metrics")) if (!seen.has(id)) leftOut.push({ name: `Metric ${id}`, why: "You do not see it." });
   const catRows = await rows("catalog_metrics", ids("catalog"), "id, category, name, description, calculation_note, unit, unit_position, format, decimals, period, submission_rule, polarity, target_min, target_max, sources, aggregation, industries, segments, formula, tags, total, pack_key, pack_install_id");
   const entries = [
@@ -246,8 +249,8 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   const seenTags = chosen?.tags === false || !metricRows.length ? new Map<number, string[]>() : (await tagSight(actor)).namesByMetric;
   const keyOfInput = new Map(entries.map((e) => [e.slugOrKey, e.key]));
   // Metrics the Pack has already are named by their keys, as long as the person still sees them.
-  const heldMetrics = held("metric").filter(([id]) => seen.has(id));
-  for (const [id, key] of heldMetrics) keyOfInput.set(seen.get(id)!.slug, key);
+  const heldMetrics = held("metric").filter(([id]) => usable.has(id));
+  for (const [id, key] of heldMetrics) keyOfInput.set(usable.get(id)!.slug, key);
   const metrics: Pack["contents"]["metrics"] = [];
   const picked = new Map<string, string>();
   for (const e of entries) {
@@ -394,6 +397,13 @@ export function holdToContent(pack: { format: string; ziffr?: string; tags?: str
 }
 
 /** Tags for an entry of a Pack: those that meet the Pack's rules (plain text, the Tag rules), at most 5; what stays out is said. */
+/** The Metrics a person sees that a Pack may hold: those not calculated from offered numbers. The ones picked and left out are named in `leftOut`. */
+function leaveOutOfferedCalculations(picked: number[], seen: Map<number, Metric>, leftOut: ExportResult["leftOut"]): Map<number, Metric> {
+  const usable = new Map([...seen].filter(([, m]) => m.uses_offered_inputs !== true));
+  for (const id of picked) if (seen.has(id) && !usable.has(id)) leftOut.push({ name: String(seen.get(id)!.name), why: "It is calculated from numbers offered by another Workspace, so a Pack cannot carry it." });
+  return usable;
+}
+
 function packTags(raw: unknown, name: string, leftOut: ExportResult["leftOut"]): string[] {
   const kept: string[] = [];
   const out: string[] = [];

@@ -4,6 +4,7 @@
 // Telegram can send to the webhook, names their account and private chat. A member makes the code signed in, so the two
 // ends are proven at once. A Contact has no sign-in: they make it on their personal form page, and their Start connects
 // nothing until they confirm it from their email (telegram-confirm.ts).
+import { assertNotMadeUp } from "./made-up-person";
 import { createHash, randomBytes } from "node:crypto";
 import { Forbidden, type Actor } from "./actor";
 import { belongs, formContact } from "./chat-people";
@@ -43,6 +44,7 @@ async function codeFor(workspaceId: string, personId: string): Promise<{ url: st
 
 /** "Connect Telegram" for a signed-in member, in their workspace. */
 export async function startTelegramLink(actor: Actor): Promise<{ url: string; minutes: number }> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   return codeFor(actor.workspaceId, actor.personId);
 }
 
@@ -140,11 +142,13 @@ export async function telegramOptedOut(actor: Actor): Promise<boolean> {
 
 /** The actor gets Prompts and reminders on Telegram again in their workspace. Only they can: it was their choice. */
 export async function telegramOptBackIn(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   await db().from("telegram_opt_outs").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
 }
 
 /** Forgets the actor's Telegram link in their workspace. */
 export async function unlinkTelegram(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   await db().from("telegram_links").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
 }
 

@@ -1,6 +1,7 @@
 // The Themes of a Workspace and its team default Font Set (GLOSSARY: Theme, Font Set): owners and admins change them;
 // dashboards and decks pick one of each. Every function takes the Actor first and
 // works only inside the actor's workspace.
+import { assertNotMadeUp } from "./made-up-person";
 import { db } from "./db";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { refuseInDemo } from "./demo";
@@ -24,6 +25,7 @@ async function themeOf(actor: Actor, id: number) {
 
 /** Saves a Theme's name, tokens and slide settings, each checked. */
 export async function saveTheme(actor: Actor, id: number, name: string, tokens: ThemeTokens, slides: ThemeSlides) {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertCan(actor, "manage-themes");
   const clean = cleanTokens(tokens);
   if (!clean) throw new Error("Some colours or fonts are not valid.");
@@ -39,6 +41,7 @@ export async function saveTheme(actor: Actor, id: number, name: string, tokens: 
 
 /** A new Theme starts as a copy of another of the workspace. Returns its id. */
 export async function duplicateTheme(actor: Actor, fromId: number): Promise<number> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertCan(actor, "manage-themes");
   const from = await themeOf(actor, fromId);
   await assertRoom(actor);
@@ -50,6 +53,7 @@ export async function duplicateTheme(actor: Actor, fromId: number): Promise<numb
 
 /** Deletes a Theme; dashboards and decks using it fall back to the default. The default itself stays. */
 export async function deleteTheme(actor: Actor, id: number) {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertCan(actor, "manage-themes");
   const t = await themeOf(actor, id);
   if (t.is_default) throw new Error("The team default cannot be deleted. Make another theme the default first.");
@@ -74,6 +78,7 @@ export async function themeLogoSource(actor: Actor, id: number): Promise<{ pack:
 
 /** Makes a Theme the workspace's default. */
 export async function setDefaultTheme(actor: Actor, id: number) {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertCan(actor, "manage-themes");
   await themeOf(actor, id);
   await db().from("themes").update({ is_default: false }).eq("is_default", true).eq("workspace_id", actor.workspaceId);
@@ -83,6 +88,7 @@ export async function setDefaultTheme(actor: Actor, id: number) {
 /** Makes a Font Set the team default, or null so that each Theme's own fonts apply (Owners and Admins, as for Themes).
  * It changes what everyone sees, so the demo refuses it. */
 export async function setDefaultFontSet(actor: Actor, key: string | null) {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertCan(actor, "manage-themes");
   refuseInDemo(actor);
   if (key !== null && !fontSet(key)) throw new Refused("There is no such Font Set.");
@@ -102,6 +108,7 @@ async function assertRoom(actor: Actor) {
  * like any other (Owners and Admins; audited). Returns its id. With `reuse`, a Workspace that has it already
  * (`addedStandardTheme`) gets that Theme's id and no second copy: how the Theme picker adds one. */
 export async function addStandardTheme(actor: Actor, key: string, { reuse = false }: { reuse?: boolean } = {}): Promise<number> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertCan(actor, "manage-themes");
   const std = standardTheme(key);
   if (!std) throw new Error("There is no such standard Theme.");
@@ -123,6 +130,7 @@ export async function addStandardTheme(actor: Actor, key: string, { reuse = fals
  * whatever the browser checked before: size and depth, then the schema; a Theme file holds no image and no web address,
  * and its tokens go through the same checks as a Theme saved from the editor. */
 export async function importTheme(actor: Actor, text: string): Promise<{ ok: true; id: number } | { ok: false; problems: Problem[] }> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertCan(actor, "manage-themes");
   const res = checkThemeFile(typeof text === "string" ? text : "");
   if (!res.ok) return res;
@@ -134,6 +142,7 @@ export async function importTheme(actor: Actor, text: string): Promise<{ ok: tru
  * saved from the editor, and the number of Themes is held. The caller has checked who may and the file's own schema
  * (a Workspace Export holds its Themes to the app's text rules, a Theme file to the Pack's). */
 export async function addThemeFromFile(actor: Actor, file: ThemeFile, message: string): Promise<{ id: number }> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertCan(actor, "manage-themes");
   const t = themeFromFile(file);
   const tokens = cleanTokens(t.tokens);

@@ -11,6 +11,7 @@
 // after fixed text). The job runs only on an Installation that is not hosted Ziffr, for a person who may make a
 // Workspace and has room for one where they are not paying, one at a time per person and two at a time on an Installation; the file is read from a temporary file the
 // upload route wrote within the size limit, which is deleted however the job ends.
+import { assertNotMadeUp } from "./made-up-person";
 import { refuseNewWorkspaceInDemoOnly } from "./demo-only";
 import { createReadStream } from "node:fs";
 import { readdir, rm, stat } from "node:fs/promises";
@@ -31,7 +32,8 @@ import { setAttainmentMethod } from "./workspace-settings";
 import { STARTER_THEME } from "./standard-themes";
 import { addThemeFromFile, MAX_WORKSPACE_THEMES, setDefaultFontSet } from "./workspace-themes";
 import { createGroup, setGroupMember } from "./team";
-import { addSubmitters, createMetric, saveSeriesRows, type MetricEffects } from "./metrics";
+import { cleanAllowedRange, hasRange, judgeAgainstRange, type AllowedRange } from "./allowed-range";
+import { addSubmitters, createMetric, saveSeriesRows, updateMetricDetails, type MetricEffects } from "./metrics";
 import { setMetricTags } from "./tags";
 import { shareWithGroup } from "./sharing";
 import { createDashboardFromBody } from "./dashboard-templates";
@@ -119,6 +121,10 @@ export type ImportCounts = Partial<Record<"groups" | "themes" | "people" | "metr
   derivedValuesSkipped?: number;
   /** Tags a limit kept off their Metric. */
   tagsLeftOut?: number;
+  /** Allowed ranges a file carried that were not kept (a range its own targets lie outside of). */
+  rangesLeftOut?: number;
+  /** Restored values that lie outside their Metric's Allowed range: reported, never held or changed (a restore puts back what was exported; spec 0107). */
+  valuesOutsideRange?: number;
 };
 
 /** An import as the progress page reads it. */
@@ -199,6 +205,7 @@ export async function dropUpload(personId: string, job: string, path?: string): 
  * settles when the job ends (the upload route ignores it; tests wait for it). The file is deleted when the job ends,
  * whatever the outcome. */
 export async function beginImport(personId: string, job: string, path: string, options: { limits?: WorkspaceExportReaderLimits } = {}): Promise<{ id: string; done: Promise<void> }> {
+  await assertNotMadeUp({ personId }, "do that in a Showcase");
   // Under the lock that counts the imports that run: the Installation's limit is held now, after the file has arrived.
   const { data: began } = await db().rpc("begin_workspace_import", { p_job: job, p_person: personId, p_max: MAX_RUNNING_IMPORTS, p_temp: path.slice(0, 300) });
   if (began !== "ok") {
@@ -210,6 +217,7 @@ export async function beginImport(personId: string, job: string, path: string, o
 
 /** Claims a place and starts the import of the file at `path` in one go (for a file that is already on disk). */
 export async function startWorkspaceImport(personId: string, path: string, options: { limits?: WorkspaceExportReaderLimits } = {}): Promise<{ id: string; done: Promise<void> }> {
+  await assertNotMadeUp({ personId }, "do that in a Showcase");
   let job: string;
   try {
     job = await claimUpload(personId);
@@ -389,6 +397,7 @@ export type ShowcaseMark = { id: string; slug: string; organisationId: string };
 export async function createPlace(personId: string, header: HeaderRecord, practiceFor?: string, showcase?: ShowcaseMark): Promise<string> {
   // Where only Showcases live, the Runner's Workspaces (marked) are the only ones that may be made, whoever asks.
   refuseNewWorkspaceInShowcaseOnly(showcase !== undefined);
+  await assertNotMadeUp({ personId }, "do that in a Showcase");
   // A Practice Workspace is never counted; any other imported Workspace is, so the Workspace Allowance is checked (spec 0087 D9).
   // It lands where a Workspace the person starts would, so an import never goes round an allowance with a new Organisation.
   // A Showcase's Workspace is not counted either: it lands in the Showcase's own Organisation, marked at the insert (spec 0098).
@@ -479,6 +488,8 @@ export async function writeInto(personId: string, workspaceId: string, header: H
   const decks = new Labels<number>("deck");
   const workflows = new Labels<number>("Workflow");
   const keys = new Map<string, string>();
+  // Allowed ranges of the file, by Metric id, set once the Metric's targets are in (a target outside would be refused), with how many of its values lie outside.
+  const ranges = new Map<number, { range: AllowedRange; outside: number }>();
   const formulas: { id: number; name: string; formula: string }[] = [];
   const noEffects: MetricEffects = { recordCreated: async () => undefined, promptSubmitter: async () => undefined };
   const objectOf = (kind: "dashboard" | "deck" | "metric", label: string): number => (kind === "dashboard" ? dashboards.need(label) : kind === "deck" ? decks.need(label) : metrics.need(label).id);
@@ -585,6 +596,9 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         const m = metrics.need(r.metric);
         // A Derived Metric is computed: a file that carries values for one has them left out, and says so.
         if (m.derived) return bump("derivedValuesSkipped");
+        // Counted, not checked: a restore holds nothing (spec 0107, decision on a Workspace restore).
+        const held = ranges.get(m.id);
+        if (held && judgeAgainstRange(held.range, r.value).verdict !== "inside") held.outside += 1;
         await values.add(m.id, r);
         return bump("values");
       }
@@ -607,6 +621,12 @@ export async function writeInto(personId: string, workspaceId: string, header: H
       sources: computed ? [] : f.sources,
     }, noEffects);
     keys.set(r.key, made.slug);
+    // A Derived Metric or Total carries none. The ends of a file are checked once more here (finite, in order), as the file check does.
+    if (!computed && (f.formula === undefined) && (r.allowedMin !== undefined || r.allowedMax !== undefined)) {
+      const clean = cleanAllowedRange(r.allowedMin ?? null, r.allowedMax ?? null);
+      if (clean.range && hasRange(clean.range)) ranges.set(made.id, { range: clean.range, outside: 0 });
+      else bump("rangesLeftOut");
+    }
     // The Owner owns every Metric: the file's owner is applied when that person joins (never a Guest).
     metrics.set(r.id, { id: made.id, slug: made.slug, derived: computed, polarity: f.polarity, rule: f.submissionRule ?? "overwrite" });
     if (derived) formulas.push({ id: made.id, name: f.name, formula: f.formula! });
@@ -642,6 +662,16 @@ export async function writeInto(personId: string, workspaceId: string, header: H
   await writeFormulas();
   await series.flush();
   await values.flush();
+  // The ranges after the targets and values are in. The importer owns every Metric here (ownership moves below), so the Owner-only rule holds.
+  // A range the Metric's own targets lie outside of is left out and counted: the import never fails on it.
+  for (const [id, held] of ranges) {
+    try {
+      await updateMetricDetails(actor, id, { allowedMin: held.range.min, allowedMax: held.range.max });
+      bump("valuesOutsideRange", held.outside);
+    } catch {
+      bump("rangesLeftOut");
+    }
+  }
 
   // The people last: their plans are complete.
   await source.progress?.("Keeping the people as invitations", null, counts);

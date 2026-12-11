@@ -6,6 +6,7 @@ import { Forbidden, type Actor } from "./actor";
 import { DEFAULT_ATTAINMENT_METHOD, isAttainmentMethod, type AttainmentMethod } from "./attainment-method";
 import { audit } from "./audit-log";
 import { db } from "./db";
+import { assertNotMadeUp } from "./made-up-person";
 import { isNumberStyle, numberStyleForCountry, type NumberStyle } from "./number-style";
 import { ANSWER_LANGUAGES, answerLanguagesForCountry, checkAnswerLanguages, monthFirstIn } from "./numbers/languages";
 import { HIDDEN_CHARACTERS } from "./profile";
@@ -14,8 +15,10 @@ import { checkProfile, COUNTRIES, type WorkspaceProfile } from "./workspace-prof
 /** The longest name a workspace can have. */
 export const MAX_WORKSPACE_NAME = 80;
 
-function assertManages(actor: Actor, what: string) {
+async function assertManages(actor: Actor, what: string): Promise<void> {
   if (actor.key || (actor.role !== "owner" && actor.role !== "admin")) throw new Forbidden(`Only Owners and Admins change the workspace's ${what}.`);
+  // A made-up person of a Showcase (spec 0101 decision 36) changes no setting of the Workspace they are shown.
+  await assertNotMadeUp(actor, `change the Workspace's ${what}`);
 }
 
 /** The workspace's name. */
@@ -26,7 +29,7 @@ export async function workspaceName(actor: Actor): Promise<string> {
 
 /** Renames the actor's workspace, for Owners and Admins. */
 export async function renameWorkspace(actor: Actor, name: unknown): Promise<void> {
-  assertManages(actor, "name");
+  await assertManages(actor, "name");
   if (typeof name !== "string" || HIDDEN_CHARACTERS.test(name)) throw new Error("Give the workspace a name without hidden characters.");
   const clean = name.trim().replace(/\s+/g, " ");
   if (!clean) throw new Error("Give the workspace a name.");
@@ -49,7 +52,7 @@ export async function workspaceProfile(actor: Actor): Promise<WorkspaceProfile> 
 /** Sets the whole Workspace Profile, for Owners and Admins; a field left out or null is cleared. Every value must be
  * on its list. */
 export async function setWorkspaceProfile(actor: Actor, input: unknown): Promise<WorkspaceProfile> {
-  assertManages(actor, "profile");
+  await assertManages(actor, "profile");
   const r = checkProfile(input);
   if (!r.ok) throw new Error(`Pick the ${r.field === "employeeBand" ? "number of people" : r.field === "revenueBand" ? "revenue" : r.field} from the list.`);
   const p = r.profile;
@@ -87,7 +90,7 @@ export async function workspaceNumberStyle(actor: Pick<Actor, "workspaceId">): P
 
 /** Sets the workspace's Number Style, for Owners and Admins; audited. Once set it no longer follows the country. */
 export async function setNumberStyle(actor: Actor, style: unknown): Promise<NumberStyle> {
-  assertManages(actor, "Number Style");
+  await assertManages(actor, "Number Style");
   if (!isNumberStyle(style)) throw new Error("Pick a Number Style from the list.");
   const before = await numberStyleIn(actor.workspaceId);
   if (before.chosen && before.style === style) return style;
@@ -129,7 +132,7 @@ export async function workspaceAnswerLanguages(actor: Pick<Actor, "workspaceId">
 /** Sets the languages answers are read in, for Owners and Admins; audited. Only languages Ziffr has words for, at
  * least one. Once set they no longer follow the country. */
 export async function setAnswerLanguages(actor: Actor, input: unknown): Promise<string[]> {
-  assertManages(actor, "Answer Languages");
+  await assertManages(actor, "Answer Languages");
   const languages = checkAnswerLanguages(input);
   if (!languages) throw new Error("Pick at least one of the Answer Languages from the list.");
   const before = await answerLanguagesIn(actor.workspaceId);
@@ -157,7 +160,7 @@ export async function workspaceAttainmentMethod(actor: Pick<Actor, "workspaceId"
 /** Sets the workspace's Attainment method, for Owners and Admins; audited. Metrics with a method of their own keep
  * it; Snapshots and frozen View Links keep the one they were made with. */
 export async function setAttainmentMethod(actor: Actor, method: unknown): Promise<AttainmentMethod> {
-  assertManages(actor, "Attainment method");
+  await assertManages(actor, "Attainment method");
   if (!isAttainmentMethod(method)) throw new Error("Pick an Attainment method from the list: ratio or distance.");
   const before = await attainmentMethodOf(actor.workspaceId);
   if (before === method) return method;
@@ -185,7 +188,7 @@ export async function workspaceQuickAdd(actor: Pick<Actor, "workspaceId">): Prom
 /** Switches Quick add on or off for the workspace, for Owners and Admins; audited. What the API and assistants may
  * send does not change with it. */
 export async function setQuickAdd(actor: Actor, on: unknown): Promise<boolean> {
-  assertManages(actor, "Quick add setting");
+  await assertManages(actor, "Quick add setting");
   if (typeof on !== "boolean") throw new Error("Switch Quick add on or off.");
   const before = await quickAddOf(actor.workspaceId);
   if (before === on) return on;

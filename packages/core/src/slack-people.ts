@@ -4,6 +4,7 @@
 // by the address the workspace keeps for them. A stored Slack handle is never used: display names in Slack are
 // neither unique nor stable, and nobody proved one. A member is emailed when a Slack account becomes theirs, either
 // way, and whoever a code takes one from is emailed too (connection-notices.ts).
+import { assertNotMadeUp } from "./made-up-person";
 import { randomBytes } from "node:crypto";
 import type { Actor, WorkspaceRoleName } from "./actor";
 import { slackAccountName } from "./connection-notice-words";
@@ -130,6 +131,7 @@ export async function slackSenderOf(workspaceId: string, teamId: string, slackUs
 /** A one-time code the actor sends the bot to link their Slack account, valid ten minutes. Members only: a Contact
  * has no login to make one. Making a new one ends the last. */
 export async function startSlackLink(actor: Actor): Promise<{ code: string; minutes: number }> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   if (!(await slackBot(actor.workspaceId))) throw new Error("Slack is not connected here.");
   // 80 random bits: nobody on the Slack workspace can guess a code that is waiting, in ten minutes or ever.
   const bytes = randomBytes(10);
@@ -188,10 +190,12 @@ export async function slackOptedOut(actor: Actor): Promise<boolean> {
 
 /** The actor gets Prompts and reminders on Slack again in their workspace. Only they can: it was their choice. */
 export async function slackOptBackIn(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   await db().from("slack_opt_outs").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
 }
 
 /** Forgets the actor's link to Slack in their workspace; Slack messages then find them by address again, if at all. */
 export async function unlinkSlack(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   await db().from("slack_links").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
 }

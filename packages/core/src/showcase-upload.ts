@@ -147,8 +147,9 @@ export async function queueShowcaseJob(actor: ShowcaseServiceActor, name: string
 export async function getShowcaseJob(actor: ShowcaseServiceActor, jobId: string): Promise<ShowcaseJobView> {
   const { partner } = await showcaseGate(actor, "builder", "showcase:read");
   if (typeof jobId !== "string" || !UUID.test(jobId)) throw new ShowcaseNotFound();
-  const { data } = await db().from("showcase_jobs").select(`${JOB_COLUMNS}, showcases(name)`).eq("id", jobId).eq("partner_id", partner.id).maybeSingle();
-  const name = (data?.showcases as unknown as { name?: string } | null)?.name;
+  const { data } = await db().from("showcase_jobs").select(`${JOB_COLUMNS}, showcase_name`).eq("id", jobId).eq("partner_id", partner.id).maybeSingle();
+  // The job keeps the Showcase's name, so a delete job can be followed after its Showcase's record is gone (spec 0101 decision 18).
+  const name = (data?.showcase_name as string | null | undefined) ?? undefined;
   if (!data || !name || (actor.viaKey?.onlyShowcase && actor.viaKey.onlyShowcase !== name)) throw new ShowcaseNotFound();
   return asJob(data as unknown as Record<string, unknown>, name);
 }

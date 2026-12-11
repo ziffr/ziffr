@@ -29,6 +29,10 @@ test("one other file among documents runs everything it could touch, and an unkn
   }
 });
 
+test("the Showcase package cannot change a slide, but the core and its database tests import it", () => {
+  assert.deepEqual(pull(["packages/showcase/src/compile.ts"]), { slides: false, pictures: false, database: true, numbers: false });
+});
+
 test("drawing code saves pictures", () => {
   for (const file of ["packages/core/src/deck-drawing/draw-deck.ts", "packages/core/src/font-sets.ts", "apps/web/src/decks/slides/slide-view.tsx", "scripts/deck-fonts.mjs", "packs/saas.pack.json"]) {
     assert.deepEqual(pull([file]), { slides: true, pictures: true, database: true, numbers: false }, file);

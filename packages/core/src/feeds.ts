@@ -6,6 +6,7 @@
 import { openWorkflowRows } from "./workflow-rows";
 import { randomBytes, randomUUID } from "node:crypto";
 import { db } from "./db";
+import { assertNotMadeUp } from "./made-up-person";
 import { track } from "./analytics";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
@@ -68,6 +69,7 @@ export async function liveFeed(workspaceId: string, feedId: string) {
 
 /** Creates a Feed (Owners and Admins). It is a person row nobody signs in as, so its values and history work as anyone's. */
 export async function createFeed(actor: Actor, name: string): Promise<{ id: string }> {
+  await assertNotMadeUp(actor, "make a Feed");
   assertManagesFeeds(actor);
   const clean = cleanName(name);
   if (!clean) throw new Error("Give the Feed a name, such as the system it brings values from.");
@@ -187,6 +189,7 @@ export async function removeFeedFromMetric(actor: Actor, metricId: number, feedI
 /** Creates a Feed Key (Owners and Admins), working through the end of a day within a year. It acts for the Feed, not
  * for its creator, and keeps working after they leave. Returns the secret, which is shown this once. */
 export async function createFeedKey(actor: Actor, feedId: string, input: { name: string; expiresOn: string }): Promise<{ id: number; secret: string }> {
+  await assertNotMadeUp(actor, "make a Feed Key");
   assertManagesFeeds(actor);
   await assertKeysAllowed(actor.workspaceId);
   const feed = await liveFeed(actor.workspaceId, feedId);
