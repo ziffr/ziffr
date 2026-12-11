@@ -16,6 +16,7 @@ import { periodLabel } from "./periods";
 import { yearStartFor } from "./fiscal-year";
 import { numberStyleOf } from "./workspace-settings";
 import { FROM_APP, type ChangeSource } from "./webhook-events";
+import { noteOnDecision } from "./held-value-notes";
 import type { Metric } from "./types";
 
 /** What the write step passes to the database: hold the period (the sealed note, who sent it), or say the value fits. */
@@ -173,8 +174,11 @@ export async function decideRangeTask(ws: string, a: { id: number; metric_id: nu
   }
   if (answer !== "approved" && answer !== "rejected") throw new Error("This value is not waiting for this approval.");
   await changeActionState(ws, a.id, { to: decision === "approve" ? "closed" : "answered", from: ["open"], reason: "done", guard: { purpose: "approval", assigneeId: by } }, source);
-  const text = decision === "approve" ? "Approved." : `Rejected: ${comment}`;
+  const reason = comment.trim();
+  const text = decision === "approve" ? (reason ? `Approved: ${reason}` : "Approved.") : `Rejected: ${comment}`;
   await insertSealed("thread_messages", ws, [{ action_id: a.id, author_id: by, body: text }]);
+  // The reason also stays beside the value as a Value Note (spec 0107 follow-up, #2620): read by whoever sees the value, no one else.
+  await noteOnDecision(ws, { metricId: a.metric_id, period: a.period_start }, by, reason, source);
   const range = await rangeForWrite(ws, a.metric_id);
   await recordAudit(ws, by, { kind: decision === "approve" ? "value.approved_outside_range" : "approval.sent_back", object: { type: "metric", id: a.metric_id, name: metric.name }, details: { period: a.period_start, ...(decision === "approve" ? { range: rangeWords(range) } : {}) } });
   if (decision === "reject" && who.sender) {
