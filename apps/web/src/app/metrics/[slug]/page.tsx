@@ -18,6 +18,7 @@ import { LatestNote, metricNotes } from "./metric-notes";
 import { HistoryTab } from "./history-tab";
 import { ArchivedNote } from "./archived-note";
 import { StoppedCalculation } from "./stopped-calculation";
+import { UsesOffered } from "./uses-offered";
 import { calculationStoppedAt } from "@ziffr/core/calculated-stop";
 import { CALCULATION_STOPPED_WORDS } from "@ziffr/core/calculated-words";
 import { SettingsDanger } from "./settings-danger";
@@ -288,6 +289,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     above: (
       <>
         <ArchivedNote archivedAt={metric.archived_at ?? null} />
+        <UsesOffered actor={actor} demo={demo} metricId={metric.id} calculated={metric.uses_offered_inputs === true} />
         {calculationStopped && <StoppedCalculation metricId={metric.id} canResume={canEdit && !demo} words={CALCULATION_STOPPED_WORDS} />}
         <MetricTagChips actor={actor} metricId={metric.id} />
         <StopNotes stops={stops} viewer={viewer} /><UndoNotes offers={undo.offers} more={undo.more} moreAtLeast={undo.moreAtLeast} />

@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/fulfilment",
   "name": "Operations and fulfilment",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "summary": "Orders shipped, on-time delivery, backlog, stock, stock-outs, output, defects and downtime, with a weekly dashboard, a weekly operations review deck and a Workflow that asks for last week's figures on Monday.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.23",
+  "ziffr": ">=0.35",
   "audience": {
     "industries": [
       "ecommerce",
@@ -101,7 +101,7 @@
           "by": "person"
         },
         "metric": {
-          "format": "ziffr.metric/2",
+          "format": "ziffr.metric/3",
           "name": "On-time delivery",
           "description": "The share of orders delivered by the promised date, in the week.",
           "calculationNote": "Orders delivered on or before the promised date, divided by all orders due for delivery in the week, in percent. An order delivered in parts is on time only when its last part is.",
@@ -125,7 +125,9 @@
           "tags": [
             "Operations",
             "Weekly report"
-          ]
+          ],
+          "allowedMin": 0,
+          "allowedMax": 100
         }
       },
       {
@@ -252,7 +254,7 @@
           "by": "person"
         },
         "metric": {
-          "format": "ziffr.metric/2",
+          "format": "ziffr.metric/3",
           "name": "Defect rate",
           "description": "Units found defective, as a share of the units produced in the week.",
           "calculationNote": "Units found defective divided by all units produced in the week, in percent, whether they were repaired or scrapped.",
@@ -276,7 +278,9 @@
           "tags": [
             "Operations",
             "Weekly report"
-          ]
+          ],
+          "allowedMin": 0,
+          "allowedMax": 100
         }
       },
       {

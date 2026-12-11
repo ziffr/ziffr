@@ -7,6 +7,7 @@ import { createMetric } from "./metrics";
 import { installPackFile } from "./packs";
 import { otherNamesOfMetrics } from "./submitted-names";
 import type { Pack } from "./pack";
+import { claimKitWords } from "./pack-other-names";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -64,5 +65,39 @@ describe("Other Names from a Pack", () => {
     // The other Workspace cannot make a Metric from this Workspace's entry: it takes none of its words.
     const stolen = await createMetric(ownerB, { name: "Stolen", period: "month", fromCatalogId: entry!.id });
     expect((await otherNamesOfMetrics(ownerB, [stolen.id])).get(stolen.id)).toEqual([]);
+  });
+
+  it("let only one of two kits set up at the same moment take a word", async () => {
+    const w = await ws();
+    const first = w.actor(await w.person("owner"));
+    const second = w.actor(await w.person("member"));
+    // The second claim of a word is lost, whichever Metric came first; a word nobody claimed is won.
+    expect(await claimKitWords(first, ["flowers", "deco"])).toEqual({ won: ["flowers", "deco"], lost: 0 });
+    expect(await claimKitWords(second, ["Flowers", "party"])).toEqual({ won: ["party"], lost: 1 });
+    const { data } = await db().from("kit_word_claims").select("word_key").eq("workspace_id", w.id);
+    // Only a blind index is stored, never the word.
+    expect(data!.every((c) => !/flowers|deco|party/i.test(c.word_key))).toBe(true);
+  });
+
+  it("treat look-alike words the matcher folds together as one word", async () => {
+    const w = await ws();
+    const first = w.actor(await w.person("owner"));
+    const second = w.actor(await w.person("member"));
+    expect(await claimKitWords(first, ["flowers", "λόγος"])).toEqual({ won: ["flowers", "λόγος"], lost: 0 });
+    // Full-width letters, the fl ligature and a final sigma written as a plain one fold to the same words.
+    expect(await claimKitWords(second, ["Ｆｌｏｗｅｒｓ", "ﬂowers", "λόγοσ"])).toEqual({ won: [], lost: 3 });
+  });
+
+  it("give two people making a Metric from the same entry at once the word to one of them only", async () => {
+    const w = await ws();
+    const owner = w.actor(await w.person("owner"));
+    const install = await installPackFile(owner, JSON.stringify(PACK), { unsigned: true, assistantTexts: true });
+    const { data: entry } = await db().from("catalog_metrics").select("id").eq("pack_install_id", install).single();
+    const [a, b] = await Promise.all([
+      createMetric(owner, { name: "Flowers one", period: "month", fromCatalogId: entry!.id }),
+      createMetric(owner, { name: "Flowers two", period: "month", fromCatalogId: entry!.id }),
+    ]);
+    const words = [...(await otherNamesOfMetrics(owner, [a.id, b.id])).values()].flat();
+    expect(words.filter((x) => x === "flowers")).toHaveLength(1);
   });
 });

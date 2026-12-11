@@ -222,6 +222,8 @@ const EN = {
   "fc-allowed-below": "The forecast is below the lowest allowed value, {bound}. A new value below it would wait for approval.",
   "fc-allowed-end-above": "The upper end of the range is above the highest allowed value, {bound}.",
   "fc-allowed-end-below": "The lower end of the range is below the lowest allowed value, {bound}.",
+  "outside-allowed-one": "One value of {name} ({value} in {from}) is outside its allowed range of {range}. It was approved, so it counts here.",
+  "outside-allowed-many": "{n} values of {name} are outside its allowed range of {range}, the latest {value} in {from}. They were approved, so they count here.",
   "fc-range-above": "The range goes above {bound}. {name} has never been above {bound}.",
   "fc-assumes": "This assumes the pattern of the past carries on.",
   "fc-note-holt-better": "A plain trend missed no more than the {pattern} pattern on the last third of the {periods}, so the plain trend is used.",

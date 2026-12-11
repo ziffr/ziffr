@@ -43,7 +43,7 @@ import { visitorMembersOnly, visitorNumber, visitorSeries, visitorSlug } from ".
 import { DEMO_METRIC_WORDS } from "./demo-words";
 import { calculationNoteFrom } from "./calculation-note";
 import { cleanOtherNames, otherNameKey, OTHER_NAMES_MAX, otherNamesFrom, storedOtherNames } from "./other-names";
-import { otherNamesFromEntry } from "./pack-other-names";
+import { otherNamesFromEntry, releaseKitWords } from "./pack-other-names";
 import { REMOVED_BEFORE_SENT } from "./asked-message";
 
 const FORMATS: Format[] = ["number", "currency", "percent"];
@@ -189,6 +189,8 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
     workflow_id: workflowId,
     access_key_id: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null,
   }).select("id, slug, from_catalog_id").single();
+  // A Metric that was not made gives back the words a kit claimed for it.
+  if (error || !metric) await releaseKitWords(actor, fromEntry.names);
   if (error?.code === "ZF429") throw new TooManyMetrics();
   if (error?.code === "ZF430") throw new Error(trialLimitMessage("ZF430")!);
   const reached = await limitReachedFrom(error, actor.workspaceId);

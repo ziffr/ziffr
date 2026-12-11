@@ -322,6 +322,9 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   // and count apart (bulk); a form link has its own limit as well. A preview records nothing and is not counted.
   const limited = await admitStage(preview, { ws: workspaceId, bulk: [feed, pasted], senderId, link: [byLink, token.code] });
   if (limited) return log({ ...base, ok: false, ...limited });
+  // A Guest is never told a number nobody has vouched for: when the period waits for approval or was rejected, the answer
+  // does not name the value there (AGENTS.md rule 3, ticket #2595). Read before the write, which may change the state.
+  const hideEarlier = await guestMayNotSeeEarlier(workspaceId, metric.id, period, [filled, senderId]);
   // The core applies the rule and seals what it writes; the database only checks and stores (record-value.ts, spec 0028).
   const { data, error } = await record(workspaceId, may.rules, period, value, row, mayImport, breakdown?.rows ?? []);
   // Archived between the check above and the write: the database refuses it the same way.
@@ -339,7 +342,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   const before = data.before === null ? null : Number(data.before);
   // A Filled-in Value the submitter replaces with their own says so: who had entered it (a Guest is told "a colleague").
   const replacedBy = data.replacedFilledIn ? await enteredByWords(workspaceId, submitterId, data.replacedFilledIn, profiles) : null;
-  const result = outcomeWords(data, { metric, when, value, before, imported, how, replacedBy, fv, earlierByLink: may.earlierByLink });
+  const result = outcomeWords(data, { metric, when, value, before, imported, how, replacedBy, fv, earlierByLink: may.earlierByLink, hideEarlier });
   if (breakdown && result.ok) result.detail += breakdownWords(breakdown, rowsSum, fv);
   if (result.ok) result.detail += heldNote;
   // The first accepted value closes the Prompt, by whichever way it arrived (prompt-ways.ts); one that comes second says so.
@@ -426,11 +429,34 @@ async function tokenFor(captured: Captured | undefined, ...rest: Parameters<type
   return { token, prompt: null, how: "metric named in the message" };
 }
 
+/** Whether the sender may not be shown the number there: not positively an Owner, Admin or member, and the period holds a value waiting for approval or rejected: then the reply must not
+ * name the value there. Asks the Guest question only when the period is held. */
+export async function guestMayNotSeeEarlier(ws: string, metricId: number, period: string, who: [{ by: string } | null | undefined, string | null | undefined] | string | null): Promise<boolean> {
+  // The reply goes to whoever typed the value: the one who filled it in, else the sender.
+  const personId = Array.isArray(who) ? who[0]?.by ?? who[1] : who;
+  // Fails closed: a read that fails, a sender with no id, a Contact or anyone without a membership row is told no number.
+  if (!personId) return true;
+  const { data: held, error } = await db().from("period_states").select("period_start").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).or("state.eq.approval,rejected.eq.true").limit(1);
+  if (error) return true;
+  if (!held?.length) return false;
+  const { data, error: roleError } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", personId).maybeSingle();
+  return Boolean(roleError) || !data || !["owner", "admin", "member"].includes(data.role);
+}
+
 /** What a recording answers the sender, in words (the intake's reply). */
-function outcomeWords(data: { outcome: string; after: number | string; earlier: number }, c: { metric: Metric; when: string; value: number; before: number | null; imported: boolean; how: string; replacedBy: string | null; fv: (v: number) => string; earlierByLink: boolean }): SubmissionResult {
+function outcomeWords(data: { outcome: string; after: number | string; earlier: number }, c: { metric: Metric; when: string; value: number; before: number | null; imported: boolean; how: string; replacedBy: string | null; fv: (v: number) => string; earlierByLink: boolean; hideEarlier?: boolean }): SubmissionResult {
   const { metric, when, value, before, fv } = c;
   // An earlier period taken from a form link has its own words, should it be answered in the meantime (form-link-rules.ts).
   if (c.earlierByLink && before !== null) return answeredMeanwhile(data.outcome, `${fv(value)} recorded for ${metric.name}, ${when}.`);
+  // The earlier value of a held period is not named: the outcome stays, the number goes.
+  if (c.hideEarlier && before !== null) {
+    switch (data.outcome) {
+      case "added": return { ok: true, outcome: "added", detail: `${fv(value)} added to the value there for ${metric.name}, ${when}.`, imported: false };
+      case "overwritten": return { ok: true, outcome: "overwritten", detail: `${fv(value)} recorded for ${metric.name}, ${when}, in place of the value there.` };
+      case "kept_both": break;
+      default: return { ok: false, outcome: "rejected_duplicate", detail: `${metric.name} already has a value for ${when}, and its rule rejects a second value.` };
+    }
+  }
   switch (data.outcome) {
     case "recorded": return { ok: true, outcome: "recorded", detail: `${fv(value)} ${c.imported ? "imported" : "recorded"} for ${metric.name}, ${when} (via ${c.how}).`, imported: c.imported };
     case "added": return { ok: true, outcome: "added", detail: `${fv(before!)} + ${fv(value)} = ${fv(Number(data.after))} for ${metric.name}, ${when}.`, imported: false };

@@ -5,6 +5,7 @@
 // month is claimed in the database before anything is made, so repeated or parallel runs send once. It goes through
 // the ordinary Delivery and mail path (limits, address, Outbox). One setting per person switches it off everywhere;
 // the link in the email does it with no sign-in (usage-digest-token.ts).
+import { assertNotMadeUp } from "./made-up-person";
 import type { Actor } from "./actor";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
@@ -70,6 +71,7 @@ export function digestText(report: UsageReport, workspaceName: string): string |
 /** The actor switches the usage digest on or off for themselves, in every Workspace. Only their own, and refused in the
  * demo, whose made-up people get no email. */
 export async function setUsageDigest(actor: Actor, on: boolean): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   // The setting belongs to the person, not to the Workspace, so the database's guard does not see it: refused here.
   refuseInDemo(actor);
   if (on === true) await db().from("usage_digest_opt_outs").delete().eq("person_id", actor.personId);
