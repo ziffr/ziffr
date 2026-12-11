@@ -83,8 +83,10 @@ export class PeriodModel {
     if (op.kind === "submit") {
       if (this.locked) { this.pending.push(op.value); return "proposed"; }
       if (this.rule === "reject" && this.live.length) return "rejected";
+      const before = this.figure();
       this.live.push(op.value);
-      this.undoable = true;
+      // Finding 2: today a value that leaves the stored value as it was (0 added, the same number replacing it) cannot be undone ("unchanged").
+      this.undoable = this.rule === "keep_both" || this.figure() !== before;
       return "recorded";
     }
     if (op.kind === "undo") {
