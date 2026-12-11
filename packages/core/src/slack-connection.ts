@@ -241,6 +241,18 @@ async function finishForOrganisation(actor: Actor, org: { id: string; name: stri
     try { await callSlack("auth.revoke", {}, got.token); } catch (e) { if (!(e instanceof SlackError)) throw e; }
     return { outcome: "other_team" };
   }
+  if (mine?.length === 1 && (await isOrganisationAdmin(actor.personId, org.id))) {
+    // Connected again by an Organisation Admin: the new token and scopes replace the stored ones (sealed under the
+    // Organisation); each Workspace's switch stays as its Admin set it. The old token is revoked where it still works.
+    const old = await slackInstallBot(org.id).catch(() => null);
+    const { error } = await db().from("slack_installations").update({
+      bot_token: sealSecret(got.token, slackOrganisationContext(org.id)), token_sealed_by: "organisation", scopes: got.scope,
+      app_id: got.appId, bot_user_id: got.botUserId, team_name: got.teamName,
+    }).eq("organisation_id", org.id).is("revoked_at", null);
+    if (error) return { outcome: "failed" };
+    if (old && old.token !== got.token) { try { await callSlack("auth.revoke", {}, old.token); } catch (e) { if (!(e instanceof SlackError)) throw e; } }
+    return { outcome: "connected" };
+  }
   if (!mine?.length) {
     const row = {
       workspace_id: actor.workspaceId, organisation_id: org.id, team_id: got.teamId, team_name: got.teamName, app_id: got.appId, bot_user_id: got.botUserId,
@@ -295,6 +307,31 @@ export async function disconnectSlack(actor: Actor): Promise<void> {
 }
 
 /** Ends the Organisation's Slack in the database: the install revoked, every Workspace's switch off, the Workspaces' links and the account links forgotten. */
+/** A Workspace that holds a hosted Organisation's Slack install is going away (closed or deleted): the install moves to
+ * another open Workspace of the Organisation that uses Slack. Where there is none it is left in place and returned, for
+ * endOrganisationSlackAfter to end once the Workspace is really gone. Null when the Workspace holds no such install. */
+export async function handOverOrganisationSlack(workspaceId: string): Promise<{ organisationId: string; bot: SlackBot | null } | null> {
+  const org = await organisationOfSlackWorkspace(workspaceId);
+  if (!org || org.implicit) return null;
+  const { data: held } = await db().from("slack_installations").select("workspace_id").eq("workspace_id", workspaceId).eq("organisation_id", org.id).is("revoked_at", null).maybeSingle();
+  if (!held) return null;
+  const { data: next } = await db().from("workspaces").select("id").eq("organisation_id", org.id).neq("id", workspaceId).not("slack_used_at", "is", null)
+    .is("importing_at", null).is("closed_by_admin_at", null).is("trial_closed_at", null).is("closed_because", null).order("created_at").limit(1).maybeSingle();
+  if (next) {
+    const { error } = await db().from("slack_installations").update({ workspace_id: next.id as string }).eq("workspace_id", workspaceId).is("revoked_at", null);
+    if (!error) return null;
+  }
+  return { organisationId: org.id, bot: await slackInstallBot(org.id).catch(() => null) };
+}
+
+/** Ends what handOverOrganisationSlack left: the token revoked at Slack where it still works, the Organisation's Slack ended. */
+export async function endOrganisationSlackAfter(held: { organisationId: string; bot: SlackBot | null } | null): Promise<void> {
+  if (!held) return;
+  if (held.bot) { try { await callSlack("auth.revoke", {}, held.bot.token); } catch (e) { if (!(e instanceof SlackError)) throw e; } }
+  await endOrganisationSlack(held.organisationId);
+  if (held.bot) await auditOrganisation(held.organisationId, "slack.disconnected");
+}
+
 async function endOrganisationSlack(organisationId: string): Promise<void> {
   await db().from("slack_installations").update({ revoked_at: new Date().toISOString() }).eq("organisation_id", organisationId).is("revoked_at", null);
   const { data: ws } = await db().from("workspaces").select("id").eq("organisation_id", organisationId);
@@ -338,7 +375,8 @@ export async function slackConnection(actor: Actor): Promise<SlackConnectionView
     : await db().from("slack_installations").select("team_name, installed_at, scopes").eq("workspace_id", actor.workspaceId).is("revoked_at", null).maybeSingle();
   const team = data ? (guest ? { name: "", connectedAt: "", customizes: null } : { name: data.team_name as string, connectedAt: data.installed_at as string, customizes: canCustomize(data.scopes) }) : null;
   let organisation: SlackOrganisationRow | null = null;
-  if (hosted) {
+  // A Guest learns nothing of the Organisation: not its name, not how many Workspaces use Slack.
+  if (hosted && !guest) {
     const usedHere = await slackUsedHere(actor.workspaceId);
     const { data: all } = await db().from("workspaces").select("id, name, slack_used_at").eq("organisation_id", hosted.id).is("importing_at", null).is("closed_by_admin_at", null);
     const using = (all ?? []).filter((w) => w.slack_used_at);

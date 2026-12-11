@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/confirm-dialog";
 import { AnsweredForm } from "@/components/answered-form";
 import { switchWorkspace } from "@/app/auth-actions";
-import { connectSlack, disconnectSlack, slackLinkCode, useSlackHere, slackRemindersAgain, unlinkSlack } from "@/app/connector-actions";
+import { connectSlack, disconnectSlack, slackLinkCode, setSlackHere, slackRemindersAgain, unlinkSlack } from "@/app/connector-actions";
 import type { SlackConnectionView } from "@ziffr/core/slack-connection";
 import { ChannelRow, QUIET, TAP, type ChannelHead } from "./channel-row";
 import { SetupGuide } from "./channels";
@@ -33,7 +33,7 @@ export function SlackPanel({ connection, link, stopped, notice, holder, organisa
       {org && (
         org.canSwitch ? (
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="button" role="switch" aria-checked={org.usedHere} size="sm" variant={org.usedHere ? "default" : "outline"} className={TAP} disabled={pending} onClick={() => run(async () => unwrap(await useSlackHere(!org.usedHere)), org.usedHere ? "Slack is off in this Workspace" : "Slack is on in this Workspace")}>
+            <Button type="button" role="switch" aria-checked={org.usedHere} size="sm" variant={org.usedHere ? "default" : "outline"} className={TAP} disabled={pending} onClick={() => run(async () => unwrap(await setSlackHere(!org.usedHere)), org.usedHere ? "Slack is off in this Workspace" : "Slack is on in this Workspace")}>
               {org.usedHere ? "Slack is on in this Workspace" : "Use Slack in this Workspace"}
             </Button>
           </div>

@@ -163,7 +163,7 @@ export async function connectSlack() {
 }
 
 /** "Use Slack in this Workspace": an Owner or Admin switches the Organisation's Slack on or off for this Workspace (the core checks). */
-export async function useSlackHere(on: boolean) {
+export async function setSlackHere(on: boolean) {
   return attempt(async () => {
     await slackConnection.useSlackHere(await currentActor(), Boolean(on));
     revalidatePath("/connectors", "layout");

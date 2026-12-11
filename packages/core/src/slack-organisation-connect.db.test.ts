@@ -6,8 +6,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { Forbidden, type Actor } from "./actor";
 import { chatWorkspacesOf } from "./chat-current-workspace";
 import { db } from "./db";
-import { sealSecret, slackBotContext } from "./secrets";
-import { disconnectSlack, finishSlackInstallNamed, slackBot, slackBotOfTeam, slackConnection, slackWorkspacesOfBot, startSlackInstall, useSlackHere } from "./slack-connection";
+import { sealSecret, slackBotContext, slackOrganisationContext } from "./secrets";
+import { handOverOrganisationSlack, endOrganisationSlackAfter, disconnectSlack, finishSlackInstallNamed, slackBot, slackBotOfTeam, slackConnection, slackWorkspacesOfBot, startSlackInstall, useSlackHere } from "./slack-connection";
 import { slackSends } from "./slack-send";
 import { fakeSlack } from "./test/fake-slack";
 import { hostedInstallation, organisationIdOf, workspace } from "./test/db-fixtures";
@@ -144,5 +144,59 @@ describe("an Organisation Admin connects, each Workspace switches it on", () => 
     await db().from("memberships").update({ role: "owner" }).eq("workspace_id", b).eq("user_id", sara);
     await useSlackHere(asActor(b, sara, "owner"), true);
     expect((await chatWorkspacesOf({ personId: sara } as Actor, place)).map((w) => w.id).sort()).toEqual([a.id, b].sort());
+  });
+
+  it("moves the install to another Workspace that uses Slack when the holder goes, and ends it (token revoked) where there is none", async () => {
+    const a = await ws(); const sara = await a.person("owner"); await admin(await organisationIdOf(a.id), sara);
+    const b = await sibling(a.id, "Second"); await join(b, sara, "owner");
+    slack.newTeam();
+    await addToSlack(a.actor(sara));
+    // Nobody else uses Slack yet: the install stays and is returned to be ended.
+    const held = await handOverOrganisationSlack(a.id);
+    expect(held?.bot?.token).toBe(slack.install.access_token);
+    await useSlackHere(asActor(b, sara, "owner"), true);
+    expect(await handOverOrganisationSlack(a.id)).toBeNull();
+    const row = (await db().from("slack_installations").select("workspace_id, revoked_at").eq("organisation_id", await organisationIdOf(a.id)).single()).data!;
+    expect(row).toMatchObject({ workspace_id: b, revoked_at: null });
+    expect((await slackBot(b))?.token).toBe(slack.install.access_token);
+    // Now b holds it alone: ending revokes the token at Slack and switches everything off.
+    const before = slack.of("auth.revoke").length;
+    await endOrganisationSlackAfter(await handOverOrganisationSlack(b));
+    expect(slack.of("auth.revoke").length).toBe(before + 1);
+    expect((await db().from("slack_installations").select("revoked_at").eq("workspace_id", b).single()).data!.revoked_at).not.toBeNull();
+    expect(await slackBot(b)).toBeNull();
+  });
+
+  it("keeps a Workspace's switch off when the token is sealed again", async () => {
+    const a = await ws(); const sara = await a.person("owner"); await admin(await organisationIdOf(a.id), sara);
+    slack.newTeam();
+    await addToSlack(a.actor(sara));
+    await useSlackHere(a.actor(sara), false);
+    await db().from("slack_installations").update({ bot_token: sealSecret(slack.install.access_token, slackOrganisationContext(await organisationIdOf(a.id))) }).eq("workspace_id", a.id).throwOnError();
+    expect((await db().from("workspaces").select("slack_used_at").eq("id", a.id).single()).data!.slack_used_at).toBeNull();
+  });
+
+  it("stores the new token when the Organisation Admin connects the same team again, leaving the switches as they were", async () => {
+    const a = await ws(); const sara = await a.person("owner"); await admin(await organisationIdOf(a.id), sara);
+    const b = await sibling(a.id, "Second"); await join(b, sara, "owner");
+    slack.newTeam();
+    await addToSlack(a.actor(sara));
+    const first = slack.install.access_token;
+    const fresh = `xoxb-${randomUUID().replace(/-/g, "")}`;
+    slack.install.access_token = fresh;
+    expect((await addToSlack(asActor(b, sara, "owner"))).outcome).toBe("connected");
+    expect((await slackBot(a.id))?.token).toBe(fresh);
+    expect(first).not.toBe(fresh);
+    expect(await slackBot(b)).toBeNull(); // b never switched it on
+  });
+
+  it("tells a Guest nothing of the Organisation", async () => {
+    const a = await ws(); const sara = await a.person("owner"); await admin(await organisationIdOf(a.id), sara);
+    const gus = await a.person("guest");
+    slack.newTeam();
+    await addToSlack(a.actor(sara));
+    const view = await slackConnection(a.actor(gus, "guest"));
+    expect(view.organisation).toBeNull();
+    expect(JSON.stringify(view)).not.toContain("Acme");
   });
 });

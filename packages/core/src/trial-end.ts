@@ -24,6 +24,7 @@ import type { Aggregation } from "./types";
 import { numberStyleOf } from "./workspace-settings";
 import { daysSetting, hostedByCloud } from "./installation-days";
 import { remindKeptTrials } from "./trial-kept-reminders";
+import { endOrganisationSlackAfter, handOverOrganisationSlack } from "./slack-connection";
 import { destroyWorkspaceKeys } from "./workspace-keys";
 import { endTeamsConnection } from "./teams-connection";
 import { endWhatsAppConnection } from "./whatsapp-connection";
@@ -142,6 +143,8 @@ async function disconnect(workspaceId: string, at: string): Promise<void> {
   // A hosted Organisation's install is shared: a closing Workspace only stops using it; the install ends with its Organisation's Admin.
   const { data: org } = await db().from("workspaces").select("organisations!inner(implicit)").eq("id", workspaceId).maybeSingle();
   if ((org?.organisations as unknown as { implicit: boolean } | null)?.implicit !== false) await db().from("slack_installations").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null);
+  // A hosted install this Workspace holds moves to another open Workspace of its Organisation, or ends with a revoked token.
+  else await endOrganisationSlackAfter(await handOverOrganisationSlack(workspaceId));
   await db().from("workspaces").update({ slack_used_at: null }).eq("id", workspaceId);
   await db().from("slack_links").delete().eq("workspace_id", workspaceId);
   await db().from("telegram_links").delete().eq("workspace_id", workspaceId);
@@ -213,10 +216,12 @@ async function deleteTrial(workspaceId: string): Promise<boolean> {
   if (claimed !== true) return false;
   // What is still open is closed, and everything queued is sent now: the send rows go with the Workspace, its key next.
   await closeForSystem(workspaceId, { statuses: ["open", "answered"] }, "workspace_closing");
+  const slackHeld = await handOverOrganisationSlack(workspaceId);
   await sendWebhooksNow(workspaceId);
   await destroyWorkspaceKeys(workspaceId);
   const { data: gone, error } = await db().from("workspaces").delete().eq("id", workspaceId).not("trial_ends_at", "is", null).is("trial_kept_at", null).select("id");
   if (error || gone?.length !== 1) throw new Error("The trial could not be deleted.");
+  await endOrganisationSlackAfter(slackHeld);
   // Contacts and Feeds are person rows made for this workspace alone, never with a sign-in.
   const others = [...(contacts ?? []).map((c) => c.person_id as string), ...(feeds ?? []).map((f) => f.person_id as string)];
   if (others.length) {

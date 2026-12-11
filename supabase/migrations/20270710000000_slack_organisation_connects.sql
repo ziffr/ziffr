@@ -39,9 +39,15 @@ begin
       raise exception 'A Slack installation belongs to the Organisation of the Workspace it was made from.';
     end if;
   end if;
-  -- The Workspace that installs Slack uses it from then on (a Workspace of its Organisation switches it on itself).
+  -- The Workspace that installs Slack uses it from then on (a Workspace of its Organisation switches it on itself). Only
+  -- when the install is made, made again or handed to another Workspace: a token sealed again or any other update never
+  -- switches Slack back on against a Workspace Admin's choice.
   if new.workspace_id is not null and new.revoked_at is null then
-    update workspaces set slack_used_at = coalesce(slack_used_at, now()) where id = new.workspace_id;
+    if tg_op = 'INSERT' then
+      update workspaces set slack_used_at = coalesce(slack_used_at, now()) where id = new.workspace_id;
+    elsif old.revoked_at is not null or new.workspace_id is distinct from old.workspace_id then
+      update workspaces set slack_used_at = coalesce(slack_used_at, now()) where id = new.workspace_id;
+    end if;
   end if;
   if new.revoked_at is null and not exists (select 1 from organisations where id = new.organisation_id and implicit) then
     -- One at a time per Organisation, so two connections made together cannot both pass.
