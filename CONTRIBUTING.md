@@ -90,6 +90,10 @@ A ceiling only goes down. When the worst one gets better, lower the number in th
 
 Once a quarter, a reminder issue (`.github/workflows/simplification.yml`) asks for a simplification pass over the whole code base: merge duplicates, shrink the most complex functions, remove dead paths. Spec 0022's verification is its safety net, as for any change: the references, mutation testing, the same number everywhere. A change that alters any number fails.
 
+## Before you push
+
+Run `scripts/verify-pr.sh` before the push. It looks at what your branch changed and runs only the checks that apply: secret scan, type check of the packages you touched, lint of the files you touched, the code-health ceilings, `pnpm precheck`, generated files, the quick guard tests and, when a migration changed, the version and the erase rule. It prints one PASS, FAIL or SKIP line per check and exits non-zero on a FAIL. `--no-db` skips the database tests and prints what it would have run; `--since <ref>` replaces the merge base. It runs no whole suite. It cannot see labels or open pull requests, so check by hand that your migration version is free there, that the pull request carries `no-release-note` and `no-docs-needed` when it needs them, and that a screen was looked at in a browser.
+
 ## Pull requests
 
 - One concern per pull request; small is better.
