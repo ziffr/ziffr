@@ -40,7 +40,7 @@ export async function makePartnerWord(actor: ShowcaseServiceActor, name: unknown
   const s = await own(actor, name, "showcase:words");
   const who = await personOfFile(s.uuid, s.showcaseId, input?.person, input?.workspace);
   if (input.days !== undefined && typeof input.days !== "number") throw new Refused("Days are a number.");
-  if (input.lookupTag !== undefined && typeof input.lookupTag !== "string") throw new Refused("A lookup tag is text.");
+  if (input.lookupTag !== undefined && typeof input.lookupTag !== "string") throw new Refused("A lookup tag is text, without @ (it must not name a person).");
   return issueAccessWord(actor, { showcase: s.showcaseId, ...who, label: typeof input.label === "string" ? input.label : "", ...(input.days === undefined ? {} : { days: input.days as number }), ...(input.lookupTag === undefined ? {} : { lookupTag: input.lookupTag as string }) });
 }
 

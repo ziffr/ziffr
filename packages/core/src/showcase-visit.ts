@@ -162,5 +162,12 @@ export async function readVisitLog(showcase: string): Promise<ShowcaseVisitRow[]
 
 /** Takes a Showcase's visit rows away (with the Showcase, spec 0101 decision 40). */
 export async function deleteVisitLog(showcase: string): Promise<void> {
-  await db().from("showcase_visit_log").delete().eq("showcase_id", showcase);
+  const { error } = await db().from("showcase_visit_log").delete().eq("showcase_id", showcase);
+  if (error) throw new Error("The visit log could not be deleted.");
+}
+
+/** Takes the visit rows older than the 90 days away from every Showcase; the nightly retention job calls it (decision 39). */
+export async function purgeVisitLog(): Promise<void> {
+  const { error } = await db().rpc("showcase_visit_log_purge", { p_showcase: null });
+  if (error) throw new Error("The visit log could not be purged.");
 }

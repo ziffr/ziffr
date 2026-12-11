@@ -16,7 +16,7 @@ import { recordAudit } from "./audit-log";
 import { db } from "./db";
 import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { noteWrongTry } from "./showcase-keys";
-import { checkWork, workBits } from "./showcase-work";
+import { checkWork, useWork, workBits } from "./showcase-work";
 import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
 import { SESSION_HOURS, type ShowcaseEntry } from "./showcase-visit";
 
@@ -71,7 +71,7 @@ export async function issueAccessWord(actor: InstallationActor, input: { showcas
   const label = String(input.label ?? "").trim();
   if (!label || label.length > 80 || /[\u0000-\u001f\u007f]/.test(label)) throw new Refused("A word needs a name of at most 80 characters, for your own list.");
   const lookupTag = input.lookupTag === undefined ? null : String(input.lookupTag);
-  if (lookupTag !== null && !/^[A-Za-z0-9._:/@+-]{1,64}$/.test(lookupTag)) throw new Refused("A lookup tag is up to 64 letters, digits and . _ : / @ + -.");
+  if (lookupTag !== null && !/^[A-Za-z0-9._:/+-]{1,64}$/.test(lookupTag)) throw new Refused("A lookup tag is up to 64 letters, digits and . _ : / + - (no @: it must not name a person).");
   const days = input.days ?? ACCESS_WORD_DEFAULT_DAYS;
   if (!Number.isInteger(days) || days < 1 || days > ACCESS_WORD_MAX_DAYS) throw new Refused(`A word lasts 1 to ${ACCESS_WORD_MAX_DAYS} days.`);
   const { data: ws } = await db().from("workspaces").select("id, name").eq("showcase_id", input.showcase).eq("showcase_slug", String(input.workspaceSlug).slice(0, 40)).maybeSingle();
@@ -157,12 +157,14 @@ export async function openWithWord(typed: unknown, opts: { address: string | nul
 
 /** The least time a refusal takes, in milliseconds (the slowest path, a wrong word that is noted, takes well under it). */
 export const ANSWER_FLOOR_MS = 400;
+// Note: the floor is a minimum. Under a slow database a failing word may take longer than 400 ms, and how much longer can differ by
+// reason (a word that is found takes more steps than one that is not), so the floor hides the reason only while the database is quick.
 
 async function tryWord(typed: unknown, opts: { address: string | null | undefined; work?: { challenge: unknown; nonce: unknown } }): Promise<ShowcaseEntry | null> {
   try {
     // The lever, when it is pulled: a form without a solved puzzle is a refusal like any other, and is not counted against the address.
     const bits = await workBits();
-    if (bits > 0 && !checkWork(opts.work?.challenge, opts.work?.nonce, bits)) return null;
+    if (bits > 0 && (!checkWork(opts.work?.challenge, opts.work?.nonce, bits) || !(await useWork(String(opts.work?.challenge))))) return null;
     if (typeof opts?.address !== "string" || opts.address.length === 0) return null;
     const limit = await wrongWordLimit();
     const addressKey = hashOf(`address:${opts.address.slice(0, 64)}`);

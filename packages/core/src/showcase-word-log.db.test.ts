@@ -15,6 +15,22 @@ import { ANSWER_FLOOR_MS, openWithWord } from "./showcase-word";
 import { listPartnerWords, makePartnerLink, makePartnerWord, partnerVisits, revokePartnerWord } from "./showcase-word-api";
 import { checkWork, newWorkChallenge } from "./showcase-work";
 import { createHash } from "node:crypto";
+import { acceptBilling, cancelBillingOffer, declineBilling, offerBilling } from "./billing-owner";
+import { optBackIn, optOutOfEmail } from "./email-opt-out";
+import { addOrganisationAdmin, createOrganisation, leaveOrganisation, renameOrganisation } from "./organisations";
+import { beginImport, createPlace, startWorkspaceImport } from "./workspace-import";
+import { addStandardTheme, deleteTheme, saveTheme, setDefaultTheme } from "./workspace-themes";
+import { setUsageDigest } from "./usage-digest";
+import { disconnectSlack, startSlackInstall } from "./slack-connection";
+import { startSlackLink, unlinkSlack } from "./slack-people";
+import { disconnectTeams, startTeamsConnect } from "./teams-connection";
+import { startTeamsLink, unlinkTeams } from "./teams-people";
+import { setTelegramEnabled } from "./telegram-connection";
+import { startTelegramLink, unlinkTelegram } from "./telegram-people";
+import { connectWhatsApp, disconnectWhatsApp, setWhatsAppCap } from "./whatsapp-connection";
+import { startWhatsAppLink, unlinkWhatsApp } from "./whatsapp-people";
+import { resubmitWhatsAppTemplates, setWhatsAppMarketingAllowed } from "./whatsapp-templates";
+import { useWork } from "./showcase-work";
 
 const text = JSON.stringify({
   format: "ziffr.showcase/1", organisation: { name: "Log Org" },
@@ -202,5 +218,45 @@ describe("the proof-of-work lever", () => {
     } finally {
       await setting("ZIFFR_SHOWCASE_WORK_BITS", null);
     }
+  });
+});
+
+describe("a made-up visitor reaches no write that touches the outside", () => {
+  it("every one of these refuses a made-up person before doing anything", async () => {
+    const ws = (await must(db().from("workspaces").select("id").eq("showcase_id", idA))) as { id: string }[];
+    const p = ((await must(db().from("profiles").select("id").in("made_up_in", ws.map((w) => w.id)).limit(1))) as { id: string }[])[0];
+    const a = { personId: p.id, workspaceId: ws[0].id, role: "owner" } as never;
+    const who = { personId: p.id };
+    const calls: [string, () => Promise<unknown>][] = [
+      ["offerBilling", () => offerBilling(a, p.id)], ["acceptBilling", () => acceptBilling(a)], ["declineBilling", () => declineBilling(a)], ["cancelBillingOffer", () => cancelBillingOffer(a)],
+      ["optOutOfEmail", () => optOutOfEmail(a)], ["optBackIn", () => optBackIn(a)],
+      ["createOrganisation", () => createOrganisation(who, "Mine")], ["addOrganisationAdmin", () => addOrganisationAdmin(a, p.id)], ["leaveOrganisation", () => leaveOrganisation(a)], ["renameOrganisation", () => renameOrganisation(who, "x", "New")],
+      ["startWorkspaceImport", () => startWorkspaceImport(p.id, "x")], ["beginImport", () => beginImport(p.id, "j", "x")], ["createPlace", () => createPlace(p.id, {} as never)],
+      ["saveTheme", () => saveTheme(a, 1, "n", {} as never, {} as never)], ["deleteTheme", () => deleteTheme(a, 1)], ["setDefaultTheme", () => setDefaultTheme(a, 1)], ["addStandardTheme", () => addStandardTheme(a, "x")],
+      ["setUsageDigest", () => setUsageDigest(a, true)],
+      ["startSlackInstall", () => startSlackInstall(a)], ["disconnectSlack", () => disconnectSlack(a)], ["startSlackLink", () => startSlackLink(a)], ["unlinkSlack", () => unlinkSlack(a)],
+      ["startTeamsConnect", () => startTeamsConnect(a)], ["disconnectTeams", () => disconnectTeams(a)], ["startTeamsLink", () => startTeamsLink(a)], ["unlinkTeams", () => unlinkTeams(a)],
+      ["setTelegramEnabled", () => setTelegramEnabled(a, true)], ["startTelegramLink", () => startTelegramLink(a)], ["unlinkTelegram", () => unlinkTelegram(a)],
+      ["connectWhatsApp", () => connectWhatsApp(a, {} as never)], ["disconnectWhatsApp", () => disconnectWhatsApp(a)], ["setWhatsAppCap", () => setWhatsAppCap(a, 5)], ["startWhatsAppLink", () => startWhatsAppLink(a)], ["unlinkWhatsApp", () => unlinkWhatsApp(a)],
+      ["resubmitWhatsAppTemplates", () => resubmitWhatsAppTemplates(a)], ["setWhatsAppMarketingAllowed", () => setWhatsAppMarketingAllowed(a, true)],
+    ];
+    for (const [name, call] of calls) await expect(call(), name).rejects.toThrow(/made-up person cannot/);
+  });
+});
+
+describe("proof of work, single use", () => {
+  it("counts a solved challenge once, fails closed without the secret, and refuses an @ in a lookup tag", async () => {
+    const challenge = newWorkChallenge();
+    expect(await useWork(challenge)).toBe(true);
+    expect(await useWork(challenge)).toBe(false);
+    const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    try {
+      expect(newWorkChallenge()).toBe("");
+      expect(checkWork(challenge, "a", 0)).toBe(false);
+    } finally {
+      process.env.SUPABASE_SERVICE_ROLE_KEY = secret;
+    }
+    await expect(word(A, { label: "tag", lookupTag: "jane@acme.com" })).rejects.toThrow();
   });
 });

@@ -5,6 +5,7 @@
 // Inviting needs a verified Publisher Domain whose DNS record is looked up again at that moment, counts the address among the
 // distinct Recipients the Owner may tell (pending ones too), and is limited per hour. The address is sealed with the
 // Workspace Key; what finds it again is the hash of its mailbox.
+import { assertNotMadeUp } from "@ziffr/core/made-up-person";
 import { randomUUID } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
@@ -50,6 +51,7 @@ async function ownRecipient(actor: Actor, recipientId: unknown): Promise<{ id: s
  * in one database step, so invitations at once cannot pass them. Returns whether a message went out: the invitation stands
  * either way, and a stopped address is answered like a limit, so nothing says who asked to be left alone. */
 export async function inviteRecipient(actor: Actor, listId: string, address: string, deps: { base: string; resolveTxt?: TxtResolver; transport?: MailTransport }): Promise<{ id: string; sent: boolean }> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertOwner(actor);
   await assertFeature(actor, "release_lists");
   const list = await ownList(actor, listId);
@@ -90,6 +92,7 @@ export async function inviteRecipient(actor: Actor, listId: string, address: str
  * `hideEverything` they see nothing from now on. One that never signed in had no view and sees nothing. Owner only; never
  * needs the feature. */
 export async function revokeRecipient(actor: Actor, recipientId: string, opts: { hideEverything?: boolean } = {}): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertOwner(actor);
   const row = await ownRecipient(actor, recipientId);
   const now = new Date().toISOString();
@@ -111,6 +114,7 @@ async function hideRevokedRowsOf(row: { list_id: string; exact_hash: string }, a
 /** Hides everything from a Recipient whose access ended: they keep nothing, not even what they saw. Owner only; never needs
  * the feature. */
 export async function hideRecipientView(actor: Actor, recipientId: string): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertOwner(actor);
   const row = await ownRecipient(actor, recipientId);
   if (row.status !== "revoked" || (await hideRevokedRowsOf(row, new Date().toISOString())) === 0) throw new Refused("Only a Recipient whose access has ended can be hidden, and once.");
@@ -119,6 +123,7 @@ export async function hideRecipientView(actor: Actor, recipientId: string): Prom
 /** Erases a Recipient's data from this Owner's lists: their address, their confirmations and their links and sessions go, and
  * with them all access. Owner only; never needs the feature. Returns how many lists they were on. */
 export async function eraseRecipientData(actor: Actor, recipientId: string): Promise<number> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
   assertOwner(actor);
   const row = await ownRecipient(actor, recipientId);
   // The lists this Owner may manage: their own and the ended lists of this Workspace (ownRecipient passed for the row's list).
