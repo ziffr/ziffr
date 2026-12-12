@@ -26,15 +26,15 @@ Deleting: you can download all your numbers at any time, delete a single Metric,
 
 **Not for medical use.** This starter kit keeps your own daily numbers. It does not give medical advice and it is not a medical product.
 
-**Short line (under 140 characters):** Eight numbers about your day, asked each evening. Private to you.
+**Short line (under 140 characters):** Five numbers about your day and their weekly averages, asked each evening. Private to you.
 
 **Text:**
 
-Once a day, in the evening, Ziffr asks you for eight numbers: mood, energy, stress, sleep, exercise, water, weight and one good thing from the day. You answer in one message, by chat or email, for example "mood 4, energy 3, sleep 7". A dashboard shows how each number moves over weeks, and weeks show the average of the days.
+Once a day, in the evening, Ziffr asks you for five numbers: mood, energy, stress, sleep and exercise. You answer in one message, by chat or email, for example "mood 4, energy 3, sleep 7". A dashboard shows how each number moves, and a weekly average of each is worked out for you. Water, weight and one good thing from the day are in the optional starter kit Daily check-in extras.
 
 Only you see your numbers, unless you choose to share a dashboard. Health numbers are sensitive: read what we keep and who can see it in the privacy notice (link) before you start.
 
-**What you need:** a chat app or an email address you already use with Ziffr, or just the web form. Room for 8 Metrics: the Free plan holds 10, so this starter kit fits it. Together with the Project budget starter kit you need the Small plan.
+**What you need:** a chat app or an email address you already use with Ziffr, or just the web form. Room for 10 Metrics (five daily, five weekly averages): the Free plan holds 10, so this starter kit fills it. With the Daily check-in extras (3 more) or with the Project budget starter kit you need the Small plan.
 
 **Tip:** on your phone, use the microphone on the keyboard and say "mood 4". The voice-message button does not work.
 

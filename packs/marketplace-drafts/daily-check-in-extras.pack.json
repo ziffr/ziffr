@@ -1,0 +1,252 @@
+{
+  "format": "ziffr.pack/5",
+  "id": "unpublished/daily-check-in-extras",
+  "name": "Daily check-in extras",
+  "version": "0.1.0",
+  "summary": "Three more numbers for your Daily check-in: water, weight and something good that happened. Private to you.",
+  "author": {
+    "name": "Ziffr"
+  },
+  "license": "CC-BY-4.0",
+  "ziffr": ">=0.34",
+  "setUp": {
+    "line": "Three more daily numbers next to your Daily check-in: water, weight and something good. Only you see them.",
+    "happens": [
+      "Each evening Ziffr asks you for these numbers in one message",
+      "You answer in one message, by chat or email",
+      "A dashboard shows how each number moves"
+    ],
+    "needs": [
+      "A chat app or email you already use with Ziffr",
+      "Room for 3 Metrics (with the Daily check-in you need the Small plan)"
+    ],
+    "next": [
+      {
+        "text": "Open the Workflow Evening check-in extras and set the hour you want to be asked, such as 8 pm."
+      },
+      {
+        "text": "Make yourself the one asked for each number."
+      },
+      {
+        "text": "Answer in one message: water 6, weight 71.5, good 1."
+      }
+    ]
+  },
+  "guide": {
+    "whatItsFor": [
+      {
+        "type": "text",
+        "text": "Three more numbers for the Daily check-in: glasses of water, your weight and whether something good happened. Use it next to the Daily check-in, not instead: that kit holds the five daily scores and their weekly averages and fills the Free plan, so both together need the Small plan. They are your own numbers: only you see them, unless you share them."
+      }
+    ],
+    "beforeYouStart": [
+      {
+        "type": "list",
+        "items": [
+          "The Daily check-in starter kit, or at least a chat app or email you use with Ziffr.",
+          "Room for 3 Metrics. With the Daily check-in (10 Metrics) you need the Small plan."
+        ]
+      }
+    ],
+    "firstSteps": [
+      {
+        "type": "list",
+        "items": [
+          "Something good happened: 1 for yes, 0 for no. Water is in glasses, Weight in kg.",
+          "Write digits, with a comma or a new line between numbers: water 6, weight 71.5."
+        ],
+        "numbered": true
+      }
+    ],
+    "questions": [
+      {
+        "type": "heading",
+        "text": "Can I skip a day?"
+      },
+      {
+        "type": "text",
+        "text": "Yes. Send what you have, or nothing. A day you skip stays empty."
+      }
+    ]
+  },
+  "contents": {
+    "metrics": [
+      {
+        "key": "water",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Water",
+          "description": "Glasses of water you drank today.",
+          "calculationNote": "Glasses of water on the day, counted by you.",
+          "category": "Check-in",
+          "period": "day",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "glasses",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "weight",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Weight",
+          "description": "Your weight, when you weigh yourself.",
+          "calculationNote": "Your weight on the day, as the scale shows it. The last weighing of a week counts for the week.",
+          "category": "Check-in",
+          "period": "day",
+          "aggregation": "last",
+          "polarity": "target",
+          "unit": "kg",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 1,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "good-thing",
+        "comesFrom": {
+          "by": "person"
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "Something good happened",
+          "description": "Whether something good happened today: 1 for yes, 0 for no.",
+          "calculationNote": "1 if something good happened on the day, 0 if not. A week adds up the good days.",
+          "category": "Check-in",
+          "period": "day",
+          "aggregation": "sum",
+          "polarity": "higher",
+          "unit": "",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "teams",
+            "telegram",
+            "whatsapp",
+            "api"
+          ]
+        }
+      }
+    ],
+    "dashboards": [
+      {
+        "key": "overview",
+        "template": {
+          "format": "ziffr.dashboard-template/1",
+          "name": "Check-in extras",
+          "description": "Water, weight and the good days.",
+          "slots": [
+            {
+              "label": "Water",
+              "suggests": "water"
+            },
+            {
+              "label": "Weight",
+              "suggests": "weight"
+            },
+            {
+              "label": "Good days",
+              "suggests": "good-thing"
+            }
+          ],
+          "widgets": [
+            {
+              "view": "bars",
+              "slots": [
+                0
+              ],
+              "x": 0,
+              "y": 0,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 14
+              }
+            },
+            {
+              "view": "line",
+              "slots": [
+                1
+              ],
+              "x": 6,
+              "y": 0,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 60
+              }
+            },
+            {
+              "view": "bars",
+              "slots": [
+                2
+              ],
+              "x": 0,
+              "y": 6,
+              "w": 12,
+              "h": 6,
+              "settings": {
+                "window": 14
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "workflows": [
+      {
+        "key": "evening-check-in-extras",
+        "template": {
+          "format": "ziffr.workflow-template/1",
+          "name": "Evening check-in extras",
+          "description": "Ziffr asks you for water, weight and something good in the evening and reminds you once. Skip a day if you like.",
+          "dueWorkingDays": 1,
+          "steps": [
+            {
+              "type": "remind",
+              "daysBefore": 0
+            },
+            {
+              "type": "publish",
+              "lock": false
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

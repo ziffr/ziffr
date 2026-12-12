@@ -24,7 +24,8 @@ const figures = (id: string): CaptureFigure[] =>
   }));
 
 describe("the draft starter kits", () => {
-  it("are the two the spec names", () => expect(files).toEqual(["daily-check-in.pack.json", "project-budget-wedding.pack.json"]));
+  it("are the three the spec names", () =>
+    expect(files).toEqual(["daily-check-in-extras.pack.json", "daily-check-in.pack.json", "project-budget-wedding.pack.json"]));
 
   it.each(files)("%s passes the Pack check, is not published and says it is private", (f) => {
     const pack = load(f);
@@ -32,11 +33,25 @@ describe("the draft starter kits", () => {
     expect(pack.summary).toContain("Private to you");
   });
 
-  it("holds 8 and 10 Metrics: the Free plan holds one kit, a larger plan both", () => {
+  it("holds 3, 10 and 10 Metrics: the Free plan holds one big kit, a larger plan more", () => {
     const counts = files.map((f) => load(f).contents.metrics?.length);
-    expect(counts).toEqual([8, 10]);
+    expect(counts).toEqual([3, 10, 10]);
     expect(Math.max(...(counts as number[]))).toBeLessThanOrEqual(FREE_PLAN_METRICS);
     expect((counts as number[]).reduce((a, b) => a + b, 0)).toBeGreaterThan(FREE_PLAN_METRICS);
+  });
+
+  it("the default Daily check-in is five daily Metrics and their five weekly averages, and installs on the Free plan", () => {
+    const metrics = kit("daily-check-in.pack").contents.metrics!;
+    expect(metrics).toHaveLength(FREE_PLAN_METRICS);
+    const daily = metrics.filter((m) => !("formula" in m.metric));
+    const weekly = metrics.filter((m) => "formula" in m.metric);
+    expect(daily.map((m) => m.metric.name)).toEqual(["Mood", "Energy", "Stress", "Sleep", "Exercise"]);
+    expect(weekly.map((m) => m.metric.name)).toEqual(daily.map((m) => `${m.metric.name}, weekly average`));
+    for (const m of weekly) expect(m.metric).toMatchObject({ period: "week", aggregation: "average" });
+    // The extras are not in the default kit, and are a separate optional kit that needs the larger plan next to it.
+    const keys = metrics.map((m) => m.key);
+    expect(keys).not.toEqual(expect.arrayContaining(["water"]));
+    expect(kit("daily-check-in-extras").contents.metrics!.map((m) => m.key)).toEqual(["water", "weight", "good-thing"]);
   });
 
   it.each(files)("%s names the room it needs in its set-up and its guide", (f) => {
@@ -47,7 +62,7 @@ describe("the draft starter kits", () => {
   });
 
   it("reads 'mood 4, energy 3, sleep 7' as three values of the Daily check-in", () => {
-    const fs = figures("daily-check-in");
+    const fs = figures("daily-check-in.pack");
     const split = splitAndRead("mood 4, energy 3, sleep 7", fs);
     expect(split).toEqual([["Mood", 4], ["Energy", 3], ["Sleep", 7]]);
   });
