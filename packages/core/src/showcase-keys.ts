@@ -45,7 +45,7 @@ const NO_SUCH_KEY = "No such key.";
 /** The actor a key that works acts as: its maker, in its Partner, with its scopes and its one-Showcase limit, marked as a key. The
  * only way to such an actor; nothing from a request goes into it. */
 export function showcaseKeyActor(auth: ShowcaseKeyAuth): ShowcaseServiceActor {
-  return { personId: auth.personId, partnerId: auth.partnerId, viaKey: { scopes: [...auth.scopes], onlyShowcase: auth.onlyShowcase } };
+  return { personId: auth.personId, partnerId: auth.partnerId, viaKey: { scopes: [...auth.scopes], onlyShowcase: auth.onlyShowcase, keyId: auth.keyId } };
 }
 
 const KEY_COLUMNS = "id, name, prefix, scopes, showcase_id, person_id, expires_at, revoked_at, last_used_at, created_by, created_at, showcases(name)";

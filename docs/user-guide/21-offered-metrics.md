@@ -68,4 +68,4 @@ An offered Metric works where your own Metrics do, for the members of your Works
 
 ## What Offers do not stop
 
-A person who may see an offered number can still read it out, take a screenshot or copy it into another document, and its owner can send a Snapshot of it by hand. The card and the setting say so in one sentence. Offers also appear in a Workspace Export as names only, never as values.
+A person who may see an offered number can still read it out, take a screenshot or copy it into another document, and its owner can send a Snapshot of it by hand. The card and the setting say so in one sentence. Offers also appear in a Workspace Export as names only, never as values. The switch **May count in the fund's anonymous view** is off by default.

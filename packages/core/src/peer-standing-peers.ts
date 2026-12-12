@@ -28,7 +28,7 @@ import { yearStartOf } from "./fiscal-year";
 import { commonPeriod } from "./correlation";
 import { resolverFrom, seriesBy } from "./display-periods";
 import type { NumberStyle } from "./number-style";
-import { periodStart, type Span, type YearStart } from "./periods";
+import { periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
 import type { ChartUnit } from "./result-chart";
 import { unapprovedTotals } from "./total-parts";
 import type { Format, Metric, Point, Polarity } from "./types";
@@ -51,9 +51,12 @@ export type PeerRequest = { ids: number[]; on: string | null };
 // The one Slot of the standing, as `reduceSlots` takes it: 3 to 50 Metrics (spec 0097, decision 1).
 const PEERS_SLOT: SlotDef = { id: "peers", question: "Which Metrics measure the same thing?", many: { min: DEFAULT_PERIOD_PEERS, max: MOST_PEERS } };
 
+/** How many periods "Show the numbers" goes back, the chosen one included (spec 0097, ticket 5). */
+export const PERIODS_SHOWN = 4;
+
 /** What a standing needs of the peers: their values for one period, what they measure, and how this Workspace writes numbers. */
 export type PeerValues =
-  | { ok: true; span: Span; period: string; rows: PeerRow[]; measure: ChartUnit; style: NumberStyle; yearStart: YearStart; /** Words for under the result: how many picked peers were used, the window of offered values; they name no peer. */ notes: string[]; /** True when a peer is an Offered Metric: the result is as outward as that. */ offered: boolean }
+  | { ok: true; span: Span; period: string; rows: PeerRow[]; /** The periods before it, newest first, for the table over time: the same peers and the same final-value rules, each period on its own. */ earlier: { period: string; rows: PeerRow[] }[]; measure: ChartUnit; style: NumberStyle; yearStart: YearStart; /** Words for under the result: how many picked peers were used, the window of offered values; they name no peer. */ notes: string[]; /** True when a peer is an Offered Metric: the result is as outward as that. */ offered: boolean }
   | { ok: false; message: string };
 
 /** Reads what the browser sent: `peers` a list of ids, `on` an optional day (yyyy-mm-dd) in the period wanted. Null with the words if it is not usable. */
@@ -174,11 +177,14 @@ export async function peerValues(actor: Actor, request: PeerRequest): Promise<Pe
     if (found === undefined) return { ok: false, message: "No period has a final value for at least 3 of these Metrics." };
     period = found;
   }
+  // One reading serves every period: the same peers (an ended Offer is gone from all of them) and the same final values only.
+  const rowsOf = (at: string): PeerRow[] => peers.map((m) => ({ id: String(m.id), name: m.name, value: levels.get(m.id)!.get(at) ?? null, unit: m.unit, format: m.format, polarity: m.polarity, period: at }));
   return {
     ok: true,
     span,
     period,
-    rows: peers.map((m) => ({ id: String(m.id), name: m.name, value: levels.get(m.id)!.get(period) ?? null, unit: m.unit, format: m.format, polarity: m.polarity, period })),
+    rows: rowsOf(period),
+    earlier: Array.from({ length: PERIODS_SHOWN - 1 }, (_, i) => shiftPeriod(period, span, -(i + 1))).map((at) => ({ period: at, rows: rowsOf(at) })),
     measure: { name: measureName(peers.map((m) => m.name)), unit: first.unit, unit_position: first.unit_position, decimals: Math.max(...peers.map((m) => m.decimals)) },
     style,
     yearStart,

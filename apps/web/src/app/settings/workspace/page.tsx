@@ -26,6 +26,8 @@ import { QuickAddForm } from "./quick-add";
 import { OrganisationNameForm } from "./organisation-name";
 import { organisationToRename } from "@ziffr/core/organisations";
 import { AcceptsOffersForm } from "./accepts-offers";
+import { AnonymousViewsForm } from "./anonymous-views";
+import { anonymousCandidates, listAnonymousViews } from "@ziffr/ee-peer-standing";
 import { offersAreOn, workspaceAcceptsOffers } from "@ziffr/core/accepts-offers";
 import { WorkspaceRetention } from "@/components/retention-form";
 import { defaultRetention } from "@ziffr/core/retention-setting";
@@ -64,6 +66,8 @@ export default async function WorkspaceSettingsPage() {
   const canSeeOffers = (actor.role === "owner" || actor.role === "admin") && !demo;
   const nowAccepts = canSeeOffers ? await workspaceAcceptsOffers(actor) : false;
   const acceptsOffers = canSeeOffers && (nowAccepts || (await offersAreOn())) ? nowAccepts : null;
+  // Anonymous views are for an Owner of a fund (spec 0097 Part B); both reads are empty for anyone else, and the demo has none.
+  const [viewCandidates, viewList] = actor.role === "owner" && !demo ? await Promise.all([anonymousCandidates(actor), listAnonymousViews(actor)]) : [[], []];
   // The Organisation card is for its Organisation Admins on a hosted Installation; null hides it.
   const organisation = demo ? null : await organisationToRename(actor);
   const countryName =(c: string | null) => c && (new Intl.DisplayNames(["en"], { type: "region" }).of(c) ?? c);
@@ -94,6 +98,7 @@ export default async function WorkspaceSettingsPage() {
         {/* Accepts Offers (spec 0088): Owners change it, Admins read it; shown only where Offers are switched on, which they
             are not until Offers can be made (ZIFFR_OFFERS). */}
         {acceptsOffers !== null && <AcceptsOffersForm on={acceptsOffers} canEdit={actor.role === "owner"} />}
+        {(viewCandidates.length > 0 || viewList.length > 0) && <AnonymousViewsForm candidates={viewCandidates} views={viewList} />}
         {(actor.role === "owner" || actor.role === "admin") && !demo && <WorkspaceRetention retention={retention} canSet={actor.role === "owner"} />}
         {limits && <LimitsForm title="Limits" intro="What the people of this Workspace may do in a day or at most, within what this Installation allows. Lowering a limit never deletes or stops what exists: only what is new waits. Empty uses what the Installation allows." limits={limits} canEdit save={setWorkspaceSettableLimit} />}
         {announcements && <WorkspaceAnnouncements rows={announcements} />}

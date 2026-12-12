@@ -16,6 +16,18 @@ export type Language = "en";
 export const LANGUAGES: readonly Language[] = ["en"];
 
 const EN = {
+  "state-found-change": "Yes, something changed",
+  "state-found-link": "Yes, they move together",
+  "state-nothing": "Nothing stands out",
+  "state-too-early": "Too early to tell",
+  "sure-3": "Quite sure",
+  "sure-2": "Fairly sure",
+  "sure-1": "Not very sure",
+  "state-row": "{state} \u00b7 {dots} {sure}",
+  "sees-step": "With your {n} {periodsOf|n}, Ziffr sees a step of about {size} or more most of the time.",
+  "help-more": "Check again after {more} more {periodsOf|more}.",
+  "help-plain": "More {periods} will help.",
+  "help-cap": "A change this small will not show, even with more {periods}.",
   "strength-strong": "strong",
   "strength-moderate": "moderate",
   "strength-weak": "weak",
@@ -279,6 +291,7 @@ const EN = {
   "cp-step-down": "its level was {size} lower than the earlier trend would have given",
   "cp-step-none": "its level was just where the earlier trend would have put it",
   "cp-none": "Over {n} {periodsOf|n}, nothing in {name} stands out as a change in its level or in where it was heading.",
+  "cp-too-early": "Over {n} {periodsOf|n}, nothing in {name} stands out as a change yet.",
   "cp-basis": "from a straight line before the date and another after it, over {n} {periodsOf|n}, and with {tries} dates tried, a change must stand out more to count",
   "cp-assumes": "This looks for one change only; the date is the one that fits best, nearby dates may fit almost as well, and the check allows for ups and downs that carry over from one period to the next.",
   "footer-change-point": "This shows when the numbers changed, not what made them change.",
