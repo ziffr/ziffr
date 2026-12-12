@@ -639,7 +639,7 @@ function registerStarterTool(server: McpServer): void {
   server.registerTool("get_starter", {
     title: "Get the steps for a request",
     description: [
-      "Ziffr's own steps for a kind of request. Call it when a request is vague or new, or before a job of several steps, then follow what it answers. Take what the person already said in this conversation and ask only for what is missing. Reads only: it changes nothing and shows nothing from the workspace.",
+      "Ziffr's own steps for a kind of request (a ready-made request for an assistant, not a Starter Kit, which is a ready-made set of Metrics and dashboards). Call it when a request is vague or new, or before a job of several steps, then follow what it answers. Take what the person already said in this conversation and ask only for what is missing. Reads only: it changes nothing and shows nothing from the workspace.",
       "Names, and when each fits:",
       ...STARTER_NAMES.map((name) => `- ${name}: ${STARTERS[name].when}`),
     ].join("\n"),
