@@ -77,7 +77,7 @@ A forecast, a what-if and some other results give a range: "expected 150,461 €
 
 Under a forecast, a line says how it did on the periods already known: "Over the last 12 months, the model's own range for the next month would have held 10 of 12 times." That counts the model's own range, the one the model gives before its past misses are read, so it can differ from the range shown above. It is meant to hold about 10 of 12 times; a record far below that means the model's range was often too narrow, so lean on it less.
 
-A chance such as "about 4 in 10" or "at least 19 in 20" is the same kind of reading: how much of the likely range is on the right side of the Target. It is as good as that record, not a prediction that the Metric will get there.
+A likelihood such as "about 4 in 10" or "at least 19 in 20" is the same kind of reading: how much of the likely range is on the right side of the Target. It is as good as that record, not a prediction that the Metric will get there.
 
 ## Held the same
 
@@ -100,7 +100,7 @@ A chance such as "about 4 in 10" or "at least 19 in 20" is the same kind of read
 Some lines are about the data, not the result. Read them as the reason to wait or to look at the numbers yourself:
 
 - "Too few months to check the yearly pattern against a plain trend, so a plain trend is used." Ziffr needs two years of a Metric to look for a yearly pattern; it forecast with a straight trend instead.
-- "The past values fit this pattern with no miss at all, so the range and the chance may be too sure." The history was too tidy for Ziffr to know how far off it can be.
+- "The past values fit this pattern with no miss at all, so the range and the likelihood may be too sure." The history was too tidy for Ziffr to know how far off it can be.
 - "The ups and downs of Signups run in long swings from one month to the next, and a long swing can look like a change; read this with care." A slow wave can look like a turn. Wait for more months before acting.
 - "Pairs not scanned" under Show the numbers of a Heads-up: Ziffr ran out of working time for some pairs and did not look at them. It never makes a Heads-up from them, and the bar for the others is not lowered.
 
