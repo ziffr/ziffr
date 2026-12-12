@@ -122,7 +122,7 @@ Set these where the app runs. `.env.example` has them all with a comment each.
 | `ZIFFR_USER_GUIDE_DIR` | A folder of guide chapters other than `docs/user-guide`, such as a translated copy, optional |
 | `ZIFFR_SMTP_URL`, `ZIFFR_MAIL_FROM` | Sending email ([email](email.md)); or set them on the [Installation settings](#installation-settings) page |
 | `ZIFFR_ALLOW_PRIVATE_MAIL_HOST` | `1` lets the Installation settings page save a mail server inside this server's network (`localhost`, `10.x`, a Docker service such as `mail`); off by default, so the page cannot reach into your network |
-| `ZIFFR_MARKETPLACE`, `ZIFFR_MARKETPLACE_URL` | The Marketplace connection ([Packs](packs.md)): off unless `on`. Ziffr's server, never a browser, asks the Marketplace (Ziffr's own unless the URL says otherwise, https only) for Packs, their files and newer versions, and sends no Workspace's or person's data. Also on the [Installation settings](#installation-settings) page. With it on, the Packs page shows the Marketplace's Packs and no longer offers those that come with Ziffr, which then take their updates from it. Without it, Packs are those that come with Ziffr or installed from a file |
+| `ZIFFR_MARKETPLACE`, `ZIFFR_MARKETPLACE_URL` | The Marketplace connection ([Starter Kits](packs.md)): off unless `on`. Ziffr's server, never a browser, asks the Marketplace (Ziffr's own unless the URL says otherwise, https only) for Starter Kits, their files and newer versions, and sends no Workspace's or person's data. Also on the [Installation settings](#installation-settings) page. With it on, the Starter Kits page shows the Marketplace's Starter Kits and no longer offers those that come with Ziffr, which then take their updates from it. Without it, Starter Kits are those that come with Ziffr or installed from a file |
 | `ZIFFR_MARKETPLACE_PUBLIC_KEY` | Marketplace Keys Ziffr trusts besides its own, for a Marketplace you run yourself ([your own key](#a-marketplace-key-of-your-own)); never set on a page |
 | `ZIFFR_ALLOW_PRIVATE_MARKETPLACE` | `1` lets the Marketplace address be inside this server's network; off by default |
 | `ZIFFR_WEBHOOK_PRIVATE_HOSTS` | Exact host names (comma-separated, no ranges or wildcards) that Ziffr may send webhooks to even though they are inside this server's network, such as a self-hosted n8n. Every other address inside your network stays refused, and only https is used. List only names your own DNS answers: a listed name may reach any address. The list never applies to a trial. Only you set it here; a Workspace Admin cannot |
@@ -158,7 +158,7 @@ Call `POST /api/jobs/workflows` every hour and `POST /api/jobs/deliveries` every
 
 Open Ziffr, sign in with an email link, and create a workspace: you are its Owner. To run the Installation from the page as well, claim it at `/installation` with the setup code from the log ([Installation settings](#installation-settings)). On the Team page, set the workspace's time zone and the hour its Workflows run, and invite the others.
 
-A new Workspace starts with First Steps ([Getting started](../user-guide/07-getting-started.md#first-steps)), which needs nothing from outside your server. Ziffr's own thirteen Packs come with the image (and with a build from source), so First Steps and **Workspace → Packs → Ziffr's own Packs** install them with no download and no Marketplace. To let people make their own Packs (**My Packs**, see [Packs](packs.md)), set `ZIFFR_PACK_DRAFTS=1`; it is off unless set. Without a mail server the first value is typed in; add a mail server, Slack app or Telegram bot on the [Installation settings](#installation-settings) page.
+A new Workspace starts with First Steps ([Getting started](../user-guide/07-getting-started.md#first-steps)), which needs nothing from outside your server. Ziffr's own thirteen Starter Kits come with the image (and with a build from source), so First Steps and **Workspace → Packs → Ziffr's own Packs** install them with no download and no Marketplace. To let people make their own Starter Kits (**My Packs**, see [Starter Kits](packs.md)), set `ZIFFR_PACK_DRAFTS=1`; it is off unless set. Without a mail server the first value is typed in; add a mail server, Slack app or Telegram bot on the [Installation settings](#installation-settings) page.
 
 ## Installation settings
 
@@ -204,7 +204,7 @@ The restriction is on the Admin Address only. Everything else of Ziffr stays as 
 
 ### A Marketplace key of your own
 
-Ziffr takes a Pack from a Marketplace only with a signed statement about that file by a key it trusts ([Marketplace contract](../reference/marketplace.md)). For a Marketplace you run yourself, name its public keys in `ZIFFR_MARKETPLACE_PUBLIC_KEY`, each the base64 of the raw 32-byte Ed25519 key, separated by commas:
+Ziffr takes a Starter Kit from a Marketplace only with a signed statement about that file by a key it trusts ([Marketplace contract](../reference/marketplace.md)). For a Marketplace you run yourself, name its public keys in `ZIFFR_MARKETPLACE_PUBLIC_KEY`, each the base64 of the raw 32-byte Ed25519 key, separated by commas:
 
 ```text
 ZIFFR_MARKETPLACE_PUBLIC_KEY=signing:<base64 of the signing key>,reserve:<base64 of the reserve key>
@@ -235,7 +235,7 @@ Installation Admins can read daily totals across all Workspaces (counts only, ne
 
 Self-hosted Ziffr has no limits unless you set one (spec 0029). A **Workspace Limit** is the most Metrics a Workspace may hold (Archived Metrics and the demo do not count). Set a default for every Workspace with `ZIFFR_DEFAULT_METRICS_LIMIT` and `ZIFFR_DEFAULT_LIMIT_LABEL` (such as 10 and "Standard"), or in the **Workspace Limits** section of the Installation settings page, where an Installation Admin also gives one Workspace a limit of its own. Nothing about it is a price: Ziffr itself knows only numbers and a name.
 
-- **Over the limit** a Workspace keeps working and every value keeps arriving. The first Metric over the limit starts 14 days in which it may hold 10 % more (at least one); after that no new Metric can be made until it holds fewer than the limit. The database enforces it for every way a Metric is made, so the API, the MCP Server, Feeds, Packs and the forms are all refused alike.
+- **Over the limit** a Workspace keeps working and every value keeps arriving. The first Metric over the limit starts 14 days in which it may hold 10 % more (at least one); after that no new Metric can be made until it holds fewer than the limit. The database enforces it for every way a Metric is made, so the API, the MCP Server, Feeds, Starter Kits and the forms are all refused alike.
 - **`ZIFFR_DEFAULT_LIMIT_PER_PERSON`** (default 3, unset where you do not set a default limit) caps how many Workspaces on the default limit one person may own.
 - **Hosted Ziffr only:** `ZIFFR_CLOUD_KEY` and `ZIFFR_CLOUD_URL` let a billing service set limits through a signed API and hand Owners over to it. Leave both unset and neither exists: the endpoints answer 404 and no screen mentions a Plan or a price. The API is in the [reference](../reference/cloud-api.md); set `ZIFFR_SITE_URL` too, since the Owners' handover names it.
 - **Hosted only, Organisations without a paid plan:** `ZIFFR_DEFAULT_WORKSPACE_ALLOWANCE`, `ZIFFR_DEFAULT_PEOPLE_ALLOWANCE` and `ZIFFR_DEFAULT_GUEST_ALLOWANCE` (the Installation must also be set as hosted) cap the Workspaces, the people and the Guests of an Organisation that nobody granted anything. A grant or a paid plan overrides them and the default Workspace Limit; when the plan ends they apply again. Nobody and nothing is removed, only another one waits. With `ZIFFR_TRIAL_THEN` set to `keep`, an ended trial stays as a Workspace under these limits (the earliest made first, as far as the Workspace Allowance goes). An Organisation without a paid plan then starts no more Workspaces, trials included, than that allowance. An ended trial there is no room for is cut off (keys, Slack, Telegram and the like) and never deleted. Trials already closed for deletion when you switch to `keep` are still deleted. Set `ZIFFR_LIMIT_GRACE_DAYS` to 0 for a Metric limit without the 14 days' extra room.
@@ -355,7 +355,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 
 | Setting | On the page | Example or choices | What it does |
 | --- | --- | --- | --- |
-| `ZIFFR_MARKETPLACE` | Connection | `off` | on lets this server talk to the Marketplace; off, or empty, makes no connection. Packs can always be installed from a file. |
+| `ZIFFR_MARKETPLACE` | Connection | `off` | on lets this server talk to the Marketplace; off, or empty, makes no connection. Starter Kits can always be installed from a file. |
 | `ZIFFR_MARKETPLACE_URL` | Marketplace address | `https://marketplace.ziffr.net` | Where the Marketplace is; empty: Ziffr's own. https only, and never inside this server's own network. |
 
 **Check against bots**

@@ -72,7 +72,7 @@ describe("the route table", () => {
   it("matches the longest prefix", () => {
     expect(chapterForPath("/")).toBe("getting-started");
     expect(chapterForPath("/metrics/revenue/2026-03")).toBe("metrics");
-    expect(chapterForPath("/settings/packs")).toBe("packs");
+    expect(chapterForPath("/settings/packs")).toBe("starter-kits");
     expect(chapterForPath("/settings/profile")).toBe("your-settings");
     expect(chapterForPath("/settings/keys")).toBe("workspace-settings");
     // The Setup Guide opens the chapter that describes it, the page and its steps alike (spec 0052).
@@ -86,7 +86,7 @@ describe("the route table", () => {
 describe("searching the help", () => {
   const index = JSON.parse(readFileSync(indexPath, "utf8")) as HelpIndex;
   it("finds the chapter a person would expect", () => {
-    expect(searchHelp(index, "pack marketplace")[0]?.chapter).toBe("packs");
+    expect(searchHelp(index, "starter kit marketplace")[0]?.chapter).toBe("starter-kits");
     expect(searchHelp(index, "paste values spreadsheet")[0]?.chapter).toBe("metrics");
     expect(searchHelp(index, "setup guide about you")[0]?.chapter).toBe("getting-started");
     expect(searchHelp(index, "audit log")[0]?.chapter).toBe("workspace-settings");

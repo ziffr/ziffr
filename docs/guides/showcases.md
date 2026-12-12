@@ -69,14 +69,14 @@ Work from the outside in. Run `pnpm showcase check <folder>` after each step; it
 3. **One Workspace.** `slug`, `name`, `industry`, `country`, `currency`, `timeZone`, `theme`.
 4. **People.** Each has an `id` (used everywhere else), a made-up name, an `.invalid` address and a `role`. Say how they answer with `source` or a `mix`.
 5. **Metrics.** Take names from the Metric Catalog when one fits (`key`); otherwise declare `unit`, `aggregation`, `shape`, `from` and `to`. Add `owner`, Targets and projections where the story needs them.
-6. **Dashboards and Decks** from a template of a Pack or from declared widgets.
+6. **Dashboards and Decks** from a template of a Starter Kit or from declared widgets.
 7. **Sharing.** Say nothing and every person sees what is theirs; write `shares` only for the exceptions.
 8. **Offers** between Workspaces, when one Workspace shows another's numbers.
 9. **Work and history:** Workflows, Stand-ins, Alerts, and `history` (Prompts, Approvals, comment threads).
 10. **More Workspaces** with a `forEach` loop when they share one shape.
 11. **Connections** a person must make by hand, written as intent.
 
-`pnpm showcase vocabulary` prints every closed list (shapes, units, roles, Pack names, templates, channels, fonts, colours of the standard Themes and more). Copy a word from there; do not invent one.
+`pnpm showcase vocabulary` prints every closed list (shapes, units, roles, Starter Kit names, templates, channels, fonts, colours of the standard Themes and more). Copy a word from there; do not invent one.
 
 ## Field reference
 
@@ -221,7 +221,7 @@ Three fonts, one by one. Not with `fontSet`.
 | `offers` | list of objects, at most 200 items | Metrics this Workspace offers to others of the Organisation. See `workspaces[].offers[]`. |
 | `acceptsOffers` | true or false | Whether this Workspace takes Offers from the others. Default false. |
 | `connectors` | list of objects, at most 10 items | Connections a person must make by hand afterwards. Intent only: nothing is built or connected. See `workspaces[].connectors[]`. |
-| `packs` | list of objects, at most 5 items | Packs of Ziffr's own to install, as a person would from the Packs page. See `workspaces[].packs[]`. |
+| `packs` | list of objects, at most 5 items | Starter Kits of Ziffr's own to install, as a person would from the Starter Kits page. See `workspaces[].packs[]`. |
 | `feeds` | list of objects, at most 5 items | Simulated Feeds: configured, with no key; nothing can post to them. See `workspaces[].feeds[]`. |
 | `workflows` | list of objects, at most 20 items | Workflows made-up people follow. Nothing is started: no Approval, no message. See `workspaces[].workflows[]`. |
 | `standIns` | list of objects, at most 50 items | Stand-ins covering a submitter who is away. See `workspaces[].standIns[]`. |
@@ -259,7 +259,7 @@ Three fonts, one by one. Not with `fontSet`.
 | --- | --- | --- |
 | `id` | text, matching `^[a-z][a-z0-9-]{0,39}$`; required | Your own short name for the Metric in this Workspace; offers, dashboards and connectors refer to it. |
 | `key` | one of 163 words, such as `absence-rate`, `active-contributors`, `aov`, `api-calls`, `arpa`, `arr`, `attendance`, `attrition-rate` (`pnpm showcase vocabulary` lists all) | A Metric Catalog key. Leave it out to declare the Metric yourself with a name. |
-| `pack` | one of 14 words, such as `ziffr/agency`, `ziffr/board-meeting`, `ziffr/customer-support`, `ziffr/finance`, `ziffr/fulfilment`, `ziffr/github-repository`, `ziffr/online-shop`, `ziffr/people` (`pnpm showcase vocabulary` lists all) | The Pack whose Catalog entry `key` names, when several Packs have that key. |
+| `pack` | one of 14 words, such as `ziffr/agency`, `ziffr/board-meeting`, `ziffr/customer-support`, `ziffr/finance`, `ziffr/fulfilment`, `ziffr/github-repository`, `ziffr/online-shop`, `ziffr/people` (`pnpm showcase vocabulary` lists all) | The Starter Kit whose Catalog entry `key` names, when several Starter Kits have that key. |
 | `name` | text, 1 to 80 characters | Required for a declared Metric; for a Catalog Metric it replaces the Catalog's name. |
 | `unit` | one of `number`, `currency`, `percent`, `days`, `months`, `hours`, `multiple`, `people` | Declared Metrics only. Default number. |
 | `period` | one of `day`, `week`, `month`, `quarter`, `year` | Declared Metrics only. Default month. |
@@ -380,7 +380,7 @@ Three fonts, one by one. Not with `fontSet`.
 
 | Field | Holds | What it means |
 | --- | --- | --- |
-| `pack` | text, 3 to 100 characters; required | The id of a Pack that comes with Ziffr, such as ziffr/saas-metrics. A paid Pack or one from the Marketplace is refused. |
+| `pack` | text, 3 to 100 characters; required | The id of a Starter Kit that comes with Ziffr, such as ziffr/saas-metrics. A paid Starter Kit or one from the Marketplace is refused. |
 
 #### `workspaces[].feeds[]`
 
@@ -532,10 +532,10 @@ Nothing is sent. A Slack channel, a Teams team or a Telegram chat needs a real c
 
 Workflows are declared with a ready-made `template` (`reminders`, `approval`, `monthly-close`) or with `steps`. They are intent only: nothing starts, and no Approval or message is created by them.
 
-### Dashboards, Decks, Packs and Feeds
+### Dashboards, Decks, Starter Kits and Feeds
 
-- A Dashboard or Deck takes a `template` from a Pack, or declared `widgets`, each showing one of the Workspace's Metrics in a view from the vocabulary.
-- `packs` installs Packs of Ziffr's own, as a person would from the Packs page.
+- A Dashboard or Deck takes a `template` from a Starter Kit, or declared `widgets`, each showing one of the Workspace's Metrics in a view from the vocabulary.
+- `packs` installs Starter Kits of Ziffr's own, as a person would from the Starter Kits page.
 - `feeds` configures simulated Feeds. A Feed has **no key**, and nothing can post to it: the file never holds, makes or prints a key.
 
 ### Owners and Shares
