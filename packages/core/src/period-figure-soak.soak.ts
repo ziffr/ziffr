@@ -12,7 +12,7 @@
 import { appendFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { fixture, todaysPath, type Fixture } from "./test/period-figure-path";
-import { generateOps, PeriodModel, shrinkOps, skippedFinding, type Op } from "./test/period-figure-harness";
+import { generateOps, PeriodModel, shrinkOps, type Op } from "./test/period-figure-harness";
 import type { SubmissionRule } from "./types";
 
 /** A new seed each night: the date as yyyymmdd times 10,000, so the nights' sequence seeds (seed + index) never meet. */
@@ -31,11 +31,8 @@ const steps = { min: minSteps || 20, max: Math.max(minSteps || 20, maxSteps || 6
 async function firstDifference(fx: Fixture, rule: SubmissionRule, ops: readonly Op[]): Promise<string | null> {
   const model = new PeriodModel(rule);
   const path = await todaysPath(fx, rule);
-  const sealed = Boolean(process.env.ZIFFR_SECRETS_KEY);
   const said: string[] = [];
   for (const op of ops) {
-    // Today's code differs from the model here on purpose (SKIPPED_FINDINGS): the sequence stops before this step.
-    if (skippedFinding(model, op, sealed)) break;
     const expected = model.apply(op);
     const got = await path.apply(op);
     said.push(`${JSON.stringify(op)} -> ${got}`);

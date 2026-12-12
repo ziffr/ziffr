@@ -102,7 +102,11 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
       baseline: baseNumber && { id: baselineId, value: baseNumber.value, value_sealed: baseNumber.value_sealed },
     };
     const outcome = !latest ? "recorded" : op === "insert" ? "kept_both" : op === "overwrite" ? "overwritten" : "added";
-    const obs = written(cipher, "observations", op === "insert" ? newId : latest!.id, after);
+    // A value that equals the one it replaces changes nothing. A sealed value is a new ciphertext on every write, so the
+    // database's history trigger (which compares the stored text) would count the rewrite as a change and Undo would
+    // allow it; the stored text is kept when the opened value is the same, so sealed and plain agree (#2724).
+    const sameValue = op !== "insert" && before !== null && before === after && typeof latest!.value_sealed === "string";
+    const obs = sameValue ? { value: null, value_sealed: latest!.value_sealed as string } : written(cipher, "observations", op === "insert" ? newId : latest!.id, after);
 
     let existing: Existing[] = [];
     if (op === "add" && rows.length) {
