@@ -111,11 +111,6 @@ function fitForecastWithin(metric: ForecastMetric, points: Point[], ctx: Takeawa
     const why = best.choice.why === "holt-only" ? "fc-note-start-gap" : best.choice.why === "too-few" ? "fc-note-too-few" : "fc-note-holt-better";
     notes.push(text(why, { pattern }));
   }
-  // Too few periods for the yearly (weekly) pattern to be checked: say how many it needs and when to look again, in the person's own periods.
-  if (season > 1 && !candidate) {
-    const need = minimumPeriods("seasonal", { seasonLength: season });
-    notes.push(text("fc-help-pattern", { n: rows.length, need, more: need - rows.length, pattern }));
-  }
   // Where the range goes past 0 (or 100 %) and no recorded value ever did, say so; the range itself is not cut, as "never was" is not "cannot".
   const range = { lo: target.value - Z80 * target.sd, hi: target.value + Z80 * target.sd };
   const crossings = rangeCrossings(points.map((p) => p.value), range, metric.format === "percent" || metric.unit === "%", metric.decimals);
@@ -186,6 +181,10 @@ export function forecastTakeaway(metric: Metric, points: Point[], ctx: TakeawayC
   }
 
   const record = backtest(rows, span, season, method, TRACK_PERIODS);
+  // Too few periods for the yearly (weekly) pattern to be checked: say how many it needs and when to look again, in the person's own periods.
+  // Only where at least 3 periods could be tested: a series shorter than that keeps exactly the notes it had, so the allowed-range notes are unchanged there.
+  const need = minimumPeriods("seasonal", { seasonLength: season });
+  const help = record && record.tested >= 3 && season > 1 && rows.length < need ? [text("fc-help-pattern", { n: rows.length, need, more: need - rows.length, pattern: text(span === "day" ? "pattern-weekly" : "pattern-yearly") })] : [];
   // The two records are there together, or neither.
   const third = best.choice.seasonal ? best.choice : null;
   const numbers = [
@@ -204,7 +203,7 @@ export function forecastTakeaway(metric: Metric, points: Point[], ctx: TakeawayC
     basis: text("fc-basis", { method: text(method === "holt" ? "fc-method-holt" : span === "day" ? "fc-method-holt-winters-weekly" : "fc-method-holt-winters"), n: rows.length }),
     assumptions: [text("fc-assumes")],
     cautions,
-    notes,
+    notes: [...notes, ...help],
     // How sure: read from the track record of its own range; no state, as a forecast is not a claim.
     sureness: forecastSureness(record, cautions.length > 0),
     track: record ? text("fc-track", { tested: record.tested, inside: record.inBand }) : text("fc-track-none"),
