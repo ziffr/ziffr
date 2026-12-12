@@ -18,6 +18,7 @@ export const LANGUAGES: readonly Language[] = ["en"];
 const EN = {
   "state-found-change": "Yes, something changed",
   "state-found-link": "Yes, they move together",
+  "state-found-spread": "Yes, one stands out",
   "state-nothing": "Nothing stands out",
   "state-too-early": "Too early to tell",
   "sure-3": "Quite sure",

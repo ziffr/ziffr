@@ -80,6 +80,17 @@ export function changePointJudgement(o: { found: boolean; kept: number | null; e
   return judge({ claims: o.found, ratio: gain / (2 * Math.log(o.oneIn * o.tries)), margin: CLEAR_STEP / changePointSeenStep(o.effective), caution: o.caution });
 }
 
+/** The values a usual range is drawn from, from which on it is "fairly" and "quite" sure of where a value lies against it. PLACEHOLDER by the count of values (issue 2656, to be decided with 2598): a range of fewer than 12 values (a year of months) is too thin to call a value inside it "nothing stands out". */
+export const USUAL_RANGE_FROM = { fairly: 12, quite: 24 } as const;
+
+/** Where a value asked about lies against a usual range drawn from `n` values: outside is "found" (one stands out), inside is "nothing stands out" only with at least `USUAL_RANGE_FROM.fairly` values, else "too early". How sure follows `n`; a caution under it is never the top step. */
+export function usualRangeJudgement(o: { outside: boolean; n: number; caution: boolean }): Judgement {
+  const step = o.n >= USUAL_RANGE_FROM.quite ? 3 : o.n >= USUAL_RANGE_FROM.fairly ? 2 : 1;
+  const sureness = (o.caution && step === 3 ? 2 : step) as Sureness;
+  if (o.outside) return { state: "found", sureness };
+  return step === 1 ? { state: "too-early", sureness: 1 } : { state: "nothing", sureness };
+}
+
 /** A Heads-up is found by being reported; how sure follows its corrected chance of a false alarm (never the top step above 1 in 1000). */
 export function headsUpJudgement(adjusted: number): Judgement {
   return { state: "found", sureness: adjusted <= HEADS_UP_SURE.quite ? 3 : adjusted <= HEADS_UP_SURE.fairly ? 2 : 1 };
