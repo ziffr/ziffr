@@ -242,6 +242,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `deleteSnapshot` (snapshots.ts): a Snapshot's words, showing it and deleting it stay with people (programs take and read Snapshots)
 - `snapshotChoices` (snapshots.ts): what the Take a Snapshot dialog offers; programs name a period, and a taken one is refused
 - `resolveOfferedInputs` (derived-offered.ts): checks the offered inputs of a calculation inside making or changing a Derived Metric, for a signed-in member only; a key and a Guest are refused (spec 0104 ticket 2)
+- `recordCalculationMade` (derived-offered.ts): writes the Audit Log entry inside making or changing a Derived Metric; it is no route of its own (spec 0104 ticket 7)
 - `offeredToKeep` (offered-copies.ts): offered numbers a copy keeps for people only; a program never takes a copy that holds them (spec 0088 D5)
 - `offeredForDeck` (offered-copies.ts): a Deck reads Offered Metrics live for a signed-in member; programs read no Decks that hold them (spec 0088 D5)
 - `offeredNotes` (offered-notes.ts): the target's own notes and questions on an Offered Metric, for a non-Guest member for themselves; a key, its creator and a Guest are refused and the source Workspace never sees them (issue #2524)

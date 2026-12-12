@@ -13,10 +13,10 @@ import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { makeOffer, setOfferAnonymous, setOfferBeyond, setOfferCalculations, withdrawOffer } from "@/app/offer-actions";
 import { OFFER_LIMITS_NOTE } from "@/app/offers-note";
 
-type OfferRow = { id: string; targetName: string; madeAt: string; state: "live" | "paused" | "ended"; endedAt: string | null; endedBecause: string | null; usedOn: number | null; usedOnDecks?: number | null; keptValues?: number | null; beyond?: boolean; allowCalculations?: boolean; anonymousStanding?: boolean };
+type OfferRow = { id: string; targetName: string; madeAt: string; state: "live" | "paused" | "ended"; endedAt: string | null; endedBecause: string | null; usedOn: number | null; usedOnDecks?: number | null; usedInCalculations?: number | null; keptValues?: number | null; beyond?: boolean; allowCalculations?: boolean; anonymousStanding?: boolean };
 
 /** D8: a count of Dashboards and nothing about people or which Dashboard ("used on 3 Dashboards"). */
-const usedWords = (n: number | null, decks: number | null = null) => (n === null ? "" : `, used on ${n} ${n === 1 ? "Dashboard" : "Dashboards"}${decks ? ` and ${decks} ${decks === 1 ? "Deck" : "Decks"}` : ""}`);
+const usedWords = (n: number | null, decks: number | null = null, calculated: number | null = null) => (n === null ? "" : `, used on ${n} ${n === 1 ? "Dashboard" : "Dashboards"}${decks ? ` and ${decks} ${decks === 1 ? "Deck" : "Decks"}` : ""}${calculated === null ? "" : `, used in ${calculated} calculated ${calculated === 1 ? "Metric" : "Metrics"}`}`);
 
 /** The Offers card: the list, the picker with "Offer", and "Withdraw" per standing Offer. `targets` is empty when none can be made. */
 export function OffersSection({ metricId, metricName, offers, targets, canMake, canSwitch = false }: { metricId: number; metricName: string; offers: OfferRow[]; targets: { id: string; name: string }[]; canMake: boolean; canSwitch?: boolean }) {
@@ -78,8 +78,8 @@ export function OffersSection({ metricId, metricName, offers, targets, canMake, 
                 <span className="min-w-0 break-words">
                   <span className="font-medium">{o.targetName}</span>
                   <span className="block text-muted-foreground">
-                    {o.state === "live" && `Offered ${day(o.madeAt)}${usedWords(o.usedOn, o.usedOnDecks ?? null)}`}
-                    {o.state === "paused" && `Paused while ${metricName} is archived (offered ${day(o.madeAt)})${usedWords(o.usedOn, o.usedOnDecks ?? null)}`}
+                    {o.state === "live" && `Offered ${day(o.madeAt)}${usedWords(o.usedOn, o.usedOnDecks ?? null, o.usedInCalculations ?? null)}`}
+                    {o.state === "paused" && `Paused while ${metricName} is archived (offered ${day(o.madeAt)})${usedWords(o.usedOn, o.usedOnDecks ?? null, o.usedInCalculations ?? null)}`}
                     {o.state === "ended" && `${o.endedBecause ?? "Ended"}, ${o.endedAt ? day(o.endedAt) : ""} (offered ${day(o.madeAt)})`}
                     {o.state === "ended" && o.keptValues ? <span className="mt-0.5 block">{o.keptValues} {o.keptValues === 1 ? "value" : "values"} kept by {o.targetName}. These were allowed while the Offer ran. Ending the Offer does not take them back.</span> : null}
                   </span>

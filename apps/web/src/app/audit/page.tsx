@@ -57,6 +57,11 @@ function offerDetail(kind: string, d: Record<string, unknown>): string {
   if (kind === "peer_standing.withdrawn") return String(d.to ?? "");
   if (kind === "peer_standing.received_published" || kind === "peer_standing.received_withdrawn") return String(d.from ?? "");
   if (kind === "offer.calculations_changed") return `${d.calculations === "on" ? "on" : "off"}${d.to ? `, to ${String(d.to)}` : ""}`;
+  if (kind === "offer.calculations_stopped") return `${Number(d.count) || 0} calculated ${Number(d.count) === 1 ? "Metric" : "Metrics"} stopped, ${d.to ? `for ${String(d.to)}` : ""}`.replace(/, $/, "");
+  if (kind === "offer.calculation_made") return `from ${String(d.from ?? "another Workspace")}, Metric ${Array.isArray(d.inputs) ? d.inputs.join(", ") : ""}`.replace(/, Metric $/, "");
+  if (kind === "offer.calculation_recalculated") return `${Number(d.values) || 0} values`;
+  if (kind === "offer.calculation_stopped") return String(d.reason ?? "Source withdrawn");
+  if (kind === "offer.calculation_share_refused") return `${Number(d.count) || 0} calculated ${Number(d.count) === 1 ? "Metric" : "Metrics"} not released for outside use`;
   return kind === "offer.received" || kind === "offer.received_ended" ? `${String(d.metric ?? "a Metric")}, from ${String(d.from ?? "another Workspace")}` : d.to ? `to ${String(d.to)}` : "";
 }
 
