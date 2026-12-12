@@ -334,7 +334,8 @@ export async function useWhatsAppHere(actor: Actor, on: boolean): Promise<void> 
   await audit(actor, { kind: on ? "whatsapp.enabled" : "whatsapp.disabled", object: { type: "workspace", id: actor.workspaceId } });
   if (on) {
     // This Workspace's own templates go to Meta now; what Meta refuses shows on the checklist and never fails the switch.
-    const creds = await whatsAppCredentials(actor.workspaceId).catch(() => null);
+    // The rows belong to the holding Workspace, so only an Organisation Admin's switch writes them (others: an Admin submits later).
+    const creds = !actor.key && (await isOrganisationAdmin(actor.personId, org.id)) ? await whatsAppCredentials(actor.workspaceId).catch(() => null) : null;
     if (creds) await submitWhatsAppTemplates(creds).catch(() => undefined);
   }
 }
@@ -379,7 +380,7 @@ export async function getWhatsAppStatus(actor: Actor): Promise<WhatsAppStatus> {
   if (!data) return withOrg;
   if (!canManage) return { ...withOrg, connected: true };
   const site = siteOf((await settingsInEffect()).ZIFFR_SITE_URL);
-  const templates = await templatesView(actor.workspaceId);
+  const templates = await templatesView(actor.workspaceId, showWiring); // Meta's refusal text is wiring: only an Organisation Admin sees it in a hosted Organisation
   const attention = data.status === "needs_attention";
   const checklist: ChecklistItem[] = [
     { key: "credentials", label: "Meta accepts the app and the token", state: attention ? "todo" : "done", fix: attention ? (showWiring ? String(data.last_error ?? "Meta no longer accepts the token. Make a new one and connect again.") : "Meta no longer accepts the token. Ask an Organisation Admin to connect again.") : null },

@@ -47,7 +47,9 @@ export const WORKSPACE_NAME_MAX = 40;
  * and runs of white space one space, cut to 40 characters, never empty. It is the Workspace's words and Ziffr's, passed
  * as data; a name can never carry a link or a second line into a message from the shared number. */
 export function workspaceNameValue(name: unknown): string {
-  const plain = String(name ?? "").replace(/(?:https?:\/\/|www\.)\S*/gi, " ").replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, " ").replace(/\s+/g, " ").trim();
+  // A bare domain ("acme-pay.com/verify": no space, letters right after a dot) is dropped too, as WhatsApp would make it a link;
+  // "Inc." followed by a space is not one.
+  const plain = String(name ?? "").replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, " ").replace(/(?:https?:\/\/|www\.)\S*/gi, " ").replace(/\S+\.[a-z]{2,}\S*/gi, " ").replace(/\s+/g, " ").trim();
   return [...plain].slice(0, WORKSPACE_NAME_MAX).join("").trim() || "your workspace";
 }
 
@@ -146,14 +148,14 @@ export async function templateFor(workspaceId: string, kind: TemplateKind): Prom
 export type TemplatesView = { allowMarketing: boolean; items: { kind: TemplateKind; label: string; category: string | null; status: string; state: "done" | "waiting" | "todo"; text: string }[] };
 
 /** The templates' states for the page and the checklist item built from them. */
-export async function templatesView(workspaceId: string): Promise<{ view: TemplatesView; item: ChecklistItem }> {
+export async function templatesView(workspaceId: string, showWiring = true): Promise<{ view: TemplatesView; item: ChecklistItem }> {
   const { rows, allowed } = await loadRows(workspaceId);
   const named = await wantsNamed(workspaceId);
   const build = (k: TemplateKind) => {
     const spec = TEMPLATE_SPECS[k];
     const r = rows.find((x) => x.kind === k);
     const why = whyNot(r, spec, allowed);
-    return { kind: k, label: spec.label, category: r && r.status !== "NOT_SUBMITTED" ? r.category : null, status: r?.status ?? "NOT_SUBMITTED", state: (why ? why.state : "done") as "done" | "waiting" | "todo", text: why?.reason ?? "Approved." };
+    return { kind: k, label: spec.label, category: r && r.status !== "NOT_SUBMITTED" ? r.category : null, status: r?.status ?? "NOT_SUBMITTED", state: (why ? why.state : "done") as "done" | "waiting" | "todo", text: (why && !showWiring && r?.note && why.reason === r.note ? "Ask an Organisation Admin." : why?.reason) ?? "Approved." };
   };
   // The checklist asks for the plain three only: the named versions are needed just for people with several Workspaces,
   // and until Meta approves them those people's messages wait, which the Outbox says; the page still lists them.
@@ -235,6 +237,8 @@ export async function submitWhatsAppTemplates(creds: WhatsAppCredentials): Promi
 export async function resubmitWhatsAppTemplates(actor: Actor): Promise<void> {
   await assertNotMadeUp(actor, "do that in a Showcase");
   mayManage(actor);
+  // The rows are written under the connection's holder: in a hosted Organisation only its Admin may do that (as for the marketing setting).
+  await mayConnect(actor);
   const creds = await whatsAppCredentials(actor.workspaceId);
   if (!creds) throw new Error("WhatsApp is not connected.");
   await submitWhatsAppTemplates(creds);

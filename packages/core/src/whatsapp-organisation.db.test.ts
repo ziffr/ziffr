@@ -2,7 +2,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { connectWhatsApp, disconnectWhatsApp, endWhatsAppConnection, endOrganisationWhatsAppAfter, getWhatsAppStatus, handOverOrganisationWhatsApp, useWhatsAppHere, whatsAppCredentials } from "./whatsapp-connection";
-import { NAMED_TEMPLATE_KINDS, refreshWhatsAppTemplates, setWhatsAppMarketingAllowed, templateFor, templateValues, workspaceNameForTemplate, workspaceNameValue } from "./whatsapp-templates";
+import { NAMED_TEMPLATE_KINDS, refreshWhatsAppTemplates, resubmitWhatsAppTemplates, setWhatsAppMarketingAllowed, templateFor, templateValues, workspaceNameForTemplate, workspaceNameValue } from "./whatsapp-templates";
 import { randomUUID } from "node:crypto";
 import { createWorkspace } from "./page-data";
 import { hostedInstallation, organisationIdOf, workspace } from "./test/db-fixtures";
@@ -92,6 +92,20 @@ describe("WhatsApp of the Organisation", () => {
     expect(data?.marketing_allowed).toBe(true);
   });
 
+  it("lets only an Organisation Admin submit the templates again, and shows Meta's refusal text only to one", async () => {
+    const { one, boss, lee } = await pair();
+    await connectWhatsApp(boss, values(meta.account()));
+    await useWhatsAppHere(lee, true);
+    await expect(resubmitWhatsAppTemplates(lee)).rejects.toThrow();
+    await resubmitWhatsAppTemplates(boss);
+    await db().from("whatsapp_templates").update({ status: "NOT_SUBMITTED", note: "Meta refused: secret reason" }).eq("workspace_id", one.id).eq("kind", "prompt").throwOnError();
+    const item = (s: Awaited<ReturnType<typeof getWhatsAppStatus>>) => s.templates?.items.find((i) => i.kind === "prompt")?.text;
+    expect(item(await getWhatsAppStatus(boss))).toContain("secret reason");
+    const seen = await getWhatsAppStatus(lee);
+    expect(item(seen)).toBe("Ask an Organisation Admin.");
+    expect(JSON.stringify(seen)).not.toContain("secret reason");
+  });
+
   it("hands the connection to another Workspace that uses it when the holder stops, and ends it with the last one", async () => {
     const { one, two, orgId, boss, lee } = await pair();
     const a = meta.account();
@@ -160,6 +174,9 @@ describe("WhatsApp of the Organisation", () => {
     expect(workspaceNameValue("see www.evil.example now")).toBe("see now");
     expect([...workspaceNameValue("x".repeat(300))]).toHaveLength(40);
     expect(workspaceNameValue("https://evil.example")).toBe("your workspace");
+    expect(workspaceNameValue("acme-pay.com/verify")).toBe("your workspace");
+    expect(workspaceNameValue("Acme pay.com Sales")).toBe("Acme Sales");
+    expect(workspaceNameValue("Acme Inc. Sales")).toBe("Acme Inc. Sales");
     expect(workspaceNameValue(null)).toBe("your workspace");
     const { values: v, text } = templateValues("prompt_named", [workspaceNameValue("Club"), "Q?", "Revenue", "May 2027", "https://ziffr.example/f/a"]);
     expect(v[0]).toBe("Club");
