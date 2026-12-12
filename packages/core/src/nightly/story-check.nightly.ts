@@ -13,6 +13,7 @@ import { correlate } from "../correlation";
 import { bestForecast, withTakeawayBand } from "../methods/forecast-choice";
 import { laggedCorrelation, laggedTakeaway } from "../methods/lagged-correlation";
 import { JANUARY } from "../periods";
+import { seasonTakenOut } from "../season-adjust";
 import type { Period } from "../types";
 import { correlationTakeaway, type TakeawayContext } from "../takeaways/takeaway";
 import { metric } from "../test/fixtures";
@@ -27,7 +28,6 @@ const RANK = { weak: 1, moderate: 2, strong: 3 } as const;
 
 /** Faults the check finds today, each with its issue: the check must fail if one of them stops showing (then the entry goes). */
 const KNOWN: { pair: string; issue: number; why: string }[] = [
-  { pair: "unrelated pairs", issue: 2493, why: "series that only share a trend get a strength word when compared by value" },
   { pair: "support-tickets and churn-rate", issue: 2493, why: "the lagged correlation picks a delay of the trend (6, negative) instead of the planted 2" },
 ];
 
@@ -70,12 +70,16 @@ function ask(a: string, b: string) {
   return { c, t, claimed };
 }
 /** Pearson's r by plain arithmetic on the periods two series share, on the basis the app chooses (changes of each, or the values). */
-function plainR(a: string, b: string): { r: number; n: number } {
+function plainR(a: string, b: string, adjusted = false): { r: number; n: number } {
   const [pa, pb, span] = [points(a), points(b), spanOf(a)];
   const basis = basisFor(pa, pb, span);
   const [xa, xb] = basis === "changes" ? [changes(pa, span), changes(pb, span)] : [pa, pb];
-  const lookup = new Map(xb.map((p) => [p.period, p.value]));
-  const pairs = xa.filter((p) => lookup.has(p.period)).map((p) => [p.value, lookup.get(p.period)!] as const);
+  // Where both have a yearly pattern the sentence prints the r of what is left once it and the trend are taken out (season-adjust.ts, #2496):
+  // the series are cut by the app's own routine, the r is still plain arithmetic.
+  const gone = adjusted ? seasonTakenOut([xa, xb], span) : null;
+  const [ya, yb] = gone && !gone.problem ? gone.series : [xa, xb];
+  const lookup = new Map(yb.map((p) => [p.period, p.value]));
+  const pairs = ya.filter((p) => lookup.has(p.period)).map((p) => [p.value, lookup.get(p.period)!] as const);
   const n = pairs.length;
   const [mx, my] = [pairs.reduce((s, p) => s + p[0], 0) / n, pairs.reduce((s, p) => s + p[1], 0) / n];
   let [sxy, sxx, syy] = [0, 0, 0];
@@ -127,7 +131,7 @@ describe("the story check on the demo's history", () => {
       if (!c.ok || t.kind !== "answer") continue;
       const mine = plainR(p.a, p.b);
       if (Math.abs(mine.r - c.r) > 1e-9) flag(`sentence: ${pair}`, `the Method's r ${c.r}, plain arithmetic ${mine.r}`);
-      const shown = mine.r.toFixed(2);
+      const shown = plainR(p.a, p.b, true).r.toFixed(2);
       if (!printed(t).includes(shown) && !printed(t).includes(shown.replace(/^-/, ""))) flag(`sentence: ${pair}`, `the text does not print r ${shown}: ${printed(t).slice(0, 160)}`);
     }
     rows.push(`| every sentence | r printed | compared with plain arithmetic | |`);

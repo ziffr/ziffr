@@ -2,7 +2,9 @@
 
 A **Workspace Export** is one file that holds a whole Workspace, so that another Installation can import it as a new Workspace. This page is the format, `ziffr.workspace-export/1`, `/2` (version 1 with the `total` record) and `/3` (version 2 with the `offer` record), for anyone who reads or writes one. The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format they reuse; the JSON Schema of one line is [`workspace-export.schema.json`](workspace-export.schema.json), generated from the definition the checks run and never edited by hand.
 
-A Workspace Export is as private as the Workspace was: it holds every value in the clear. Ziffr never stores one; it is built while it downloads.
+Moving a Workspace, an Organisation or a person's own settings between Installations, and the records and file header planned for it, are described in [Organisation Export and the records of a Move](organisation-export.md).
+
+A Workspace Export is as private as the Workspace was: it holds every value in the clear. It is never stored as a file of the Workspace: it is built while it downloads and held in a temporary file on the server only until it has been sent. The file is deleted when the download ends or is cut off; if the server stops in the middle, at its next start. A Workspace has one export at a time and a server makes at most six (another is told to try again in a few minutes with HTTP 429); a download not read from for two minutes, or lasting more than 30 minutes, is cut off and its file deleted, and a file past the download limit is refused while it is written. A very large Workspace sends nothing until the file is ready, so a reverse proxy's read timeout (Nginx `proxy_read_timeout`, 60 s by default) can cut the download: raise it for `/settings/export/download`, for example `proxy_read_timeout 600s;`.
 
 ## The file
 
@@ -25,7 +27,7 @@ Every `id` is a **label** of up to 64 letters, digits, dashes and underscores th
 
 | `kind` | What it holds | Names |
 | --- | --- | --- |
-| `header` | The format, the Ziffr release that wrote it, the moment, and the Workspace's `name`, `timeZone`, `language`, `yearStart` (the month the Workspace's year starts in) and `attainmentMethod`. | |
+| `header` | The format, the Ziffr release that wrote it, the moment, its `protection` (`none`: the file is not encrypted; a reader refuses any other word, so a passphrase can be added later without a new file version) and its `digest` (`sha256:` and the SHA-256 of all the text after the header line, checked before any record is read; it notices a damaged or cut-off file, it does not prove who wrote it, and a file without one still imports), and the Workspace's `name`, `timeZone`, `language`, `yearStart` (the month the Workspace's year starts in) and `attainmentMethod`. | |
 | `group` | A Group's name. | |
 | `theme` | A Theme, as a `ziffr.theme/1`, `/2` or `/3` document. | |
 | `person` | A person as an **invitation**: name, email address, Workspace Role (`admin`, `member` or `guest`) and Groups. The old Owner is an `admin`: whoever imports becomes the Owner. | `group` |

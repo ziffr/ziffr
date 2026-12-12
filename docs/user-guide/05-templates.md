@@ -1,12 +1,12 @@
 <!-- part: Understanding Ziffr -->
-<!-- covers: packages/core/src/templates.ts, packages/core/src/packs.ts, packages/core/src/pack.ts, packages/core/src/workflow-templates.ts, packages/core/src/dashboard-templates.ts, packages/core/src/deck-templates.ts, packages/core/src/widget-templates.ts, packages/core/src/standard-themes.ts; terms: Pack, Slot, Placeholder, Recipe, Theme -->
+<!-- covers: packages/core/src/templates.ts, packages/core/src/packs.ts, packages/core/src/pack.ts, packages/core/src/workflow-templates.ts, packages/core/src/dashboard-templates.ts, packages/core/src/deck-templates.ts, packages/core/src/widget-templates.ts, packages/core/src/standard-themes.ts; terms: Starter Kit, Slot, Placeholder, Recipe, Theme -->
 # Templates: starting points
 
 You rarely have to start from an empty page in Ziffr. Several kinds of starting points help you describe Metrics, draw them and build dashboards. All of them are copied when you use them: changing the starting point later does not change what you already made.
 
-## Packs
+## Starter Kits
 
-A **Pack** is a file of ready-made things to add to a Workspace: Metric Catalog entries, Dashboard, Widget and Deck Templates, View Designs, Analysis Recipes, Workflow Templates and Themes. It holds no code. Installing one copies its things into the Workspace and makes no Metric until a person sets it up. Where you make a Metric, a dashboard or a Workflow, Owners and Admins also find **From a Pack…** (on an empty page, **Start from a Pack**), which opens [Packs](19-packs.md).
+A **Starter Kit** is a file of ready-made things to add to a Workspace: Metric Catalog entries, Dashboard, Widget and Deck Templates, View Designs, Analysis Recipes, Workflow Templates and Themes. It holds no code. Installing one copies its things into the Workspace and makes no Metric until a person sets it up. Where you make a Metric, a dashboard or a Workflow, Owners and Admins also find **From a Pack…** (on an empty page, **Start from a Pack**), which opens [Starter Kits](19-starter-kits.md).
 
 ## The Metric Catalog
 
@@ -42,7 +42,7 @@ A **Widget Template** is a starting point for one Widget: a way of drawing a num
 | | 7 in 10 | The largest share as ten figures |
 | | Annotated line | The trend with callouts at moments that matter |
 | | Composed | A frame around one or more panels: period bars, bridges, small multiples |
-| View Designs | View Design | A View your Workspace or a Pack added as a View Design, drawn the way its design says. Offered where the Workspace has one |
+| View Designs | View Design | A View your Workspace or a Starter Kit added as a View Design, drawn the way its design says. Offered where the Workspace has one |
 
 A dashboard also offers the [Note widget](12-dashboards.md#note-widget), your own words beside the numbers. It is no template: templates keep no notes.
 
@@ -67,7 +67,7 @@ In the demo, where visitors may change it, you may make a dashboard from a templ
 
 ## Deck Templates and Workflow Templates
 
-A **Deck Template** is a starting point for a whole deck, with the Metrics left open as Slots. It lists the slides that [Ziffr makes](14-decks-and-themes.md#making-a-deck). It comes with a Pack, or you save a deck as one with **Save as Deck Template…** (see [Saving a made deck](14-decks-and-themes.md#saving-a-made-deck-as-a-deck-template)). Templates saved from decks drawn in the old slide editor stay usable: Ziffr makes its own slides about the Metrics you pick. Start a deck on the Decks page with **From a Deck Template** (Decks and Themes). In the demo, where visitors may change it, you may start a deck from a Deck Template, but not save a deck as one; Workflow Templates stay off.
+A **Deck Template** is a starting point for a whole deck, with the Metrics left open as Slots. It lists the slides that [Ziffr makes](14-decks-and-themes.md#making-a-deck). It comes with a Starter Kit, or you save a deck as one with **Save as Deck Template…** (see [Saving a made deck](14-decks-and-themes.md#saving-a-made-deck-as-a-deck-template)). Templates saved from decks drawn in the old slide editor stay usable: Ziffr makes its own slides about the Metrics you pick. Start a deck on the Decks page with **From a Deck Template** (Decks and Themes). In the demo, where visitors may change it, you may start a deck from a Deck Template, but not save a deck as one; Workflow Templates stay off.
 
 A **Workflow Template** is a starting point for a Workflow: its Due Date, steps and reminders, with the people left open. Its **checklist items** come along with their words, day and Due Date, but never the people they go to, the Group that reads them or the person who ticks them off: you pick those in the editor after you start a Workflow from it. Save a Workflow as one with **Save as template…**, and start one with **New from a template** on the Workflows page (Workflows and approvals).
 

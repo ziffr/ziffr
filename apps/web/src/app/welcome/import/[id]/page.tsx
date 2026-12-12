@@ -41,6 +41,7 @@ export default async function ImportProgress({ params }: { params: Promise<{ id:
           <ul className="space-y-1">{shown.map(([k, label]) => <li key={k}>{Number((job.counts as Record<string, number>)[k]).toLocaleString("en")} {label}</li>)}</ul>
           {(job.counts.derivedValuesSkipped ?? 0) > 0 && <p className="text-muted-foreground">{job.counts.derivedValuesSkipped} values of computed Metrics were not imported: Ziffr computes them again.</p>}
           {(job.counts.valuesOutsideRange ?? 0) > 0 && <p className="text-muted-foreground">{job.counts.valuesOutsideRange} restored values lie outside the allowed range of their Metric. They were put back as they were.</p>}
+          {(job.counts.rangesLeftOut ?? 0) > 0 && <p className="text-muted-foreground">{job.counts.rangesLeftOut} allowed {job.counts.rangesLeftOut === 1 ? "range was" : "ranges were"} left off: a Total takes none, or the range did not fit the Metric&apos;s own targets. You can set them again on the Metrics.</p>}
           {(job.counts.tagsLeftOut ?? 0) > 0 && <p className="text-muted-foreground">{job.counts.tagsLeftOut} Tags did not fit a limit and were left off.</p>}
           <p className="text-muted-foreground">The people of the file are on the Team page as invitations that have not been sent. Metrics are yours; they pass to the people who owned them when those join. Decks are laid out when you first open them.</p>
           <form action={openImported}><input type="hidden" name="id" value={job.id} /><Button type="submit" className="w-full">Open the Workspace</Button></form>

@@ -157,6 +157,7 @@ describe("who may read it", () => {
     const blind: Actor = { personId: await s.company.w.person("member"), workspaceId: s.company.id, role: "member" };
     expect(await readAnonymousStanding(blind, s.viewId)).toEqual(NOT_AVAILABLE);
     expect((await readAnonymousStanding(await asMember(s.company), s.viewId)).ok).toBe(true);
+    expect(await myAnonymousStandings(blind)).toEqual([]); // no card at all, not even "Not available": it would say a view was published
     expect(await myAnonymousStandings(guest)).toEqual([]);
     expect(await myAnonymousStandings(otherCompany)).toEqual([]);
     expect(await myAnonymousStandings(s.company.actor)).toHaveLength(1);

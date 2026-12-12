@@ -9,6 +9,8 @@ import { CALCULATED_CODE, CALCULATED_REFUSAL } from "./calculated-words";
 import { CONDENSED_CODE, condensedWords } from "./condensed-values";
 import { db } from "./db";
 import { openRows, reserveIds, sealRow } from "./sealed-columns";
+import { written } from "./record-value";
+import { workspaceCipher } from "./workspace-keys";
 
 /** What a person is told when a replaced value could not be written, or not confirmed as written. */
 export const NOT_SAVED = "The Correction could not be saved. Try again in a moment.";
@@ -60,20 +62,30 @@ export async function writeRefusal({ workspaceId, metricId, period }: ValuePlace
   return new Error(NOT_SAVED);
 }
 
+/** The Raw Record a Correction writes: the corrected figure as the period's one live Raw Record (the database voids the live ones first, under the period's lock). */
+async function correctionRecord(workspaceId: string, value: number) {
+  const [id] = await reserveIds("raw_records", 1);
+  const sealed = written(await workspaceCipher(workspaceId), "raw_records", id, value);
+  return { id, value: sealed.value, value_sealed: sealed.value_sealed };
+}
+
 /** Writes a new number over the value as it was read; the first one stays the original. Throws, with nothing written,
  * when it changed or went meanwhile or the database refuses. `bySubmitter` says that the new number is the submitter's
- * own, so the value no longer counts as entered by someone else (GLOSSARY: Filled-in Value). */
+ * own, so the value no longer counts as entered by someone else (GLOSSARY: Filled-in Value). The period's live Raw Records
+ * are voided and the corrected figure is written as one live Raw Record in the same transaction (spec 0110, ticket 3), so
+ * the figure stays what its live Raw Records make. */
 export async function replaceValue(place: ValuePlace, was: ValueAsRead, value: number, bySubmitter: boolean): Promise<void> {
   // The new number and the original are sealed for this value's row (the row keeps its id).
   const patch = await sealRow("observations", place.workspaceId, { id: was.id, value, original_value: was.original });
-  delete patch.id;
-  if (bySubmitter) patch.entered_by = null;
-  const target = db().from("observations").update(patch).eq("id", was.id).eq("workspace_id", place.workspaceId).eq("metric_id", place.metricId)
-    .eq("period_start", place.period);
-  const asRead = "sealed" in was.stored ? target.eq("value_sealed", was.stored.sealed) : target.eq("value", was.stored.plain);
-  const { data, error } = await asRead.select("id");
+  const raw = await correctionRecord(place.workspaceId, value);
+  const { data, error } = await db().rpc("correct_value_checked", {
+    p_workspace: place.workspaceId, p_metric: place.metricId, p_period: place.period, p_mode: "replace", p_id: was.id,
+    p_value: patch.value ?? null, p_value_sealed: patch.value_sealed ?? null, p_original: patch.original_value ?? null, p_original_sealed: patch.original_value_sealed ?? null,
+    p_expect_sealed: "sealed" in was.stored ? was.stored.sealed : null, p_expect_plain: "plain" in was.stored ? was.stored.plain : null,
+    p_clear_entered_by: bySubmitter, p_submitter: null, p_raw: raw,
+  });
   if (error) throw await writeRefusal(place, error);
-  if (data?.length !== 1) {
+  if (Number(data) !== 1) {
     // A calculated Metric's value is never "changed meanwhile": it is refused whatever its stored number is, and the
     // trigger only speaks for rows that matched, so the calculated words come before the stale-value ones.
     const { data: m } = await db().from("metrics").select("uses_offered_inputs").eq("id", place.metricId).eq("workspace_id", place.workspaceId).maybeSingle();
@@ -83,18 +95,24 @@ export async function replaceValue(place: ValuePlace, was: ValueAsRead, value: n
 }
 
 /** Records a Correction's number as a value of its own and returns its id. With `onlyIfNone` the period must still
- * hold no value; without it the number is kept beside the others, as a Metric that keeps all values does. */
+ * hold no value; without it the number is kept beside the others, as a Metric that keeps all values does. Either way the
+ * corrected figure is the period's one live Raw Record (the others are voided), in the same transaction. */
 export async function addCorrectedValue(place: ValuePlace, value: number, submitterId: string, onlyIfNone: boolean): Promise<number> {
   // The new value's id is taken first: its number is sealed for that row.
   const [id] = await reserveIds("observations", 1);
   const row = await sealRow("observations", place.workspaceId, { id, value });
+  const raw = await correctionRecord(place.workspaceId, value);
   const { error } = onlyIfNone
     // The one write that looks and records under the period's lock, so a value arriving at the same moment refuses this one.
-    ? await db().rpc("record_value", {
+    ? await db().rpc("record_value_checked", {
       p_metric: place.metricId, p_period: place.period, p_op: "insert", p_new_id: id, p_value: row.value ?? null, p_value_sealed: row.value_sealed ?? null,
       p_submitter: submitterId, p_source: "web_form", p_access_key: null, p_imported: false, p_expect_id: null, p_expect_count: 0, p_expect_value: null, p_expect_rows: null, p_rows: [],
+      p_raw: { ...raw, expect_live: 0, expect_max: 0, supersede: false, baseline: null },
     })
-    : await db().from("observations").insert({ ...row, metric_id: place.metricId, period_start: place.period, submitter_id: submitterId, source: "web_form", workspace_id: place.workspaceId });
+    : await db().rpc("correct_value_checked", {
+      p_workspace: place.workspaceId, p_metric: place.metricId, p_period: place.period, p_mode: "beside", p_id: id, p_value: row.value ?? null, p_value_sealed: row.value_sealed ?? null,
+      p_original: null, p_original_sealed: null, p_expect_sealed: null, p_expect_plain: null, p_clear_entered_by: false, p_submitter: submitterId, p_raw: raw,
+    });
   // record_value's "changed meanwhile": the period was to have no value, and one arrived.
   if (error?.code === "ZF409") throw new Error(VALUE_CHANGED);
   if (error) throw await writeRefusal(place, error);

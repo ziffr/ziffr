@@ -1,11 +1,14 @@
 // How Ziffr judges a result: its state (found, nothing stands out, too early to tell) and how sure it is, in three steps (GLOSSARY:
 // Takeaway; spec 0109, ticket 1). Pure. Ziffr is careful: where it cannot tell, a result reads "too early to tell" and never "found",
 // and every rule below errs towards the lower step. The state is decided by a rule, not by wording: can the check see a clear step at
-// this history length? A clear step is one of about 3 times the usual ups and downs (`CLEAR_STEP`), seen in at least 4 of 5 series.
+// this history length? A clear step is one of 5 times the usual ups and downs (`CLEAR_STEP`), seen in at least 4 of 5 series.
 //
-// PLACEHOLDERS: the bar for "can see" per Method and the cut points of the sureness steps are first values, worked by hand from the
-// arithmetic named at each one, and not yet measured by simulation; spec 0109 ticket 2 replaces them by committed tables. They are
-// all in this file so that ticket changes one place.
+// The bar for "can see" and the cut points of the sureness steps are not chosen by hand: they come from the committed tables and closed forms of
+// detectability.ts (spec 0109, ticket 2), recorded in docs/guides/methods.md ("How small a step Ziffr can see"). The Heads-up's cut points (`HEADS_UP_SURE`)
+// are still a first value, for ticket 8.
+import { BAR_Z, changePointSeenStep, CHANGE_POINT_FOUND_FROM, CLEAR_LINK_R, CLEAR_STEP, gapFoundFrom, gapSeenRatio, LINK_FOUND_FROM, QUITE_LINK_R, QUITE_STEP, SEEN_Z } from "./detectability";
+
+export { CLEAR_LINK_R, CLEAR_STEP, SEEN_Z };
 
 /** The three states of a claim: the check cleared its bar, or it did not and could see a clear step, or it did not and could not. */
 export type ResultState = "found" | "nothing" | "too-early";
@@ -19,43 +22,32 @@ export type Sureness = 1 | 2 | 3;
 /** A result's state and how sure it is. */
 export type Judgement = { state: ResultState; sureness: Sureness };
 
-/** A step this many times the usual ups and downs is "clear": the check has to see it in at least 4 of 5 series to say "nothing stands out". */
-export const CLEAR_STEP = 3;
-
-/** The 80 % point of the normal curve (SciPy `norm.ppf(0.8)`): a step that many standard errors above the bar is seen in 4 of 5 series. */
-export const SEEN_Z = 0.8416212335729143;
-
-/** The 97.5 % point of the normal curve, the bar of a 95 % range. */
-const BAR_Z = 1.959963984540054;
-
-/** How many times its own bar a step must be to be seen 4 times in 5: 1 + 0.8416 ÷ 1.96 = 1.4294. The bar of a range comes from a t quantile (at least 1.96), so this over-asks a little: the careful side. */
+/** How many times its own bar a gap must be to be seen 4 times in 5 when the degrees of freedom are not known: 1 + 0.8416 ÷ 1.96 = 1.4294, the normal curve's, which is the careful side of every Student's t ratio. */
 export const SEEN_RATIO = 1 + SEEN_Z / BAR_Z;
 
-/** The link a "clear step" means for two Metrics: |r| of 0.7, the bar of the word "strong" (strength.ts). */
-export const CLEAR_LINK_R = 0.7;
+/** A "found" result's sureness steps by how many times its bar it clears it, for the change point (measured, see detectability.ts). */
+export const FOUND_FROM = CHANGE_POINT_FOUND_FROM;
 
-/** The effective periods a change point needs before it can see a clear step in 4 of 5 series. PLACEHOLDER on the careful side: at 24 periods even a step of 5 times the usual ups and downs is found in only about 60 of 100 (issue 2562), so a step of 3 needs more than 24; ticket 2 replaces this by the measured table. */
-export const CHANGE_POINT_SEES_CLEAR_STEP = 48;
+/** A "nothing stands out" result is "quite sure" only when the check sees a step this many times smaller than the clear step: the clear step (5) over the step that is seen with 60 periods (3). */
+export const NOTHING_QUITE_MARGIN = CLEAR_STEP / QUITE_STEP;
 
-/** A "found" result's sureness steps, by how many times its bar it clears it. PLACEHOLDER cut points (ticket 2): from 1.15 times the bar "fairly", from 1.5 times "quite"; under 1.15 "not very". */
-export const FOUND_FROM = { fairly: 1.15, quite: 1.5 } as const;
-
-/** A "nothing stands out" result is "quite sure" only when the check saw a step this many times smaller than the clear step (PLACEHOLDER, ticket 2). */
-export const NOTHING_QUITE_MARGIN = 1.5;
+/** The same for a link: the clear link (|r| 0.7) over the middle of "moderate" (|r| 0.5), as the margin of a link counts (z of 0.7 over z of 0.5). */
+export const LINK_NOTHING_QUITE_MARGIN = Math.atanh(CLEAR_LINK_R) / Math.atanh(QUITE_LINK_R);
 
 /** A Heads-up's corrected chance of a false alarm, at or under which it is "quite sure" (1 in 1000) and "fairly sure" (1 in 200). PLACEHOLDER (ticket 8 for Heads-ups). */
 export const HEADS_UP_SURE = { quite: 0.001, fairly: 0.005 } as const;
 
 /** The state and sureness from four facts: whether the check's bar was cleared and by how many times (`ratio`), how many times better the check sees than it needs to
  * for a clear step (`margin`, 1 or more means it can see one; NaN or less means it cannot), and whether a caution stands under the result (a caution is never the top step). */
-export function judge(o: { claims: boolean; ratio: number; margin: number; caution: boolean }): Judgement {
+export function judge(o: { claims: boolean; ratio: number; margin: number; caution: boolean; from?: { fairly: number; quite: number }; quiteMargin?: number }): Judgement {
+  const from = o.from ?? FOUND_FROM;
   if (o.claims) {
-    const step = o.ratio >= FOUND_FROM.quite ? 3 : o.ratio >= FOUND_FROM.fairly ? 2 : 1;
+    const step = o.ratio >= from.quite ? 3 : o.ratio >= from.fairly ? 2 : 1;
     return { state: "found", sureness: o.caution && step === 3 ? 2 : step };
   }
   // Written so that a margin that is not a number falls to "too early".
   if (!(o.margin >= 1)) return { state: "too-early", sureness: 1 };
-  return { state: "nothing", sureness: o.margin >= NOTHING_QUITE_MARGIN && !o.caution ? 3 : 2 };
+  return { state: "nothing", sureness: o.margin >= (o.quiteMargin ?? NOTHING_QUITE_MARGIN) && !o.caution ? 3 : 2 };
 }
 
 /** The same judgement with its sureness at most `most` (a result with something beside it that moved too is never the top step). */
@@ -70,22 +62,22 @@ export function linkJudgement(o: { strength: string; r: number; n: number; bar: 
   const room = o.n >= 4 && Number.isFinite(o.r);
   const z = room ? Math.atanh(Math.min(Math.abs(o.r), 1)) * Math.sqrt(o.n - 3) : 0;
   const margin = room ? (Math.atanh(CLEAR_LINK_R) * Math.sqrt(o.n - 3)) / (o.bar + SEEN_Z) : 0;
-  return judge({ claims: o.strength !== "cant-tell", ratio: z / o.bar, margin, caution: o.caution });
+  return judge({ claims: o.strength !== "cant-tell", ratio: z / o.bar, margin, caution: o.caution, from: LINK_FOUND_FROM, quiteMargin: LINK_NOTHING_QUITE_MARGIN });
 }
 
 /** A gap against a trend ("Did it work"). `bar` is the half-width of its 95 % range, which a gap must pass; `spread` the usual ups and downs (the typical miss of the
- * line). The check sees a step of 1.4294 · `bar` in 4 of 5 series, which is a clear step when that is no more than 3 · `spread`. `blind` where the reading cannot
+ * line). The check sees a step of `gapSeenRatio(df)` · `bar` (1.43 · `bar` for many periods) in 4 of 5 series, which is a clear step when that is no more than 5 · `spread`. `blind` where the reading cannot
  * be trusted at all (a yearly pattern it cannot follow, misses that carry over, values on an exact line): never "nothing stands out", then. */
-export function gapJudgement(o: { claims: boolean; gap: number; bar: number; spread: number; blind: boolean; caution: boolean }): Judgement {
+export function gapJudgement(o: { claims: boolean; gap: number; bar: number; df: number; spread: number; blind: boolean; caution: boolean }): Judgement {
   const sees = !o.blind && o.bar > 0 && o.spread > 0;
-  return judge({ claims: o.claims, ratio: o.bar > 0 ? Math.abs(o.gap) / o.bar : 0, margin: sees ? (CLEAR_STEP * o.spread) / (SEEN_RATIO * o.bar) : 0, caution: o.caution });
+  return judge({ claims: o.claims, ratio: o.bar > 0 ? Math.abs(o.gap) / o.bar : 0, margin: sees ? (CLEAR_STEP * o.spread) / (gapSeenRatio(o.df) * o.bar) : 0, caution: o.caution, from: gapFoundFrom(o.df) });
 }
 
 /** The change point. `ratio` is how many times the bar its gain clears: −ln(kept) · (effective − 4) ÷ (2 · ln(20 · tries)), the very quantity the rule compares with 1; `effective` is
- * the periods the misses are worth (never more than the periods), which the table of `CHANGE_POINT_SEES_CLEAR_STEP` is read on. */
+ * the periods the misses are worth (never more than the periods), which the table of `CHANGE_POINT_SEEN_STEP` is read on (the check sees a clear step when the table's step for that many periods is no more than `CLEAR_STEP`). */
 export function changePointJudgement(o: { found: boolean; kept: number | null; effective: number; tries: number; oneIn: number; caution: boolean }): Judgement {
   const gain = o.kept === null ? 0 : -Math.log(o.kept) * (o.effective - 4);
-  return judge({ claims: o.found, ratio: gain / (2 * Math.log(o.oneIn * o.tries)), margin: o.effective / CHANGE_POINT_SEES_CLEAR_STEP, caution: o.caution });
+  return judge({ claims: o.found, ratio: gain / (2 * Math.log(o.oneIn * o.tries)), margin: CLEAR_STEP / changePointSeenStep(o.effective), caution: o.caution });
 }
 
 /** The values a usual range is drawn from, from which on it is "fairly" and "quite" sure of where a value lies against it. PLACEHOLDER by the count of values (issue 2656, to be decided with 2598): a range of fewer than 12 values (a year of months) is too thin to call a value inside it "nothing stands out". */

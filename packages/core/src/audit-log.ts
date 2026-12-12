@@ -208,10 +208,13 @@ function shown(r: Row, seen: Awaited<ReturnType<typeof seenBy>>): AuditEvent {
   // A Tag's event was written from its actor's sight: its numbers and the other name in it may be about Metrics and Tags the reader
   // does not see. Another reader gets the Tag's current name (as they see it) and the kind of change, nothing more.
   const otherTag = type === "tag" && r.actor_id !== seen.reader;
+  // The range of an approval outside it (#2618): whoever may not see the Metric now never reads it, not even the one who approved
+  // it (they may have lost sight of the Metric since); the event shows without it. Applies to events stored before as well.
+  const details = r.kind === "value.approved_outside_range" && type === "metric" && !seen.metric.has(Number(r.object_id)) ? Object.fromEntries(Object.entries(r.details ?? {}).filter(([k]) => k !== "range")) : r.details ?? {};
   return {
     id: r.id, at: r.at, actorId: r.actor_id, actorName: r.actor_name, kind: r.kind as AuditKind, label: AUDIT_KINDS[r.kind as AuditKind] ?? r.kind,
     // Its details too (who it was shared with, periods, key names): the reader learns only that something happened.
-    objectType: type, objectId: r.object_id, objectName: hidden ? null : otherTag ? seen.tag.get(String(r.object_id)) ?? null : r.object_name, hidden, details: hidden || otherTag ? {} : r.details ?? {},
+    objectType: type, objectId: r.object_id, objectName: hidden ? null : otherTag ? seen.tag.get(String(r.object_id)) ?? null : r.object_name, hidden, details: hidden || otherTag ? {} : details,
   };
 }
 

@@ -132,6 +132,9 @@ setInterval(() => {
   // Retention (spec 0033): daily at 02:40 UTC, away from the other jobs. Confirmed Retentions start and are reminded of,
   // then old values are condensed or deleted in small steps; it does nothing where no Metric has a Retention.
   if (now.getUTCHours() === 2 && now.getUTCMinutes() === 40) void call("retention");
+  // Raw Records (spec 0110, ticket 4): daily at 02:50 UTC, after Retention. Periods that locked without their roll-up are caught up, and
+  // periods that ended N days ago and were never locked are folded into their summary; it does nothing where there is nothing to roll up.
+  if (now.getUTCHours() === 2 && now.getUTCMinutes() === 50) void call("raw-records");
 }, 15_000);
 writeFileSync(ALIVE, "");
-console.log(`Ziffr clock: calling ${APP} (Workflows and Heads-ups hourly, replies from the Mailbox every minute, deliveries, deletions that are due and the Workspace Keys' re-encryption every five minutes${DEMO_RESET ? (DEMO_CHANGES ? ", the demo's reset every 15 minutes when it was changed" : ", the demo's seed nightly at 03:30 UTC where it is offered") : ""}${TRIAL_CLEANUP ? ", trials hourly where they are offered" : ""}, unused Workspaces daily, Retention daily at 02:40 UTC, Tips hourly from 07:45 to 16:45 UTC where they are offered, Showcase jobs every 15 seconds where Showcases are on${USAGE_FEED ? ", the Usage Feed daily at 05:00 UTC" : ""}).`);
+console.log(`Ziffr clock: calling ${APP} (Workflows and Heads-ups hourly, replies from the Mailbox every minute, deliveries, deletions that are due and the Workspace Keys' re-encryption every five minutes${DEMO_RESET ? (DEMO_CHANGES ? ", the demo's reset every 15 minutes when it was changed" : ", the demo's seed nightly at 03:30 UTC where it is offered") : ""}${TRIAL_CLEANUP ? ", trials hourly where they are offered" : ""}, unused Workspaces daily, Retention daily at 02:40 UTC, Raw Records daily at 02:50 UTC, Tips hourly from 07:45 to 16:45 UTC where they are offered, Showcase jobs every 15 seconds where Showcases are on${USAGE_FEED ? ", the Usage Feed daily at 05:00 UTC" : ""}).`);

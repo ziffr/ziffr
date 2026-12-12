@@ -211,11 +211,27 @@ async function assertExpectedLive(showcaseUuid: string, expected: number | null 
   if (words) throw new ShowcaseConflict(words);
 }
 
+/** Checks a signed-in person may make an hour on the Partner upload page (their own limit: the page has no Showcase Key to count). */
+export const SHOWCASE_CHECKS_PER_HOUR = 60;
+
+/** Counts one check of a file made by a signed-in person on the Partner upload page, and refuses past SHOWCASE_CHECKS_PER_HOUR an hour.
+ * Call it before the file is read. A call made with a Showcase Key is not counted here (its key limit applies). A failure to ask is a
+ * refusal, never a pass. */
+export async function admitShowcaseSessionCheck(actor: ShowcaseServiceActor): Promise<void> {
+  if (actor.viaKey) return;
+  await showcaseGate(actor, "builder");
+  const { data, error } = await db().rpc("showcase_check_admit", { p_person: actor.personId, p_limit: SHOWCASE_CHECKS_PER_HOUR });
+  if (error || typeof data !== "number") throw new ShowcaseSlowDown("Checks could not be counted just now. Try again in a moment.");
+  if (data > 0) throw new ShowcaseSlowDown(`You have checked too many files this hour. Try again in ${Math.max(1, Math.ceil(data / 60))} minutes.`);
+}
+
 /** What a rollback or an unhold says about the apply it queues: the source it records on the Version and how far that is to be believed. */
 export type InternalApply = {
   source: Record<string, unknown>; provenance: "verified" | "stated";
   /** The file to make the Showcase's file, stored and queued in one database step (nothing is stored when the queue refuses). */
   file?: { bytes: Uint8Array; type: string; digest: string; workspaces: number };
+  /** An unhold: the hold ends in the same database step that stores the file and queues the apply. */
+  endHold?: boolean;
 };
 
 /** Queues a job for one Showcase: `apply` builds from the stored file, `verify` checks what stands, `reset` builds again from nothing,
@@ -249,7 +265,7 @@ export async function queueShowcaseJob(actor: ShowcaseServiceActor, name: string
   };
   const file = applying ? internal?.file : undefined;
   const { data: id, error } = file
-    ? await db().rpc("showcase_reapply", { ...queueArgs, p_bytes: `\\x${Buffer.from(file.bytes).toString("hex")}`, p_type: file.type, p_digest: file.digest, p_workspaces: file.workspaces, p_uploads_per_hour: h.partner.max_uploads_per_hour })
+    ? await db().rpc(internal?.endHold ? "showcase_reapply_and_unhold" : "showcase_reapply", { ...queueArgs, p_bytes: `\\x${Buffer.from(file.bytes).toString("hex")}`, p_type: file.type, p_digest: file.digest, p_workspaces: file.workspaces, p_uploads_per_hour: h.partner.max_uploads_per_hour })
     : await db().rpc("showcase_job_queue", { ...queueArgs, p_kind: kind });
   const expectMiss = /showcase_expect_live (\d+|none)/.exec(String(error?.message ?? ""));
   if (expectMiss) {
