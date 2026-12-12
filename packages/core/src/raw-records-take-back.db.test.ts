@@ -8,6 +8,7 @@ import { submitObservation } from "./api-submissions";
 import { db } from "./db";
 import { periodStart, shiftPeriod, JANUARY } from "./periods";
 import { addCorrectedValue, readForReplacing, replaceValue, VALUE_CHANGED } from "./replace-value";
+import { undoOffers } from "./undo-offer";
 import { undoValue } from "./undo-value";
 import { opened, workspace } from "./test/db-fixtures";
 import { figureOf, type InPeriodAggregation } from "./period-aggregation";
@@ -153,6 +154,13 @@ describe("Undo after a Lock that condensed the period (#2815)", () => {
     await expect(undoValue(s.actor, { metric: m.slug, period })).rejects.toThrow("That value can no longer be taken back: the older values it replaced were already condensed.");
     expect(await everything(s, m.id)).toEqual(before);
     expect((await db().from("value_recordings").select("undone_at").eq("metric_id", m.id).eq("period_start", period)).data!.every((r) => r.undone_at === null)).toBe(true);
+  });
+
+  it("offers no Undo for a value whose replaced Raw Records were condensed, and still offers one where nothing was replaced (#2849)", async () => {
+    const condensed = await lockedAndUnlocked(true);
+    expect(await undoOffers(condensed.s.actor, condensed.m.id, period)).toEqual([]);
+    const plain = await lockedAndUnlocked(false);
+    expect(await undoOffers(plain.s.actor, plain.m.id, period)).toHaveLength(1);
   });
 
   it("still takes back a value that replaced nothing, after a Lock and an unlock", async () => {
