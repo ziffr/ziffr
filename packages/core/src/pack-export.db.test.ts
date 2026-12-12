@@ -179,7 +179,7 @@ describe("Export as Pack", () => {
     expect(res.text).not.toContain("Revenue");
     expect(res.leftOut).toEqual([{ name: `Metric ${revenue.id}`, why: "You do not see it." }]);
     const owner = await exportPack(w.actor((await db().from("memberships").select("user_id").eq("workspace_id", w.id).eq("role", "owner").single()).data!.user_id as string), MANIFEST, { metrics: [aov.id] }).catch((e: Error) => e.message);
-    expect(owner).toContain("The Pack cannot be made");
+    expect(owner).toContain("The Starter Kit cannot be made");
   });
 
   it("is not for Guests, and offers only the Workspace's own things", async () => {
@@ -190,6 +190,6 @@ describe("Export as Pack", () => {
     const opts = await exportOptions(other.actor(zoe));
     expect(opts.metrics.concat(opts.designs, opts.themes).length).toBe(0);
     const res = await exportPack(other.actor(zoe), MANIFEST, { metrics: [revenue.id], designs: await all("view_designs", w.id) }).catch((e: Error) => e.message);
-    expect(res).toContain("The Pack cannot be made");
+    expect(res).toContain("The Starter Kit cannot be made");
   });
 });

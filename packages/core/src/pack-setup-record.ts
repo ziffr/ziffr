@@ -61,7 +61,7 @@ async function openedLines(ws: string, rows: unknown): Promise<Map<number, { rep
 const madeThings = (rows: unknown, lines: ReadonlyMap<number, { repeat: string; name: string }>): MadeThing[] =>
   ((rows ?? []) as { kind: MadeThing["kind"]; pack_key: string; line_id: number | null; object_id: number }[]).map((i) => ({ kind: i.kind, key: i.pack_key, line: i.line_id === null ? null : lines.get(Number(i.line_id)) ?? null, id: Number(i.object_id) }));
 
-const GONE = "This Set up cannot go on: it was finished or stopped, or its choices changed. Open the Packs page again to see what was made.";
+const GONE = "This Set up cannot go on: it was finished or stopped, or its choices changed. Open the Starter Kits page again to see what was made.";
 
 /** Writes one line of a Set up's record and answers its row's id. */
 async function insertLine(ws: string, setup: number, line: BuiltLine): Promise<number> {
@@ -163,7 +163,7 @@ export async function setupStates(actor: Actor, installId: number): Promise<Setu
 const STALE_MS = 3 * 60_000;
 /** How old that sign may be before the next one is written: far below STALE_MS, so a step at work is not taken over. */
 const BEAT_MS = 15_000;
-const BUSY = "This Pack is being set up right now. Wait a moment, then try again.";
+const BUSY = "This Starter Kit is being set up right now. Wait a moment, then try again.";
 const TABLES = { metric: "metrics", dashboard: "dashboards", workflow: "workflows", deck: "decks" } as const;
 
 /** Of the things recorded, those still there: what was deleted since is missing and made again. */

@@ -86,7 +86,7 @@ export function GuideFields<S extends GuideState>({ state, setState }: { state: 
       ))}
       <label className="flex items-start gap-2">
         <NativeCheckbox checked={state.include} onChange={(e) => setState((s) => ({ ...s, include: e.target.checked, problems: [] }))} className="mt-0.5" />
-        <span>Put this guide into the Pack<span className="block text-xs text-muted-foreground">Ticked by itself when you write in a field. Without it, the Pack has no guide.</span></span>
+        <span>Put this guide into the Starter Kit<span className="block text-xs text-muted-foreground">Ticked by itself when you write in a field. Without it, the Starter Kit has no guide.</span></span>
       </label>
       {whole.map((p, i) => <p key={i} role="alert" className="font-medium text-destructive">{p.message}</p>)}
       {PACK_GUIDE_SECTIONS.map((s) => {

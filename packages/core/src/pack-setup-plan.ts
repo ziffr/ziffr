@@ -125,7 +125,7 @@ function notAskedOf(actor: Actor, b: Blueprint): string[] {
     const one = names.length === 1;
     const why = by === "system" ? `another system sends ${one ? "it" : "them"}` : `${one ? "it is" : "they are"} set as a target`;
     const unshared = p.kind === "contact" ? " A Contact cannot be shared with." : "";
-    return [`${p.id === actor.personId ? "You are" : `${p.name} is`} not asked for ${listed(names)}: the Pack says ${why}.${unshared}`];
+    return [`${p.id === actor.personId ? "You are" : `${p.name} is`} not asked for ${listed(names)}: the Starter Kit says ${why}.${unshared}`];
   }));
 }
 

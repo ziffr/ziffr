@@ -43,7 +43,7 @@ export function DraftPreview({ draft, viewer, numberStyle }: { draft: PackDraftP
         <section aria-labelledby="as-installed" className="space-y-3">
           <div>
             <h2 id="as-installed" className="font-medium">What whoever installs it sees</h2>
-            <p className="text-muted-foreground">Drawn with Sample Data. Nothing here installs or publishes your Pack.</p>
+            <p className="text-muted-foreground">Drawn with Sample Data. Nothing here installs or publishes your Starter Kit.</p>
           </div>
           <div role="group" aria-label="Size of screen" className="flex gap-2">
             {(["desktop", "phone"] as const).map((s) => (

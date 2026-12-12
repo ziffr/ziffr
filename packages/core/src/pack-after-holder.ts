@@ -207,7 +207,7 @@ function planWorkflows(p: Planning) {
     if (!f.mine) { p.byHand.push(`“${f.name}” is someone else's Workflow: ask its owner to change it.`); continue; }
     // Places read for another version of the template are left alone.
     const placed = p.places.workflows.get(f.key);
-    if (!placed) { p.byHand.push(`“${f.name}” was made from another version of the Pack: change it in the Workflow.`); continue; }
+    if (!placed) { p.byHand.push(`“${f.name}” was made from another version of the Starter Kit: change it in the Workflow.`); continue; }
     const body = p.a.installed.workflows.get(f.key)!.body as WorkflowTemplateBody;
     let other = (placed.tells ?? []).some((t) => names(t.to).includes(p.position));
     for (const step of placed.steps) {
@@ -330,7 +330,7 @@ async function saveFlow(p: Planning, f: Flow, ops: Op[]) {
     }
     return s;
   });
-  await saveWorkflow(p.actor, f.id, f.name, { ...f.config, steps }, { message: "Changed who approves, from the Pack's set-up", keepWebhooks: true });
+  await saveWorkflow(p.actor, f.id, f.name, { ...f.config, steps }, { message: "Changed who approves, from the Starter Kit's set-up", keepWebhooks: true });
 }
 
 /** Puts a Member into a Position's places, as `packHolderPlan` showed it: refused when anything differs since (`mark`).

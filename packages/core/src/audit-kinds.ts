@@ -85,11 +85,11 @@ export const AUDIT_KINDS = {
   "theme.added": "added the standard Theme",
   "theme.imported": "imported the Theme",
   "workspace.imported": "finished importing a Workspace Export into",
-  "pack.installed": "installed the Pack",
-  "pack.updated": "updated the Pack",
-  "pack.uninstalled": "uninstalled the Pack",
-  "pack.set_up": "set up Metrics, a dashboard or a Workflow from the Pack",
-  "pack.handed_over": "handed over to the Marketplace the Pack",
+  "pack.installed": "installed the Starter Kit",
+  "pack.updated": "updated the Starter Kit",
+  "pack.uninstalled": "uninstalled the Starter Kit",
+  "pack.set_up": "set up Metrics, a dashboard or a Workflow from the Starter Kit",
+  "pack.handed_over": "handed over to the Marketplace the Starter Kit",
   "dashboard.created": "created the dashboard",
   "dashboard.deleted": "deleted the dashboard",
   "content.handed_over": "handed over a dashboard or deck",
@@ -244,7 +244,7 @@ export type AuditKind = keyof typeof AUDIT_KINDS;
 /** The groups of kinds the page filters by, each with its label. */
 export const AUDIT_CATEGORIES = {
   member: "Members", invitation: "Invitations", join_request: "Join requests", domain_joining: "Domain Joining", contact: "Contacts",
-  share: "Shares", group: "Groups", view_link: "View Links", share_proposal: "Share Proposals", access_key: "Access Keys", calendar_link: "Calendar Links", spreadsheet_link: "Spreadsheet Links", release_import_link: "Import Links", action_link: "Action links", schedule: "Schedules", assistant: "Assistants", feed: "Feeds", webhook: "Webhooks", view_design: "View Designs", theme: "Themes", pack: "Packs", dashboard: "Dashboards", content: "Content", metric: "Metrics", organisation: "Organisation", offer: "Offers", tag: "Tags", period: "Locks", value: "Filled-in Values", away: "Away",
+  share: "Shares", group: "Groups", view_link: "View Links", share_proposal: "Share Proposals", access_key: "Access Keys", calendar_link: "Calendar Links", spreadsheet_link: "Spreadsheet Links", release_import_link: "Import Links", action_link: "Action links", schedule: "Schedules", assistant: "Assistants", feed: "Feeds", webhook: "Webhooks", view_design: "View Designs", theme: "Themes", pack: "Starter Kits", dashboard: "Dashboards", content: "Content", metric: "Metrics", organisation: "Organisation", offer: "Offers", tag: "Tags", period: "Locks", value: "Filled-in Values", away: "Away",
   peer_standing: "Peer standing", showcase: "Showcase visits", workflow: "Workflow runs", retention: "Retention runs", approval: "Approvals", self_check: "Self-checks", correction: "Corrections", value_note: "Value Notes", workspace: "Settings", setup: "Setup Guide", connector: "Connectors", slack: "Slack", telegram: "Telegram", teams: "Microsoft Teams", whatsapp: "WhatsApp", snapshot: "Snapshots", export: "Exports", email_reply: "Email replies", quick_add_address: "Quick add", person: "Sign-ins", announcement: "Announcements", billing: "Billing",
 } as const;
 

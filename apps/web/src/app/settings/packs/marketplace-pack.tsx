@@ -52,7 +52,7 @@ let openings = 0;
 /** Opens a Marketplace Pack's page in the side panel, over the list. */
 export function useOpenMarketplacePack(): (view: ViewProps) => void {
   const panel = useSlideOver();
-  return (view) => panel.open({ title: "Pack", description: "Drawn with Sample Data. Nothing is added until you press the button.", wide: true, content: <MarketplacePackView key={++openings} {...view} /> });
+  return (view) => panel.open({ title: "Starter Kit", description: "Drawn with Sample Data. Nothing is added until you press the button.", wide: true, content: <MarketplacePackView key={++openings} {...view} /> });
 }
 
 /** A Marketplace Pack before it is added, as the side panel shows it. */
@@ -155,7 +155,7 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
           {listing.tags!.map((t) => (
             <li key={t} className="min-w-0">
               {onTag
-                ? <Button type="button" variant="outline" size="sm" className="h-11 rounded-full text-xs [overflow-wrap:anywhere] sm:h-9" aria-label={`Packs tagged ${t}`} onClick={() => onTag(t)}>{t}</Button>
+                ? <Button type="button" variant="outline" size="sm" className="h-11 rounded-full text-xs [overflow-wrap:anywhere] sm:h-9" aria-label={`Starter Kits tagged ${t}`} onClick={() => onTag(t)}>{t}</Button>
                 : <span className="inline-block rounded-full border border-input px-3 py-1 text-xs [overflow-wrap:anywhere]">{t}</span>}
             </li>
           ))}

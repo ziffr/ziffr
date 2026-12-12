@@ -80,7 +80,7 @@ describe("downloading and uploading a Pack Draft", () => {
     const { id } = await createPackDraft(mine, sales);
     const offer = await comparePackDraftUpload(mine, id, newer);
     if (offer.kind !== "compared") throw new Error(offer.kind);
-    expect(offer.changes).toEqual([{ change: "changed", part: "About the Pack", name: "Summary", takesOut: [] }]);
+    expect(offer.changes).toEqual([{ change: "changed", part: "About the Starter Kit", name: "Summary", takesOut: [] }]);
 
     const meanwhile = other((p) => { p.summary = "Saved in between."; });
     await replacePackDraft(mine, id, meanwhile);

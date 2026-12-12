@@ -25,7 +25,7 @@ import { TEMPLATES } from "./widget-templates";
 
 /** The one sentence a new draft holds until its creator writes one, because a Pack needs one. It is nobody's words: step
  * 2 shows the field empty and a draft that still has it is not published. */
-export const PACK_DRAFT_SUMMARY = "A Pack made with Ziffr.";
+export const PACK_DRAFT_SUMMARY = "A Starter Kit made with Ziffr.";
 /** The author a new draft names until its creator types one. A Pack needs one, and Ziffr never takes it from the
  * account: a person without a name is called by their sign-in address, and the author is listed for everyone. */
 export const PACK_DRAFT_NO_AUTHOR = "Unnamed";
@@ -52,11 +52,11 @@ export type PackDraftRetake = { name: string; changes: PackDraftChange[]; moreCh
 /** How a kind is named in `taken_from`, the list of a Pack's contents it goes to, and the field of an entry that holds
  * its document. */
 const KIND = {
-  dashboards: { source: "dashboard", list: "dashboards", field: "template", one: "Dashboard", may: "A Pack takes a dashboard you may change, when you see every Metric on it." },
-  decks: { source: "deck", list: "decks", field: "template", one: "Deck", may: "A Pack takes a deck of your own, when you see every Metric on it." },
+  dashboards: { source: "dashboard", list: "dashboards", field: "template", one: "Dashboard", may: "A Starter Kit takes a dashboard you may change, when you see every Metric on it." },
+  decks: { source: "deck", list: "decks", field: "template", one: "Deck", may: "A Starter Kit takes a deck of your own, when you see every Metric on it." },
   workflows: { source: "workflow", list: "workflows", field: "template", one: "Workflow", may: "It is not a Workflow of this Workspace." },
-  widgets: { source: "widget", list: "widgets", field: "template", one: "Widget", may: "A Pack takes a widget from a dashboard you may change, when you see every Metric on the widget." },
-  savedWidgets: { source: "saved-widget", list: "widgets", field: "template", one: "Widget Template", may: "A Pack takes a Widget Template your team saved, when you see every Metric it was made with." },
+  widgets: { source: "widget", list: "widgets", field: "template", one: "Widget", may: "A Starter Kit takes a widget from a dashboard you may change, when you see every Metric on the widget." },
+  savedWidgets: { source: "saved-widget", list: "widgets", field: "template", one: "Widget Template", may: "A Starter Kit takes a Widget Template your team saved, when you see every Metric it was made with." },
   themes: { source: "theme", list: "themes", field: "theme", one: "Theme", may: "It is not a Theme of this Workspace." },
   metrics: { source: "metric", list: "metrics", field: "metric", one: "Metric", may: "You do not see it." },
 } as const;
@@ -107,7 +107,7 @@ function checkedPick(pick: unknown): Record<PackDraftKind, number[]> {
     }
     return [k, [...new Set(list as number[])]];
   })) as Record<PackDraftKind, number[]>;
-  if (!PACK_DRAFT_KINDS.some((k) => out[k].length)) throw new Refused("Pick at least one thing for the Pack.");
+  if (!PACK_DRAFT_KINDS.some((k) => out[k].length)) throw new Refused("Pick at least one thing for the Starter Kit.");
   return out;
 }
 
@@ -116,7 +116,7 @@ export function parsed(draft: PackDraft, so = "nothing can be taken into it"): D
   const checked = checkPack(draft.document);
   if (!checked.ok) {
     const [p] = checked.problems;
-    throw new Refused(`This draft does not pass the checks of a Pack, so ${so}. ${p.path ? `${p.path}: ` : ""}${p.message}`);
+    throw new Refused(`This draft does not pass the checks of a Starter Kit, so ${so}. ${p.path ? `${p.path}: ` : ""}${p.message}`);
   }
   // The text itself, not what the check answers: what a form does not know stays exactly as it was.
   return JSON.parse(draft.document.replace(/^﻿/, "")) as Doc;
@@ -149,7 +149,7 @@ async function take(actor: Actor, head: { id: string; name: string; version: str
   const wanted = (k: PackDraftKind) => pick[k].filter((id) => {
     const name = options[k].find((o) => o.id === id)?.name;
     if (name === undefined) { leftOut.push({ name: `${KIND[k].one} ${id}`, why: KIND[k].may }); return false; }
-    if (held.has(`${KIND[k].source}:${id}`)) { leftOut.push({ name, why: "It is in the Pack already. Use Take it again to copy it anew." }); return false; }
+    if (held.has(`${KIND[k].source}:${id}`)) { leftOut.push({ name, why: "It is in the Starter Kit already. Use Take it again to copy it anew." }); return false; }
     return true;
   });
 
@@ -216,16 +216,16 @@ async function take(actor: Actor, head: { id: string; name: string; version: str
   }
   // What a Pack cannot hold goes first, and with it whatever is computed from it: a template then suggests neither.
   const out = (id: number, why: string) => { leftOut.push({ name: seen.get(id)!.name, why }); metricIds.delete(id); };
-  for (const id of metricIds) if (seen.get(id)!.total) out(id, "A Total is not in a Pack yet.");
+  for (const id of metricIds) if (seen.get(id)!.total) out(id, "A Total is not in a Starter Kit yet.");
   for (let again = true; again;) {
     again = false;
     for (const id of metricIds) {
       const missing = inputs(seen.get(id)!).some((slug) => { const i = bySlug.get(slug); return !i || (!isHeld(i.id) && !metricIds.has(i.id)); });
-      if (missing) { out(id, "It is computed from Metrics that cannot go into the Pack."); again = true; }
+      if (missing) { out(id, "It is computed from Metrics that cannot go into the Starter Kit."); again = true; }
     }
   }
   const count = (doc?.contents.metrics?.filter((m) => m.key !== without).length ?? 0) + metricIds.size;
-  if (count > PACK_LIMITS.perKind) throw new Refused(`A Pack holds at most ${PACK_LIMITS.perKind} Metrics, and this would make ${count}. Pick fewer things.`);
+  if (count > PACK_LIMITS.perKind) throw new Refused(`A Starter Kit holds at most ${PACK_LIMITS.perKind} Metrics, and this would make ${count}. Pick fewer things.`);
 
   const others = doc ? allEntries(doc).filter((x) => x.key !== without) : [];
   const made = await gatherPack(actor, { ...head, ...(head.logo ? { logo: { data: head.logo } } : { logo: undefined }) }, {
@@ -244,7 +244,7 @@ async function take(actor: Actor, head: { id: string; name: string; version: str
   for (const t of templates) {
     const themeId = t.kind === "deck" ? Number((t.body as { themeId?: unknown }).themeId) : 0;
     if (themeId && !held.has(`theme:${themeId}`) && !Object.values(sources).includes(`theme:${themeId}`)) {
-      leftOut.push({ name: String(t.name), why: "Its Theme is not in the Pack. Add the Theme, then use Take it again on this deck." });
+      leftOut.push({ name: String(t.name), why: "Its Theme is not in the Starter Kit. Add the Theme, then use Take it again on this deck." });
     }
   }
   // A template keeps widgets, words and simple boxes: say so when a deck had more.
@@ -266,7 +266,7 @@ async function take(actor: Actor, head: { id: string; name: string; version: str
   return { pack: made.pack, contents, sources, offered, added, cameAlong, leftOut };
 }
 
-const nothing = (leftOut: ExportResult["leftOut"]) => new Refused(`Nothing could go into the Pack, so nothing was saved. ${leftOut.slice(0, 5).map((l) => `${l.name}: ${l.why}`).join(" ")}`.trim());
+const nothing = (leftOut: ExportResult["leftOut"]) => new Refused(`Nothing could go into the Starter Kit, so nothing was saved. ${leftOut.slice(0, 5).map((l) => `${l.name}: ${l.why}`).join(" ")}`.trim());
 /** A Pack's document as a draft keeps it. */
 export const written = (doc: unknown) => `${JSON.stringify(doc, null, 2)}\n`;
 
@@ -282,7 +282,7 @@ export const slugOf = (name: string) => {
 export async function createPackDraftFromWorkspace(actor: Actor, input: { name: string; pick: PackDraftPick }): Promise<PackDraftTaken> {
   assertMayHaveDrafts(actor);
   const name = typeof input?.name === "string" ? input.name.replace(/\s+/g, " ").trim() : "";
-  if (!name || name.length > PACK_LIMITS.name) throw new Refused(`Give your Pack a name of at most ${PACK_LIMITS.name} characters.`);
+  if (!name || name.length > PACK_LIMITS.name) throw new Refused(`Give your Starter Kit a name of at most ${PACK_LIMITS.name} characters.`);
   const pick = checkedPick(input.pick);
   const head = { id: `unpublished/${slugOf(name)}`, name, version: "1.0.0", summary: PACK_DRAFT_SUMMARY, author: PACK_DRAFT_NO_AUTHOR, license: "CC-BY-4.0" };
   const t = await take(actor, head, null, new Map(), pick, new Map());

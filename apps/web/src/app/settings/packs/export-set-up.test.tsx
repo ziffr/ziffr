@@ -59,7 +59,7 @@ const inTry = async (name: string) => { await act(async () => [...trying().query
 /** The dialog at its second step, "Describe your Pack". */
 async function describing() {
   await act(async () => root.render(<ExportPack options={options} defaultAuthor="Northwind" viewer="me-id" numberStyle="1,234.5" />));
-  await press(/Export as Pack/);
+  await press(/Export as Starter Kit/);
   await type(control(/^Name/), "Weekly sales");
   await type(control(/^Id/), "northwind/sales");
   await act(async () => control(/Salesby week/).click());
@@ -107,7 +107,7 @@ describe("Set-up questions", () => {
     await act(async () => control(/Ask for a target for “Revenue”/).click());
     const spans = (name: string) => [...control(new RegExp(`One answer for ${name}`)).querySelectorAll("option")].map((o) => o.getAttribute("value"));
     expect([spans("Sales"), spans("Revenue")]).toEqual([["month", "quarter", "year"], ["year"]]);
-    expect(text()).toContain("At most 3 in a Pack; 2 chosen.");
+    expect(text()).toContain("At most 3 in a Starter Kit; 2 chosen.");
   });
 
   it("show what the core refused at its field, focus it and download nothing", async () => {
@@ -115,7 +115,7 @@ describe("Set-up questions", () => {
     actions.checkPackDescription.mockResolvedValue({ guide: [], numbers: [], setUp: [{ field: "happens.0", message: "must not be empty." }, { field: "line", message: "must be plain text, without markup or web addresses." }] });
     await describing();
     await type(control(/^In one sentence/), "<b>");
-    await press(/Download Pack/);
+    await press(/Download Starter Kit/);
     expect(actions.checkPackDescription.mock.calls[0][2]).toEqual({ choice: { metrics: [1] }, setUp: { line: "<b>" } });
     expect(text()).toContain("This field must be plain text, without markup or web addresses.");
     expect(document.activeElement).toBe(control(/^In one sentence/));
@@ -137,7 +137,7 @@ describe("Try it", () => {
     expect(actions.tryAsPack).toHaveBeenCalledTimes(1);
     expect(actions.tryAsPack.mock.calls[0][3]).toMatchObject({ setUp: { line: "Your week of sales." } });
     expect(headings()).toEqual(["Weekly sales"]);
-    expect(text()).toContain("A try of your Pack, with made-up people. Nothing is saved, made or sent.");
+    expect(text()).toContain("A try of your Starter Kit, with made-up people. Nothing is saved, made or sent.");
     expect(document.querySelector('[data-testid="dashboard-drawing"]')).not.toBeNull();
     // No way out of the try leaves the page.
     expect(trying().querySelector("a[href]")).toBeNull();

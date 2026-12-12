@@ -318,7 +318,7 @@ describe("createDerivedMetric", () => {
     await setMetricFormula(as, changed.id, "{mine} * 4");
     // A Pack's or the seed's: no such note in its history.
     const old = await w.metric(sara, { name: "Old", slug: "old", formula: "{mine} * 5", sources: [] });
-    await db().from("versions").insert({ object_type: "metric", object_id: old.id, version: 1, snapshot: {}, author_id: sara, message: "Made a Derived Metric from its Pack's entry", workspace_id: w.id });
+    await db().from("versions").insert({ object_type: "metric", object_id: old.id, version: 1, snapshot: {}, author_id: sara, message: "Made a Derived Metric from its Starter Kit's entry", workspace_id: w.id });
     const flag = async (id: number) => (await db().from("metrics").select("inputs_checked").eq("id", id).single()).data!.inputs_checked;
     expect([await flag(made.id), await flag(changed.id), await flag(old.id)]).toEqual([true, true, false]);
     // As if they were made before the column existed.
@@ -329,7 +329,7 @@ describe("createDerivedMetric", () => {
     expect([await flag(made.id), await flag(changed.id), await flag(old.id)]).toEqual([true, true, false]);
   });
 
-  it("leaves Derived Metrics made before this rule (a Pack's, the demo's) as they were", async () => {
+  it("leaves Derived Metrics made before this rule (a Starter Kit's, the demo's) as they were", async () => {
     const { w, sara } = await setup();
     const lena = await w.person("member");
     const x = await w.metric(lena, { name: "Hours", slug: "hours" });

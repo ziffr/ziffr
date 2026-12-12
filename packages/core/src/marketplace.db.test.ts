@@ -132,8 +132,8 @@ describe("the Marketplace connection", () => {
     expect(await told()).toEqual([{ installId: id, reason: "It copied another Pack." }]);
     // No update is offered for it, though the answer names one, and none can be taken.
     expect(await marketplaceUpdates(w.actor(ann))).toEqual([]);
-    await expect(updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true })).rejects.toThrow("withdrew this Pack");
-    await expect(installFromMarketplace(other.actor(zoe), PACK_ID, "1.3.0", { assistantTexts: true })).rejects.toThrow("withdrew this Pack");
+    await expect(updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true })).rejects.toThrow("withdrew this Starter Kit");
+    await expect(installFromMarketplace(other.actor(zoe), PACK_ID, "1.3.0", { assistantTexts: true })).rejects.toThrow("withdrew this Starter Kit");
     expect(await marketplaceWithdrawals(w.actor(mia, "member"))).toHaveLength(1);
     expect(await marketplaceWithdrawals(w.actor(gus, "guest"))).toEqual([]);
     expect(await marketplaceWithdrawals(other.actor(zoe))).toEqual([]);
@@ -177,7 +177,7 @@ describe("the Marketplace connection", () => {
     const update = { updates: [{ id: PACK_ID, version: "1.3.0" }] };
     await ask({ withdrawals: [keys.withdraws(PACK_ID, 50)] });
     expect(await told()).toEqual([id]);
-    await expect(readMarketplacePack(w.actor(ann), PACK_ID, "1.2.0")).rejects.toThrow("withdrew this Pack");
+    await expect(readMarketplacePack(w.actor(ann), PACK_ID, "1.2.0")).rejects.toThrow("withdrew this Starter Kit");
     // Once the revocation is known, with any answer, the kept statement counts no more, in each of the three places.
     answers["GET /v1/packs/ziffr/saas-metrics/versions/1.3.0"] = () => ({ status: 200, body: JSON.stringify({ ...reserve.version(V130), revocations: [reserve.revokes(keys.id)] }) });
     await db().from("marketplace_revoked_keys").upsert({ key_id: keys.id, revoked_by: reserve.id, signed_at: "2026-11-26T09:00:00Z" });
@@ -192,7 +192,7 @@ describe("the Marketplace connection", () => {
     await ask({ ...update, withdrawals: [reserve.withdraws(PACK_ID, 20)] });
     expect(await told()).toEqual([id]);
     expect(await marketplaceUpdates(w.actor(ann))).toEqual([]);
-    await expect(updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true })).rejects.toThrow("withdrew this Pack");
+    await expect(updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true })).rejects.toThrow("withdrew this Starter Kit");
     await ask({ withdrawals: [reserve.withdraws(PACK_ID, 21, { state: "restored" })] });
     expect(await told()).toEqual([]);
     await updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true });
@@ -262,7 +262,7 @@ describe("the Marketplace connection", () => {
       ["a file with half a character", () => ({ status: 200, body: JSON.stringify(keys.version(V120, {})).replace('"file":"{', '"file":"\\ud800{') }), "does not take"],
       ["a statement about another id", () => ({ status: 200, body: JSON.stringify(keys.version(V120, { id: "ziffr/other" })) }), "other than the one it signed"],
       ["a statement about another version", () => ({ status: 200, body: JSON.stringify(keys.version(V120, { version: "1.3.0" })) }), "other than the one it signed"],
-      ["another version, rightly signed", () => ({ status: 200, body: JSON.stringify(keys.version(V130)) }), "another Pack"],
+      ["another version, rightly signed", () => ({ status: 200, body: JSON.stringify(keys.version(V130)) }), "another Starter Kit"],
       ["too big", () => ({ status: 200, body: "", tooBig: true }), "more than Ziffr takes"],
       ["not JSON", () => ({ status: 200, body: "<html>" }), "cannot read"],
       ["an error", () => ({ status: 500, body: "{}" }), "cannot be reached"],

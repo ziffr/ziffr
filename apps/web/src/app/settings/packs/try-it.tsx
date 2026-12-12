@@ -71,7 +71,7 @@ export function TryIt({ made, viewer, numberStyle, onClose, back = "Back to the 
   const actions = useMemo(() => ({ check: async (choices: StartChoices) => planStart(made.declarations, ROOM, choices, PEOPLE) }), [made]);
   const setsUp = startSteps(made.declarations, ROOM).some((s) => s.step === "preview" && s.setsUp);
   const tryOut: PackFlowTry = {
-    notice: "A try of your Pack, with made-up people. Nothing is saved, made or sent.",
+    notice: "A try of your Starter Kit, with made-up people. Nothing is saved, made or sent.",
     onClose,
     end: (choices: StartChoices) => <TryEnd plan={planStart(made.declarations, ROOM, choices, PEOPLE)} data={data} back={back} onAgain={() => setRound((n) => n + 1)} onClose={onClose} />,
   };
@@ -83,12 +83,12 @@ export function TryIt({ made, viewer, numberStyle, onClose, back = "Back to the 
         onFocus={(e) => { if (e.target.tagName === "H1") e.currentTarget.scrollTop = 0; }}
       >
         <DialogTitle className="sr-only">Try it: {made.pack.name}</DialogTitle>
-        <DialogDescription className="sr-only">The set-up as whoever gets this Pack sees it, with made-up people. Nothing is saved, made or sent.</DialogDescription>
+        <DialogDescription className="sr-only">The set-up as whoever gets this Starter Kit sees it, with made-up people. Nothing is saved, made or sent.</DialogDescription>
         {setsUp
           ? <PackFlow key={round} data={data} actions={actions} keep={null} tryOut={tryOut} />
           : (
             <div className="mx-auto w-full max-w-xl space-y-5 px-4 py-12">
-              <ScreenHeading title="There are no questions to try">This Pack has no dashboard, deck or Workflow, so nothing is asked: whoever gets it adds it to their Workspace.</ScreenHeading>
+              <ScreenHeading title="There are no questions to try">This Starter Kit has no dashboard, deck or Workflow, so nothing is asked: whoever gets it adds it to their Workspace.</ScreenHeading>
               <Button type="button" className={`${PHONE_BUTTON} sm:px-6`} onClick={onClose}>{back}</Button>
             </div>
           )}

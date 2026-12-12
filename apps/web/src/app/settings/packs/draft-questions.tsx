@@ -51,12 +51,12 @@ export function DraftQuestions({ draft, viewer, numberStyle }: { draft: PackDraf
         <details className="rounded-[var(--radius-control)] bg-muted px-3">
           <summary className="cursor-pointer py-3 font-medium">Roles and lists are added in the draft’s file</summary>
           <div className="space-y-2 pb-3">
-          <p>This Pack has no roles, such as who approves a number, and no lists, such as your shops. You add them in the file: download it, change it and upload it again. <a href={ADD_A_ROLE} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center underline md:min-h-0">Add a role<span className="sr-only"> (opens in a new tab)</span></a></p>
+          <p>This Starter Kit has no roles, such as who approves a number, and no lists, such as your shops. You add them in the file: download it, change it and upload it again. <a href={ADD_A_ROLE} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center underline md:min-h-0">Add a role<span className="sr-only"> (opens in a new tab)</span></a></p>
           <div className="space-y-2"><DraftFile id={draft.id} name={draft.tried.pack.name} fromGithub={draft.fromGithub} disabled={pending}>{null}</DraftFile></div>
           </div>
         </details>
       )}
-      <p>Whoever sets your Pack up answers these, so that it fits their own team.</p>
+      <p>Whoever sets your Starter Kit up answers these, so that it fits their own team.</p>
       <form id="set-up" ref={form} noValidate className="phone-fields space-y-5" onSubmit={(e) => { e.preventDefault(); save(stepPath(draft.id, 4)); }}>
         <PackSetUpFields state={state} setState={setState} />
         {state.setUpProblems.length > 0 && (
@@ -73,7 +73,7 @@ export function DraftQuestions({ draft, viewer, numberStyle }: { draft: PackDraf
       </form>
       <section aria-labelledby="installer-screens" className="space-y-2">
         <h2 id="installer-screens" className="font-medium">The installer&rsquo;s screens</h2>
-        <p className="text-muted-foreground">Walk through what whoever gets your Pack sees, with made-up people. It shows what is saved. Nothing is made or sent.</p>
+        <p className="text-muted-foreground">Walk through what whoever gets your Starter Kit sees, with made-up people. It shows what is saved. Nothing is made or sent.</p>
         <Button type="button" variant="outline" className={TEXT_BUTTON} onClick={() => setTrying(true)}><Play aria-hidden /> Try it</Button>
       </section>
       {trying && <TryIt made={draft.tried} viewer={viewer} numberStyle={numberStyle} back="Back to the questions" onClose={() => setTrying(false)} />}

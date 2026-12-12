@@ -29,7 +29,7 @@ function Row({ id, label, hint, children }: { id: string; label: string; hint: s
 
 function FunctionRow({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled: boolean }) {
   return (
-    <Row id="about-function" label="What do you do here?" hint="So we can suggest Packs and who is asked for what. Only you and this Workspace's Owners and Admins see it.">
+    <Row id="about-function" label="What do you do here?" hint="So we can suggest Starter Kits and who is asked for what. Only you and this Workspace's Owners and Admins see it.">
       <NativeSelect id="about-function" aria-describedby="about-function-hint" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className="w-full">
         <option value="">{SKIP}</option>
         {BUSINESS_FUNCTIONS.map((k) => <option key={k} value={k}>{BUSINESS_FUNCTION_LABELS[k]}</option>)}

@@ -55,10 +55,10 @@ describe("publishing against the stand-in Marketplace", () => {
     expect(ask(marketplace, statusKey, sent)).toMatchObject({ status: { state: "waiting-for-signer", id: "someone/shop" }, file: named });
 
     const moves: StandInMove[] = [
-      { state: "held", reasons: ["The first Pack of a new creator."] },
-      { state: "refused", findings: [{ path: "contents", message: "Holds the same as another Pack." }] },
+      { state: "held", reasons: ["The first Starter Kit of a new creator."] },
+      { state: "refused", findings: [{ path: "contents", message: "Holds the same as another Starter Kit." }] },
       { state: "published" },
-      { state: "withdrawn", reason: "It copied another Pack." },
+      { state: "withdrawn", reason: "It copied another Starter Kit." },
     ];
     for (const move of moves) {
       marketplace.move(statusKey, move);
@@ -70,7 +70,7 @@ describe("publishing against the stand-in Marketplace", () => {
     expect(ask(marketplace, statusKey, sent).status).toEqual({ state: "expired" });
   });
 
-  it("makes Ziffr's own Packs wait for their release", () => {
+  it("makes Ziffr's own Starter Kits wait for their release", () => {
     const marketplace = marketplaceStandIn({ handle: "ziffr" });
     const sent = file("ziffr/shop");
     const { statusKey, browser } = publish(marketplace, sent);
@@ -159,7 +159,7 @@ describe("the stand-in's list (spec 0072)", () => {
   const ids = (listed: MarketplaceListing[]) => listed.map((l) => l.id);
   const tagged = { tags: ["Retail"], ziffr: ">=0.22" };
 
-  it("names each Pack in the newest version the asker can read", () => {
+  it("names each Starter Kit in the newest version the asker can read", () => {
     const { marketplace, add } = stocked();
     add("a/shop");
     add("a/shop", { version: "1.1.0", ...tagged });
@@ -174,7 +174,7 @@ describe("the stand-in's list (spec 0072)", () => {
     expect(list(marketplace, { ziffr: "0.22.0" }).map((l) => l.version)).toEqual(["1.0.0", "1.0.0"]);
   });
 
-  it("leaves out Packs that name other values, and lists those naming nothing after the others", () => {
+  it("leaves out Starter Kits that name other values, and lists those naming nothing after the others", () => {
     const { marketplace, add } = stocked();
     const forWhom = (audience: object) => ({ audience, ziffr: ">=0.22" });
     add("a/both", forWhom({ industries: ["saas"], functions: ["sales"] }));
@@ -184,7 +184,7 @@ describe("the stand-in's list (spec 0072)", () => {
     expect(ids(list(marketplace, { ziffr: "0.22.0", industry: "saas", function: "sales" }))).toEqual(["a/both", "a/one", "a/none"]);
   });
 
-  it("matches words and one Pack Tag, and answers only First Steps' sets when asked", () => {
+  it("matches words and one Starter Kit Tag, and answers only First Steps' sets when asked", () => {
     const { marketplace, add } = stocked();
     add("a/tagged", tagged, { firstSteps: true, topics: ["money"] });
     add("a/plain", { summary: "Retail numbers." });
@@ -196,7 +196,7 @@ describe("the stand-in's list (spec 0072)", () => {
     expect(marketplace.answer("v1/packs?tag=aa&tag=bb").status).toBe(400);
   });
 
-  it("sends a description only for a Pack whose description the moderator replaced", () => {
+  it("sends a description only for a Starter Kit whose description the moderator replaced", () => {
     const { marketplace, add } = stocked();
     add("a/kept");
     add("a/replaced");
@@ -204,7 +204,7 @@ describe("the stand-in's list (spec 0072)", () => {
     expect(list(marketplace).map((l) => [l.id, l.description, l.summary])).toEqual([["a/replaced", "Orders, week by week.", "Orders and revenue."], ["a/kept", undefined, "Orders and revenue."]]);
   });
 
-  it("holds every Featured Pack in the list without a search, and never a withdrawn one", () => {
+  it("holds every Featured Starter Kit in the list without a search, and never a withdrawn one", () => {
     const { marketplace, add } = stocked();
     for (let i = 0; i < 52; i++) add(`a/p${i}`);
     marketplace.feature("a/p0", 1, "A good start.");

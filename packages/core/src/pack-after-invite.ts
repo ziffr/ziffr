@@ -214,7 +214,7 @@ async function inviteOne(actor: Actor, who: PackInvitee, email: string, transpor
     return { ...one, state: "link", words: `${(data?.email_error as string | null) ?? "Not emailed."} Send them this link.`, link: linkTo(`/invite/${made.token}`) };
   } catch (e) {
     const why = wordsForPeople(e);
-    if (!why) console.error("An invitation from a Pack's set-up failed:", e);
+    if (!why) console.error("An invitation from a Starter Kit's set-up failed:", e);
     return { ...one, state: "refused", words: why ?? "Not invited: something unexpected happened. Try again." };
   }
 }

@@ -36,7 +36,7 @@ export function ProvidersTask({ view, save, inviteHref, done }: Props) {
   const [result, setResult] = useState<PackProvidersSet | null>(null);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
-  const back = <a href={done} className={cn(buttonVariants({ variant: "outline" }), PHONE_BUTTON)}>Back to Packs</a>;
+  const back = <a href={done} className={cn(buttonVariants({ variant: "outline" }), PHONE_BUTTON)}>Back to Starter Kits</a>;
 
   if (result) {
     return (

@@ -63,10 +63,10 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); document.body.innerHTML = ""; window.history.replaceState(null, "", "/settings/packs"); });
 
 describe("the views each person gets", () => {
-  it("opens Find a Pack for an Owner, with Installed counted and what needs a look said", async () => {
+  it("opens Find a Starter Kit for an Owner, with Installed counted and what needs a look said", async () => {
     await show({ ...owner, drafts: [draft], marketplace: { reachable: true, packs: [], full: false, suggested: [] }, updates: [{ installId: 7, version: "1.6.0" }], withdrawn: [{ installId: 7, reason: "Broken." }] });
-    expect(tabs()).toEqual(["Find a Pack", "Installed (1)", "My Packs (1)"]);
-    expect(selected()).toBe("Find a Pack");
+    expect(tabs()).toEqual(["Find a Starter Kit", "Installed (1)", "My Starter Kits (1)"]);
+    expect(selected()).toBe("Find a Starter Kit");
     expect(host.textContent).toContain("The Marketplace search");
     expect(host.textContent).toContain("Sports club was withdrawn from the Marketplace: Broken.");
     expect(host.textContent).toContain("Sports club: version 1.6.0 is on the Marketplace.");
@@ -77,28 +77,28 @@ describe("the views each person gets", () => {
     expect(offered()).toContain("Version 1.6.0 on the Marketplace…");
   });
 
-  it("leaves My Packs out where it is not switched on", async () => {
+  it("leaves My Starter Kits out where it is not switched on", async () => {
     await show(owner);
-    expect(tabs()).toEqual(["Find a Pack", "Installed (1)"]);
+    expect(tabs()).toEqual(["Find a Starter Kit", "Installed (1)"]);
   });
 
-  it("gives a Member with Pack Drafts Installed and My Packs, and never Find a Pack", async () => {
+  it("gives a Member with Starter Kit Drafts Installed and My Starter Kits, and never Find a Starter Kit", async () => {
     await show({ ...member, drafts: [], view: "find" });
-    expect(tabs()).toEqual(["Installed (1)", "My Packs (0)"]);
+    expect(tabs()).toEqual(["Installed (1)", "My Starter Kits (0)"]);
     expect(selected()).toBe("Installed (1)");
     expect(host.textContent).not.toContain("The Marketplace search");
   });
 
   it("opens the view the address names", async () => {
     await show({ ...owner, drafts: [draft], view: "mine" });
-    expect(selected()).toBe("My Packs (1)");
+    expect(selected()).toBe("My Starter Kits (1)");
   });
 
   it.each([
-    ["a Member without Pack Drafts", member, [pack], "Sports club"],
-    ["the demo", { ...member, demo: true }, [pack], "The demo installs no Packs"],
-    ["a Guest", { ...member, guest: true }, [], "Guests do not see the Workspace’s Packs."],
-  ])("shows %s the installed Packs only", async (_who, who, installed, words) => {
+    ["a Member without Starter Kit Drafts", member, [pack], "Sports club"],
+    ["the demo", { ...member, demo: true }, [pack], "The demo installs no Starter Kits"],
+    ["a Guest", { ...member, guest: true }, [], "Guests do not see the Workspace’s Starter Kits."],
+  ])("shows %s the installed Starter Kits only", async (_who, who, installed, words) => {
     await show({ ...who, installed });
     expect(tabs()).toEqual([]);
     expect(host.textContent).toContain(words);
@@ -106,7 +106,7 @@ describe("the views each person gets", () => {
   });
 });
 
-describe("an installed Pack's row", () => {
+describe("an installed Starter Kit's row", () => {
   const row = () => host.querySelector('ul[aria-label="Installed in this Workspace"] > li')!;
 
   it("shows an Owner one main action and keeps the rest under its menu", async () => {
@@ -119,7 +119,7 @@ describe("an installed Pack's row", () => {
     await press("More for Sports club");
     expect(more.getAttribute("aria-expanded")).toBe("true");
     for (const name of ["What it added: Sports club", "Read its guide: Sports club", "Choose who provides them: Sports club", "Choose parts yourself", "Add a team",
-      "Fill with made-up numbers", "Its page", "Update Sports club from a file…", "Report this Pack, Sports club, on the Marketplace (opens a new tab)", "Uninstall Sports club…"]) expect(offered(row())).toContain(name);
+      "Fill with made-up numbers", "Its page", "Update Sports club from a file…", "Report this Starter Kit, Sports club, on the Marketplace (opens a new tab)", "Uninstall Sports club…"]) expect(offered(row())).toContain(name);
     await press("What it added: Sports club");
     expect(row().textContent).toContain("Installed 1 Nov 2026 by Ada. License: MIT.");
     expect(row().textContent).toContain("Club board");
@@ -141,10 +141,10 @@ describe("an installed Pack's row", () => {
   });
 });
 
-describe("My Packs", () => {
+describe("My Starter Kits", () => {
   it("finishes publishing as the main action and keeps the rest under the menu", async () => {
     await show({ ...member, drafts: [draft], publishing: true, view: "mine" });
-    const row = host.querySelector('section[aria-label="My Packs"] li')!;
+    const row = host.querySelector('section[aria-label="My Starter Kits"] li')!;
     expect(row.textContent).toContain("Waiting for you");
     expect(offered(row)).toEqual(["Finish publishing Bakery", "More for Bakery"]);
     expect(control("Finish publishing Bakery").getAttribute("href")).toBe(stepPath("d1", 5));
@@ -154,12 +154,12 @@ describe("My Packs", () => {
     expect(actions.removePackDraft).not.toHaveBeenCalled();
     await press("Delete draft");
     expect(actions.removePackDraft).toHaveBeenCalledWith("d1");
-    expect(host.textContent).toContain("No Pack Draft yet.");
+    expect(host.textContent).toContain("No Starter Kit Draft yet.");
   });
 
-  it("updates a published draft, and offers Create a Pack and Import together", async () => {
+  it("updates a published draft, and offers Create a Starter Kit and Import together", async () => {
     await show({ ...member, drafts: [{ ...draft, published: true, publish: null, fromGithub: false }], view: "mine" });
-    expect(offered()).toEqual(expect.arrayContaining(["Import", "Create a Pack", "Update Bakery", "More for Bakery"]));
+    expect(offered()).toEqual(expect.arrayContaining(["Import", "Create a Starter Kit", "Update Bakery", "More for Bakery"]));
     expect(offered()).not.toContain("From a JSON file");
     await press("Import");
     expect(offered()).toEqual(expect.arrayContaining(["From a JSON file", "From GitHub"]));

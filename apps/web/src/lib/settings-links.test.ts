@@ -53,10 +53,10 @@ describe("the sidebar's Workspace tree and Settings list", () => {
       const inSidebar = packsInSidebar(role, flags);
       const tree = workspaceTree(role, inSidebar).map((l) => l.label);
       const settings = settingsGroups(role, inSidebar).flatMap((g) => g.links.map((l) => l.href));
-      expect(tree.includes("Packs"), `${name}: Workspace group`).toBe(inSidebar);
+      expect(tree.includes("Starter Kits"), `${name}: Workspace group`).toBe(inSidebar);
       // Plan and billing is under the person's name, not in the Workspace's trees.
       expect(tree.join(), `${name}: no Plan row`).not.toContain("Plan");
-      if (inSidebar) expect(tree.slice(-2), name).toEqual(["Packs", "Settings"]);
+      if (inSidebar) expect(tree.slice(-2), name).toEqual(["Starter Kits", "Settings"]);
       // Nobody loses a way in: the sidebar row or the Settings entry, never both, never neither (Guests have neither).
       expect(settings.includes("/settings/packs"), `${name}: Settings list`).toBe(role !== "guest" && !inSidebar);
     }

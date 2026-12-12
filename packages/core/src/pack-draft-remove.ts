@@ -57,7 +57,7 @@ async function removed(actor: Actor, draftId: string, key: string) {
   const doc = parsed(draft, "nothing can be removed from it");
   const all = new Map<string, Listed>(Object.entries(doc.contents).flatMap(([list, entries]) => (entries ?? []).map((entry) => [`${list}/${entry.key}`, { list, entry }] as const)));
   const target = [...all].find(([, x]) => x.entry.key === key);
-  if (!target) throw new Refused("It is not in the Pack any more. Load the page again.");
+  if (!target) throw new Refused("It is not in the Starter Kit any more. Load the page again.");
   const [id, item] = target;
   const name = nameOf(item.entry);
   const users = [...all].filter(([other, x]) => other !== id && needs(x).includes(id)).map(([, x]) => called(x));
@@ -68,7 +68,7 @@ async function removed(actor: Actor, draftId: string, key: string) {
   const others = [...all.keys()].filter((x) => x !== id && !along.includes(x));
   const kept = reached([...others, ...(doc.feeds ?? []).flatMap((f) => f.fills.map((k) => `metrics/${k}`))], all);
   const gone = new Set([id, ...along.filter((x) => !kept.has(x))]);
-  if (gone.size === all.size) throw new Refused(`“${name}” is all the Pack holds, and a Pack holds at least one thing, so nothing was changed. Add another thing first, or delete the draft under My Packs.`);
+  if (gone.size === all.size) throw new Refused(`“${name}” is all the Starter Kit holds, and a Starter Kit holds at least one thing, so nothing was changed. Add another thing first, or delete the draft under My Starter Kits.`);
 
   for (const [list, entries] of Object.entries(doc.contents)) {
     const rest = (entries ?? []).filter((e) => !gone.has(`${list}/${e.key}`));

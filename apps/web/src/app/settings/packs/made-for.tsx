@@ -31,7 +31,7 @@ export function MadeFor({ id, madeFor }: { id: string; madeFor: PackDraftMadeFor
   return (
     <fieldset disabled={pending} className="space-y-1">
       <legend className="font-medium">Made for</legend>
-      <p className="text-muted-foreground">Whoever installs your Pack reads this as your statement. Changing what is in the Pack, its guide or its set-up clears the tick.</p>
+      <p className="text-muted-foreground">Whoever installs your Starter Kit reads this as your statement. Changing what is in the Starter Kit, its guide or its set-up clears the tick.</p>
       <div className="flex flex-wrap gap-x-5">
         <RadioGroup aria-label="Made for" name={name} value={CHOICES.find((c) => madeFor.sizes.join() === c.sizes.join())?.label ?? ""} onValueChange={(v) => save(CHOICES.find((c) => c.label === v)!.sizes, false)} className="flex w-auto flex-wrap gap-x-5 gap-y-0">
           {CHOICES.map((c) => (

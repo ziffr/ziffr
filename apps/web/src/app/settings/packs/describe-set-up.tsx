@@ -123,7 +123,7 @@ export function PackSetUpFields<S extends SetUpState>({ state, setState }: Props
     <section aria-labelledby={title} className="space-y-4">
       <div>
         <h3 id={title} className="font-medium">Set-up questions</h3>
-        <p className="text-xs text-muted-foreground">Whoever gets your Pack answers a few questions, one on each screen, before anything is made. Write as you would ask a colleague. All of it is optional: where you write nothing, Ziffr uses its own words. Anyone who gets the file reads what you write, so leave out names and email addresses. A Pack with any of this needs a newer Ziffr.</p>
+        <p className="text-xs text-muted-foreground">Whoever gets your Starter Kit answers a few questions, one on each screen, before anything is made. Write as you would ask a colleague. All of it is optional: where you write nothing, Ziffr uses its own words. Anyone who gets the file reads what you write, so leave out names and email addresses. A Starter Kit with any of this needs a newer Ziffr.</p>
       </div>
       {state.setUps.map((o) => (
         <div key={o.installId} className="flex flex-wrap items-center gap-2 rounded-[var(--radius-control)] bg-muted p-2.5 text-xs">
@@ -136,7 +136,7 @@ export function PackSetUpFields<S extends SetUpState>({ state, setState }: Props
           <h4 className="text-xs font-semibold">The first screen</h4>
           <p className="text-xs text-muted-foreground">If you write any of these, write the sentence and at least one line of what happens.</p>
         </div>
-        <Words field="line" label="In one sentence, what does this Pack do for them?" max={L.line} value={setUp.line} example="A weekly sales meeting, prepared for you." problems={problems}
+        <Words field="line" label="In one sentence, what does this Starter Kit do for them?" max={L.line} value={setUp.line} example="A weekly sales meeting, prepared for you." problems={problems}
           onChange={(line) => edit((was) => ({ ...was, line }), "line")} />
         <ListFields name="happens" legend="What happens once it is set up?" most={L.happens} example="Monday: your team is asked for its figures" state={state} edit={edit} />
         <ListFields name="needs" legend="What should they have ready?" most={L.needs} example="Last quarter's figures" state={state} edit={edit} />
@@ -161,7 +161,7 @@ export function PackSetUpFields<S extends SetUpState>({ state, setState }: Props
       {state.numbers.length > 0 && (
         <div>
           <h4 className="text-xs font-semibold">Ask a number at set-up</h4>
-          <p className="mb-2 text-xs text-muted-foreground">The number they type becomes the Metric&rsquo;s target for every period in the time you choose. It is written as typed, not divided. At most {L.asks} in a Pack; {asked} chosen.</p>
+          <p className="mb-2 text-xs text-muted-foreground">The number they type becomes the Metric&rsquo;s target for every period in the time you choose. It is written as typed, not divided. At most {L.asks} in a Starter Kit; {asked} chosen.</p>
           <ul className="space-y-1">{state.numbers.map((n) => <Ask key={n.ref} number={n} state={state} edit={edit} />)}</ul>
         </div>
       )}

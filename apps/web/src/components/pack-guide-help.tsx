@@ -29,8 +29,8 @@ export function usePackGuides(): InstalledGuideEntry[] {
 export function PackGuideList({ entries, onOpen }: { entries: InstalledGuideEntry[]; onOpen: (installId: number) => void }) {
   if (!entries.length) return null;
   return (
-    <section aria-label="Guides from your Packs" className="rounded-[var(--radius-control)] border border-input p-3 [overflow-wrap:anywhere]">
-      <h3 className="font-semibold">Guides from your Packs</h3>
+    <section aria-label="Guides from your Starter Kits" className="rounded-[var(--radius-control)] border border-input p-3 [overflow-wrap:anywhere]">
+      <h3 className="font-semibold">Guides from your Starter Kits</h3>
       <ul className="mt-1 flex flex-col">
         {entries.map((e) => (
           <li key={e.installId}>
@@ -61,7 +61,7 @@ export function PackGuidePage({ installId, onBack }: { installId: number; onBack
       {onBack && <Button variant="ghost" size="sm" className="-ml-2 w-fit" onClick={onBack} autoFocus><ArrowLeft aria-hidden /> Back</Button>}
       {!state && <p role="status" className="text-muted-foreground">Loading the guide…</p>}
       {state && "error" in state && <p role="alert" className="text-muted-foreground">{state.error}</p>}
-      {state && "guide" in state && !state.guide && <p className="text-muted-foreground">There is nothing to read about this Pack, or you do not see it.</p>}
+      {state && "guide" in state && !state.guide && <p className="text-muted-foreground">There is nothing to read about this Starter Kit, or you do not see it.</p>}
       {state && "guide" in state && state.guide && (
         <>
           <h3 className="text-base font-semibold [overflow-wrap:anywhere]">{state.guide.name} <span className="fig text-sm font-normal text-muted-foreground">{state.guide.version}</span></h3>
@@ -76,7 +76,7 @@ export function PackGuidePage({ installId, onBack }: { installId: number; onBack
 /** Opens Help in the side panel at one installed Pack's guide. */
 function useOpenPackGuide(): (installId: number) => void {
   const panel = useSlideOver();
-  return (installId) => panel.open({ title: "Help", description: "What an installed Pack says of itself.", widthToggle: true, content: <PackGuidePage key={installId} installId={installId} /> });
+  return (installId) => panel.open({ title: "Help", description: "What an installed Starter Kit says of itself.", widthToggle: true, content: <PackGuidePage key={installId} installId={installId} /> });
 }
 
 /** Says that a Pack is installed and, when it brought a guide, offers to read it right away. */

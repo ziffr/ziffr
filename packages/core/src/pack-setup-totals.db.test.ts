@@ -157,7 +157,7 @@ describe("adding a line to a Set up with a Total", () => {
     const t = await setUp();
     const { data } = await db().from("catalog_metrics").select("id, pack_key").eq("workspace_id", t.w.id).in("pack_key", ["commit", "team-commit"]);
     const res = await exportPack(t.by, { id: "sales/copy", name: "Copy", version: "1.0.0", summary: "A copy.", author: "Sales", license: "CC-BY-4.0" }, { catalog: (data ?? []).map((r) => Number(r.id)) });
-    expect(res.leftOut).toContainEqual({ name: "Team commit", why: "A Total is not in a Pack yet." });
+    expect(res.leftOut).toContainEqual({ name: "Team commit", why: "A Total is not in a Starter Kit yet." });
     expect(res.text).not.toMatch(/Team commit|"total"/);
   });
 

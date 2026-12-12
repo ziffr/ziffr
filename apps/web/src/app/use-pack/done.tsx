@@ -125,7 +125,7 @@ export function DoneScreen({ result, declarations, feeds, addedPeople, invites, 
         )}
         <Lines title="Good to know" items={[
           ...result.held.map((h) => (h.approves ? `You approve until ${h.for.name} has joined.` : `You are ${h.name} until ${h.for.name} has joined.`)),
-          ...(invites && result.held.some((h) => h.approves) ? ["After they joined, use “Change who approves” on the Packs page."] : []),
+          ...(invites && result.held.some((h) => h.approves) ? ["After they joined, use “Change who approves” on the Starter Kits page."] : []),
           ...(result.targets ? [`Targets are set for ${count(result.targets)}.`] : []),
           ...(addedPeople && result.dashboards.length ? ["Share the dashboard with new people once they have joined."] : []),
           ...(!invites && result.needsFirstValue && result.invite.length ? ["Your colleagues can be invited once you have sent one value yourself."] : []),
@@ -136,7 +136,7 @@ export function DoneScreen({ result, declarations, feeds, addedPeople, invites, 
             <h2 className="text-sm font-medium text-muted-foreground">Connect your system</h2>
             <p>{namesWords(fromSystem.map((m) => m.name))}: typed by hand until your system sends them. Once it is connected, remove the people from those Metrics.</p>
             <FillFromN8n metrics={fromSystem} feeds={feeds} templates={result.templates} />
-            {result.templates.length === 0 && <p className="text-muted-foreground">This Pack has no ready template for it.</p>}
+            {result.templates.length === 0 && <p className="text-muted-foreground">This Starter Kit has no ready template for it.</p>}
           </section>
         )}
         {(boards.length > 0 || decks.length > 0) && (

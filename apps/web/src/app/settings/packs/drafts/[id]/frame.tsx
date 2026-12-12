@@ -33,7 +33,7 @@ export async function readOrSay<T>(read: Promise<T>): Promise<{ read: T; says?: 
 /** A draft's page that cannot be shown, with the reason. */
 export function DraftRefused({ says }: { says: string }) {
   return (
-    <ListPage title="Pack Draft" trail={<PacksTrail page="Pack Draft" />}>
+    <ListPage title="Starter Kit Draft" trail={<PacksTrail page="Starter Kit Draft" />}>
       <p role="alert" className="text-sm [overflow-wrap:anywhere]">{says}</p>
     </ListPage>
   );
@@ -43,7 +43,7 @@ export function DraftRefused({ says }: { says: string }) {
  * itself. `says` replaces the step's own words; `stay` leaves out every way off the page. */
 export function DraftFrame({ id, name, step, says = STEP_SAYS[step], stay, children }: { id: string; name: string; step: DraftStep; says?: StepSays; stay?: boolean; children: React.ReactNode }) {
   return (
-    <ListPage title={name} sub="A Pack Draft. Only you see it." trail={stay ? undefined : <PacksTrail page={name} />}>
+    <ListPage title={name} sub="A Starter Kit Draft. Only you see it." trail={stay ? undefined : <PacksTrail page={name} />}>
       <DesktopOnly path={stepPath(id, step)} />
       <DraftSteps id={id} step={step} stay={stay} />
       <div className="mb-5 max-w-2xl space-y-1 [overflow-wrap:anywhere]">

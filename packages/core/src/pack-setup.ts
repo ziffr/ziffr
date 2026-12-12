@@ -292,7 +292,7 @@ async function takeUp(actor: Actor, b: Blueprint, made: MadeThing[], done: Progr
  * else (a database's or a provider's text) goes to the log. */
 export function stoppedWords(e: unknown, done: Progress, earlier: number): Error {
   const so = [...[...done.metrics.values()].map((m) => m.name), ...[...done.workflows.keys()].map((w) => `the Workflow ${w.name}`), ...[...done.dashboards.values()].map((d) => `the dashboard ${d.name}`)];
-  if (!wordsForPeople(e)) console.error("Set up from a Pack stopped:", e);
+  if (!wordsForPeople(e)) console.error("Set up from a Starter Kit stopped:", e);
   const why = wordsForPeople(e) ?? "Setting up stopped on something unexpected.";
   const made = so.length ? so.join(", ") : earlier ? `${earlier} things in earlier steps` : "";
   return new Error(`${why}${made ? ` Made before it stopped: ${made}.` : ""}`);
@@ -397,5 +397,5 @@ export async function writeFormula(actor: Actor, m: { id: number; name: string }
     if (self) await deleteMetric(actor, m.id, self.name).catch(() => undefined);
     throw new Error(`“${m.name}” could not be made${why ? `: ${why}` : "."}`);
   }
-  await recordVersion("metric", m.id, actor.personId, { message: "Made a Derived Metric from its Pack's entry" });
+  await recordVersion("metric", m.id, actor.personId, { message: "Made a Derived Metric from its Starter Kit's entry" });
 }
