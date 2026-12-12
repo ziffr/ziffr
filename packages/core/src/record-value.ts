@@ -12,7 +12,7 @@ import { numberPlace, openRow, reserveIds } from "./sealed-columns";
 import { isSealed, normaliseForIndex, workspaceCipher, type WorkspaceCipher } from "./workspace-keys";
 import { checkAgainstRange, rangeForWrite } from "./range-hold";
 import { isInPeriodAggregation, planFigure } from "./period-aggregation";
-import { foldInto, partsOf, summaryOf, SUMMARY_PARTS, type Summary } from "./raw-fold";
+import { foldInto, foldKeepsFigure, partsOf, summaryOf, SUMMARY_PARTS, type Summary } from "./raw-fold";
 import { rawSettings } from "./raw-settings";
 import type { Metric } from "./types";
 
@@ -68,7 +68,7 @@ export async function sealedFold(cipher: WorkspaceCipher, deleteIds: number[], o
 }
 
 /** The Metric's In-period Aggregation as stored (read here, not taken from the Metric the caller holds, which may be older); null when it cannot be read. */
-async function aggregationOf(metricId: number) {
+export async function aggregationOf(metricId: number) {
   const { data } = await db().from("metrics").select("in_period_aggregation").eq("id", metricId).maybeSingle();
   return isInPeriodAggregation(data?.in_period_aggregation) ? data.in_period_aggregation : null;
 }
@@ -113,7 +113,7 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
     // A period with fewer than two values never folds (K is at least 2), so the settings are read only for a longer one.
     const keep = plan.supersede || valueRows.length < 2 ? Infinity : (await rawSettings(workspaceId, metric.id)).keepNewest;
     const over = valueRows.length + 1 - keep;
-    const fold = over > 0 && opens
+    const fold = over > 0 && opens && foldKeepsFigure(aggregation, summary ?? null, valueRows.slice(0, over).map((r) => r.value as number), [...valueRows.slice(over).map((r) => r.value as number), value])
       ? await sealedFold(cipher, [...valueRows.slice(0, over).map((r) => Number(r.id)), ...rawRows.filter((r) => r.part !== null).map((r) => Number(r.id))], summary ?? null, valueRows.slice(0, over).map((r) => r.value as number))
       : null;
     const raw = {

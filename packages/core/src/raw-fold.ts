@@ -5,6 +5,7 @@
 // Nothing here knows a sealed value, a database or who is asking.
 import { addUp } from "./adding-up";
 import { fractionOf, minus, nearest, plus, type Fraction } from "./exact";
+import { figureOfWithSummary, type InPeriodAggregation } from "./period-aggregation";
 
 /** The parts a summary is stored in, one live Raw Record each (`raw_records.summary_part`). */
 export const SUMMARY_PARTS = ["first", "last", "min", "max", "count", "sum", "exact_hi", "exact_lo"] as const;
@@ -59,4 +60,12 @@ export function foldInto(summary: Summary | null, values: readonly number[]): Su
 export function partsOf(s: Summary): { part: SummaryPart; value: number }[] {
   const by: Record<SummaryPart, number> = { first: s.first, last: s.last, min: s.min, max: s.max, count: s.count, sum: s.sum, exact_hi: s.hi, exact_lo: s.lo };
   return SUMMARY_PARTS.map((part) => ({ part, value: by[part] }));
+}
+
+/** True when folding `folded` (oldest first) into `older` changes nothing: the summary's exact total is held whole by its two doubles, and with the `kept` values after it the figure is the one the unfolded values make, to the last digit. Else the fold is not made and the Raw Records stay as they are. */
+export function foldKeepsFigure(kind: InPeriodAggregation, older: Summary | null, folded: readonly number[], kept: readonly number[]): boolean {
+  const next = foldInto(older, folded);
+  const exact = folded.reduce((a, v) => plus(a, fractionOf(v)), older ? plus(fractionOf(older.hi), fractionOf(older.lo)) : ZERO);
+  if (minus(plus(fractionOf(next.hi), fractionOf(next.lo)), exact).num !== BigInt(0)) return false;
+  return figureOfWithSummary(kind, older, [...folded, ...kept]) === figureOfWithSummary(kind, next, kept);
 }

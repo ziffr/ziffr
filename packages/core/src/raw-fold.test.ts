@@ -1,6 +1,6 @@
 // The summary of folded Raw Records (spec 0110, ticket 4; GLOSSARY: Raw Record, In-period Aggregation): folding changes no figure.
 import { describe, expect, it } from "vitest";
-import { foldInto, partsOf, summaryOf, SUMMARY_PARTS } from "./raw-fold";
+import { foldInto, foldKeepsFigure, partsOf, summaryOf, SUMMARY_PARTS } from "./raw-fold";
 import { figureOf, figureOfWithSummary, IN_PERIOD_AGGREGATIONS, planFigure } from "./period-aggregation";
 import { seeded } from "./test/period-figure-harness";
 
@@ -82,5 +82,17 @@ describe("folding", () => {
     const s = foldInto(null, [5, 6]);
     expect(figureOfWithSummary("min", s, [7, 2])).toBe(2);
     expect(figureOfWithSummary("max", s, [7, 2])).toBe(7);
+  });
+});
+
+describe("a fold that would lose digits", () => {
+  it("is not made when the exact total does not fit the two doubles, and the figure stays as it is", () => {
+    const wide = [1e15, 1.2345678901234567, 1.2345678901234567e-20];
+    for (const kind of IN_PERIOD_AGGREGATIONS) expect(foldKeepsFigure(kind, null, wide, [2]), kind).toBe(false);
+    // A summary of ordinary values still folds.
+    const plain = [1.5, 2.25, 3, 4.125];
+    for (const kind of IN_PERIOD_AGGREGATIONS) expect(foldKeepsFigure(kind, null, plain.slice(0, 3), [plain[3]]), kind).toBe(true);
+    // The unfolded values keep their exact Average; nothing was changed by asking.
+    expect(figureOf("average", wide)).toBe(figureOf("average", wide));
   });
 });

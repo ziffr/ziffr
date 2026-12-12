@@ -92,8 +92,28 @@ describe("rolling up", () => {
     expect((await rawRows(s, m.id)).length).toBeGreaterThan(0);
     await db().from("period_states").insert({ metric_id: m.id, period_start: period, state: "locked" });
     expect(await rollUpAtLock(m.id, period)).toBeGreaterThan(0);
-    expect(await rawRows(s, m.id)).toEqual([]);
+    // One summary stays (the count and the exact total), no value and nothing that is not live.
+    const rows = await rawRows(s, m.id);
+    expect(rows.filter((r) => r.summary_part === null).length).toBe(0);
+    expect(rows.filter((r) => r.summary_part !== null).length).toBe(8);
+    expect(rows.every((r) => r.state === "live")).toBe(true);
     expect(await figure(s, m.id)).toEqual(before);
+    // Rolling up again changes nothing.
+    await rollUpAtLock(m.id, period);
+    expect((await rawRows(s, m.id)).length).toBe(8);
+  });
+
+  it("gives the exact Average for a value that comes after a Lock and an unlock", async () => {
+    const s = await setup();
+    const m = await metricOf(s, "average", { raw_keep_newest: 100 });
+    const sent = Array.from({ length: 30 }, (_, i) => (i % 2 ? 80 : 80 + i / 3));
+    for (const v of sent) await submit(s, m.slug, v);
+    await db().from("period_states").upsert({ metric_id: m.id, period_start: period, state: "locked" });
+    expect(await rollUpAtLock(m.id, period)).toBeGreaterThan(0);
+    expect(await figure(s, m.id)).toEqual([figureOf("average", sent)]);
+    await db().from("period_states").delete().eq("metric_id", m.id).eq("period_start", period);
+    expect((await submit(s, m.slug, 90)).ok).toBe(true);
+    expect(await figure(s, m.id)).toEqual([figureOf("average", [...sent, 90])]);
   });
 
   it("folds a period that was never locked N days after it ended, by the job, and keeps the figure", async () => {

@@ -1,26 +1,30 @@
 // Rolling up a period's Raw Records (GLOSSARY: Raw Record, Period Figure, Lock; spec 0110, ticket 4): at the Lock every Raw Record of the
-// period goes and the figure stays; a period that is never locked is rolled into its summary N days after it ends (a Metric's own N, else
+// period is folded into its one summary and the rest goes, the figure stays; a period that is never locked is rolled into its summary N days after it ends (a Metric's own N, else
 // the Workspace's, else 35), and a Lock whose roll-up did not run is caught up. The daily job (`rollUpJob`) does the last two in small
 // steps; each step is one database transaction, so a run that stops leaves a period whole, and the next run does it again. It acts for
 // no person (the route is the job secret's), reads sealed values only to make the summary, and answers in counts.
 import { db } from "./db";
 import { openRow } from "./sealed-columns";
 import { periodEnd, type Span } from "./periods";
-import { summaryOf } from "./raw-fold";
+import { foldKeepsFigure, summaryOf } from "./raw-fold";
 import { rawSettings } from "./raw-settings";
-import { sealedFold } from "./record-value";
+import { aggregationOf, sealedFold } from "./record-value";
 import { workspaceCipher } from "./workspace-keys";
 import { workspaceToday } from "./workspace-clock";
 import { DEMO_WORKSPACE_ID } from "./team";
 
-/** After a period locked: its Raw Records go and the figure stays. Quiet when the period is not locked (the database checks under the period's lock); a failure is logged and left to the nightly job. */
+/** After a period locked: its values are folded into the period's one summary (so a value after an unlock still gives the exact figure) and the Raw Records that are no longer live go; the figure stays. Quiet when the period is not locked (the database checks under the period's lock); a failure is logged and left to the nightly job. Returns what it folded or removed. */
 export async function rollUpAtLock(metricId: number, period: string): Promise<number> {
-  const { data, error } = await db().rpc("roll_up_locked_period", { p_metric: metricId, p_period: period });
-  if (error) {
-    console.error("Roll-up at the Lock did not run; the nightly job does it:", error.message);
+  try {
+    const { data: m } = await db().from("metrics").select("workspace_id").eq("id", metricId).maybeSingle();
+    const folded = m ? await foldWhole(m.workspace_id as string, metricId, period, true) : false;
+    const { data, error } = await db().rpc("roll_up_locked_period", { p_metric: metricId, p_period: period });
+    if (error) throw new Error(error.message);
+    return (Number(data) || 0) + (folded ? 1 : 0);
+  } catch (e) {
+    console.error("Roll-up at the Lock did not run; the nightly job does it:", e instanceof Error ? e.message : "unknown reason");
     return 0;
   }
-  return Number(data) || 0;
 }
 
 /** What one job run did, in counts. */
@@ -36,6 +40,7 @@ export async function rollUpJob(now = new Date()): Promise<RollUpResult> {
   const started = Date.now();
   const metrics = new Map<number, { workspace: string; period: Span } | null>();
   const todays = new Map<string, string>();
+  const settings = new Map<number, Awaited<ReturnType<typeof rawSettings>>>();
   let after: { metric: number; period: string } = { metric: 0, period: "0001-01-01" };
   for (;;) {
     if (Date.now() - started > MAX_CALL_MS) return out;
@@ -57,9 +62,10 @@ export async function rollUpJob(now = new Date()): Promise<RollUpResult> {
         // The demo's rows are the visitors' to change and are never rolled up.
         if (!m || m.workspace === DEMO_WORKSPACE_ID) continue;
         if (!todays.has(m.workspace)) todays.set(m.workspace, await workspaceToday(m.workspace, now));
-        const { rollUpDays } = await rawSettings(m.workspace, c.metric_id);
+        if (!settings.has(c.metric_id)) settings.set(c.metric_id, await rawSettings(m.workspace, c.metric_id));
+        const { rollUpDays } = settings.get(c.metric_id)!;
         if (addDays(periodEnd(c.period_start, m.period), rollUpDays) > todays.get(m.workspace)!) { out.waiting++; continue; }
-        if (await foldWhole(m.workspace, c.metric_id, c.period_start)) out.folded++;
+        if (await foldWhole(m.workspace, c.metric_id, c.period_start, false)) out.folded++;
       } catch (e) {
         out.failed++;
         console.error(`Roll-up job: period ${c.period_start} of metric ${c.metric_id} was left for tomorrow (${e instanceof Error ? e.message : "unknown reason"}).`);
@@ -69,8 +75,8 @@ export async function rollUpJob(now = new Date()): Promise<RollUpResult> {
   }
 }
 
-/** Folds every live value of one open period, and its old summary, into one summary, if the period still holds more than the summary alone. False when there was nothing to fold or the period changed meanwhile. */
-export async function foldWhole(workspaceId: string, metricId: number, period: string): Promise<boolean> {
+/** Folds every live value of one period (an open one, or a locked one when `locked`), and its old summary, into one summary, if the period still holds more than the summary alone. False when there was nothing to fold, the fold would not keep the figure exactly (the Raw Records then stay as they are) or the period changed meanwhile. */
+export async function foldWhole(workspaceId: string, metricId: number, period: string, locked: boolean): Promise<boolean> {
   const cipher = await workspaceCipher(workspaceId);
   const { data } = await db().from("raw_records").select("id, value, value_sealed, summary_part").eq("workspace_id", workspaceId).eq("metric_id", metricId).eq("period_start", period).eq("state", "live").order("id");
   const rows = ((data ?? []) as { id: number; summary_part: string | null }[]).map((r) => ({ id: Number(r.id), part: r.summary_part, value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
@@ -79,8 +85,12 @@ export async function foldWhole(workspaceId: string, metricId: number, period: s
   const summary = summaryOf(rows.filter((r) => r.part !== null));
   // A summary that is not whole, or a value that does not open, is left as it is: nothing is guessed at.
   if (summary === undefined || !rows.every((r) => typeof r.value === "number")) return false;
-  const fold = await sealedFold(cipher, rows.map((r) => r.id), summary, values.map((r) => r.value as number));
-  const { data: done, error } = await db().rpc("roll_up_period", { p_metric: metricId, p_period: period, p_expect_live: rows.length, p_expect_max: rows[rows.length - 1].id, p_fold: fold });
+  const kind = await aggregationOf(metricId);
+  const all = values.map((r) => r.value as number);
+  // The summary keeps the exact total as two doubles: a fold that would not give the same figure to the last digit is not made.
+  if (!kind || !foldKeepsFigure(kind, summary, all, [])) return false;
+  const fold = await sealedFold(cipher, rows.map((r) => r.id), summary, all);
+  const { data: done, error } = await db().rpc("roll_up_period", { p_metric: metricId, p_period: period, p_expect_live: rows.length, p_expect_max: rows[rows.length - 1].id, p_fold: fold, p_locked: locked });
   if (error) throw new Error("The period could not be rolled up.", { cause: error });
   return done === true;
 }

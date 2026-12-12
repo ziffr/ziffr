@@ -248,8 +248,11 @@ begin
 end;
 $$;
 
--- Roll-up at the Lock: every Raw Record of a locked period goes; the figure stays (it is the observation's value). Does nothing for a
--- period that is not locked (a Lock that was undone in between, or a call out of turn). The period's advisory lock first.
+-- Roll-up at the Lock: the core has folded every live value into the period's one summary first (roll_up_period with p_locked), so the
+-- summary (the count and the exact total) survives and a value that comes after an unlock still gives the exact figure. Here only the
+-- Raw Records that are no longer live (superseded, voided) go; a live Raw Record stays (the summary, or the values of a fold the core
+-- skipped because it would not have kept the figure exactly). Does nothing for a period that is not locked (a Lock that was undone in
+-- between, or a call out of turn). The period's advisory lock first.
 create or replace function public.roll_up_locked_period(p_metric int, p_period date) returns bigint
 language plpgsql security definer set search_path = public as $$
 declare v_state text; v_was text; v_n bigint;
@@ -259,21 +262,22 @@ begin
   if v_state is distinct from 'locked' then return 0; end if;
   v_was := current_setting('ziffr.demo_seed', true);
   perform set_config('ziffr.demo_seed', 'on', true);
-  delete from raw_records where metric_id = p_metric and period_start = p_period;
+  delete from raw_records where metric_id = p_metric and period_start = p_period and state <> 'live';
   get diagnostics v_n = row_count;
   perform set_config('ziffr.demo_seed', coalesce(v_was, ''), true);
   return v_n;
 end $$;
 
--- Roll-up of a period that was never locked, N days after it ended: every live value and the old summary become the summary, as the
--- core read them (the counts must still hold, else the period changed and the next night tries again). Not for a locked period.
-create or replace function public.roll_up_period(p_metric int, p_period date, p_expect_live int, p_expect_max bigint, p_fold jsonb) returns boolean
+-- Roll-up of a period, N days after it ended (p_locked false: never locked) or at its Lock (p_locked true): every live value and the old
+-- summary become the summary, as the core read them (the counts must still hold, else the period changed and the next night tries again).
+-- False when the period's state is not the one the caller expects.
+create or replace function public.roll_up_period(p_metric int, p_period date, p_expect_live int, p_expect_max bigint, p_fold jsonb, p_locked boolean default false) returns boolean
 language plpgsql security definer set search_path = public as $$
 declare v_ws uuid; v_state text; v_live int; v_max bigint; v_was text;
 begin
   perform pg_advisory_xact_lock(p_metric, hashtext('add_to_observation:' || p_period::text));
   select state into v_state from period_states where metric_id = p_metric and period_start = p_period;
-  if v_state = 'locked' then return false; end if;
+  if coalesce(v_state = 'locked', false) is distinct from coalesce(p_locked, false) then return false; end if;
   select workspace_id into v_ws from metrics where id = p_metric;
   select count(*), coalesce(max(r.id), 0) into v_live, v_max from raw_records r where r.metric_id = p_metric and r.period_start = p_period and r.state = 'live';
   if v_live is distinct from p_expect_live or v_max is distinct from p_expect_max then return false; end if;
@@ -284,16 +288,19 @@ begin
   return true;
 end $$;
 
--- The periods that still hold Raw Records and are locked (a Lock whose roll-up did not run), and the open ones that hold some, a page at a
--- time after a (metric, period) cursor. Counts and ids only.
+-- The periods the nightly job looks at, oldest period first (so a run that stops early leaves the newest for the next night, and what was
+-- done no longer shows): open ones that still hold live values, and locked ones (locked a day ago or more, so a Lock's own roll-up is not
+-- raced) that still hold a value or a Raw Record that is not live. A page at a time after a (period, metric) cursor. Counts and ids only.
 create or replace function public.rollup_candidates(p_after_metric int, p_after_period date, p_limit int)
 returns table (metric_id int, period_start date, locked boolean) language sql stable security definer set search_path = public as $$
-  select g.metric_id, g.period_start, coalesce(ps.state = 'locked', false)
-    from (select distinct r.metric_id, r.period_start from raw_records r
-           where r.state = 'live' and (r.metric_id, r.period_start) > (p_after_metric, p_after_period)
-           order by r.metric_id, r.period_start limit p_limit) g
-    left join period_states ps on ps.metric_id = g.metric_id and ps.period_start = g.period_start
-   order by g.metric_id, g.period_start
+  select distinct r.metric_id, r.period_start, coalesce(ps.state = 'locked', false) as locked
+    from raw_records r
+    left join period_states ps on ps.metric_id = r.metric_id and ps.period_start = r.period_start
+   where (r.period_start, r.metric_id) > (p_after_period, p_after_metric)
+     and ((ps.state is distinct from 'locked' and r.state = 'live' and r.summary_part is null)
+       or (ps.state = 'locked' and ps.updated_at < now() - interval '1 day' and (r.state <> 'live' or r.summary_part is null)))
+   order by r.period_start, r.metric_id
+   limit p_limit
 $$;
 
 revoke execute on function public.record_value_checked(int, date, text, bigint, numeric, text, text, text, bigint, boolean, bigint, int, text, int, jsonb, text, jsonb, boolean, jsonb) from public, anon, authenticated;
@@ -302,7 +309,7 @@ revoke execute on function public.undo_value(uuid, int, date, bigint, text, bigi
 grant execute on function public.undo_value(uuid, int, date, bigint, text, bigint) to service_role;
 revoke all on function public.roll_up_locked_period(int, date) from public, anon, authenticated;
 grant execute on function public.roll_up_locked_period(int, date) to service_role;
-revoke all on function public.roll_up_period(int, date, int, bigint, jsonb) from public, anon, authenticated;
-grant execute on function public.roll_up_period(int, date, int, bigint, jsonb) to service_role;
+revoke all on function public.roll_up_period(int, date, int, bigint, jsonb, boolean) from public, anon, authenticated;
+grant execute on function public.roll_up_period(int, date, int, bigint, jsonb, boolean) to service_role;
 revoke all on function public.rollup_candidates(int, date, int) from public, anon, authenticated;
 grant execute on function public.rollup_candidates(int, date, int) to service_role;
