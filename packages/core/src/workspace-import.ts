@@ -24,7 +24,7 @@ import { hostedByCloud } from "./installation-days";
 import { settingsInEffect } from "./settings-in-effect";
 import { sendingLimit } from "./sending-limit";
 import { assertMayOwnDefault, defaultLimitFrom } from "./workspace-limits";
-import { destroyWorkspaceKeys, ensureWorkspaceKey, workspaceCipher } from "./workspace-keys";
+import { ensureWorkspaceKey, undoImportingWorkspace, workspaceCipher } from "./workspace-keys";
 import { readVerifiedWorkspaceExport, WorkspaceExportProblem, DEFAULT_READER_LIMITS } from "./workspace-export-file";
 import { knownTimeZone, setWorkspaceClock, workspaceClock } from "./workspace-clock";
 import { setYearStart } from "./fiscal-year";
@@ -54,7 +54,7 @@ import type { WorkflowConfig } from "./types";
 import { cleanOtherNames } from "./other-names";
 import { fontSet } from "./font-sets";
 import { assertWorkspaceRoom, organisationOfNewWorkspace, withWorkspaceRoom } from "./workspace-allowance";
-import { installationIsHosted, organisationActor } from "./organisations";
+import { deleteOrganisationIfEmpty, installationIsHosted, organisationActor } from "./organisations";
 import { assertMayStart } from "./trials";
 import { assertPeopleRoom, PEOPLE_ALLOWANCE_CODE } from "./people-allowance";
 import { refuseNewWorkspaceInShowcaseOnly } from "./showcase-switch";
@@ -280,7 +280,7 @@ export async function importStatus(personId: string, id: string): Promise<Import
 /** The person's latest import, for the New Workspace page to point to one that runs. */
 export async function latestImport(personId: string): Promise<ImportStatus | null> {
   await endStaleImports();
-  const { data } = await db().from("workspace_imports").select("*").eq("created_by", personId).order("started_at", { ascending: false }).limit(1).maybeSingle();
+  const { data } = await db().from("workspace_imports").select("*").eq("created_by", personId).eq("held_group", false).order("started_at", { ascending: false }).limit(1).maybeSingle();
   return data ? statusOf(data as JobRow) : null;
 }
 
@@ -305,7 +305,7 @@ export async function sweepUploads(): Promise<void> {
 /** Ends imports of any person whose process stopped (no sign of life for STALE_SECONDS), undoes what they made and
  * removes their upload; and tries again to undo a failed import whose half-made Workspace is still there (its key could
  * not be destroyed then). */
-async function endStaleImports(): Promise<void> {
+export async function endStaleImports(): Promise<void> {
   const stale = async (states: string[], seconds: number) => {
     const before = new Date(Date.now() - seconds * 1000).toISOString();
     const { data } = await db().from("workspace_imports").select("id, workspace_id, temp_path").in("status", states).lt("updated_at", before);
@@ -318,20 +318,48 @@ async function endStaleImports(): Promise<void> {
     }
   };
   await stale(ACTIVE, STALE_SECONDS);
+  await endStaleOrganisationImports();
   // Only those whose Workspace is still marked importing (inner join), oldest first, so finished ones never crowd them out.
   const { data: left } = await db().from("workspace_imports").select("workspace_id, workspaces!inner(importing_at)").eq("status", "failed").not("workspaces.importing_at", "is", null).order("started_at").limit(20);
   for (const j of left ?? []) await undoWorkspace(j.workspace_id as string).catch((e) => console.error("A failed import could not be undone:", (e as Error)?.name));
 }
 
+/**
+ * Undoes an Organisation import whose process died (#2879). Such an import writes ONE group row (`held_group`, status `done`) and
+ * keeps its `updated_at` fresh while it works; its Workspace jobs end `done` with the Workspace still hidden, which no other
+ * sweep sees. A group whose heartbeat is older than STALE_SECONDS is dead: every Workspace of its jobs still marked importing is
+ * undone (an opened Workspace is never touched: `undoWorkspace` refuses it), then the Organisation if this import made it and it
+ * holds no Workspace, then the row goes. The row is "claimed" by moving its heartbeat, not by clearing it, so a failure here is
+ * tried again by the next sweep and two sweeps do not both work on it. A live import (fresh heartbeat) and a finished one (row
+ * deleted at the end) are never matched.
+ */
+async function endStaleOrganisationImports(): Promise<void> {
+  const before = new Date(Date.now() - STALE_SECONDS * 1000).toISOString();
+  const { data } = await db().from("workspace_imports").select("id, organisation_id, made_organisation").eq("held_group", true).lt("updated_at", before).order("updated_at").limit(20);
+  for (const g of data ?? []) {
+    try {
+      // Locks the group row and marks it claimed in one step, before any key is destroyed: the live import's final open then refuses, so a stalled import and this sweep exclude each other.
+      const { data: claimed } = await db().rpc("claim_import_group", { p_group: g.id, p_before: before });
+      if (claimed !== true) continue;
+      const { data: jobs, error } = await db().from("workspace_imports").select("id, workspace_id, temp_path").eq("import_group", g.id);
+      if (error) throw new Error("The jobs could not be read.");
+      for (const j of jobs ?? []) {
+        await removeUpload(j.temp_path);
+        if (j.workspace_id) await undoWorkspace(j.workspace_id as string);
+      }
+      if (g.made_organisation && g.organisation_id) await deleteOrganisationIfEmpty(g.organisation_id as string);
+      await db().from("workspace_imports").delete().eq("id", g.id).eq("held_group", true);
+    } catch (e) {
+      console.error("A stopped Organisation import could not be undone:", (e as Error)?.name);
+    }
+  }
+}
+
 /** Deletes a Workspace that is being imported, with its key and the person rows made for it. Only one marked importing. */
 export async function undoWorkspace(workspaceId: string): Promise<void> {
-  const { data: marked } = await db().from("workspaces").select("id").eq("id", workspaceId).not("importing_at", "is", null).maybeSingle();
-  if (!marked) return;
-  await destroyWorkspaceKeys(workspaceId);
-  const { data: gone, error } = await db().from("workspaces").delete().eq("id", workspaceId).not("importing_at", "is", null).select("id");
-  if (error) throw new Error("The half-made Workspace could not be deleted.");
-  // Opened meanwhile (nothing deleted): it is live now and its Contacts are not ours to take.
-  if (gone?.length !== 1) return;
+  // One locked database step: only while the Workspace is still marked importing are its keys destroyed and its row deleted, so a
+  // Workspace opened meanwhile keeps its keys. False when it is gone or live: its Contacts are not ours to take.
+  if (!(await undoImportingWorkspace(workspaceId))) return;
   // The Contacts' person rows belong to no one else: take them once the Workspace is gone, except a person who is also
   // a Contact of another Workspace (the guard the sealed-scope queries use). Done in two steps in TS, not a migration.
   const { data: rows, error: readError } = await db().from("profiles").select("id").eq("role", "Contact").eq("contact_workspace", workspaceId);
